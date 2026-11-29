@@ -2507,7 +2507,82 @@ class WorkdayTransactionQuerySet(models.QuerySet):
 WorkdayTransactionManager = models.Manager.from_queryset(WorkdayTransactionQuerySet)
 
 
-class WorkdayTransaction(models.Model):
+class AccountLine(object):
+    """
+    Which account a line from Workday belongs to, read off its worktags.
+
+    Shared by a journal line and a purchase order line, which both carry the
+    org code in the same worktag, so a PO line starts on the same side with the
+    same fund as the journal line it will become. Needs ``worktag()``.
+    """
+
+    @property
+    def partition_worktag(self):
+        """
+        The org code Workday assigned, e.g. ``226-AG Lens & Light Club``.
+
+        Which worktag holds it is configured per :class:`PartitionCode`, so a
+        deployment that files these somewhere other than Student Organization
+        needs no code change.
+        """
+        for worktag in partition_worktag_keys():
+            value = self.worktag(worktag)
+            if value:
+                return value
+        return ''
+
+    @property
+    def matched_partition_code(self):
+        """
+        The :class:`PartitionCode` row this line falls under, if any.
+
+        Which account the money came out of. It decides where a slice of this
+        line starts, and nothing more -- see :class:`PartitionCode` for why it
+        stopped being a lock.
+        """
+        for entry in partition_codes():
+            if org_code_matches(self.worktag(entry['worktag']), entry['code']):
+                return entry
+        return None
+
+    @property
+    def default_partition(self):
+        """ ``'projection'``, ``'event'``, or ``None`` when the code says nothing. """
+        match = self.matched_partition_code
+        if match is None:
+            return None
+        return 'projection' if match['is_projection'] else 'event'
+
+    @property
+    def defaults_to_projection(self):
+        """
+        Whether this line starts life on the Projection side.
+
+        A starting position only -- the org code the money left says where it
+        probably belongs, and the Treasurer has the final say.
+        """
+        match = self.matched_partition_code
+        return bool(match and match['is_projection'])
+
+    @property
+    def crossing_requires_reason(self):
+        """
+        Whether filing this line on the other side has to be justified.
+
+        True for the account SGA funds for Projection directly: money leaving
+        that side is the direction that would breach the isolation rule.
+        """
+        match = self.matched_partition_code
+        return bool(match and match.get('crossing_requires_reason'))
+
+    @property
+    def partition_code_label(self):
+        """ The org code itself, for messages and badges. """
+        match = self.matched_partition_code
+        return match['code'] if match else ''
+
+
+class WorkdayTransaction(AccountLine, models.Model):
     """
     A single line from a Workday journal export. Written *only* by the
     importer and read-only forever after -- this is the bank's version of
@@ -2719,21 +2794,6 @@ class WorkdayTransaction(models.Model):
         return self.worktag('ledger_account')
 
     @property
-    def partition_worktag(self):
-        """
-        The org code Workday assigned, e.g. ``226-AG Lens & Light Club``.
-
-        Which worktag holds it is configured per :class:`PartitionCode`, so a
-        deployment that files these somewhere other than Student Organization
-        needs no code change.
-        """
-        for worktag in partition_worktag_keys():
-            value = self.worktag(worktag)
-            if value:
-                return value
-        return ''
-
-    @property
     def journal_line_memo(self):
         """
         The CSV's Journal Line Memo on its own.
@@ -2746,56 +2806,6 @@ class WorkdayTransaction(models.Model):
         if stored:
             return stored
         return (self.memo or '').split(MEMO_SEPARATOR)[0].strip()
-
-    @property
-    def matched_partition_code(self):
-        """
-        The :class:`PartitionCode` row this line falls under, if any.
-
-        Which account the money came out of. It decides where a slice of this
-        line starts, and nothing more -- see :class:`PartitionCode` for why it
-        stopped being a lock.
-        """
-        for entry in partition_codes():
-            if org_code_matches(self.worktag(entry['worktag']), entry['code']):
-                return entry
-        return None
-
-    @property
-    def default_partition(self):
-        """ ``'projection'``, ``'event'``, or ``None`` when the code says nothing. """
-        match = self.matched_partition_code
-        if match is None:
-            return None
-        return 'projection' if match['is_projection'] else 'event'
-
-    @property
-    def defaults_to_projection(self):
-        """
-        Whether this line starts life on the Projection side.
-
-        A starting position only -- the org code the money left says where it
-        probably belongs, and the Treasurer has the final say.
-        """
-        match = self.matched_partition_code
-        return bool(match and match['is_projection'])
-
-    @property
-    def crossing_requires_reason(self):
-        """
-        Whether filing this line on the other side has to be justified.
-
-        True for the account SGA funds for Projection directly: money leaving
-        that side is the direction that would breach the isolation rule.
-        """
-        match = self.matched_partition_code
-        return bool(match and match.get('crossing_requires_reason'))
-
-    @property
-    def partition_code_label(self):
-        """ The org code itself, for messages and badges. """
-        match = self.matched_partition_code
-        return match['code'] if match else ''
 
     # -- reconciliation -----------------------------------------------------
     # Each of these prefers the annotation left by ``with_allocation()`` and
@@ -2875,6 +2885,176 @@ class WorkdayTransaction(models.Model):
 
 
 # ---------------------------------------------------------------------------
+# Purchase orders
+#
+# Workday's Purchase Order Status report, one row per PO line, kept as Workday
+# last showed it. Unlike a journal line this is a status report: it changes
+# between exports (a line is invoiced, the PO closes), so each upload updates it
+# in place and django-reversion keeps what it said before. No money lives here.
+# The encumbrances made from it are ordinary encumbrance lines, which point back
+# at their PO line. See finance.purchase_orders.
+# ---------------------------------------------------------------------------
+
+#: PO statuses after which nothing more will be charged, in lower case.
+PO_FINISHED_STATUSES = ('closed', 'canceled', 'cancelled')
+
+
+@reversion.register()
+class PurchaseOrder(models.Model):
+    """ One Workday purchase order, as the last upload of the report showed it. """
+    glyphicon = 'shopping-cart'
+
+    number = models.CharField(max_length=32, unique=True, help_text="Workday's number, e.g. 26100578-PO.")
+    supplier = models.CharField(max_length=255, blank=True)
+    requester = models.CharField(max_length=255, blank=True)
+    document_date = models.DateField(null=True, blank=True,
+                                     help_text="The day the PO was raised: when the money was committed.")
+    status = models.CharField(max_length=32, blank=True, help_text="Workday's PO Status: Issued, Closed…")
+    total = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                verbose_name="Total PO amount")
+
+    first_seen_on = models.DateTimeField(auto_now_add=True)
+    last_seen_on = models.DateTimeField(null=True, blank=True,
+                                        help_text="The last upload of the report that listed it.")
+    last_seen_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                     blank=True, related_name='+')
+    source_file = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ('-document_date', '-number')
+        verbose_name = "Purchase Order"
+
+    def __str__(self):
+        return "%s %s" % (self.supplier, self.number) if self.supplier else self.number
+
+    @property
+    def is_finished(self):
+        """ Whether Workday has closed or cancelled it, so nothing more will be charged. """
+        return (self.status or '').strip().lower() in PO_FINISHED_STATUSES
+
+    @property
+    def encumbrance_name(self):
+        """ What the encumbrance made for this PO is called: supplier, then number. """
+        return str(self)[:255]
+
+
+@reversion.register()
+class PurchaseOrderLine(AccountLine, models.Model):
+    """
+    One line of a purchase order, as the last upload showed it.
+
+    It also reads like a Workday journal line to :func:`finance.suggestions.suggest_all`
+    -- memo, supplier, worktags, date and amount -- because it is the line that
+    will arrive in the journal later, with the same memo. So the encumbrance
+    made from it is filled in by exactly the rules the queue uses.
+    """
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='lines')
+    line_number = models.PositiveIntegerField()
+    item = models.TextField(blank=True, verbose_name="Item description")
+    memo = models.TextField(blank=True, verbose_name="Line memo")
+    workday_spend_category = models.CharField(max_length=128, blank=True)
+
+    extended = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                   verbose_name="Extended amount", help_text="The goods.")
+    freight = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                  help_text="This line's share of the PO's freight, by size.")
+    tax = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    other = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name="Other charges")
+    obligation = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, verbose_name="Obligation amount",
+        help_text="Goods, freight, tax and other charges: what Workday will charge for the line.")
+    invoiced = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                   verbose_name="Invoiced PO amount")
+    workday_remaining = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                            verbose_name="Obligation amount remaining")
+    last_obligation = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="The obligation amount the upload before the last one showed, to tell a changed line.")
+
+    receipt_status = models.CharField(max_length=64, blank=True)
+    payment_status = models.CharField(max_length=64, blank=True)
+    invoices = models.JSONField(
+        default=list, blank=True,
+        help_text='Every supplier invoice on the line: [{"kind", "number", "amount"}].')
+    worktags = models.JSONField(default=dict, blank=True,
+                                help_text="The Worktags column (Tracking, Student Organization…), verbatim.")
+
+    class Meta:
+        ordering = ('purchase_order', 'line_number')
+        verbose_name = "Purchase Order Line"
+        constraints = (
+            models.UniqueConstraint(fields=('purchase_order', 'line_number'),
+                                    name='finance_po_line_once'),
+        )
+
+    def __str__(self):
+        return self.reference
+
+    @property
+    def reference(self):
+        """ ``26100578-PO · line 2`` """
+        return "%s · line %s" % (self.purchase_order.number, self.line_number)
+
+    @property
+    def extras(self):
+        """ Freight, tax and other charges together: what the line costs beyond its goods. """
+        return money(self.freight) + money(self.tax) + money(self.other)
+
+    @property
+    def invoice_numbers(self):
+        """ The supplier invoice numbers Workday lists on the line, e.g. ``26100367-SINV``. """
+        return [invoice.get('number') for invoice in self.invoices or [] if invoice.get('number')]
+
+    # -- what a Workday journal line shows the suggestion engine ------------
+    employee = ''
+    ledger_account = ''
+    document_type = 'Purchase Order'
+
+    @property
+    def net_amount(self):
+        """ What the line will cost, as money out. """
+        return -money(self.obligation)
+
+    @property
+    def accounting_date(self):
+        return self.purchase_order.document_date or timezone.localdate()
+
+    @property
+    def journal_line_memo(self):
+        """ The journal line the charge arrives as carries this same memo. """
+        return self.memo
+
+    @property
+    def supplier(self):
+        return self.purchase_order.supplier
+
+    @property
+    def payee(self):
+        return self.supplier
+
+    @property
+    def description(self):
+        return self.supplier or self.memo[:60]
+
+    @property
+    def operational_transaction(self):
+        return "Purchase Order: %s" % self.purchase_order.number
+
+    @property
+    def worktags_json(self):
+        """ The worktags, with Workday's spend category and the memo, as a journal line keeps them. """
+        tags = dict(self.worktags or {})
+        if self.workday_spend_category:
+            tags['spend_category'] = self.workday_spend_category
+        if self.memo:
+            tags['journal_line_memo'] = self.memo
+        return tags
+
+    def worktag(self, key, default=''):
+        return worktag_value(self.worktags_json, key, default)
+
+
+# ---------------------------------------------------------------------------
 # Encumbrances
 # ---------------------------------------------------------------------------
 
@@ -2906,6 +3086,11 @@ class Encumbrance(models.Model):
     created_on = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
                                    blank=True, related_name='encumbrances')
+    # Set on the one an upload makes for a PO, and on a hand-made one whose
+    # lines were replaced by a PO's. Its lines each name their own PO line.
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='encumbrances',
+        help_text="The Workday purchase order this encumbrance is for.")
 
     class Meta:
         ordering = ('-created_on', '-pk')
@@ -3087,6 +3272,11 @@ class ParsedTransaction(models.Model):
     encumbrance = models.ForeignKey(
         Encumbrance, on_delete=models.SET_NULL, null=True, blank=True, related_name='lines',
         help_text="The encumbrance this entry was written as a line of.")
+    # Set on an encumbrance line made from a purchase order line, and kept once
+    # it is matched, like ``encumbrance``.
+    po_line = models.ForeignKey(
+        PurchaseOrderLine, on_delete=models.SET_NULL, null=True, blank=True, related_name='entries',
+        verbose_name="PO line", help_text="The Workday purchase order line this was encumbered for.")
     # On the row rather than read from its history: a bulk draw writes a line
     # down several times in one revision, which keeps only the last of them.
     held_before_match = models.DecimalField(

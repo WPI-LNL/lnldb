@@ -30,7 +30,11 @@ records:
 ``GUESS``
     Our own reading of the line -- a word noticed in some prose, a resemblance.
 
-The first four fill the box in. A guess is offered as a chip to click and fills
+One more is only used when a purchase order upload proposes encumbrances
+(:mod:`finance.purchase_orders`): ``KEPT``, the routing of the Treasurer's own
+encumbrance that a PO's lines are replacing.
+
+All but a guess fill the box in. A guess is offered as a chip to click and fills
 in nothing, because a pre-selected dropdown gets accepted without being read,
 and that is precisely the wrong thing to do with a guess.
 
@@ -60,10 +64,11 @@ HIGH, MEDIUM, LOW = 'high', 'medium', 'low'
 #: Where a filled-in answer came from. See the module docstring; the order is
 #: the order the suggesters try them in, most specific first.
 AWARD, MEMO, EXPORT, DEFAULT, GUESS = 'award', 'memo', 'export', 'default', 'guess'
+KEPT = 'kept'
 
 #: The sources that entitle an answer to fill the form in rather than offer a
 #: chip. ``GUESS`` is deliberately the only one left out.
-FILLS_IN = (AWARD, MEMO, EXPORT, DEFAULT)
+FILLS_IN = (AWARD, MEMO, EXPORT, DEFAULT, KEPT)
 
 
 def active_suggestion_rules():

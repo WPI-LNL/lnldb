@@ -567,7 +567,28 @@ def _looks_like_header(cells):
     return all(column in found for column in REQUIRED_COLUMNS)
 
 
-def _find_header(rows):
+#: The two exports the Import box takes. A journal export becomes Workday lines
+#: to settle; Workday's Purchase Order Status report becomes encumbrances (see
+#: :mod:`finance.purchase_orders`).
+JOURNAL, PURCHASE_ORDERS = 'journal', 'purchase_orders'
+
+#: Headers that only the Purchase Order Status report has, cleaned as by
+#: :func:`_clean_header`. Neither export has the other's required columns.
+PO_REQUIRED_HEADERS = ('purchase order', 'po line', 'obligation amount')
+
+
+def _looks_like_po_header(cells):
+    """ True if this row is the Purchase Order Status report's header. """
+    found = {_clean_header(_text(cell)) for cell in cells if _is_filled(cell)}
+    return all(column in found for column in PO_REQUIRED_HEADERS)
+
+
+def _looks_like_any_header(cells):
+    """ True if this row is either export's header. """
+    return _looks_like_header(cells) or _looks_like_po_header(cells)
+
+
+def _find_header(rows, looks_like=_looks_like_header):
     """
     Pick the header row out of the first :data:`HEADER_SCAN_ROWS` rows.
 
@@ -577,7 +598,7 @@ def _find_header(rows):
     from 1 as a spreadsheet or a text editor would show them.
     """
     for index, cells in enumerate(rows[:HEADER_SCAN_ROWS]):
-        if _looks_like_header(cells):
+        if looks_like(cells):
             return cells, list(enumerate(rows[index + 1:], start=index + 2))
     if not rows:
         raise ImportError_("That file has no rows in it.")
@@ -587,8 +608,9 @@ def _find_header(rows):
     widest = max(rows[:HEADER_SCAN_ROWS], key=lambda cells: sum(1 for c in cells if _is_filled(c)))
     found = ", ".join(_text(c) for c in widest if _is_filled(c))
     raise ImportError_(
-        "This doesn't look like a Workday journal export — no row in the first %s "
-        "names Accounting Date, Credit Minus Debit and Operational Transaction. "
+        "This doesn't look like a Workday journal export or Purchase Order Status report — no "
+        "row in the first %s names Accounting Date, Credit Minus Debit and Operational "
+        "Transaction, or Purchase Order, PO Line and Obligation Amount. "
         "The most likely header row reads: %s" % (HEADER_SCAN_ROWS, found or "(nothing)"))
 
 
@@ -666,7 +688,7 @@ def _read_xlsx(raw):
             if hasattr(sheet, 'reset_dimensions'):
                 sheet.reset_dimensions()
             rows = [list(row) for row in sheet.iter_rows(values_only=True)]
-            if any(_looks_like_header(cells) for cells in rows[:HEADER_SCAN_ROWS]):
+            if any(_looks_like_any_header(cells) for cells in rows[:HEADER_SCAN_ROWS]):
                 return rows
             if best is None and any(any(_is_filled(c) for c in cells) for cells in rows):
                 best = rows
@@ -679,9 +701,9 @@ def _read_xlsx(raw):
         workbook.close()
 
 
-def read_table(file_obj, filename=''):
+def _read_rows(file_obj, filename=''):
     """
-    Reduce an upload to ``(header cells, [(line number, row cells), ...])``.
+    Every row of an upload as cell lists, whichever format arrived.
 
     The only place that knows or cares which format arrived. Dispatch is on the
     file's own bytes first and its name second, because browsers and operating
@@ -694,16 +716,42 @@ def read_table(file_obj, filename=''):
 
     name = (filename or getattr(file_obj, 'name', '') or '').lower()
     if raw[:4] == ZIP_MAGIC:
-        rows = _read_xlsx(raw)
-    elif name.endswith(XLSX_EXTENSIONS):
+        return _read_xlsx(raw)
+    if name.endswith(XLSX_EXTENSIONS):
         # Named .xlsx but not a zip: almost always an .xls or a CSV renamed.
         raise ImportError_(
             "That file is named .xlsx but is not a valid Excel workbook. If it came from "
             "an older Excel, open it and 'Save As' .xlsx or CSV.")
-    else:
-        rows = _read_csv(raw)
+    return _read_csv(raw)
 
-    return _find_header(rows)
+
+def read_table(file_obj, filename='', kind=JOURNAL):
+    """
+    Reduce an upload to ``(header cells, [(line number, row cells), ...])``.
+
+    ``kind`` says which export's header to look for: :data:`JOURNAL` or
+    :data:`PURCHASE_ORDERS`.
+    """
+    looks_like = _looks_like_po_header if kind == PURCHASE_ORDERS else _looks_like_header
+    return _find_header(_read_rows(file_obj, filename), looks_like)
+
+
+def export_kind(file_obj, filename=''):
+    """
+    Which export an upload is: :data:`JOURNAL`, :data:`PURCHASE_ORDERS`, or
+    ``None`` when its header names neither (the journal importer then says what
+    it expected). Leaves the file at its start, for the importer to read again.
+    """
+    try:
+        rows = _read_rows(file_obj, filename)
+    finally:
+        file_obj.seek(0)
+    for cells in rows[:HEADER_SCAN_ROWS]:
+        if _looks_like_header(cells):
+            return JOURNAL
+        if _looks_like_po_header(cells):
+            return PURCHASE_ORDERS
+    return None
 
 
 def import_workday_export(file_obj, user=None, filename='', dry_run=False):

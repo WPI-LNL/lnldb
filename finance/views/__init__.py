@@ -16,7 +16,7 @@ from finance.views.dashboard import dashboard
 from finance.views.detail import entry_delete, entry_detail, transaction_detail
 from finance.views.events import event_pnl
 from finance.views.ingest import (bulk_match_encumbrance, bulk_reconcile, encumbrance,
-                                 encumbrance_delete, match_encumbrance, queue, reconcile,
+                                 encumbrance_delete, match_encumbrance, po_review, queue, reconcile,
                                  settle, suggestions_json, unreconcile, upload, upload_confirm)
 from finance.views.ledger import bulk_action, ledger
 from finance.views.projects import (funding_detail, funding_edit, funding_list, project_edit,

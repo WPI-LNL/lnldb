@@ -55,6 +55,10 @@
 
                     <dl class="fin-kv">
                         <dt>File</dt><dd><code>{{ filename }}</code></dd>
+                        {% if orders_filename %}
+                            <dt>Then</dt>
+                            <dd>The purchase order report <code>{{ orders_filename }}</code>, to review on the next page</dd>
+                        {% endif %}
                         <dt>New lines</dt>
                         <dd><strong>{{ created_count }}</strong> for the queue &mdash; each one work for somebody</dd>
                         <dd class="fin-muted">Net {{ net_total|money }}</dd>

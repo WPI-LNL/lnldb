@@ -482,20 +482,39 @@ class FilterBarForm(forms.Form):
 # Uploading a Workday export (CSV or .xlsx)
 # ---------------------------------------------------------------------------
 
+class MultipleFileInput(forms.FileInput):
+    """ A file picker that takes several files at once. """
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    """ A file field whose cleaned value is a list of the files chosen, one or more. """
+
+    def clean(self, data, initial=None):
+        single = super(MultipleFileField, self).clean
+        if isinstance(data, (list, tuple)):
+            if not data:
+                return [single(None, initial)]
+            return [single(item, initial) for item in data]
+        return [single(data, initial)]
+
+
 class WorkdayCSVUploadForm(forms.Form):
     """
     The file picker at the top of the ingestion queue.
 
-    Validation here is only what can be judged from the file itself --
-    extension and size. Whether the contents are really a journal export is
-    the importer's call, and it can say something far more useful about a
-    file that is not.
+    Takes a journal export, Workday's Purchase Order Status report, or one of
+    each at once. Validation here is only what can be judged from the file
+    itself -- extension and size. Whether the contents are really an export is
+    the importer's call, and it can say something far more useful about a file
+    that is not.
     """
-    csv_file = forms.FileField(
-        label="Workday journal export",
-        help_text="Drag a .csv or .xlsx straight out of Workday. Re-uploading the same file "
-                  "is safe — lines already imported are skipped.",
-        widget=forms.ClearableFileInput(attrs={
+    csv_file = MultipleFileField(
+        label="Workday export",
+        help_text="Drag a .csv or .xlsx straight out of Workday: the journal export, the Purchase "
+                  "Order Status report, or both. Re-uploading the same file is safe — lines already "
+                  "imported are skipped.",
+        widget=MultipleFileInput(attrs={
             'accept': ('.csv,.tsv,.txt,.xlsx,.xlsm,text/csv,'
                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
             'class': 'hidden-file-input'}))
@@ -516,15 +535,19 @@ class WorkdayCSVUploadForm(forms.Form):
         journal lines is a few hundred kilobytes, so 15 MB means somebody
         picked the wrong file.
         """
-        f = self.cleaned_data['csv_file']
-        name = (f.name or '').lower()
-        if not name.endswith(CSV_EXTENSIONS + XLSX_EXTENSIONS):
-            raise ValidationError(
-                "That is neither a CSV nor an .xlsx workbook. Export the journal from Workday "
-                "in either format. (Old .xls files need saving as .xlsx first.)")
-        if f.size > 15 * 1024 * 1024:
-            raise ValidationError("That file is larger than 15 MB — is it really a journal export?")
-        return f
+        files = self.cleaned_data['csv_file']
+        if len(files) > 2:
+            raise ValidationError("Upload one journal export and one purchase order report at a time.")
+        for f in files:
+            name = (f.name or '').lower()
+            if not name.endswith(CSV_EXTENSIONS + XLSX_EXTENSIONS):
+                raise ValidationError(
+                    "%s is neither a CSV nor an .xlsx workbook. Export it from Workday in either "
+                    "format. (Old .xls files need saving as .xlsx first.)" % (f.name or "That file"))
+            if f.size > 15 * 1024 * 1024:
+                raise ValidationError("%s is larger than 15 MB — is it really a Workday export?"
+                                      % (f.name or "That file"))
+        return files
 
 
 # ---------------------------------------------------------------------------
@@ -857,9 +880,13 @@ class BaseAllocationForm(forms.ModelForm):
         pre-selected dropdown gets accepted without being read.
 
         Skipped entirely for a bound form (the Treasurer's own submission wins)
-        and for a saved entry (it already has answers).
+        and for a saved entry (it already has answers). A form with no bank
+        line can still be handed suggestions to fill in: a purchase order
+        upload's encumbrance lines are (see :class:`POEncumbranceLineForm`).
         """
-        if self.is_bound or self.instance.pk or self.parent_transaction is None:
+        if self.is_bound or self.instance.pk:
+            return
+        if self.parent_transaction is None and self._suggestions is None:
             return
 
         for name, suggestion in lookups_for_form(self.suggestions()).items():
@@ -1534,7 +1561,8 @@ class EncumbranceLineForm(BaseAllocationForm):
     def clean(self):
         """ Take the day the encumbrance was logged, and its description when the line has none. """
         cleaned = super(EncumbranceLineForm, self).clean()
-        if self.encumbrance_date:
+        # A line from a purchase order keeps the PO's date when edited later.
+        if self.encumbrance_date and not self.instance.po_line_id:
             self.instance.effective_date = self.encumbrance_date
         if not (cleaned.get('description') or '').strip():
             cleaned['description'] = self.encumbrance_description
@@ -1542,6 +1570,30 @@ class EncumbranceLineForm(BaseAllocationForm):
         self.instance.parent_transaction = None
         self.instance.status = TransactionStatus.PENDING
         return cleaned
+
+
+class POEncumbranceLineForm(EncumbranceLineForm):
+    """
+    One encumbrance line a purchase order upload proposes, on its review page.
+
+    The same form as a hand-made encumbrance's line, filled in from the PO line
+    the way the queue fills in a Workday line -- the PO line reads like one, and
+    its suggestions are handed in already worked out -- and starting on the side
+    of the account the PO line is in. Pass ``po_line`` and ``suggestions``.
+    """
+
+    def __init__(self, *args, **kwargs):
+        # Before the base runs: it sets the side while building the form.
+        self.po_line = kwargs.pop('po_line')
+        super(POEncumbranceLineForm, self).__init__(*args, **kwargs)
+
+    def _apply_partition_default(self):
+        """ Start on the PO line's account's side, as its journal line will. """
+        saved, self.parent_transaction = self.parent_transaction, self.po_line
+        try:
+            super(POEncumbranceLineForm, self)._apply_partition_default()
+        finally:
+            self.parent_transaction = saved
 
 
 class BaseEncumbranceLineFormSet(BaseInlineFormSet):

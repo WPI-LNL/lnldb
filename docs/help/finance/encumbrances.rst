@@ -44,6 +44,54 @@ Each line shows in the `Ledger` with the type *Encumbrance*, and in the *Encumbe
 `Balances` tab.
 
 
+Encumber Purchase Orders From Workday
+-------------------------------------
+
+Anything bought on a Workday purchase order can be encumbered from Workday's own report instead of typed in. The amounts
+include each line's share of the order's freight, and the boxes are filled in from the line memo the same way the queue
+fills them in.
+
+#. In Workday, run the **Purchase Order Status - CR V2** report for 226-AG for the whole fiscal year, and export it to
+   Excel. Run it for the whole year every time: what is already encumbered or charged is recognised and skipped.
+#. On the `Queue` tab, click `Import an export` and drop the file onto the box. You can drop the journal export with it;
+   the journal is imported first.
+#. The `Purchase orders` page lists what the report would encumber, under these headings:
+
+   - **New** -- open order lines with nothing encumbered yet. Each one is encumbered for what is still to be charged:
+     the goods, plus the line's share of freight, tax and other charges, less anything already imported.
+   - **Replaces your encumbrance** -- an encumbrance you made by hand that looks like this order. Applying it swaps your
+     encumbrance's line for the order's lines at the order's amounts, and keeps your fund, SGA line, category and event.
+     Check the order is the right one; it is ticked only when one order fits.
+   - **Needs you** -- lines lnldb couldn't fill in well enough to save, with the reason above them. They are not ticked.
+     Fill them in and tick them, or leave them.
+   - **Charged, then credited back** -- lines Workday charged and then credited back, but still holds open. That
+     happens when an order is cancelled, and also when the supplier will bill again, for example once the delivery is
+     received in Workday. They are not ticked: tick them if you expect to pay, or ask procurement to close the
+     purchase orders the section lists.
+
+   An encumbrance always stays on the SGA line -- funding request or budget -- that the memo names, even when the line
+   has less left than the order costs. A warning above it says by how much it goes over, so you can change the line
+   or charge part of it elsewhere. Charges and credits for the same order line that are still waiting in the queue
+   are counted, so a credit you haven't settled yet doesn't look like a shortfall.
+
+   Only charges that reached the journal count. A supplier that ships the wrong thing may bill for it and credit
+   the bill, again and again; Workday lists every one of those documents on the order, but each bill and its credit
+   cancel out, and a bill that never posted changes nothing. If the journal shows a line charged **more** than it
+   was ordered for, nothing is encumbered for it, and a warning under the lists says by how much, since a credit
+   should follow.
+#. Change any box you need to, untick anything you don't want, and click `Encumber`. Nothing is saved until you do.
+
+**If you click** `Cancel`, nothing is saved at all, and the next upload of the report shows everything again. **If you
+leave a line unticked** and encumber the rest, that line isn't remembered either: the next upload offers it again.
+
+Each encumbrance is dated the day its purchase order was raised. A purchase order's new lines go into one encumbrance
+named for the supplier and the order number. When their charges are imported, match them in the queue as below.
+
+.. note::
+    Only a funding request number in the memo decides the fund. A memo that ends in a fund's name, such as *Legacy*,
+    while Workday's Tracking says SGA Funding Request, goes under **Needs you** with a note saying both, so you choose.
+
+
 When the Charge Arrives
 -----------------------
 
@@ -112,4 +160,4 @@ it, at what was encumbered rather than what was charged. A warning says that bot
 still wanted. Removing one matched entry, with `Remove` on its page or the X on the split page, puts its money
 back the same way.
 
-`Last Modified: November 6, 2026`
+`Last Modified: November 28, 2026`

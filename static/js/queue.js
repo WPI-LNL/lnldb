@@ -39,7 +39,8 @@
 
     function showFile(files) {
         if (files && files.length) {
-            $name.text(files[0].name);
+            // The journal export and the purchase order report can come together.
+            $name.text($.map(files, function (file) { return file.name; }).join(', '));
             $btn.prop('disabled', false);
         } else {
             $name.text('');
@@ -84,7 +85,7 @@
                     $input[0].files = files;
                 } catch (err) {
                     var dt = new DataTransfer();
-                    dt.items.add(files[0]);
+                    $.each(files, function (index, file) { dt.items.add(file); });
                     $input[0].files = dt.files;
                 }
                 showFile(files);

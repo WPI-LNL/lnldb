@@ -49,6 +49,10 @@ Import the File
    or the wrong account -- click `Cancel` and nothing is saved.
 #. Click `Import`. The new lines appear in the queue.
 
+You can drop Workday's **Purchase Order Status** report into the same box, on its own or together with the journal
+export. The journal export is imported first, then the `Purchase orders` page opens to encumber what is still on order;
+see :doc:`encumbrances`.
+
 .. note::
     Every line you import goes into the queue and is settled by you, however old it is. An export that goes back
     further than anything already imported moves the books back to the start of its first fiscal year, and the
@@ -216,4 +220,4 @@ Check Against Workday
 Once the queue is empty, open the `Balances` tab and record Workday's current balance for each account. If the app's
 figure disagrees, a line is missing or was imported twice. See :doc:`balances`.
 
-`Last Modified: November 6, 2026`
+`Last Modified: November 28, 2026`

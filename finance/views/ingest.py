@@ -28,12 +28,14 @@ from finance.billing import bill_closed, bills_paid_from, mark_paid_from_payment
 from finance.calculators import bill_payments, latest_bill
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.forms import (BulkEncumbranceForm, BulkReconcileForm, EncumbranceForm,
-                           EncumbranceLineFormSet, ReconcileForm, WorkdayCSVUploadForm)
-from finance.importers import (ImportError_, discard_staged, import_workday_export,
-                               purge_stale_staged, read_staged, stage_upload)
+                           EncumbranceLineFormSet, POEncumbranceLineForm, ReconcileForm,
+                           WorkdayCSVUploadForm)
+from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, export_kind,
+                               import_workday_export, purge_stale_staged, read_staged, stage_upload)
 from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTransfer,  # NOQA
                             MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
                             dollars, fiscal_year_for, money)
+from finance.purchase_orders import apply_review, build_review, encumbrance_date, read_purchase_orders
 from finance.suggestions import (ENCUMBRANCE_CLOSE_ENOUGH, SUGGESTED_FIELDS,
                                  active_suggestion_rules,
                                  encumbrance_match_options, suggest_all,
@@ -43,6 +45,9 @@ from finance.suggestions import (ENCUMBRANCE_CLOSE_ENOUGH, SUGGESTED_FIELDS,
 #: The session, not a hidden form field, so a token cannot be replayed by
 #: anyone but the person who uploaded the file.
 STAGED_SESSION_KEY = 'finance_staged_import'
+
+#: The same for a Purchase Order Status report waiting for its review page.
+PO_STAGED_SESSION_KEY = 'finance_staged_purchase_orders'
 
 
 @login_required
@@ -194,6 +199,51 @@ def _clear_staged(request):
     return staged
 
 
+def _clear_staged_orders(request):
+    """ Drop a purchase order report waiting for its review page, file and all. """
+    staged = request.session.pop(PO_STAGED_SESSION_KEY, None)
+    if staged:
+        discard_staged(staged.get('token'))
+    return staged
+
+
+def _after_import(request):
+    """
+    Where an upload goes once its journal half is done: the purchase order
+    review when a report came with it, else the queue.
+    """
+    if request.session.get(PO_STAGED_SESSION_KEY):
+        return HttpResponseRedirect(reverse('finance:po-review'))
+    return HttpResponseRedirect(reverse('finance:queue'))
+
+
+def _sort_uploads(request, files):
+    """
+    ``(journal file, purchase order report)`` out of what was chosen, either
+    ``None``, or ``None`` after saying why the choice can't be used: a file
+    neither export, or two of one kind. A file whose header names neither is
+    taken as a journal export, whose importer then says what it expected.
+    """
+    journal = orders = None
+    for upload_file in files:
+        try:
+            kind = export_kind(upload_file, upload_file.name)
+        except ImportError_ as exc:
+            messages.error(request, "%s: %s" % (upload_file.name, exc))
+            return None
+        if kind == PURCHASE_ORDERS:
+            if orders is not None:
+                messages.error(request, "Those are two purchase order reports. Upload one at a time.")
+                return None
+            orders = upload_file
+        else:
+            if journal is not None:
+                messages.error(request, "Those are two journal exports. Upload one at a time.")
+                return None
+            journal = upload_file
+    return journal, orders
+
+
 @login_required
 @permission_required('finance.import_workdaytransaction', raise_exception=True)
 @require_POST
@@ -212,6 +262,10 @@ def upload(request):
     So nothing is written here. The file is parsed with ``dry_run``, staged in
     the file store, and its counts are put in front of the Treasurer;
     :func:`upload_confirm` runs the real import against the same bytes.
+
+    Workday's Purchase Order Status report can come with it, or on its own. It
+    is staged too and reviewed on its own page (:func:`po_review`), after the
+    journal is imported, so what it encumbers nets off the newest charges.
     """
     form = WorkdayCSVUploadForm(request.POST, request.FILES)
     redirect_to = reverse('finance:queue')
@@ -222,17 +276,38 @@ def upload(request):
                 messages.error(request, error)
         return HttpResponseRedirect(redirect_to)
 
-    upload_file = form.cleaned_data['csv_file']
     dry_run = form.cleaned_data.get('dry_run')
 
     # A second upload replaces the first rather than leaving it on disk.
     _clear_staged(request)
+    _clear_staged_orders(request)
     purge_stale_staged()
+
+    sorted_files = _sort_uploads(request, form.cleaned_data['csv_file'])
+    if sorted_files is None:
+        return HttpResponseRedirect(redirect_to)
+    upload_file, orders = sorted_files
+
+    if orders is not None:
+        # Read now, so a report that can't be read says so before anything else.
+        try:
+            read_purchase_orders(orders, orders.name)
+        except ImportError_ as exc:
+            messages.error(request, "%s: %s" % (orders.name, exc))
+            return HttpResponseRedirect(redirect_to)
+        request.session[PO_STAGED_SESSION_KEY] = {
+            'token': stage_upload(orders),
+            'filename': orders.name,
+        }
+        if upload_file is None:
+            # The review page is the preview: nothing is written until it is applied.
+            return HttpResponseRedirect(reverse('finance:po-review'))
 
     try:
         result = import_workday_export(upload_file, user=request.user,
                                        filename=upload_file.name, dry_run=True)
     except ImportError_ as exc:
+        _clear_staged_orders(request)
         messages.error(request, str(exc))
         return HttpResponseRedirect(redirect_to)
 
@@ -240,13 +315,13 @@ def upload(request):
     # asking "are you sure?" about it would be asking the same question twice.
     if dry_run:
         _report_import(request, result, dry_run=True)
-        return HttpResponseRedirect(redirect_to)
+        return _after_import(request)
 
     # Nothing to confirm: with no new lines the button does nothing either way,
     # and a confirmation screen offering to add zero rows is just a detour.
     if not result.created_count:
         _report_import(request, result)
-        return HttpResponseRedirect(redirect_to)
+        return _after_import(request)
 
     token = stage_upload(upload_file)
     request.session[STAGED_SESSION_KEY] = {
@@ -284,6 +359,7 @@ def upload(request):
         'preview_more': max(0, result.created_count - 8),
         'net_total': sum((r.preview.get('net_amount') or Decimal('0.00')
                           for r in result.created), Decimal('0.00')),
+        'orders_filename': (request.session.get(PO_STAGED_SESSION_KEY) or {}).get('filename'),
     }
     context.update(filter_context(request))
     return render(request, 'finance/import_confirm.html', context)
@@ -299,6 +375,7 @@ def upload_confirm(request):
 
     if request.POST.get('cancel'):
         _clear_staged(request)
+        _clear_staged_orders(request)
         messages.info(request, "Import cancelled — nothing was added.")
         return HttpResponseRedirect(redirect_to)
 
@@ -307,6 +384,7 @@ def upload_confirm(request):
         # Staged files expire, and a confirmation left open overnight is
         # exactly the one that should not quietly import itself in the morning.
         _clear_staged(request)
+        _clear_staged_orders(request)
         messages.error(request, "That upload is no longer waiting to be imported. "
                                 "Upload the file again.")
         return HttpResponseRedirect(redirect_to)
@@ -316,12 +394,106 @@ def upload_confirm(request):
                                        filename=staged.get('filename', ''))
     except ImportError_ as exc:
         _clear_staged(request)
+        _clear_staged_orders(request)
         messages.error(request, str(exc))
         return HttpResponseRedirect(redirect_to)
 
     _clear_staged(request)
     _report_import(request, result)
-    return HttpResponseRedirect(redirect_to)
+    return _after_import(request)
+
+
+def _po_row_form(row, data, dates):
+    """ The form for one encumbrance line a purchase order upload proposes. """
+    order = row.po_line.purchase_order
+    if order.number not in dates:
+        dates[order.number] = encumbrance_date(order)
+    description = (suggest_description(row.po_line) or row.po_line.item or row.po_line.memo)[:255]
+    return POEncumbranceLineForm(
+        data, prefix=row.prefix, po_line=row.po_line, suggestions=row.suggestions,
+        initial=dict(row.initial, amount=row.amount, description=description),
+        encumbrance_date=dates[order.number], encumbrance_description=order.encumbrance_name)
+
+
+@login_required
+@permission_required(('finance.import_workdaytransaction', 'finance.edit_subledger'),
+                     raise_exception=True)
+def po_review(request):
+    """
+    What an uploaded Purchase Order Status report would encumber, to check and apply.
+
+    Read again from the staged file on every visit, so the page always reflects
+    the ledger as it is now -- a line settled in another tab since is no longer
+    proposed. Nothing is written until the Treasurer applies it: then the report
+    is recorded and the ticked groups' encumbrances are written, in one go. See
+    :mod:`finance.purchase_orders`.
+    """
+    redirect_to = reverse('finance:queue')
+    staged = request.session.get(PO_STAGED_SESSION_KEY) or {}
+
+    if request.method == 'POST' and request.POST.get('cancel'):
+        _clear_staged_orders(request)
+        messages.info(request, "Nothing was encumbered.")
+        return HttpResponseRedirect(redirect_to)
+
+    handle = read_staged(staged.get('token'))
+    if handle is None:
+        _clear_staged_orders(request)
+        messages.error(request, "That purchase order report is no longer waiting to be reviewed. "
+                                "Upload it again.")
+        return HttpResponseRedirect(redirect_to)
+
+    try:
+        po_file = read_purchase_orders(handle, staged.get('filename', ''))
+    except ImportError_ as exc:
+        _clear_staged_orders(request)
+        messages.error(request, str(exc))
+        return HttpResponseRedirect(redirect_to)
+    review = build_review(po_file)
+
+    data = request.POST if request.method == 'POST' else None
+    dates = {}
+    for group in review.groups:
+        if data is not None:
+            group.ticked = bool(data.get(group.tick_name))
+        for row in group.rows:
+            row.form = _po_row_form(row, data, dates)
+
+    if data is not None:
+        chosen = [group for group in review.groups if group.ticked]
+        # Every ticked group's forms are validated, so all of their problems show at once.
+        valid = all([row.form.is_valid() for group in chosen for row in group.rows])
+        # A tick for a line that needs nothing now: settled or encumbered
+        # elsewhere since the page was drawn.
+        gone = [name for name in data if name.startswith('apply-') and review.group(name[6:]) is None]
+        if valid:
+            try:
+                result = apply_review(review, chosen, request.user)
+            except ValidationError as exc:
+                messages.error(request, "Nothing was encumbered: %s" % " ".join(exc.messages))
+            else:
+                _clear_staged_orders(request)
+                messages.success(request, result.summary())
+                if result.skipped or gone:
+                    messages.warning(
+                        request, "%s since this page was drawn, so %s left alone: %s."
+                        % ("Some lines were settled or encumbered elsewhere",
+                           "they were", _name_a_few(result.skipped + gone)))
+                return HttpResponseRedirect(redirect_to)
+        else:
+            messages.error(request, "Nothing was encumbered yet. Fix the lines marked below, "
+                                    "or untick them.")
+
+    context = {
+        'h2': "Purchase orders",
+        'fin_page': 'queue',
+        'review': review,
+        'filename': staged.get('filename', ''),
+        'errors': po_file.errors[:5],
+        'more_errors': max(0, len(po_file.errors) - 5),
+    }
+    context.update(filter_context(request))
+    return render(request, 'finance/po_review.html', context)
 
 
 def _bill_offer(txn, suggestions):

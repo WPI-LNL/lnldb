@@ -1459,3 +1459,23 @@ input.hidden-file-input { display: none; }
 .fin-brf-facts input.fin-brf-count { width: 90px; }
 .fin-brf-save { margin: 0 0 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 @media print { .fin-brf-facts input.fin-brf-count { border: 0; box-shadow: none; padding: 0; -webkit-appearance: none; appearance: none; } }
+
+/* ---- Purchase orders: what an uploaded report would encumber -------------- */
+
+.fin-po-head > td { background: var(--fin-surface-faint); border-top: 2px solid var(--fin-border) !important; }
+.fin-po-tick { font-weight: 400; margin: 0 12px 0 0; cursor: pointer; }
+.fin-po-tick input { margin: 0 6px 0 0; vertical-align: -1px; }
+.fin-po-supplier { margin-right: 8px; }
+.fin-po-figures { margin-left: 8px; }
+.fin-po-memo { margin-top: 4px; }
+.fin-po-replaces, .fin-po-note { margin-top: 4px; font-size: 12px; }
+.fin-po-note.is-warn { color: var(--fin-warn); }
+.fin-po-replaces .glyphicon, .fin-po-note .glyphicon { margin-right: 4px; }
+/* An unticked line is left out: faded, its boxes still there to fill in and tick. */
+.fin-po-group.is-off > .fin-po-line { opacity: 0.5; }
+.fin-po-group.is-off > .fin-po-head .fin-po-note.is-warn { color: var(--fin-muted); }
+/* Room for the figures and words each box holds; the table scrolls sideways before they shrink. */
+.fin-po-table input.fin-line-amount { min-width: 100px; }
+.fin-po-table input[name$="-description"] { min-width: 180px; }
+.fin-po-table select[name$="-project_tag"] { min-width: 120px; }
+.fin-po-table select[name$="-fund_source"] { min-width: 180px; }

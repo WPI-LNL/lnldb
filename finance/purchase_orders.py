@@ -1,0 +1,982 @@
+"""
+Workday's Purchase Order Status report -> encumbrances.
+
+The report lists every PO line for the fiscal year with its memo, its money and
+the supplier invoices charged to it so far. Read alongside the ledger, it says
+exactly what is still to be charged on each line, and the memo -- the same memo
+the charge will carry into the journal -- says where it goes. So the
+encumbrances a Treasurer used to type from each order can be proposed instead,
+filled in by the queue's own rules, and written with one click.
+
+Nothing here writes on upload. :func:`read_purchase_orders` parses the file,
+:func:`build_review` works out what it would change, and only
+:func:`apply_review`, after the Treasurer has looked, saves anything.
+
+How much to encumber is the line's obligation -- goods plus its share of
+freight, tax and other charges, which is what the journal will charge -- less
+what the ledger has already been charged for it. A journal line belongs to a PO
+line when Workday lists its invoice on the line and its memo is the line's memo
+(:func:`ledger_charges`). That figure agrees with Workday's own Obligation
+Amount Remaining whenever the journal export is current; when it is behind, it
+leaves the encumbrance in place for the invoices still to arrive.
+"""
+import datetime
+import re
+from collections import OrderedDict, defaultdict
+from decimal import Decimal
+
+import reversion
+from django.db import transaction
+from django.utils import timezone
+
+from finance.importers import (PURCHASE_ORDERS, _clean_header, _is_filled, _text,
+                               normalise_header, parse_date, parse_decimal, read_table)
+from finance.models import (ZERO, Encumbrance, FiscalYearClose, FRLineItem, FundSource,
+                            ParsedTransaction, PurchaseOrder, PurchaseOrderLine,
+                            TransactionStatus, WorkdayTransaction, dollars, fiscal_year_bounds,
+                            fiscal_year_for, identity_text, line_charge_problem, money,
+                            normalise_term)
+from finance.suggestions import (HIGH, KEPT, Suggestion, _line_words, _same_word,
+                                 active_suggestion_rules, suggest_all)
+
+# ---------------------------------------------------------------------------
+# Reading the report
+# ---------------------------------------------------------------------------
+
+#: The report's columns, by cleaned header. Anything else is ignored.
+PO_COLUMNS = {
+    'purchase order': 'purchase_order',
+    'po line': 'po_line',
+    'item description': 'item',
+    'po status': 'po_status',
+    'po line receipt status': 'receipt_status',
+    'document date': 'document_date',
+    'requester': 'requester',
+    'supplier': 'supplier',
+    'supplier invoice line': 'invoices',
+    'document payment status': 'payment_status',
+    'extended amount': 'extended',
+    'freight amount': 'freight',
+    'tax amount': 'tax',
+    'other charges': 'other',
+    'obligation amount': 'obligation',
+    'invoiced po amount': 'invoiced',
+    'obligation amount remaining': 'workday_remaining',
+    'line memo': 'memo',
+    'spend category': 'spend_category',
+    'worktags': 'worktags',
+    'total po amount': 'total',
+    'quantity': 'quantity',
+    'unit cost': 'unit_cost',
+}
+
+#: "26100578-PO - Line 2": the PO's number, then the line's.
+PO_LINE_KEY = re.compile(r'^\s*(?P<po>.+?)\s*-\s*line\s+(?P<line>\d+)\s*$', re.IGNORECASE)
+
+#: One invoice in the Supplier Invoice Line cell, which lists every invoice and
+#: adjustment on the line: "Supplier Invoice: 26100367-SINV  - 6513.6".
+INVOICE = re.compile(r'(Supplier Invoice(?: Adjustment)?)\s*:\s*(\S+)\s+-\s+(-?[\d,]*\.?\d+)',
+                     re.IGNORECASE)
+
+MONEY_FIELDS = ('extended', 'freight', 'tax', 'other', 'obligation', 'invoiced', 'workday_remaining')
+
+
+def parse_invoices(cell):
+    """ ``[{'kind', 'number', 'amount'}]`` from a Supplier Invoice Line cell, amounts as text. """
+    out = []
+    for kind, number, amount in INVOICE.findall(_text(cell)):
+        value = parse_decimal(amount)
+        out.append({'kind': ' '.join(word.capitalize() for word in kind.split()),
+                    'number': number.upper(), 'amount': str(value if value is not None else ZERO)})
+    return out
+
+
+def parse_worktags(cell):
+    """
+    The Worktags cell -- "Fund: 810-FD Agency", "Tracking: SGA Funding Request",
+    one per line -- as a dict keyed the way the journal importer keys its
+    columns, so a PO line and its journal line answer ``worktag()`` alike.
+    """
+    out = {}
+    for part in re.split(r'[\r\n]+', _text(cell)):
+        if ':' not in part:
+            continue
+        key, value = part.split(':', 1)
+        key, value = normalise_header(key.strip()), value.strip()
+        if key and value:
+            out[key] = value
+    return out
+
+
+class POFile(object):
+    """
+    One upload of the report: its PO lines, de-duplicated, as unsaved model
+    instances, and the rows that could not be read.
+
+    A line appears once per supplier invoice on it, with the same cells, so the
+    first row of each line is kept and the invoices of all of them are joined.
+    """
+
+    def __init__(self, filename=''):
+        self.filename = filename
+        self.orders = OrderedDict()     # number -> PurchaseOrder (unsaved)
+        self.lines = OrderedDict()      # (number, line number) -> PurchaseOrderLine (unsaved)
+        self.errors = []                # (row number, message)
+        self.row_count = 0
+
+    def __len__(self):
+        return len(self.lines)
+
+
+def read_purchase_orders(file_obj, filename=''):
+    """
+    Parse the Purchase Order Status report.
+
+    :raises ImportError_: when the file is not that report at all.
+    :returns: :class:`POFile`
+    """
+    header_row, data_rows = read_table(file_obj, filename, kind=PURCHASE_ORDERS)
+    columns = {}
+    for index, cell in enumerate(header_row):
+        name = PO_COLUMNS.get(_clean_header(_text(cell)))
+        if name and name not in columns:
+            columns[name] = index
+
+    result = POFile(filename)
+
+    def cell(row, name):
+        index = columns.get(name)
+        return row[index] if index is not None and index < len(row) else None
+
+    for row_number, row in data_rows:
+        if not any(_is_filled(value) for value in row):
+            continue
+        result.row_count += 1
+        key_text = _text(cell(row, 'po_line'))
+        match = PO_LINE_KEY.match(key_text)
+        if match is None:
+            result.errors.append((row_number, "Could not read the PO Line %r." % key_text))
+            continue
+        number = (_text(cell(row, 'purchase_order')) or match.group('po')).upper()
+        line_number = int(match.group('line'))
+        key = (number, line_number)
+
+        invoices = parse_invoices(cell(row, 'invoices'))
+        if key in result.lines:
+            known = result.lines[key].invoices
+            seen = {(invoice['kind'], invoice['number']) for invoice in known}
+            known.extend(invoice for invoice in invoices
+                         if (invoice['kind'], invoice['number']) not in seen)
+            continue
+
+        amounts = {name: parse_decimal(cell(row, name)) for name in MONEY_FIELDS}
+        if amounts['obligation'] is None:
+            parts = [amounts[name] for name in ('extended', 'freight', 'tax', 'other')]
+            if all(part is None for part in parts):
+                result.errors.append((row_number, "%s has no Obligation Amount." % key_text))
+                continue
+            amounts['obligation'] = sum((part or ZERO for part in parts), ZERO)
+
+        order = result.orders.get(number)
+        if order is None:
+            order = PurchaseOrder(
+                number=number[:32], supplier=_text(cell(row, 'supplier'))[:255],
+                requester=_text(cell(row, 'requester'))[:255],
+                document_date=parse_date(cell(row, 'document_date')),
+                status=_text(cell(row, 'po_status'))[:32], total=parse_decimal(cell(row, 'total')),
+                source_file=filename[:255])
+            result.orders[number] = order
+
+        worktags = parse_worktags(cell(row, 'worktags'))
+        for name in ('quantity', 'unit_cost'):
+            value = _text(cell(row, name))
+            if value:
+                worktags[name] = value
+        line = PurchaseOrderLine(
+            purchase_order=order, line_number=line_number,
+            item=_text(cell(row, 'item')), memo=_text(cell(row, 'memo')),
+            workday_spend_category=_text(cell(row, 'spend_category'))[:128],
+            receipt_status=_text(cell(row, 'receipt_status'))[:64],
+            payment_status=_text(cell(row, 'payment_status'))[:64],
+            invoices=invoices, worktags=worktags,
+            **{name: value if value is not None else ZERO for name, value in amounts.items()})
+        result.lines[key] = line
+    return result
+
+
+# ---------------------------------------------------------------------------
+# What the ledger already has
+# ---------------------------------------------------------------------------
+
+def same_memo(one, other):
+    """ Whether two memos are the same text, ignoring case and runs of spaces. """
+    return bool(identity_text(one)) and identity_text(one) == identity_text(other)
+
+
+def ledger_charges(lines):
+    """
+    ``{key: [WorkdayTransaction]}``: the journal lines charged to each PO line.
+
+    A journal line belongs to a PO line when Workday lists its invoice on that
+    line (its Operational Transaction reads "Supplier Invoice: <number>") and
+    its memo is the line's memo. Every invoice on the example report that was in
+    the ledger matched this way. When one invoice carries two lines with the
+    same memo, the line whose listed invoice amount is nearest takes it. A
+    journal line is only ever counted once.
+
+    :param lines: ``{key: PurchaseOrderLine}``
+    """
+    by_reference = defaultdict(list)
+    for key, line in lines.items():
+        for invoice in line.invoices or []:
+            reference = "%s: %s" % (invoice['kind'], invoice['number'])
+            by_reference[identity_text(reference)].append((key, line, invoice))
+
+    out = defaultdict(list)
+    if not by_reference:
+        return out
+    references = {"%s: %s" % (invoice['kind'], invoice['number'])
+                  for line in lines.values() for invoice in line.invoices or []}
+    for txn in (WorkdayTransaction.objects.filter(operational_transaction__in=references)
+                .order_by('accounting_date', 'pk')):
+        candidates = [(key, line, invoice)
+                      for key, line, invoice in by_reference.get(identity_text(txn.operational_transaction), [])
+                      if same_memo(txn.journal_line_memo, line.memo)]
+        if not candidates:
+            continue
+        amount = abs(money(txn.net_amount))
+        candidates.sort(key=lambda item: abs(amount - abs(money(Decimal(item[2]['amount'])))))
+        out[candidates[0][0]].append(txn)
+    return out
+
+
+def charged(transactions):
+    """ What a PO line has cost so far: its journal lines, money out positive, credits off. """
+    return -sum((money(txn.net_amount) for txn in transactions), ZERO)
+
+
+def encumbrance_date(order):
+    """
+    The day an encumbrance for ``order`` is dated: the day the PO was raised,
+    when the money was committed in Workday. A PO from a year already closed
+    takes the first day of the next open year instead, so a late upload does
+    not change a closed year's figures.
+    """
+    day = order.document_date or timezone.localdate()
+    closed = set(FiscalYearClose.objects.values_list('fiscal_year', flat=True))
+    while fiscal_year_for(day) in closed:
+        day = fiscal_year_bounds(fiscal_year_for(day))[1] + datetime.timedelta(days=1)
+    return day
+
+
+# ---------------------------------------------------------------------------
+# What the upload proposes
+# ---------------------------------------------------------------------------
+
+NEW, ADOPT, CREDITED, NEEDS_YOU = 'new', 'adopt', 'credited', 'needs_you'
+
+#: Sections of the review page, in order: (kind, heading, explanation). The
+#: explanations are listed in the page's folded *How this works*.
+SECTIONS = (
+    (NEW, "New", "open purchase order lines with nothing encumbered for them yet."),
+    (ADOPT, "Replaces your encumbrance",
+     "an encumbrance you made by hand that looks like this order. Applying it replaces your "
+     "encumbrance's line with the PO's lines at the PO's amounts, and keeps your fund, SGA line, "
+     "category and event. Ticked only when one order fits."),
+    (NEEDS_YOU, "Needs you",
+     "lines that couldn't be saved as filled in; the reason is above each. Not ticked: fill them "
+     "in and tick them, or leave them."),
+    (CREDITED, "Charged, then credited back",
+     "Workday charged these lines, credited the charge back, and still holds them open. That "
+     "happens when an order is cancelled, and also when the supplier will bill again, for "
+     "example once the delivery is received in Workday. Not ticked: tick them if you expect to "
+     "pay, or ask procurement to close the purchase orders listed."),
+)
+
+#: How close a hand-made encumbrance's amount must be to a PO's to replace it:
+#: the same tolerance an encumbrance stretches by when its charge arrives.
+ADOPT_TOLERANCE = Decimal('0.25')
+
+#: Words too common in memos and descriptions to say two of them are the same order.
+COMMON_WORDS = frozenset((
+    'and', 'for', 'the', 'with', 'from', 'new', 'replacement', 'replacements', 'restock',
+    'order', 'orders', 'lnl', 'wpi', 'maintenance', 'repair', 'consumables', 'legacy',
+    'equipment', 'rental', 'rentals', 'shipping', 'misc', 'parts', 'supplies', 'case', 'cases',
+))
+
+
+class ProposalRow(object):
+    """ One encumbrance line an upload proposes, before its form is built. """
+
+    def __init__(self, prefix, po_line, amount, suggestions, initial=None):
+        self.prefix = prefix
+        self.po_line = po_line
+        self.amount = money(amount)
+        self.suggestions = suggestions
+        self.initial = dict(initial or {})
+        self.form = None
+
+
+class ProposalGroup(object):
+    """
+    What applying one tick box does: one PO line encumbered, or one hand-made
+    encumbrance line replaced by its PO's lines.
+    """
+
+    def __init__(self, kind, key, po_lines, ticked=True, replaces=None):
+        self.kind = kind
+        self.key = key
+        self.po_lines = po_lines
+        self.ticked = ticked
+        self.replaces = replaces
+        self.rows = []
+        #: Facts worth knowing; and things to check before ticking, shown louder.
+        self.notes = []
+        self.warnings = []
+
+    @property
+    def order(self):
+        return self.po_lines[0].purchase_order
+
+    @property
+    def total(self):
+        return sum((row.amount for row in self.rows), ZERO)
+
+    @property
+    def tick_name(self):
+        return 'apply-%s' % self.key
+
+    @property
+    def lines_label(self):
+        """ ``26100578-PO · lines 3, 4, 5`` """
+        numbers = [str(line.line_number) for line in self.po_lines]
+        return "%s · line%s %s" % (self.order.number, 's' if len(numbers) > 1 else '',
+                                   ', '.join(numbers))
+
+    @property
+    def memos(self):
+        """ The lines' memos, each once, or their items where a memo is blank. """
+        out = []
+        for line in self.po_lines:
+            text = line.memo or line.item
+            if text and text not in out:
+                out.append(text)
+        return out
+
+    @property
+    def goods(self):
+        return sum((money(line.extended) for line in self.po_lines), ZERO)
+
+    @property
+    def extras(self):
+        """ Freight, tax and other charges on the lines. """
+        return sum((line.extras for line in self.po_lines), ZERO)
+
+    @property
+    def obligation(self):
+        return sum((money(line.obligation) for line in self.po_lines), ZERO)
+
+    @property
+    def account(self):
+        """ The account the lines are in, e.g. ``226-AG``, or ``''``. """
+        return self.po_lines[0].partition_code_label
+
+
+class Review(object):
+    """ Everything one upload of the report would change, for the review page. """
+
+    def __init__(self, po_file):
+        self.po_file = po_file
+        self.groups = []
+        self.charged_in_full = 0
+        self.on_finished_orders = 0
+        self.already_encumbered = 0
+        # [(po_line, how much more than its order the ledger has charged)]
+        self.over_charged = []
+
+    def groups_of(self, kind):
+        return [group for group in self.groups if group.kind == kind]
+
+    @property
+    def sections(self):
+        """ ``[(kind, heading, explanation, groups)]`` for the sections that have any. """
+        return [(kind, heading, text, self.groups_of(kind)) for kind, heading, text in SECTIONS
+                if self.groups_of(kind)]
+
+    @property
+    def nothing_to_do(self):
+        """ The lines needing nothing, counted by why, as phrases for the page's footer. """
+        out = []
+        for count, what in ((self.charged_in_full, "already charged in full"),
+                            (self.on_finished_orders, "on closed purchase orders"),
+                            (self.already_encumbered, "already encumbered")):
+            if count:
+                out.append("%s line%s %s" % (count, '' if count == 1 else 's', what))
+        return out
+
+    @property
+    def over_charged_warnings(self):
+        """
+        One sentence per line the ledger has charged past its order. A supplier
+        that ships the wrong thing often bills again and credits later, so
+        nothing is encumbered for it, but the treasurer should know.
+        """
+        return ["%s · line %s (%s) is charged %s more than ordered, so nothing is encumbered for it. "
+                "If the supplier billed twice, a credit should follow."
+                % (line.purchase_order.number, line.line_number, line.purchase_order.supplier,
+                   dollars(excess))
+                for line, excess in self.over_charged]
+
+    @property
+    def ticked_total(self):
+        return sum((group.total for group in self.groups if group.ticked), ZERO)
+
+    @property
+    def all_sections(self):
+        """ Every section's heading and explanation, for *How this works*. """
+        return [(heading, text) for kind, heading, text in SECTIONS]
+
+    @property
+    def credited_orders(self):
+        """ The PO numbers holding lines charged and credited back, for procurement. """
+        numbers = []
+        for group in self.groups_of(CREDITED):
+            if group.order.number not in numbers:
+                numbers.append(group.order.number)
+        return numbers
+
+    def group(self, key):
+        for group in self.groups:
+            if group.key == key:
+                return group
+        return None
+
+
+def _key(*parts):
+    """ A form prefix from ``parts``: letters, digits and hyphens only. """
+    return re.sub(r'[^A-Za-z0-9]+', '-', '-'.join(str(part) for part in parts)).strip('-').lower()
+
+
+def _existing_lines(po_file):
+    """ ``{key: saved PurchaseOrderLine}`` for the lines of this file already on record. """
+    out = {}
+    numbers = list(po_file.orders)
+    for line in (PurchaseOrderLine.objects.filter(purchase_order__number__in=numbers)
+                 .select_related('purchase_order')):
+        out[(line.purchase_order.number, line.line_number)] = line
+    return out
+
+
+def _charged_and_credited(line):
+    """
+    Invoiced at some point but nothing invoiced now, and still open: the
+    supplier's invoices were credited back, and Workday kept the line. The
+    report can't say whether the order was cancelled or will be billed again.
+    """
+    return bool(line.invoices) and not money(line.invoiced) and money(line.workday_remaining) > 0
+
+
+def _words(text):
+    """
+    The words worth comparing in ``text``: the words the queue matches an SGA
+    line's name on (:func:`finance.suggestions._line_words`), less ones every
+    order shares, and each pair of neighbouring words joined, so "Roadcases"
+    meets "Road Cases".
+    """
+    tokens = re.findall(r'[a-z]+|\d+', (text or '').lower())
+    words = {word for word in _line_words(text) if word not in COMMON_WORDS}
+    words.update(one + two for one, two in zip(tokens, tokens[1:]) if one not in COMMON_WORDS)
+    return words
+
+
+def _shares_a_word(text, candidates):
+    mine = _words(text)
+    return any(_same_word(word, other) for word in mine for other in candidates)
+
+
+def _hand_text(entry):
+    header = entry.encumbrance.description if entry.encumbrance_id else ''
+    return ' '.join(filter(None, (header, entry.description, entry.audit_explanation)))
+
+
+def _names_the_order(entry, lines):
+    """
+    Whether a hand-made encumbrance line says it is for these PO lines: it names
+    the supplier (its first word: "B&H", "Amazon") or the PO's number, shares a
+    distinctive word with a memo or item, or is charged to the SGA line a memo
+    names. ``lines`` is ``[(PurchaseOrderLine, suggestions)]``.
+    """
+    order = lines[0][0].purchase_order
+    text = _hand_text(entry)
+    tokens = re.findall(r'[a-z0-9&]+', text.lower())
+    digits = re.sub(r'\D', '', order.number)
+    if digits and digits in re.sub(r'\D', ' ', text).split():
+        return True
+    brand = re.findall(r'[a-z0-9&]+', (order.supplier or '').lower())
+    if brand and brand[0] in tokens:
+        return True
+    for line, suggestions in lines:
+        if _shares_a_word(text, _words(' '.join((line.memo, line.item)))):
+            return True
+        target = suggestions.get('fr_line_target')
+        if entry.fr_line_target_id and target is not None and target.value == entry.fr_line_target_id:
+            return True
+    return False
+
+
+def _close(amount, target):
+    target = abs(money(target))
+    return bool(target) and abs(abs(money(amount)) - target) <= target * ADOPT_TOLERANCE
+
+
+def _adoptions(open_lines, amounts, suggestions):
+    """
+    ``[(hand-made line, [PO line keys], ambiguous)]``: each hand-made open
+    encumbrance line that looks like some of this upload's open PO lines.
+    ``open_lines``, ``amounts`` and ``suggestions`` are all keyed by PO line key.
+
+    A line is compared with each PO line on its own, the lines of one PO that
+    go to the same fund, and every open line of one PO; its amount must be
+    within :data:`ADOPT_TOLERANCE` of their goods or of what is to be
+    encumbered, and it must name the order (:func:`_names_the_order`). Closer
+    amounts win, then a single PO line over several. Each PO line is taken once.
+    """
+    by_order = defaultdict(list)
+    for key, line in open_lines.items():
+        by_order[line.purchase_order.number].append(key)
+
+    candidate_sets = []
+    for number, keys in by_order.items():
+        for key in keys:
+            candidate_sets.append((key,))
+        by_fund = defaultdict(list)
+        for key in keys:
+            fund = suggestions[key].get('fund_source')
+            by_fund[fund.value if fund is not None else None].append(key)
+        for group in by_fund.values():
+            if len(group) > 1:
+                candidate_sets.append(tuple(group))
+        if len(keys) > 1 and tuple(keys) not in candidate_sets:
+            candidate_sets.append(tuple(keys))
+
+    hand_lines = list(ParsedTransaction.objects
+                      .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING,
+                              amount__lt=0, po_line__isnull=True, encumbrance__isnull=False)
+                      .select_related('encumbrance', 'fund_source').order_by('pk'))
+
+    scored = []
+    for entry in hand_lines:
+        options = []
+        for keys in candidate_sets:
+            lines = [open_lines[key] for key in keys]
+            goods = sum((money(line.extended) for line in lines), ZERO)
+            owed = sum((amounts[key] for key in keys), ZERO)
+            if not (_close(entry.amount, goods) or _close(entry.amount, owed)):
+                continue
+            if not _names_the_order(entry, [(open_lines[key], suggestions[key]) for key in keys]):
+                continue
+            gap = min(abs(abs(money(entry.amount)) - goods), abs(abs(money(entry.amount)) - owed))
+            options.append(((gap / max(goods, owed, Decimal('0.01')), len(keys)), keys))
+        options.sort(key=lambda option: option[0])
+        if options:
+            scored.append((entry, options))
+
+    # The best fits claim their lines first.
+    scored.sort(key=lambda item: item[1][0][0])
+    taken = set()
+    out = []
+    for entry, options in scored:
+        free = [option for option in options if not taken.intersection(option[1])]
+        if not free:
+            continue
+        best = free[0]
+        ambiguous = len(free) > 1 and free[1][0] == best[0]
+        taken.update(best[1])
+        out.append((entry, list(best[1]), ambiguous))
+    return out
+
+
+def _kept_suggestions(entry):
+    """
+    A hand-made encumbrance line's own routing, as suggestions that fill the
+    boxes in and say where they came from: the Treasurer's encumbrance beats
+    the memo.
+    """
+    reason = 'Your encumbrance “%s”' % (entry.encumbrance.description if entry.encumbrance_id
+                                        else entry.description)
+    out = {}
+    pairs = (('fund_source', entry.fund_source), ('spend_category', entry.lnl_spend_category),
+             ('fr_line_target', entry.fr_line_target), ('linked_event', entry.linked_event))
+    for key, value in pairs:
+        if value is not None:
+            out[key] = Suggestion(value.pk, HIGH, reason, str(value), source=KEPT)
+    if entry.fr_line_target is not None:
+        request = entry.fr_line_target.funding_request
+        out['fr_request'] = Suggestion(request.pk, HIGH, reason, str(request), source=KEPT)
+    return out
+
+
+def _line_left(line_pk, cache):
+    """ What an SGA line has left, or ``None`` while it is pending SGA approval. """
+    if line_pk not in cache:
+        line = FRLineItem.objects.select_related('funding_request').filter(pk=line_pk).first()
+        cache[line_pk] = (line, line.remaining if line is not None else None)
+    return cache[line_pk]
+
+
+def waiting_in_queue(transactions):
+    """
+    What a PO line's imported but unsettled journal lines will still do to its
+    SGA line once settled: a credit gives money back (+), a charge uses it (-).
+    """
+    return sum((money(txn.unallocated_amount) for txn in transactions), ZERO)
+
+
+def _over_warning(sga_line_pk, needed, cache, waiting=ZERO):
+    """
+    A warning when encumbering ``needed`` more on an SGA line -- a funding
+    request's or a budget's -- takes it past what it has left, or ``''``.
+
+    The encumbrance stays on that line either way. Running short is the
+    Treasurer's to resolve, and nothing is ever moved to another fund to make
+    it fit. ``waiting`` (see :func:`waiting_in_queue`) is counted as if already
+    settled, so a credit still in the queue doesn't read as a shortfall.
+    Proposals on one line share ``cache``, so two PO lines on it add up.
+    """
+    sga_line, left = _line_left(sga_line_pk, cache)
+    if sga_line is None or left is None:
+        return ''
+    have = money(left) + money(waiting)
+    cache[sga_line_pk] = (sga_line, have - money(needed))
+    if money(needed) <= have:
+        return ''
+    queue = ''
+    if waiting:
+        queue = (", counting %s %s for this PO line still waiting in the queue"
+                 % (dollars(abs(waiting)), "of credits" if waiting > 0 else "of charges"))
+    if have > 0:
+        situation = ("%s has %s left%s, so this goes %s over it"
+                     % (sga_line.label, dollars(have), queue, dollars(money(needed) - have)))
+    else:
+        situation = "%s has nothing left%s, so all of this goes over it" % (sga_line.label, queue)
+    return ("%s. It is still encumbered there: if SGA won't pay all of it, change the line or "
+            "charge part of it elsewhere." % situation)
+
+
+def _fund_named_in(memo):
+    """
+    The fund a memo names in words -- "Workbox, Cases, Legacy" -- or ``None``.
+    The suggestions don't read this (only a request number decides the fund
+    from a memo), so it is only used to point out a disagreement.
+    """
+    segments = {normalise_term(part) for part in re.split(r'[,()]', memo or '') if part.strip()}
+    for source in FundSource.objects.active():
+        names = {normalise_term(source.name), normalise_term(source.slug)}
+        names.update(normalise_term(value) for value in (source.workday_tracking_values or '').split(','))
+        if segments & (names - {''}):
+            return source
+    return None
+
+
+def _fund_note(po_line, suggestions):
+    """
+    Says so when the fund filled in disagrees with Workday's Tracking or with a
+    fund the memo names in words, so the Treasurer looks before ticking.
+    """
+    from finance.models import fund_source_for_tracking
+    fund = suggestions.get('fund_source')
+    if fund is None:
+        return ''
+    chosen = FundSource.objects.filter(pk=fund.value).first()
+    named = _fund_named_in(po_line.memo)
+    if named is not None and named.pk != fund.value:
+        return ("The memo says %s, but %s is filled in (%s). Check which is right."
+                % (named, chosen, fund.reason))
+    tracking = po_line.worktag('tracking')
+    tracked = fund_source_for_tracking(tracking) if tracking else None
+    if tracked is not None and tracked.pk != fund.value:
+        return ("Workday's Tracking says %s; %s is filled in from the memo, which wins. Check which "
+                "is right." % (tracking, chosen))
+    return ''
+
+
+def _needs_you(po_line, suggestions):
+    """
+    Why lnldb can't fill a line in well enough to tick it, or ``''``: what
+    saving it as filled in would be refused for, said before anyone clicks.
+    """
+    if po_line.matched_partition_code is None:
+        return ("Its Student Organization (%s) is neither account lnldb knows."
+                % (po_line.partition_worktag or "blank"))
+    if suggestions.get('warning'):
+        return suggestions['warning']
+    fund = suggestions.get('fund_source')
+    if fund is None or not fund.is_lookup:
+        return "Nothing in the memo or Workday's worktags says which fund it comes out of."
+    target = suggestions.get('fr_line_target')
+    sga_line = (FRLineItem.objects.filter(pk=target.value).first()
+                if target is not None and target.is_lookup else None)
+    problem = line_charge_problem(FundSource.objects.filter(pk=fund.value).first(), sga_line)
+    if problem:
+        return problem
+    category = suggestions.get('spend_category')
+    if category is None or not category.is_lookup:
+        return "Nothing in the memo or Workday's worktags says which spend category it is."
+    return ''
+
+
+def build_review(po_file):
+    """
+    Work out what an upload proposes, without writing anything.
+
+    Every open PO line still owed money is either already encumbered (left
+    alone), charged and credited back, taken over by a hand-made encumbrance that
+    looks like it, or proposed new -- under *Needs you* when its memo doesn't
+    say enough to fill it in.
+    """
+    review = Review(po_file)
+    existing = _existing_lines(po_file)
+    charges = ledger_charges(po_file.lines)
+    rules = active_suggestion_rules()
+
+    encumbered = set(ParsedTransaction.objects
+                     .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING,
+                             po_line__in=list(existing.values()))
+                     .values_list('po_line_id', flat=True))
+
+    open_lines = OrderedDict()
+    amounts = {}
+    credited = []
+    for key, line in po_file.lines.items():
+        saved = existing.get(key)
+        if saved is not None and saved.pk in encumbered:
+            review.already_encumbered += 1
+            continue
+        if line.purchase_order.is_finished:
+            review.on_finished_orders += 1
+            continue
+        # Only what reached the ledger counts: an invoice Workday lists but never
+        # posted (a wrong shipment's, say) changes nothing, and an invoice and
+        # the credit that undoes it cancel out however many times it happens.
+        owed = money(line.obligation) - charged(charges.get(key, []))
+        if owed < 0:
+            review.over_charged.append((line, -owed))
+            continue
+        if owed == 0:
+            review.charged_in_full += 1
+            continue
+        amounts[key] = owed
+        if _charged_and_credited(line):
+            credited.append(key)
+        else:
+            open_lines[key] = line
+
+    # Keyed by the line's key: an unsaved model instance can't be a dict key.
+    suggestions = {}
+    for key in list(open_lines) + credited:
+        suggestions[key] = suggest_all(po_file.lines[key], rules=rules)
+
+    def waiting(keys):
+        return sum((waiting_in_queue(charges.get(key, [])) for key in keys), ZERO)
+
+    left_cache = {}
+    taken = set()
+    for entry, keys, ambiguous in _adoptions(open_lines, amounts, suggestions):
+        group = ProposalGroup(ADOPT, _key('h', entry.pk), [open_lines[key] for key in keys],
+                              ticked=not ambiguous, replaces=entry)
+        kept = _kept_suggestions(entry)
+        initial = {'project_tag': entry.project_tag_id, 'is_projection': entry.is_projection}
+        for index, key in enumerate(keys):
+            line = open_lines[key]
+            group.rows.append(ProposalRow('%s-%s' % (group.key, index), line, amounts[key], kept,
+                                          initial))
+        difference = group.total - abs(money(entry.amount))
+        if difference:
+            group.notes.append(
+                "Your encumbrance holds %s; the PO's line%s come%s to %s%s."
+                % (dollars(abs(money(entry.amount))), 's' if len(keys) > 1 else '',
+                   '' if len(keys) > 1 else 's', dollars(group.total),
+                   ", %s of it freight, tax and other charges"
+                   % dollars(sum((line.extras for line in group.po_lines), ZERO))
+                   if any(line.extras for line in group.po_lines) else ''))
+        if ambiguous:
+            group.warnings.append("It looks just as much like other lines of this upload, so it "
+                                  "isn't ticked. Check it is the right order before applying.")
+        if entry.fr_line_target_id:
+            # The line already counts what was encumbered by hand; only the
+            # difference is new.
+            over = _over_warning(entry.fr_line_target_id, difference, left_cache, waiting(keys))
+            if over:
+                group.warnings.append(over)
+        review.groups.append(group)
+        taken.update(keys)
+
+    for key, line in open_lines.items():
+        if key in taken:
+            continue
+        line_suggestions = suggestions[key]
+        problem = _needs_you(line, line_suggestions)
+        group = ProposalGroup(NEEDS_YOU if problem else NEW, _key('l', key[0], key[1]), [line],
+                              ticked=not problem)
+        if problem:
+            group.warnings.append(problem)
+        note = _fund_note(line, line_suggestions)
+        if note:
+            group.warnings.append(note)
+        if amounts[key] < money(line.obligation):
+            group.notes.append("%s of the line is already charged in the ledger, so only the %s "
+                               "still to come is encumbered."
+                               % (dollars(money(line.obligation) - amounts[key]), dollars(amounts[key])))
+        target = line_suggestions.get('fr_line_target')
+        if target is not None and target.is_lookup:
+            over = _over_warning(target.value, amounts[key], left_cache, waiting([key]))
+            if over:
+                group.warnings.append(over)
+        group.rows = [ProposalRow(group.key + '-0', line, amounts[key], line_suggestions)]
+        review.groups.append(group)
+
+    for key in credited:
+        line = po_file.lines[key]
+        group = ProposalGroup(CREDITED, _key('l', key[0], key[1]), [line], ticked=False)
+        group.rows = [ProposalRow(group.key + '-0', line, amounts[key], suggestions[key])]
+        review.groups.append(group)
+
+    # Grouped by order on the page, oldest first, then by line.
+    review.groups.sort(key=lambda group: (group.order.document_date or datetime.date.min,
+                                          group.order.number, group.po_lines[0].line_number))
+    return review
+
+
+# ---------------------------------------------------------------------------
+# Applying it
+# ---------------------------------------------------------------------------
+
+def save_purchase_orders(po_file, user=None):
+    """
+    Record the report as Workday shows it now, and return ``{key: saved line}``.
+
+    A row is saved only when something on it changed, so its history holds one
+    version per change rather than one per upload. When the date and person
+    last seen change, the PO is updated in place.
+    """
+    now = timezone.now()
+    saved_orders = {order.number: order for order in
+                    PurchaseOrder.objects.filter(number__in=list(po_file.orders))}
+    order_fields = ('supplier', 'requester', 'document_date', 'status', 'total')
+    for number, parsed in po_file.orders.items():
+        order = saved_orders.get(number)
+        if order is None:
+            parsed.last_seen_on, parsed.last_seen_by = now, user
+            parsed.save()
+            saved_orders[number] = parsed
+            continue
+        changed = [name for name in order_fields if getattr(order, name) != getattr(parsed, name)]
+        for name in changed:
+            setattr(order, name, getattr(parsed, name))
+        if changed:
+            order.save()
+    PurchaseOrder.objects.filter(number__in=list(po_file.orders)).update(
+        last_seen_on=now, last_seen_by=user, source_file=po_file.filename[:255])
+
+    existing = _existing_lines(po_file)
+    line_fields = ('item', 'memo', 'workday_spend_category', 'receipt_status', 'payment_status',
+                   'invoices', 'worktags') + MONEY_FIELDS
+    out = {}
+    for key, parsed in po_file.lines.items():
+        order = saved_orders[key[0]]
+        line = existing.get(key)
+        if line is None:
+            parsed.purchase_order = order
+            parsed.save()
+            out[key] = parsed
+            continue
+        changed = [name for name in line_fields if getattr(line, name) != getattr(parsed, name)]
+        if 'obligation' in changed:
+            line.last_obligation = line.obligation
+        for name in changed:
+            setattr(line, name, getattr(parsed, name))
+        if changed:
+            line.save()
+        out[key] = line
+    return out
+
+
+class ApplyResult(object):
+    """ What applying a review did, for the message afterwards. """
+
+    def __init__(self):
+        self.lines = 0
+        self.total = ZERO
+        self.orders = set()
+        self.replaced = 0
+        self.skipped = []
+
+    def summary(self):
+        if not self.lines:
+            return "Saved the purchase orders. Nothing was encumbered."
+        text = "Encumbered %s on %s line%s of %s purchase order%s." % (
+            dollars(self.total), self.lines, '' if self.lines == 1 else 's',
+            len(self.orders), '' if len(self.orders) == 1 else 's')
+        if self.replaced:
+            text += " %s of your encumbrance%s %s replaced by %s PO's." % (
+                self.replaced, '' if self.replaced == 1 else 's',
+                'was' if self.replaced == 1 else 'were', 'its' if self.replaced == 1 else 'their')
+        return text
+
+
+def _po_encumbrance(order):
+    """ The encumbrance an upload keeps for ``order``, made the first time. """
+    found = (Encumbrance.objects.filter(purchase_order=order, description=order.encumbrance_name)
+             .order_by('pk').first())
+    if found is None:
+        found = Encumbrance.objects.create(description=order.encumbrance_name, purchase_order=order)
+    return found
+
+
+@transaction.atomic
+def apply_review(review, ticked_groups, user=None):
+    """
+    Save the report and write the ticked groups' encumbrances.
+
+    Every group's forms must already be valid. A group whose hand-made
+    encumbrance line was matched or removed since the page was drawn is skipped
+    and named, rather than replaced.
+    """
+    result = ApplyResult()
+    with reversion.create_revision():
+        reversion.set_user(user)
+        reversion.set_comment("Encumbered from the purchase order report %s"
+                              % review.po_file.filename)
+        saved = save_purchase_orders(review.po_file, user)
+        by_identity = {id(line): saved[key] for key, line in review.po_file.lines.items()}
+
+        for group in ticked_groups:
+            header = None
+            if group.kind == ADOPT:
+                entry = (ParsedTransaction.objects.select_for_update()
+                         .filter(pk=group.replaces.pk, parent_transaction__isnull=True).first())
+                if entry is None:
+                    result.skipped.append(group.replaces.description or str(group.replaces))
+                    continue
+                header = entry.encumbrance
+                entry.delete()
+                result.replaced += 1
+            for row in group.rows:
+                po_line = by_identity[id(row.po_line)]
+                if header is None:
+                    header = _po_encumbrance(po_line.purchase_order)
+                if header.purchase_order_id is None:
+                    header.purchase_order = po_line.purchase_order
+                    header.save()
+                line = row.form.save(commit=False)
+                line.encumbrance = header
+                line.po_line = po_line
+                line.parent_transaction = None
+                line.status = TransactionStatus.PENDING
+                line.created_by = user
+                line.full_clean()
+                line.save()
+                result.lines += 1
+                result.total += abs(money(line.amount))
+                result.orders.add(po_line.purchase_order_id)
+    return result

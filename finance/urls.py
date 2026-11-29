@@ -28,6 +28,7 @@ urlpatterns = [
     re_path(r'^queue/$', views.queue, name="queue"),
     re_path(r'^queue/upload/$', views.upload, name="upload"),
     re_path(r'^queue/upload/confirm/$', views.upload_confirm, name="upload-confirm"),
+    re_path(r'^queue/upload/purchase-orders/$', views.po_review, name="po-review"),
     re_path(r'^queue/bulk/$', views.bulk_reconcile, name="bulk-reconcile"),
     re_path(r'^queue/bulk/encumbrance/$', views.bulk_match_encumbrance,
             name="bulk-match-encumbrance"),

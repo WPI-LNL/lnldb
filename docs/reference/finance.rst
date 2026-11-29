@@ -107,6 +107,9 @@ The queue                 Every line that is not settled, however old   ``Workda
 Encumbrance               Money set aside for a purchase Workday has    An ``Encumbrance``; each of its
                           not shown yet, drawn down when it does. One   lines is a ``ParsedTransaction``
                           or more lines, each on its own fund           with no ``parent_transaction``
+Purchase order (PO)       A Workday order to a supplier, from the       ``PurchaseOrder``,
+                          Purchase Order Status report. Its open lines  ``PurchaseOrderLine``,
+                          are proposed as encumbrances                  ``finance.purchase_orders``
 Refund                    Money back for a purchase. It un-spends       ``refund_of``
                           rather than earning
 Account, org code         226-AG or 315-AG, read from Workday's         ``PartitionCode``
@@ -205,7 +208,10 @@ Three more pages are reached from those: one bank line
 (``transaction/<pk>/``, with its split form and undo), one entry
 (``entry/<pk>/``, with its receipt and audit trail), and *Add Encumbrance*
 (``encumbrance/new/``; an existing one is changed at ``encumbrance/<pk>/`` and
-deleted at ``encumbrance/<pk>/delete/``). Outside the app, an event's *Billing* tab shows that
+deleted at ``encumbrance/<pk>/delete/``). Uploading Workday's purchase order report
+opens *Purchase orders* (``queue/upload/purchase-orders/``), where its proposed
+encumbrances are checked and applied; it needs ``edit_subledger`` as well as
+``import_workdaytransaction``. Outside the app, an event's *Billing* tab shows that
 event's figures, and the Django admin's *Financial Subledger* section holds
 everything in *What is editable without a deploy*.
 
@@ -240,7 +246,10 @@ Where                                        What it holds
 ===========================================  ===========================================================
 :mod:`finance.models`                        Every table, the accounting rules, the fiscal year and
                                              money helpers, and the cached settings
-:mod:`finance.importers`                     Reading a Workday export into bank lines
+:mod:`finance.importers`                     Reading a Workday export into bank lines, and telling a
+                                             journal export from the purchase order report
+:mod:`finance.purchase_orders`               The purchase order report: what it would encumber, and
+                                             applying that; see *Encumbrances from purchase orders*
 :mod:`finance.suggestions`                   What the queue fills in, and what it only offers
 :mod:`finance.forms`                         Every form, and the rules that remove a field rather than
                                              validate it
@@ -268,7 +277,8 @@ Where                                        What it holds
 ``finance/tests/``                           The test suite; its map is :mod:`finance.tests`
 ``site_tmpl/finance/``                       The templates, whose comments explain the layout choices
 ``static/js/``, ``static/css/finance.css``   ``queue.js``, ``routing.js``, ``split.js``,
-                                             ``fr_lines.js``, ``ledger.js``, ``charts.js``
+                                             ``fr_lines.js``, ``ledger.js``, ``charts.js``,
+                                             ``po_review.js``
 ``fixtures/groups.json``                     Who holds the finance permissions
 ===========================================  ===========================================================
 
@@ -337,7 +347,7 @@ Treasurer's questions:
 
 The stages were built through forty-one migrations, all against one
 development database, and none of them had ever run anywhere else. They were
-collapsed twice before the app was first deployed, into four, and one has been
+collapsed twice before the app was first deployed, into four, and four have been
 added since:
 
 ==========================================  ======================================================
@@ -364,6 +374,9 @@ Migration                                   What it does
                                             them*
 ``0007_held_before_match``                  What an encumbrance line held before the charge that
                                             finished it, for undoing that charge
+``0008_purchase_orders``                    Workday's purchase orders and their lines, and the
+                                            PO an encumbrance and each of its lines is for; see
+                                            *Encumbrances from purchase orders*
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -1401,6 +1414,103 @@ The queue's *Undo* is offered after a match as after any other settle. It goes
 through the same view as *Undo settling*, which puts what came from the
 encumbrance back on it rather than deleting it (see `Undoing settling`_). The
 row's note then stays up as a warning saying so.
+
+Encumbrances from purchase orders
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Most of LNL's spending goes through a Workday purchase order, and Workday's
+*Purchase Order Status – CR V2* report lists every PO line for the fiscal year:
+its memo, its money, and every supplier invoice charged to it so far. Uploaded
+in the queue's Import box -- on its own or with a journal export, told apart by
+its header (:func:`finance.importers.export_kind`) -- it proposes the
+encumbrances a Treasurer used to type from each order
+(:mod:`finance.purchase_orders`).
+
+**What is encumbered** is the line's *Obligation Amount* less what the ledger
+has already been charged for it. The obligation is the goods plus the line's
+share of the PO's freight, tax and other charges, which is what the journal
+charges the line: Workday spreads a PO's freight across its lines by size and
+the report shows each line's share. A journal line is the PO line's when the
+report lists its invoice on the line and its Journal Line Memo is the line's
+memo (:func:`~finance.purchase_orders.ledger_charges`). Every invoice on the
+first real report that was already imported matched that way, and the figure it
+gives agreed to the cent with Workday's own *Obligation Amount Remaining* on
+every open line. The ledger is used rather than that column so that, when the
+journal export is behind, the encumbrance is there for the invoices still to
+arrive. A journal line counts as soon as it is imported, settled or not, so an
+invoice waiting in the queue is never encumbered a second time. A closed PO is
+never encumbered.
+
+**Nothing is written on upload.** The report is staged like a journal export
+and shown on a review page (``queue/upload/purchase-orders/``,
+:func:`finance.views.ingest.po_review`), read again from the staged file on
+every visit so it reflects the ledger as it is. Each proposal is a tick box:
+
+* *New* -- an open line with nothing encumbered for it. Its boxes are filled by
+  :func:`~finance.suggestions.suggest_all`, exactly as a queue row's are: a
+  :class:`~finance.models.PurchaseOrderLine` reads like a journal line (memo,
+  supplier, worktags, date, amount), because it is the line that will arrive
+  later with the same memo. It starts on the side of its account, as its
+  journal line will (``AccountLine``, shared by both).
+* *Replaces your encumbrance* -- a hand-made open encumbrance line that looks
+  like the order: within 25% of the goods or of what is to be encumbered, for
+  one PO line, the lines of one PO on one fund, or all of a PO's open lines,
+  and naming the supplier's first word, the PO number, a distinctive word of a
+  memo or item, or the SGA line a memo names. The report has no requisition
+  number, so this is a resemblance and is only ever proposed. Applying it
+  replaces the hand-made line inside its own encumbrance and keeps its routing:
+  the Treasurer's encumbrance beats the memo (``kept`` captions).
+* *Needs you* -- what saving it as filled in would be refused for, said before
+  anyone clicks: an org code that is neither account, a request number lnldb
+  doesn't have, a fund that draws on a request with no line, or no spend
+  category. Unticked. Only a request number decides the fund from a memo, so a
+  memo that names another fund in words is pointed out, not obeyed.
+* *Charged, then credited back* -- invoiced at some point, nothing invoiced
+  now, still open: the supplier's invoices were credited back and Workday kept
+  the line. The report can't tell a cancelled order from one the supplier will
+  bill again (an Amazon order whose delivery was never received in Workday looks
+  exactly like this), so the lines are unticked and the page lists the PO
+  numbers in case procurement should close them.
+
+An encumbrance always stays on the SGA line -- a funding request's or a
+budget's -- that its memo names, even past what the line has left. Nothing is
+ever moved to another fund to make it fit: the Treasurer chose (2026-11-29) a
+warning instead, saying how far over it goes
+(:func:`~finance.purchase_orders._over_warning`). What the line has left counts
+the PO line's journal lines that are imported but not yet settled as if they
+were (:func:`~finance.purchase_orders.waiting_in_queue`): a credit waiting in
+the queue gives money back to the line, and a charge waiting there uses it. That
+is what keeps a supplier's tangle of credits and re-invoices from reading as a
+shortfall -- the Color Force lenses on 26090379-PO, where a $226.80 credit
+sat unsettled, were the case. Proposals on one SGA line in one upload add up.
+
+What is still to come is the obligation less the ledger's charges, never the
+report's invoice list. That supplier kept shipping the wrong lenses, billing each
+shipment and crediting the bill; Workday lists four $226.80 bills and two
+adjustments on the line, and only one adjustment ever reached the journal. A
+bill and its credit cancel out however often it happens, and a bill that never
+posted changes nothing. A line the ledger has charged past its order is not
+encumbered and not counted as "charged in full" either: it is listed in
+``Review.over_charged`` and warned about under the sections, since a credit
+should follow. Phase 2 must keep the same balance when charges are matched: a
+credit refunding an entry drawn from an encumbrance goes back on that
+encumbrance while the PO line is open.
+Each line is dated the PO's Document Date, the day the money was
+committed, or the first day of the next open year when that year is closed
+(:func:`~finance.purchase_orders.encumbrance_date`). A PO's new lines go in one
+encumbrance named for the supplier and the PO; every line points at its PO line
+(``ParsedTransaction.po_line``), and keeps pointing at it once matched.
+
+Applying records the report too (:func:`~finance.purchase_orders.save_purchase_orders`):
+``PurchaseOrder`` and ``PurchaseOrderLine`` hold what Workday last showed,
+updated in place and saved only when something changed, so their history in
+django-reversion has a version per change rather than per upload. Unlike bank
+lines they are a status report, not the record of what happened, and no money
+lives on them. A second upload proposes nothing already encumbered.
+
+For now, matching the charges to these encumbrances in the queue is done by
+hand, as for any encumbrance, and a line that changed in Workday or the
+leftover on a closed PO is not proposed: an upload only adds what is missing.
 
 
 Costs that belong to one event
