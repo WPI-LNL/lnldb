@@ -3076,6 +3076,9 @@ class Encumbrance(models.Model):
     It has no date of its own. Money is encumbered from the moment it is
     logged until its Workday line is matched, so its open lines are dated the
     day it was logged (:attr:`logged_on`) and count on every balance from then.
+    A purchase order's lines are dated the day the PO was raised instead, when
+    the money was committed in Workday
+    (:func:`finance.purchase_orders.encumbrance_date`).
     """
     glyphicon = 'bookmark'
 

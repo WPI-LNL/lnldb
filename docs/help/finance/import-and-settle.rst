@@ -53,6 +53,18 @@ You can drop Workday's **Purchase Order Status** report into the same box, on it
 export. The journal export is imported first, then the `Purchase orders` page opens to encumber what is still on order;
 see :doc:`encumbrances`.
 
+The box tells the two files apart by their column headings, so it doesn't matter what they are called or which you pick
+first. It takes at most one of each, and nothing is imported when the choice can't be used:
+
+- **Two journal exports, or two reports:** the queue says so. Upload them one at a time.
+- **A file that is neither**, chosen with another file: the queue names it, for example *budget.xlsx is neither a
+  journal export nor a purchase order report*. Check you picked the right file.
+- **A single file that is neither:** the message names the column headings each export should have, so you can see
+  what is missing.
+- **The report without permission to edit the subledger:** the report encumbers money, so it needs that permission as
+  well. The queue says so, and nothing is imported, not even a journal export you dropped with it. Upload the journal
+  export on its own.
+
 .. note::
     Every line you import goes into the queue and is settled by you, however old it is. An export that goes back
     further than anything already imported moves the books back to the start of its first fiscal year, and the
@@ -220,4 +232,4 @@ Check Against Workday
 Once the queue is empty, open the `Balances` tab and record Workday's current balance for each account. If the app's
 figure disagrees, a line is missing or was imported twice. See :doc:`balances`.
 
-`Last Modified: November 28, 2026`
+`Last Modified: November 30, 2026`

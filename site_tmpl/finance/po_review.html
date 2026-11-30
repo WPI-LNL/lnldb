@@ -94,6 +94,8 @@
                                                     {# What the page showed, so a line changed elsewhere since is left alone rather than changed again. #}
                                                     <input type="hidden" name="held-{{ group.key }}" value="{{ group.held }}">
                                                 {% endif %}
+                                                {# So a line gone by the time this is applied is named as shown here. #}
+                                                <input type="hidden" name="label-{{ group.key }}" value="{{ group.lines_label }}">
                                                 <strong>{{ group.lines_label }}</strong>
                                             </label>
                                             <span class="fin-po-supplier">{{ group.order.supplier }}</span>
@@ -167,7 +169,8 @@
                                                 <td>{{ form.project_tag }}</td>
                                                 <td class="text-center" title="{{ form.is_projection.help_text }}">{{ form.is_projection }}</td>
                                             </tr>
-                                            {% if form.errors %}
+                                            {# Only ticked lines are checked, so only theirs are shown. #}
+                                            {% if group.ticked and form.errors %}
                                                 <tr class="fin-row-errors"><td colspan="8">
                                                     <div class="text-danger fin-small">
                                                         {% for field, field_errors in form.errors.items %}

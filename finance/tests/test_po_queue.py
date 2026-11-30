@@ -209,6 +209,29 @@ class DrawTests(POQueueTestCase):
         # $350 + $200 against a $400 order.
         self.assertIn('charged $150.00 more than ordered', response['message'])
 
+    def test_undoing_a_match_puts_the_line_back_on_the_po_date(self):
+        """
+        Not on the day the encumbrance was logged (today here), which can be in
+        another fiscal year: the PO was raised Sep 11, and the line was dated then.
+        """
+        for amount in ('-50.00', '-20.00'):     # the whole line, then a slice off it
+            self.open.amount = Decimal('-50.00')
+            self.open.parent_transaction = None
+            self.open.status = TransactionStatus.PENDING
+            self.open.effective_date = datetime.date(2026, 9, 11)
+            self.open.save()
+            ParsedTransaction.objects.filter(encumbrance=self.header).exclude(pk=self.open.pk).delete()
+            bill = self.journal_line('Supplier Invoice: 2-SINV', amount)
+            self.match(bill)
+            if amount == '-20.00':
+                # The slice has nowhere to go back to.
+                self.open.delete()
+            self.client.post(reverse('finance:unreconcile', args=[bill.pk]),
+                             HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            back = ParsedTransaction.objects.get(po_line=self.po_line, parent_transaction__isnull=True)
+            self.assertEqual(back.effective_date, datetime.date(2026, 9, 11), amount)
+            self.assertEqual(back.po_line, self.po_line)
+
     def test_match_and_settle_all_draws_every_listed_bill_oldest_first(self):
         early = self.journal_line('Supplier Invoice: 2-SINV', '-30.00', date=datetime.date(2026, 10, 1))
         late = self.journal_line('Supplier Invoice: 4-SINV', '-30.00', date=datetime.date(2026, 10, 9))

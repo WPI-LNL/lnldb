@@ -494,6 +494,14 @@ encumbrance only from its date, so one dated next month left the money free
 to spend until then. The migration that dropped the field moved any open line
 dated after its encumbrance was logged back to that day.
 
+A line made from a purchase order is the exception: it is dated the day the PO
+was raised (:func:`~finance.purchase_orders.encumbrance_date`), when Workday
+committed the money, which can be weeks before the report was uploaded and the
+encumbrance logged. Everything that re-dates an open line keeps to that:
+``EncumbranceLineForm.clean`` leaves a PO line's date alone when the
+encumbrance page is saved, and undoing a match puts it back on the PO's date
+(see `Undoing settling`_).
+
 Enforced accounting rules
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1221,8 +1229,17 @@ which came from the bank line. The two shapes a match writes go back differently
   and the slice is deleted. If that line has closed since (a later charge took
   it), or the slice has a receipt on it, the slice becomes an open line itself.
 
-Either way the line is dated the day the encumbrance was logged
-(``Encumbrance.logged_on``), as every open line is. The
+Either way the line is dated as an open line of its kind is: a purchase
+order's on the day the PO was raised
+(:func:`~finance.purchase_orders.encumbrance_date`), any other on the day the
+encumbrance was logged (``Encumbrance.logged_on``). Dating a PO line by
+``logged_on`` would move it whenever the report was uploaded after the order
+was raised: a PO raised 2026-06-15 and uploaded 2026-07-10 would leave FY26 for
+FY27 on its first undo, and the balances and burndowns of both years would
+change. ``test_po_queue`` undoes both shapes on a PO line and checks the date.
+A slice keeps its ``po_line`` (``_slice_from_encumbrance`` copies it), so one
+that becomes an open line again is still the PO's, and a later upload never
+mistakes it for a hand-made encumbrance it could replace. The
 message is a warning that names both changes -- the line unsettled and the
 encumbrance restored -- because the second is easy to miss when only the first was
 meant.
@@ -1457,14 +1474,17 @@ every visit so it reflects the ledger as it is. Each proposal is a tick box:
 * *Replaces your encumbrance* -- a hand-made open encumbrance line that looks
   like the order: within 25% of the goods or of what is to be encumbered, for
   one PO line, the lines of one PO on one fund, or all of a PO's open lines,
-  and naming the supplier's first word, the PO number, a distinctive word of a
-  memo or item, or the SGA line a memo names. The report has no requisition
+  and naming the supplier (its first word that isn't one of ``COMMON_WORDS`` or
+  a single letter, so "Home" of "The Home Depot"), the PO number, a distinctive
+  word of a memo or item, or the SGA line a memo names. The report has no requisition
   number, so this is a resemblance and is only ever proposed. Applying it
   replaces the hand-made line inside its own encumbrance and keeps its routing:
   the Treasurer's encumbrance beats the memo (``kept`` captions).
 * *Needs you* -- what saving it as filled in would be refused for, said before
   anyone clicks: an org code that is neither account, a request number lnldb
-  doesn't have, a fund that draws on a request with no line, or no spend
+  doesn't have, a fund that draws on a request with no line, an SGA line the
+  form doesn't offer for the encumbrance's date (another year's, which a closed
+  year's PO dated into the next one names, or a closed request's), or no spend
   category. Unticked. Only a request number decides the fund from a memo, so a
   memo that names another fund in words is pointed out, not obeyed.
 * *Charged, then credited back* -- invoiced at some point, nothing invoiced
@@ -1598,6 +1618,109 @@ loads only the PO lines naming the invoice or the memo.
   (:func:`~finance.purchase_orders.take_back_from_encumbrance`). So the Color
   Force loop -- wrong shipment, bill, credit, over and over -- leaves the
   encumbrance where it started.
+
+
+Uploading, reviewing and applying safely
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A review of the first build (2026-11-30) found ways the page could write the
+wrong thing, or refuse the right one. Each rule below is what stops one, and
+each has a test in ``test_purchase_orders`` or ``test_po_queue``.
+
+**Sorting the upload.** The Import box takes one or two files, and
+:func:`~finance.views.ingest._sort_uploads` reads each header with
+:func:`~finance.importers.export_kind` to tell a journal export from the report.
+Two of one kind are refused ("Upload one at a time"). A single file whose header
+is neither is still handed to the journal importer, whose error names the
+headings of both exports, so the Treasurer can see what is missing. But a file that is neither, chosen *with* another
+file, is named as "neither a journal export nor a purchase order report". If it
+were counted as a journal, a real journal beside it would be refused as "two
+journal exports", which points at the wrong file.
+
+**Permission.** The review page writes encumbrances, so it needs
+``edit_subledger`` as well as ``import_workdaytransaction``. ``upload`` checks
+the same pair before it stages a report. Without ``edit_subledger`` it says why
+and stages nothing, and a journal export uploaded with the report is not
+imported either, so the Treasurer re-uploads it alone rather than half the
+upload going through. Before this check, such a user was redirected to a 403,
+with the staged report left in their session.
+
+**PO numbers.** ``PurchaseOrder.number`` holds 32 characters
+(``PO_NUMBER_LENGTH``). A longer number is a row error, listed with the rows
+that couldn't be read. It used to be cut short on the model while the report's
+lines stayed keyed by the full number, so the next upload looked up the full
+number, didn't find it, and failed on the unique constraint. Workday's numbers
+are a dozen characters, so a longer one is a column read wrong, not a real
+order.
+
+**Who it is for.** A hand-made encumbrance names the order when it contains the
+supplier's *brand*: :func:`~finance.purchase_orders._brand`, the supplier's
+first word that isn't in ``COMMON_WORDS`` and isn't one letter. Taking the
+first word as it stood made "the" the brand of *The Home Depot*. Almost every
+description contains "the", so any hand-made line within 25% of a Home Depot
+line became a ticked *Replaces* group, which deletes the hand-made line when
+applied. Now "Lamps for the spring show" is left alone and "Home Depot run" is
+proposed.
+
+**SGA lines the form can't hold.** A line goes under *Needs you* when the SGA
+line its memo names isn't one the form can offer
+(:func:`~finance.purchase_orders._not_offered`). The form offers only the open,
+chargeable lines of the encumbrance's own fiscal year
+(``BaseAllocationForm._offer_lines``), and a pre-fill it doesn't offer is
+dropped without a word (``_offers``). Without this check, the group showed as
+ticked and ready, its SGA line box rendered empty, and Encumber failed the
+fund's "needs an SGA line" rule. Applying is all or nothing, so one such line
+stopped every other ticked line from being written. The usual cause is a closed
+year: ``encumbrance_date`` moves a closed FY26 order to 2026-07-01, and its memo
+still names an FY26 line. The warning names the line, both years, and the
+closed year's new date, and asks for the line to be picked, with *Other year*
+ticked if it really is the old one. A line on a closed request, or one SGA
+approved nothing on, gets the same treatment.
+
+**Errors only on ticked lines.** Only ticked groups are validated, but every
+row's form is bound to the POST. The template's ``form.errors`` would run
+validation on an unticked row too, and show "This field is required" under a
+*Needs you* line the Treasurer had deliberately left alone. So a row's errors are
+shown only when its group is ticked.
+
+**Lines gone since the page was drawn.** Each group posts ``label-<key>`` with
+its tick, carrying the label the page showed (``26100578-PO · line 2``). A tick
+whose group no longer exists is named by that label in the warning, instead of
+by its raw field name (``apply-l-26100578-po-2``).
+
+**Applying the same page twice** -- a double click, or the page applied in two
+tabs -- writes each line once. Building the review is slow (``suggest_all`` and
+a form per line), so two quick POSTs both work out the same proposals before
+either writes. Three things stop the second POST from writing them again:
+
+1. ``po_review.js`` disables Encumber on submit. It turns the button back on
+   when the page is restored from the browser's back-forward cache, since the
+   page would otherwise reappear with the button dead. The button has no
+   ``name``, so disabling it changes nothing in the POST.
+2. :func:`~finance.purchase_orders.apply_review` first locks the report's
+   existing ``PurchaseOrder`` rows (``select_for_update``), before it reads
+   anything else. A second apply of the same report waits there until the
+   first commits. Taking the lock first matters on MySQL: under REPEATABLE READ
+   the snapshot starts at the first plain read, so a read before the lock would
+   keep seeing the ledger from before the first apply.
+3. Each group that adds lines (*New*, *Needs you*, *Credited*, *Replaces*) is
+   skipped and named when any of its PO lines already has an open encumbrance
+   line (:func:`~finance.purchase_orders._encumbered_since`). The review only
+   proposes such a group for a PO line with none, so one found now was written
+   after the page was drawn. The check is a locking read for the same snapshot
+   reason. *Changed* and *Finished* groups already had their own check, against
+   ``held-<key>`` and in ``_adjust``.
+
+A report's first apply has no ``PurchaseOrder`` rows to lock yet. Then both
+requests try to insert the same order, and the second fails on the unique
+number. ``apply_review`` is atomic, so that second request writes nothing, and
+``po_review`` catches the ``IntegrityError``, says the report was being applied
+elsewhere, and redirects to the page, which is rebuilt to show what is left.
+SQLite on a dev machine serializes writers anyway.
+
+**Who made it.** An encumbrance created for a PO by an upload records the
+person applying it in ``created_by``, as a hand-made one does. The lines in it
+already did.
 
 
 Costs that belong to one event

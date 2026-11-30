@@ -48,6 +48,19 @@
     });
     $form.on('input change', '.fin-line-amount', recalc);
 
+    /* One click applies once: a second, while the page is still working out
+       the first, would encumber every line again (the server skips lines
+       encumbered since, but needn't be asked). The button has no name, so
+       disabling it changes nothing that is posted. */
+    $form.on('submit', function () {
+        $apply.prop('disabled', true).addClass('fin-busy');
+    });
+    /* Back to the page from the browser's cache: usable again. */
+    $(window).on('pageshow', function () {
+        $apply.removeClass('fin-busy');
+        recalc();
+    });
+
     function escapeHtml(text) {
         return $('<div>').text(text).html();
     }

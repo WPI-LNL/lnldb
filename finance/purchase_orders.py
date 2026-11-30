@@ -81,6 +81,9 @@ INVOICE = re.compile(r'(Supplier Invoice(?: Adjustment)?)\s*:\s*(\S+)\s+-\s+(-?[
 
 MONEY_FIELDS = ('extended', 'freight', 'tax', 'other', 'obligation', 'invoiced', 'workday_remaining')
 
+#: The longest PO number :class:`PurchaseOrder` holds.
+PO_NUMBER_LENGTH = PurchaseOrder._meta.get_field('number').max_length
+
 
 def parse_invoices(cell):
     """ ``[{'kind', 'number', 'amount'}]`` from a Supplier Invoice Line cell, amounts as text. """
@@ -159,6 +162,12 @@ def read_purchase_orders(file_obj, filename=''):
             result.errors.append((row_number, "Could not read the PO Line %r." % key_text))
             continue
         number = (_text(cell(row, 'purchase_order')) or match.group('po')).upper()
+        if len(number) > PO_NUMBER_LENGTH:
+            # Cut short it would no longer find itself on the next upload, and
+            # two orders could become one; Workday's numbers are a dozen characters.
+            result.errors.append((row_number, "The Purchase Order %r is longer than %s characters."
+                                  % (number, PO_NUMBER_LENGTH)))
+            continue
         line_number = int(match.group('line'))
         key = (number, line_number)
 
@@ -181,7 +190,7 @@ def read_purchase_orders(file_obj, filename=''):
         order = result.orders.get(number)
         if order is None:
             order = PurchaseOrder(
-                number=number[:32], supplier=_text(cell(row, 'supplier'))[:255],
+                number=number, supplier=_text(cell(row, 'supplier'))[:255],
                 requester=_text(cell(row, 'requester'))[:255],
                 document_date=parse_date(cell(row, 'document_date')),
                 status=_text(cell(row, 'po_status'))[:32], total=parse_decimal(cell(row, 'total')),
@@ -584,12 +593,23 @@ def _hand_text(entry):
     return ' '.join(filter(None, (header, entry.description, entry.audit_explanation)))
 
 
+def _brand(supplier):
+    """
+    The word a supplier goes by: its first that isn't a common word or a single
+    letter -- "B&H", "Amazon", "Home" of "The Home Depot" -- or ``''``.
+    """
+    for word in re.findall(r'[a-z0-9&]+', (supplier or '').lower()):
+        if len(word) > 1 and word not in COMMON_WORDS:
+            return word
+    return ''
+
+
 def _names_the_order(entry, lines):
     """
     Whether a hand-made encumbrance line says it is for these PO lines: it names
-    the supplier (its first word: "B&H", "Amazon") or the PO's number, shares a
-    distinctive word with a memo or item, or is charged to the SGA line a memo
-    names. ``lines`` is ``[(PurchaseOrderLine, suggestions)]``.
+    the supplier (:func:`_brand`) or the PO's number, shares a distinctive word
+    with a memo or item, or is charged to the SGA line a memo names. ``lines``
+    is ``[(PurchaseOrderLine, suggestions)]``.
     """
     order = lines[0][0].purchase_order
     text = _hand_text(entry)
@@ -597,8 +617,8 @@ def _names_the_order(entry, lines):
     digits = re.sub(r'\D', '', order.number)
     if digits and digits in re.sub(r'\D', ' ', text).split():
         return True
-    brand = re.findall(r'[a-z0-9&]+', (order.supplier or '').lower())
-    if brand and brand[0] in tokens:
+    brand = _brand(order.supplier)
+    if brand and brand in tokens:
         return True
     for line, suggestions in lines:
         if _shares_a_word(text, _words(' '.join((line.memo, line.item)))):
@@ -788,10 +808,35 @@ def _fund_note(po_line, suggestions):
     return ''
 
 
-def _needs_you(po_line, suggestions):
+def _not_offered(sga_line, day):
+    """
+    Why the review's form can't fill ``sga_line`` in for an encumbrance dated
+    ``day``, or ``''``. The form offers only the open lines of that day's year
+    (:meth:`finance.forms.BaseAllocationForm._offer_lines`), so the box would
+    render empty, and saving it would be refused.
+    """
+    from finance.forms import open_fr_lines
+    year = fiscal_year_for(day)
+    if open_fr_lines().filter(pk=sga_line.pk, funding_request__fiscal_year=year).exists():
+        return ''
+    request = sga_line.funding_request
+    if request.fiscal_year != year:
+        closed = (" (FY%s is closed, so the encumbrance is dated %s)"
+                  % (str(request.fiscal_year)[-2:], "%s %s, %s" % (day.strftime('%b'), day.day, day.year))
+                  if FiscalYearClose.objects.filter(fiscal_year=request.fiscal_year).exists() else '')
+        return ("The memo names %s, an FY%s line, but the encumbrance is in FY%s%s. Pick the SGA "
+                "line, ticking Other year if it is right." % (sga_line.label, str(request.fiscal_year)[-2:],
+                                                              str(year)[-2:], closed))
+    return ("The memo names %s, which can't be charged now: its request is closed, or SGA approved "
+            "nothing on it. Pick the SGA line." % sga_line.label)
+
+
+def _needs_you(po_line, suggestions, day=None):
     """
     Why lnldb can't fill a line in well enough to tick it, or ``''``: what
     saving it as filled in would be refused for, said before anyone clicks.
+
+    :param day: the day its encumbrance is dated (:func:`encumbrance_date`)
     """
     if po_line.matched_partition_code is None:
         return ("Its Student Organization (%s) is neither account lnldb knows."
@@ -807,6 +852,10 @@ def _needs_you(po_line, suggestions):
     problem = line_charge_problem(FundSource.objects.filter(pk=fund.value).first(), sga_line)
     if problem:
         return problem
+    if sga_line is not None:
+        problem = _not_offered(sga_line, day or encumbrance_date(po_line.purchase_order))
+        if problem:
+            return problem
     category = suggestions.get('spend_category')
     if category is None or not category.is_lookup:
         return "Nothing in the memo or Workday's worktags says which spend category it is."
@@ -1118,11 +1167,15 @@ def build_review(po_file):
 
     review.groups.extend(_charged_already(done_lines, charges, adopted))
 
+    dates = {}
     for key, line in open_lines.items():
         if key in taken:
             continue
         line_suggestions = suggestions[key]
-        problem = _needs_you(line, line_suggestions)
+        order = line.purchase_order
+        if order.number not in dates:
+            dates[order.number] = encumbrance_date(order)
+        problem = _needs_you(line, line_suggestions, dates[order.number])
         group = ProposalGroup(NEEDS_YOU if problem else NEW, _key('l', key[0], key[1]), [line],
                               ticked=not problem)
         if problem:
@@ -1246,13 +1299,28 @@ class ApplyResult(object):
         return " ".join(parts) or "Saved the purchase orders. Nothing was encumbered."
 
 
-def _po_encumbrance(order):
+def _po_encumbrance(order, user=None):
     """ The encumbrance an upload keeps for ``order``, made the first time. """
     found = (Encumbrance.objects.filter(purchase_order=order, description=order.encumbrance_name)
              .order_by('pk').first())
     if found is None:
-        found = Encumbrance.objects.create(description=order.encumbrance_name, purchase_order=order)
+        found = Encumbrance.objects.create(description=order.encumbrance_name, purchase_order=order,
+                                           created_by=user if user is not None and user.pk else None)
     return found
+
+
+def _encumbered_since(po_lines):
+    """
+    Whether any of ``po_lines`` (saved) has an open encumbrance line now. The
+    review only proposes a new line for a PO line that had none, so one there
+    now was written after the page was drawn: by a second click, or another tab.
+    """
+    # A locking read, so MySQL reads what another apply just committed rather
+    # than this transaction's snapshot.
+    return bool(list(ParsedTransaction.objects.select_for_update()
+                     .filter(po_line__in=[line.pk for line in po_lines],
+                             parent_transaction__isnull=True, status=TransactionStatus.PENDING)
+                     .values_list('pk', flat=True)[:1]))
 
 
 @transaction.atomic
@@ -1262,9 +1330,14 @@ def apply_review(review, ticked_groups, user=None):
 
     Every group's forms must already be valid. A group whose hand-made
     encumbrance line was matched or removed since the page was drawn is skipped
-    and named, rather than replaced.
+    and named, rather than replaced, and so is one whose PO lines were
+    encumbered since: applying the same page twice writes it once.
     """
     result = ApplyResult()
+    # Two applies of one report wait for each other here, so the second sees
+    # what the first wrote. Taken first, before anything else is read.
+    list(PurchaseOrder.objects.select_for_update().filter(number__in=list(review.po_file.orders))
+         .values_list('pk', flat=True))
     with reversion.create_revision():
         reversion.set_user(user)
         reversion.set_comment("Encumbered from the purchase order report %s"
@@ -1275,6 +1348,9 @@ def apply_review(review, ticked_groups, user=None):
         for group in ticked_groups:
             if group.keeps_in_step:
                 _adjust(group, result)
+                continue
+            if _encumbered_since([by_identity[id(line)] for line in group.po_lines]):
+                result.skipped.append(group.lines_label)
                 continue
             header = None
             if group.kind == ADOPT:
@@ -1289,7 +1365,7 @@ def apply_review(review, ticked_groups, user=None):
             for row in group.rows:
                 po_line = by_identity[id(row.po_line)]
                 if header is None:
-                    header = _po_encumbrance(po_line.purchase_order)
+                    header = _po_encumbrance(po_line.purchase_order, user)
                 if header.purchase_order_id is None:
                     header.purchase_order = po_line.purchase_order
                     header.save()

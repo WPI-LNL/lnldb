@@ -13,6 +13,8 @@ booked for a show, an invoice on its way.
     **Permission Required:** Edit subledger
 
     Officers can add encumbrances. If you do not see `Add encumbrance` on the `Queue` tab, your role does not allow it.
+    Encumbering from Workday's purchase order report also needs permission to import Workday transactions, which
+    Officers have too.
 
 -----
 
@@ -54,7 +56,13 @@ fills them in.
 #. In Workday, run the **Purchase Order Status - CR V2** report for 226-AG for the whole fiscal year, and export it to
    Excel. Run it for the whole year every time: what is already encumbered or charged is recognised and skipped.
 #. On the `Queue` tab, click `Import an export` and drop the file onto the box. You can drop the journal export with it;
-   the journal is imported first.
+   the journal is imported first. Uploading the report needs permission to edit the subledger as well as to import,
+   since it encumbers money. Without it, the queue says so and nothing is imported, not even a journal export dropped
+   with it: upload the journal export on its own instead.
+
+   A row of the report lnldb can't read -- for example a purchase order number longer than 32 characters, which
+   means a column was read wrong -- is left out, and the page lists it at the top. The rest of the report still
+   works.
 #. The `Purchase orders` page lists what the report would encumber, under these headings:
 
    - **New** -- open order lines with nothing encumbered yet. Each one is encumbered for what is still to be charged:
@@ -62,6 +70,12 @@ fills them in.
    - **Replaces your encumbrance** -- an encumbrance you made by hand that looks like this order. Applying it swaps your
      encumbrance's line for the order's lines at the order's amounts, and keeps your fund, SGA line, category and event.
      Check the order is the right one; it is ticked only when one order fits.
+
+     Your encumbrance looks like the order when its amount is within a quarter of the order's, **and** it names the
+     order in one of these ways: the supplier's name, the order number, a distinctive word from the order's memo or
+     item, or the SGA line the memo names. For the supplier, lnldb looks for the first word of its name that isn't an
+     everyday word, so *The Home Depot* is found by "Home", not by "the". Writing the supplier's name in an
+     encumbrance's description is the surest way to have it replaced.
    - **Changed in Workday** -- order lines already encumbered whose amount Workday changed since the last upload. The
      encumbrance changes by the same amount, so a change you made to it yourself is kept. A line split between funds
      changes in proportion. A line is also listed here when lnldb holds less for it than is still to be charged, for
@@ -76,6 +90,14 @@ fills them in.
      the same purchase.
    - **Needs you** -- lines lnldb couldn't fill in well enough to save, with the reason above them. They are not ticked.
      Fill them in and tick them, or leave them.
+
+     A line is also here when its memo names an SGA line the line can't be charged to as it stands, with the reason
+     above it:
+
+     * **The SGA line is from another fiscal year.** This happens most with an order from a year you have since
+       closed: the encumbrance is dated the first day of the next open year, but the memo still names last year's
+       line. Pick the SGA line yourself. If it really is last year's line, tick `Other year` under the box first.
+     * **The SGA line's request is closed**, or SGA approved nothing on that line. Pick another line.
    - **Charged, then credited back** -- lines Workday charged and then credited back, but still holds open. That
      happens when an order is cancelled, and also when the supplier will bill again, for example once the delivery is
      received in Workday. They are not ticked: tick them if you expect to pay, or ask procurement to close the
@@ -99,6 +121,14 @@ fills them in.
 #. Change any box you need to, untick anything you don't want, and click the button. It says what it will do, for
    example `Encumber $1,100.00 and apply 2 changes`. Nothing is saved until you click it.
 
+   Click it once. It greys out while the page works, which can take a few seconds for a long report. If you click
+   twice anyway, or apply the same report in two tabs, each line is still encumbered only once: the second click
+   finds the lines already encumbered, leaves them alone, and names them in a warning.
+
+   **If a ticked line can't be saved**, nothing is saved. The page comes back with `Fix the lines marked below, or
+   untick them`, and the problem in red under each line that has one. Only ticked lines are checked, so a line you
+   left unticked never shows an error, even with boxes left empty.
+
 Afterwards, a message for each account compares what Workday still has to charge on the purchase orders in the report
 with what lnldb has encumbered for them, and says where they differ: lines left unticked, or a journal export older or
 newer than the report. It also gives what is encumbered by hand for things not on a purchase order.
@@ -106,10 +136,13 @@ newer than the report. It also gives what is encumbered by hand for things not o
 **If you click** `Cancel`, nothing is saved at all, and the next upload of the report shows everything again. **If you
 leave a line unticked** and save the rest, that line isn't remembered either: the next upload offers it again. **If a
 line changes somewhere else** -- matched in the queue, or edited in another tab -- after the page was drawn, it is left
-alone and named in a warning, so upload the report again to see it.
+alone and named in a warning, as the page showed it (for example *26100578-PO · line 2*), so upload the report again
+to see it.
 
-Each encumbrance is dated the day its purchase order was raised. A purchase order's new lines go into one encumbrance
-named for the supplier and the order number. When their charges are imported, the queue finds them for you: see
+Each encumbrance is dated the day its purchase order was raised, which is when Workday committed the money, so it
+counts in that order's fiscal year however late you upload the report. An order from a year you have closed is dated
+the first day of the next open year instead, so a closed year's figures never change. A purchase order's new lines go
+into one encumbrance named for the supplier and the order number, with you as the person who added it. When their charges are imported, the queue finds them for you: see
 *Charges on a Purchase Order* below.
 
 An encumbrance made from a purchase order shows the order under **In Workday** on its page: its status, and for each
@@ -217,4 +250,9 @@ it, at what was encumbered rather than what was charged. A warning says that bot
 still wanted. Removing one matched entry, with `Remove` on its page or the X on the split page, puts its money
 back the same way.
 
-`Last Modified: November 29, 2026`
+The money goes back with its original date. A hand-made encumbrance's line is dated the day you logged it, and a
+purchase order's line the day the order was raised, so undoing a match never moves money into another fiscal year. Part
+of a purchase order line that comes back on its own is still that order's line, and the next report upload treats it
+as one.
+
+`Last Modified: November 30, 2026`

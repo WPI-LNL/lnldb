@@ -15,7 +15,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
@@ -265,8 +265,9 @@ def _sort_uploads(request, files):
     """
     ``(journal file, purchase order report)`` out of what was chosen, either
     ``None``, or ``None`` after saying why the choice can't be used: a file
-    neither export, or two of one kind. A file whose header names neither is
-    taken as a journal export, whose importer then says what it expected.
+    neither export, or two of one kind. A single file whose header names
+    neither is taken as a journal export, whose importer then says what it
+    expected; one of several is named, so it isn't counted as a second journal.
     """
     journal = orders = None
     for upload_file in files:
@@ -274,6 +275,10 @@ def _sort_uploads(request, files):
             kind = export_kind(upload_file, upload_file.name)
         except ImportError_ as exc:
             messages.error(request, "%s: %s" % (upload_file.name, exc))
+            return None
+        if kind is None and len(files) > 1:
+            messages.error(request, "%s is neither a journal export nor a purchase order report."
+                                    % upload_file.name)
             return None
         if kind == PURCHASE_ORDERS:
             if orders is not None:
@@ -309,7 +314,10 @@ def upload(request):
 
     Workday's Purchase Order Status report can come with it, or on its own. It
     is staged too and reviewed on its own page (:func:`po_review`), after the
-    journal is imported, so what it encumbers nets off the newest charges.
+    journal is imported, so what it encumbers nets off the newest charges. That
+    page writes encumbrances, so a report also needs ``edit_subledger``: without
+    it the whole upload is refused here, journal and all, rather than staged
+    for a page that would answer 403.
     """
     form = WorkdayCSVUploadForm(request.POST, request.FILES)
     redirect_to = reverse('finance:queue')
@@ -331,6 +339,14 @@ def upload(request):
     if sorted_files is None:
         return HttpResponseRedirect(redirect_to)
     upload_file, orders = sorted_files
+
+    if orders is not None and not request.user.has_perm('finance.edit_subledger'):
+        # Its review page writes encumbrances, which needs that permission too.
+        messages.error(request, "%s is a purchase order report. Encumbering from it needs "
+                                "permission to edit the ledger, which your account doesn't have%s."
+                                % (orders.name, ", so nothing was imported: upload the journal "
+                                                "export on its own" if upload_file is not None else ''))
+        return HttpResponseRedirect(redirect_to)
 
     if orders is not None:
         # Read now, so a report that can't be read says so before anything else.
@@ -471,6 +487,11 @@ def po_review(request):
     proposed. Nothing is written until the Treasurer applies it: then the report
     is recorded and the ticked groups' encumbrances are written, in one go. See
     :mod:`finance.purchase_orders`.
+
+    Posting the same page twice writes it once: :func:`apply_review` skips
+    what the first post encumbered, and when both posts created the same new
+    purchase order, the second's ``IntegrityError`` is caught here, has written
+    nothing, and sends the Treasurer back to the page rebuilt.
     """
     redirect_to = reverse('finance:queue')
     staged = request.session.get(PO_STAGED_SESSION_KEY) or {}
@@ -517,13 +538,22 @@ def po_review(request):
         valid = all([row.form.is_valid() for group in chosen for row in group.rows])
         # A tick for a line that needs nothing now: settled or encumbered
         # elsewhere since the page was drawn.
-        gone = [name for name in data if name.startswith('apply-') and review.group(name[6:]) is None]
+        # Named as the page showed them: each group posts its label beside its tick.
+        gone = [data.get('label-%s' % name[6:]) or name[6:] for name in data
+                if name.startswith('apply-') and review.group(name[6:]) is None]
         gone += [group.lines_label for group in stale]
         if valid:
             try:
                 result = apply_review(review, chosen, request.user)
             except ValidationError as exc:
                 messages.error(request, "Nothing was encumbered: %s" % " ".join(exc.messages))
+            except IntegrityError:
+                # Two applies of a report with a new order in it: both made the
+                # order, and this one lost. The other one's encumbrances stand.
+                messages.error(request, "This report was being applied in another window or by a "
+                                        "second click, so nothing more was encumbered. The page "
+                                        "now shows what is left.")
+                return HttpResponseRedirect(reverse('finance:po-review'))
             else:
                 _clear_staged_orders(request)
                 messages.success(request, result.summary())
@@ -1413,8 +1443,9 @@ def _put_back_on_encumbrance(entry):
       A slice with a receipt on it stays a row of its own, so the receipt is
       kept.
 
-    Either way the line is dated the day the encumbrance was logged, as every
-    open line is.
+    Either way the line is dated as every open line is: a purchase order's on
+    the day the PO was raised (:func:`encumbrance_date`), any other on the day
+    the encumbrance was logged.
 
     :returns: how much is encumbered again.
     """

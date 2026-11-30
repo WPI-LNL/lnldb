@@ -158,6 +158,16 @@ class ReadingTests(PurchaseOrderTestCase):
         self.assertEqual(line.partition_code_label, '226-AG')
         self.assertEqual(line.net_amount, Decimal('-1100.00'))
 
+    def test_a_po_number_too_long_to_keep_is_refused_not_cut_short(self):
+        """ Cut short, the next upload would look for the full number, not find it, and insert it again. """
+        long_number = '2610000100000000000000000000001-PO'
+        po_file = read_purchase_orders(io.BytesIO(report([row(long_number, 1, 'Thing', 10)] + ROWS)),
+                                       'po.xlsx')
+        self.assertNotIn(long_number, po_file.orders)
+        self.assertNotIn(long_number[:32], po_file.orders)
+        self.assertEqual(len(po_file.errors), 1)
+        self.assertIn('longer than 32 characters', po_file.errors[0][1])
+
 
 class ReviewTests(PurchaseOrderTestCase):
 
@@ -301,6 +311,30 @@ class ReviewTests(PurchaseOrderTestCase):
         self.hand_encumbrance(amount='-900.00')
         self.assertEqual(self.group(self.review(), '26100007-PO').kind, NEW)
 
+    def test_a_supplier_named_with_a_common_first_word_is_known_by_its_next(self):
+        """ "The" of "The Home Depot" is in nearly every description; "Home" names the order. """
+        rows = ROWS + [row('26100011-PO', 1, 'Drill bits, Tools, Legacy', 100, supplier='The Home Depot',
+                           item='Drill', worktags=LEGACY)]
+        self.hand_encumbrance(description='Gels for the spring show', amount='-95.00')
+        self.assertNotEqual(self.group(self.review(rows), '26100011-PO').kind, ADOPT)
+
+        ParsedTransaction.objects.filter(encumbrance__isnull=False).delete()
+        hand = self.hand_encumbrance(description='Home Depot run', amount='-95.00')
+        group = self.group(self.review(rows), '26100011-PO')
+        self.assertEqual((group.kind, group.replaces), (ADOPT, hand))
+
+    def test_an_sga_line_the_form_cannot_offer_needs_you(self):
+        """
+        FY27 closed: the PO is dated into FY28, whose form doesn't offer the
+        FY27 line the memo names, so ticked it would save with the box empty.
+        """
+        FiscalYearClose.objects.create(fiscal_year=2027)
+        group = self.group(self.review(), '26100001-PO')
+        self.assertEqual(group.kind, NEEDS_YOU)
+        self.assertFalse(group.ticked)
+        self.assertTrue(any('an FY27 line, but the encumbrance is in FY28' in warning
+                            for warning in group.warnings), group.warnings)
+
     def test_a_po_from_a_closed_year_is_dated_into_the_next_open_one(self):
         order = PurchaseOrder(number='1-PO', document_date=datetime.date(2026, 6, 1))
         self.assertEqual(encumbrance_date(order), datetime.date(2026, 6, 1))
@@ -363,6 +397,7 @@ class ReviewPageTests(PurchaseOrderTestCase, FinanceViewTestCase):
         self.assertEqual(entry.fr_line_target, self.road_case)
         self.assertEqual(entry.encumbrance.purchase_order, line.purchase_order)
         self.assertEqual(entry.encumbrance.description, 'Acme Cases 26100001-PO')
+        self.assertEqual(entry.encumbrance.created_by, self.user)
         # Past what Consumables has left, still all on Consumables.
         lamps = ParsedTransaction.objects.get(po_line__purchase_order__number='26100002-PO')
         self.assertEqual((lamps.amount, lamps.fr_line_target), (Decimal('-200.00'), self.consumables))
@@ -403,6 +438,71 @@ class ReviewPageTests(PurchaseOrderTestCase, FinanceViewTestCase):
         self.assertContains(response, 'Fix the lines marked below')
         self.assertFalse(Encumbrance.objects.exists())
         self.assertFalse(PurchaseOrder.objects.exists())
+
+    def test_only_ticked_lines_show_their_errors(self):
+        """ 26100001-PO line 2 needs you and is left unticked: its empty SGA line isn't an error. """
+        self.upload(self.report_file())
+        data = self.page_values(self.client.get(reverse('finance:po-review')))
+        data['apply-l-26100006-po-1'] = '1'
+        data.pop('l-26100006-po-1-0-fund_source', None)
+        self.assertNotIn('apply-l-26100001-po-2', data)
+        response = self.client.post(reverse('finance:po-review'), data)
+        self.assertContains(response, 'fin-row-errors', count=1)
+
+    def test_applying_the_same_page_twice_writes_it_once(self):
+        """
+        A double click: both requests work the page out before either writes.
+        The second finds the lines encumbered and leaves them alone.
+        """
+        from finance.purchase_orders import apply_review
+        from finance.views.ingest import _po_row_form
+        self.upload(self.report_file())
+        data = self.page_values(self.client.get(reverse('finance:po-review')))
+
+        def ready():
+            review = self.review()
+            for group in review.groups:
+                group.ticked = bool(data.get(group.tick_name))
+                for proposal in group.rows:
+                    proposal.form = _po_row_form(proposal, data, {})
+            chosen = [group for group in review.groups if group.ticked]
+            self.assertTrue(all(proposal.form.is_valid() for group in chosen for proposal in group.rows))
+            return review, chosen
+
+        first, second = ready(), ready()
+        done = apply_review(first[0], first[1], self.user)
+        written = ParsedTransaction.objects.filter(po_line__isnull=False).count()
+        self.assertEqual(written, done.lines)
+        again = apply_review(second[0], second[1], self.user)
+        self.assertEqual(again.lines, 0)
+        self.assertEqual(len(again.skipped), done.lines)
+        self.assertEqual(ParsedTransaction.objects.filter(po_line__isnull=False).count(), written)
+
+    def test_a_line_gone_since_the_page_was_drawn_is_named_as_it_showed(self):
+        self.upload(self.report_file())
+        data = self.page_values(self.client.get(reverse('finance:po-review')))
+        data['apply-l-26100099-po-1'] = '1'
+        data['label-l-26100099-po-1'] = '26100099-PO · line 1'
+        response = self.client.post(reverse('finance:po-review'), data, follow=True)
+        self.assertContains(response, 'left alone: 26100099-PO · line 1.')
+        self.assertNotContains(response, 'apply-l-')
+
+    def test_a_report_needs_permission_to_encumber_at_upload_too(self):
+        """ Rather than a 403 on the review page it would be sent to. """
+        self.revoke('edit_subledger')
+        response = self.upload(self.report_file())
+        self.assertRedirects(response, reverse('finance:queue'), fetch_redirect_response=False)
+        page = self.client.get(reverse('finance:queue'))
+        self.assertContains(page, 'needs permission to edit the ledger')
+
+    def test_a_file_neither_export_is_named_when_chosen_with_another(self):
+        journal = SimpleUploadedFile('journal.csv', (CSV_HEADER + '\n' + CSV_ROW + '\n').encode('utf-8'),
+                                     content_type='text/csv')
+        other = SimpleUploadedFile('budget.csv', b'Name,Amount\nLamps,10\n', content_type='text/csv')
+        self.upload(journal, other)
+        page = self.client.get(reverse('finance:queue'))
+        self.assertContains(page, 'budget.csv is neither a journal export nor a purchase order report.')
+        self.assertNotContains(page, 'two journal exports')
 
     def test_cancelling_writes_nothing(self):
         self.upload(self.report_file())
