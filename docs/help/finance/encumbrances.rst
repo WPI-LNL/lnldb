@@ -62,6 +62,18 @@ fills them in.
    - **Replaces your encumbrance** -- an encumbrance you made by hand that looks like this order. Applying it swaps your
      encumbrance's line for the order's lines at the order's amounts, and keeps your fund, SGA line, category and event.
      Check the order is the right one; it is ticked only when one order fits.
+   - **Changed in Workday** -- order lines already encumbered whose amount Workday changed since the last upload. The
+     encumbrance changes by the same amount, so a change you made to it yourself is kept. A line split between funds
+     changes in proportion. A line is also listed here when lnldb holds less for it than is still to be charged, for
+     example after a credit was settled without going back on the encumbrance; untick it if you lowered it on purpose.
+   - **Finished -- release what's left** -- money still encumbered on lines that won't be charged again: Workday has
+     closed the purchase order, or the ledger has charged the line in full. Applying it removes what is still
+     encumbered; what was charged stays. A line Workday still expects a charge on isn't ticked.
+
+     An encumbrance you made by hand is listed here too, **not ticked**, when it looks like an order line the
+     ledger has already charged: that happens when the charge was settled the ordinary way instead of matched, so
+     the purchase is counted twice. lnldb can only tell from the description and amount, so tick it only if it is
+     the same purchase.
    - **Needs you** -- lines lnldb couldn't fill in well enough to save, with the reason above them. They are not ticked.
      Fill them in and tick them, or leave them.
    - **Charged, then credited back** -- lines Workday charged and then credited back, but still holds open. That
@@ -79,14 +91,31 @@ fills them in.
    cancel out, and a bill that never posted changes nothing. If the journal shows a line charged **more** than it
    was ordered for, nothing is encumbered for it, and a warning under the lists says by how much, since a credit
    should follow.
-#. Change any box you need to, untick anything you don't want, and click `Encumber`. Nothing is saved until you do.
+   A line with a charge still waiting in the queue is left alone until you match the charge: matching it draws on the
+   encumbrance, and until then the line looks charged twice.
+
+   If a purchase order with money encumbered isn't in the report at all, a warning under the lists names it. Check
+   the report was run for the whole fiscal year.
+#. Change any box you need to, untick anything you don't want, and click the button. It says what it will do, for
+   example `Encumber $1,100.00 and apply 2 changes`. Nothing is saved until you click it.
+
+Afterwards, a message for each account compares what Workday still has to charge on the purchase orders in the report
+with what lnldb has encumbered for them, and says where they differ: lines left unticked, or a journal export older or
+newer than the report. It also gives what is encumbered by hand for things not on a purchase order.
 
 **If you click** `Cancel`, nothing is saved at all, and the next upload of the report shows everything again. **If you
-leave a line unticked** and encumber the rest, that line isn't remembered either: the next upload offers it again.
+leave a line unticked** and save the rest, that line isn't remembered either: the next upload offers it again. **If a
+line changes somewhere else** -- matched in the queue, or edited in another tab -- after the page was drawn, it is left
+alone and named in a warning, so upload the report again to see it.
 
 Each encumbrance is dated the day its purchase order was raised. A purchase order's new lines go into one encumbrance
 named for the supplier and the order number. When their charges are imported, the queue finds them for you: see
 *Charges on a Purchase Order* below.
+
+An encumbrance made from a purchase order shows the order under **In Workday** on its page: its status, and for each
+line what was ordered, invoiced and still to be charged, what is encumbered, and whether it has been received and paid,
+as of the last report you uploaded. So you can answer "has this been paid?" without opening Workday. In the `Ledger`,
+the *Workday ref* column of a line still encumbered names its order line.
 
 .. note::
     Only a funding request number in the memo decides the fund. A memo that ends in a fund's name, such as *Legacy*,

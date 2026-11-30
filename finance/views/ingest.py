@@ -36,9 +36,10 @@ from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTran
                             MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
                             dollars, fiscal_year_for, money)
 from finance.purchase_orders import (POLineIndex, POMatch, apply_review, build_review, encumbrance_date,
-                                     give_back_to_encumbrance, invoice_number, open_po_lines,
-                                     over_order_warning, po_line_description, read_purchase_orders,
-                                     take_back_from_encumbrance)
+                                     give_back_to_encumbrance, invoice_number, obligations_check,
+                                     open_po_lines, over_order_warning, po_line_description,
+                                     read_purchase_orders, take_back_from_encumbrance,
+                                     workday_status)
 from finance.suggestions import (ENCUMBRANCE_CLOSE_ENOUGH, SUGGESTED_FIELDS,
                                  active_suggestion_rules,
                                  encumbrance_match_options, suggest_all,
@@ -503,12 +504,21 @@ def po_review(request):
             row.form = _po_row_form(row, data, dates)
 
     if data is not None:
+        # A change worked out from what an encumbrance held when the page was
+        # drawn: if it holds something else now, the Treasurer hasn't seen
+        # what would happen to it.
+        stale = [group for group in review.groups
+                 if group.ticked and group.keeps_in_step
+                 and data.get('held-%s' % group.key) != str(group.held)]
+        for group in stale:
+            group.ticked = False
         chosen = [group for group in review.groups if group.ticked]
         # Every ticked group's forms are validated, so all of their problems show at once.
         valid = all([row.form.is_valid() for group in chosen for row in group.rows])
         # A tick for a line that needs nothing now: settled or encumbered
         # elsewhere since the page was drawn.
         gone = [name for name in data if name.startswith('apply-') and review.group(name[6:]) is None]
+        gone += [group.lines_label for group in stale]
         if valid:
             try:
                 result = apply_review(review, chosen, request.user)
@@ -520,11 +530,14 @@ def po_review(request):
                 if result.skipped or gone:
                     messages.warning(
                         request, "%s since this page was drawn, so %s left alone: %s."
-                        % ("Some lines were settled or encumbered elsewhere",
+                        % ("Some lines were settled, encumbered or changed elsewhere",
                            "they were", _name_a_few(result.skipped + gone)))
+                # Whether lnldb now agrees with Workday about what is still to be charged.
+                for sentence in obligations_check(review.po_file):
+                    messages.info(request, sentence)
                 return HttpResponseRedirect(redirect_to)
         else:
-            messages.error(request, "Nothing was encumbered yet. Fix the lines marked below, "
+            messages.error(request, "Nothing was saved yet. Fix the lines marked below, "
                                     "or untick them.")
 
     context = {
@@ -873,6 +886,9 @@ def encumbrance(request, pk=None):
         'matched': (instance.lines.filter(parent_transaction__isnull=False)
                     .select_related('parent_transaction', 'fund_source')
                     if instance else []),
+        # Workday's side of an encumbrance made from a purchase order, as the
+        # last upload of the report showed it.
+        'workday': workday_status(instance),
     }
     context.update(filter_context(request))
     return render(request, 'finance/encumbrance.html', context)

@@ -2,7 +2,7 @@
 <tr class="fin-encumbrance-line"{% if line.instance.pk %} data-saved{% endif %}>
     {{ line.id }}
     <td>{{ line.amount }}</td>
-    <td>{{ line.description }}</td>
+    <td>{{ line.description }}{% if line.instance.po_line_id %}<div class="fin-muted fin-small">{{ line.instance.po_line.reference }}</div>{% endif %}</td>
     <td>{{ line.fund_source }}</td>
     <td>{{ line.lnl_spend_category }}</td>
     <td>

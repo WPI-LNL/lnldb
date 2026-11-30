@@ -327,6 +327,8 @@ class ReviewPageTests(PurchaseOrderTestCase, FinanceViewTestCase):
         for group in response.context['review'].groups:
             if group.ticked:
                 data[group.tick_name] = '1'
+            if group.keeps_in_step:
+                data['held-%s' % group.key] = str(group.held)
             for row in group.rows:
                 for name in row.form.fields:
                     value = row.form[name].value()

@@ -248,8 +248,8 @@ Where                                        What it holds
                                              money helpers, and the cached settings
 :mod:`finance.importers`                     Reading a Workday export into bank lines, and telling a
                                              journal export from the purchase order report
-:mod:`finance.purchase_orders`               The purchase order report: what it would encumber, and
-                                             applying that; see *Encumbrances from purchase orders*
+:mod:`finance.purchase_orders`               The purchase order report: what it would encumber or
+                                             change, and applying that; see *Encumbrances from purchase orders*
 :mod:`finance.suggestions`                   What the queue fills in, and what it only offers
 :mod:`finance.forms`                         Every form, and the rules that remove a field rather than
                                              validate it
@@ -1508,8 +1508,56 @@ django-reversion has a version per change rather than per upload. Unlike bank
 lines they are a status report, not the record of what happened, and no money
 lives on them. A second upload proposes nothing already encumbered.
 
-A line that changed in Workday, or the leftover on a closed PO, is not
-proposed yet: an upload only adds what is missing.
+**Keeping in step.** A later upload also looks again at every PO line that has
+open encumbrance lines (:func:`~finance.purchase_orders._keep_in_step`).
+Hand edits stand: it proposes a change only when Workday's figure moved, or
+the ledger shows the encumbrance short.
+
+* *Changed in Workday* -- the line's Obligation Amount differs from what the
+  last applied upload saved. The encumbrance moves by the same amount, so a
+  Treasurer's own change to it is kept. Also here: a line holding less than
+  the obligation less the ledger's charges, with nothing for it waiting in the
+  queue -- a credit settled without going back on the encumbrance leaves that.
+  Ticked. A line split between funds is changed in proportion
+  (:func:`~finance.purchase_orders._spread`, the last line taking the rounding
+  cent), with the usual over-the-SGA-line warning on any increase.
+* *Finished -- release what's left* -- the PO is Closed or Canceled, a Workday
+  cut leaves nothing, or the ledger has charged the line in full or past it.
+  Ticked unless Workday still shows money remaining on a line the ledger says
+  is charged. Applying deletes the open lines, and the encumbrance with them
+  when nothing else is left on it, as *Remove* does. The same section lists,
+  **unticked**, a hand-made open encumbrance line that looks like a PO line the
+  ledger has charged and that won't be charged again
+  (:func:`~finance.purchase_orders._charged_already`, the *Replaces* resemblance
+  against the charged amount, and only for lines logged no later than the last
+  charge). That is the double count left by settling the charge the ordinary
+  way: the Brother labels on 26110076-PO, $26.54, were the case.
+
+While a charge for the line is still waiting in the queue, the ledger's figure
+isn't judged: matching it will draw on the encumbrance, and until then the line
+looks charged twice. A closed PO in that state is counted, not released. Each
+change carries what the encumbrance held when the page was drawn
+(``held-<key>``); if it holds something else when the page is posted, the
+change is left alone and named, as is one whose lines changed between the post
+and the write (:func:`~finance.purchase_orders._adjust`). The button says what
+it will do (:func:`~finance.purchase_orders.apply_label`).
+
+The review also lists POs with money encumbered that the report doesn't
+contain (:func:`~finance.purchase_orders.missing_orders`), since the report
+should be the whole fiscal year. After applying,
+:func:`~finance.purchase_orders.obligations_check` gives one message per
+account: Workday's Obligation Amount Remaining on the report's open lines
+against what is encumbered on them, how much of the difference is lines with
+nothing encumbered, which way the rest goes (a journal export older or newer
+than the report), and what is encumbered by hand off any PO. On the first real
+report against the Nov 24 books it read $16,943.19 against $16,487.10, the
+$456.09 between being the lines charged and credited back.
+
+An encumbrance made from a PO shows Workday's side on its page
+(:func:`~finance.purchase_orders.workday_status`): the PO's status and, per
+line, what was ordered, invoiced and still to charge, what is encumbered, and
+receipt and payment status, as of the last upload. Its lines name their PO line,
+and in the ledger an open encumbrance line's *Workday ref* is its PO line.
 
 **When the charges arrive.** :class:`~finance.purchase_orders.POLineIndex`
 finds the PO line a journal line belongs to. It is *exact*

@@ -255,6 +255,11 @@
                                 {% if entry.parent_transaction %}
                                     <a href="{% url 'finance:txn-detail' entry.parent_transaction.pk %}">
                                         {{ entry.parent_transaction.reference }}</a>
+                                {% elif entry.po_line_id and entry.encumbrance_id %}
+                                    {# An encumbrance line still waiting for its charge: the order line it is for. #}
+                                    <a href="{% url 'finance:encumbrance-edit' entry.encumbrance_id %}" class="fin-muted"
+                                       title="The Workday purchase order line this is encumbered for">
+                                        {{ entry.po_line.reference }}</a>
                                 {% else %}<span class="fin-na">—</span>{% endif %}
                             </td>
                             <td data-col="ledger_account">

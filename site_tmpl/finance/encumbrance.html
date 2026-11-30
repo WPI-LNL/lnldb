@@ -90,6 +90,48 @@
                         </form>
                     {% endif %}
 
+                    {% if workday %}
+                        {% with order=workday.order %}
+                            <hr>
+                            <p id="fin-po-status"><strong>In Workday</strong>
+                                <span class="fin-muted">&middot; {{ order.number }}, {{ order.status|default:"no status" }}{% if order.document_date %}, raised {{ order.document_date|date:"M j, Y" }}{% endif %}{% if order.last_seen_on %}, as of the report uploaded {{ order.last_seen_on|date:"M j, Y" }}{% endif %}</span></p>
+                            {% if order.is_finished and workday.held %}
+                                <div class="fin-po-note is-warn"><span class="glyphicon glyphicon-alert"></span>
+                                    Workday has {{ order.status|lower }} this order, so the {{ workday.held|money }} still encumbered will never be charged. Remove the lines above, or upload the report again to release it.</div>
+                            {% endif %}
+                            <div class="fin-table-wrap">
+                                <table class="table fin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Line</th>
+                                            <th>Memo</th>
+                                            <th class="text-right">Ordered</th>
+                                            <th class="text-right">Invoiced</th>
+                                            <th class="text-right" title="Workday's Obligation Amount Remaining">Still to charge</th>
+                                            <th class="text-right">Encumbered here</th>
+                                            <th>Received</th>
+                                            <th>Paid</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for line, held in workday.rows %}
+                                            <tr>
+                                                <td class="fin-nowrap">{{ line.line_number }}</td>
+                                                <td>{{ line.memo|default:line.item }}</td>
+                                                <td class="text-right">{{ line.obligation|money }}</td>
+                                                <td class="text-right">{{ line.invoiced|money }}</td>
+                                                <td class="text-right">{{ line.workday_remaining|money }}</td>
+                                                <td class="text-right">{{ held|money }}</td>
+                                                <td>{{ line.receipt_status|or_dash }}</td>
+                                                <td>{{ line.payment_status|or_dash }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% endwith %}
+                    {% endif %}
+
                     {% if matched %}
                         <hr>
                         <p><strong>Already matched to Workday</strong></p>

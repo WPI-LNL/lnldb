@@ -175,8 +175,8 @@ class DrawTests(POQueueTestCase):
         self.assertIn('26100009-PO · line 1', response.json()['message'])
         self.assertEqual(self.encumbered(), Decimal('20.00'))
         entry = bill.slices.get()
-        self.assertEqual((entry.amount, entry.po_line, entry.encumbrance), (Decimal('-30.00'), self.po_line,
-                                                                         self.header))
+        self.assertEqual((entry.amount, entry.po_line, entry.encumbrance),
+                         (Decimal('-30.00'), self.po_line, self.header))
         self.assertEqual(entry.status, TransactionStatus.SETTLED)
 
     def test_a_po_line_split_between_funds_divides_each_bill_the_same_way(self):

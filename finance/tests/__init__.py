@@ -86,6 +86,19 @@ what they cover rather than alphabetically.
     Every line imported is in the books: the queue, the balances and the
     reports count old lines like any other, and an older export moves the
     books' start back and says so on the import's confirmation.
+``test_purchase_orders``
+    Workday's Purchase Order Status report, on an invented report in its
+    shape: reading it, what an upload proposes to encumber, and the review
+    page that applies it.
+``test_po_queue``
+    Charges arriving on a purchase order: the queue's exact match and its
+    pre-chosen encumbrance, Match & settle all, proportional draws, the
+    double-count guard, and credits going back on the encumbrance.
+``test_po_keep_in_step``
+    Later uploads of the report: a line Workday changed or the ledger left
+    short, the leftover on a closed or fully charged line, a hand-made
+    encumbrance already charged, an order missing from the report, the check
+    against Workday's figure, and the order on its encumbrance page.
 
 **Forms and pages**
 

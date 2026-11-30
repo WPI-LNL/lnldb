@@ -275,6 +275,10 @@ def encumbrance_date(order):
 # ---------------------------------------------------------------------------
 
 NEW, ADOPT, CREDITED, NEEDS_YOU = 'new', 'adopt', 'credited', 'needs_you'
+CHANGED, RELEASE = 'changed', 'release'
+
+#: Sections that change encumbrance lines already there, rather than add new ones.
+KEEP_IN_STEP = (CHANGED, RELEASE)
 
 #: Sections of the review page, in order: (kind, heading, explanation). The
 #: explanations are listed in the page's folded *How this works*.
@@ -284,6 +288,15 @@ SECTIONS = (
      "an encumbrance you made by hand that looks like this order. Applying it replaces your "
      "encumbrance's line with the PO's lines at the PO's amounts, and keeps your fund, SGA line, "
      "category and event. Ticked only when one order fits."),
+    (CHANGED, "Changed in Workday",
+     "lines already encumbered whose amount Workday changed since the last upload, or that lnldb "
+     "holds less for than is still to be charged. Applying one changes what is encumbered and "
+     "keeps everything else about it. A line split between funds changes in proportion."),
+    (RELEASE, "Finished — release what's left",
+     "lines with money still encumbered that will not be charged again: Workday has closed the "
+     "purchase order, or the ledger has charged the line in full. Applying one removes what is "
+     "still encumbered; what was already charged stays. Not ticked when Workday still expects "
+     "a charge."),
     (NEEDS_YOU, "Needs you",
      "lines that couldn't be saved as filled in; the reason is above each. Not ticked: fill them "
      "in and tick them, or leave them."),
@@ -318,10 +331,27 @@ class ProposalRow(object):
         self.form = None
 
 
+class Adjustment(object):
+    """
+    One open encumbrance line a later upload changes: what it holds now and
+    what it would hold, both as positive amounts. ``new`` of zero releases it.
+    """
+
+    def __init__(self, entry, old, new):
+        self.entry = entry
+        self.old = money(old)
+        self.new = money(new)
+
+    @property
+    def difference(self):
+        return self.new - self.old
+
+
 class ProposalGroup(object):
     """
-    What applying one tick box does: one PO line encumbered, or one hand-made
-    encumbrance line replaced by its PO's lines.
+    What applying one tick box does: one PO line encumbered, one hand-made
+    encumbrance line replaced by its PO's lines, or the open encumbrance lines
+    of one PO line changed or released.
     """
 
     def __init__(self, kind, key, po_lines, ticked=True, replaces=None):
@@ -331,9 +361,30 @@ class ProposalGroup(object):
         self.ticked = ticked
         self.replaces = replaces
         self.rows = []
+        #: For a change or release: [Adjustment], one per open line.
+        self.adjustments = []
         #: Facts worth knowing; and things to check before ticking, shown louder.
         self.notes = []
         self.warnings = []
+
+    @property
+    def keeps_in_step(self):
+        return self.kind in KEEP_IN_STEP
+
+    @property
+    def columns(self):
+        """ How many columns the group's table has, for its heading row. """
+        return 5 if self.keeps_in_step else 8
+
+    @property
+    def held(self):
+        """ What the lines being changed hold now. """
+        return sum((adjustment.old for adjustment in self.adjustments), ZERO)
+
+    @property
+    def becomes(self):
+        """ What they would hold afterwards. """
+        return sum((adjustment.new for adjustment in self.adjustments), ZERO)
 
     @property
     def order(self):
@@ -392,8 +443,12 @@ class Review(object):
         self.charged_in_full = 0
         self.on_finished_orders = 0
         self.already_encumbered = 0
+        self.waiting_to_match = 0
         # [(po_line, how much more than its order the ledger has charged)]
         self.over_charged = []
+        # [(PurchaseOrder, what is encumbered on it, an Encumbrance id)]: orders
+        # with money encumbered that the report doesn't list.
+        self.missing = []
 
     def groups_of(self, kind):
         return [group for group in self.groups if group.kind == kind]
@@ -410,7 +465,9 @@ class Review(object):
         out = []
         for count, what in ((self.charged_in_full, "already charged in full"),
                             (self.on_finished_orders, "on closed purchase orders"),
-                            (self.already_encumbered, "already encumbered")):
+                            (self.already_encumbered, "already encumbered"),
+                            (self.waiting_to_match,
+                             "on closed purchase orders with charges still to match in the queue")):
             if count:
                 out.append("%s line%s %s" % (count, '' if count == 1 else 's', what))
         return out
@@ -433,6 +490,20 @@ class Review(object):
         return sum((group.total for group in self.groups if group.ticked), ZERO)
 
     @property
+    def ticked_changes(self):
+        """ How many ticked groups change or release lines already encumbered. """
+        return sum(1 for group in self.groups if group.ticked and group.keeps_in_step)
+
+    @property
+    def missing_total(self):
+        return sum((held for order, held, header in self.missing), ZERO)
+
+    @property
+    def apply_label(self):
+        """ The button's words for what is ticked; po_review.js keeps them up to date. """
+        return apply_label(self.ticked_total, self.ticked_changes)
+
+    @property
     def all_sections(self):
         """ Every section's heading and explanation, for *How this works*. """
         return [(heading, text) for kind, heading, text in SECTIONS]
@@ -451,6 +522,19 @@ class Review(object):
             if group.key == key:
                 return group
         return None
+
+
+def apply_label(total, changes):
+    """
+    ``Encumber $1,100.00``, ``Apply 2 changes``, or both joined: what the
+    review page's button says it will do.
+    """
+    changed = "%s %s change%s" % ("apply" if total else "Apply", changes, '' if changes == 1 else 's')
+    if total and changes:
+        return "Encumber %s and %s" % (dollars(total), changed)
+    if changes:
+        return changed
+    return "Encumber %s" % dollars(total)
 
 
 def _key(*parts):
@@ -530,11 +614,12 @@ def _close(amount, target):
     return bool(target) and abs(abs(money(amount)) - target) <= target * ADOPT_TOLERANCE
 
 
-def _adoptions(open_lines, amounts, suggestions):
+def _adoptions(open_lines, amounts, suggestions, exclude=()):
     """
     ``[(hand-made line, [PO line keys], ambiguous)]``: each hand-made open
     encumbrance line that looks like some of this upload's open PO lines.
-    ``open_lines``, ``amounts`` and ``suggestions`` are all keyed by PO line key.
+    ``open_lines``, ``amounts`` and ``suggestions`` are all keyed by PO line key;
+    hand-made lines whose pk is in ``exclude`` are left out.
 
     A line is compared with each PO line on its own, the lines of one PO that
     go to the same fund, and every open line of one PO; its amount must be
@@ -563,7 +648,9 @@ def _adoptions(open_lines, amounts, suggestions):
     hand_lines = list(ParsedTransaction.objects
                       .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING,
                               amount__lt=0, po_line__isnull=True, encumbrance__isnull=False)
-                      .select_related('encumbrance', 'fund_source').order_by('pk'))
+                      .exclude(pk__in=list(exclude))
+                      .select_related('encumbrance', 'fund_source', 'fr_line_target__funding_request')
+                      .order_by('pk'))
 
     scored = []
     for entry in hand_lines:
@@ -726,6 +813,214 @@ def _needs_you(po_line, suggestions):
     return ''
 
 
+def _spread(entries, total):
+    """
+    ``[Adjustment]`` giving ``entries`` -- one PO line's open encumbrance
+    lines -- ``total`` between them, each in proportion to what it holds now,
+    so a line split two thirds SGA stays two thirds SGA. The last takes the
+    rounding cent.
+    """
+    held = [abs(money(entry.amount)) for entry in entries]
+    whole = sum(held, ZERO)
+    out, left = [], money(total)
+    for index, (entry, old) in enumerate(zip(entries, held)):
+        if index == len(entries) - 1:
+            share = left
+        else:
+            share = money(old * money(total) / whole) if whole else ZERO
+            left -= share
+        out.append(Adjustment(entry, old, max(share, ZERO)))
+    return out
+
+
+def _step_group(kind, key, line, adjustments, ticked=True):
+    group = ProposalGroup(kind, _key('c' if kind == CHANGED else 'r', key[0], key[1]), [line],
+                          ticked=ticked)
+    group.adjustments = adjustments
+    return group
+
+
+def _keep_in_step(review, key, line, saved, entries, transactions, left_cache):
+    """
+    What an upload does about a PO line that already has money encumbered:
+    a group under *Changed in Workday* or *Finished*, or ``None`` with the
+    line counted as needing nothing.
+
+    Hand edits stand. The encumbrance changes only when Workday's own figure for
+    the line changed since the last upload -- by the same amount, so whatever
+    the Treasurer did to it is kept -- or when the ledger shows it short: less
+    held than is still to be charged, which a credit settled without going back
+    on the encumbrance leaves behind. While a charge for the line is still
+    waiting in the queue, the ledger's figure isn't judged at all: the charge
+    will draw from the encumbrance when it is matched, and until then the line
+    looks charged twice.
+
+    :param saved: the line as the last upload recorded it
+    :param entries: its open encumbrance lines, oldest first
+    :param transactions: the journal lines charged to it (:func:`ledger_charges`)
+    """
+    order = line.purchase_order
+    held = sum((abs(money(entry.amount)) for entry in entries), ZERO)
+    waiting = any(money(txn.unallocated_amount) for txn in transactions)
+    obligation = money(line.obligation)
+    spent = charged(transactions)
+    still_to_come = obligation - spent
+
+    if order.is_finished:
+        if waiting:
+            review.waiting_to_match += 1
+            return None
+        group = _step_group(RELEASE, key, line, _spread(entries, ZERO))
+        group.notes.append("%s is %s in Workday, so the %s still encumbered will never be charged."
+                           % (order.number, order.status, dollars(held)))
+        return group
+
+    previous = money(saved.obligation)
+    if previous != obligation:
+        becomes = held + (obligation - previous)
+        note = ("Workday changed the line from %s to %s since the last upload"
+                % (dollars(previous), dollars(obligation)))
+        if not waiting and still_to_come <= 0:
+            # The ledger already has all of the smaller order, or more.
+            becomes = ZERO
+        elif not waiting and becomes < still_to_come:
+            becomes = still_to_come
+        if becomes <= 0:
+            group = _step_group(RELEASE, key, line, _spread(entries, ZERO))
+            group.notes.append(note + ", which leaves nothing to encumber.")
+            return group
+        if becomes == held:
+            review.already_encumbered += 1
+            return None
+        group = _step_group(CHANGED, key, line, _spread(entries, becomes))
+        group.notes.append("%s, so what is encumbered changes from %s to %s."
+                           % (note, dollars(held), dollars(becomes)))
+        return _with_over_warnings(group, transactions, left_cache)
+
+    if waiting:
+        review.already_encumbered += 1
+        return None
+
+    if still_to_come <= 0:
+        if still_to_come < 0:
+            text = ("The ledger has charged the line %s more than ordered (%s of %s)"
+                    % (dollars(-still_to_come), dollars(spent), dollars(obligation)))
+        else:
+            text = "The ledger has charged the line in full (%s)" % dollars(spent)
+        remaining = money(line.workday_remaining)
+        group = _step_group(RELEASE, key, line, _spread(entries, ZERO), ticked=remaining <= 0)
+        group.notes.append("%s, so the %s still encumbered would count it twice."
+                           % (text, dollars(held)))
+        if remaining > 0:
+            group.warnings.append("Workday still shows %s to be charged on it, so it isn't ticked. "
+                                  "Check in Workday before releasing it." % dollars(remaining))
+        return group
+
+    if held < still_to_come:
+        group = _step_group(CHANGED, key, line, _spread(entries, still_to_come))
+        group.notes.append(
+            "lnldb holds %s for it, but %s is still to be charged: %s ordered, less %s charged in "
+            "the ledger. A credit settled without going back on the encumbrance, or a charge matched "
+            "to another encumbrance, leaves it short. If you lowered it on purpose, untick it."
+            % (dollars(held), dollars(still_to_come), dollars(obligation), dollars(spent)))
+        return _with_over_warnings(group, transactions, left_cache)
+
+    review.already_encumbered += 1
+    return None
+
+
+def _with_over_warnings(group, transactions, left_cache):
+    """ Warns, as for a new line, when encumbering more takes an SGA line past what it has left. """
+    for adjustment in group.adjustments:
+        entry = adjustment.entry
+        if adjustment.difference > 0 and entry.fr_line_target_id:
+            over = _over_warning(entry.fr_line_target_id, adjustment.difference, left_cache,
+                                 waiting_in_queue(transactions))
+            if over:
+                group.warnings.append(over)
+    return group
+
+
+def _open_po_entries(saved_lines):
+    """ ``{po_line pk: [open encumbrance line]}`` for saved PO lines, oldest first. """
+    out = defaultdict(list)
+    for entry in (ParsedTransaction.objects
+                  .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING,
+                          po_line__in=list(saved_lines))
+                  .select_related('encumbrance', 'fund_source', 'lnl_spend_category',
+                                  'fr_line_target__funding_request')
+                  .order_by('pk')):
+        out[entry.po_line_id].append(entry)
+    return out
+
+
+def missing_orders(po_file):
+    """
+    ``[(PurchaseOrder, encumbered, Encumbrance id)]``: purchase orders with money
+    still encumbered that this report doesn't list. The report should be the
+    whole fiscal year, so one missing usually means it was run with other filters.
+    """
+    held = OrderedDict()
+    for entry in (ParsedTransaction.objects
+                  .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING,
+                          po_line__isnull=False)
+                  .exclude(po_line__purchase_order__number__in=list(po_file.orders))
+                  .select_related('po_line__purchase_order')
+                  .order_by('po_line__purchase_order__number', 'pk')):
+        order = entry.po_line.purchase_order
+        if order.pk not in held:
+            held[order.pk] = [order, ZERO, entry.encumbrance_id]
+        held[order.pk][1] += abs(money(entry.amount))
+    return [tuple(values) for values in held.values()]
+
+
+def _charged_already(done_lines, charges, exclude):
+    """
+    *Finished* groups, not ticked, for hand-made encumbrance lines that look
+    like a PO line the ledger has charged and that nothing more will be charged
+    on -- the double count that settling the charge the ordinary way leaves.
+
+    It is the same resemblance that proposes a hand-made encumbrance for
+    replacement (:func:`_adoptions`), so it is only a resemblance: the line is
+    named and left unticked. A line logged after the last charge arrived is
+    left out, since that is more likely the next order of the same thing, and
+    so is a PO line with a charge still waiting in the queue, which may yet be
+    matched to the encumbrance.
+
+    :param done_lines: ``{key: PurchaseOrderLine}``
+    """
+    # A charge still in the queue may yet be matched to the encumbrance; only a
+    # settled one makes it a double count.
+    done_lines = OrderedDict((key, line) for key, line in done_lines.items()
+                             if not any(money(txn.unallocated_amount) for txn in charges.get(key, [])))
+    if not done_lines:
+        return []
+    spent = {key: charged(charges.get(key, [])) for key in done_lines}
+    out = []
+    for entry, keys, ambiguous in _adoptions(done_lines, spent, {key: {} for key in done_lines},
+                                             exclude=exclude):
+        transactions = [txn for key in keys for txn in charges.get(key, [])]
+        last = max(txn.accounting_date for txn in transactions)
+        if entry.effective_date > last:
+            continue
+        lines = [done_lines[key] for key in keys]
+        group = _step_group(RELEASE, ('h', entry.pk), lines[0],
+                            [Adjustment(entry, abs(money(entry.amount)), ZERO)], ticked=False)
+        group.po_lines = lines
+        held = dollars(abs(money(entry.amount)))
+        group.notes.append(
+            "Your encumbrance “%s” (%s) looks like %s, which the ledger has charged %s (%s). If it "
+            "is the same purchase, it is counted twice: release it."
+            % (entry.encumbrance.description, held,
+               "this order line" if len(lines) == 1 else "these order lines",
+               dollars(sum((spent[key] for key in keys), ZERO)),
+               ", ".join(sorted({txn.reference for txn in transactions}))))
+        group.warnings.append("Not ticked: lnldb can only tell from the description and amount. "
+                              "Tick it if it is the same purchase.")
+        out.append(group)
+    return out
+
+
 def build_review(po_file):
     """
     Work out what an upload proposes, without writing anything.
@@ -739,27 +1034,36 @@ def build_review(po_file):
     existing = _existing_lines(po_file)
     charges = ledger_charges(po_file.lines)
     rules = active_suggestion_rules()
-
-    encumbered = set(ParsedTransaction.objects
-                     .filter(parent_transaction__isnull=True, status=TransactionStatus.PENDING,
-                             po_line__in=list(existing.values()))
-                     .values_list('po_line_id', flat=True))
+    encumbered = _open_po_entries(existing.values())
+    review.missing = missing_orders(po_file)
+    left_cache = {}
 
     open_lines = OrderedDict()
     amounts = {}
     credited = []
+    # Lines nothing more will be charged on, that the ledger has charged: a
+    # hand-made encumbrance that looks like one of them is probably counted twice.
+    done_lines = OrderedDict()
     for key, line in po_file.lines.items():
         saved = existing.get(key)
-        if saved is not None and saved.pk in encumbered:
-            review.already_encumbered += 1
-            continue
-        if line.purchase_order.is_finished:
-            review.on_finished_orders += 1
+        if saved is not None and encumbered.get(saved.pk):
+            group = _keep_in_step(review, key, line, saved, encumbered[saved.pk],
+                                  charges.get(key, []), left_cache)
+            if group is not None:
+                review.groups.append(group)
             continue
         # Only what reached the ledger counts: an invoice Workday lists but never
         # posted (a wrong shipment's, say) changes nothing, and an invoice and
         # the credit that undoes it cancel out however many times it happens.
-        owed = money(line.obligation) - charged(charges.get(key, []))
+        spent = charged(charges.get(key, []))
+        if line.purchase_order.is_finished:
+            review.on_finished_orders += 1
+            if spent > 0:
+                done_lines[key] = line
+            continue
+        owed = money(line.obligation) - spent
+        if owed <= 0 and spent > 0:
+            done_lines[key] = line
         if owed < 0:
             review.over_charged.append((line, -owed))
             continue
@@ -780,8 +1084,7 @@ def build_review(po_file):
     def waiting(keys):
         return sum((waiting_in_queue(charges.get(key, [])) for key in keys), ZERO)
 
-    left_cache = {}
-    taken = set()
+    taken, adopted = set(), set()
     for entry, keys, ambiguous in _adoptions(open_lines, amounts, suggestions):
         group = ProposalGroup(ADOPT, _key('h', entry.pk), [open_lines[key] for key in keys],
                               ticked=not ambiguous, replaces=entry)
@@ -811,6 +1114,9 @@ def build_review(po_file):
                 group.warnings.append(over)
         review.groups.append(group)
         taken.update(keys)
+        adopted.add(entry.pk)
+
+    review.groups.extend(_charged_already(done_lines, charges, adopted))
 
     for key, line in open_lines.items():
         if key in taken:
@@ -911,18 +1217,33 @@ class ApplyResult(object):
         self.orders = set()
         self.replaced = 0
         self.skipped = []
+        self.changed = 0
+        self.change = ZERO
+        self.released = 0
+        self.released_total = ZERO
 
     def summary(self):
-        if not self.lines:
-            return "Saved the purchase orders. Nothing was encumbered."
-        text = "Encumbered %s on %s line%s of %s purchase order%s." % (
-            dollars(self.total), self.lines, '' if self.lines == 1 else 's',
-            len(self.orders), '' if len(self.orders) == 1 else 's')
-        if self.replaced:
-            text += " %s of your encumbrance%s %s replaced by %s PO's." % (
-                self.replaced, '' if self.replaced == 1 else 's',
-                'was' if self.replaced == 1 else 'were', 'its' if self.replaced == 1 else 'their')
-        return text
+        parts = []
+        if self.lines:
+            text = "Encumbered %s on %s line%s of %s purchase order%s." % (
+                dollars(self.total), self.lines, '' if self.lines == 1 else 's',
+                len(self.orders), '' if len(self.orders) == 1 else 's')
+            if self.replaced:
+                text += " %s of your encumbrance%s %s replaced by %s PO's." % (
+                    self.replaced, '' if self.replaced == 1 else 's',
+                    'was' if self.replaced == 1 else 'were', 'its' if self.replaced == 1 else 'their')
+            parts.append(text)
+        if self.changed:
+            text = "Changed %s encumbered line%s to Workday's figures" % (
+                self.changed, '' if self.changed == 1 else 's')
+            if self.change:
+                text += ": %s %s encumbered" % (dollars(abs(self.change)),
+                                                "more" if self.change > 0 else "less")
+            parts.append(text + ".")
+        if self.released:
+            parts.append("Released the %s still encumbered on %s finished line%s." % (
+                dollars(self.released_total), self.released, '' if self.released == 1 else 's'))
+        return " ".join(parts) or "Saved the purchase orders. Nothing was encumbered."
 
 
 def _po_encumbrance(order):
@@ -952,6 +1273,9 @@ def apply_review(review, ticked_groups, user=None):
         by_identity = {id(line): saved[key] for key, line in review.po_file.lines.items()}
 
         for group in ticked_groups:
+            if group.keeps_in_step:
+                _adjust(group, result)
+                continue
             header = None
             if group.kind == ADOPT:
                 entry = (ParsedTransaction.objects.select_for_update()
@@ -981,6 +1305,144 @@ def apply_review(review, ticked_groups, user=None):
                 result.total += abs(money(line.amount))
                 result.orders.add(po_line.purchase_order_id)
     return result
+
+
+def _adjust(group, result):
+    """
+    Change or release one PO line's open encumbrance lines as the group says.
+    If any of them was matched, removed or changed since the page was drawn,
+    the whole group is skipped and named: half a change to a split line would
+    leave it split the wrong way.
+    """
+    entries = []
+    for adjustment in group.adjustments:
+        entry = (ParsedTransaction.objects.select_for_update()
+                 .filter(pk=adjustment.entry.pk, parent_transaction__isnull=True,
+                         status=TransactionStatus.PENDING).first())
+        if entry is None or abs(money(entry.amount)) != adjustment.old:
+            result.skipped.append(group.lines_label)
+            return
+        entries.append(entry)
+    for entry, adjustment in zip(entries, group.adjustments):
+        if adjustment.new:
+            entry.amount = -adjustment.new
+            entry.full_clean()
+            entry.save()
+            result.changed += 1
+            result.change += adjustment.difference
+            continue
+        header = entry.encumbrance
+        entry.delete()
+        # As removing an encumbrance's last line by hand does.
+        if header is not None and not header.lines.exists():
+            header.delete()
+        result.released += 1
+        result.released_total += adjustment.old
+
+
+def workday_status(header):
+    """
+    What the last upload of the report said about an encumbrance's purchase
+    order, for its page: the order, and ``[(PurchaseOrderLine, encumbered)]``
+    for the lines this encumbrance is for (every line of the order when none of
+    its lines names one), with what is still encumbered on each. ``None`` when
+    the encumbrance isn't for a purchase order.
+    """
+    order = header.purchase_order if header is not None and header.purchase_order_id else None
+    if order is None:
+        return None
+    entries = list(header.lines.filter(po_line__isnull=False)
+                   .values_list('po_line_id', 'parent_transaction_id', 'status', 'amount'))
+    held = defaultdict(lambda: ZERO)
+    for po_line_id, parent_id, status, amount in entries:
+        if parent_id is None and status == TransactionStatus.PENDING:
+            held[po_line_id] += abs(money(amount))
+    lines = order.lines.all()
+    if entries:
+        lines = lines.filter(pk__in={entry[0] for entry in entries})
+    rows = [(line, held[line.pk]) for line in lines]
+    return {
+        'order': order,
+        'rows': rows,
+        'held': sum((amount for line, amount in rows), ZERO),
+        'ordered': sum((money(line.obligation) for line, amount in rows), ZERO),
+        'remaining': sum((money(line.workday_remaining) for line, amount in rows), ZERO),
+    }
+
+
+def obligations_check(po_file):
+    """
+    One sentence per account comparing what Workday holds open on the report's
+    purchase orders with what lnldb has encumbered for them, and naming what is
+    encumbered by hand besides. Read after applying, from what was saved.
+
+    Workday's figure is each open line's Obligation Amount Remaining. The two
+    agree when the journal export is as recent as the report and every open line
+    is encumbered; the sentence says which way they differ when they don't.
+    """
+    from finance.models import partition_codes
+    lines = list(PurchaseOrderLine.objects.filter(purchase_order__number__in=list(po_file.orders))
+                 .select_related('purchase_order'))
+    held = defaultdict(lambda: ZERO)
+    for po_line_id, amount in (ParsedTransaction.objects
+                               .filter(parent_transaction__isnull=True,
+                                       status=TransactionStatus.PENDING, po_line__in=lines)
+                               .values_list('po_line_id', 'amount')):
+        held[po_line_id] += abs(money(amount))
+
+    accounts = OrderedDict()
+    for line in sorted(lines, key=lambda line: line.partition_code_label):
+        figures = accounts.setdefault(line.partition_code_label, {
+            'workday': ZERO, 'ours': ZERO, 'unencumbered': ZERO, 'unencumbered_lines': 0})
+        figures['ours'] += held[line.pk]
+        remaining = money(line.workday_remaining)
+        if line.purchase_order.is_finished or remaining <= 0:
+            continue
+        figures['workday'] += remaining
+        if not held[line.pk]:
+            figures['unencumbered'] += remaining
+            figures['unencumbered_lines'] += 1
+
+    by_side = {code['is_projection']: code['code'] for code in partition_codes()}
+    hand = defaultdict(lambda: [ZERO, 0])
+    for is_projection, amount in (ParsedTransaction.objects
+                                  .filter(parent_transaction__isnull=True,
+                                          status=TransactionStatus.PENDING,
+                                          encumbrance__isnull=False, po_line__isnull=True)
+                                  .values_list('is_projection', 'amount')):
+        figures = hand[by_side.get(is_projection, '')]
+        figures[0] += abs(money(amount))
+        figures[1] += 1
+
+    out = []
+    for account, figures in accounts.items():
+        if not (figures['workday'] or figures['ours']):
+            continue
+        prefix = "%s: " % account if account else ''
+        text = ("%sWorkday holds %s open on the purchase orders in this report, and lnldb has %s "
+                "encumbered for them" % (prefix, dollars(figures['workday']), dollars(figures['ours'])))
+        if figures['workday'] == figures['ours']:
+            text += ", the same."
+        else:
+            reasons = []
+            if figures['unencumbered']:
+                reasons.append("%s is on %s line%s with nothing encumbered, such as lines left unticked"
+                               % (dollars(figures['unencumbered']), figures['unencumbered_lines'],
+                                  '' if figures['unencumbered_lines'] == 1 else 's'))
+            rest = figures['workday'] - figures['unencumbered'] - figures['ours']
+            if rest < 0:
+                reasons.append("lnldb holds %s more on the lines it encumbers, usually because the "
+                               "journal export is older than the report" % dollars(-rest))
+            elif rest > 0:
+                reasons.append("lnldb holds %s less on the lines it encumbers, usually because the "
+                               "report is older than the journal export" % dollars(rest))
+            text += ". Of the difference, %s." % "; ".join(reasons)
+        others, count = hand.get(account, (ZERO, 0))
+        if count:
+            text += (" Another %s is encumbered by hand for things not on a purchase order (%s line%s)."
+                     % (dollars(others), count, '' if count == 1 else 's'))
+        out.append(text)
+    return out
 
 
 def po_line_description(po_line):

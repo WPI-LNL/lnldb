@@ -209,7 +209,8 @@ def ledger(request):
 
     base = (ParsedTransaction.objects.select_related(
                 'parent_transaction', 'project_tag', 'fr_line_target__funding_request',
-                'funding_request', 'linked_event', 'linked_multibill__org')
+                'funding_request', 'linked_event', 'linked_multibill__org',
+                'po_line__purchase_order')
             .prefetch_related('linked_event__serviceinstance_set__service__category',
                               'linked_multibill__events'))
 

@@ -62,6 +62,15 @@
                     <div class="fin-table-wrap">
                         <table class="table fin-table fin-po-table">
                             <thead>
+                                {% if kind == 'changed' or kind == 'release' %}
+                                    <tr>
+                                        <th>Encumbrance line</th>
+                                        <th>Fund</th>
+                                        <th>SGA line</th>
+                                        <th class="text-right">Encumbered now</th>
+                                        <th class="text-right">{% if kind == 'release' %}Released{% else %}Becomes{% endif %}</th>
+                                    </tr>
+                                {% else %}
                                 <tr>
                                     <th style="width:110px;">Amount</th>
                                     <th>Description</th>
@@ -72,14 +81,19 @@
                                     <th>Project</th>
                                     <th title="Projection spending rather than Event Production">Projection</th>
                                 </tr>
+                                {% endif %}
                             </thead>
                             {% for group in groups %}
-                                <tbody class="fin-po-group{% if not group.ticked %} is-off{% endif %}" id="fin-po-{{ group.key }}">
+                                <tbody class="fin-po-group{% if not group.ticked %} is-off{% endif %}" id="fin-po-{{ group.key }}"{% if group.keeps_in_step %} data-change{% endif %}>
                                     <tr class="fin-po-head">
-                                        <td colspan="8">
+                                        <td colspan="{{ group.columns }}">
                                             <label class="fin-po-tick">
                                                 <input type="checkbox" name="{{ group.tick_name }}" value="1"
                                                        class="fin-po-check"{% if group.ticked %} checked{% endif %}>
+                                                {% if group.keeps_in_step %}
+                                                    {# What the page showed, so a line changed elsewhere since is left alone rather than changed again. #}
+                                                    <input type="hidden" name="held-{{ group.key }}" value="{{ group.held }}">
+                                                {% endif %}
                                                 <strong>{{ group.lines_label }}</strong>
                                             </label>
                                             <span class="fin-po-supplier">{{ group.order.supplier }}</span>
@@ -110,6 +124,18 @@
                                             {% endfor %}
                                         </td>
                                     </tr>
+                                    {% for adjustment in group.adjustments %}
+                                        {% with entry=adjustment.entry %}
+                                            <tr class="fin-po-line">
+                                                <td><a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:entry.encumbrance_label }}</a>
+                                                    {% if entry.encumbrance_id and entry.encumbrance.description != entry.description %}<div class="fin-muted fin-small">{{ entry.encumbrance.description }}</div>{% endif %}</td>
+                                                <td>{{ entry.fund_source|or_dash }}</td>
+                                                <td>{% if entry.fr_line_target %}{{ entry.fr_line_target.label }}{% else %}<span class="fin-na">—</span>{% endif %}</td>
+                                                <td class="text-right">{{ adjustment.old|money }}</td>
+                                                <td class="text-right">{% if kind == 'release' %}{{ adjustment.old|money }}{% else %}{{ adjustment.new|money }}{% endif %}</td>
+                                            </tr>
+                                        {% endwith %}
+                                    {% endfor %}
                                     {% for row in group.rows %}
                                         {% with form=row.form %}
                                             <tr class="fin-po-line">
@@ -173,6 +199,15 @@
         {% for warning in review.over_charged_warnings %}
             <p class="fin-po-note is-warn"><span class="glyphicon glyphicon-alert"></span> {{ warning }}</p>
         {% endfor %}
+        {% if review.missing %}
+            <div class="fin-po-note is-warn">
+                <span class="glyphicon glyphicon-alert"></span>
+                {{ review.missing|length }} purchase order{{ review.missing|length|pluralize }} with money encumbered {{ review.missing|length|pluralize:"isn't,aren't" }} in this report
+                ({{ review.missing_total|money }}):
+                {% for order, held, header in review.missing %}<a href="{% url 'finance:encumbrance-edit' header %}">{{ order }}</a> {{ held|money }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+                Check the report was run for the whole fiscal year. If Workday has closed one, remove what's left on its encumbrance page.
+            </div>
+        {% endif %}
         {% if review.nothing_to_do %}
             <p class="fin-muted">Nothing to do for the rest of the report: {{ review.nothing_to_do|join:", " }}.</p>
         {% endif %}
@@ -181,7 +216,7 @@
         <div class="text-right">
             <button type="submit" name="cancel" value="1" class="btn btn-default" formnovalidate>Cancel</button>
             <button type="submit" class="btn btn-primary" id="fin-po-apply">
-                Encumber <span id="fin-po-total">{{ review.ticked_total|money }}</span>
+                <span id="fin-po-label">{{ review.apply_label }}</span>
             </button>
         </div>
     </form>
