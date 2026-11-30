@@ -31,7 +31,8 @@ from finance.forms import AllocationForm, SplitFormSet
 from finance.models import (ZERO, MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
                             dollars, money, own_fund_for_account)
 from finance.suggestions import suggest_all
-from finance.views.ingest import _name_a_few, _put_back_on_encumbrance
+from finance.purchase_orders import give_back_to_encumbrance, take_back_from_encumbrance
+from finance.views.ingest import _guarding_match, _name_a_few, _put_back_on_encumbrance
 
 
 def _snapshot(version):
@@ -111,22 +112,34 @@ def transaction_detail(request, pk):
     can_edit = request.user.has_perm('finance.edit_subledger')
     bill_offer = None
 
+    # The double-count guard, as in the queue: a bill on a PO line with money
+    # encumbered is matched there, unless this charge isn't that encumbrance.
+    guard = _guarding_match(txn) if can_edit else None
+
     if request.method == 'POST' and can_edit:
         can_settle = request.user.has_perm('finance.settle_subledger')
         formset = SplitFormSet(request.POST, request.FILES, instance=txn,
                                parent_transaction=txn, can_settle=can_settle)
-        if formset.is_valid():
+        anyway = bool(request.POST.get('settle_anyway'))
+        adds = any(form.has_changed() and not form.instance.pk and form.cleaned_data
+                   and not form.cleaned_data.get('DELETE')
+                   for form in formset.forms) if formset.is_valid() else False
+        if guard is not None and adds and not anyway:
+            messages.error(request, guard.guard_message)
+        elif formset.is_valid():
             # Read from the database: SplitLineForm.clean() has set every row
             # to Pending, so that they are weighed together.
             before = list(txn.slices.all())
             was_settled = {entry.pk for entry in before if entry.status == TransactionStatus.SETTLED}
             paid = bills_paid_from(before)
-            restored = {}
-            with reversion.create_revision():
+            restored, gave_back, taken_back = {}, {}, {}
+            with transaction.atomic(), reversion.create_revision():
                 reversion.set_user(request.user)
-                reversion.set_comment("Split purchase across %s entries"
-                                      % len([f for f in formset.forms
-                                             if f.cleaned_data and not f.cleaned_data.get('DELETE')]))
+                count = len([f for f in formset.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')])
+                reversion.set_comment(
+                    "Split purchase across %s entries, despite open encumbrance on %s"
+                    % (count, guard.po_line.reference) if guard is not None and adds
+                    else "Split purchase across %s entries" % count)
                 entries = formset.save(commit=False)
                 for entry in entries:
                     entry.parent_transaction = txn
@@ -141,9 +154,18 @@ def transaction_detail(request, pk):
                     # has made the whole line add up, which is all Settled asks.
                     if not can_settle and entry.pk in was_settled:
                         entry.status = TransactionStatus.SETTLED
+                    new_refund = entry.pk is None and entry.refund_of_id
                     entry.save()
+                    if new_refund:
+                        amount, header = give_back_to_encumbrance(entry, request.user)
+                        if amount:
+                            gave_back[header] = gave_back.get(header, ZERO) + amount
                 for obj in formset.deleted_objects:
                     if obj.encumbrance_id is None:
+                        amount, header = take_back_from_encumbrance(
+                            ParsedTransaction.objects.get(pk=obj.pk))
+                        if amount:
+                            taken_back[header] = taken_back.get(header, ZERO) + amount
                         obj.delete()
                         continue
                     # As Undo does: the money goes back on the encumbrance it
@@ -181,6 +203,17 @@ def transaction_detail(request, pk):
                                  % (dollars(abs(sum(restored.values(), ZERO))),
                                     _name_a_few("“%s”" % header.description for header in restored),
                                     "it" if len(restored) == 1 else "them"))
+            if gave_back:
+                messages.warning(request, "%s encumbered again on %s: the purchase credited was drawn "
+                                          "from it, and Workday still holds its order open, so the "
+                                          "supplier should bill again."
+                                 % (dollars(sum(gave_back.values(), ZERO)),
+                                    _name_a_few("“%s”" % header.description for header in gave_back)))
+            if taken_back:
+                messages.warning(request, "%s no longer encumbered on %s: the credit removed had put "
+                                          "it back there."
+                                 % (dollars(sum(taken_back.values(), ZERO)),
+                                    _name_a_few("“%s”" % header.description for header in taken_back)))
             for note in unpaid:
                 messages.warning(request, note)
             paid = _mark_paid_on_split(request, txn)
@@ -228,6 +261,7 @@ def transaction_detail(request, pk):
         'can_edit': can_edit,
         'can_settle': request.user.has_perm('finance.settle_subledger'),
         'bill_offer': bill_offer,
+        'guard': guard,
         'worktags': sorted((k.replace('_', ' ').title(), v)
                            for k, v in (txn.worktags_json or {}).items()),
     }
@@ -444,6 +478,7 @@ def entry_delete(request, pk):
                 if header_gone:
                     header.delete()
             elif header is None:
+                taken, taken_from = take_back_from_encumbrance(entry)
                 entry.delete()
             else:
                 restored = _put_back_on_encumbrance(entry)
@@ -456,6 +491,10 @@ def entry_delete(request, pk):
                 messages.success(request, "Removed a line of %s from the encumbrance “%s”: it is no "
                                           "longer encumbered. The rest of the encumbrance stays."
                                  % (dollars(abs(money(entry.amount))), header.description))
+        elif header is None and taken:
+            messages.warning(request, "Entry removed. The Workday line itself is untouched, and %s is no "
+                                      "longer encumbered on “%s”: this credit had put it back there."
+                             % (dollars(taken), taken_from.description))
         elif header is None:
             messages.success(request, "Entry removed. The Workday line itself is untouched.")
         else:

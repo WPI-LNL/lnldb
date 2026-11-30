@@ -930,6 +930,14 @@ input.hidden-file-input { display: none; }
     .fin-encumbrance-match select { flex-basis: 100%; }
 }
 
+/* Why a purchase order line is first in the picker, on a line of its own. */
+.fin-encumbrance-caption {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--fin-warn);
+}
+.fin-encumbrance-caption .glyphicon { margin-right: 4px; }
+
 /* ---- The field component --------------------------------------------------
    Label, control, one caption. Every box on the page is this, which is what
    the row-by-row hand-written markup could not keep true of itself. */

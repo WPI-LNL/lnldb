@@ -377,6 +377,8 @@ Migration                                   What it does
 ``0008_purchase_orders``                    Workday's purchase orders and their lines, and the
                                             PO an encumbrance and each of its lines is for; see
                                             *Encumbrances from purchase orders*
+``0009_returned_to_encumbrance``            What a credit put back on an encumbrance, so undoing
+                                            the credit takes exactly that off again
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on
@@ -1492,9 +1494,7 @@ bill and its credit cancel out however often it happens, and a bill that never
 posted changes nothing. A line the ledger has charged past its order is not
 encumbered and not counted as "charged in full" either: it is listed in
 ``Review.over_charged`` and warned about under the sections, since a credit
-should follow. Phase 2 must keep the same balance when charges are matched: a
-credit refunding an entry drawn from an encumbrance goes back on that
-encumbrance while the PO line is open.
+should follow.
 Each line is dated the PO's Document Date, the day the money was
 committed, or the first day of the next open year when that year is closed
 (:func:`~finance.purchase_orders.encumbrance_date`). A PO's new lines go in one
@@ -1508,9 +1508,48 @@ django-reversion has a version per change rather than per upload. Unlike bank
 lines they are a status report, not the record of what happened, and no money
 lives on them. A second upload proposes nothing already encumbered.
 
-For now, matching the charges to these encumbrances in the queue is done by
-hand, as for any encumbrance, and a line that changed in Workday or the
-leftover on a closed PO is not proposed: an upload only adds what is missing.
+A line that changed in Workday, or the leftover on a closed PO, is not
+proposed yet: an upload only adds what is missing.
+
+**When the charges arrive.** :class:`~finance.purchase_orders.POLineIndex`
+finds the PO line a journal line belongs to. It is *exact*
+(:class:`~finance.purchase_orders.POMatch` ``exact``) only when the report lists
+the line's own invoice on that PO line and the memos are the same, and, where
+one invoice carries the same memo on two lines, the listed amount is the line's
+own (decision 4). An invoice the report doesn't list yet, on an open PO with the
+same supplier and memo and money encumbered, is a near match. The queue builds
+one index per page; single views use ``POLineIndex.for_transaction``, which
+loads only the PO lines naming the invoice or the memo.
+
+* An exact match with open encumbrance lines puts ``po-<po line pk>`` first in
+  the *Already encumbered?* picker, selected, with a caption naming the
+  invoice; a near match is first but not selected.
+  :func:`~finance.views.ingest.match_encumbrance` draws a ``po-`` choice with
+  :func:`~finance.views.ingest.draw_po_line`, which divides the charge between
+  the PO line's open lines in proportion (each line stretches by the same
+  fraction, within ``ENCUMBRANCE_CLOSE_ENOUGH``) and warns when the PO line is
+  charged past its order (:func:`~finance.purchase_orders.over_order_warning`).
+  A slice drawn off a line keeps its ``po_line``.
+* *Match & settle all* (``bulk_match_purchase_orders``) takes the exact matches
+  the queue listed, re-checks each, and draws them oldest first.
+* **The double-count guard** (decision 7). ``reconcile`` and the split page
+  refuse to settle an exact match with money encumbered unless
+  ``settle_anyway`` is posted; the override is the revision comment "Settled
+  despite open encumbrance on <PO line>". ``bulk_reconcile`` skips such lines
+  and names them. Credits are never guarded.
+* **Credits** (decision 10). A credit on a PO line gets *Refund of* from
+  :func:`~finance.purchase_orders.suggest_po_refund_target`: the purchases
+  charged to that PO line that the credit fits, filled in when they are all
+  charged the same way. When the purchase refunded was drawn from an
+  encumbrance and the PO is still open,
+  :func:`~finance.purchase_orders.give_back_to_encumbrance` puts the credit back
+  on that encumbrance -- at most what the purchase drew, less what earlier
+  credits gave back -- and records it in
+  ``ParsedTransaction.returned_to_encumbrance``. Undo, the split page and
+  *Remove* take it off again
+  (:func:`~finance.purchase_orders.take_back_from_encumbrance`). So the Color
+  Force loop -- wrong shipment, bill, credit, over and over -- leaves the
+  encumbrance where it started.
 
 
 Costs that belong to one event

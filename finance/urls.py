@@ -32,6 +32,8 @@ urlpatterns = [
     re_path(r'^queue/bulk/$', views.bulk_reconcile, name="bulk-reconcile"),
     re_path(r'^queue/bulk/encumbrance/$', views.bulk_match_encumbrance,
             name="bulk-match-encumbrance"),
+    re_path(r'^queue/bulk/purchase-orders/$', views.bulk_match_purchase_orders,
+            name="bulk-match-purchase-orders"),
     re_path(r'^queue/(?P<pk>\d+)/reconcile/$', views.reconcile, name="reconcile"),
     re_path(r'^queue/(?P<pk>\d+)/undo/$', views.unreconcile, name="unreconcile"),
     re_path(r'^queue/(?P<pk>\d+)/settle/$', views.settle, name="settle"),

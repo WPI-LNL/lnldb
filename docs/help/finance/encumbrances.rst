@@ -85,7 +85,8 @@ fills them in.
 leave a line unticked** and encumber the rest, that line isn't remembered either: the next upload offers it again.
 
 Each encumbrance is dated the day its purchase order was raised. A purchase order's new lines go into one encumbrance
-named for the supplier and the order number. When their charges are imported, match them in the queue as below.
+named for the supplier and the order number. When their charges are imported, the queue finds them for you: see
+*Charges on a Purchase Order* below.
 
 .. note::
     Only a funding request number in the memo decides the fund. A memo that ends in a fund's name, such as *Legacy*,
@@ -130,6 +131,33 @@ Whenever the charge is larger than what was encumbered, by any amount, you get a
 where the extra went, so you can check it was meant.
 
 
+Charges on a Purchase Order
+---------------------------
+
+When a charge's invoice is listed on a purchase order line in the last report you uploaded, and its memo is that line's
+memo, lnldb knows exactly which encumbrance it is:
+
+- The row is tagged with the order line, for example `On 26100578-PO · line 2`, and under `Already encumbered?` that
+  line's encumbrance is already chosen. Click `Match & settle`.
+- At the top of the queue, `Match & settle all` lists every such charge, and matches them all with one click, oldest
+  first. Each can still be undone on its own row.
+- If you split the order line between funds -- two thirds SGA, the rest Legacy -- every charge is divided the same way.
+- If the report you uploaded is older than the charge, so its invoice isn't listed yet, the order line is offered first
+  in the list but not chosen. Check it is the same order, or upload a newer report.
+
+**You can't settle such a charge the ordinary way** while its encumbrance is open: that would count the purchase twice,
+and saving is refused with a message saying so. If the charge really isn't that encumbrance, tick `Settle anyway` (on
+the row, or on the split page) and save again. The entry's history records that you did. `Settle selected` skips such
+charges and names them.
+
+**Credits.** A supplier's credit on an order line has `Refund of` filled in with what that line was charged, so its
+money goes back to the same fund and SGA line. If the charge it credits was matched to the encumbrance, and Workday
+still has the order open, the credit also puts that money back on the encumbrance -- the supplier is expected to bill
+again. A warning says so. That keeps a supplier who ships the wrong thing, bills, and credits the bill over and over
+from wearing the encumbrance away: every bill takes from it and every credit gives back. Undoing the credit takes the
+money off the encumbrance again.
+
+
 One Encumbrance, Many Workday Lines
 -----------------------------------
 
@@ -160,4 +188,4 @@ it, at what was encumbered rather than what was charged. A warning says that bot
 still wanted. Removing one matched entry, with `Remove` on its page or the X on the split page, puts its money
 back the same way.
 
-`Last Modified: November 28, 2026`
+`Last Modified: November 29, 2026`

@@ -83,6 +83,50 @@
         </div>
     {% endif %}
 
+    {% comment %}
+        Bills the purchase order report puts exactly on a PO line that still
+        has money encumbered: matched together with one click, each as Match &
+        settle would. Only exact matches are listed (decision 4).
+    {% endcomment %}
+    {% if po_ready %}
+        <form method="post" action="{% url 'finance:bulk-match-purchase-orders' %}" class="fin-panel fin-po-ready">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <input type="hidden" name="selected" value="{% for txn, match in po_ready %}{{ txn.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">
+            <div class="fin-panel-head">
+                <span>
+                    <span class="glyphicon glyphicon-bookmark"></span>
+                    {% with count=po_ready|length %}{{ count }} line{{ count|pluralize }} on {{ count|pluralize:"its,their" }} purchase order{{ count|pluralize }}, with the money encumbered{% endwith %}
+                </span>
+                <button type="submit" class="btn btn-primary">Match &amp; settle all</button>
+            </div>
+            <div class="fin-table-wrap">
+                <table class="table fin-table fin-m-0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Workday line</th>
+                            <th>PO line</th>
+                            <th class="fin-num">Charged</th>
+                            <th class="fin-num">Encumbered</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for txn, match in po_ready %}
+                            <tr>
+                                <td>{{ txn.accounting_date|date:"M j, Y" }}</td>
+                                <td><a href="#txn-{{ txn.pk }}">{{ txn.reference }}</a> <span class="fin-muted">{{ txn.memo|truncatechars:60 }}</span></td>
+                                <td>{{ match.po_line.reference }} <span class="fin-muted">{{ match.po_line.supplier }}</span></td>
+                                <td class="fin-num">{{ txn.unallocated_amount|money }}</td>
+                                <td class="fin-num">{{ match.encumbered|money }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    {% endif %}
+
     {# ---- The queue ---- #}
     {% for row in rows %}
         <div class="fin-queue-row {% if row.is_revenue %}is-revenue{% else %}is-expense{% endif %}"
@@ -210,7 +254,12 @@
                         the possibility is stated on the row itself and not only
                         in the picker further down.
                     {% endcomment %}
-                    {% if row.close_encumbrance %}
+                    {% if row.guarded %}
+                        <span class="fin-tag is-warn"
+                              title="{{ row.po_match.caption }} Match it below: settling it the ordinary way charges the budget line twice.">
+                            <span class="glyphicon glyphicon-bookmark"></span> On {{ row.po_match.po_line.reference }}
+                        </span>
+                    {% elif row.close_encumbrance %}
                         <span class="fin-tag is-warn"
                               title="A pending encumbrance of about this amount is open. Match it below rather than settling the line the ordinary way, or the budget line is charged twice.">
                             <span class="glyphicon glyphicon-bookmark"></span> Maybe encumbered
@@ -265,7 +314,10 @@
                                     Nothing pre-selected on purpose. Picking the
                                     wrong row files a purchase against the wrong
                                     budget line and marks a live commitment
-                                    spent, and neither shows up afterwards.
+                                    spent, and neither shows up afterwards. The
+                                    one exception is a bill the purchase order
+                                    report puts exactly on a PO line: its
+                                    invoice number says which it is.
                                 {% endcomment %}
                                 <option value="">Not encumbered — settle below</option>
                                 {% comment %}
@@ -274,12 +326,17 @@
                                     finance.suggestions.encumbrance_match_options.
                                 {% endcomment %}
                                 {% for option in row.encumbrances %}
-                                    <option value="{{ option.value }}">{{ option.label }}</option>
+                                    <option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
                                 {% endfor %}
                             </select>
                             <button type="submit" class="btn btn-default">
                                 Match &amp; settle
                             </button>
+                            {% if row.po_match %}
+                                <div class="fin-encumbrance-caption">
+                                    <span class="glyphicon glyphicon-bookmark"></span> {{ row.po_match.caption }}
+                                </div>
+                            {% endif %}
                         </form>
                     {% endif %}
 
@@ -350,6 +407,22 @@
                                 {% endcomment %}
                                 {% include 'finance/_queue_field.html' with field=row.form.fr_request label="Funding request" size="md" autofilled=row.form.autofilled.fr_request suggestion=row.suggestions.fr_request only %}
                                 {% include 'finance/_queue_field.html' with field=row.form.fr_line_target label="Funding request line" size="lg" autofilled=row.form.autofilled.fr_line_target suggestion=row.suggestions.fr_line_target only %}
+                            {% endif %}
+
+                            {% comment %}
+                                The double-count guard: this bill belongs to the
+                                encumbrance chosen above, so settling it here is
+                                refused unless this is ticked. The override is
+                                written into the entry's history.
+                            {% endcomment %}
+                            {% if row.guarded %}
+                                <div class="form-group fin-field fin-field-check fin-settle-anyway">
+                                    <label title="{{ row.po_match.guard_message }}">Encumbered</label>
+                                    <label class="fin-inline-check">
+                                        <input type="checkbox" name="txn{{ row.txn.pk }}-settle_anyway" value="1">
+                                        Settle anyway
+                                    </label>
+                                </div>
                             {% endif %}
 
                             <div class="fin-fields-tail">

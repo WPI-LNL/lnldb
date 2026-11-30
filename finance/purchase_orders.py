@@ -36,8 +36,9 @@ from finance.models import (ZERO, Encumbrance, FiscalYearClose, FRLineItem, Fund
                             TransactionStatus, WorkdayTransaction, dollars, fiscal_year_bounds,
                             fiscal_year_for, identity_text, line_charge_problem, money,
                             normalise_term)
-from finance.suggestions import (HIGH, KEPT, Suggestion, _line_words, _same_word,
-                                 active_suggestion_rules, suggest_all)
+from finance.suggestions import (EXPORT, HIGH, KEPT, Suggestion, _close_enough, _encumbrance_gap,
+                                 _line_words, _refund_range, _same_word, _uncredited,
+                                 active_suggestion_rules, suggest_all, suggest_description)
 
 # ---------------------------------------------------------------------------
 # Reading the report
@@ -980,3 +981,327 @@ def apply_review(review, ticked_groups, user=None):
                 result.total += abs(money(line.amount))
                 result.orders.add(po_line.purchase_order_id)
     return result
+
+
+def po_line_description(po_line):
+    """ What an encumbrance line for ``po_line`` is called: the memo's first part, else the item. """
+    return (suggest_description(po_line) or po_line.item or po_line.memo or po_line.reference)[:255]
+
+
+# ---------------------------------------------------------------------------
+# When the charges arrive: the queue
+# ---------------------------------------------------------------------------
+
+#: A journal line's Operational Transaction when it is a supplier's bill or
+#: credit: ``Supplier Invoice: 26111435-SINV``, ``Supplier Invoice Adjustment: …``.
+INVOICE_REFERENCE = re.compile(r'^\s*supplier invoice(?:\s+adjustment)?\s*:\s*(\S+)', re.I)
+
+
+def invoice_number(txn):
+    """ The supplier invoice ``txn`` is a line of, e.g. ``26111435-SINV``, or ``''``. """
+    found = INVOICE_REFERENCE.match(txn.operational_transaction or '')
+    return found.group(1) if found else ''
+
+
+class POMatch(object):
+    """
+    The PO line one journal line belongs to.
+
+    ``exact`` when the report lists the line's own invoice on that PO line and
+    the memos are the same (decision 4): only then is the encumbrance chosen in
+    the queue, counted in *Match & settle all*, and guarded against ordinary
+    settling. Otherwise it is a PO line with the same supplier and memo whose
+    report is older than the invoice, which is offered first and never chosen.
+    """
+
+    def __init__(self, po_line, exact, invoice, open_lines):
+        self.po_line = po_line
+        self.exact = exact
+        self.invoice = invoice
+        #: The PO line's encumbrance lines still waiting for their charge.
+        self.open_lines = list(open_lines)
+
+    @property
+    def encumbered(self):
+        """ What is still encumbered for the PO line, as a positive amount. """
+        return abs(sum((money(line.amount) for line in self.open_lines), ZERO))
+
+    @property
+    def guards(self):
+        """ Whether ordinary settling would count this purchase twice. """
+        return self.exact and bool(self.open_lines)
+
+    @property
+    def value(self):
+        """ The picker's value for drawing on the PO line's encumbrance. """
+        return 'po-%s' % self.po_line.pk
+
+    @property
+    def line_values(self):
+        """ The picker values of the open lines themselves, offered once already as :attr:`value`. """
+        return {str(line.pk) for line in self.open_lines}
+
+    def option(self, txn):
+        """ The PO line's encumbrance as the first choice in the queue's picker. """
+        count = len(self.open_lines)
+        return {
+            'value': self.value,
+            'label': "%s (%s) — %s encumbered%s · %s" % (
+                self.po_line.reference, self.po_line.supplier or "no supplier", dollars(self.encumbered),
+                " on %s lines" % count if count > 1 else '', _encumbrance_gap(-self.encumbered, txn)),
+            'close': _close_enough(self.encumbered, txn),
+            'selected': self.exact,
+        }
+
+    @property
+    def caption(self):
+        """ Why the PO line is first in the picker, as the row's caption says it. """
+        if self.exact:
+            return ("Invoice %s is on %s, so its encumbrance is chosen."
+                    % (self.invoice, self.po_line.reference))
+        return ("Same supplier and memo as %s, but the purchase order report doesn't list invoice %s "
+                "yet, so it isn't chosen. Upload a newer report, or check it is the same order."
+                % (self.po_line.reference, self.invoice or "for this line"))
+
+    @property
+    def guard_message(self):
+        """ Why ordinary settling is refused while the PO line's encumbrance is open. """
+        return ("This is %s, which has %s encumbered. Settling it here counts the purchase twice: "
+                "match it to the encumbrance above instead. If this charge really isn't that "
+                "encumbrance, tick Settle anyway." % (self.po_line.reference, dollars(self.encumbered)))
+
+
+def open_po_lines(po_lines):
+    """ ``{po_line pk: [open encumbrance line]}``, oldest first. """
+    out = defaultdict(list)
+    for line in (ParsedTransaction.objects
+                 .filter(po_line__in=list(po_lines), parent_transaction__isnull=True,
+                         status=TransactionStatus.PENDING, amount__lt=0)
+                 .select_related('fund_source', 'fr_line_target', 'encumbrance').order_by('pk')):
+        out[line.po_line_id].append(line)
+    return out
+
+
+class POLineIndex(object):
+    """
+    PO lines looked up by invoice and by memo, so a page of journal lines is
+    matched without a query each. :meth:`for_transaction` loads just what one
+    line could match.
+    """
+
+    def __init__(self, po_lines=None):
+        if po_lines is None:
+            po_lines = PurchaseOrderLine.objects.select_related('purchase_order')
+        self.po_lines = list(po_lines)
+        self.by_reference = defaultdict(list)
+        self.by_memo = defaultdict(list)
+        for line in self.po_lines:
+            for invoice in line.invoices or []:
+                reference = identity_text("%s: %s" % (invoice['kind'], invoice['number']))
+                self.by_reference[reference].append((line, invoice))
+            if identity_text(line.memo):
+                self.by_memo[identity_text(line.memo)].append(line)
+        self.open_lines = open_po_lines(self.po_lines) if self.po_lines else {}
+
+    @classmethod
+    def for_transaction(cls, txn):
+        """ An index of only the PO lines ``txn`` could belong to: its invoice, or its memo. """
+        from django.db.models import Q
+        number = invoice_number(txn)
+        memo = (txn.journal_line_memo or '').strip()
+        if not number or not memo:
+            return cls([])
+        return cls(PurchaseOrderLine.objects
+                   .filter(Q(invoices__icontains=number) | Q(memo__iexact=memo))
+                   .select_related('purchase_order'))
+
+    def match(self, txn):
+        """ The :class:`POMatch` for ``txn``, or ``None``. """
+        number = invoice_number(txn)
+        memo = txn.journal_line_memo
+        if not number or not identity_text(memo) or not self.po_lines:
+            return None
+        listed = self.by_reference.get(identity_text(txn.operational_transaction), [])
+        same = [(line, invoice) for line, invoice in listed if same_memo(memo, line.memo)]
+        lines = _unique(line for line, _ in same)
+        if len(lines) > 1:
+            # One invoice carrying the same memo on two lines: only the line
+            # whose listed amount is exactly this one's can be it.
+            amount = abs(money(txn.net_amount))
+            lines = _unique(line for line, invoice in same
+                            if abs(money(Decimal(str(invoice.get('amount') or 0)))) == amount)
+        if len(lines) == 1:
+            return POMatch(lines[0], True, number, self.open_lines.get(lines[0].pk, []))
+        if listed:
+            # The report lists this invoice, on other lines: it isn't one of these.
+            return None
+        near = [line for line in self.by_memo.get(identity_text(memo), [])
+                if not line.purchase_order.is_finished
+                and identity_text(line.supplier) == identity_text(txn.supplier)
+                and self.open_lines.get(line.pk)]
+        if len(near) == 1:
+            return POMatch(near[0], False, number, self.open_lines[near[0].pk])
+        return None
+
+
+def _unique(lines):
+    out = []
+    for line in lines:
+        if line not in out:
+            out.append(line)
+    return out
+
+
+def over_order_warning(po_line):
+    """
+    A warning when the ledger has charged ``po_line`` more than it was ordered
+    for, or ``''``. A supplier that bills for a wrong shipment and credits it
+    later does this between the two.
+    """
+    excess = charged(ledger_charges({'line': po_line}).get('line', [])) - money(po_line.obligation)
+    if excess <= 0:
+        return ''
+    return ("%s is now charged %s more than ordered. If the supplier billed twice, a credit "
+            "should follow." % (po_line.reference, dollars(excess)))
+
+
+def suggest_po_refund_target(txn):
+    """
+    The purchase a supplier's credit gives back, found through its PO line.
+
+    A credit for a wrong shipment rarely mirrors one bill line for line -- the
+    Color Force lenses were billed $1,587.60 for 14 and credited $226.80 at a
+    time -- so :func:`finance.suggestions.suggest_refund_target` can't see it.
+    When the report puts the credit exactly on a PO line, the purchases charged
+    to that line are the ones it can give back to. It is filled in when they
+    are all charged the same way, which is what decides where the money goes
+    back; the newest that the credit fits in full is chosen, preferring one of
+    exactly its amount.
+    """
+    credit = money(txn.net_amount)
+    if credit <= 0 or not invoice_number(txn):
+        return None
+    match = POLineIndex.for_transaction(txn).match(txn)
+    if match is None or not match.exact:
+        return None
+    po_line = match.po_line
+    bills = [charge.pk for charge in ledger_charges({'line': po_line}).get('line', [])
+             if money(charge.net_amount) < 0]
+    from django.db.models import Q
+    candidates = list(_uncredited(
+        ParsedTransaction.objects
+        .filter(Q(parent_transaction__in=bills) | Q(po_line=po_line),
+                amount__lt=0, parent_transaction__isnull=False,
+                effective_date__range=_refund_range(txn))
+        .exclude(parent_transaction=txn)
+        .select_related('parent_transaction')
+        .order_by('-effective_date', '-pk')))
+    fits = [entry for entry in candidates if -money(entry.amount) - money(entry._credited) >= credit]
+    exact = [entry for entry in fits if -money(entry.amount) - money(entry._credited) == credit]
+    pool = exact or fits
+    routing = {(entry.fund_source_id, entry.fr_line_target_id, entry.lnl_spend_category_id,
+                entry.is_projection) for entry in pool}
+    if len(routing) != 1:
+        return None
+    entry = pool[0]
+    return Suggestion(entry.pk, HIGH,
+                      "Invoice %s is a credit on %s, which this purchase was charged to"
+                      % (match.invoice, po_line.reference),
+                      entry.picker_label, source=EXPORT)
+
+
+def _drawn_from_encumbrance(entry):
+    """ How much of ``entry`` came out of its encumbrance, not counting a stretch over it. """
+    if entry.held_before_match is not None:
+        return min(abs(money(entry.held_before_match)), abs(money(entry.amount)))
+    return abs(money(entry.amount))
+
+
+def _same_routing(entry):
+    """ The open lines of ``entry``'s encumbrance charged the way it was, for its PO line. """
+    return entry.encumbrance.open_lines().filter(
+        po_line_id=entry.po_line_id, amount__lt=0,
+        fund_source_id=entry.fund_source_id, lnl_spend_category_id=entry.lnl_spend_category_id,
+        fr_line_target_id=entry.fr_line_target_id, project_tag_id=entry.project_tag_id,
+        linked_event_id=entry.linked_event_id, is_projection=entry.is_projection)
+
+
+def give_back_to_encumbrance(refund, user=None):
+    """
+    Put a supplier's credit back on the encumbrance its bill was drawn from.
+
+    The Color Force loop: the supplier ships the wrong thing, bills it, and
+    credits the bill, again and again. Each bill draws on the PO line's
+    encumbrance when it is matched; settled as a refund, its credit would hand
+    the money back to the SGA line while the encumbrance stayed short, and the
+    line would look richer by a bill every round. So, while Workday still holds
+    the PO open, the credit goes back on the encumbrance -- at most what its
+    bill drew, less what earlier credits on the bill put back -- and every round
+    nets to nothing. A bill that didn't come from the encumbrance gives nothing
+    back, and neither does a credit on a closed or cancelled order.
+
+    :returns: ``(amount, encumbrance)``; ``(ZERO, None)`` when nothing went back.
+    """
+    original = refund.refund_of
+    if original is None or original.encumbrance_id is None or original.po_line_id is None:
+        return ZERO, None
+    if original.po_line.purchase_order.is_finished:
+        return ZERO, None
+    earlier = sum((money(other.returned_to_encumbrance) for other in original.refunds.exclude(pk=refund.pk)
+                   if other.returned_to_encumbrance), ZERO)
+    amount = min(money(refund.amount), _drawn_from_encumbrance(original) - earlier)
+    if amount <= 0:
+        return ZERO, None
+
+    header = original.encumbrance
+    line = _same_routing(original).order_by('pk').first()
+    if line is not None:
+        line.amount = money(line.amount) - amount
+    else:
+        line = ParsedTransaction(
+            encumbrance=header, po_line=original.po_line, amount=-amount,
+            status=TransactionStatus.PENDING,
+            effective_date=encumbrance_date(original.po_line.purchase_order),
+            description=po_line_description(original.po_line),
+            created_by=user if user is not None and user.pk else None,
+            **{name: getattr(original, name) for name in (
+                'fund_source', 'lnl_spend_category', 'fr_line_target', 'project_tag',
+                'linked_event', 'is_projection', 'audit_explanation')})
+    line.full_clean()
+    line.save()
+    refund.returned_to_encumbrance = amount
+    refund.save(update_fields=['returned_to_encumbrance'])
+    return amount, header
+
+
+def take_back_from_encumbrance(refund):
+    """
+    Undo :func:`give_back_to_encumbrance` for a credit being removed.
+
+    Takes what the credit put back off the PO line's open encumbrance lines,
+    newest first. If a later bill has drawn some of it already, only what is
+    still there comes off.
+
+    :returns: ``(amount taken off, encumbrance)``; ``(ZERO, None)`` when there was nothing.
+    """
+    amount = money(refund.returned_to_encumbrance)
+    original = refund.refund_of
+    if not amount or original is None or original.encumbrance_id is None:
+        return ZERO, None
+    header = original.encumbrance
+    left = amount
+    same = list(_same_routing(original).order_by('-pk'))
+    others = list(header.open_lines().filter(po_line_id=original.po_line_id, amount__lt=0)
+                  .exclude(pk__in=[line.pk for line in same]).order_by('-pk'))
+    for line in same + others:
+        if left <= 0:
+            break
+        take = min(left, abs(money(line.amount)))
+        left -= take
+        if take == abs(money(line.amount)):
+            line.delete()
+        else:
+            line.amount = money(line.amount) + take
+            line.full_clean()
+            line.save()
+    return amount - left, header

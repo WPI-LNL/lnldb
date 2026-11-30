@@ -35,7 +35,10 @@ from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, ex
 from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTransfer,  # NOQA
                             MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
                             dollars, fiscal_year_for, money)
-from finance.purchase_orders import apply_review, build_review, encumbrance_date, read_purchase_orders
+from finance.purchase_orders import (POLineIndex, POMatch, apply_review, build_review, encumbrance_date,
+                                     give_back_to_encumbrance, invoice_number, open_po_lines,
+                                     over_order_warning, po_line_description, read_purchase_orders,
+                                     take_back_from_encumbrance)
 from finance.suggestions import (ENCUMBRANCE_CLOSE_ENOUGH, SUGGESTED_FIELDS,
                                  active_suggestion_rules,
                                  encumbrance_match_options, suggest_all,
@@ -75,6 +78,8 @@ def queue(request):
 
     # Loaded once for the whole page rather than per row.
     rules = active_suggestion_rules()
+    # Every PO line once, so each bill finds its PO line without a query.
+    po_index = POLineIndex()
 
     rows = []
     filled = 0
@@ -90,6 +95,14 @@ def queue(request):
         # near this line) and most ledgers carry a handful of open
         # encumbrances at a time, not a page of them.
         encumbrances = encumbrance_match_options(txn)
+        # A bill the purchase order report puts on a PO line offers that line's
+        # encumbrance first, chosen when the match is exact (decision 4).
+        po_match = po_index.match(txn) if txn.net_amount < 0 else None
+        if po_match is not None and po_match.open_lines:
+            encumbrances = [po_match.option(txn)] + [
+                option for option in encumbrances if option['value'] not in po_match.line_values]
+        else:
+            po_match = None
         # Everything in the window is offered; only a candidate of roughly the
         # right size earns the warning on the row itself.
         close_encumbrance = any(option['close'] for option in encumbrances)
@@ -100,6 +113,9 @@ def queue(request):
             'suggestions': suggestions,
             'encumbrances': encumbrances,
             'close_encumbrance': close_encumbrance,
+            'po_match': po_match,
+            # Settling it the ordinary way would count the purchase twice.
+            'guarded': po_match is not None and po_match.guards,
             'is_revenue': txn.net_amount > 0,
             'partially_allocated': txn.slice_count > 0,
             'bill_offer': _bill_offer(txn, suggestions) if can_bill and txn.net_amount > 0 else None,
@@ -141,9 +157,36 @@ def queue(request):
         # Every open reservation, not the per-row shortlist: a bulk draw spans
         # several lines, so no single line's ranking applies to it.
         'bulk_encumbrance_form': BulkEncumbranceForm() if can_edit else None,
+        # Every bill in the queue, not only this page's, that the report puts
+        # exactly on a PO line with money encumbered: one click matches them all.
+        'po_ready': _ready_for_their_orders(unreconciled, po_index) if can_edit else [],
     }
     context.update(filter_context(request))
     return render(request, 'finance/queue.html', context)
+
+
+def _ready_for_their_orders(transactions, index):
+    """
+    ``[(txn, POMatch)]``: the bills ``index`` puts exactly on a PO line that has
+    money encumbered, oldest first -- what *Match & settle all* would match.
+    """
+    ready = []
+    for txn in transactions:
+        if txn.net_amount >= 0 or not txn.unallocated_amount:
+            continue
+        match = index.match(txn)
+        if match is not None and match.guards:
+            ready.append((txn, match))
+    ready.sort(key=lambda pair: (pair[0].accounting_date, pair[0].pk))
+    return ready
+
+
+def _guarding_match(txn):
+    """ The exact PO match that makes ordinary settling of ``txn`` a double count, or ``None``. """
+    if txn.net_amount >= 0:
+        return None
+    match = POLineIndex.for_transaction(txn).match(txn)
+    return match if match is not None and match.guards else None
 
 
 def _report_import(request, result, dry_run=False):
@@ -408,7 +451,7 @@ def _po_row_form(row, data, dates):
     order = row.po_line.purchase_order
     if order.number not in dates:
         dates[order.number] = encumbrance_date(order)
-    description = (suggest_description(row.po_line) or row.po_line.item or row.po_line.memo)[:255]
+    description = po_line_description(row.po_line)
     return POEncumbranceLineForm(
         data, prefix=row.prefix, po_line=row.po_line, suggestions=row.suggestions,
         initial=dict(row.initial, amount=row.amount, description=description),
@@ -643,13 +686,29 @@ def reconcile(request, pk):
                 messages.error(request, "%s: %s" % (txn.reference, error))
         return HttpResponseRedirect(redirect_to)
 
-    with reversion.create_revision():
+    # The double-count guard (decision 7): a bill the report puts exactly on a
+    # PO line with money still encumbered is matched, not settled again --
+    # unless the Treasurer says this charge isn't that encumbrance.
+    guard = _guarding_match(txn)
+    anyway = bool(request.POST.get(form.add_prefix('settle_anyway')))
+    if guard is not None and not anyway:
+        if wants_json:
+            return JsonResponse({'ok': False, 'reference': txn.reference,
+                                 'errors': {'settle_anyway': [guard.guard_message]}}, status=400)
+        messages.error(request, "%s: %s" % (txn.reference, guard.guard_message))
+        return HttpResponseRedirect(redirect_to)
+
+    gave_back, gave_to = ZERO, None
+    with transaction.atomic(), reversion.create_revision():
         reversion.set_user(request.user)
-        reversion.set_comment("Settled from the ingestion queue")
+        reversion.set_comment("Settled despite open encumbrance on %s" % guard.po_line.reference
+                              if guard is not None else "Settled from the ingestion queue")
         entry = form.save(commit=False)
         entry.created_by = request.user
         entry.full_clean()
         entry.save()
+        if entry.refund_of_id:
+            gave_back, gave_to = give_back_to_encumbrance(entry, request.user)
 
     # A single full-value slice is complete by definition, so settle it now and
     # save the Treasurer a second click.
@@ -662,6 +721,11 @@ def reconcile(request, pk):
     paid = _mark_paid_on_filing(request, entry)
     if paid:
         message = "%s %s" % (message, paid)
+    if gave_back:
+        # A second change the Treasurer didn't ask for in so many words.
+        message = ("%s %s is encumbered again on “%s”: the purchase it credits was drawn from it, "
+                   "and Workday still holds %s open, so the supplier should bill again."
+                   % (message, dollars(gave_back), gave_to.description, entry.refund_of.po_line.reference))
 
     if wants_json:
         txn.refresh_from_db()
@@ -669,13 +733,14 @@ def reconcile(request, pk):
             'ok': True,
             'reference': txn.reference,
             'message': message,
+            'warning': bool(gave_back),
             'settled': settled,
             # False when a partial split leaves work behind, so the row stays.
             'done': txn.is_fully_allocated,
             'unallocated': str(txn.unallocated_amount),
         })
 
-    messages.success(request, message)
+    (messages.warning if gave_back else messages.success)(request, message)
     return HttpResponseRedirect(redirect_to)
 
 
@@ -989,11 +1054,13 @@ def _slice_from_encumbrance(entry, txn, amount, user):
         project_tag=entry.project_tag,
         linked_event=entry.linked_event,
         encumbrance_id=entry.encumbrance_id,
+        # So a credit on the same PO line can find what this drew, and give it back.
+        po_line_id=entry.po_line_id,
         created_by=user,
     )
 
 
-def draw_from_encumbrance(entry, txn, user, stretch=True):
+def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     """
     Charge as much of ``entry`` as ``txn`` accounts for against ``txn``.
 
@@ -1007,10 +1074,13 @@ def draw_from_encumbrance(entry, txn, user, stretch=True):
     Raises ``ValidationError`` if the result would not be a legal entry, having
     written nothing: the caller runs inside an atomic revision.
 
+    ``limit`` caps what this line may take, for a charge divided between
+    several lines (:func:`draw_po_line`); otherwise it may take all it has left.
+
     :returns: ``(drawn, exhausted)`` -- how much this line took, and whether the
         reservation is now closed.
     """
-    remaining = txn.unallocated_amount
+    remaining = txn.unallocated_amount if limit is None else limit
     draw, exhausted = _encumbrance_draw(entry.amount, remaining, stretch=stretch)
 
     if not exhausted:
@@ -1058,6 +1128,62 @@ def draw_whole_encumbrance(lines, txn, user):
                                                  stretch=index == len(lines) - 1)
         results.append((line, drawn, exhausted))
     return results
+
+
+def draw_po_line(lines, txn, user):
+    """
+    Charge one PO line's open encumbrance lines to the bill for that PO line.
+
+    When the Treasurer split a PO line between funds -- two thirds SGA, the
+    rest Legacy -- every bill for it is divided the same way, not "first line
+    first": each line takes its share of the charge, and the last takes the
+    rounding cent. A charge a little larger than what is encumbered (up to
+    :data:`~finance.suggestions.ENCUMBRANCE_CLOSE_ENOUGH`) is divided whole, so
+    each line stretches by the same fraction; a much larger one takes each line
+    in full and leaves the rest in the queue, as a single match does.
+
+    :returns: ``[(line, drawn, exhausted)]``, as :func:`draw_whole_encumbrance`.
+    """
+    total = sum((money(line.amount) for line in lines), ZERO)
+    target = money(txn.unallocated_amount)
+    if not total or not target:
+        return []
+    over = abs(target) - abs(total)
+    divide = target if over <= abs(target) * ENCUMBRANCE_CLOSE_ENOUGH else total
+    results, shared = [], ZERO
+    for index, line in enumerate(lines):
+        if index == len(lines) - 1:
+            share = divide - shared
+        else:
+            share = money(divide * money(line.amount) / total)
+            shared += share
+        if not share:
+            continue
+        drawn, exhausted = draw_from_encumbrance(line, txn, user, limit=share)
+        results.append((line, drawn, exhausted))
+    return results
+
+
+def _po_draw_message(txn, match, encumbered, results, settled):
+    """
+    What drawing a bill from its PO line's encumbrance did, and whether it is a
+    warning: as for any match, plus a warning when the PO line is now charged
+    past its order.
+    """
+    took = abs(sum((money(drawn) for _, drawn, _ in results), ZERO))
+    message = "%s %s %s: %s from its encumbrance." % (
+        txn.reference, "settled against" if settled else "matched to", match.po_line.reference,
+        dollars(took))
+    still = abs(sum((money(line.amount) for line in open_po_lines([match.po_line]).get(match.po_line.pk, [])),
+                    ZERO))
+    if still:
+        message += " %s stays encumbered." % dollars(still)
+    left = abs(money(txn.unallocated_amount))
+    warning = _over_encumbered(took + left, encumbered, left, results[-1][0]) if results else ''
+    over = over_order_warning(match.po_line)
+    if over:
+        warning = (warning + " " + over) if warning else " " + over
+    return message + warning, bool(warning)
 
 
 def _whole_draw_message(txn, header, encumbered, results, settled):
@@ -1129,13 +1255,22 @@ def match_encumbrance(request, pk):
     # whole encumbrance; a bare number is one of its lines.
     chosen = (request.POST.get('encumbrance') or '').strip()
     whole = chosen.startswith('all-') and chosen[4:].isdigit()
-    if not (whole or chosen.isdigit()):
+    # "po-<pk>" is a purchase order line's encumbrance, divided as the lines are.
+    po = chosen.startswith('po-') and chosen[3:].isdigit()
+    if not (whole or po or chosen.isdigit()):
         return fail("Pick an encumbrance from the list first, or settle %s with the form "
                     "below if it was never encumbered." % txn.reference)
 
     open_lines = ParsedTransaction.objects.filter(parent_transaction__isnull=True,
                                                   status=TransactionStatus.PENDING)
-    if whole:
+    match = None
+    if po:
+        lines = list(open_lines.filter(po_line_id=int(chosen[3:]), amount__lt=0)
+                     .select_related('po_line__purchase_order').order_by('pk'))
+        entry = lines[0] if lines else None
+        if entry is not None:
+            match = POMatch(entry.po_line, True, invoice_number(txn), lines)
+    elif whole:
         header = Encumbrance.objects.filter(pk=int(chosen[4:])).first()
         lines = list(open_lines.filter(encumbrance=header).order_by('pk')) if header else []
         entry = lines[0] if lines else None
@@ -1157,13 +1292,15 @@ def match_encumbrance(request, pk):
                     % txn.reference)
 
     reserved = entry.amount
-    encumbered = sum((money(line.amount) for line in lines), ZERO) if whole else reserved
+    encumbered = sum((money(line.amount) for line in lines), ZERO) if (whole or po) else reserved
 
     try:
         with transaction.atomic(), reversion.create_revision():
             reversion.set_user(request.user)
             reversion.set_comment("Matched to %s from the ingestion queue" % txn.reference)
-            if whole:
+            if po:
+                results = draw_po_line(lines, txn, request.user)
+            elif whole:
                 results = draw_whole_encumbrance(lines, txn, request.user)
             else:
                 drawn, exhausted = draw_from_encumbrance(entry, txn, request.user)
@@ -1178,7 +1315,9 @@ def match_encumbrance(request, pk):
     if settled:
         txn.settle()
 
-    if whole:
+    if po:
+        message, warn = _po_draw_message(txn, match, encumbered, results, settled)
+    elif whole:
         message, warn = _whole_draw_message(txn, header, encumbered, results, settled)
     else:
         message, warn = _draw_message(txn, entry, reserved, drawn, exhausted, settled)
@@ -1267,6 +1406,7 @@ def _put_back_on_encumbrance(entry):
     before = _before_the_match(entry)
     if before is None and not entry.receipt_file:
         line = header.open_lines().filter(
+            po_line_id=entry.po_line_id,
             fund_source_id=entry.fund_source_id,
             lnl_spend_category_id=entry.lnl_spend_category_id,
             fr_line_target_id=entry.fr_line_target_id,
@@ -1282,7 +1422,9 @@ def _put_back_on_encumbrance(entry):
 
     entry.parent_transaction = None
     entry.status = TransactionStatus.PENDING
-    entry.effective_date = header.logged_on
+    # A purchase order's lines are dated the day the order was raised.
+    entry.effective_date = (encumbrance_date(entry.po_line.purchase_order) if entry.po_line_id
+                            else header.logged_on)
     if before is not None:
         # A row matched before held_before_match existed has only its history.
         entry.amount = (before['amount'] if entry.held_before_match is None
@@ -1365,6 +1507,7 @@ def unreconcile(request, pk):
         return HttpResponseRedirect(redirect_to)
 
     restored = {}
+    taken_back = {}
     paid = bills_paid_from(slices)
     try:
         with transaction.atomic(), reversion.create_revision():
@@ -1372,6 +1515,11 @@ def unreconcile(request, pk):
             reversion.set_comment("Settling undone — entries removed")
             for entry in slices:
                 if entry.encumbrance_id is None:
+                    # A supplier's credit that put money back on its bill's
+                    # encumbrance takes it off again.
+                    taken, header = take_back_from_encumbrance(entry)
+                    if taken:
+                        taken_back[header] = taken_back.get(header, ZERO) + taken
                     entry.delete()
                     continue
                 header = entry.encumbrance
@@ -1397,9 +1545,13 @@ def unreconcile(request, pk):
                       "encumbrance was" if len(restored) == 1 else "encumbrances were",
                       dollars(abs(sum(restored.values(), ZERO))),
                       _name_a_few("“%s”" % header.description for header in restored)))
+    if taken_back:
+        message += (" %s is no longer encumbered on %s: the credit had put it back there."
+                    % (dollars(sum(taken_back.values(), ZERO)),
+                       _name_a_few("“%s”" % header.description for header in taken_back)))
     # A bill paid from this line is a third change, and as easy to miss.
     message = " ".join([message] + unpaid)
-    warn = bool(restored or unpaid)
+    warn = bool(restored or unpaid or taken_back)
     if wants_json:
         return JsonResponse({
             'ok': True,
@@ -1476,6 +1628,24 @@ def bulk_reconcile(request):
         messages.info(request, "%s line%s left alone: nothing was left to settle."
                       % (len(already), ' was' if len(already) == 1 else 's were'))
         lines = [t for t in lines if not (t.is_fully_allocated and t.slice_count)]
+
+    # The double-count guard: bills on a PO line with money encumbered are
+    # skipped and named, rather than refusing the whole batch.
+    index = POLineIndex()
+    guarded = [(t, index.match(t)) for t in lines]
+    guarded = [(t, match) for t, match in guarded if match is not None and match.guards]
+    if guarded:
+        messages.warning(
+            request, "%s skipped: %s on purchase order lines with money encumbered (%s). Match %s to "
+                     "the encumbrance on %s row instead, or tick Settle anyway there if %s isn't it."
+            % ("One line" if len(guarded) == 1 else "%s lines" % len(guarded),
+               "it is" if len(guarded) == 1 else "they are",
+               _name_a_few("%s on %s" % (t.reference, match.po_line.reference) for t, match in guarded),
+               "it" if len(guarded) == 1 else "each",
+               "its" if len(guarded) == 1 else "its own",
+               "the charge" if len(guarded) == 1 else "a charge"))
+        skipped = {t.pk for t, _ in guarded}
+        lines = [t for t in lines if t.pk not in skipped]
 
     if not lines:
         return HttpResponseRedirect(redirect_to)
@@ -1682,4 +1852,74 @@ def bulk_match_encumbrance(request):
         messages.warning(request, "...and %s more the encumbrance would have invalidated."
                          % (len(refused) - 5))
 
+    return HttpResponseRedirect(redirect_to)
+
+
+@login_required
+@permission_required('finance.edit_subledger', raise_exception=True)
+@require_POST
+def bulk_match_purchase_orders(request):
+    """
+    *Match & settle all*: draw every listed bill from its PO line's encumbrance.
+
+    Only the lines the queue listed, and each one only if it is still an exact
+    match with money encumbered -- the page may be stale, and two people can
+    work the queue at once. Oldest first, so two bills on one PO line draw in
+    the order the money left. Each uses the same draw, stretch and warnings as
+    a single *Match & settle*, and each can be undone on its own.
+    """
+    redirect_to = back_to(request, reverse('finance:queue'))
+    ids = [int(pk) for pk in (request.POST.get('selected') or '').split(',') if pk.strip().isdigit()]
+    if not ids:
+        messages.warning(request, "Nothing was listed to match.")
+        return HttpResponseRedirect(redirect_to)
+
+    lines = WorkdayTransaction.objects.unreconciled().filter(pk__in=ids)
+    ready = _ready_for_their_orders(lines, POLineIndex())
+    gone = len(ids) - len(ready)
+    can_settle = request.user.has_perm('finance.settle_subledger')
+    matched, settled, warnings, refused = 0, 0, [], []
+    total = ZERO
+
+    with reversion.create_revision():
+        reversion.set_user(request.user)
+        reversion.set_comment("Matched to their purchase orders from the ingestion queue")
+        for txn, match in ready:
+            # Fresh, because an earlier bill on the same PO line drew on them.
+            open_lines = open_po_lines([match.po_line]).get(match.po_line.pk, [])
+            if not open_lines:
+                refused.append("%s (%s has nothing left encumbered)" % (txn.reference, match.po_line.reference))
+                continue
+            match = POMatch(match.po_line, True, match.invoice, open_lines)
+            encumbered = -match.encumbered
+            try:
+                with transaction.atomic():
+                    results = draw_po_line(open_lines, txn, request.user)
+            except ValidationError as exc:
+                refused.append("%s (%s)" % (txn.reference, " ".join(exc.messages)))
+                continue
+            matched += 1
+            total += abs(sum((money(drawn) for _, drawn, _ in results), ZERO))
+            done = can_settle and txn.is_fully_allocated
+            if done:
+                txn.settle()
+                settled += 1
+            message, warn = _po_draw_message(txn, match, encumbered, results, done)
+            if warn:
+                warnings.append(message)
+
+    if matched:
+        messages.success(request, "Matched %s line%s to %s purchase order%s, %s in all%s." % (
+            matched, '' if matched == 1 else 's', 'its' if matched == 1 else 'their',
+            '' if matched == 1 else 's', dollars(total),
+            ", and settled %s" % ('it' if settled == 1 == matched else settled) if settled else ''))
+    for message in warnings:
+        messages.warning(request, message)
+    if refused:
+        messages.warning(request, "Not matched: %s. Settle %s on %s own row."
+                         % (_name_a_few(refused), 'it' if len(refused) == 1 else 'them',
+                            'its' if len(refused) == 1 else 'their'))
+    if gone:
+        messages.info(request, "%s listed line%s no longer matched exactly, so %s left alone."
+                      % (gone, '' if gone == 1 else 's', 'it was' if gone == 1 else 'they were'))
     return HttpResponseRedirect(redirect_to)

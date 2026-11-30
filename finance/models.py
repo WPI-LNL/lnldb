@@ -3283,6 +3283,14 @@ class ParsedTransaction(models.Model):
         max_digits=12, decimal_places=2, null=True, blank=True, editable=False,
         help_text="What this encumbrance line held just before the charge that finished it, "
                   "which is what undoing that charge puts back.")
+    # A supplier that bills for a wrong shipment and then credits the bill:
+    # the bill drew on the PO line's encumbrance, so its credit puts the money
+    # back there (finance.purchase_orders.give_back_to_encumbrance). Kept here
+    # so undoing the credit takes exactly that much off again.
+    returned_to_encumbrance = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, editable=False,
+        help_text="What this credit put back on the encumbrance its purchase was drawn from, "
+                  "which undoing the credit takes off again.")
 
     created_on = models.DateTimeField(auto_now_add=True)
     updated_on = models.DateTimeField(auto_now=True)

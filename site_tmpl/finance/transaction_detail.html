@@ -348,6 +348,26 @@
                         </div>
                     {% endif %}
 
+                    {% comment %}
+                        The double-count guard: this bill is on a PO line that
+                        still has money encumbered, so it belongs to that
+                        encumbrance. Saving new entries here is refused unless
+                        this is ticked, and the override goes in the history.
+                    {% endcomment %}
+                    {% if guard %}
+                        <div class="fin-po-note is-warn fin-mt-12">
+                            <span class="glyphicon glyphicon-alert"></span>
+                            This is {{ guard.po_line.reference }}, which has {{ guard.encumbered|money }} encumbered.
+                            Match it to that encumbrance in the <a href="{% url 'finance:queue' %}#txn-{{ txn.pk }}">queue</a> instead of splitting it here.
+                        </div>
+                        <div class="checkbox fin-m-0">
+                            <label>
+                                <input type="checkbox" name="settle_anyway" value="1">
+                                Settle anyway &mdash; this charge isn&rsquo;t that encumbrance
+                            </label>
+                        </div>
+                    {% endif %}
+
                     <div class="fin-form-row">
                         <button type="button" class="btn btn-default" id="fin-add-split">
                             <span class="glyphicon glyphicon-plus"></span> Add an entry

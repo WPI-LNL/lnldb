@@ -1894,6 +1894,11 @@ def _suggest_revenue(txn, fields, sga_transfer):
     the event is missing rather than leaving it to be noticed on the P&L.
     """
     refund = suggest_refund_target(txn)
+    if refund is None:
+        # A supplier's credit that the purchase order report puts on a PO
+        # line: what that line was charged is what it gives back to.
+        from finance.purchase_orders import suggest_po_refund_target
+        refund = suggest_po_refund_target(txn)
     # The ISD number names the bill outright; the memo's event name is only
     # read when it does not.
     paid_bill = suggest_bill_by_isd(txn)
