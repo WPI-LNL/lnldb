@@ -1468,7 +1468,7 @@ class BulkReconcileTests(FinanceViewTestCase):
         """
         response = self._post(fund_source=fund('sga_fr').pk)
         self.assertEqual(self.a.slices.count(), 0)
-        self.assertContains(response, "has to name the funding request line")
+        self.assertContains(response, "normally names the funding request line")
 
     def test_a_line_from_another_year_is_refused_by_default(self):
         """

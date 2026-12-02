@@ -187,6 +187,9 @@ def report(request, slug):
                 return file_response(brf.line_pdf(budget_form, item, request),
                                      'application/pdf', item.filename)
             built = reports.budget_report_form(budget, budget_form)
+    elif slug == 'overrides':
+        projection = None
+        built = reports.overrides_report()
     else:
         built = reports.owed_to_lnl(projection, today)
 

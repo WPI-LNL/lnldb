@@ -241,7 +241,7 @@ class SGAPaymentRuleTests(CacheResetMixin, TestCase):
                                   non_event_revenue_type=revenue_source('sga_fr_reimbursement'))
         with self.assertRaises(ValidationError) as caught:
             entry.full_clean()
-        self.assertIn('has to name the request SGA is reimbursing',
+        self.assertIn('normally names the request SGA is reimbursing',
                       str(caught.exception.message_dict['funding_request']))
 
     def test_only_a_fund_that_draws_on_requests_can_be_paid_for_one(self):

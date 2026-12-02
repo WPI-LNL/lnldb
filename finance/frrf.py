@@ -35,7 +35,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 from xhtml2pdf import pisa
 
-from finance.models import ZERO, ParsedTransaction, WorkdayTransaction, money
+from finance.models import ZERO, ParsedTransaction, WorkdayTransaction, money, reference_key
 from finance.suggestions import funding_request_references
 from pdfs.views import link_callback
 
@@ -171,10 +171,16 @@ def unsettled_lines(fr):
     """
     if not fr.reference:
         return []
+    wanted = reference_key(fr.reference)
+    # Narrowed in SQL by the year and number, which every way of writing the
+    # number shares -- ``.25.X`` -- and then compared by key, so a memo
+    # quoting ?.25.? finds a request saved as ?.25.X.
+    tail = wanted.split('.', 1)[-1].rstrip('?')
     lines = (WorkdayTransaction.objects.unreconciled()
-             .filter(net_amount__lt=0, memo__icontains=fr.reference)
+             .filter(net_amount__lt=0, memo__icontains=tail)
              .order_by('accounting_date', 'pk'))
-    return [txn for txn in lines if fr.reference in funding_request_references(txn.memo)]
+    return [txn for txn in lines
+            if wanted in (reference_key(found) for found in funding_request_references(txn.memo))]
 
 
 def gather(fr):

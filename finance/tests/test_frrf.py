@@ -228,6 +228,15 @@ class GatherTests(FormMixin, CacheResetMixin, TestCase):
         sga_line('F.27.16 Film Posters and Concessions', '120.00')
         self.assertEqual(gather(self.fr).unsettled, [velcro])
 
+    def test_spending_in_the_queue_that_quotes_an_unnumbered_request(self):
+        """ ?.27.X and ?.27.? are one number: SGA never gave it. """
+        self.fr.reference = '?.27.X'
+        self.fr.save()
+        velcro = supplier_line('Velcro, consumables, (?.27.?)', '-25.00')
+        tape = supplier_line('Tape, consumables, (?.27.x)', '-10.00')
+        supplier_line('Gels, consumables, (F.27.16)', '-5.00')
+        self.assertEqual(gather(self.fr).unsettled, [velcro, tape])
+
     def test_the_file_name(self):
         self.assertEqual(gather(self.fr).filename, 'lnl-frrf-f-27-16.pdf')
 
@@ -281,6 +290,16 @@ class ReportTests(FormMixin, CacheResetMixin, TestCase):
         warnings = self.warnings()
         self.assertIn('no SGA reference number', warnings)
         self.assertIn('no approval date', warnings)
+
+    def test_an_unnumbered_request_says_so(self):
+        self.fr.reference = '?.27.X'
+        self.fr.save()
+        stats = {stat.label: stat for stat in fr_report_form(self.fr).stats}
+        self.assertEqual(stats['Request ID'].value, '?.27.X')
+        self.assertEqual(stats['Request ID'].sub, 'Not numbered by SGA')
+        warnings = self.warnings()
+        self.assertIn('SGA never gave this request a number', warnings)
+        self.assertNotIn('no SGA reference number', warnings)
 
     def test_a_receipt_the_pdf_cannot_take(self):
         self.buy(self.posters, '120.00', 10, receipt=('IMG_1234.HEIC', b'not a jpeg'))

@@ -27,9 +27,12 @@ from reversion.models import Version
 from finance.billing import bill_closed, bills_paid_from, mark_paid_from_payments, payment_offer, unpay_uncovered
 from finance.calculators import bill_payments, latest_bill
 from finance.filters import back_to, filter_context, get_filter_state
+from finance.checks import (TICKED_RULES, OverrideForm, acknowledge, checks_payload, inherit_overrides,
+                            note_override, overrides_for, record_overrides, saved_past, stopped_page,
+                            take_checks, unique_checks)
 from finance.forms import (BulkEncumbranceForm, BulkReconcileForm, EncumbranceForm,
                            EncumbranceLineFormSet, POEncumbranceLineForm, ReconcileForm,
-                           WorkdayCSVUploadForm)
+                           WorkdayCSVUploadForm, bulk_refusal)
 from finance.importers import (PURCHASE_ORDERS, ImportError_, discard_staged, export_kind,
                                import_workday_export, purge_stale_staged, read_staged, stage_upload)
 from finance.models import (ZERO, Billing, Encumbrance, FundingRequest, FundTransfer,  # NOQA
@@ -713,20 +716,30 @@ def reconcile(request, pk):
     form = ReconcileForm(request.POST, parent_transaction=txn, prefix='txn%s' % txn.pk)
     redirect_to = back_to(request, reverse('finance:queue'))
     wants_json = request.headers.get('x-requested-with') == 'XMLHttpRequest'
+    # The row's own Save anyway box (finance.checks), drawn by queue.js.
+    posted = OverrideForm(request.POST, prefix=form.add_prefix('override'))
+    acknowledge([form.instance], posted.acknowledged())
 
     if not form.is_valid():
+        checks = unique_checks(take_checks(form))
         if wants_json:
-            return JsonResponse({
+            payload = {
                 'ok': False,
                 'reference': txn.reference,
                 # Keyed by field so the page can put each message beside the
                 # input that caused it rather than in a banner up the top.
                 'errors': {name: [str(e) for e in errors]
                            for name, errors in form.errors.items()},
-            }, status=400)
+            }
+            if checks:
+                payload['checks'] = checks_payload(checks, posted, form.errors)
+            return JsonResponse(payload, status=400)
         for field, errors in form.errors.items():
             for error in errors:
                 messages.error(request, "%s: %s" % (txn.reference, error))
+        for tripped in checks:
+            messages.error(request, "%s: %s Open the line to save past this." % (
+                txn.reference, tripped.message))
         return HttpResponseRedirect(redirect_to)
 
     # The double-count guard (decision 7): a bill the report puts exactly on a
@@ -749,7 +762,12 @@ def reconcile(request, pk):
         entry = form.save(commit=False)
         entry.created_by = request.user
         entry.full_clean()
+        if guard is not None:
+            note_override(entry, 'po-double-count', guard.guard_message,
+                          fingerprint=guard.po_line.reference,
+                          reason="Ticked Settle anyway: this charge isn't that encumbrance")
         entry.save()
+        written = record_overrides([entry], posted.reason_given, request.user)
         if entry.refund_of_id:
             gave_back, gave_to = give_back_to_encumbrance(entry, request.user)
 
@@ -764,6 +782,10 @@ def reconcile(request, pk):
     paid = _mark_paid_on_filing(request, entry)
     if paid:
         message = "%s %s" % (message, paid)
+    saved_past = [item for item in written if item.rule not in TICKED_RULES]
+    if saved_past:
+        message = "%s Saved past %s; it is on the entry's page and the Overrides report." % (
+            message, "a check" if len(saved_past) == 1 else "%s checks" % len(saved_past))
     if gave_back:
         # A second change the Treasurer didn't ask for in so many words.
         message = ("%s %s is encumbered again on “%s”: the purchase it credits was drawn from it, "
@@ -776,14 +798,14 @@ def reconcile(request, pk):
             'ok': True,
             'reference': txn.reference,
             'message': message,
-            'warning': bool(gave_back),
+            'warning': bool(gave_back or saved_past),
             'settled': settled,
             # False when a partial split leaves work behind, so the row stays.
             'done': txn.is_fully_allocated,
             'unallocated': str(txn.unallocated_amount),
         })
 
-    (messages.warning if gave_back else messages.success)(request, message)
+    (messages.warning if gave_back or saved_past else messages.success)(request, message)
     return HttpResponseRedirect(redirect_to)
 
 
@@ -869,6 +891,10 @@ def encumbrance(request, pk=None):
     formset = EncumbranceLineFormSet(
         data, instance=header, prefix='lines',
         encumbrance_date=header.logged_on, encumbrance_description=description)
+    override, fixes_needed = OverrideForm(prefix='override'), False
+    if data is not None:
+        posted = OverrideForm(data, prefix='override')
+        acknowledge([line.instance for line in formset.forms], posted.acknowledged())
 
     # Both validated, so a bad line and a missing description show together.
     if data is not None and formset.is_valid() and form_ok:
@@ -895,6 +921,9 @@ def encumbrance(request, pk=None):
                     line.description = header.description
                     line.full_clean()
                     line.save()
+            # Every open line was validated, so every check was asked.
+            written = record_overrides([line.instance for line in formset.forms],
+                                       posted.reason_given, request.user)
 
         lines = list(header.open_lines())
         total = abs(sum((money(line.amount) for line in lines), ZERO))
@@ -904,7 +933,13 @@ def encumbrance(request, pk=None):
             "that line will then offer it under “Already encumbered?” in the queue."
             % (dollars(total), " across %s lines" % len(lines) if len(lines) > 1 else "",
                "It stays"))
+        if saved_past(written):
+            messages.warning(request, "Saved past a check. Each entry drawn from it carries the same "
+                                      "reason, and all are on the Overrides report.")
         return HttpResponseRedirect(reverse('finance:ledger'))
+
+    if data is not None:
+        override, fixes_needed = stopped_page(posted, form, formset)
 
     context = {
         'h2': "Add encumbrance" if instance is None else "Edit encumbrance",
@@ -919,6 +954,9 @@ def encumbrance(request, pk=None):
         # Workday's side of an encumbrance made from a purchase order, as the
         # last upload of the report showed it.
         'workday': workday_status(instance),
+        'override': override,
+        'fixes_needed': fixes_needed,
+        'overrides': overrides_for(list(instance.open_lines())) if instance else [],
     }
     context.update(filter_context(request))
     return render(request, 'finance/encumbrance.html', context)
@@ -1133,8 +1171,12 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
         # The reservation outlives this line, so the line gets a copy and the
         # reservation is written down by what it just paid for.
         slice_ = _slice_from_encumbrance(entry, txn, draw, user)
+        # Whatever the encumbrance line was saved past, the money drawn from
+        # it was too.
+        inherit_overrides(slice_, entry)
         slice_.full_clean()
         slice_.save()
+        record_overrides([slice_], '', user, rules=())
         entry.amount = money(entry.amount) - money(draw)
         entry.full_clean()
         entry.save()
@@ -1734,12 +1776,20 @@ def bulk_reconcile(request):
                 project_tag=form.cleaned_data.get('project_tag'),
                 fr_line_target=line,
                 created_by=request.user)
+            if line_year is not None and line_year != entry_year:
+                # Ticked "Other year": recorded as an override, as on a row.
+                note_override(entry, 'cross-year', (
+                    "This is FY%s spending but %s is an FY%s %s."
+                    % (str(entry_year)[-2:], line.funding_request.name, str(line_year)[-2:],
+                       "budget" if line.funding_request.is_budget else "request")),
+                    fingerprint=line.pk, reason="Ticked “Other year” on the queue's bulk bar")
             try:
                 entry.full_clean()
             except ValidationError as exc:
                 refused.append((txn, exc))
                 continue
             entry.save()
+            record_overrides([entry], '', request.user)
             done += 1
             # Settled here for the same reason the single-row path settles: a
             # line whose one slice is its whole value is complete by definition.
@@ -1755,8 +1805,7 @@ def bulk_reconcile(request):
                      "settle them does." % (done, '' if done == 1 else 's',
                                             ", and settled %s" % settled if settled else ''))
     for txn, exc in refused[:5]:
-        messages.warning(request, "%s unchanged: %s" % (
-            txn.reference, '; '.join(m for msgs in exc.message_dict.values() for m in msgs)))
+        messages.warning(request, "%s unchanged: %s" % (txn.reference, bulk_refusal(exc)))
     if len(refused) > 5:
         messages.warning(request, "...and %s more the settings would have invalidated."
                          % (len(refused) - 5))

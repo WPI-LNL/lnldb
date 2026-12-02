@@ -21,7 +21,7 @@ from finance.importers import COLUMN_ALIASES
 from finance.models import (BalanceCheckpoint, Billing, BudgetCategory, ColumnAlias, FinanceSettings,
                             FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer,
                             ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
-                            ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction,
+                            RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction,
                             check_request_ids)
 
 
@@ -223,9 +223,10 @@ class FRLineItemInlineFormSet(BaseInlineFormSet):
         super(FRLineItemInlineFormSet, self).clean()
         if any(self.errors) or not self.instance.is_budget:
             return
-        check_request_ids((form.cleaned_data.get('number'), form.cleaned_data.get('name'))
-                          for form in self.forms
-                          if form.cleaned_data and not form.cleaned_data.get('DELETE'))
+        check_request_ids(((form.cleaned_data.get('number'), form.cleaned_data.get('name'))
+                           for form in self.forms
+                           if form.cleaned_data and not form.cleaned_data.get('DELETE')),
+                          self.instance)
 
 
 class FRLineItemInline(admin.TabularInline):
@@ -448,3 +449,23 @@ class FiscalYearCloseAdmin(VersionAdmin):
 @admin.register(Billing)
 class BillingAdmin(VersionAdmin):
     """ Bills for one event. """
+
+
+@admin.register(RuleOverride)
+class RuleOverrideAdmin(admin.ModelAdmin):
+    """
+    Every check someone saved past (finance.checks). Read-only: an override is
+    made by saving anyway on a finance page, and a later save clears it.
+    """
+    list_display = ('created_on', 'rule', 'content_type', 'object_id', 'reason', 'created_by',
+                    'cleared_on')
+    list_filter = ('rule',)
+    search_fields = ('reason', 'message')
+    readonly_fields = ('content_type', 'object_id', 'rule', 'message', 'fingerprint', 'reason',
+                       'created_by', 'created_on', 'cleared_on')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

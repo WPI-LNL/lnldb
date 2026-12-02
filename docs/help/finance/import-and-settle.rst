@@ -140,6 +140,13 @@ Settle the line
 Click the blue `Settle` button on the row (it shows the amount being settled). The row leaves the queue, and an `Undo`
 button stays in its place for a few seconds in case you clicked too soon.
 
+Sometimes the row stops with an amber box instead: what you chose isn't how it normally goes. For example, SGA
+Funding Request money with no line, a line SGA hasn't approved yet, or SGA's reimbursement with no request named. If
+it's a slip, change the boxes and settle again. If it's really what happened, tick `Save anyway`, write one line
+under **Why**, and settle. The entry's page then says *Saved despite a check* with your reason, and the **Overrides**
+report lists it. The split page and an entry's own page work the same way. `Settle many lines at once` never saves
+past a check: those rows are left in the queue and named, to settle one at a time.
+
 Tags on a row
 ^^^^^^^^^^^^^
 

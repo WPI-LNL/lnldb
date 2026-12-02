@@ -315,10 +315,13 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
         self.bill.refresh_from_db()
         self.assertEqual((self.bill.date_paid, self.bill.paid_note), (days_ago(6), ''))
 
-    def test_a_day_after_today_is_refused(self):
+    def test_a_day_after_today_is_a_check(self):
         tomorrow = timezone.localdate() + datetime.timedelta(days=1)
         response = self.client.post(self.url(), {'date_paid': tomorrow.isoformat(), 'paid_note': 'Cash'})
-        self.assertContains(response, 'A bill cannot have been paid after today.')
+        self.assertContains(response, 'A bill is normally marked paid once the money is in.')
+        self.assertContains(response, 'Save anyway')
+        self.bill.refresh_from_db()
+        self.assertIsNone(self.bill.date_paid)
 
     def test_a_paid_bill_is_not_marked_again(self):
         self.bill.date_paid = days_ago(2)
@@ -456,8 +459,8 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'Mark Paid…')
 
     def test_covered_means_the_note_may_be_left_blank(self):
-        self.assertFalse(BillPaidForm(covered=True).fields['paid_note'].required)
-        self.assertTrue(BillPaidForm(covered=False).fields['paid_note'].required)
+        self.assertFalse(BillPaidForm(covered=True, bill=None).fields['paid_note'].required)
+        self.assertTrue(BillPaidForm(covered=False, bill=None).fields['paid_note'].required)
 
 
 class PaymentTakenBackTests(CacheResetMixin, FinanceViewTestCase):

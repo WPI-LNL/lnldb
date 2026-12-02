@@ -269,6 +269,16 @@ class GuardTests(POQueueTestCase):
         # The encumbrance stays open: it isn't this charge.
         self.assertEqual(self.encumbered(), Decimal('50.00'))
 
+    def test_settle_anyway_is_recorded_as_an_override(self):
+        """ On the entry's page and the Overrides report, as any check saved past (finance.checks). """
+        from finance.models import RuleOverride
+
+        self.reconcile(self.bill, settle_anyway='1', **self.fields)
+        override = RuleOverride.objects.get()
+        self.assertEqual((override.record, override.rule), (self.bill.slices.get(), 'po-double-count'))
+        self.assertIn('Settle anyway', override.reason)
+        self.assertIn('counts the purchase twice', override.message)
+
     def test_bulk_settle_skips_guarded_bills_and_names_them(self):
         other = self.journal_line('Expense Report: EXP-1', '-12.00', memo='Tape')
         response = self.client.post(reverse('finance:bulk-reconcile'), {

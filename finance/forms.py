@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from mptt.forms import TreeNodeChoiceField
 
+from finance.checks import check_form, note_override
 from finance.importers import CSV_EXTENSIONS, XLSX_EXTENSIONS
 from finance.models import (ZERO, BalanceCheckpoint, BudgetCategory, DrawsOn, Encumbrance,
                             FRLineItem, FundingKind, FundingRequest, FundSource,
@@ -262,10 +263,13 @@ def open_fr_lines(keep=None):
     """
     The lines of every open funding request and budget, request by request.
 
-    Only lines SGA approved money for: one pending SGA approval, or denied
-    at $0, has nothing to charge to. A budget's lines come category by
-    category, in the budget's own order, with the lines in no category last.
-    Which kind the picker shows is the fund's to say (routing.js, rule 1).
+    Lines pending SGA approval, or denied at $0, are listed too, saying so in
+    their label: charging one is a check the Treasurer can save past
+    (finance.checks), and a line that isn't offered can't be chosen to save
+    past it. Nothing fills one in (``finance.suggestions.chargeable_lines``).
+    A budget's lines come category by category, in the budget's own order,
+    with the lines in no category last. Which kind the picker shows is the
+    fund's to say (routing.js, rule 1).
 
     ``keep`` is the key of a line to list whatever has become of it: the one an
     entry is already charged to. A request is closed once SGA pays it, and the
@@ -274,7 +278,7 @@ def open_fr_lines(keep=None):
     Spend is annotated because every option says what is left on its line,
     which would otherwise be a query per line per form.
     """
-    lines = FRLineItem.objects.filter(funding_request__closed=False).chargeable()
+    lines = FRLineItem.objects.filter(funding_request__closed=False)
     if keep:
         lines = FRLineItem.objects.filter(Q(pk=keep) | Q(pk__in=lines.values('pk')))
     return (lines
@@ -1211,11 +1215,21 @@ class BaseAllocationForm(forms.ModelForm):
         line = cleaned.get('fr_line_target')
 
         # Money SGA took back names the request or budget instead of a line.
+        # Checks the Treasurer can save past, with the model's codes and values,
+        # so one acknowledgement covers the model's copy of each too.
         problem = line_charge_problem(fund, line,
                                       paying_back=bool(cleaned.get('funding_request')))
-        if problem:
-            self.add_error('fr_line_target', problem)
-            return
+        if problem and line is None:
+            what = "budget" if fund.draws_on_budget else "request"
+            problem = ("%s If SGA is taking money back, name the %s under SGA %s instead."
+                       % (problem, what, "budget" if fund.draws_on_budget else "funding request"))
+            if check_form(self, 'fr_line_target', 'sga-spending-no-line', problem,
+                          fingerprint=fund.pk):
+                return
+        elif problem:
+            if check_form(self, 'fr_line_target', 'line-wrong-fund', problem,
+                          fingerprint='%s|%s' % (line.pk, fund.pk if fund is not None else '')):
+                return
         if line is None:
             return
 
@@ -1224,16 +1238,20 @@ class BaseAllocationForm(forms.ModelForm):
             self.add_error('fr_line_target', mismatch)
             return
 
-        # Crossing fiscal years is legal, but has to be deliberate.
+        # Crossing fiscal years is legal, but has to be deliberate: the tick
+        # box is this rule's Save anyway, and it is recorded like one.
         entry_year = self._entry_fiscal_year()
         request_year = line.funding_request.fiscal_year
-        if request_year != entry_year and not cleaned.get('allow_cross_year_fr'):
-            self.add_error(
-                'fr_line_target',
-                "This is FY%s spending but %s is an FY%s %s. If that is genuinely "
-                "intended, tick “Charge a different fiscal year”."
-                % (str(entry_year)[-2:], line.funding_request.name, str(request_year)[-2:],
-                   "budget" if line.funding_request.is_budget else "request"))
+        if request_year != entry_year:
+            said = ("This is FY%s spending but %s is an FY%s %s."
+                    % (str(entry_year)[-2:], line.funding_request.name, str(request_year)[-2:],
+                       "budget" if line.funding_request.is_budget else "request"))
+            if cleaned.get('allow_cross_year_fr'):
+                note_override(self.instance, 'cross-year', said, fingerprint=line.pk,
+                              reason="Ticked “Charge a different fiscal year”")
+            else:
+                self.add_error('fr_line_target', "%s If that is genuinely intended, tick “Charge "
+                                                 "a different fiscal year”." % said)
 
     def _update_errors(self, errors):
         """
@@ -1865,7 +1883,8 @@ class BaseSplitFormSet(BaseInlineFormSet):
             remainder = abs(parent.net_amount) - abs(total)
             raise ValidationError(
                 "The entries add up to %s but the line is %s — %s. "
-                "They must add up to the line exactly before it can be saved."
+                "They must add up to the line exactly before it can be saved: put any difference "
+                "on an entry of its own, such as Adjustments."
                 % (dollars(abs(total)), dollars(abs(parent.net_amount)),
                    "%s is left to settle" % dollars(remainder) if remainder > 0
                    else "%s too much is entered" % dollars(-remainder)))
@@ -1883,6 +1902,26 @@ SplitFormSet = inlineformset_factory(
 # ---------------------------------------------------------------------------
 # Bulk actions
 # ---------------------------------------------------------------------------
+
+#: Added where a bulk action refuses something a single row could save past.
+BULK_CHECK_HINT = ("If that's right anyway, save it on the line's own row or page, where you can "
+                   "tick Save anyway and say why.")
+
+
+def bulk_refusal(exc):
+    """
+    A row a bulk action left alone, in words: what the model said, and how to
+    save past it when it was only checks (finance.checks).
+    """
+    from finance.checks import Check
+
+    errors = [error for errors in exc.error_dict.values() for error in errors] \
+        if hasattr(exc, 'error_dict') else list(exc.error_list)
+    text = '; '.join(message for error in errors for message in error)
+    if errors and all(isinstance(error, Check) for error in errors):
+        text = "%s %s" % (text, BULK_CHECK_HINT)
+    return text
+
 
 class BulkSelectionForm(forms.Form):
     """
@@ -2086,7 +2125,9 @@ class BulkReconcileForm(BulkSelectionForm):
 
         problem = line_charge_problem(fund, line)
         if problem:
-            self.add_error('fr_line_target', problem)
+            # A check the row can save past, but there's no bulk override: one
+            # reason shouldn't cover rows nobody looked at (finance.checks).
+            self.add_error('fr_line_target', "%s %s" % (problem, BULK_CHECK_HINT))
         elif line is not None:
             mismatch = fr_request_mismatch(line, cleaned.get('fr_request'))
             if mismatch:
@@ -2179,8 +2220,9 @@ class FundingRequestForm(forms.ModelForm):
             'notes': forms.Textarea(attrs={'rows': 3}),
         }
         help_texts = {
-            'reference': "E.g. A.27.16: the body (A, F, S or E, or ? if SGA gave no letter), the "
-                         "year and the number.",
+            'reference': "E.g. A.27.16: the body (A, F, S or E), the year and the number. Write ? "
+                         "or X for a part SGA never gave: ?.27.16, or ?.25.X if SGA never "
+                         "numbered it.",
             'owed_at_books_start': "Only if spending began before the books start. Below zero is "
                                    "what SGA had overpaid.",
         }
@@ -2314,28 +2356,34 @@ class FRLineItemForm(forms.ModelForm):
 
     def clean(self):
         """
-        Refuse an approved amount cut below what has already been spent
+        Check an approved amount cut below what has already been spent
         against it, or taken back to pending once anything is charged.
+
+        Both are checks (finance.checks), not refusals: SGA can approve less
+        than LNL has already spent, which only leaves the line overspent, and
+        can take a decision back.
         """
         cleaned = super(FRLineItemForm, self).clean()
         if self.kind != FundingKind.BUDGET:
             cleaned['category_key'] = ''
             cleaned['number'] = ''
             cleaned['is_projection'] = False
-        # Guard the burndown: what is approved cannot be cut below what is spent.
         if self.instance.pk and not cleaned.get('DELETE') and 'amount_awarded' not in self.errors:
             awarded = cleaned.get('amount_awarded')
             if awarded is None:
                 if self.instance.allocations.exists():
-                    self.add_error('amount_awarded',
-                                   "Money is charged to this line, so it can't go back to pending "
-                                   "SGA approval. Enter what SGA approved.")
+                    check_form(self, 'amount_awarded', 'pending-with-money', (
+                        "Money is charged to %s, so putting it back to pending SGA approval "
+                        "leaves that money on a line with nothing approved. Enter what SGA "
+                        "approved, unless SGA really took its decision back." % self.instance.name))
             else:
                 spent = self.instance.spent
                 if awarded < spent:
-                    self.add_error('amount_awarded',
-                                   "%s is already spent against this line; the approved amount "
-                                   "cannot be lowered below that." % dollars(spent))
+                    message = ("%s is already spent against %s, so approving %s leaves it "
+                               "overspent by %s." % (dollars(spent), self.instance.name,
+                                                     dollars(awarded), dollars(spent - awarded)))
+                    check_form(self, 'amount_awarded', 'approved-below-spent', message,
+                               fingerprint=money(awarded))
         return cleaned
 
 
@@ -2401,8 +2449,8 @@ class BaseFRLineItemFormSet(BaseInlineFormSet):
                     "“%s” can't be deleted: entries or encumbrances are charged to it. Move them "
                     "to another line first." % form.instance.name)
         if self.is_budget:
-            check_request_ids((form.cleaned_data.get('number'), form.cleaned_data.get('name'))
-                              for form in self._live_forms())
+            check_request_ids(((form.cleaned_data.get('number'), form.cleaned_data.get('name'))
+                               for form in self._live_forms()), self.instance)
         position = 0
         for form in self.forms:
             if not form.cleaned_data or form.cleaned_data.get('DELETE'):
@@ -2646,9 +2694,12 @@ class FundTransferForm(forms.ModelForm):
         here, _, _ = Books().positions(account.code, cleaned.get('date') or timezone.localdate())
         for name, fund in elsewhere:
             if fund.pk not in here:
-                self.add_error(name, "%s is held in %s, and nothing in %s is charged to it, so it has "
-                                     "nothing here to move. Pick a fund held in %s, or record this on %s."
-                               % (fund, fund.account.code, account.code, account.code, fund.account.code))
+                check_form(self, name, 'transfer-fund-elsewhere',
+                           "%s is held in %s, and nothing in %s is charged to it, so it normally has "
+                           "nothing here to move. A transfer is normally between funds held in %s, or "
+                           "recorded on %s."
+                           % (fund, fund.account.code, account.code, account.code, fund.account.code),
+                           fingerprint='%s|%s' % (account.pk, fund.pk))
         return cleaned
 
 

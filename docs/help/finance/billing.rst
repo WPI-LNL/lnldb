@@ -88,7 +88,8 @@ This tab has three sections:
   you handed over at a meeting or emailed from your own inbox, click `Mark sent...`: give the day and, if you like, how
   it was sent. It moves to *Waiting on client* as an emailed bill does, and its *Last sent* says *Not by email*. Click
   `Change` there to fix the day, or `Mark not sent` on that page to undo it. You can also click `Enter worktag` for
-  the worktag the client sent, or `Mark paid...` if they have paid.
+  the worktag the client sent, or `Mark paid...` if they have paid. A day after today, or before the bill was made,
+  stops the form; tick `Save anyway` and say why if it's right. `Mark paid...` does the same for a day after today.
 - **Bill on its own.** Click `Bill` to make the event's bill, as on the event page.
 - **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Make a multi-bill of these` to start
   a multi-bill with all of one client's events.
@@ -150,7 +151,11 @@ digits alone will do -- in the box on its row and click `Record ISD`. That recor
 amount on the row, dated today, moves the bill to *Waiting on approval*, and stops the client changing the worktag. To
 record anything different, such as another amount or an earlier day, click `Change` for the whole form.
 
-An ISD number can be recorded only once. The page refuses one that is already on another bill.
+An ISD number normally pays one bill, so the page stops on one that is already on another bill. It also stops on a
+worktag or an ISD number that doesn't look like Workday's, and on an ISD created after today. If it's a typo, fix it.
+If it's really what happened -- Workday paid two bills with one ISD, say -- tick `Save anyway`, write one line under
+**Why**, and save. The bill's ISD page then shows *Saved despite a check* with your reason, and it is on the
+**Overrides** report.
 
 
 Waiting on Approval
@@ -182,6 +187,8 @@ The payment comes in a Workday export, and you settle it in the finance queue (s
   Delivery: 25090179-ISD*. When that number is recorded on a bill, the queue fills in the event, with the caption *ISD
   number recorded on the bill*. For a multi-bill, it fills in `or multi-bill` instead, and each of the bill's events is
   credited with its share. A bill with no ISD number recorded is still found by the event the memo names.
+- **One ISD on two bills.** If you recorded the same ISD on two bills, the queue can't tell which one a payment is for,
+  so it fills in neither and the row names both. Click `Split` and give each bill its share.
 - **Mark the bill paid as you settle.** When the payment covers the bill, the row has a ticked box, *Mark bill paid on*
   the day the money arrived. Click `Settle`, and the bill is marked paid on that day. Untick the box to leave it
   unpaid. If you choose the event yourself and the payment covers its bill, the row says so once it is settled: mark it

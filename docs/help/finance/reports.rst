@@ -46,6 +46,10 @@ Budget Report Form                      one budget          SGA's proof of spend
                                                             request for each line item, with SGA money and group
                                                             funds, the date and the undergraduates who benefited.
                                                             One PDF a line, or all of them in a zip. See below.
+Overrides                               everything so far   Every time someone saved past a check, with what the page
+                                                            said, why, who and when: those in effect first, then those
+                                                            a later save made unnecessary, then Workday lines removed.
+                                                            See :doc:`when-things-go-differently`.
 ======================================  ==================  ===========================================================
 
 Below the reports, the tab also links to the **Ledger** download.

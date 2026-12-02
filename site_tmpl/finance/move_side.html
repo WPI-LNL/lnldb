@@ -1,0 +1,54 @@
+{# Moving a funding request, or a budget line, to the other side with its money (finance.corrections). #}
+{% extends 'finance/base_titled.html' %}
+{% load finance_extras %}
+
+{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ back }}">&larr; Back</a>{% endblock %}
+
+{% block fin_content %}
+    <div class="row">
+        <div class="col-md-7">
+            <div class="fin-panel">
+                <div class="fin-panel-body">
+                    <p>
+                        {{ plan.name }} is {% if plan.now %}Projection{% else %}Event Production{% endif %}. Every entry
+                        charged to it, or paid for it by SGA, took that side when it was saved, so the side can't
+                        simply be changed. This moves {% if plan.entries %}it and all {{ plan.entries|length }}
+                        entr{{ plan.entries|length|pluralize:"y,ies" }}, {{ plan.total|money }} in all,{% else %}it{% endif %}
+                        to {% if plan.to %}Projection{% else %}Event Production{% endif %} together.
+                    </p>
+
+                    {% if plan.crossing %}
+                        <div class="alert alert-info">
+                            {{ plan.crossing|length }} entr{{ plan.crossing|length|pluralize:"y,ies" }} will then count on
+                            the other side from the account {{ plan.crossing|length|pluralize:"it was,they were" }} paid
+                            from, which has to be explained. Your reason below is used as the explanation.
+                        </div>
+                    {% endif %}
+                    {% if plan.closed_years %}
+                        <div class="alert alert-warning">
+                            Some of it is in {{ plan.closed_year_names }}, which is closed. Moving it makes that year's
+                            figures on the Balances tab differ from what was closed.
+                        </div>
+                    {% endif %}
+
+                    {% if plan.blocked %}
+                        <div class="alert alert-warning">{{ plan.blocked }}</div>
+                        <a href="{{ back }}" class="btn btn-default">Back</a>
+                    {% else %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <div class="form-group{% if form.reason.errors %} has-error{% endif %}">
+                                <label class="control-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+                                {{ form.reason }}
+                                {% for error in form.reason.errors %}<span class="help-block">{{ error }}</span>{% endfor %}
+                                <span class="help-block">{{ form.reason.help_text }}</span>
+                            </div>
+                            <a href="{{ back }}" class="btn btn-default">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Move to {% if plan.to %}Projection{% else %}Event Production{% endif %}</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

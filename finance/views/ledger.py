@@ -29,7 +29,7 @@ from django.views.decorators.http import require_POST
 
 import reversion
 from finance.filters import FilterState, back_to, filter_context, get_filter_state
-from finance.forms import BulkActionForm
+from finance.forms import BulkActionForm, bulk_refusal
 from finance.models import (FundSource, MultiBilling, ParsedTransaction, ProjectTag, SpendCategory,
                             TransactionStatus, money)
 from finance.reports import Period, csv_cell
@@ -480,9 +480,7 @@ def bulk_action(request):
     if updated:
         messages.success(request, "Updated %s entr%s." % (updated, 'y' if updated == 1 else 'ies'))
     for entry, exc in refused[:5]:
-        messages.warning(request, "Entry #%s unchanged: %s"
-                         % (entry.pk, '; '.join(m for msgs in exc.message_dict.values()
-                                                for m in msgs)))
+        messages.warning(request, "Entry #%s unchanged: %s" % (entry.pk, bulk_refusal(exc)))
     if len(refused) > 5:
         messages.warning(request, "...and %s more the change would have invalidated."
                          % (len(refused) - 5))

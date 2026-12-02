@@ -171,7 +171,12 @@ class BillingViewTests(ViewTestCase):
         bill.date_paid = timezone.now().date()
         bill.save()
 
-        self.assertOk(self.client.get(reverse("finance:bill-delete", args=[self.e.pk, bill.pk])), 403)
+        # A paid bill is sent back, saying to mark it unpaid first.
+        response = self.client.get(reverse("finance:bill-delete", args=[self.e.pk, bill.pk]), follow=True)
+        self.assertRedirects(response, reverse("events:detail", args=[self.e.pk]) + "#billing")
+        self.assertContains(response, "Mark it unpaid first.")
+        self.client.post(reverse("finance:bill-delete", args=[self.e.pk, bill.pk]))
+        self.assertTrue(Billing.objects.filter(pk=bill.pk).exists())
 
         bill.date_paid = None
         bill.save()
@@ -297,11 +302,15 @@ class BillingViewTests(ViewTestCase):
         self.e2.closed = False
         self.e2.save()
 
-        # Check that if the bill has been paid we cannot delete it
+        # Check that if the bill has been paid we cannot delete it, and are told how to
         multibill.date_paid = timezone.now().date()
         multibill.save()
 
-        self.assertOk(self.client.get(reverse("finance:multibill-delete", args=[multibill.pk])), 403)
+        response = self.client.get(reverse("finance:multibill-delete", args=[multibill.pk]), follow=True)
+        self.assertRedirects(response, reverse("finance:multibill-detail", args=[multibill.pk]))
+        self.assertContains(response, "Mark it unpaid first.")
+        self.client.post(reverse("finance:multibill-delete", args=[multibill.pk]))
+        self.assertTrue(MultiBilling.objects.filter(pk=multibill.pk).exists())
 
         multibill.date_paid = None
         multibill.save()

@@ -18,8 +18,10 @@
                             <li>It stays <span class="fin-tag is-warn">Pending</span> until its Workday line is imported. That line then offers it in the <a href="{% url 'finance:queue' %}">queue</a> under <em>Already encumbered?</em>. Match it there: settling the line the ordinary way charges the budget twice.</li>
                         </ul>
                     </details>
+                    {% include 'finance/partials/_overrides_note.html' with label_entries=True %}
                     <form method="post" enctype="multipart/form-data" id="fin-encumbrance-form">
                         {% csrf_token %}
+                        {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
 
                         {{ formset.management_form }}

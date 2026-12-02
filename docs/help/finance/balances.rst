@@ -137,9 +137,11 @@ Move Money Between Funds
 
 Sometimes money changes funds without Workday seeing anything -- for example, covering an overspent budget from LNL's
 own money. Click `Move money between funds`, choose the **account**, the **date**, the fund it comes **From** and goes
-**To**, the **amount** and why, and save. No cash moves, so the account's total doesn't change. Both funds must be
-held in that account, unless the account's own lines were charged to the other fund -- a funding request paid out of
-315-AG, say. Transfers are listed at the bottom of the page and can be deleted there.
+**To**, the **amount** and why, and save. No cash moves, so the account's total doesn't change. Both funds are
+normally held in that account, unless the account's own lines were charged to the other fund -- a funding request paid
+out of 315-AG, say. If one isn't, the form stops with an amber box: pick a fund held in that account, or, if it's really
+right, tick `Save anyway` and say why. It is then listed on the **Overrides** report. Transfers are listed at the bottom
+of the page and can be deleted there.
 
 
 Close the Year

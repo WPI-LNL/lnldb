@@ -12,6 +12,7 @@ from finance.views.billing import (BillingCreate, BillingDelete, BillingEmailCre
                                    multibill_mark_unpaid,
                                    multibill_update_total, multibill_worktag, no_bill_needed,
                                    no_bill_needed_undo)
+from finance.views.corrections import move_to_other_side, remove_line
 from finance.views.dashboard import dashboard
 from finance.views.detail import entry_delete, entry_detail, transaction_detail
 from finance.views.events import event_pnl

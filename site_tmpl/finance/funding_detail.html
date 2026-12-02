@@ -10,7 +10,7 @@
     {% if fr.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
     {% if fr.closed %}<span class="fin-tag">Closed</span>{% endif %}
 {% endblock %}
-{% block fin_sub %}{% if fr.approving_body %}Approved by the {{ fr.approving_body }}{% else %}SGA funding request{% endif %}{% endblock %}
+{% block fin_sub %}{% if fr.approving_body %}Approved by the {{ fr.approving_body }}{% else %}SGA funding request{% endif %}{% if fr.is_unnumbered %}, not numbered by SGA{% endif %}{% endblock %}
 {% block fin_actions %}
     {% permission request.user has 'finance.view_subledger' %}
         <a href="{% url 'finance:report' 'fr-report-form' %}?request={{ fr.pk }}" class="btn btn-default"
@@ -21,11 +21,18 @@
     {% permission request.user has 'finance.manage_fundingrequest' %}
         <a href="{% url 'finance:fr-edit' fr.pk %}" class="btn btn-default"><span class="glyphicon glyphicon-pencil"></span> Edit</a>
     {% endpermission %}
+    {% if can_move %}
+        <a href="{% url 'finance:fr-move-side' fr.pk %}" class="btn btn-default"
+           title="Change the side along with every entry that took its side from this request">
+            <span class="glyphicon glyphicon-transfer"></span> Move to {% if fr.is_projection %}Event Production{% else %}Projection{% endif %}
+        </a>
+    {% endif %}
 {% endblock %}
 
 {% block fin_content %}
     <div class="fin-panel">
         <div class="fin-panel-body">
+            {% include 'finance/partials/_overrides_note.html' %}
             <div class="fin-stats fin-mb-12">
                 <div class="fin-stat">
                     <div class="fin-stat-label">Requested</div>

@@ -68,6 +68,7 @@ Finance (Treasurer)
     finance/multibills
     finance/balances
     finance/reports
+    finance/when-things-go-differently
     finance/settings
 
 Meetings

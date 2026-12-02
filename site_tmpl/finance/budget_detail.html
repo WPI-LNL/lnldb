@@ -24,6 +24,7 @@
 {% block fin_content %}
     <div class="fin-panel">
         <div class="fin-panel-body">
+            {% include 'finance/partials/_overrides_note.html' %}
             <div class="fin-stats fin-mb-12">
                 <div class="fin-stat">
                     <div class="fin-stat-label">Requested</div>
@@ -248,6 +249,11 @@
                                                     {% endfor %}
                                                 </tbody>
                                             </table>
+                                            {% if can_move %}
+                                                <p class="fin-small fin-mb-0">
+                                                    <a href="{% url 'finance:fr-line-move-side' fr.pk line.pk %}">Move this line to {% if line.is_projection %}Event Production{% else %}Projection{% endif %} with its money&hellip;</a>
+                                                </p>
+                                            {% endif %}
                                         {% else %}
                                             <span class="fin-muted">Nothing charged to this line yet.</span>
                                         {% endif %}

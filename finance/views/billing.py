@@ -50,6 +50,8 @@ from finance.billing_forms import (BillingEmailForm, BillingForm, BillingUpdateF
                                    BillSentForm, BillWorktagForm, MultiBillChargeForm, MultiBillForm, MultiBillingEmailForm,
                                    NoBillNeededForm, bill_events, clear_isd, client_tally, release_events)
 from finance.calculators import bill_payments, latest_bill
+from finance.checks import (OverrideForm, acknowledge, clear_overrides, overrides_for, record_overrides,
+                            saved_past, stopped_page)
 from finance.filters import back_to, filter_context, get_filter_state
 from finance.models import (ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge, MultiBillingEmail,
                             NoBillNeeded, books_start_date, dollars, money, no_bill_needed_for)
@@ -174,6 +176,17 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         return reverse("events:detail", args=(self.kwargs['event'],)) + "#billing"
 
 
+def _refuse_paid(request, bill, done):
+    """
+    Back to the bill, saying a paid bill can't be ``done`` and how to get
+    there: mark it unpaid first.
+    """
+    name = _bill_name(bill)
+    messages.error(request, "%s was marked paid on %s, so it can't be %s. Mark it unpaid first."
+                   % (name[0].upper() + name[1:], date_format(bill.date_paid, 'M j, Y'), done))
+    return HttpResponseRedirect(_bill_url(bill))
+
+
 def isd_left_in_workday(bill):
     """ What to say about a recorded ISD when its bill is deleted, before and after. """
     return ("ISD %s for %s is in Workday, and deleting the bill does not cancel it. Cancel it there, or record it on "
@@ -218,11 +231,21 @@ class BillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, HasPermM
             return HttpResponseRedirect(reverse('events:detail', args=(self.kwargs['event'],)))
         return super(BillingDelete, self).dispatch(request, *args, **kwargs)
 
+    def get(self, request, *args, **kwargs):
+        bill = self.get_object()
+        if bill.date_paid:
+            return _refuse_paid(request, bill, "deleted")
+        return super(BillingDelete, self).get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        bill = self.get_object()
+        if bill.date_paid:
+            return _refuse_paid(request, bill, "deleted")
+        return super(BillingDelete, self).post(request, *args, **kwargs)
+
     def get_object(self, *args, **kwargs):
         """ Validate preconditions for deleting a bill """
         obj = super(BillingDelete, self).get_object(*args, **kwargs)
-        if obj.date_paid:
-            raise PermissionDenied
         if obj.event.closed:
             raise PermissionDenied
         else:
@@ -256,11 +279,21 @@ class MultiBillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, Has
             return HttpResponseRedirect(reverse('finance:multibill-detail', args=[bill.pk]))
         return super(MultiBillingDelete, self).dispatch(request, *args, **kwargs)
 
+    def get(self, request, *args, **kwargs):
+        bill = self.get_object()
+        if bill.date_paid:
+            return _refuse_paid(request, bill, "deleted")
+        return super(MultiBillingDelete, self).get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        bill = self.get_object()
+        if bill.date_paid:
+            return _refuse_paid(request, bill, "deleted")
+        return super(MultiBillingDelete, self).post(request, *args, **kwargs)
+
     def get_object(self, *args, **kwargs):
         """ Validate preconditions for deleting a multibill """
         obj = super(MultiBillingDelete, self).get_object(*args, **kwargs)
-        if obj.date_paid:
-            raise PermissionDenied
         if obj.events.filter(closed=True).exists():
             raise PermissionDenied
         else:
@@ -415,8 +448,8 @@ def _record_workday(request, bill, form_class):
     if refused:
         return refused
     if bill.date_paid:
-        messages.error(request, "This bill was paid on %s, so what it was charged to can no longer change."
-                       % date_format(bill.date_paid, 'M j, Y'))
+        messages.error(request, "This bill was paid on %s, so what it was charged to can no longer change. "
+                                "Mark it unpaid first." % date_format(bill.date_paid, 'M j, Y'))
         return HttpResponseRedirect(_bill_url(bill))
     item = BillItem(None, events, bill)
     name = item.name
@@ -424,13 +457,17 @@ def _record_workday(request, bill, form_class):
         number = bill.isd_number
         set_revision_comment("Removed ISD %s from the bill" % number, None)
         clear_isd(bill, events)
+        clear_overrides(bill, ('isd-format', 'isd-twice', 'isd-after-today'))
         messages.success(request, "Removed ISD %s from %s. It is back at Create ISD." % (number, name))
         return HttpResponseRedirect(back_to(request, billing_url(CREATE_ISD)))
+    posted = _override_posted(request, [bill])
     form = form_class(request.POST or None, bill=bill, events=events)
     if request.method == 'POST' and form.is_valid():
         if form_class is BillISDForm:
             set_revision_comment("Recorded ISD %s" % form.cleaned_data['isd_number'], None)
             form.save(user=request.user)
+            _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
+                                                       rules=form_class.RULES))
             messages.success(request, "Recorded ISD %s for %s. It is waiting on approval."
                              % (bill.isd_number, name))
             if bill.isd_differs:
@@ -438,13 +475,43 @@ def _record_workday(request, bill, form_class):
                                  % (dollars(bill.isd_amount), dollars(bill.amount)))
             return HttpResponseRedirect(back_to(request, billing_url(WAITING_ON_APPROVAL)))
         form.save(user=request.user)
+        _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
+                                                   rules=form_class.RULES))
         messages.success(request, "Recorded worktag %s for %s. It is ready for its ISD." % (bill.worktag_charged, name))
         return HttpResponseRedirect(back_to(request, billing_url(CREATE_ISD)))
     isd = form_class is BillISDForm
     context = _billing_context(
         request, h2=("Record the ISD for %s" if isd else "Record the worktag for %s") % name, bill=bill,
-        item=item, form=form, isd=isd, cancel_url=back_to(request, billing_url()))
+        item=item, form=form, isd=isd, cancel_url=back_to(request, billing_url()),
+        overrides=overrides_for([bill]))
+    context.update(_override_context(request, posted, form))
     return render(request, 'finance/bill_workday_form.html', context)
+
+
+def _override_posted(request, records):
+    """
+    The *Save anyway* box as posted, with ``records`` told which checks it
+    lets through; an empty one when nothing was posted.
+    """
+    if request.method != 'POST':
+        return OverrideForm(prefix='override')
+    posted = OverrideForm(request.POST, prefix='override')
+    acknowledge(records, posted.acknowledged())
+    return posted
+
+
+def _override_context(request, posted, *forms):
+    """ ``override`` and ``fixes_needed`` for a page whose save stopped, or the empty box. """
+    if request.method != 'POST':
+        return {'override': posted, 'fixes_needed': False}
+    override, fixes_needed = stopped_page(posted, *forms)
+    return {'override': override, 'fixes_needed': fixes_needed}
+
+
+def _note_saved_past(request, written):
+    """ Say so when the save went past a check. """
+    if saved_past(written):
+        messages.warning(request, "Saved past a check. It is on the bill's page and on the Overrides report.")
 
 
 @login_required
@@ -693,7 +760,8 @@ def multibill_detail(request, pk):
         request, h2=bill.display_name, bill=bill, breakdown=breakdown, saved_total=saved,
         total_differs=breakdown['total'] != saved, clients=client_tally(row['event'] for row in breakdown['events']),
         has_closed_events=has_closed, can_change=not has_closed and not bill.date_paid,
-        received=received, last_payment=last_payment, emails=emails)
+        received=received, last_payment=last_payment, emails=emails,
+        overrides=overrides_for([bill] + list(bill.charges.all())))
     return render(request, 'finance/multibill_detail.html', context)
 
 
@@ -726,6 +794,8 @@ def multibill_edit(request, pk=None):
             "Changed" if pk else "Created", ", ".join(event.event_name for event in form.cleaned_data['events'])),
             form)
         saved = form.save()
+        # Only the box this form has: the bill's ISD and dates are other pages'.
+        record_overrides([saved], '', request.user, rules=('mixed-clients',))
         messages.success(request, "%s %s. It comes to %s."
                          % ("Saved" if pk else "Created", saved.display_name, money(saved.amount)))
         if saved.isd_differs:
@@ -751,10 +821,12 @@ def multibill_charge(request, pk, charge_pk=None):
         return refused
     charge = (get_object_or_404(MultiBillingCharge, pk=charge_pk, multibilling=bill) if charge_pk
               else MultiBillingCharge(multibilling=bill))
+    posted = _override_posted(request, [charge])
     form = MultiBillChargeForm(request.POST or None, instance=charge)
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Changed a charge" if charge_pk else "Added a charge", form)
         saved = form.save()
+        _note_saved_past(request, record_overrides([saved], posted.reason_given, request.user))
         bill.recalculate()
         messages.success(request, "%s %s. %s now comes to %s."
                          % ("Saved" if charge_pk else "Added", saved.description, bill.display_name,
@@ -764,7 +836,9 @@ def multibill_charge(request, pk, charge_pk=None):
         return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
     context = _billing_context(
         request, h2="Change a charge" if charge_pk else "Add a charge to %s" % bill.display_name,
-        bill=bill, form=form, cancel_url=reverse('finance:multibill-detail', args=(bill.pk,)))
+        bill=bill, form=form, cancel_url=reverse('finance:multibill-detail', args=(bill.pk,)),
+        overrides=overrides_for([charge]))
+    context.update(_override_context(request, posted, form))
     return render(request, 'finance/multibill_charge_form.html', context)
 
 
@@ -779,6 +853,7 @@ def multibill_charge_delete(request, pk, charge_pk):
         return refused
     charge = get_object_or_404(MultiBillingCharge, pk=charge_pk, multibilling=bill)
     set_revision_comment("Removed the charge %s" % charge.description, None)
+    clear_overrides(charge)
     charge.delete()
     bill.recalculate()
     messages.success(request, "Removed %s. %s now comes to %s."
@@ -877,13 +952,16 @@ def _mark_paid(request, bill):
     received, last_payment = bill_payments(bill)
     owed = money(bill.amount)
     covered = owed > 0 and received >= owed and last_payment is not None
-    form = BillPaidForm(request.POST or None, covered=covered,
+    posted = _override_posted(request, [bill])
+    form = BillPaidForm(request.POST or None, covered=covered, bill=bill,
                         initial={'date_paid': last_payment if covered else timezone.localdate()})
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Marked paid", None)
         bill.date_paid = form.cleaned_data['date_paid']
         bill.paid_note = form.cleaned_data['paid_note']
         bill.save(update_fields=['date_paid', 'paid_note'])
+        _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
+                                                   rules=BillPaidForm.RULES))
         messages.success(request, "Marked %s paid on %s." % (name, date_format(bill.date_paid, 'M j, Y')))
         return HttpResponseRedirect(back_to(request, back))
     start = books_start_date()
@@ -893,6 +971,7 @@ def _mark_paid(request, bill):
                                owed=owed, covered=covered, last_payment=last_payment, books_start=start,
                                before_books=before_books, is_multibill=isinstance(bill, MultiBilling),
                                cancel_url=back_to(request, back))
+    context.update(_override_context(request, posted, form))
     return render(request, 'finance/bill_paid_form.html', context)
 
 
@@ -919,8 +998,10 @@ def _mark_sent(request, bill):
         bill.sent_on = None
         bill.sent_note = ''
         bill.save(update_fields=['sent_on', 'sent_note'])
+        clear_overrides(bill, BillSentForm.RULES)
         messages.success(request, "%s is no longer marked sent." % (name[0].upper() + name[1:]))
         return HttpResponseRedirect(back_to(request, back))
+    posted = _override_posted(request, [bill])
     form = BillSentForm(request.POST or None, bill=bill,
                         initial={'sent_on': bill.sent_on or timezone.localdate(), 'sent_note': bill.sent_note})
     if request.method == 'POST' and form.is_valid():
@@ -928,10 +1009,13 @@ def _mark_sent(request, bill):
         bill.sent_on = form.cleaned_data['sent_on']
         bill.sent_note = form.cleaned_data['sent_note']
         bill.save(update_fields=['sent_on', 'sent_note'])
+        _note_saved_past(request, record_overrides([bill], posted.reason_given, request.user,
+                                                   rules=BillSentForm.RULES))
         messages.success(request, "Marked %s sent on %s." % (name, date_format(bill.sent_on, 'M j, Y')))
         return HttpResponseRedirect(back_to(request, back))
     context = _billing_context(request, h2="Mark %s sent" % name, bill=bill, form=form,
                                is_multibill=isinstance(bill, MultiBilling), cancel_url=back_to(request, back))
+    context.update(_override_context(request, posted, form))
     return render(request, 'finance/bill_sent_form.html', context)
 
 
@@ -945,6 +1029,7 @@ def _mark_unpaid(request, bill):
     bill.date_paid = None
     bill.paid_note = ''
     bill.save(update_fields=['date_paid', 'paid_note'])
+    clear_overrides(bill, BillPaidForm.RULES)
     name = _bill_name(bill)
     messages.success(request, "%s is unpaid again." % (name[0].upper() + name[1:]))
     return HttpResponseRedirect(back_to(request, back))

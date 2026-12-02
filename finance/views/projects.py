@@ -19,6 +19,8 @@ from django.urls.base import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from finance.calculators import sga_receivables
+from finance.checks import (OverrideForm, acknowledge, overrides_for, record_overrides,
+                            take_checks, take_formset_checks, unique_checks)
 from finance.filters import filter_context, get_filter_state
 from finance.forms import (BudgetCategoryFormSet, FRLineItemFormSet, FundingRequestForm,
                            ProjectTagForm, kind_for)
@@ -278,9 +280,17 @@ def funding_detail(request, pk):
                                    .order_by('-effective_date', '-pk'),
         'unreimbursed_since': fr.unreimbursed_since(),
         'can_edit': request.user.has_perm('finance.manage_fundingrequest'),
+        # With no money on it, Edit changes the side; with money, this moves it all.
+        'can_move': _can_move(request.user) and fr.has_money,
+        'overrides': overrides_for([fr] + [line['obj'] for line in lines]),
     }
     context.update(filter_context(request))
     return render(request, 'finance/funding_detail.html', context)
+
+
+def _can_move(user):
+    """ Whether ``user`` may move a request or line to the other side with its money. """
+    return user.has_perm('finance.manage_fundingrequest') and user.has_perm('finance.edit_subledger')
 
 
 def budget_detail(request, budget):
@@ -315,6 +325,8 @@ def budget_detail(request, budget):
         'payments': budget.sga_payments.select_related('parent_transaction')
                                        .order_by('-effective_date', '-pk'),
         'can_edit': request.user.has_perm('finance.manage_fundingrequest'),
+        'can_move': _can_move(request.user),
+        'overrides': overrides_for([budget] + lines),
     }
     context.update(filter_context(request))
     return render(request, 'finance/budget_detail.html', context)
@@ -405,15 +417,26 @@ def funding_edit(request, pk=None):
         next_url = ''
     lines = _lines_in_order(instance)
     existing_budget = None
+    override = OverrideForm(prefix='override')
+    fixes_needed = False
 
     if request.method == 'POST':
         kind = kind_for(request.POST, instance)
         form = FundingRequestForm(request.POST, instance=instance)
         formset = FRLineItemFormSet(request.POST, instance=instance, kind=kind, queryset=lines)
+        if instance is None:
+            # One new request either way: what the lines' checks say about the
+            # budget is about the record the header form is about to save.
+            formset.instance = form.instance
         categories = None
         if kind == FundingKind.BUDGET and 'budget_categories-TOTAL_FORMS' in request.POST:
             categories = BudgetCategoryFormSet(request.POST, instance=instance,
                                                prefix='budget_categories')
+        # The checks the page showed last time, if Save anyway was ticked
+        # with a reason: those, and only those, are let through.
+        posted = OverrideForm(request.POST, prefix='override')
+        acknowledge([form.instance] + [line.instance for line in formset.forms],
+                    posted.acknowledged())
         # Every part is validated before any is written, so a bad line cannot
         # leave the header saved and the lines rejected. Each is checked even
         # when an earlier one failed, so every error shows at once.
@@ -435,8 +458,21 @@ def funding_edit(request, pk=None):
                 if not fr.is_budget:
                     fr.line_items.update(number='', is_projection=False, category=None)
                     fr.budget_categories.all().delete()
-            messages.success(request, "Saved %s." % fr.name)
+                # Every check on the request and its lines ran in this save.
+                written = record_overrides([fr] + [line.instance for line in formset.forms],
+                                           posted.reason_given, request.user)
+            if written:
+                messages.warning(request, "Saved %s past %s. %s on the %s's page and on the "
+                                          "Overrides report." % (
+                                              fr.name, _count(len(written), "check"),
+                                              "It is" if len(written) == 1 else "They are",
+                                              "budget" if fr.is_budget else "request"))
+            else:
+                messages.success(request, "Saved %s." % fr.name)
             return HttpResponseRedirect(next_url or reverse('finance:fr-detail', args=[fr.pk]))
+
+        # The checks go in the amber box; everything else is still to fix.
+        checks = unique_checks(take_checks(form) + take_formset_checks(formset))
         for errors in formset.errors:
             for error in errors.values():
                 messages.error(request, error)
@@ -448,9 +484,15 @@ def funding_edit(request, pk=None):
                     messages.error(request, error)
             for error in categories.non_form_errors():
                 messages.error(request, error)
-        if kind == FundingKind.BUDGET and 'fiscal_year' in form.errors:
+        fixes_needed = bool(form.errors or any(formset.errors) or formset.non_form_errors()
+                            or (categories is not None
+                                and (any(categories.errors) or categories.non_form_errors())))
+        override = posted.for_page(checks)
+        if posted.ticked_without_reason and checks:
+            override.missing_reason = True
+        if any(tripped.rule == 'one-budget-a-year' for tripped in checks):
             existing_budget = (FundingRequest.objects.budgets()
-                               .filter(fiscal_year=form.data.get('fiscal_year') or 0)
+                               .filter(fiscal_year=form.instance.fiscal_year or 0)
                                .exclude(pk=instance.pk if instance is not None else None)
                                .first())
     else:
@@ -494,6 +536,13 @@ def funding_edit(request, pk=None):
         'is_budget': kind == FundingKind.BUDGET,
         'existing_budget': existing_budget,
         'instance': instance,
+        'override': override,
+        'fixes_needed': fixes_needed,
     }
     context.update(filter_context(request))
     return render(request, 'finance/funding_form.html', context)
+
+
+def _count(number, word):
+    """ ``1 check``, ``2 checks``. """
+    return "%s %s%s" % (number, word, '' if number == 1 else 's')

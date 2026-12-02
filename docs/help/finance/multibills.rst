@@ -32,7 +32,8 @@ There is no total to type. The bill comes to what each event would be billed on 
 
 **Events for different clients.** Events booked under different clients can share a bill -- for example films booked
 partly under "LNL" and partly under "LNL + SocComm Films". When the events you tick are for different clients, the form
-lists them and asks you to tick a box to bill them together. The bill goes to the client under **Bill to**.
+lists them and asks you to tick a box to bill them together. The bill goes to the client under **Bill to**. Ticking the
+box is listed on the **Overrides** report, so it's clear later that it was meant.
 
 
 Add Charges to the Whole Bill
@@ -52,6 +53,10 @@ Percentage fee or discount  A percentage of what the events come to: ``10`` for 
 Fees, discounts and rental fees are rounded down to the cent, the same way an event's own are. Each charge has `Change`
 and an X beside it, and the total updates as you go. The X asks before it takes the charge off the bill.
 
+A fee or discount beyond 100%, or a rental with a price below zero, isn't how bills normally go, so the form stops with
+an amber box. Fix it, or tick `Save anyway` and say why. A discount over 100% takes the bill below zero, and its page and
+invoice show it that way. A credit is normally a one-off charge with a negative price.
+
 
 Change a Multi-bill
 -------------------
@@ -65,8 +70,8 @@ the saved total, so update it before you send the invoice again. Until you do, a
 figure the client was given: the invoice shows that total, with a row called *Adjustment to the amount billed* for the
 difference.
 
-Once a bill is paid, nothing about it can change until you mark it unpaid. Once any event on it is closed, it cannot
-be changed at all.
+Once a bill is paid, nothing about it can change, and it can't be deleted, until you mark it unpaid. Once any event on
+it is closed, it cannot be changed at all.
 
 **After its ISD is recorded**, the `Edit` and `Add a charge` pages warn you that changing what the bill comes to leaves
 the ISD in Workday charging the old figure. If you change it anyway, the bill's page says what the ISD charges beside

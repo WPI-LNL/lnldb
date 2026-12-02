@@ -45,6 +45,10 @@ Add an Encumbrance
 Each line shows in the `Ledger` with the type *Encumbrance*, and in the *Encumbered* column beside its fund on the
 `Balances` tab.
 
+A line is checked the way a queue row is: an SGA line still pending approval, say, stops the form with an amber box.
+Fix it, or tick `Save anyway` and say why. When the Workday line arrives and you match it, the entry it becomes carries
+the same reason, so you aren't asked again.
+
 
 Encumber Purchase Orders From Workday
 -------------------------------------

@@ -406,7 +406,8 @@ tables:
     The immutable bank truth. Written only by the importer; the model
     refuses updates and deletes outright. Re-importing the same export is a
     safe no-op — see `Line identity`_ for how a line is identified, which is
-    less obvious than it sounds.
+    less obvious than it sounds. A line imported by mistake is taken out
+    from its page (*Ways through*, below), never edited.
 
 ``ParsedTransaction``
     A mutable *allocation slice*. Many slices may point at one bank line (the
@@ -530,6 +531,124 @@ Two further rules depend on other rows, so they live in
 * the partition rules, described below. The funding request's side and the
   written reason for leaving 315-AG are both re-applied in ``save()`` as well as
   ``clean()``, so they hold regardless of the code path.
+
+Checks, fixed rules and overrides
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The rules above keep lnldb's own figures adding up. Most of the others only say
+how things *normally* go -- SGA numbers a request A.27.16, a year has one
+budget -- and SGA and Workday do things nobody predicted. So finance sorts its
+refusals into three kinds (``finance/checks.py``):
+
+**Checks** can be saved past. The rule calls ``check()`` in a model's
+``clean()`` or ``check_form()`` in a form's, naming the record and a
+*fingerprint* -- the value the check is about, such as the request number. The
+page shows its checks in an amber box (``partials/_override_box.html``) with
+*Save anyway* and *Why*, offered once nothing else on the page is wrong. Ticked
+with a reason, the next save lets exactly the checks the page showed through
+(each has a token made from the rule, the record and the fingerprint), and
+``record_overrides()`` writes a ``RuleOverride`` for each: the record (a generic
+relation), the rule, the message, the fingerprint, the reason, who and when.
+
+A record keeps its override while the fingerprint stays the same, so editing
+something else doesn't ask again; a later save that no longer trips the check
+sets ``cleared_on``, and the override is kept as no longer needed. The record's
+page shows the overrides in effect (``partials/_overrides_note.html``), and the
+*Overrides* report lists them all. Anyone allowed to make the change may save
+past a check; the reason is required, and there is no bulk override. The admin
+runs the same ``clean()`` -- it respects overrides already made but doesn't
+offer *Save anyway*.
+
+**Fixed rules** -- everything in the lists above, and a request's type or side
+once money depends on it -- stay plain refusals. Each refusal names another way
+to record the odd case.
+
+**Missing input** -- an empty box -- has nothing to override.
+
+The checks so far (``RULES``): on the SGA Funding pages, a request number not
+in SGA's format or with another year's number, more than one budget in a year, a
+budget's name not giving its year, an approved amount below what is spent, a
+charged line put back to pending, and two budget lines sharing a Request ID. On
+entries -- the queue row, the split page and the entry page -- income in a fund
+its source doesn't pay into, SGA's money in without its request or budget, SGA
+money spent without a line, a line SGA hasn't approved, SGA's payment in a fund
+that doesn't draw on it, and a line its fund doesn't draw on. An encumbrance's
+lines are entries, so its page asks the same checks. On the billing pages, a
+worktag or ISD number not in Workday's format, an ISD already on another bill,
+an ISD created, or a bill sent or paid, after today, a bill sent before it was
+made, a multi-bill fee or discount beyond 100%, and a rental entered as a
+credit. On the Balances tab, a transfer naming a fund held in another account
+with nothing in this one.
+
+Four older boxes already worked as an override, and are now recorded as one
+(``note_override``, ``TICKED_RULES``): *Charge a different fiscal year*, the
+reason for counting 315-AG money on the other side, *Settle anyway* past an
+open purchase order encumbrance, and *Bill these together* on a multi-bill for
+different clients. Charging an unapproved line and *Settle anyway* are about a
+moment (``ONE_OFF_RULES``), so a later save never marks them no longer needed.
+
+A page that asks only some of a record's checks passes ``rules`` to
+``record_overrides()``, so it clears only those: the worktag form leaves the
+ISD's overrides alone. When what an override was about goes away -- the ISD
+removed, the bill marked unpaid or not sent, the charge deleted --
+``clear_overrides()`` marks it no longer needed; an override whose record has
+been deleted is listed as no longer needed too. Money drawn from an encumbrance
+line is decided about when the line was, so ``draw_from_encumbrance()`` hands
+the line's overrides to the new entry (``inherit_overrides()``) with their
+original reason and author.
+
+On the queue the box is drawn by ``queue.js`` from the row's JSON
+(``checks_payload``), inside the row's form so its fields post with the next
+save. Without JavaScript the row's message says to open the line instead. The
+bulk bars have no override (``bulk_refusal``): a row that trips a check is left
+alone and named, with the hint to save it on its own row.
+
+**Ways through** (``finance/corrections.py``). Every fixed rule's refusal names
+what to do instead, and that is always a page, never a shell on the server.
+Two had none, and now do:
+
+* *Remove this line* on a Workday line's page (``LineRemoval``,
+  ``remove_workday_line``; ``finance:txn-remove``). Each entry is withdrawn as
+  *Remove entry* withdraws one -- back onto its encumbrance
+  (``_put_back_on_encumbrance``), a credit's give-back taken off
+  (``take_back_from_encumbrance``), bills paid from it unpaid when no longer
+  covered (``unpay_uncovered``) -- refunds before their purchases, then the
+  line is ``hard_delete()``-d. It needs ``import_workdaytransaction`` and
+  ``edit_subledger`` (and ``settle_subledger`` for settled entries), is
+  refused while a refund on another line points at one of its entries
+  (``refund_of`` is ``PROTECT``), and warns about a closed year. A
+  ``line-removed`` override keeps what the line was (``describe_line``) and
+  the fingerprint; the Overrides report lists these in a section of their
+  own. Importing an export with the line brings it back as occurrence 1.
+* *Move to Projection / Event Production* on a request's page, or under a
+  budget line (``SideMove``, ``move_side``; ``finance:fr-move-side`` and
+  ``fr-line-move-side``). The record's side is changed and each entry that
+  took its side from it -- spending on its lines, SGA's payments for it -- is
+  saved again, which re-reads the side
+  (``_adopt_partition_from_funding_request``). An entry that then crosses the
+  partition on an account that needs a reason gets the move's reason as its
+  ``audit_explanation``, noted as a ``partition-crossed`` override. A
+  ``side-moved`` override (in ``ONE_OFF_RULES``) records the move. Settled
+  entries need ``settle_subledger``; a closed year is warned about.
+
+``test_odd_data.py`` builds one of every kind of data an override lets in --
+written straight to the tables, as ``clean()`` never sees it -- and opens every
+finance page, form, report, CSV, PDF and admin list over it. A new check's odd
+data goes into its ``OddWorld``.
+
+**Adding a rule.** A new refusal is a check unless breaking it would make the
+figures contradict each other; a fixed rule must say what to do instead. Add the
+check's code and words to ``RULES``. Then find every reader of the data it
+guards and make it cope with what an override lets in -- that is the real cost
+of a check. For example, with two budgets in a year or two lines sharing a
+Request ID, ``budgets_for_year()`` and the queue's budget suggestions fill
+nothing in and say why, and the Budget Report Form's zip names the second
+line's PDF apart. With one ISD on two bills, the queue matches its payment to
+neither and says so (``suggest_bill_by_isd``); a multi-bill whose discount takes
+it below zero still draws its page, invoice and the billing reports.
+``test_checks.py`` covers the SGA Funding and entry checks and their readers,
+``test_checks_billing.py`` the billing, balance and encumbrance ones; a new
+check's tests go beside its kind.
 
 Cents, and only cents
 ~~~~~~~~~~~~~~~~~~~~~
@@ -1065,7 +1184,8 @@ mistake, the usual case is the default and the exception costs one deliberate
 tick. Charging FY25 spending to an FY26 funding request is the worked example:
 the picker lists this year's requests, and *"Charge a different fiscal year"*
 widens it. Submitting another year's line without that tick is refused by name
-— "This is FY26 spending but FY25 Grant is an FY25 request." The same
+— "This is FY26 spending but FY25 Grant is an FY25 request." The tick is that
+rule's *Save anyway*, and is recorded as an override like one. The same
 thinking narrows the refund target list to this fiscal year and the one before
 (:func:`finance.models.refund_window`): a credit lands within weeks of its
 purchase, but those weeks can cross June 30. The queue's refund suggestions
@@ -1133,8 +1253,10 @@ budget line, is ``FundSource.draws_on``, a setting on the row (*Charged to
 lines of*: nothing, funding requests or budgets), so it survives SGA renaming
 things. Its values are ``FundingKind``'s, so a fund may be charged to a line
 when its ``draws_on`` is the line's request's ``kind``;
-``models.line_charge_problem`` words every refusal, for the model and every
-form alike. ``FundSource.requires_funding_request`` and ``draws_on_budget``
+``models.line_charge_problem`` words every one of these checks, for the model
+and every form alike. They are checks the Treasurer can save past (see *Checks,
+fixed rules and overrides*); the bulk bars refuse them and say to save the row on
+its own. ``FundSource.requires_funding_request`` and ``draws_on_budget``
 read it.
 
 Bulk actions get particular attention, being the one place a single click can
@@ -1900,9 +2022,25 @@ letter, such as ?.27.16. That is still the request's number, because SGA's own
 memos quote it, so it is accepted and read like any other. It names no body,
 so the request page shows no *approved by* for it.
 
+SGA has also approved a request without numbering it at all (the A24 Films
+request), and LNL's own records write the missing number as **X**. So either
+the letter or the number may be **?** or **X** (``UNKNOWN_PARTS``):
+``?.25.X``. The two mean "SGA never gave it" and are compared as the same
+(``reference_key``), so a memo quoting ``?.25.?`` finds a request saved as
+``?.25.X``. ``FundingRequest.is_unnumbered`` says whether the number is
+missing; the request page and the FR Report Form say so, and the report form
+warns that SGA's form asks for a number. An unnumbered request never takes part
+in the near-miss rule below: it shares its number with nothing.
+
 A funding request's reference is held to that format, and its year has to be
-the request's own. The queue only reads A, F, S, E and ? out of a memo, so
+the request's own. The queue only reads A, F, S, E, X and ? out of a memo, so
 "Invoice B.25.12" is not taken for a request.
+
+**When several requests share a number.** The queue matches a memo's number
+through ``requests_numbered``. When more than one request has it -- two
+unnumbered requests in one year, or the same number entered twice by mistake --
+it fills in neither, and the row's warning names them all so the Treasurer
+picks.
 
 **When the letters disagree.** LNL's FY27 memos quote A.27.16 while lnldb holds
 F.27.16, and A.27.81 beside F.27.81. By SGA's numbering those are different
@@ -1925,11 +2063,14 @@ differs is where SGA's money comes from -- deposited at the start of the year,
 unspent money returned at its end -- and a few shapes, all held in
 ``FundingRequest.clean()`` so the admin and the shell obey them too:
 
-* **One a fiscal year**, named for that year: the name must give the budget's
-  own year (FY27, FY 27 or FY2027), and a second budget for a year is refused.
+* **One a fiscal year**, named for that year: the name gives the budget's
+  own year (FY27, FY 27 or FY2027). Both are checks the Treasurer can save past
+  (see *Checks, fixed rules and overrides*); with two budgets in a year, the
+  queue fills in neither.
 * **No number, side or opening figure of its own.** Each line carries a
   four-digit Request ID (``FRLineItem.number``; ``request_id`` would read as a
-  key to a request), unique within the budget, and its own ``is_projection``.
+  key to a request), unique within the budget unless saved past that check,
+  and its own ``is_projection``.
   ``reference``, ``is_projection`` and ``owed_at_books_start`` are cleared on a
   budget.
 * **Categories** (:class:`~finance.models.BudgetCategory`) nest a budget's
@@ -1949,11 +2090,13 @@ Every line, of a request or a budget, has ``amount_requested`` and
 ``amount_awarded`` (labelled *Approved*). Both may be blank. A blank approved
 amount is SGA not having decided, shown as ``?`` *Pending SGA Approval*; ``0``
 is a line SGA denied, shown as ``$0`` *Denied* (the ``approved`` and
-``requested`` template tags). Neither is offered when charging
-(``FRLineItemQuerySet.chargeable``), and ``ParsedTransaction.clean`` refuses an
-entry newly naming one, so the rule holds in the admin too; a refund follows its
-purchase regardless. Once anything is charged to a line its approved amount
-can't be blanked or cut below what is spent. Totals
+``requested`` template tags). Both are offered when charging, labelled
+*pending SGA approval* or *denied by SGA*, but never filled in by a suggestion
+(``FRLineItemQuerySet.chargeable``), and ``ParsedTransaction.clean`` stops an
+entry newly naming one with a check the Treasurer can save past; a refund follows
+its purchase regardless. The PO report's review only fills in approved lines.
+Once anything is charged to a line, blanking its approved amount or cutting it
+below what is spent is a check too. Totals
 (``FundingRequest.total_awarded``, :class:`~finance.models.LineTotals`) add up
 the decided lines and count the pending ones; ``approved_known`` is false only
 when none is decided. Lines have no project: requests and budgets don't need
@@ -2098,11 +2241,14 @@ funds inside one account. No cash moves, so Workday never sees them. Each is
 one row taking an amount from one fund and giving it to another, which keeps
 the account's total unchanged by construction. That is the only double-entry
 idea the app needs, and it needs it only where money changes hands without a
-bank line. A transfer recorded by hand (``FundTransferForm``) refuses a fund
+bank line. A transfer recorded by hand (``FundTransferForm``) stops on a fund
 held in another account unless the account's own lines were charged to it --
 otherwise the money would appear on this account out of nowhere and leave the
-other account's fund untouched. The year-end close squares such a fund's row
-the same way.
+other account's fund untouched. That is a check (``transfer-fund-elsewhere``):
+saved anyway, the fund simply gets a row on this account. The year-end close
+squares such a fund's row the same way. A transfer between a fund and itself,
+or dated before the books start, stays refused; the second says to use
+*Opening balances*.
 
 **Opening balances** say how the opening cash was split: for instance, that
 SGA already owed $300 for spending before the books started. The page asks for
@@ -2212,7 +2358,7 @@ The source decides the fund
 A :class:`~finance.models.RevenueSource` can name the fund its money goes into
 (``credits_fund``, *Goes into* in the admin). Picking the source then fills the
 fund in, on the queue, the split page and the entry page, and putting the money
-anywhere else is refused by name: "SGA Funding Request Reimbursement goes into
+anywhere else is a check, by name: "SGA Funding Request Reimbursement goes into
 SGA Funding Request, not Legacy." A source that names no fund is the account's
 own money like any other income.
 
@@ -2239,8 +2385,9 @@ that spending names the *request* (``ParsedTransaction.funding_request``, *SGA
 funding request*). There are two cases:
 
 * **A reimbursement** coming in. Any money into a fund that draws on funding
-  requests has to name the request it repays. Without that, it is money in the
-  fund that no request can be credited with.
+  requests normally names the request it repays. Without that, it is money in the
+  fund that no request can be credited with, so it is a check: saved past only
+  when SGA really didn't say (two requests in one deposit, say).
 * **Money SGA takes back**, going out. The FY26 export opens with one: "SGA FR
   F.25.33 was doubled paid to 226-AG", -$15,000. It is settled on the expense
   side, because money left the account, but it is not LNL spending anything.
@@ -2390,7 +2537,10 @@ priced as the same charge on one event would be:
 Fees, discounts and rental fees round down to the cent, towards zero, as the
 events app rounds an event's own. A database constraint refuses a charge
 priced both ways (a price and a percentage), and the form clears whichever
-does not apply to the kind chosen.
+does not apply to the kind chosen. A percentage beyond -100% to 100%, and a
+rental priced below zero, are checks: saved anyway, a discount can take the
+bill below zero, and the bill's page, invoice and the billing reports draw it
+so. A 0% charge stays refused, having nothing to add.
 
 **When it can change.** A paid bill cannot be changed until it is marked
 unpaid. A bill with a closed event cannot be changed at all, as a closed event
@@ -2427,7 +2577,9 @@ Before multi-bills moved here, an event already on an unpaid multi-bill could
 be put on a second one.
 
 **Events for different clients** may share a bill, once the Treasurer has
-ticked the box the form shows when the chosen events disagree. *Bill to*
+ticked the box the form shows when the chosen events disagree. The tick is
+recorded as an override (``mixed-clients``), cleared when the bill is down to
+one client again. *Bill to*
 defaults to the client most of the events are for, the earlier event breaking
 a tie. Events with no client on file do not count as disagreeing.
 
@@ -2495,8 +2647,9 @@ stuck at *Not sent*.
 its ``BillingEmail``). A bill that reached the client some other way is
 marked sent instead: ``sent_on`` and ``sent_note`` on either kind of bill, set
 by
-:class:`~finance.billing_forms.BillSentForm`, which refuses a day before the
-bill was made or after today. :func:`finance.billing.sent_on` reads the later
+:class:`~finance.billing_forms.BillSentForm`, which stops on a day before the
+bill was made or after today (checks the Treasurer can save past).
+:func:`finance.billing.sent_on` reads the later
 of the last email and ``sent_on``, and that day is what moves a bill to
 *Waiting on client*, starts its days there and fills *Last sent* on the
 Billing page, the multi-bill list and the weekly digest. *Mark not sent*
@@ -2508,9 +2661,14 @@ the worktag, fund and amount charged, the day the Treasurer recorded a
 worktag sent by email, and the ISD's number, the day it was created in Workday
 and who recorded it. The number is stored as Workday writes it, digits then
 ``-ISD`` (:func:`~finance.models.normalise_isd_number` accepts the digits
-alone, and lower case), and is unique: each table has a unique constraint, and
-the form refuses a number already on a bill of the other kind. It is unique
-because the payment that arrives later names the ISD, and is matched by it.
+alone, and lower case). One ISD normally pays one bill, because the payment
+that arrives later names the ISD and is matched by it. The ISD form stops on a
+number already on a bill of either kind, on a number not in Workday's format,
+and on a worktag that doesn't look like one; all three are checks, because
+Workday does sometimes pay two bills with one ISD. So the column is indexed but
+not unique (migration ``0011_isd_not_unique``), and a payment whose ISD is on
+two bills is matched to neither: the queue row says which bills, to split it
+between them (:func:`~finance.billing_forms.bills_with_isd`).
 
 * **The worktag form** (:class:`~finance.billing_forms.BillWorktagForm`)
   starts with what the bill already records, else what the client sent
@@ -2572,7 +2730,7 @@ Workday`` (the old action). Both comments are constants in
 :mod:`finance.billing`. The events app's ``WorkdayEntry`` writes the first, so
 rewording it there would quietly stop the date being found. An event with no
 such history counts from the bill's last email instead. *Days* never goes
-below zero, and the ISD form refuses a creation date after today.
+below zero, and the ISD form stops on a creation date after today (a check).
 
 **Marking a bill paid** is always the Treasurer's, and there are two ways (the
 *Payments* section of :mod:`finance.billing`):
@@ -2594,7 +2752,9 @@ below zero, and the ISD form refuses a creation date after today.
   last payment arrived when the payments received cover the bill, and as today
   when they don't. Then it also requires how the bill was paid
   (``paid_note``), so a bill marked paid with nothing in the ledger behind it
-  says why. It refuses a day after today. *Mark unpaid* clears both.
+  says why. It stops on a day after today (a check). *Mark unpaid* clears both,
+  and the override with them. A paid bill can't be changed or deleted: the
+  pages say to mark it unpaid first.
 
 The form replaced two buttons. The events app's one-click *Mark Paid* stamped
 today's date, whenever the money had actually arrived. It also accepted the
@@ -3346,7 +3506,9 @@ development and repair.
     how often a billing memo names an event that exists.
 ``repair_misaligned_imports``
     Finds lines an old version of the CSV reader imported with their columns
-    shifted, and retires them. It changes nothing without ``--apply``.
+    shifted, and retires them. It changes nothing without ``--apply``. A
+    single line imported by mistake no longer needs it: *Remove this line* on
+    the line's page does the same, with a reason.
 
 Known limits and open questions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

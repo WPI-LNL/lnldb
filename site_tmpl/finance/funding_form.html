@@ -20,12 +20,12 @@
             <form method="post" id="fin-fr-form" class="{% if is_budget %}is-budget{% else %}is-request{% endif %}">
                 {% csrf_token %}
 
+                {% include 'finance/partials/_override_box.html' %}
                 {% if existing_budget %}
-                    <div class="alert alert-warning">
-                        FY{{ existing_budget.fiscal_year|stringformat:"s"|slice:"2:" }} already has a budget:
-                        <a href="{% url 'finance:fr-edit' existing_budget.pk %}">{{ existing_budget.name }}</a>.
-                        A year has one budget, so add these lines to that one.
-                    </div>
+                    <p class="fin-small">
+                        FY{{ existing_budget.fiscal_year|stringformat:"s"|slice:"2:" }}'s budget:
+                        <a href="{% url 'finance:fr-edit' existing_budget.pk %}">edit {{ existing_budget.name }}</a>
+                    </p>
                 {% endif %}
 
                 {% crispy form %}

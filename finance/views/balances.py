@@ -19,6 +19,7 @@ from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
 from finance import balances
+from finance.checks import OverrideForm, acknowledge, record_overrides, saved_past, stopped_page
 from finance.filters import filter_context, get_filter_state
 from finance.forms import (BalanceCheckpointForm, FundTransferForm, OpeningBalancesForm,
                            YearCloseForm)
@@ -89,7 +90,7 @@ def balance_sheet(request):
 # What a person supplies
 # ---------------------------------------------------------------------------
 
-def _render_form(request, form, title, intro, cancel_year):
+def _render_form(request, form, title, intro, cancel_year, **extra):
     """ The one small form page every balance input shares. """
     context = {
         'h2': title,
@@ -98,6 +99,7 @@ def _render_form(request, form, title, intro, cancel_year):
         'intro': intro,
         'cancel_url': _balances_url(cancel_year),
     }
+    context.update(extra)
     context.update(filter_context(request))
     return render(request, 'finance/balance_form.html', context)
 
@@ -150,24 +152,33 @@ def transfer_new(request):
     """ Move money from one fund to another inside one account. """
     books_start = books_start_date()
     form = FundTransferForm(request.POST or None, books_start=books_start)
-    if request.method == 'POST' and form.is_valid():
-        with reversion.create_revision():
-            reversion.set_user(request.user)
-            transfer = form.save(commit=False)
-            transfer.kind = FundTransfer.TRANSFER
-            transfer.created_by = request.user
-            transfer.full_clean()
-            transfer.save()
-        messages.success(request, "Moved %s from %s to %s." % (
-            dollars(transfer.amount), transfer.from_fund, transfer.to_fund))
-        return HttpResponseRedirect(_balances_url(transfer.fiscal_year))
+    override = OverrideForm(prefix='override')
+    fixes_needed = False
+    if request.method == 'POST':
+        posted = OverrideForm(request.POST, prefix='override')
+        acknowledge([form.instance], posted.acknowledged())
+        if form.is_valid():
+            with reversion.create_revision():
+                reversion.set_user(request.user)
+                transfer = form.save(commit=False)
+                transfer.kind = FundTransfer.TRANSFER
+                transfer.created_by = request.user
+                transfer.full_clean()
+                transfer.save()
+                written = record_overrides([transfer], posted.reason_given, request.user)
+            messages.success(request, "Moved %s from %s to %s." % (
+                dollars(transfer.amount), transfer.from_fund, transfer.to_fund))
+            if saved_past(written):
+                messages.warning(request, "Saved past a check. It is on the Overrides report.")
+            return HttpResponseRedirect(_balances_url(transfer.fiscal_year))
+        override, fixes_needed = stopped_page(posted, form)
     return _render_form(
         request, form, "Move money between funds",
         "For money changing funds without leaving the account, which Workday never sees "
         "-- paying for something out of Legacy that was charged to the budget, say. The "
         "account's total does not change; one fund goes down by exactly what the other "
         "goes up.",
-        current_fiscal_year())
+        current_fiscal_year(), override=override, fixes_needed=fixes_needed)
 
 
 @login_required

@@ -58,17 +58,21 @@ class Column(object):
     ``signed`` money is a change, drawn with a plus sign when it is one.
     ``coloured`` money is green above zero and red below -- right for a
     margin, wrong for a change in spending, where more is not better.
+    ``wraps`` is for a column of sentences, which would otherwise push the
+    columns after it off the page: report cells don't wrap by default.
     """
 
     MONEY, TEXT, DATE, PERCENT, NUMBER = 'money', 'text', 'date', 'percent', 'number'
 
-    def __init__(self, key, label, kind=TEXT, title='', signed=False, coloured=False):
+    def __init__(self, key, label, kind=TEXT, title='', signed=False, coloured=False,
+                 wraps=False):
         self.key = key
         self.label = label
         self.kind = kind
         self.title = title
         self.signed = signed
         self.coloured = coloured
+        self.wraps = wraps
 
     @property
     def is_numeric(self):
@@ -1538,7 +1542,9 @@ def fr_report_form(fr):
 
     purchases = [purchase for purchase in form.purchases if not purchase.is_refund]
     stats = [
-        Stat('Request ID', fr.reference or None, sub=fr.approving_body, kind=Column.TEXT),
+        Stat('Request ID', fr.reference or None,
+             sub='Not numbered by SGA' if fr.is_unnumbered else fr.approving_body,
+             kind=Column.TEXT),
         Stat('Date approved', _day(fr.date_approved) if fr.date_approved else None,
              kind=Column.TEXT),
         Stat('Amount approved', fr.total_awarded),
@@ -1559,6 +1565,10 @@ def fr_report_form(fr):
     if not fr.reference:
         warnings.append("The request has no SGA reference number, which SGA's form asks for. "
                         "Add it on the request's Edit page.")
+    elif fr.is_unnumbered:
+        warnings.append("SGA never gave this request a number, so the form says %s where SGA's "
+                        "form asks for it. If SGA's form won't take that, ask SGA what to write."
+                        % fr.reference)
     if not fr.date_approved:
         warnings.append("The request has no approval date, which SGA's form asks for. Add it "
                         "on the request's Edit page.")
@@ -1776,6 +1786,101 @@ def budget_report_form(budget, form=None):
 # ---------------------------------------------------------------------------
 
 #: ``slug: (title, what it answers, what period it takes)``. The period is
+# ---------------------------------------------------------------------------
+# Overrides
+# ---------------------------------------------------------------------------
+
+def _override_record(override):
+    """ ``(words, url)`` for the record an override is on. """
+    from finance.models import (Billing, FRLineItem, FundingRequest, FundTransfer, MultiBilling,
+                                MultiBillingCharge, ParsedTransaction)
+
+    record = override.record
+    if record is None:
+        return "%s (since removed)" % override.content_type.name, None
+    if isinstance(record, ParsedTransaction):
+        what = record.description or (record.parent_transaction.payee
+                                      if record.parent_transaction_id else '')
+        return ("Entry #%s: %s%s" % (record.pk, what + ', ' if what else '',
+                                     _dollars(record.amount)), record.get_absolute_url())
+    if isinstance(record, FRLineItem):
+        return ("%s, a line of %s" % (record.label, record.funding_request.short_label),
+                record.funding_request.get_absolute_url())
+    if isinstance(record, FundingRequest):
+        return record.short_label, record.get_absolute_url()
+    if isinstance(record, Billing):
+        return ("The bill for %s" % record.event.event_name,
+                reverse('events:detail', args=(record.event_id,)) + '#billing')
+    if isinstance(record, MultiBilling):
+        return record.display_name, reverse('finance:multibill-detail', args=(record.pk,))
+    if isinstance(record, MultiBillingCharge):
+        bill = record.multibilling
+        return ("%s, a charge on %s" % (record.description, bill.display_name),
+                reverse('finance:multibill-detail', args=(bill.pk,)))
+    if isinstance(record, FundTransfer):
+        return ("Transfer on %s, %s" % (date_format(record.date, 'M j, Y'), record),
+                '%s?fy=%s' % (reverse('finance:balances'), record.fiscal_year))
+    url = record.get_absolute_url() if hasattr(record, 'get_absolute_url') else None
+    return str(record), url
+
+
+def overrides_report():
+    """
+    Every check a save went past, and why (:mod:`finance.checks`): first those
+    still in effect, then those a later save made unnecessary.
+    """
+    from finance.checks import RULES
+    from finance.models import RuleOverride
+
+    columns = [
+        Column('saved', 'Saved on', Column.DATE),
+        Column('record', 'On'),
+        Column('rule', 'Check', wraps=True),
+        Column('said', 'What the page said', wraps=True),
+        Column('reason', 'Why', wraps=True),
+        Column('by', 'By'),
+        Column('cleared', 'No longer needed', Column.DATE,
+               title="When a later save stopped tripping the check."),
+    ]
+    current, cleared, removed = [], [], []
+    for override in (RuleOverride.objects.select_related('content_type', 'created_by')
+                     .prefetch_related('record')):
+        if override.rule == 'line-removed':
+            # The line is gone; what it was is the message.
+            words, url = override.message, None
+        else:
+            words, url = _override_record(override)
+        by = override.created_by
+        row = Row({'saved': timezone.localtime(override.created_on).date(),
+                   'record': words,
+                   'rule': RULES.get(override.rule, override.rule),
+                   'said': override.message,
+                   'reason': override.reason,
+                   'by': (by.get_full_name() or by.get_username()) if by is not None else None,
+                   'cleared': (timezone.localtime(override.cleared_on).date()
+                               if override.cleared_on else None)},
+                  url=url, link='record')
+        if override.rule == 'line-removed':
+            removed.append(row)
+            continue
+        # One on a record since deleted -- a charge taken off its bill -- has
+        # nothing left to be in effect on.
+        (current if override.in_effect and override.record is not None else cleared).append(row)
+    sections = [
+        Section('In effect', current, empty="Nothing has been saved past a check."),
+        Section('No longer needed', cleared,
+                empty="No override has been made unnecessary by a later save yet."),
+    ]
+    if removed:
+        sections.append(Section('Workday lines removed', removed))
+    return Report('overrides', 'Overrides', 'Every one so far', '', 'all', columns, sections,
+                  stats=[Stat('In effect', len(current), kind=Column.NUMBER),
+                         Stat('No longer needed', len(cleared), kind=Column.NUMBER)],
+                  notes=["Finance lets whoever is making a change save past a check -- a rule "
+                         "about how things normally go -- when they say why. Each time is "
+                         "listed here."])
+
+
 #: ``'range'`` for a fiscal year or any dates, ``'year'`` for a fiscal year
 #: only, ``'today'`` for a report that is always as of today, ``'trend'``
 #: for the terms or years up to a fiscal year, and ``'request'`` for one
@@ -1805,4 +1910,6 @@ REPORTS = OrderedDict((
     ('budget-report-form', ("Budget Report Form",
                             "A payment request for each budget line, with its purchases and "
                             "receipts, as a PDF a line or a zip of them all.", 'budget')),
+    ('overrides', ("Overrides",
+                   "Every time someone saved past a check, and why.", 'today')),
 ))

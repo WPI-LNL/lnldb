@@ -10,6 +10,7 @@
         <div class="col-md-7">
             <div class="fin-panel">
                 <div class="fin-panel-body">
+                    {% include 'finance/partials/_overrides_note.html' %}
                     {% if isd and bill.isd_number %}
                         <div class="alert alert-info">
                             ISD {{ bill.isd_number }} was recorded{% if bill.isd_entered_by %} by
@@ -26,6 +27,7 @@
                     {% endif %}
                     <form method="post">
                         {% csrf_token %}
+                        {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
                         <div class="text-right">
                             <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>

@@ -1300,6 +1300,8 @@ input.hidden-file-input { display: none; }
 /* ---- Reports ---------------------------------------------------------------- */
 .fin-report-table td, .fin-report-table th { white-space: nowrap; }
 .fin-report-table td:first-child { white-space: normal; min-width: 180px; }
+/* A column of sentences -- what a page said, why -- wraps rather than pushing the rest off. */
+.fin-report-table td.fin-wrap { white-space: normal; min-width: 200px; }
 .fin-report-total td {
     font-weight: 600;
     border-top: 2px solid var(--fin-border-strong) !important;

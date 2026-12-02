@@ -15,6 +15,7 @@
                     </p>
                     <form method="post">
                         {% csrf_token %}
+                        {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
                         <div class="text-right">
                             {% if bill.sent_on %}

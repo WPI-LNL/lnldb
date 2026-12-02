@@ -524,7 +524,7 @@ class FundAndFundingRequestPairingTests(TestCase):
     def test_the_fr_fund_requires_a_line(self):
         form = self._post(fr_line_target='')
         self.assertFalse(form.is_valid())
-        self.assertIn('has to name the funding request line',
+        self.assertIn('normally names the funding request line',
                       str(form.errors['fr_line_target']))
 
     def test_another_fund_may_not_name_a_line(self):

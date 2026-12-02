@@ -25,6 +25,7 @@ from django.utils.formats import date_format
 from django.utils.safestring import mark_safe
 
 from events.models import BaseEvent, Event2019, Organization
+from finance.checks import check_form, note_override, trip
 from finance.forms import finance_form_helper
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge,
                             MultiBillingEmail, NoBillNeeded, default_rental_fee_percent, money,
@@ -227,9 +228,16 @@ class MultiBillForm(forms.ModelForm):
                 self.add_error('org', "None of these events has a client on file, so choose who to bill.")
             else:
                 cleaned['org'] = tally[0][0]
-        if len(tally) > 1 and not cleaned.get('confirm_mixed_clients'):
-            self.add_error('confirm_mixed_clients',
-                           "These events are for different clients. Tick the box to bill them together.")
+        if len(tally) > 1:
+            if not cleaned.get('confirm_mixed_clients'):
+                self.add_error('confirm_mixed_clients',
+                               "These events are for different clients. Tick the box to bill them together.")
+            else:
+                note_override(self.instance, 'mixed-clients',
+                              "These events are for different clients: %s."
+                              % ', '.join(org.retname for org, _ in tally),
+                              fingerprint=','.join(str(pk) for pk in sorted(org.pk for org, _ in tally)),
+                              reason="Ticked “Bill these together”")
         return cleaned
 
     def save(self, commit=True):
@@ -278,8 +286,16 @@ class MultiBillChargeForm(forms.ModelForm):
             percent = cleaned.get('percent')
             if percent is None:
                 self.add_error('percent', "Enter the percentage: 10 for a fee, -10 for a discount.")
-            elif percent == 0 or not -100 <= percent <= 100:
-                self.add_error('percent', "Enter a percentage between -100 and 100, other than 0.")
+            elif percent == 0:
+                self.add_error('percent', "A 0% charge changes nothing. Enter the percentage, or delete "
+                                          "the charge.")
+            elif not -100 <= percent <= 100:
+                kind_word = 'discount' if percent < 0 else 'fee'
+                size = format(abs(percent).normalize(), 'f')
+                check_form(self, 'percent', 'percent-range',
+                           "A %s of %s%% is more than the events cost. Fees and discounts are normally "
+                           "between -100%% and 100%%." % (kind_word, size),
+                           fingerprint=format(percent.normalize(), 'f'))
             cleaned['unit_price'] = None
             cleaned['quantity'] = 1
             cleaned['add_rental_fee'] = False
@@ -288,7 +304,9 @@ class MultiBillChargeForm(forms.ModelForm):
                 if 'unit_price' not in self.errors:
                     self.add_error('unit_price', "Enter the price of one.")
             elif kind == MultiBillingCharge.RENTAL and cleaned['unit_price'] < 0:
-                self.add_error('unit_price', "A rental cannot be a credit. Add a credit as a one-off charge.")
+                check_form(self, 'unit_price', 'rental-credit',
+                           "A rental is normally a charge, not a credit. A credit is normally a one-off "
+                           "charge below zero.", fingerprint=money(cleaned['unit_price']))
             if not cleaned.get('quantity') and 'quantity' not in self.errors:
                 self.add_error('quantity', "Enter how many.")
             cleaned['percent'] = None
@@ -325,14 +343,26 @@ class BillSentForm(forms.Form):
         super(BillSentForm, self).__init__(*args, **kwargs)
         self.helper = finance_form_helper()
 
+    #: The checks this form asks, for clearing ones it no longer trips.
+    RULES = ('sent-after-today', 'sent-before-billed')
+
     def clean_sent_on(self):
         day = self.cleaned_data['sent_on']
         if day > timezone.localdate():
-            raise ValidationError("A bill cannot have been sent after today.")
+            _raise_check('sent-after-today', "%s is after today. A bill is normally marked sent once it "
+                                             "has gone." % date_format(day, 'M j, Y'), self.bill, day)
         if day < self.bill.date_billed:
-            raise ValidationError("The bill was made on %s, so it cannot have been sent before then."
-                                  % date_format(self.bill.date_billed, 'M j, Y'))
+            _raise_check('sent-before-billed', "The bill was made on %s, and normally isn't sent before "
+                                               "then." % date_format(self.bill.date_billed, 'M j, Y'),
+                         self.bill, day)
         return day
+
+
+def _raise_check(rule, message, record, fingerprint):
+    """ In a form's ``clean_<field>()``: raise the check, unless it is overridden. """
+    tripped = trip(rule, message, record, fingerprint)
+    if tripped is not None:
+        raise tripped
 
 
 class BillPaidForm(forms.Form):
@@ -348,8 +378,11 @@ class BillPaidForm(forms.Form):
     date_paid = forms.DateField(label="Paid on", widget=forms.DateInput(attrs={'type': 'date'}))
     paid_note = forms.CharField(required=False, max_length=200, label="How it was paid")
 
+    RULES = ('paid-after-today',)
+
     def __init__(self, *args, **kwargs):
         covered = kwargs.pop('covered', False)
+        self.bill = kwargs.pop('bill')
         super(BillPaidForm, self).__init__(*args, **kwargs)
         self.helper = finance_form_helper()
         note = self.fields['paid_note']
@@ -364,7 +397,8 @@ class BillPaidForm(forms.Form):
     def clean_date_paid(self):
         day = self.cleaned_data['date_paid']
         if day > timezone.localdate():
-            raise ValidationError("A bill cannot have been paid after today.")
+            _raise_check('paid-after-today', "%s is after today. A bill is normally marked paid once the "
+                                             "money is in." % date_format(day, 'M j, Y'), self.bill, day)
         return day
 
 
@@ -425,6 +459,8 @@ class BillWorktagForm(forms.Form):
     worktag = forms.CharField(max_length=20, help_text="Such as 1234-CC.")
     fund = forms.TypedChoiceField(coerce=int, choices=(), label="Funding source")
 
+    RULES = ('worktag-format',)
+
     def __init__(self, *args, bill=None, events=(), **kwargs):
         super(BillWorktagForm, self).__init__(*args, **kwargs)
         self.bill = bill
@@ -445,7 +481,8 @@ class BillWorktagForm(forms.Form):
     def clean_worktag(self):
         worktag = re.sub(r'\s+', '', self.cleaned_data['worktag']).upper()
         if not WORKTAG_FORMAT.match(worktag):
-            raise ValidationError("That is not a worktag. Worktags look like 1234-CC or 123-AG.")
+            _raise_check('worktag-format', "%s doesn't look like a worktag. Worktags normally look like "
+                                           "1234-CC or 123-AG." % worktag, self.bill, worktag)
         return worktag
 
     def save(self, user=None):
@@ -471,6 +508,8 @@ class BillISDForm(BillWorktagForm):
     isd_number = forms.CharField(max_length=20, label="ISD number", help_text="Such as 25090179-ISD.")
     entered_on = forms.DateField(label="Created in Workday on", widget=forms.DateInput(attrs={'type': 'date'}))
 
+    RULES = ('worktag-format', 'isd-format', 'isd-twice', 'isd-after-today')
+
     def __init__(self, *args, **kwargs):
         super(BillISDForm, self).__init__(*args, **kwargs)
         bill = self.bill
@@ -487,22 +526,23 @@ class BillISDForm(BillWorktagForm):
     def clean_entered_on(self):
         entered_on = self.cleaned_data['entered_on']
         if entered_on > datetime.date.today():
-            raise ValidationError("The ISD cannot have been created after today.")
+            _raise_check('isd-after-today', "%s is after today. An ISD is normally recorded once Workday "
+                                            "has created it." % date_format(entered_on, 'M j, Y'),
+                         self.bill, entered_on)
         return entered_on
 
     def clean_isd_number(self):
         number = normalise_isd_number(self.cleaned_data['isd_number'])
         if not ISD_NUMBER_FORMAT.match(number):
-            raise ValidationError("Workday's ISD numbers are digits, then -ISD, such as 25090179-ISD.")
-        for model in (Billing, MultiBilling):
-            clash = model.objects.filter(isd_number=number)
-            if isinstance(self.bill, model):
-                clash = clash.exclude(pk=self.bill.pk)
-            clash = clash.first()
-            if clash is not None:
-                raise ValidationError("%s is already recorded on %s." % (
-                    number, clash.display_name if isinstance(clash, MultiBilling)
-                    else 'the bill for %s' % clash.event.event_name))
+            _raise_check('isd-format', "%s doesn't look like an ISD number. Workday's are normally digits, "
+                                       "then -ISD, such as 25090179-ISD." % number, self.bill, number)
+        others = bills_with_isd(number, besides=self.bill)
+        if others:
+            _raise_check('isd-twice', "%s is already recorded on %s. One ISD normally pays one bill. If it "
+                                      "pays both, the queue won't match its payment to either: you split "
+                                      "it between them."
+                         % (number, ' and '.join(bill_label(other) for other in others)),
+                         self.bill, number)
         return number
 
     def save(self, user=None):
@@ -516,6 +556,30 @@ class BillISDForm(BillWorktagForm):
                                  'isd_entered_by'])
         set_entered_into_workday(self.events, True)
         return bill
+
+
+def bill_label(bill):
+    """ "the bill for Spring Gala", or a multi-bill's name. """
+    if isinstance(bill, MultiBilling):
+        return bill.display_name
+    return "the bill for %s" % bill.event.event_name
+
+
+def bills_with_isd(number, besides=None):
+    """
+    Every bill, of either kind, that records ISD ``number``, except
+    ``besides``. More than one is possible: an ISD saved past the check that
+    it was already recorded.
+    """
+    if not number:
+        return []
+    found = []
+    for model in (Billing, MultiBilling):
+        bills = model.objects.filter(isd_number=number)
+        if isinstance(besides, model) and besides.pk is not None:
+            bills = bills.exclude(pk=besides.pk)
+        found.extend(bills.select_related('event') if model is Billing else bills)
+    return found
 
 
 def set_entered_into_workday(events, entered):

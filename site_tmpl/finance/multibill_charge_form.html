@@ -16,8 +16,10 @@
         <div class="col-md-7">
             <div class="fin-panel">
                 <div class="fin-panel-body">
+                    {% include 'finance/partials/_overrides_note.html' %}
                     <form method="post">
                         {% csrf_token %}
+                        {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
                         <div class="text-right">
                             <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>

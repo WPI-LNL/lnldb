@@ -34,7 +34,7 @@ from finance.models import (BalanceCheckpoint, Billing, FiscalYearClose, FRLineI
                             FundBehaviour, FundingRequest, FundTransfer, MultiBilling,
                             NoBillNeeded, ParsedTransaction, PartitionCode, TransactionStatus,
                             WorkdayTransaction, account_own_funds, books_start_date,
-                            own_fund_for_account, reset_finance_cache)
+                            own_fund_for_account, reference_key, reset_finance_cache)
 from finance.suggestions import (DEFAULT, EXPORT, GUESS, MEMO, funding_request_references,
                                  near_miss_funding_request, suggest_all, suggest_fund_source)
 from finance.tests.test_views import FinanceViewTestCase
@@ -245,6 +245,55 @@ class SGAReferenceTests(TestCase):
     def test_a_question_mark_ending_a_word_is_not_a_reference(self):
         self.assertEqual(funding_request_references('Paid?.27.5'), [])
 
+    # -- a request SGA never numbered (the A24 Films request) --------------
+
+    def test_an_unknown_number_is_accepted_as_question_mark_or_x(self):
+        for written, saved in (('?.25.X', '?.25.X'), ('?.25.?', '?.25.?'), ('f.25.x', 'F.25.X'),
+                               ('X.25.X', 'X.25.X'), ('x.25.16', 'X.25.16')):
+            request = self._request(written, fiscal_year=2025)
+            request.full_clean()
+            self.assertEqual(request.reference, saved)
+
+    def test_an_unnumbered_request_still_carries_its_year(self):
+        with self.assertRaises(ValidationError) as ctx:
+            self._request('?.24.X', fiscal_year=2025).full_clean()
+        self.assertIn('FY24', str(ctx.exception))
+
+    def test_other_stand_ins_are_refused(self):
+        for reference in ('?.25.Y', '?.?.X', '?.25.XX', '?.25.16X'):
+            with self.assertRaises(ValidationError):
+                self._request(reference, fiscal_year=2025).full_clean()
+
+    def test_whether_sga_numbered_it(self):
+        self.assertTrue(self._request('?.25.X').is_unnumbered)
+        self.assertTrue(self._request('F.25.?').is_unnumbered)
+        self.assertFalse(self._request('?.25.16').is_unnumbered)
+        self.assertFalse(self._request('F.25.16').is_unnumbered)
+        self.assertFalse(self._request('').is_unnumbered)
+
+    def test_an_x_for_the_letter_names_no_body(self):
+        self.assertEqual(self._request('X.25.X').approving_body, '')
+        self.assertEqual(self._request('F.25.X').approving_body, 'Financial Board')
+
+    def test_question_mark_and_x_compare_as_the_same(self):
+        self.assertEqual(reference_key('?.25.X'), reference_key('x.25.?'))
+        self.assertEqual(reference_key('f.27.16'), 'F.27.16')
+        self.assertNotEqual(reference_key('?.25.X'), reference_key('F.25.X'))
+
+    def test_a_memo_is_read_for_an_unknown_number(self):
+        self.assertEqual(funding_request_references('Swank, films, (?.25.X)'), ['?.25.X'])
+        self.assertEqual(funding_request_references('Swank, films, (?.25.x)'), ['?.25.X'])
+        self.assertEqual(funding_request_references('Swank, films, (?.25.?)'), ['?.25.?'])
+        self.assertEqual(funding_request_references('x.25.12 Films'), ['X.25.12'])
+
+    def test_an_x_inside_a_word_is_not_a_reference(self):
+        self.assertEqual(funding_request_references('Box.25.3'), [])
+        self.assertEqual(funding_request_references('F.25.Xmas lights'), [])
+        self.assertEqual(funding_request_references('F.25.12a'), [])
+
+    def test_a_number_ending_a_question_is_still_read(self):
+        self.assertEqual(funding_request_references('Was this F.26.6?'), ['F.26.6'])
+
 
 # ---------------------------------------------------------------------------
 # The suggestions
@@ -330,6 +379,64 @@ class NearMissReferenceTests(TestCase):
         self.assertEqual(found['fr_request'].value, self.request.pk)
         self.assertEqual(found['fr_line_target'].value, self.consumables.pk)
         self.assertEqual(found['fr_line_target'].source, MEMO)
+
+
+class UnnumberedRequestQueueTests(TestCase):
+    """
+    A request SGA never numbered, saved as ?.25.X -- the A24 Films request.
+    The queue finds it from a memo that writes the number either way, offers
+    it as nobody's near miss, and fills in nothing when two share the number.
+    """
+
+    def setUp(self):
+        self.request = FundingRequest.objects.create(name='A24 Films', reference='?.25.X',
+                                                     fiscal_year=2025)
+        self.rights = FRLineItem.objects.create(
+            funding_request=self.request, name='Film Rights', amount_awarded=Decimal('3000.00'))
+
+    def spend(self, memo):
+        return line(datetime.date(2024, 9, 7), '-1000.00', memo)
+
+    def test_a_memo_quoting_it_either_way_fills_it_in(self):
+        for memo in ('Ghostbusters, Film Rights, (?.25.X)', 'Ghostbusters, Film Rights, (?.25.?)'):
+            found = suggest_all(self.spend(memo))
+            self.assertEqual(found['fr_request'].value, self.request.pk)
+            self.assertEqual(found['fr_line_target'].value, self.rights.pk)
+            self.assertEqual(found['fund_source'].value, fund('sga_fr').pk)
+            self.assertEqual(found['warning'], '')
+
+    def test_it_is_nobodys_near_miss(self):
+        """ No number means nothing to share one with -- and nothing to crash on. """
+        FundingRequest.objects.create(name='Posters', reference='F.25.12', fiscal_year=2025)
+        self.assertIsNone(near_miss_funding_request('?.25.X'))
+        self.assertIsNone(near_miss_funding_request('F.25.X'))
+        found = suggest_all(self.spend('Posters, Film Rights, (F.25.X)'))
+        self.assertIsNone(found['near_miss'])
+
+    def test_numbered_requests_still_near_miss_beside_it(self):
+        numbered = FundingRequest.objects.create(name='Posters', reference='F.25.12',
+                                                 fiscal_year=2025)
+        self.assertEqual(near_miss_funding_request('A.25.12'), numbered)
+
+    def test_two_requests_sharing_the_number_fill_in_neither(self):
+        other = FundingRequest.objects.create(name='C25 Films', reference='?.25.?',
+                                              fiscal_year=2025)
+        FRLineItem.objects.create(funding_request=other, name='Film Rights',
+                                  amount_awarded=Decimal('900.00'))
+        found = suggest_all(self.spend('Ghostbusters, Film Rights, (?.25.X)'))
+        self.assertIsNone(found['fr_request'])
+        self.assertIsNone(found['fr_line_target'])
+        self.assertIsNone(found['unknown_request'])
+        self.assertIn('2 requests share', found['warning'])
+        self.assertIn('A24 Films', found['warning'])
+        self.assertIn('C25 Films', found['warning'])
+
+    def test_sgas_payment_for_it_names_it(self):
+        from finance.tests.test_revenue_sources import sga_line
+        txn = sga_line('?.25.X A24 Films', '3000.00', date=datetime.date(2025, 1, 10))
+        found = suggest_all(txn)
+        self.assertEqual(found['funding_request'].value, self.request.pk)
+        self.assertEqual(found['warning'], '')
 
 
 class FundSuggestionTests(TestCase):

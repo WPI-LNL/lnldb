@@ -150,9 +150,11 @@
                     </span>
                 </div>
                 <div class="fin-panel-body">
+                    {% include 'finance/partials/_overrides_note.html' %}
                     {% if can_edit %}
                         <form method="post" enctype="multipart/form-data">
                             {% csrf_token %}
+                            {% include 'finance/partials/_override_box.html' %}
                             {% crispy form %}
                             <div class="text-right">
                                 <a href="{% url 'finance:entry-delete' entry.pk %}" class="btn btn-link text-danger">Remove</a>

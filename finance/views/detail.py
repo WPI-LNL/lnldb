@@ -27,6 +27,9 @@ from reversion.models import Version
 from finance.billing import bill_closed, bills_paid_from, mark_paid_from_payments, payment_offer, unpay_uncovered
 from finance.calculators import bill_payments
 from finance.filters import filter_context
+from finance.checks import (TICKED_RULES, OverrideForm, acknowledge, note_override,
+                            overrides_for, record_overrides, take_checks, take_formset_checks,
+                            unique_checks)
 from finance.forms import AllocationForm, SplitFormSet
 from finance.models import (ZERO, MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
                             dollars, money, own_fund_for_account)
@@ -111,6 +114,7 @@ def transaction_detail(request, pk):
         WorkdayTransaction.objects.prefetch_related('slices__project_tag'), pk=pk)
     can_edit = request.user.has_perm('finance.edit_subledger')
     bill_offer = None
+    override, fixes_needed = OverrideForm(prefix='override'), False
 
     # The double-count guard, as in the queue: a bill on a PO line with money
     # encumbered is matched there, unless this charge isn't that encumbrance.
@@ -120,6 +124,8 @@ def transaction_detail(request, pk):
         can_settle = request.user.has_perm('finance.settle_subledger')
         formset = SplitFormSet(request.POST, request.FILES, instance=txn,
                                parent_transaction=txn, can_settle=can_settle)
+        posted = OverrideForm(request.POST, prefix='override')
+        acknowledge([form.instance for form in formset.forms], posted.acknowledged())
         anyway = bool(request.POST.get('settle_anyway'))
         adds = any(form.has_changed() and not form.instance.pk and form.cleaned_data
                    and not form.cleaned_data.get('DELETE')
@@ -155,6 +161,11 @@ def transaction_detail(request, pk):
                     if not can_settle and entry.pk in was_settled:
                         entry.status = TransactionStatus.SETTLED
                     new_refund = entry.pk is None and entry.refund_of_id
+                    if guard is not None and adds and entry.pk is None:
+                        note_override(entry, 'po-double-count', guard.guard_message,
+                                      fingerprint=guard.po_line.reference,
+                                      reason="Ticked Settle anyway: this charge isn't that "
+                                             "encumbrance")
                     entry.save()
                     if new_refund:
                         amount, header = give_back_to_encumbrance(entry, request.user)
@@ -175,6 +186,17 @@ def transaction_detail(request, pk):
                     header = entry.encumbrance
                     restored[header] = restored.get(header, ZERO) + _put_back_on_encumbrance(entry)
                 unpaid = unpay_uncovered(paid, request.user)
+                # Every check on every entry ran in this save.
+                written = record_overrides([form.instance for form in formset.forms],
+                                           posted.reason_given, request.user)
+            saved_past = [item for item in written if item.rule not in TICKED_RULES]
+            if saved_past:
+                messages.warning(request, "Saved past %s. %s on the entr%s and on the "
+                                          "Overrides report." % (
+                                              "a check" if len(saved_past) == 1
+                                              else "%s checks" % len(saved_past),
+                                              "It is" if len(saved_past) == 1 else "They are",
+                                              "y" if len(saved_past) == 1 else "ies"))
             # It cannot be saved unless it balances, so it is finished: settled
             # now, as the queue settles a line it files whole. Left Pending for
             # someone without the permission, which keeps it in the queue.
@@ -221,8 +243,12 @@ def transaction_detail(request, pk):
                 messages.info(request, paid)
             return HttpResponseRedirect(txn.get_absolute_url())
         else:
+            checks = unique_checks(take_formset_checks(formset))
             for error in formset.non_form_errors():
                 messages.error(request, error)
+            override = posted.for_page(checks)
+            override.missing_reason = bool(posted.ticked_without_reason and checks)
+            fixes_needed = bool(any(formset.errors) or formset.non_form_errors())
             offered = request.POST.get('bill_offered', '')
             if offered.isdigit():
                 bill_offer = _split_bill_offer(request, txn, MultiBilling.objects.filter(pk=offered).first())
@@ -260,8 +286,12 @@ def transaction_detail(request, pk):
         'is_balanced': txn.is_fully_allocated,
         'can_edit': can_edit,
         'can_settle': request.user.has_perm('finance.settle_subledger'),
+        'can_remove_line': can_edit and request.user.has_perm('finance.import_workdaytransaction'),
         'bill_offer': bill_offer,
         'guard': guard,
+        'override': override,
+        'fixes_needed': fixes_needed,
+        'overrides': overrides_for(slices),
         'worktags': sorted((k.replace('_', ' ').title(), v)
                            for k, v in (txn.worktags_json or {}).items()),
     }
@@ -359,12 +389,15 @@ def entry_detail(request, pk):
             'parent_transaction', 'linked_event', 'linked_multibill', 'project_tag',
             'fr_line_target__funding_request', 'refund_of'), pk=pk)
     can_edit = request.user.has_perm('finance.edit_subledger')
+    override, fixes_needed = OverrideForm(prefix='override'), False
 
     if request.method == 'POST' and can_edit:
         # Before the form writes what was typed onto the entry.
         paid = bills_paid_from([entry])
         form = AllocationForm(request.POST, request.FILES, instance=entry,
                               parent_transaction=entry.parent_transaction)
+        posted = OverrideForm(request.POST, prefix='override')
+        acknowledge([form.instance], posted.acknowledged())
         if form.is_valid():
             with reversion.create_revision():
                 reversion.set_user(request.user)
@@ -373,10 +406,19 @@ def entry_detail(request, pk):
                 obj.full_clean()
                 obj.save()
                 unpaid = unpay_uncovered(paid, request.user)
-            messages.success(request, "Saved.")
+                written = record_overrides([obj], posted.reason_given, request.user)
+            if [item for item in written if item.rule not in TICKED_RULES]:
+                messages.warning(request, "Saved past a check. It is on this page and on the "
+                                          "Overrides report.")
+            else:
+                messages.success(request, "Saved.")
             for note in unpaid:
                 messages.warning(request, note)
             return HttpResponseRedirect(entry.get_absolute_url())
+        checks = unique_checks(take_checks(form))
+        override = posted.for_page(checks)
+        override.missing_reason = bool(posted.ticked_without_reason and checks)
+        fixes_needed = bool(form.errors)
     else:
         form = AllocationForm(instance=entry, parent_transaction=entry.parent_transaction)
 
@@ -392,6 +434,9 @@ def entry_detail(request, pk):
                            ((entry.parent_transaction.worktags_json or {}).items()
                             if entry.parent_transaction else [])),
         'multibill_shares': _multibill_shares_of(entry),
+        'override': override,
+        'fixes_needed': fixes_needed,
+        'overrides': overrides_for([entry]),
     }
     context.update(filter_context(request))
     return render(request, 'finance/entry_detail.html', context)

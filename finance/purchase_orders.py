@@ -817,7 +817,10 @@ def _not_offered(sga_line, day):
     """
     from finance.forms import open_fr_lines
     year = fiscal_year_for(day)
-    if open_fr_lines().filter(pk=sga_line.pk, funding_request__fiscal_year=year).exists():
+    # Approved lines only: the review applies a page at a time, with no Save
+    # anyway, so a line SGA approved nothing on waits under Needs you.
+    if (open_fr_lines().chargeable()
+            .filter(pk=sga_line.pk, funding_request__fiscal_year=year).exists()):
         return ''
     request = sga_line.funding_request
     if request.fiscal_year != year:

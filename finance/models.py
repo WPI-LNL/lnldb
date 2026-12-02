@@ -35,6 +35,7 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 import reversion
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models, transaction
@@ -45,6 +46,8 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
+
+from finance.checks import check, note_override, trip
 
 # ---------------------------------------------------------------------------
 # Money
@@ -595,8 +598,9 @@ def line_charge_problem(fund, line, paying_back=False):
     if line is None:
         if draws and not paying_back:
             if draws == DrawsOn.BUDGET:
-                return ("%s money has to name the budget line it comes out of." % fund)
-            return "%s money has to name the funding request line it comes out of." % fund
+                return ("%s money normally names the budget line it comes out of." % fund)
+            return ("%s money normally names the funding request line it comes out of."
+                    % fund)
         return None
     kind = line.funding_request.kind
     if draws == kind:
@@ -1666,7 +1670,17 @@ class FundingRequestQuerySet(models.QuerySet):
 #: SGA's numbering sometimes goes wrong and hands out ``?.27.16`` instead of a
 #: letter. That is still the request's number -- it is what SGA's own memos
 #: quote -- so it is accepted as written, and names no body.
-SGA_REFERENCE = re.compile(r'^([AEFS?])\.(\d{2})\.(\d+)$')
+#:
+#: SGA has also approved a request without ever numbering it (the A24 Films
+#: request), and LNL's own records write the missing number as ``X``. So
+#: either part may be ``?`` or ``X`` -- :data:`UNKNOWN_PARTS` -- meaning "SGA
+#: never said": ``?.25.X``. The year is never unknown; it is the request's own
+#: fiscal year, which has a box of its own.
+SGA_REFERENCE = re.compile(r'^([AEFSX?])\.(\d{2})\.(\d+|[X?])$')
+
+#: What stands in for a part of a request number SGA never gave. The two mean
+#: the same, and are compared as the same (:func:`reference_key`).
+UNKNOWN_PARTS = frozenset('?X')
 
 #: Who each letter means: A, F and S by the size of the ask, smallest first --
 #: nearly every request is heard by one of those -- then the rare Exec. SGA's
@@ -1690,6 +1704,35 @@ def normalise_sga_reference(value):
     return re.sub(r'\s+', '', (value or '')).upper()
 
 
+def reference_key(value):
+    """
+    A request number as it is compared: normalised, with every part SGA never
+    gave written ``?``.
+
+    ``?.25.X`` and ``?.25.?`` are one number written two ways -- LNL's records
+    use ``X`` where SGA's use ``?`` -- so a memo quoting either finds a request
+    saved with the other. Anything not in SGA's format is only normalised.
+    """
+    normalised = normalise_sga_reference(value)
+    match = SGA_REFERENCE.match(normalised)
+    if match is None:
+        return normalised
+    letter, year, number = match.groups()
+    return '%s.%s.%s' % ('?' if letter in UNKNOWN_PARTS else letter, year,
+                         '?' if number in UNKNOWN_PARTS else number)
+
+
+def reference_number(value):
+    """
+    The request's number within its body and year as an integer, or ``None``
+    when SGA never gave one or ``value`` is not in SGA's format.
+    """
+    match = SGA_REFERENCE.match(normalise_sga_reference(value))
+    if match is None or match.group(3) in UNKNOWN_PARTS:
+        return None
+    return int(match.group(3))
+
+
 #: A budget line's number as SGA gives it: four digits, e.g. 4521. Budgets
 #: have no request number of their own; each of their lines has one of these.
 BUDGET_LINE_NUMBER = re.compile(r'^\d{4}$')
@@ -1698,23 +1741,33 @@ BUDGET_LINE_NUMBER = re.compile(r'^\d{4}$')
 FISCAL_YEAR_IN_TEXT = re.compile(r'\bFY\s*(\d{4}|\d{2})\b', re.IGNORECASE)
 
 
-def check_request_ids(rows):
+def check_request_ids(rows, budget):
     """
-    Refuse two of a budget's lines sharing a Request ID, which is how a memo
-    names a line. ``rows`` is every line being saved, as ``(Request ID, name)``.
+    Check that no two of a budget's lines share a Request ID, which is how a
+    memo names a line. ``rows`` is every line being saved, as ``(Request ID,
+    name)``; ``budget`` is the budget they are lines of, which holds any
+    override. A check (finance.checks): while two lines share an ID, a memo
+    quoting it fills in neither.
 
     Asked of a whole form rather than of each line, because two lines can swap
     their IDs, or a new line take a removed one's, in a single save.
     """
     seen = {}
+    problems = []
     for number, name in rows:
         if not number:
             continue
         if number in seen:
-            raise ValidationError(
-                "“%s” and “%s” both have the Request ID %s. Each line of a budget needs its own."
-                % (seen[number], name, number))
+            tripped = trip('request-id-twice', (
+                "“%s” and “%s” both have the Request ID %s. Each line of a budget normally has "
+                "its own, and while two share one, a memo quoting it fills in neither."
+                % (seen[number], name, number)), budget, fingerprint=number)
+            if tripped is not None:
+                problems.append(tripped)
+            continue
         seen[number] = name
+    if problems:
+        raise ValidationError(problems)
 
 
 def budget_name(fiscal_year):
@@ -1811,6 +1864,10 @@ class FundingRequest(models.Model):
         written twice, and a disagreement means one of them is a typo. A budget
         has no number -- its lines do -- and there is one a year, whose name
         says which.
+
+        Those are all checks the Treasurer can save past (finance.checks).
+        The type and the side, once money depends on them, are fixed rules:
+        every entry took them when it was saved.
         """
         super(FundingRequest, self).clean()
         if self.pk is not None:
@@ -1826,24 +1883,33 @@ class FundingRequest(models.Model):
                 # Every entry took its side from the request when it was saved.
                 raise ValidationError({'is_projection': (
                     "Money is already charged to this request or paid for it by SGA, and each "
-                    "entry took its side from the request, so the side can't change.")})
+                    "entry took its side from the request, so the side can't change here. To move "
+                    "it with its money, use “Move to %s” on the request's page."
+                    % ('Projection' if self.is_projection else 'Event Production'))})
         if self.is_budget:
             self._clean_budget()
             return
         self.reference = normalise_sga_reference(self.reference)
         if not self.reference:
             return
+        # Both are checks (finance.checks): SGA has numbered requests in ways
+        # nobody predicted, and the books must not wait on a code change.
+        errors = {}
         match = SGA_REFERENCE.match(self.reference)
         if match is None:
-            raise ValidationError({'reference': (
-                "SGA numbers requests like A.27.16: A, F, S or E for the body that "
-                "approved it (or ? when SGA's number had no letter), the fiscal year, then "
-                "the request's number.")})
-        if self.fiscal_year and int(match.group(2)) != int(self.fiscal_year) % 100:
-            raise ValidationError({'reference': (
-                "%s is an FY%s number, but this request is for FY%s. Fix whichever "
-                "one is wrong." % (self.reference, match.group(2),
-                                   str(self.fiscal_year)[-2:]))})
+            check(errors, 'reference', self, 'reference-format', (
+                "%s isn't how SGA numbers requests: A.27.16, with A, F, S or E for the body "
+                "that approved it, the fiscal year, then the request's number. Write ? or X "
+                "for a part SGA never gave, e.g. ?.27.16 or ?.25.X." % self.reference),
+                fingerprint=self.reference)
+        elif self.fiscal_year and int(match.group(2)) != int(self.fiscal_year) % 100:
+            message = ("%s is an FY%s number, but this request is for FY%s. Fix whichever "
+                       "one is wrong." % (self.reference, match.group(2),
+                                          str(self.fiscal_year)[-2:]))
+            check(errors, 'reference', self, 'reference-year', message,
+                  fingerprint='%s|%s' % (self.reference, self.fiscal_year))
+        if errors:
+            raise ValidationError(errors)
 
     def _clean_budget(self):
         """
@@ -1854,23 +1920,29 @@ class FundingRequest(models.Model):
         self.reference = ''
         self.is_projection = False
         self.owed_at_books_start = ZERO
+        # All three are checks (finance.checks): a second budget in a year, or
+        # one named some other way, is unusual but not impossible.
         errors = {}
         year = int(self.fiscal_year) if self.fiscal_year else None
         if year is not None:
             others = FundingRequest.objects.budgets().filter(fiscal_year=year).exclude(pk=self.pk)
             existing = others.first()
             if existing is not None:
-                errors['fiscal_year'] = (
-                    "There is already a budget for FY%s: %s. A year has one budget; edit that "
-                    "one instead." % (str(year)[-2:], existing.name))
+                check(errors, 'fiscal_year', self, 'one-budget-a-year', (
+                    "There is already a budget for FY%s: %s. A year normally has one budget; "
+                    "add these lines to that one, unless SGA really gave LNL two."
+                    % (str(year)[-2:], existing.name)),
+                    fingerprint=str(year))
             named = fiscal_years_named(self.name)
             if not named:
-                errors['name'] = ("Put the fiscal year in the name, e.g. %s."
-                                  % budget_name(year))
+                check(errors, 'name', self, 'budget-name-year',
+                      "Put the fiscal year in the name, e.g. %s." % budget_name(year),
+                      fingerprint='%s|%s' % (self.name, year))
             elif any(other != year for other in named):
-                errors['name'] = (
+                check(errors, 'name', self, 'budget-name-year', (
                     "The name says FY%s, but this budget is for FY%s. Fix whichever one is "
-                    "wrong." % (str([y for y in named if y != year][0])[-2:], str(year)[-2:]))
+                    "wrong." % (str([y for y in named if y != year][0])[-2:], str(year)[-2:])),
+                    fingerprint='%s|%s' % (self.name, year))
         if errors:
             raise ValidationError(errors)
 
@@ -1879,10 +1951,20 @@ class FundingRequest(models.Model):
         """
         Which part of SGA heard this request, read off its number, or ``''``.
 
-        ``''`` for a ``?`` number too: SGA's mistake left nothing to read.
+        ``''`` for a ``?`` or ``X`` letter too: SGA left nothing to read.
         """
         match = SGA_REFERENCE.match(normalise_sga_reference(self.reference))
         return SGA_BODIES.get(match.group(1), '') if match else ''
+
+    @property
+    def is_unnumbered(self):
+        """
+        Whether SGA approved this request without giving it a number: its
+        reference says so with ``?`` or ``X`` where the number goes. Not the
+        same as a blank reference, which is one nobody has entered yet.
+        """
+        match = SGA_REFERENCE.match(normalise_sga_reference(self.reference))
+        return match is not None and match.group(3) in UNKNOWN_PARTS
 
     @property
     def total_awarded(self):
@@ -2297,7 +2379,9 @@ class FRLineItem(models.Model):
         if saved is not None and saved != self.is_projection and self.allocations.exists():
             raise ValidationError({'is_projection': (
                 "Money is already charged to this line, and each entry took its side from the "
-                "line, so the side can't change.")})
+                "line, so the side can't change here. To move it with its money, open the line "
+                "on the budget's page and use “Move this line to %s”."
+                % ('Projection' if self.is_projection else 'Event Production'))})
 
     @property
     def spent(self):
@@ -2372,6 +2456,8 @@ class FRLineItem(models.Model):
         """ ``$120.00 left``, or ``OVER by $29.00`` rather than a negative. """
         if self.is_waiting:
             return "pending SGA approval"
+        if self.is_turned_down and not self.spent:
+            return "denied by SGA"
         remaining = self.remaining
         if remaining < 0:
             return "OVER by %s" % dollars(-remaining)
@@ -2459,8 +2545,8 @@ class WorkdayTransactionQuerySet(models.QuerySet):
     def delete(self):
         """ Refuse. :meth:`hard_delete` is the deliberate way to do this. """
         raise ValidationError(
-            "WorkdayTransaction rows are immutable. Use .hard_delete() if you genuinely "
-            "need to undo a bad import.")
+            "WorkdayTransaction rows are immutable. To undo a bad import, use “Remove this "
+            "line” on the line's page (finance.corrections), or .hard_delete().")
 
     def update(self, **kwargs):
         """ Refuse: a bulk update would bypass every guard on the model. """
@@ -2706,7 +2792,8 @@ class WorkdayTransaction(AccountLine, models.Model):
         """ Refuse. Delete the slices instead, or use the queryset escape hatch. """
         raise ValidationError(
             "WorkdayTransaction rows are immutable and cannot be deleted. Delete its "
-            "entries if you need to settle it again.")
+            "entries if you need to settle it again, or use “Remove this line” on its page "
+            "if it was imported by mistake.")
 
     # -- convenience --------------------------------------------------------
     @property
@@ -2869,7 +2956,8 @@ class WorkdayTransaction(AccountLine, models.Model):
             raise ValidationError("Cannot settle a line with no entries.")
         if not self.is_fully_allocated:
             raise ValidationError(
-                "Cannot settle: the entries add up to %s but the line is %s (%s left to settle)."
+                "Cannot settle: the entries add up to %s but the line is %s (%s left to settle). "
+                "Put the difference on an entry of its own, such as Adjustments."
                 % (self.allocated_amount, self.net_amount, self.unallocated_amount))
         self.slices.update(status=TransactionStatus.SETTLED)
         # update() skips save(), so django-reversion never saw a line settled:
@@ -3730,7 +3818,8 @@ class ParsedTransaction(models.Model):
                 if self.amount > refundable:
                     errors['amount'] = (
                         "That is more than is left to refund. The original expense was %s and "
-                        "%s has already been credited back, leaving %s."
+                        "%s has already been credited back, leaving %s. Record the rest as income "
+                        "on an entry of its own."
                         % (dollars(-original.amount), dollars(already), dollars(refundable)))
         elif self.pk is not None:
             # And the other way round: a purchase can't fall below what has
@@ -3756,11 +3845,18 @@ class ParsedTransaction(models.Model):
         # than a line: what SGA reimbursed, or took back. Without the request a
         # reimbursement is money in the fund that no request can be credited
         # with, and what SGA still owes for each one cannot be worked out.
+        #
+        # All but two of these are checks the Treasurer can save past
+        # (finance.checks): SGA pays into the wrong account, lumps two requests
+        # into one deposit, or approves a line after the money was spent. The
+        # two fixed rules -- a line and a request named together, and SGA's
+        # payment that hasn't reached Workday -- would leave the entry saying
+        # two contradictory things.
         fund = self.fund_source
         payment_for = self.funding_request
         if self.entry_type == self.REVENUE:
             # SGA pays each kind of money into its own pot, so the source of
-            # the income decides the fund. Filled in when blank; refused when
+            # the income decides the fund. Filled in when blank; checked when
             # it disagrees, because a reimbursement filed to Legacy leaves the
             # request looking unpaid for ever.
             source = self.non_event_revenue_type
@@ -3768,32 +3864,40 @@ class ParsedTransaction(models.Model):
                 if fund is None:
                     self.fund_source = fund = source.credits_fund
                 elif fund.pk != source.credits_fund_id:
-                    errors['fund_source'] = "%s goes into %s, not %s." % (
-                        source, source.credits_fund, fund)
+                    check(errors, 'fund_source', self, 'source-fund', (
+                        "%s goes into %s, not %s. Pick %s, unless the money really went into "
+                        "%s." % (source, source.credits_fund, fund, source.credits_fund, fund)),
+                        fingerprint='%s|%s' % (source.pk, fund.pk))
             if fund is not None and fund.requires_funding_request and payment_for is None:
-                errors['funding_request'] = (
-                    "Money coming into %s has to name the request SGA is reimbursing. A "
-                    "supplier's credit is not a reimbursement: record it as a refund of the "
-                    "purchase instead." % fund)
+                check(errors, 'funding_request', self, 'sga-money-unnamed', (
+                    "Money coming into %s normally names the request SGA is reimbursing, so "
+                    "the request is credited with it. A supplier's credit is not a "
+                    "reimbursement: record it as a refund of the purchase instead." % fund),
+                    fingerprint=fund.pk)
             elif fund is not None and fund.draws_on_budget and payment_for is None:
-                errors['funding_request'] = (
-                    "Money coming into %s has to name the budget SGA deposited it for. A "
+                check(errors, 'funding_request', self, 'sga-money-unnamed', (
+                    "Money coming into %s normally names the budget SGA deposited it for. A "
                     "supplier's credit is not a deposit: record it as a refund of the "
-                    "purchase instead." % fund)
+                    "purchase instead." % fund),
+                    fingerprint=fund.pk)
         else:
             line = self.fr_line_target
             problem = line_charge_problem(fund, line, paying_back=payment_for is not None)
             if problem and line is None:
                 what = "budget" if fund.draws_on_budget else "request"
-                errors['fr_line_target'] = (
+                check(errors, 'fr_line_target', self, 'sga-spending-no-line', (
                     "%s If SGA is taking money back, name the %s under SGA %s instead."
-                    % (problem, what, "budget" if fund.draws_on_budget else "funding request"))
+                    % (problem, what, "budget" if fund.draws_on_budget else "funding request")),
+                    fingerprint=fund.pk)
             elif problem:
-                errors['fr_line_target'] = problem
+                check(errors, 'fr_line_target', self, 'line-wrong-fund', problem,
+                      fingerprint='%s|%s' % (line.pk, fund.pk if fund is not None else ''))
             elif line is not None and not line.amount_awarded and self._newly_names_its_line():
-                errors['fr_line_target'] = (
-                    "%s is %s, so nothing can be charged to it."
-                    % (line.label, "pending SGA approval" if line.is_waiting else "denied by SGA"))
+                check(errors, 'fr_line_target', self, 'line-not-approved', (
+                    "%s is %s, so nothing is approved to charge to it. Charge another line, "
+                    "unless SGA has really agreed to this one."
+                    % (line.label, "pending SGA approval" if line.is_waiting else "denied by SGA")),
+                    fingerprint=line.pk)
 
         if payment_for is not None and 'funding_request' not in errors:
             word = "budget" if payment_for.is_budget else "funding request"
@@ -3803,15 +3907,16 @@ class ParsedTransaction(models.Model):
                     "This is charged to a %s line, which already names its %s. Name the %s "
                     "here only for SGA's own payments." % (word, noun, noun))
             elif fund is None or fund.draws_on != payment_for.kind:
-                errors['funding_request'] = (
-                    "Only money in a fund that draws on %ss can be SGA's payment for one%s. "
-                    "Change the fund, or clear this."
-                    % (word, " -- %s does not" % fund if fund is not None else ""))
+                check(errors, 'funding_request', self, 'payment-wrong-fund', (
+                    "Only money in a fund that draws on %ss is normally SGA's payment for "
+                    "one%s. Change the fund, or clear this, unless SGA really paid it that way."
+                    % (word, " -- %s does not" % fund if fund is not None else "")),
+                    fingerprint='%s|%s' % (payment_for.pk, fund.pk if fund is not None else ''))
             elif self.parent_transaction_id is None:
                 errors['funding_request'] = (
                     "SGA's money has to have reached Workday. An encumbrance cannot be a "
-                    "%s." % ("deposit or a return" if payment_for.is_budget
-                             else "reimbursement"))
+                    "%s: name it on the entry once its Workday line is imported."
+                    % ("deposit or a return" if payment_for.is_budget else "reimbursement"))
 
         # -- The partition -------------------------------------------------
         # An SGA award was heard as either a Projection request or an Event
@@ -3824,7 +3929,16 @@ class ParsedTransaction(models.Model):
 
         parent = self.parent_transaction
         if parent is not None and self.crosses_partition and parent.crossing_requires_reason:
-            if not (self.audit_explanation or '').strip():
+            explanation = ' '.join((self.audit_explanation or '').split())
+            if explanation:
+                # The reason box is this rule's own Save anyway: recorded like one.
+                note_override(self, 'partition-crossed', (
+                    "This is %s money counted as %s spending."
+                    % (parent.partition_code_label,
+                       "Projection" if self.is_projection else "Event Production")),
+                    fingerprint='%s|%s' % (bool(self.is_projection), explanation),
+                    reason=explanation)
+            else:
                 errors['audit_explanation'] = (
                     "This is %s money being counted as %s spending. That is allowed, but say "
                     "why here -- %s is funded by SGA for Projection, so money leaving that "
@@ -3846,7 +3960,7 @@ class ParsedTransaction(models.Model):
                 if allocated != money(parent.net_amount):
                     errors['status'] = (
                         "The entries add up to %s but the line is %s. Settle only once they "
-                        "add up to the line exactly."
+                        "add up to the line exactly: put any difference on an entry of its own."
                         % (allocated, money(parent.net_amount)))
 
         if errors:
@@ -4199,8 +4313,11 @@ class ISDRecord(models.Model):
 
     The worktag can come before the ISD. When a client replies to the bill by
     email instead of through its form, the Treasurer records the worktag here,
-    and the bill is ready for its ISD. The ISD number is unique across bills,
-    because the payment that arrives later names it and is matched by it.
+    and the bill is ready for its ISD. One ISD normally pays one bill, because
+    the payment that arrives later names it and is matched by it; but that
+    and the number's format are checks on the ISD form (finance.checks), not
+    rules here, so an ISD Workday made some other way can still be recorded.
+    The queue matches a payment to no bill when its ISD is on two.
     """
     worktag_charged = models.CharField(
         max_length=20, blank=True, verbose_name="Worktag",
@@ -4211,9 +4328,7 @@ class ISDRecord(models.Model):
         null=True, blank=True, help_text="When the Treasurer recorded the worktag, for a client who sent it "
                                          "by email rather than through the bill's form.")
     isd_number = models.CharField(
-        max_length=20, null=True, blank=True, unique=True, verbose_name="ISD number",
-        validators=[RegexValidator(ISD_NUMBER_FORMAT, "Workday's ISD numbers are digits, then -ISD, such as "
-                                                      "25090179-ISD.")],
+        max_length=20, null=True, blank=True, db_index=True, verbose_name="ISD number",
         help_text="The number Workday gave the Internal Service Delivery, such as 25090179-ISD.")
     isd_amount = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True,
                                      verbose_name="ISD amount", help_text="What the ISD charges.")
@@ -4538,3 +4653,56 @@ def no_bill_needed_for(event):
         return event.no_bill_needed
     except NoBillNeeded.DoesNotExist:
         return None
+
+
+# ---------------------------------------------------------------------------
+# Overrides
+#
+# Most of finance's rules say how things normally go: SGA numbers a request
+# A.27.16, a year has one budget, SGA doesn't approve less than LNL has spent.
+# When things go differently the Treasurer can save anyway, saying why, and
+# the books carry on without a code change. Each time is recorded here, so it
+# can be found again. See finance.checks.
+# ---------------------------------------------------------------------------
+
+class RuleOverride(models.Model):
+    """
+    One check the Treasurer saved past: which record, which rule, what the
+    page said, the value it was about, and why.
+
+    A record keeps its override while the value it was about stays the same,
+    so it is not asked again every time something else on it changes. When a
+    later save no longer trips the check -- the number was fixed, say -- the
+    override is marked as no longer needed, and kept.
+    """
+    glyphicon = 'alert'
+
+    content_type = models.ForeignKey('contenttypes.ContentType', on_delete=models.CASCADE)
+    object_id = models.PositiveIntegerField()
+    record = GenericForeignKey('content_type', 'object_id')
+    rule = models.CharField(max_length=64, help_text="Which check, as finance.checks.RULES names it.")
+    message = models.TextField(help_text="What the page said when it was overridden.")
+    fingerprint = models.CharField(
+        max_length=255, blank=True,
+        help_text="The value the check was about. A different value asks again.")
+    reason = models.TextField(help_text="Why it was saved anyway, in the words of whoever did.")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                   blank=True, related_name='finance_overrides')
+    created_on = models.DateTimeField(auto_now_add=True)
+    cleared_on = models.DateTimeField(
+        null=True, blank=True,
+        help_text="When a later save stopped tripping the check, so the override was no longer "
+                  "needed. Blank while it is in effect.")
+
+    class Meta:
+        ordering = ('-created_on', '-pk')
+        verbose_name = "Override"
+        indexes = [models.Index(fields=('content_type', 'object_id'),
+                                name='finance_override_record')]
+
+    def __str__(self):
+        return "%s: %s" % (self.rule, self.reason)
+
+    @property
+    def in_effect(self):
+        return self.cleared_on is None

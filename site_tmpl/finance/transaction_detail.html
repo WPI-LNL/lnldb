@@ -96,6 +96,11 @@
                         </div>
                     </details>
                 {% endif %}
+                {% if can_remove_line %}
+                    <div class="fin-panel-body fin-small fin-muted" id="fin-remove-line">
+                        Imported by mistake? <a href="{% url 'finance:txn-remove' txn.pk %}" class="text-danger">Remove this line&hellip;</a>
+                    </div>
+                {% endif %}
             </div>
         </div>
 
@@ -218,6 +223,8 @@
         </div>
     </div>
 
+    {% include 'finance/partials/_overrides_note.html' with label_entries=True %}
+
     {# ---- Split interface ---- #}
     {% if can_edit %}
         <div class="fin-panel">
@@ -232,6 +239,7 @@
                             {% for error in formset.non_form_errors %}{{ error }}{% endfor %}
                         </div>
                     {% endif %}
+                    {% include 'finance/partials/_override_box.html' %}
 
                     {% comment %}
                         Every field SplitLineForm declares is rendered

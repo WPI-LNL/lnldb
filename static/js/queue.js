@@ -210,6 +210,54 @@
         }
     }
 
+    /* ---- Save anyway --------------------------------------------------------
+       A check (finance.checks) is a rule about how things normally go, which
+       the Treasurer can save past with a reason. The server sends the row's
+       checks; the box goes inside the form, so its tick, its reason and the
+       checks it covers are posted with the next save. */
+
+    function showChecks($form, checks) {
+        $form.find('.fin-override').remove();
+        if (!checks) {
+            return;
+        }
+        var name = function (field) { return checks.prefix + '-' + field; };
+        var $box = $('<div class="alert alert-warning fin-override" role="alert"></div>');
+        $('<p></p>')
+            .append('<span class="glyphicon glyphicon-alert" aria-hidden="true"></span> ')
+            .append($('<strong></strong>').text(checks.messages.length === 1
+                ? "This isn't how it normally goes" : "These aren't how it normally goes"))
+            .appendTo($box);
+        var $list = $('<ul></ul>').appendTo($box);
+        $.each(checks.messages, function (_, text) {
+            $('<li></li>').text(text).appendTo($list);
+        });
+        $('<input type="hidden">').attr('name', name('tokens')).val(checks.tokens).appendTo($box);
+        if (checks.fixes_needed) {
+            $('<p class="fin-small"></p>')
+                .text('Fix the problems marked in red first. Then you can save anyway, if this is right.')
+                .appendTo($box);
+        } else {
+            $('<p class="fin-small"></p>')
+                .text("If it's right anyway, tick Save anyway and say why. It's recorded on the entry and on the Overrides report.")
+                .appendTo($box);
+            $('<label class="fin-inline-check"></label>')
+                .append($('<input type="checkbox" value="on">').attr('name', name('confirm')))
+                .append(' Save anyway')
+                .appendTo($box);
+            var $why = $('<div class="form-group"></div>').appendTo($box);
+            var id = 'id_' + name('reason');
+            $('<label class="control-label">Why</label>').attr('for', id).appendTo($why);
+            $('<input type="text" class="form-control" maxlength="500">')
+                .attr({name: name('reason'), id: id}).val(checks.reason || '').appendTo($why);
+            if (checks.missing_reason) {
+                $why.addClass('has-error');
+                $('<span class="help-block">Say why, to save anyway.</span>').appendTo($why);
+            }
+        }
+        $form.prepend($box);
+    }
+
     function updateCounts(delta) {
         var $count = $('.fin-stat-value').first();
         var current = parseInt($count.text().replace(/[^0-9-]/g, ''), 10);
@@ -239,6 +287,7 @@
                 $submit.prop('disabled', false).removeClass('fin-busy');
                 return;
             }
+            showChecks($form, null);
             if (data.done) {
                 // Fully allocated, so it has left the queue. Faded rather than
                 // yanked, so the eye can follow what happened -- and it stays
@@ -266,7 +315,13 @@
         }).fail(function (xhr) {
             $submit.prop('disabled', false).removeClass('fin-busy');
             var data = xhr.responseJSON;
-            if (data && data.errors) {
+            // Drawn again, or taken away once nothing trips a check.
+            showChecks($form, data && data.checks);
+            if (data && data.errors && !$.isEmptyObject(data.errors)) {
+                showErrors($form, data.errors, data.reference || 'This line');
+            } else if (data && data.checks) {
+                rowMessage($row, (data.reference || 'This line') + ': see the box above.', 'warning');
+            } else if (data && data.errors) {
                 showErrors($form, data.errors, data.reference || 'This line');
             } else {
                 rowMessage($row, (data && data.message) ||

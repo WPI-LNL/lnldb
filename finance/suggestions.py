@@ -129,18 +129,47 @@ class Suggestion(object):
 #: Financial Board, S for Senate, by the size of the ask, and the rare E for
 #: Exec -- then the fiscal year, then the number within that body's year. Only
 #: those letters, so "Invoice B.4.12" is not read as a funding request. A ``?``
-#: in place of the letter is SGA's own mistake, and still the number it quotes.
+#: or ``X`` stands for a part SGA never gave -- ``?.27.16``, or ``?.25.X`` for
+#: a request SGA never numbered -- and is still how LNL's memos quote it.
 #: See :data:`finance.models.SGA_REFERENCE`.
 #:
-#: The lookbehind does what ``\b`` would for a letter: ``\b`` cannot stand in
-#: front of a ``?``, which is not a word character.
-FR_REFERENCE = re.compile(r'(?<![\w?])([AEFSaefs?])\.(\d{2})\.(\d+)\b')
+#: The lookarounds do what ``\b`` would for a letter or a digit: ``\b`` cannot
+#: stand beside a ``?``, which is not a word character. They still stop
+#: "Box.25.3" and "F.25.Xmas" being read as numbers.
+FR_REFERENCE = re.compile(r'(?<![\w?])([AEFSXaefsx?])\.(\d{2})\.(\d+|[Xx?])(?!\w)')
 
 
 def funding_request_references(text):
     """ Every SGA request number mentioned in a piece of text, normalised. """
-    return ['%s.%s.%s' % (letter.upper(), year, number)
+    return ['%s.%s.%s' % (letter.upper(), year, number.upper())
             for letter, year, number in FR_REFERENCE.findall(text or '')]
+
+
+def requests_numbered(reference, include_closed=False, queryset=None):
+    """
+    Every request whose number is ``reference``, compared by
+    :func:`finance.models.reference_key`, so ``?.25.X`` finds ``?.25.?``.
+
+    Compared in Python rather than SQL, so case and stray spaces in a stored
+    reference ("f.26.6", "F. 26. 6") cannot stop a match -- the forms
+    normalise it, a shell or a migration need not -- and there are only ever a
+    handful of requests. Open ones only, unless ``include_closed``.
+
+    More than one is a question, not an answer -- two requests SGA never
+    numbered in one year look alike, and a typo can give two the same number --
+    so callers fill nothing in then, and say which requests share it.
+    """
+    from finance.models import FundingRequest, reference_key
+
+    wanted = reference_key(reference)
+    if not wanted:
+        return []
+    if queryset is None:
+        queryset = FundingRequest.objects.all()
+    queryset = queryset.exclude(reference='')
+    if not include_closed:
+        queryset = queryset.filter(closed=False)
+    return [request for request in queryset if reference_key(request.reference) == wanted]
 
 
 #: Kept under its old name: the queue compares memo references with it.
@@ -444,23 +473,18 @@ def suggest_funding_request(txn, fields=None):
     if not fields.reference:
         return None, None
 
-    # Compared in Python rather than SQL, so case and stray spaces in a stored
-    # reference ("f.26.6", "F. 26. 6") cannot stop a match -- the forms
-    # normalise it, a shell or a migration need not -- and there are only
-    # ever a handful of open requests.
-    #
     # The lines come with their awarded spend category attached, because that
     # category is the next question this answers -- see
     # :func:`suggest_spend_category` -- and fetching it per line would be a
     # query per line per row of the queue.
-    wanted = normalise_reference(fields.reference)
-    candidates = FundingRequest.objects.filter(closed=False).prefetch_related(
+    found = requests_numbered(fields.reference, queryset=FundingRequest.objects.prefetch_related(
         Prefetch('line_items',
-                 queryset=FRLineItem.objects.select_related('lnl_spend_category')))
-    for funding_request in candidates:
-        if normalise_reference(funding_request.reference) == wanted:
-            return funding_request, match_fr_line(funding_request, fields.line_hint, fields)
-    return None, None
+                 queryset=FRLineItem.objects.select_related('lnl_spend_category'))))
+    if len(found) != 1:
+        # None, or several sharing the number: see requests_numbered.
+        return None, None
+    funding_request = found[0]
+    return funding_request, match_fr_line(funding_request, fields.line_hint, fields)
 
 
 def near_miss_funding_request(reference, include_closed=False):
@@ -478,19 +502,25 @@ def near_miss_funding_request(reference, include_closed=False):
     and either side may since have put one in.
 
     ``None`` when the reference is not SGA's format, when nothing matches, or
-    when two do -- two candidates is a question this cannot narrow down.
+    when two do -- two candidates is a question this cannot narrow down. And
+    ``None`` when either side has no number (``?.25.X``): a request SGA never
+    numbered shares its number with nothing.
 
     ``include_closed`` looks at closed requests too, which is right for SGA's
     payments: a reimbursement often arrives after a request is closed.
     """
     from django.db.models import Prefetch
 
-    from finance.models import SGA_REFERENCE, FRLineItem, FundingRequest
+    from finance.models import (SGA_REFERENCE, FRLineItem, FundingRequest, reference_key,
+                                reference_number)
 
     match = SGA_REFERENCE.match(normalise_reference(reference))
-    if match is None:
+    number = reference_number(reference)
+    if match is None or number is None:
         return None
-    letter, year, number = match.groups()
+    # Letters compared by key, so ? and X -- both "no letter" -- are not a
+    # disagreement with each other.
+    letter, year = reference_key(reference).split('.')[0], match.group(2)
 
     found = []
     candidates = FundingRequest.objects.all()
@@ -501,11 +531,11 @@ def near_miss_funding_request(reference, include_closed=False):
                  queryset=FRLineItem.objects.select_related('lnl_spend_category')))
     for funding_request in candidates:
         theirs = SGA_REFERENCE.match(normalise_reference(funding_request.reference))
-        if theirs is None:
+        their_number = reference_number(funding_request.reference)
+        if theirs is None or their_number is None:
             continue
-        their_letter, their_year, their_number = theirs.groups()
-        if (their_letter != letter and their_year == year
-                and int(their_number) == int(number)):
+        their_letter = reference_key(funding_request.reference).split('.')[0]
+        if their_letter != letter and theirs.group(2) == year and their_number == number:
             found.append(funding_request)
     return found[0] if len(found) == 1 else None
 
@@ -606,16 +636,27 @@ def budget_fund():
     return FundSource.objects.filter(draws_on=DrawsOn.BUDGET, is_active=True).first()
 
 
-def budget_for_year(fiscal_year):
-    """ The budget for ``fiscal_year``, open or closed, lines attached; or ``None``. """
+def budgets_for_year(fiscal_year):
+    """
+    The budgets for ``fiscal_year``, open or closed, lines attached.
+
+    Normally one. A year can have two when the Treasurer saved past the check
+    (finance.checks), and then nothing here guesses which one a line is for.
+    """
     from django.db.models import Prefetch
 
     from finance.models import FRLineItem, FundingRequest
 
-    return (FundingRequest.objects.budgets().filter(fiscal_year=fiscal_year).with_totals()
-            .prefetch_related(Prefetch('line_items', queryset=FRLineItem.objects
-                                       .select_related('lnl_spend_category', 'category')))
-            .first())
+    return list(FundingRequest.objects.budgets().filter(fiscal_year=fiscal_year).with_totals()
+                .prefetch_related(Prefetch('line_items', queryset=FRLineItem.objects
+                                           .select_related('lnl_spend_category', 'category')))
+                .order_by('pk'))
+
+
+def _several_budgets(year, budgets, what):
+    """ The warning for a year with more than one budget, so ``what`` can't be told. """
+    return ("FY%s has %s budgets in lnldb (%s), so %s isn't clear. Pick it by hand."
+            % (str(year)[-2:], len(budgets), ', '.join(budget.name for budget in budgets), what))
 
 
 def _tracked_to_budget(txn):
@@ -704,11 +745,20 @@ def _budget_spending(txn, fields, rules):
 
     year = fiscal_year_for(txn.accounting_date)
     short = 'FY%s' % str(year)[-2:]
-    budget = budget_for_year(year)
+    budgets = budgets_for_year(year)
+    # One budget a year is a check the Treasurer can save past, and so is one
+    # Request ID a line: a number on two lines, or a year with two budgets,
+    # is a question, so neither is filled in.
+    budget = budgets[0] if len(budgets) == 1 else None
     line = None
-    if budget is not None and number:
-        line = next((item for item in budget.line_items.all() if item.number == number), None)
-    if line is None and tracked is None:
+    matches = []
+    if number:
+        matches = [item for each in budgets for item in each.line_items.all()
+                   if item.number == number]
+        if len(matches) == 1:
+            line = matches[0]
+            budget = next(each for each in budgets if each.pk == line.funding_request_id)
+    if line is None and tracked is None and len(matches) < 2:
         # A four-digit number nothing else ties to the budget is just a number.
         return None
 
@@ -716,19 +766,32 @@ def _budget_spending(txn, fields, rules):
     warning = label = ''
     fr_line = fr_request = fund_suggestion = None
     if fund is not None:
-        if line is not None:
+        if matches:
             fund_suggestion = Suggestion(fund.pk, HIGH, 'Memo quotes Request ID %s, a budget line'
                                          % number, str(fund), source=MEMO)
         else:
             fund_suggestion = Suggestion(fund.pk, HIGH, 'Workday Tracking "%s"'
                                          % txn.worktag('tracking'), str(fund), source=EXPORT)
 
-    if budget is None:
+    if not budgets:
         warning = ('Tracked to %s, but lnldb has no %s budget. Add the budget and its lines, '
                    'or, if LNL has no budget that year, change the fund.' % (tracked or fund, short))
         if number:
             warning = 'The memo quotes Request ID %s. %s' % (number, warning)
         label = 'No %s budget' % short
+    elif len(matches) > 1:
+        warning = ('The memo quotes Request ID %s, which %s budget lines share: %s. Pick the '
+                   'right one by hand.' % (number, len(matches),
+                                           '; '.join(item.picker_label for item in matches)))
+        label = 'Request ID %s twice' % number
+        owners = {item.funding_request_id for item in matches}
+        if len(owners) == 1:
+            owner = next(each for each in budgets if each.pk in owners)
+            fr_request = Suggestion(owner.pk, HIGH, 'Memo quotes Request ID %s' % number,
+                                    owner.short_label, source=MEMO)
+    elif budget is None:
+        warning = _several_budgets(year, budgets, 'which one this is for')
+        label = '%s: %s budgets' % (short, len(budgets))
     elif budget.closed:
         # A closed budget isn't in the line picker, so naming it would fill in
         # nothing and say nothing. Tell the Treasurer why the boxes are empty.
@@ -783,7 +846,7 @@ def _budget_spending(txn, fields, rules):
         'matched_request': budget,
         'near_miss': None,
         'unknown_request': None,
-        'unknown_budget': {'fiscal_year': year} if budget is None else None,
+        'unknown_budget': {'fiscal_year': year} if not budgets else None,
         'linked_event': linked_event,
         'needs_event': _needs_event(spend_category, linked_event),
         'warning': warning,
@@ -809,17 +872,21 @@ def _budget_payment(txn, fields):
     year = fiscal_year_for(txn.accounting_date)
     tracking = txn.worktag('tracking')
     if txn.net_amount > 0:
-        budget = budget_for_year(year)
+        found = budgets_for_year(year)
         reason = 'Workday Tracking "%s": SGA depositing the FY%s budget' % (
             tracking, str(year)[-2:])
     else:
-        last = budget_for_year(year - 1)
-        if last is not None and last.left_in_account > 0:
-            budget, year = last, year - 1
+        left = [budget for budget in budgets_for_year(year - 1) if budget.left_in_account > 0]
+        if left:
+            found, year = left, year - 1
         else:
-            budget = budget_for_year(year)
+            found = budgets_for_year(year)
         reason = 'Workday Tracking "%s": money going back to SGA from the FY%s budget' % (
             tracking, str(year)[-2:])
+    if len(found) > 1:
+        # Two budgets in a year: saved past a check, and not for this to guess.
+        return None, None, _several_budgets(year, found, "which one SGA's money is for"), None
+    budget = found[0] if found else None
     if budget is None:
         return (None, None,
                 'Tracked to %s, but lnldb has no FY%s budget for SGA\'s money to be for. Add the '
@@ -865,18 +932,14 @@ def find_funding_request(reference):
     The request numbered ``reference``, open or closed, or ``None``.
 
     Closed requests count here, unlike when matching spending: SGA's payment
-    for a request routinely arrives after it was closed for spending.
+    for a request routinely arrives after it was closed for spending. ``None``
+    too when several share the number (:func:`requests_numbered`).
     """
     from finance.models import FundingRequest
 
-    wanted = normalise_reference(reference)
-    if not wanted:
-        return None
-    # Compared in Python for the reason suggest_funding_request gives.
-    for funding_request in FundingRequest.objects.exclude(reference='').with_totals():
-        if normalise_reference(funding_request.reference) == wanted:
-            return funding_request
-    return None
+    found = requests_numbered(reference, include_closed=True,
+                              queryset=FundingRequest.objects.with_totals())
+    return found[0] if len(found) == 1 else None
 
 
 def suggest_sga_payment(txn, fields=None):
@@ -1386,11 +1449,15 @@ def suggest_bill_by_isd(txn):
     number = isd_number_of(txn)
     if not number:
         return None
-    bill = Billing.objects.filter(isd_number=number).select_related('event').first()
-    if bill is None:
-        bill = MultiBilling.objects.filter(isd_number=number).prefetch_related('events').first()
-    if bill is None:
+    bills = (list(Billing.objects.filter(isd_number=number).select_related('event'))
+             + list(MultiBilling.objects.filter(isd_number=number).prefetch_related('events')))
+    if not bills:
         return None
+    if len(bills) > 1:
+        # Recorded on two bills past the ISD form's check: the number can't
+        # say which this pays, so nothing is filled and the row says why.
+        return {'bill': None, 'number': number, 'shared': bills, 'reason': ''}
+    bill = bills[0]
     kind = 'multi-bill' if isinstance(bill, MultiBilling) else 'bill'
     return {'bill': bill, 'number': number,
             'reason': 'ISD number recorded on the %s (%s)' % (kind, number)}
@@ -1853,6 +1920,7 @@ def suggest_all(txn, rules=None):
     # as the likely typo.
     unmatched = fields.reference if (fields.reference and funding_request is None) else ''
     near_miss = near_miss_funding_request(unmatched) if unmatched else None
+    shared = requests_numbered(unmatched) if unmatched else []
 
     spend_category = suggest_spend_category(txn, rules=rules, fr_line=fr_line, fields=fields,
                                             funding_request=funding_request)
@@ -1870,10 +1938,11 @@ def suggest_all(txn, rules=None):
                            or suggest_near_miss_line(unmatched, near_miss, fields)),
         'matched_request': funding_request,
         'near_miss': near_miss,
-        'unknown_request': unknown_request(fields) if unmatched and near_miss is None else None,
+        'unknown_request': (unknown_request(fields)
+                            if unmatched and near_miss is None and not shared else None),
         'linked_event': linked_event,
         'needs_event': _needs_event(spend_category, linked_event),
-        'warning': _unmatched_reference_warning(unmatched, near_miss),
+        'warning': _unmatched_reference_warning(unmatched, near_miss, shared=shared),
     }
 
 
@@ -1902,7 +1971,12 @@ def _suggest_revenue(txn, fields, sga_transfer):
     # The ISD number names the bill outright; the memo's event name is only
     # read when it does not.
     paid_bill = suggest_bill_by_isd(txn)
-    if paid_bill is None:
+    isd_shared = paid_bill['shared'] if paid_bill is not None and paid_bill.get('shared') else []
+    if isd_shared:
+        # The ISD is on two bills, so neither it nor the memo can say which.
+        paid_bill = None
+        linked_event = None
+    elif paid_bill is None:
         linked_event = suggest_linked_event(txn)
     elif isinstance(paid_bill['bill'], MultiBilling):
         linked_event = None
@@ -1924,8 +1998,9 @@ def _suggest_revenue(txn, fields, sga_transfer):
         if deposit is not None:
             payment, request, budget_warning, unknown_budget = deposit
     unmatched = fields.reference if (sga_transfer and request is None) else ''
+    shared = requests_numbered(unmatched, include_closed=True) if unmatched else []
 
-    if refund is not None or (paid_bill is not None and linked_event is not None):
+    if refund is not None or isd_shared or (paid_bill is not None and linked_event is not None):
         multibill = None
     elif paid_bill is not None:
         multibill = {'multibill': paid_bill['bill'], 'source': EXPORT, 'reason': paid_bill['reason']}
@@ -1953,20 +2028,33 @@ def _suggest_revenue(txn, fields, sga_transfer):
         'funding_request': payment,
         'matched_request': request,
         'near_miss': near_miss,
-        'unknown_request': unknown_request(fields) if unmatched and near_miss is None else None,
+        'unknown_request': (unknown_request(fields)
+                            if unmatched and near_miss is None and not shared else None),
         'multibill': multibill,
         # The bill the ISD number names, which the queue offers to mark paid.
         'isd_bill': paid_bill['bill'] if paid_bill is not None else None,
         # LNL billing that names no event lnldb has. The P&L cannot see money
         # that is not linked to its show.
         'needs_event': bool(is_isd and refund is None and multibill is None
-                            and not event_named),
-        'warning': (_unmatched_reference_warning(unmatched, near_miss, revenue=True)
+                            and not event_named and not isd_shared),
+        'warning': (_shared_isd_warning(isd_shared)
+                    or _unmatched_reference_warning(unmatched, near_miss, revenue=True,
+                                                    shared=shared)
                     or budget_warning),
         'warning_label': 'No FY%s budget' % str(unknown_budget['fiscal_year'])[-2:]
                          if unknown_budget else '',
         'unknown_budget': unknown_budget,
     }
+
+
+def _shared_isd_warning(bills):
+    """ What a payment row says when its ISD is recorded on more than one bill. """
+    if not bills:
+        return ''
+    from finance.billing_forms import bill_label
+
+    return ('ISD %s is recorded on %s, so nothing is filled in. Split the payment between them.'
+            % (bills[0].isd_number, ' and '.join(bill_label(bill) for bill in bills)))
 
 
 def _multibill_suggestion(multibill):
@@ -1994,6 +2082,7 @@ def _suggest_sga_return(txn, fields):
     """
     payment, request, near_miss = suggest_sga_payment(txn, fields)
     unmatched = fields.reference if request is None else ''
+    shared = requests_numbered(unmatched, include_closed=True) if unmatched else []
     return {
         'kind': 'expense',
         'memo': fields,
@@ -2005,11 +2094,13 @@ def _suggest_sga_return(txn, fields):
         'funding_request': payment,
         'matched_request': request,
         'near_miss': near_miss,
-        'unknown_request': unknown_request(fields) if unmatched and near_miss is None else None,
+        'unknown_request': (unknown_request(fields)
+                            if unmatched and near_miss is None and not shared else None),
         'sga_return': True,
         'linked_event': None,
         'needs_event': False,
-        'warning': _unmatched_reference_warning(unmatched, near_miss, revenue=True),
+        'warning': _unmatched_reference_warning(unmatched, near_miss, revenue=True,
+                                                shared=shared),
     }
 
 
@@ -2044,15 +2135,20 @@ def _suggest_budget_return(txn, fields, found):
     }
 
 
-def _unmatched_reference_warning(reference, near_miss, revenue=False):
+def _unmatched_reference_warning(reference, near_miss, revenue=False, shared=()):
     """
-    What the queue row says about a request number lnldb does not have.
+    What the queue row says about a request number lnldb does not have -- or
+    has on more than one request, ``shared``, so it cannot say which.
 
     ``revenue`` is for SGA's own payments, which name the request itself rather
     than one of its lines.
     """
     if not reference:
         return ''
+    if len(shared) > 1:
+        return ('The memo quotes %s, which %s requests share: %s. Pick the right one by hand.'
+                % (reference, len(shared),
+                   '; '.join('%s %s' % (request.reference, request.name) for request in shared)))
     what = 'that request' if revenue else "that request's line"
     if near_miss is not None:
         return ('The memo quotes %s, which is not in lnldb, but %s (%s) has the same number. '

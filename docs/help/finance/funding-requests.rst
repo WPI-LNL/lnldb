@@ -35,7 +35,10 @@ SGA funds clubs in three ways, and each goes into its own fund:
 the Appropriations Committee, **F** for the Financial Board, **S** for the Senate, and rarely **E** for Exec -- the
 middle number is the fiscal year (27 for FY27), and the last counts up within that body's year. ``A.27.16`` and ``F.27.16`` are two different requests. Sometimes SGA's system makes a mistake and the number
 comes with a ``?`` instead of a letter, like ``?.27.16``. Enter it exactly that way: it is the number SGA's memos
-will quote. A budget has no number of its own: each of its lines has a four-digit **Request ID** instead, like
+will quote. If SGA approved a request but never gave it a number at all, write ``?`` or ``X`` for each part SGA
+didn't give, like ``?.25.X``. lnldb treats ``?`` and ``X`` as the same, and the request's page says it was not numbered by
+SGA. Write it the same way in the Workday memos (``Swank film rights, films, (?.25.X)``) and the queue still finds the
+request -- unless two unnumbered requests share the year, in which case the queue names both and leaves you to pick. A budget has no number of its own: each of its lines has a four-digit **Request ID** instead, like
 ``4521``.
 
 
@@ -51,9 +54,10 @@ Every line of a request or a budget has two amounts:
   you type into; the tag under it says what it means as it stands (`Pending SGA Approval` while blank, `Denied` at
   0, nothing once it holds an amount).
 
-Neither a line pending SGA approval nor one denied can have spending charged to it. Totals add up the lines SGA has
-decided and say how many are still pending, for example ``$4,200.00 · 3 lines pending SGA approval``. Once spending
-is charged to a line, its approved amount can't be cleared or lowered below what has been spent.
+Spending isn't normally charged to a line pending SGA approval or one denied: choosing one stops the save, and you
+can save anyway with a reason if SGA really agreed to it. Totals add up the lines SGA has decided and say how many are
+still pending, for example ``$4,200.00 · 3 lines pending SGA approval``. Once spending is charged to a line, clearing
+its approved amount or lowering it below what has been spent stops the save the same way.
 
 
 Enter a New Request
@@ -72,6 +76,24 @@ As soon as LNL submits a request, or once SGA approves it:
 .. tip::
     If an import brings in a line whose memo quotes a request number the app doesn't know yet, the queue row is tagged
     `Unknown request` with an `Add` link. It opens this form already filled in with the number, the name and the year.
+
+When It Doesn't Go the Normal Way
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Some of what the form asks is how things *normally* go, not how they must: a number in SGA's format, the year in the
+number matching the request's, one budget a year, a budget's name giving its year, an approved amount no lower than
+what is already spent, a line with money on it staying approved, and a Request ID on only one budget line. When a save
+breaks one of these, the form stops with an amber box saying what is unusual.
+
+If it is a typo, fix it and save. If it is really what happened, tick `Save anyway`, write one line under **Why**, and
+save. The save goes through, and the request's page shows *Saved despite a check* with your reason, so whoever looks at
+it next knows it was meant. Every one is also listed on the **Overrides** report. You aren't asked again when you edit
+something else on the request; you are if you change the value the check was about.
+
+A few things can't be saved past, because the app's own figures would stop adding up. Each says what to do instead:
+for example, a request's type can't change once money is charged to it, so move the entries off first. Its side can't
+be changed in `Edit` either, but `Move to Projection` (or `Move to Event Production`) on the request's page moves it
+and every entry on it together. See :doc:`when-things-go-differently`.
 
 
 Spending Against a Request
@@ -240,9 +262,10 @@ heading and its lines under it, Request ID first::
         └ 4521 Gaff tape — $120.00 left
         └ 4523 Gel — $300.00 left
 
-A line pending SGA approval or denied isn't listed. The entry takes the line's side: spending on a Projection line is
-Projection spending, whichever account paid. `SGA Budget` can only be charged to a budget line, `SGA Funding Request`
-only to a funding request line, and no other fund to either.
+A line pending SGA approval or denied is listed, saying so, and choosing one stops the save until you fix it or save
+anyway. The entry takes the line's side: spending on a Projection line is
+Projection spending, whichever account paid. `SGA Budget` is normally charged to a budget line, `SGA Funding Request`
+to a funding request line, and no other fund to either; anything else stops the save, as above.
 
 **From the memo.** If the Workday memo ends with the line's Request ID -- ``Velcro restock, consumables, (4521)``, or
 ``Gaff tape (4521)`` -- the queue fills in the fund, the budget, the line and the line's spend category. If the middle

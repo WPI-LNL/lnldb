@@ -424,8 +424,8 @@ class BillingPageTests(ViewTestCase):
         gala = show('Gala')
         made = bill(gala, billed_days_ago=8)
         sent = reverse('finance:bill-sent', args=[gala.pk, made.pk])
-        for day, error in ((days_ago(9), 'cannot have been sent before then'),
-                           (TODAY + datetime.timedelta(days=1), 'cannot have been sent after today')):
+        for day, error in ((days_ago(9), "and normally isn&#x27;t sent before then"),
+                           (TODAY + datetime.timedelta(days=1), 'A bill is normally marked sent once it has gone')):
             self.assertContains(self.client.post(sent, {'sent_on': day.isoformat()}), error)
         made.refresh_from_db()
         self.assertIsNone(made.sent_on)
@@ -620,10 +620,13 @@ class WorktagAndISDTests(ViewTestCase):
                          ('1234-CC', 810, TODAY))
         self.assertEqual(item(self.gala).stage, billing.CREATE_ISD)
 
-    def test_a_worktag_must_look_like_one(self):
+    def test_a_worktag_that_does_not_look_like_one_is_a_check(self):
         resp = self.client.post(self.worktag_url, {'worktag': 'spring budget', 'fund': '110'})
-        self.assertFormError(resp.context['form'], 'worktag',
-                             "That is not a worktag. Worktags look like 1234-CC or 123-AG.")
+        self.assertContains(resp, "SPRINGBUDGET doesn&#x27;t look like a worktag. Worktags normally look like "
+                                  "1234-CC or 123-AG.")
+        self.assertContains(resp, 'name="override-confirm"')
+        self.bill.refresh_from_db()
+        self.assertEqual(self.bill.worktag_charged, '')
 
     def test_the_isd_form_starts_with_what_the_client_sent(self):
         self.gala.worktag, self.gala.workday_fund = '7777-GF', 220
@@ -646,16 +649,19 @@ class WorktagAndISDTests(ViewTestCase):
             self.isd(typed)
             self.bill.refresh_from_db()
             self.assertEqual(self.bill.isd_number, stored)
+        # Each of these is a check now: stopped the first time, with Save anyway.
         resp = self.isd('ISD-25090179')
-        self.assertFormError(resp.context['form'], 'isd_number',
-                             "Workday's ISD numbers are digits, then -ISD, such as 25090179-ISD.")
+        self.assertContains(resp, "ISD-25090179 doesn&#x27;t look like an ISD number. Workday&#x27;s are normally "
+                                  "digits, then -ISD, such as 25090179-ISD.")
         resp = self.isd('25090181-ISD', entered_on=(TODAY + datetime.timedelta(days=1)).isoformat())
-        self.assertFormError(resp.context['form'], 'entered_on', "The ISD cannot have been created after today.")
+        self.assertContains(resp, "An ISD is normally recorded once Workday has created it.")
         soccomm = OrgFactory.create(name='SocComm')
         bulk = multibill([show('Film', soccomm)], soccomm, emailed_days_ago=1)
         resp = self.isd('25090180-ISD', url=reverse('finance:multibill-isd', args=[bulk.pk]))
-        self.assertFormError(resp.context['form'], 'isd_number',
-                             '25090180-ISD is already recorded on the bill for Gala.')
+        self.assertContains(resp, '25090180-ISD is already recorded on the bill for Gala.')
+        self.bill.refresh_from_db()
+        bulk.refresh_from_db()
+        self.assertEqual((self.bill.isd_number, bulk.isd_number), ('25090180-ISD', None))
 
     def test_a_multibill_has_its_worktag_entered_and_its_isd_recorded(self):
         soccomm = OrgFactory.create(name='SocComm', worktag='4242-CC', workday_fund=810)

@@ -303,9 +303,17 @@ def line_pdf(form, line, request=None):
 def all_pdfs(form, request=None):
     """ A zip of every line's PDF that has spending to report, as bytes. """
     out = BytesIO()
+    used = set()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as archive:
         for line in form.spent_lines:
-            archive.writestr(line.filename, line_pdf(form, line, request))
+            # Two lines can share a Request ID when the Treasurer saved past
+            # the check (finance.checks); the second would replace the first
+            # when the zip is opened.
+            name = line.filename
+            if name in used:
+                name = name.replace('.pdf', '-line-%s.pdf' % line.line.pk)
+            used.add(name)
+            archive.writestr(name, line_pdf(form, line, request))
     return out.getvalue()
 
 

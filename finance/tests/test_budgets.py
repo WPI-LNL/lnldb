@@ -193,20 +193,28 @@ class ApprovalTests(TestCase):
         self.assertIn('1 line without one',
                       requested(FundingRequest.objects.with_totals().get(pk=self.fr.pk)))
 
-    def test_neither_waiting_nor_turned_down_lines_can_be_charged(self):
+    def test_waiting_and_turned_down_lines_are_offered_saying_so(self):
+        """
+        Offered, so charging one can be saved past (finance.checks); the
+        label says what state it is in, and choosing one stops the save.
+        """
         offered = set(open_fr_lines())
         self.assertIn(self.approved, offered)
-        self.assertNotIn(self.waiting, offered)
-        self.assertNotIn(self.turned_down, offered)
+        self.assertIn(self.waiting, offered)
+        self.assertIn(self.turned_down, offered)
+        self.assertEqual(self.waiting.balance_label, 'pending SGA approval')
+        self.assertEqual(self.turned_down.balance_label, 'denied by SGA')
+        self.assertEqual(set(open_fr_lines().chargeable()), {self.approved})
 
-    def test_approved_budget_lines_are_offered_and_pending_ones_are_not(self):
+    def test_pending_budget_lines_are_offered_saying_so(self):
         budget = make_budget()
         line = FRLineItem.objects.create(funding_request=budget, name='Gaff', number='4521',
                                          amount_awarded=Decimal('100.00'))
         pending = FRLineItem.objects.create(funding_request=budget, name='Gel', number='4522')
         offered = set(open_fr_lines())
         self.assertIn(line, offered)
-        self.assertNotIn(pending, offered)
+        self.assertIn(pending, offered)
+        self.assertIn('pending SGA approval', pending.nested_label)
 
 
 class LineTotalsTests(TestCase):
@@ -337,7 +345,7 @@ class BudgetFormTests(TestCase):
         formset = self.post_lines([{'id': str(line.pk), 'name': 'Truss', 'amount_awarded': ''}],
                                   fr=fr, kind=FundingKind.REQUEST)
         self.assertFalse(formset.is_valid())
-        self.assertIn("can't go back to pending", str(formset.errors))
+        self.assertIn("putting it back to pending", str(formset.errors))
 
     def test_number_must_be_four_digits(self):
         formset = self.post_lines([{'name': 'Gaff', 'number': '45210', 'amount_awarded': '1'}],
@@ -711,7 +719,7 @@ class ChargingBudgetLinesTests(BudgetWorld, TestCase):
 
     def test_sga_budget_spending_must_name_a_budget_line(self):
         message = self.errors(self.entry())['fr_line_target'][0]
-        self.assertIn('has to name the budget line', message)
+        self.assertIn('normally names the budget line', message)
         self.assertIn('name the budget under SGA budget', message)
 
     def test_a_budget_line_is_fine(self):
@@ -745,7 +753,7 @@ class ChargingBudgetLinesTests(BudgetWorld, TestCase):
                                     effective_date=DAY, fund_source=fund('sga_budget'),
                                     non_event_revenue_type=RevenueSource.objects.get(
                                         slug='sga_baseline'))
-        self.assertIn('has to name the budget SGA deposited it for',
+        self.assertIn('normally names the budget SGA deposited it for',
                       self.errors(deposit)['funding_request'][0])
         deposit.funding_request = self.budget
         deposit.full_clean()
@@ -787,7 +795,8 @@ class BudgetPickerTests(BudgetWorld, TestCase):
         self.assertIn('4521 Gaff tape — $300.00 left', rendered)
         self.assertIn('data-kind="budget"', rendered)
         self.assertIn('data-kind="request"', rendered)
-        self.assertNotIn('Batteries', rendered)
+        # Offered, saying so: charging it is a check the Treasurer can save past.
+        self.assertIn('4522 Batteries — pending SGA approval', rendered)
         # Consumables before the lines in no category.
         self.assertLess(rendered.index('Consumables'), rendered.index('No category'))
 

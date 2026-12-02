@@ -49,6 +49,7 @@ urlpatterns = [
     re_path(r'^transaction/(?P<pk>\d+)/$', views.transaction_detail, name="txn-detail"),
     re_path(r'^entry/(?P<pk>\d+)/$', views.entry_detail, name="entry-detail"),
     re_path(r'^entry/(?P<pk>\d+)/delete/$', views.entry_delete, name="entry-delete"),
+    re_path(r'^transaction/(?P<pk>\d+)/remove/$', views.remove_line, name="txn-remove"),
 
     # Page 5 -- project tag explorer
     re_path(r'^projects/$', views.project_explorer, name="projects"),
@@ -77,6 +78,9 @@ urlpatterns = [
     re_path(r'^funding/new/$', views.funding_edit, name="fr-new"),
     re_path(r'^funding/(?P<pk>\d+)/$', views.funding_detail, name="fr-detail"),
     re_path(r'^funding/(?P<pk>\d+)/edit/$', views.funding_edit, name="fr-edit"),
+    re_path(r'^funding/(?P<pk>\d+)/move-side/$', views.move_to_other_side, name="fr-move-side"),
+    re_path(r'^funding/(?P<pk>\d+)/lines/(?P<line_pk>\d+)/move-side/$', views.move_to_other_side,
+            name="fr-line-move-side"),
 
     # Reports to print and download
     re_path(r'^reports/$', views.report_list, name="reports"),
