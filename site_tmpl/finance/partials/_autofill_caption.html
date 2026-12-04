@@ -1,0 +1,23 @@
+{# The caption under a routing box: where its filled-in answer came from, or one suggestion to click. #}
+{% if autofilled %}
+    {% comment %}
+        Four ways a box gets filled in, and they do not deserve the same
+        sentence. An award and a memo are somebody's own answer read back;
+        the export is Workday's code read through a mapping; a default is
+        nobody's answer at all and says so plainly, because it is the one
+        that most needs looking at. A purchase order upload adds one more:
+        kept, the Treasurer's own encumbrance that the PO replaces.
+    {% endcomment %}
+    <span class="fin-note fin-note-auto fin-note-{{ autofilled.source }}"
+          title="{% if autofilled.source == 'default' %}Nothing in the export identifies this, so the configured default was filled in. Check it.{% elif autofilled.source == 'award' %}Filled in from the funding request line: {{ autofilled.reason }}.{% elif autofilled.source == 'memo' %}Filled in from the Workday memo: {{ autofilled.reason }}.{% elif autofilled.source == 'kept' %}Kept from the encumbrance this replaces: {{ autofilled.reason }}.{% else %}Filled in from the export: {{ autofilled.reason }}.{% endif %} Change it if that is wrong.">
+        <span class="glyphicon {% if autofilled.source == 'default' %}glyphicon-question-sign{% elif autofilled.source == 'kept' %}glyphicon-bookmark{% else %}glyphicon-import{% endif %}"></span>{{ autofilled.reason }}
+    </span>
+{% elif suggestion %}
+    <span class="fin-note fin-suggest fin-suggest-{{ suggestion.css_class }}"
+          data-target="{{ field.id_for_label }}"
+          data-value="{{ suggestion.value }}"
+          data-label="{{ suggestion.label }}"
+          title="{{ suggestion.reason }}">
+        <span class="glyphicon glyphicon-flash"></span>{{ suggestion.label|truncatechars:30 }}
+    </span>
+{% endif %}

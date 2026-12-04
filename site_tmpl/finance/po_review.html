@@ -1,0 +1,231 @@
+{# Page 3 -- what an uploaded Purchase Order Status report would encumber, to check and apply in one go. #}
+{% extends 'finance/base_titled.html' %}
+{% load finance_extras %}
+
+{% comment %}
+    Built by finance.views.ingest.po_review from finance.purchase_orders. One
+    form for the whole page: each tick box applies one group -- a PO line, or a
+    hand-made encumbrance line the PO replaces -- and each group's encumbrance
+    lines are table rows, so routing.js scopes their pickers to the row as it
+    does on the encumbrance page.
+{% endcomment %}
+
+{% block fin_back %}<a class="fin-page-back hidden-print" href="{% url 'finance:queue' %}">&larr; Queue</a>{% endblock %}
+{% block fin_title %}Purchase orders{% endblock %}
+{% block fin_sub %}
+    <code>{{ filename }}</code> &middot;
+    {{ review.po_file|length }} line{{ review.po_file|length|pluralize }} on
+    {{ review.po_file.orders|length }} purchase order{{ review.po_file.orders|length|pluralize }}
+{% endblock %}
+
+{% block fin_content %}
+    {# novalidate: an unticked line may leave a required box empty, and only ticked lines are checked, on the server. #}
+    <form method="post" id="fin-po-review" novalidate>
+        {% csrf_token %}
+
+        <details class="fin-howto fin-mb-12">
+            <summary>How this works</summary>
+            <ul>
+                <li>Each ticked line becomes an encumbrance line for what is still to be charged on it: the goods plus their share of freight, tax and other charges, less anything already in the ledger.</li>
+                <li>The boxes are filled in from the line's memo, exactly as on a queue row. Change any of them, or untick a line to leave it out. Nothing is saved until you click <em>Encumber</em>; <em>Cancel</em> saves nothing.</li>
+                <li>An encumbrance stays on the SGA line its memo names, even past what that line has left. A warning above the line says by how much.</li>
+                {% for heading, explanation in review.all_sections %}
+                    <li><strong>{{ heading }}</strong>: {{ explanation }}</li>
+                {% endfor %}
+                <li>When the charges are imported, match them to these encumbrances in the <a href="{% url 'finance:queue' %}">queue</a>. Settling them the ordinary way charges the budget twice.</li>
+            </ul>
+        </details>
+
+        {% if errors %}
+            <div class="alert alert-warning">
+                Some rows of the report couldn't be read and are left out:
+                <ul class="fin-import-errors">
+                    {% for row_number, message in errors %}
+                        <li>Row {{ row_number }}: {{ message }}</li>
+                    {% endfor %}
+                    {% if more_errors %}<li class="fin-muted">&hellip;and {{ more_errors }} more.</li>{% endif %}
+                </ul>
+            </div>
+        {% endif %}
+
+        {% for kind, heading, explanation, groups in review.sections %}
+            <div class="fin-panel fin-po-section" id="fin-po-{{ kind }}">
+                <div class="fin-panel-body">
+                    <div class="fin-panel-subhead">
+                        {{ heading }} <span class="fin-muted">&middot; {{ groups|length }}</span>
+                    </div>
+                    {% if kind == 'credited' %}
+                        <p>On {% for number in review.credited_orders %}<code>{{ number }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
+                            Ask procurement to close the order if it was cancelled.</p>
+                    {% endif %}
+
+                    <div class="fin-table-wrap">
+                        <table class="table fin-table fin-po-table">
+                            <thead>
+                                {% if kind == 'changed' or kind == 'release' %}
+                                    <tr>
+                                        <th>Encumbrance line</th>
+                                        <th>Fund</th>
+                                        <th>SGA line</th>
+                                        <th class="text-right">Encumbered now</th>
+                                        <th class="text-right">{% if kind == 'release' %}Released{% else %}Becomes{% endif %}</th>
+                                    </tr>
+                                {% else %}
+                                <tr>
+                                    <th style="width:110px;">Amount</th>
+                                    <th>Description</th>
+                                    <th>Fund</th>
+                                    <th>Spend category</th>
+                                    <th>SGA line</th>
+                                    <th>Incurred for event</th>
+                                    <th>Project</th>
+                                    <th title="Projection spending rather than Event Production">Projection</th>
+                                </tr>
+                                {% endif %}
+                            </thead>
+                            {% for group in groups %}
+                                <tbody class="fin-po-group{% if not group.ticked %} is-off{% endif %}" id="fin-po-{{ group.key }}"{% if group.keeps_in_step %} data-change{% endif %}>
+                                    <tr class="fin-po-head">
+                                        <td colspan="{{ group.columns }}">
+                                            <label class="fin-po-tick">
+                                                <input type="checkbox" name="{{ group.tick_name }}" value="1"
+                                                       class="fin-po-check"{% if group.ticked %} checked{% endif %}>
+                                                {% if group.keeps_in_step %}
+                                                    {# What the page showed, so a line changed elsewhere since is left alone rather than changed again. #}
+                                                    <input type="hidden" name="held-{{ group.key }}" value="{{ group.held }}">
+                                                {% endif %}
+                                                {# So a line gone by the time this is applied is named as shown here. #}
+                                                <input type="hidden" name="label-{{ group.key }}" value="{{ group.lines_label }}">
+                                                <strong>{{ group.lines_label }}</strong>
+                                            </label>
+                                            <span class="fin-po-supplier">{{ group.order.supplier }}</span>
+                                            {% if group.account %}<span class="fin-tag">{{ group.account }}</span>{% endif %}
+                                            <span class="fin-muted fin-po-figures">
+                                                {% if group.extras %}
+                                                    {{ group.goods|money }} + {{ group.extras|money }} freight, tax and other
+                                                {% else %}
+                                                    {{ group.obligation|money }}
+                                                {% endif %}
+                                                &middot; {{ group.order.status|default:"No status" }}{% if group.order.document_date %}, raised {{ group.order.document_date|date:"M j, Y" }}{% endif %}
+                                            </span>
+                                            {% for memo in group.memos %}
+                                                <div class="fin-po-memo">{{ memo }}</div>
+                                            {% endfor %}
+                                            {% if group.replaces %}
+                                                <div class="fin-po-replaces">
+                                                    <span class="glyphicon glyphicon-bookmark"></span>
+                                                    Replaces <a href="{% url 'finance:encumbrance-edit' group.replaces.encumbrance_id %}">{{ group.replaces.encumbrance_label }}</a>,
+                                                    {{ group.replaces.amount|abs_value|money }} encumbered {{ group.replaces.effective_date|date:"M j, Y" }}
+                                                </div>
+                                            {% endif %}
+                                            {% for warning in group.warnings %}
+                                                <div class="fin-po-note is-warn"><span class="glyphicon glyphicon-alert"></span> {{ warning }}</div>
+                                            {% endfor %}
+                                            {% for note in group.notes %}
+                                                <div class="fin-po-note fin-muted">{{ note }}</div>
+                                            {% endfor %}
+                                        </td>
+                                    </tr>
+                                    {% for adjustment in group.adjustments %}
+                                        {% with entry=adjustment.entry %}
+                                            <tr class="fin-po-line">
+                                                <td><a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:entry.encumbrance_label }}</a>
+                                                    {% if entry.encumbrance_id and entry.encumbrance.description != entry.description %}<div class="fin-muted fin-small">{{ entry.encumbrance.description }}</div>{% endif %}</td>
+                                                <td>{{ entry.fund_source|or_dash }}</td>
+                                                <td>{% if entry.fr_line_target %}{{ entry.fr_line_target.label }}{% else %}<span class="fin-na">—</span>{% endif %}</td>
+                                                <td class="text-right">{{ adjustment.old|money }}</td>
+                                                <td class="text-right">{% if kind == 'release' %}{{ adjustment.old|money }}{% else %}{{ adjustment.new|money }}{% endif %}</td>
+                                            </tr>
+                                        {% endwith %}
+                                    {% endfor %}
+                                    {% for row in group.rows %}
+                                        {% with form=row.form %}
+                                            <tr class="fin-po-line">
+                                                <td>{{ form.amount }}</td>
+                                                <td>{{ form.description }}</td>
+                                                <td>
+                                                    {{ form.fund_source }}
+                                                    {% include 'finance/partials/_autofill_caption.html' with field=form.fund_source autofilled=form.autofilled.fund_source suggestion=row.suggestions.fund_source only %}
+                                                </td>
+                                                <td>
+                                                    {{ form.lnl_spend_category }}
+                                                    {% include 'finance/partials/_autofill_caption.html' with field=form.lnl_spend_category autofilled=form.autofilled.lnl_spend_category suggestion=row.suggestions.spend_category only %}
+                                                </td>
+                                                <td>
+                                                    {# The request box narrows the line picker under it, as on a queue row; the line is what is saved. #}
+                                                    <div class="form-group fin-cell-group">{{ form.fr_request }}</div>
+                                                    <div class="form-group fin-cell-group">
+                                                        {{ form.fr_line_target }}
+                                                        {% include 'finance/partials/_autofill_caption.html' with field=form.fr_line_target autofilled=form.autofilled.fr_line_target suggestion=row.suggestions.fr_line_target only %}
+                                                    </div>
+                                                    <div class="checkbox fin-cell-group fin-small fin-m-0">
+                                                        <label title="{{ form.allow_cross_year_fr.help_text }}">{{ form.allow_cross_year_fr }} Other year</label>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    {{ form.linked_event }}
+                                                    {% include 'finance/partials/_autofill_caption.html' with field=form.linked_event autofilled=form.autofilled.linked_event suggestion=row.suggestions.linked_event only %}
+                                                </td>
+                                                <td>{{ form.project_tag }}</td>
+                                                <td class="text-center" title="{{ form.is_projection.help_text }}">{{ form.is_projection }}</td>
+                                            </tr>
+                                            {# Only ticked lines are checked, so only theirs are shown. #}
+                                            {% if group.ticked and form.errors %}
+                                                <tr class="fin-row-errors"><td colspan="8">
+                                                    <div class="text-danger fin-small">
+                                                        {% for field, field_errors in form.errors.items %}
+                                                            {% for error in field_errors %}
+                                                                <div>{% if field != '__all__' %}{{ field }}: {% endif %}{{ error }}</div>
+                                                            {% endfor %}
+                                                        {% endfor %}
+                                                    </div>
+                                                </td></tr>
+                                            {% endif %}
+                                        {% endwith %}
+                                    {% endfor %}
+                                </tbody>
+                            {% endfor %}
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="fin-panel">
+                <div class="fin-empty">
+                    <span class="glyphicon glyphicon-ok-circle"></span>
+                    <strong>Nothing to encumber.</strong>
+                    <div>Every open line in this report is already encumbered or charged.</div>
+                </div>
+            </div>
+        {% endfor %}
+
+        {% for warning in review.over_charged_warnings %}
+            <p class="fin-po-note is-warn"><span class="glyphicon glyphicon-alert"></span> {{ warning }}</p>
+        {% endfor %}
+        {% if review.missing %}
+            <div class="fin-po-note is-warn">
+                <span class="glyphicon glyphicon-alert"></span>
+                {{ review.missing|length }} purchase order{{ review.missing|length|pluralize }} with money encumbered {{ review.missing|length|pluralize:"isn't,aren't" }} in this report
+                ({{ review.missing_total|money }}):
+                {% for order, held, header in review.missing %}<a href="{% url 'finance:encumbrance-edit' header %}">{{ order }}</a> {{ held|money }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+                Check the report was run for the whole fiscal year. If Workday has closed one, remove what's left on its encumbrance page.
+            </div>
+        {% endif %}
+        {% if review.nothing_to_do %}
+            <p class="fin-muted">Nothing to do for the rest of the report: {{ review.nothing_to_do|join:", " }}.</p>
+        {% endif %}
+
+        {# As at the foot of the encumbrance page: Cancel, then the one primary action. #}
+        <div class="text-right">
+            <button type="submit" name="cancel" value="1" class="btn btn-default" formnovalidate>Cancel</button>
+            <button type="submit" class="btn btn-primary" id="fin-po-apply">
+                <span id="fin-po-label">{{ review.apply_label }}</span>
+            </button>
+        </div>
+    </form>
+{% endblock %}
+
+{% block finalsay %}
+{{ block.super }}
+<script src="{% asset 'js/po_review.js' %}"></script>
+{% endblock %}
