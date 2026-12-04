@@ -414,8 +414,8 @@ class Books(object):
 
     def _load_billed_events(self):
         from events.models import BaseEvent
-        from finance.calculators import (_event_queryset, event_billed, latest_bill,
-                                         multibill_income)
+        from finance.calculators import (_event_queryset, _price_multibilled, event_billed,
+                                         latest_bill, multibill_income)
 
         if self.start is None:
             return []
@@ -432,12 +432,15 @@ class Books(object):
         for event, date, amount in (settled.filter(linked_event_id__in=ids)
                                     .values_list('linked_event_id', 'effective_date', 'amount')):
             payments[event].append((date, money(amount)))
+        # One price for each event, however many bills share out by them.
+        cache, out = {'prices': {}}, []
         # A multi-bill's payment counts towards each event by its share.
         for entry, event, share in multibill_income(
-                settled.filter(linked_multibill__events__in=ids).distinct()):
+                settled.filter(linked_multibill__events__in=ids).distinct(), cache['prices']):
             payments[event.pk].append((entry.effective_date, share))
-        cache, out = {}, []
-        for event in _event_queryset().filter(pk__in=ids):
+        events = list(_event_queryset().filter(pk__in=ids))
+        _price_multibilled(events, cache['prices'])
+        for event in events:
             billed, _ = event_billed(event, cache)
             out.append(BilledEvent(event, latest_bill(event), billed, stopped.get(event.pk),
                                    payments.get(event.pk, [])))

@@ -234,6 +234,50 @@ def _lines_legacy(event):
     return lines
 
 
+def event_price(event, book):
+    """
+    What the events app charges for a show, ``cost_total``, worked out in
+    memory from ``book`` and the show's prefetched services, extras, discounts,
+    fees, rentals and one-off charges (see
+    :func:`finance.calculators.event_prices`, which loads them).
+
+    It follows the model step for step, quirks included, because a multi-bill
+    is shared out by it and the share has to be what the model would give: a
+    2019 show on the original discount leaves its hired gear out, and an
+    SGA-funded one of those comes to its one-off charges less its rental fee;
+    a 2012 show's discount is not rounded. ``finance.tests.test_activity``
+    holds it to the model.
+    """
+    from events.models import Event, Event2019
+
+    oneoffs = sum((fee.totalcost for fee in event.arbitraryfees.all()), ZERO)
+    if isinstance(event, Event2019):
+        services = sum((line.net for line in _lines_2019(event, book)), ZERO)
+        rentals = list(event.rentals.all())
+        rental_fee = _rental_fee(event, rentals)
+        if event.uses_new_discounts:
+            before_sga = (services + oneoffs + sum((rental.totalcost for rental in rentals), ZERO)
+                          + rental_fee)
+        else:
+            before_sga = services + oneoffs
+        if event.is_sga_funded:
+            return before_sga - services - rental_fee
+        return before_sga
+    if isinstance(event, Event):
+        total = sum((service.base_cost for service in (event.lighting, event.sound, event.projection)
+                     if service is not None), ZERO)
+        total += sum((service.base_cost for service in event.otherservices.all()), ZERO)
+        total += sum((instance.quant * instance.extra.cost for instance in event.extrainstance_set.all()
+                      if instance.extra.category is not None and
+                      instance.extra.category.name in ('Lighting', 'Sound', 'Projection', 'Misc')),
+                     ZERO)
+        if event.lighting is not None and event.sound is not None:
+            total -= (decimal.Decimal(event.sound.base_cost + event.lighting.base_cost)
+                      * OLD_DISCOUNT_RATE)
+        return total + oneoffs
+    return getattr(event, 'cost_total', ZERO)
+
+
 # ---------------------------------------------------------------------------
 # Every show in a stretch of time
 # ---------------------------------------------------------------------------

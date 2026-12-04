@@ -459,7 +459,7 @@ def _event_sums(queryset):
     return queryset.aggregate(**_event_aggregates())
 
 
-def multibill_shares(multibilling):
+def multibill_shares(multibilling, prices=None):
     """
     ``{event pk: share}`` of one multi-bill, splitting its single figure.
 
@@ -469,25 +469,78 @@ def multibill_shares(multibilling):
     the cent. The bill's own charges are in that figure, so they are shared
     out the same way.
     """
-    return split_by_price(multibilling, money(multibilling.amount))
+    return split_by_price(multibilling, money(multibilling.amount), prices)
 
 
-def split_by_price(multibilling, amount):
+def event_prices(event_ids, prices=None):
+    """
+    ``{event pk: price}``: what the events app charges for each event
+    (``cost_total``, to the cent), added to ``prices`` and returned. An event
+    already in ``prices`` is not priced again, so one dict can be handed
+    around a page to price each event once.
+
+    Pricing an event through the model costs a query or two for every service
+    and extra on it, and a page that shares out every multi-bill prices
+    hundreds. Here every price list is loaded once and each kind of event in
+    one go with what it is priced from, then priced in memory by
+    :func:`finance.activity.event_price`: about a dozen queries however many
+    events there are. A price that cannot be worked out is $0, not a crash on
+    a finance page.
+    """
+    from events.models import Event, Event2019
+
+    from finance.activity import PriceBook, event_price
+
+    prices = {} if prices is None else prices
+    wanted = set(event_ids) - set(prices)
+    if not wanted:
+        return prices
+    shows = list(Event2019.objects.filter(pk__in=wanted).select_related('pricelist')
+                 .prefetch_related('serviceinstance_set__service__category',
+                                   'extrainstance_set__extra__category',
+                                   'applied_discounts__categories', 'applied_fees__categories',
+                                   'rentals', 'arbitraryfees'))
+    shows += list(Event.objects.filter(pk__in=wanted)
+                  .select_related('lighting', 'sound', 'projection')
+                  .prefetch_related('otherservices', 'extrainstance_set__extra__category',
+                                    'arbitraryfees'))
+    book = PriceBook() if shows else None
+    for event in shows:
+        try:
+            prices[event.pk] = money(event_price(event, book))
+        except Exception:
+            prices[event.pk] = ZERO
+    for pk in wanted - set(prices):
+        prices[pk] = ZERO
+    return prices
+
+
+def _price_multibilled(events, prices):
+    """
+    Price at once every event on the multi-bill that stands for any of
+    ``events`` (:func:`latest_bill`), into ``prices``, so sharing those bills
+    out one event at a time asks nothing more of the database. ``events``
+    come with ``billings`` and ``multibillings__events`` prefetched.
+    """
+    ids = set()
+    for event in events:
+        bill = latest_bill(event)
+        if isinstance(bill, MultiBilling):
+            ids.update(other.pk for other in bill.events.all())
+    return event_prices(ids, prices)
+
+
+def split_by_price(multibilling, amount, prices=None):
     """
     ``{event pk: share}`` of ``amount``, shared across a multi-bill's events
-    the way :func:`multibill_shares` shares out the bill.
+    the way :func:`multibill_shares` shares out the bill. ``prices`` is an
+    :func:`event_prices` dict to read the events' prices from and add to.
     """
     events = sorted(multibilling.events.all(), key=lambda e: e.pk)
     if not events:
         return {}
-    weights = []
-    for event in events:
-        try:
-            weights.append(max(money(getattr(event, 'cost_total', ZERO)), ZERO))
-        except Exception:
-            # A price the events app cannot work out is no price, not a crash
-            # on a finance page.
-            weights.append(ZERO)
+    prices = event_prices([event.pk for event in events], prices)
+    weights = [max(prices.get(event.pk, ZERO), ZERO) for event in events]
     total = sum(weights, ZERO)
     amount = money(amount)
 
@@ -508,7 +561,7 @@ def split_by_price(multibilling, amount):
 _EVENT_INCOME = Q(linked_event__isnull=False) | Q(linked_multibill__isnull=False)
 
 
-def multibill_income(entries):
+def multibill_income(entries, prices=None):
     """
     ``[(entry, event, share)]`` for each payment among ``entries`` linked to a
     multi-bill rather than to one event: a row for each event on the bill,
@@ -525,6 +578,8 @@ def multibill_income(entries):
         return []
     bills = (MultiBilling.objects.prefetch_related('events')
              .in_bulk({entry.linked_multibill_id for entry in entries}))
+    prices = event_prices({event.pk for bill in bills.values() for event in bill.events.all()},
+                          prices)
     cache, out = {}, []
     for entry in entries:
         bill = bills.get(entry.linked_multibill_id)
@@ -532,7 +587,7 @@ def multibill_income(entries):
             continue
         key = (bill.pk, money(entry.amount))
         if key not in cache:
-            cache[key] = split_by_price(bill, entry.amount)
+            cache[key] = split_by_price(bill, entry.amount, prices)
         shares = cache[key]
         for event in sorted(bill.events.all(), key=lambda e: e.pk):
             share = shares.get(event.pk)
@@ -577,7 +632,7 @@ def event_billed(event, _cache=None):
         latest = multis[-1]
         cache = {} if _cache is None else _cache
         if latest.pk not in cache:
-            cache[latest.pk] = multibill_shares(latest)
+            cache[latest.pk] = multibill_shares(latest, cache.setdefault('prices', {}))
         return cache[latest.pk].get(event.pk, ZERO), 'multibill'
     return None, None
 
@@ -680,7 +735,8 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
         key = ('rentals', multibill.pk)
         if key not in cache:
             on_bill = multibill.rental_charges_total()
-            cache[key] = split_by_price(multibill, on_bill) if on_bill else {}
+            cache[key] = (split_by_price(multibill, on_bill, cache.setdefault('prices', {}))
+                          if on_bill else {})
         bill_rentals = cache[key].get(event.pk, ZERO)
         rentals_billed += bill_rentals
 
@@ -841,8 +897,11 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     sums = {}
     for row in entries.values('linked_event').annotate(**_event_aggregates()):
         sums[row['linked_event']] = row
+    # One price for each event, however many of the figures below share a
+    # multi-bill out by them.
+    cache = {'prices': {}}
     # A multi-bill's payment counts in the year each of its shows ran in.
-    for _, event, share in multibill_income(shared):
+    for _, event, share in multibill_income(shared, cache['prices']):
         ran = timezone.localtime(event.datetime_start).date()
         if (start is not None and not start <= ran <= end) or (since is not None and ran < since):
             continue
@@ -861,10 +920,11 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     if not event_ids:
         return []
 
-    cache = {}
+    events = list(_event_queryset().filter(pk__in=event_ids))
+    _price_multibilled(events, cache['prices'])
     books_start = books_start_date()
     rows = [_event_figures(event, sums.get(event.pk, {}), cache, books_start, today)
-            for event in _event_queryset().filter(pk__in=event_ids)]
+            for event in events]
     rows.sort(key=lambda r: (r['margin'], r['event'].datetime_start))
     return rows
 

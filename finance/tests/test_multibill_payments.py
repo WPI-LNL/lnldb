@@ -16,14 +16,13 @@ A payment for a multi-bill, linked to the bill rather than split by hand.
 """
 import datetime
 from decimal import Decimal
-from unittest import mock
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
-from events.models import Event2019
+from events.models import EventArbitrary
 from finance import balances
 from finance.billing import mark_paid_from_payments
 from finance.calculators import (bill_payments, event_financials, event_pnl_rows,
@@ -126,10 +125,11 @@ class ShareTests(MultibillFixture, CacheResetMixin, TestCase):
 
     def test_the_shares_follow_each_events_price(self):
         self.linked()
-        prices = {self.films[0].pk: Decimal('100.00'), self.films[1].pk: Decimal('200.00')}
-        with mock.patch.object(Event2019, 'cost_total', property(lambda event: prices[event.pk])):
-            self.assertEqual(self.shares(), [(self.films[0].pk, Decimal('100.00')),
-                                             (self.films[1].pk, Decimal('200.00'))])
+        for film, price in zip(self.films, ('100.00', '200.00')):
+            EventArbitrary.objects.create(event=film, key_name='Screening',
+                                          key_value=Decimal(price), key_quantity=1)
+        self.assertEqual(self.shares(), [(self.films[0].pk, Decimal('100.00')),
+                                         (self.films[1].pk, Decimal('200.00'))])
 
     def test_an_event_paid_for_separately_is_not_counted_twice(self):
         """ Only payments linked to the bill are shared out. """
