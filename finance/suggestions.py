@@ -1369,12 +1369,36 @@ def event_name_from_transaction(txn):
     table, and that exact match is what makes shape 2 safe: a memo naming
     software matches no event and fills nothing in.
     """
-    prefixed = event_name_from_memo(txn.memo)
-    if prefixed:
-        return prefixed
+    return _collapse(WPI_TERM_CODE.sub(' ', _event_text_of_transaction(txn)))
+
+
+def _event_text_of_transaction(txn):
+    """
+    The part of a bank line's memo that names an event, term code and all, in
+    either shape :func:`event_name_from_transaction` reads, or ``''``.
+    """
+    memo = txn.memo or ''
+    match = ISD_MEMO_PREFIX.match(memo)
+    if match:
+        return memo[match.end():]
     if (txn.document_type or '').strip().lower() != ISD_DOCUMENT_TYPE:
         return ''
-    return _collapse(WPI_TERM_CODE.sub(' ', txn.memo or ''))
+    return memo
+
+
+def event_names_from_transaction(txn):
+    """
+    Every name a bank line's memo might give its event, as
+    :func:`suggest_linked_event` looks them up: as written, then with the term
+    code removed. lnldb names some shows with the term and some without --
+    ``Convocation CM27`` sits beside ``Fall Concert`` -- so both are tried.
+    """
+    text = _event_text_of_transaction(txn)
+    out = []
+    for name in (_collapse(text), _collapse(WPI_TERM_CODE.sub(' ', text))):
+        if name and name.lower() not in (n.lower() for n in out):
+            out.append(name)
+    return out
 
 
 def suggest_linked_event(txn):
@@ -1400,21 +1424,31 @@ def suggest_linked_event(txn):
     if txn.net_amount <= 0:
         return None
 
-    name = event_name_from_transaction(txn)
-    if not name:
+    names = event_names_from_transaction(txn)
+    if not names:
         return None
 
-    matches = list(BaseEvent.objects.filter(
-        event_name__iexact=name, cancelled=False, test_event=False,
-    ).select_related('billing_org')[:10])
+    named = Q()
+    for name in names:
+        named |= Q(event_name__iexact=name)
+    events = BaseEvent.objects.filter(named, cancelled=False, test_event=False)
+    # A term code in the memo says when the show was. Without this, "Convocation
+    # CM27" with the code taken off matched a show called plain "Convocation"
+    # six years earlier, and filled the box in with it.
+    term = term_window(_event_text_of_transaction(txn))
+    if term:
+        events = events.filter(started_between(*term))
+    matches = list(events.select_related('billing_org')[:10])
     if not matches:
         return None
 
-    # An annual event has one row per year. The memo carries a term code, but
-    # it has already been stripped to get a clean name, and the accounting date
-    # is the better signal anyway: an ISD is raised within weeks of the show.
-    event = min(matches, key=lambda e: abs((local_day(e.datetime_start)
-                                            - txn.accounting_date).days))
+    # An annual event has one row per year; the name as written is the closer
+    # match, and after that the accounting date decides, because an ISD is
+    # raised within weeks of the show.
+    written = names[0].lower()
+    event = min(matches, key=lambda e: (e.event_name.lower() != written,
+                                        abs((local_day(e.datetime_start)
+                                             - txn.accounting_date).days)))
     return Suggestion(
         event.pk, HIGH,
         'Memo names this event (%s)' % _event_day(event),

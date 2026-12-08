@@ -292,18 +292,18 @@ class SuggestLinkedEventTests(TestCase):
         return suggest_linked_event(txn)
 
     def test_it_finds_the_event_the_memo_names(self):
-        suggestion = self._suggest('Lens and Lights services for Fall Concert A26')
+        suggestion = self._suggest('Lens and Lights services for Fall Concert A25')
         self.assertIsNotNone(suggestion)
         self.assertEqual(suggestion.value, self.event.pk)
 
     def test_it_is_a_lookup_so_the_form_fills_the_box_in(self):
         """ The distinction this whole module turns on; see its docstring. """
         self.assertTrue(
-            self._suggest('Lens and Lights services for Fall Concert A26').is_lookup)
+            self._suggest('Lens and Lights services for Fall Concert A25').is_lookup)
 
     def test_it_is_offered_at_high_confidence(self):
         self.assertEqual(
-            self._suggest('Lens and Lights services for Fall Concert A26').confidence, HIGH)
+            self._suggest('Lens and Lights services for Fall Concert A25').confidence, HIGH)
 
     def test_the_reason_names_the_date_so_the_year_can_be_checked(self):
         """
@@ -311,11 +311,11 @@ class SuggestLinkedEventTests(TestCase):
         be checked at a glance -- annual events differ only by year.
         """
         self.assertIn('2025',
-                      self._suggest('Lens and Lights services for Fall Concert A26').reason)
+                      self._suggest('Lens and Lights services for Fall Concert A25').reason)
 
     def test_the_name_matches_regardless_of_case(self):
         """ The same show is spelled both ways across one year of exports. """
-        self.assertIsNotNone(self._suggest('Lens and Lights services for fall concert A26'))
+        self.assertIsNotNone(self._suggest('Lens and Lights services for fall concert A25'))
 
     def test_an_expense_is_never_linked_this_way(self):
         """ The ISD memo format is about money coming in. """
@@ -343,25 +343,26 @@ class SuggestLinkedEventTests(TestCase):
     def test_a_cancelled_event_is_never_offered(self):
         self.event.cancelled = True
         self.event.save()
-        self.assertIsNone(self._suggest('Lens and Lights services for Fall Concert A26'))
+        self.assertIsNone(self._suggest('Lens and Lights services for Fall Concert A25'))
 
     def test_a_test_event_is_never_offered(self):
         self.event.test_event = True
         self.event.save()
-        self.assertIsNone(self._suggest('Lens and Lights services for Fall Concert A26'))
+        self.assertIsNone(self._suggest('Lens and Lights services for Fall Concert A25'))
 
     def test_an_annual_event_resolves_to_the_year_being_billed(self):
         """
         The same show runs every year, so the name alone is ambiguous.
 
-        The accounting date settles it: an ISD is raised within weeks of the
-        show, so the nearest one is the one being invoiced.
+        With no term code in the memo, the accounting date settles it: an ISD
+        is raised within weeks of the show, so the nearest one is the one
+        being invoiced.
         """
         last_year = Event2019Factory(event_name='Fall Concert', billing_org=self.org)
         last_year.datetime_start = datetime.datetime(2024, 9, 10, 19, 0,
                                                      tzinfo=datetime.timezone.utc)
         last_year.save()
-        suggestion = self._suggest('Lens and Lights services for Fall Concert A26')
+        suggestion = self._suggest('Lens and Lights services for Fall Concert')
         self.assertEqual(suggestion.value, self.event.pk)
 
     def test_the_older_event_wins_when_that_is_the_one_being_billed(self):
@@ -370,9 +371,65 @@ class SuggestLinkedEventTests(TestCase):
         last_year.datetime_start = datetime.datetime(2024, 9, 10, 19, 0,
                                                      tzinfo=datetime.timezone.utc)
         last_year.save()
-        suggestion = self._suggest('Lens and Lights services for Fall Concert A25',
+        suggestion = self._suggest('Lens and Lights services for Fall Concert',
                                    date=datetime.date(2024, 9, 20))
         self.assertEqual(suggestion.value, last_year.pk)
+
+    def test_the_term_code_picks_the_year_over_the_accounting_date(self):
+        """ A batch invoiced a year late still lands on the show the memo names. """
+        last_year = Event2019Factory(event_name='Fall Concert', billing_org=self.org)
+        last_year.datetime_start = datetime.datetime(2024, 9, 10, 19, 0,
+                                                     tzinfo=datetime.timezone.utc)
+        last_year.save()
+        suggestion = self._suggest('Lens and Lights services for Fall Concert A24')
+        self.assertEqual(suggestion.value, last_year.pk)
+
+    def _event(self, name, year, month, day):
+        event = Event2019Factory(event_name=name, billing_org=self.org)
+        event.datetime_start = datetime.datetime(year, month, day, 19, 0,
+                                                 tzinfo=datetime.timezone.utc)
+        event.save()
+        return event
+
+    def test_an_event_named_with_its_term_code_is_found(self):
+        """ lnldb names many shows the way the memo does: "Big Show D26". """
+        show = self._event('Big Show D26', 2026, 4, 10)
+        suggestion = self._suggest('Lens and Lights services for Big Show D26',
+                                   date=datetime.date(2026, 4, 20))
+        self.assertEqual(suggestion.value, show.pk)
+
+    def test_the_bare_isd_memo_finds_an_event_named_with_its_term_code(self):
+        show = self._event('Big Show D26', 2026, 4, 10)
+        txn = WorkdayTransaction(
+            operational_transaction='Internal Service Delivery: 26040001-ISD',
+            accounting_date=datetime.date(2026, 4, 20),
+            net_amount=Decimal('500.00'), memo='Big Show D26')
+        self.assertEqual(suggest_linked_event(txn).value, show.pk)
+
+    def test_the_term_code_picks_out_one_year_of_an_annual_event(self):
+        """ Every year's show is named with its own code; only one matches. """
+        self._event('Convocation CM26', 2026, 5, 12)
+        this_year = self._event('Convocation CM27', 2027, 5, 11)
+        suggestion = self._suggest('Lens and Lights services for Convocation CM27',
+                                   date=datetime.date(2026, 5, 20))
+        self.assertEqual(suggestion.value, this_year.pk)
+
+    def test_a_show_outside_the_memos_term_is_never_offered(self):
+        """
+        Without its code, "Convocation CM27" is "Convocation" -- the name of a
+        show from 2021. The box stays empty rather than claim it.
+        """
+        self._event('Convocation', 2021, 8, 23)
+        self.assertIsNone(self._suggest('Lens and Lights services for Convocation CM27',
+                                        date=datetime.date(2027, 5, 20)))
+
+    def test_the_name_as_written_beats_the_name_without_its_code(self):
+        """ Both in the term, both exact one way or the other: the closer one wins. """
+        self._event('Spring Gala', 2026, 4, 18)
+        coded = self._event('Spring Gala D26', 2026, 4, 2)
+        suggestion = self._suggest('Lens and Lights services for Spring Gala D26',
+                                   date=datetime.date(2026, 4, 20))
+        self.assertEqual(suggestion.value, coded.pk)
 
 
 class SuggestRefundTargetsTests(TestCase):
