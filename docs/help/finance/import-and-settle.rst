@@ -92,6 +92,11 @@ from what Workday or the memo actually says, so they are usually right -- but re
 **A coloured chip** under an empty box is a suggestion: the app's best guess. Click it to fill the box in, or ignore
 it. Guesses are never filled in for you.
 
+**Suggestions are worked out each time the queue is opened**, not when the export was imported. So if a line quotes a
+funding request, project or event that you add to the app afterwards, the queue uses it from then on. Click
+`Re-run suggestions` at the top of the queue to load the page again with fresh answers. It keeps your filters and page,
+but it clears anything you typed on the page and haven't settled yet.
+
 `More` opens the fields most lines don't need (the project, the event a cost was for, the Event Production / Projection
 tick box, and a few rarer ones). It opens by itself on a row that needs something in there.
 

@@ -696,6 +696,48 @@ class QueueSuggestionEndpointTests(FinanceViewTestCase):
         self.assertEqual(response.status_code, 403)
 
 
+class RerunSuggestionsTests(FinanceViewTestCase):
+    """
+    Suggestions are worked out when the queue is loaded, not when the export
+    was imported, so a request added afterwards is used the next time the page
+    is opened -- and the page has a button that does just that.
+    """
+
+    def setUp(self):
+        super(RerunSuggestionsTests, self).setUp()
+        self.grant('view_subledger', 'edit_subledger')
+
+    def _row(self, txn):
+        response = self.client.get(reverse('finance:queue'), {'fy': 'all'})
+        return response, next(row for row in response.context['rows'] if row['txn'].pk == txn.pk)
+
+    def test_a_request_added_after_the_import_is_filled_in_next_time(self):
+        txn = self.make_txn(op='OT-RR1', amount='-40.00',
+                            memo='Velcro restock, consumables, (F.26.6)')
+        _, row = self._row(txn)
+        self.assertIsNone(row['form'].initial.get('fr_request'))
+        self.assertIsNone(row['form'].initial.get('fr_line_target'))
+
+        request = FundingRequest.objects.create(name='A Term Films', reference='F.26.6',
+                                                fiscal_year=2026)
+        line = FRLineItem.objects.create(funding_request=request, name='Consumables',
+                                         amount_awarded=Decimal('500.00'))
+        _, row = self._row(txn)
+        self.assertEqual(row['form'].initial.get('fr_request'), request.pk)
+        self.assertEqual(row['form'].initial.get('fr_line_target'), line.pk)
+
+    def test_the_button_reloads_the_same_page_and_the_browser_keeps_nothing(self):
+        self.make_txn(op='OT-RR2', amount='-40.00')
+        response = self.client.get(reverse('finance:queue'), {'fy': 'all'})
+        self.assertContains(response, 'id="fin-rerun-suggestions"')
+        self.assertContains(response, 'href="%s?fy=all"' % reverse('finance:queue'))
+        self.assertContains(response, 'class="fin-reconcile-form" autocomplete="off"')
+
+    def test_no_button_on_an_empty_queue(self):
+        response = self.client.get(reverse('finance:queue'), {'fy': 'all'})
+        self.assertNotContains(response, 'fin-rerun-suggestions')
+
+
 class QueueRefundTests(FinanceViewTestCase):
     """
     Filing a credit against the purchase it reverses, from the queue.

@@ -7,6 +7,20 @@
 
 {% block fin_title %}Queue{% endblock %}
 {% block fin_actions %}
+    {% comment %}
+        Suggestions are worked out afresh every time the page is loaded, so a
+        request, project or event added since the export was imported is used
+        as soon as the queue is opened again. This loads it again on purpose,
+        filters and page kept. A link rather than the browser's reload, and the
+        forms below say autocomplete="off", so the boxes show the new answers
+        instead of whatever the browser remembers was in them.
+    {% endcomment %}
+    {% if can_edit and rows %}
+        <a href="{{ request.get_full_path }}" class="btn btn-default" id="fin-rerun-suggestions"
+           title="Fill the boxes in again from what is in the app now: requests, projects and events added since the export was imported are used. Anything typed on this page and not settled is cleared.">
+            <span class="glyphicon glyphicon-refresh"></span> Re-run suggestions
+        </a>
+    {% endif %}
     {% permission request.user has 'finance.edit_subledger' %}
         <a href="{% url 'finance:encumbrance-new' %}" class="btn btn-default">
             <span class="glyphicon glyphicon-plus"></span> Add encumbrance
@@ -300,7 +314,7 @@
                         post to different places and mean opposite things.
                     {% endcomment %}
                     {% if row.encumbrances %}
-                        <form method="post" class="fin-encumbrance-match"
+                        <form method="post" class="fin-encumbrance-match" autocomplete="off"
                               action="{% url 'finance:match-encumbrance' row.txn.pk %}">
                             {% csrf_token %}
                             <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -340,7 +354,7 @@
                         </form>
                     {% endif %}
 
-                    <form method="post" class="fin-reconcile-form"
+                    <form method="post" class="fin-reconcile-form" autocomplete="off"
                           action="{% url 'finance:reconcile' row.txn.pk %}">
                         {% csrf_token %}
                         <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -517,7 +531,7 @@
         select rows, pick the answers once, apply. See finance.views.ingest.bulk_reconcile.
     {% endcomment %}
     {% if can_edit %}
-        <form method="post" action="{% url 'finance:bulk-reconcile' %}" id="fin-qbulk-form">
+        <form method="post" action="{% url 'finance:bulk-reconcile' %}" id="fin-qbulk-form" autocomplete="off">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
             <input type="hidden" name="selected" id="fin-qbulk-selected" value="">
