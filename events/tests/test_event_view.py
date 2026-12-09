@@ -2179,21 +2179,6 @@ class EventIndices(ViewTestCase):
     def test_admin(self):
         self.assertOk(self.client.get(reverse("home")))
 
-    def test_event_search(self):
-        EventFactory(event_name="Test Event")
-
-        # By default, should not have access to search events
-        self.assertOk(self.client.get(reverse("events-search")), 403)
-
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        # If query is too short, display message
-        self.assertContains(self.client.get(reverse("events-search"), {'q': 'hi'}), "Too Short")
-
-        # Otherwise return events
-        self.assertOk(self.client.get(reverse("events-search"), {'q': 'test'}))
-
     def test_survey_dashboard(self):
         event = EventFactory(event_name="An Event", datetime_start=timezone.now() + timezone.timedelta(days=-2),
                              datetime_end=timezone.now() + timezone.timedelta(minutes=-30), approved=True)

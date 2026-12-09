@@ -10,7 +10,7 @@ from django.views.generic.base import RedirectView
 import hijack.urls
 import data.views
 from events.views.indices import admin as db_home, index
-from events.views.indices import event_search, survey_dashboard
+from events.views.indices import survey_dashboard
 from pages.views import page as view_page
 
 admin.autodiscover()
@@ -55,20 +55,14 @@ urlpatterns += [
     re_path(r'', include(('members.urls', 'members'), namespace='members')),
     re_path(r'^api/', include(('api.urls', 'api'), namespace='api')),
     re_path(r'^slack/', include(('slack.urls', 'slack'), namespace='slack')),
-    re_path(r'^spotify/', include(('spotify.urls', 'spotify'), namespace='spotify')),
     re_path(r'', include(('pages.urls', 'pages'), namespace='pages')),
 
     # special urls
     re_path(r'^db/$', db_home, name="home"),
     re_path(r'^welcome/$', index, name="index"),
-    re_path(r'^db/oldsearch$', event_search, name="events-search"),
     re_path(r'^db/search$', data.views.search, name="search"),
     re_path(r'^db/search/quick$', data.views.search_quick, name="search-quick"),
     re_path(r'^db/survey-dashboard/$', survey_dashboard, name="survey-dashboard"),
-    #    re_path(r'^db/workorderwizard-load$', data.views.workorderwizard_load, name="wizard-load"),
-    #    re_path(r'^db/workorderwizard-submit$', data.views.workorderwizard_submit, name="wizard-submit"),
-    #    re_path(r'^db/workorderwizard-autopopulate$', data.views.workorderwizard_findprevious, name="wizard-findprevious"),
-    #    re_path(r'^workorder/', RedirectView.as_view(url='/workorder/', permanent=False)),
 
     re_path(r'^maintenance/$', data.views.maintenance, name="maintenance"),
 

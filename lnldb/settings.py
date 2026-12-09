@@ -45,7 +45,6 @@ SNIPE_URL = env.str('SNIPE_URL', '')
 SNIPE_API_KEY = env.str('SNIPE_API_KEY', '')
 
 
-CRYPTO_KEY = env.str('CRYPTO_KEY', '')
 
 TESTING = sys.argv[1:2] == ['test']
 
@@ -113,9 +112,6 @@ SLACK_TARGET_WEBDEV = env.str('SLACK_TARGET_WEBDEV', None)
 SLACK_TARGET_TESTING = env.str('SLACK_TARGET_TESTING', None)
 SLACK_TARGET_WEBMASTER = env.str('SLACK_TARGET_WEBMASTER', '')
 
-SPOTIFY_CLIENT_ID = env.str('SPOTIFY_CLIENT', '')
-SPOTIFY_CLIENT_SECRET = env.str('SPOTIFY_SECRET', '')
-SPOTIFY_REDIRECT_URI = env.str('SPOTIFY_CALLBACK_URI', '')
 
 SAML2_AUTH = {
     'METADATA_AUTO_CONF_URL': env.str('SAML2_IDP_METADATA_URL', 'https://example.com'),
@@ -147,7 +143,6 @@ LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
 
 # Two-Factor Verification
 TFV_ATTEMPTS = env.str('TFV_ATTEMPTS', 3)
-TFV_CODE_EXPIRES = env.str('TFV_CODE_EXPIRES', 600)
 
 # options we don't want in our env variables...
 for key in DATABASES:
@@ -329,7 +324,6 @@ INSTALLED_APPS = (
     'inventory',
     'data',
     'projection',
-    'acct',
     'finance',
     'pages',
     'meetings',

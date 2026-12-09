@@ -11,7 +11,7 @@
     height: 65px;
 }
 
-/* The dark screens keep the near-black they always had; the Spotify QR code is drawn on it too. */
+/* The dark screens keep the near-black they always had. */
 .lnl-centered[data-bs-theme="dark"] {
     --bs-body-bg: #1b1c1d;
     --bs-body-bg-rgb: 27, 28, 29;

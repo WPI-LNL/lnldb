@@ -11,10 +11,10 @@ class AcctConfig(AppConfig):
     verbose_name = "Account Module"
 
     def ready(self):
-        search.register(self.get_model("User"), UserSearchAdapter, fields=('id', 'email', 'username', 'mdc', 'phone',
-                                                                           'first_name', 'last_name'))
+        search.register(self.get_model("User"), UserSearchAdapter, fields=('id', 'email', 'name', 'mdc', 'phone',
+                                                                           'group_str', 'owns', 'orgs'))
 
 
 class UserSearchAdapter(search.SearchAdapter):
     def get_title(self, obj):
-        return str(obj)
+        return obj.name

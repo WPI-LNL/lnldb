@@ -21,6 +21,6 @@ another browser, choose again there.
 
 .. note::
     A few pages always stay one way: the public pages, such as the login and payment pages, are always light, and the
-    welcome screens for new members and the Spotify QR code are always dark.
+    welcome screens for new members are always dark.
 
 `Last modified: December 9, 2026`

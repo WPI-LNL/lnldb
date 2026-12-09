@@ -6,6 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
+| [dead-code-cleanup.md](dead-code-cleanup.md): remove Spotify, the API token flow, `acct`, the workorder wizard back end, the old event search and the Heroku files; later watson | Phases 1 and 2 built |
 | [ui-overhaul-2.md](ui-overhaul-2.md): search, go-to pages, shared pager, meeting form and meeting emails | Done (c1a7dc0..f8f7cca) |
 | [events-overhaul-dependencies.md](events-overhaul-dependencies.md): what finance needs from the events models, and what a rewrite would break | Reference for events-overhaul |
 | [ui-overhaul.md](ui-overhaul.md): app shell, navigation, Home, one event list, event page | Done |

@@ -98,7 +98,6 @@ Table of Contents
    reference/pdfs
    reference/projection
    reference/slack
-   reference/spotify
 
 .. toctree::
    :maxdepth: 2

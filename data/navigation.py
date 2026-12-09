@@ -166,8 +166,7 @@ AREAS = [
         Tab('My organizations', 'my:orgs', paths=('/my/orgs/',)),
         Tab('My workorders', 'my:workorders', paths=('/my/workorders/',)),
     ]),
-    Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/',
-                                    '/db/oldsearch'), tabs=[
+    Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/'), tabs=[
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection', 'view'), modes='view',
             paths=('/db/events/view/', '/db/events/edit/')),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[

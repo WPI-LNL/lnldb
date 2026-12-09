@@ -1,7 +1,7 @@
 from crispy_bootstrap5.bootstrap5 import Switch
 from crispy_forms.bootstrap import FormActions, InlineCheckboxes
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import HTML, Div, Field, Fieldset, Layout, Row, Submit, Hidden
+from crispy_forms.layout import HTML, Div, Field, Fieldset, Layout, Row, Submit
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.conf import settings
@@ -10,7 +10,7 @@ from django import forms
 
 from data.forms import FieldAccessForm, FieldAccessLevel
 from meetings.models import MeetingType
-from .models import Officer, ProfilePhoto, carrier_choices, event_fields, UserPreferences
+from .models import Officer, ProfilePhoto, event_fields, UserPreferences
 from .ldap import get_student_id
 
 
@@ -361,36 +361,3 @@ class OfficerPhotoForm(forms.ModelForm):
     class Meta:
         model = ProfilePhoto
         fields = ['img']
-
-
-class SMSOptInForm(forms.ModelForm):
-    phone = forms.CharField(required=True, min_length=10, max_length=10)
-    carrier = forms.ChoiceField(choices=carrier_choices[1:], required=True)
-
-    def __init__(self, *args, **kwargs):
-        exists = kwargs.pop('exists')
-        request = kwargs.pop('request')
-        self.helper = FormHelper()
-        if not exists:
-            self.helper.layout = Layout(
-                Field('phone'),
-                Field('carrier'),
-                FormActions(
-                    Submit('save', 'Continue')
-                )
-            )
-        else:
-            self.helper.layout = Layout(
-                Hidden('phone', value=request.user.phone),
-                Hidden('carrier', value=request.user.carrier),
-                FormActions(
-                    HTML('<a class="btn btn-secondary me-2" '
-                         'href="{% url \'accounts:detail\' request.user.pk %}">Edit</a>'),
-                    Submit('save', 'Continue')
-                )
-            )
-        super(SMSOptInForm, self).__init__(*args, **kwargs)
-
-    class Meta:
-        model = get_user_model()
-        fields = ('phone', 'carrier')

@@ -98,24 +98,6 @@ def dbg_land(request):
 
 
 @login_required
-@permission_required('events.view_events', raise_exception=True)
-def event_search(request):
-    context = {}
-    if request.GET:
-        q = request.GET['q']
-        context['q'] = q
-        if len(q) < 3:
-            context['msg'] = "Search Query Too Short, please try something longer"
-        else:
-            e = BaseEvent.objects.filter(Q(event_name__icontains=q) | Q(description__icontains=q))
-            if not request.user.has_perm('events.view_hidden_event'):
-                e = e.exclude(sensitive=True)
-            context['events'] = e
-        return render(request, 'events_search_results.html', context)
-    return render(request, 'events_search_results.html', context)
-
-
-@login_required
 @permission_required('events.view_posteventsurveyresults', raise_exception=True)
 def survey_dashboard(request):
     """ Dashboard for post-event survey results """

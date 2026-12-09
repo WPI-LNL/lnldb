@@ -1143,28 +1143,6 @@ def viewevent(request, id):
         else:
             context['survey_composites']['overall'] = overall_avg / overall_count
 
-    # Determine which apps will be visible
-    apps = []
-
-    if isinstance(event, Event2019):
-        # Spotify
-        if event.approved and request.user.has_perm('spotify.view_session'):
-            if not event.session_set.first() and not event.reviewed and not event.cancelled and not event.closed \
-                    and (request.user in [cc.crew_chief for cc in event.ccinstances.all()] or
-                         request.user.has_perm('spotify.add_session')):
-                apps.append('spotify')
-            elif event.session_set.first():
-                apps.append('spotify')
-
-        # Automatically stop accepting song requests if event is no longer eligible
-        if event.session_set.first():
-            session = event.session_set.first()
-            if session.accepting_requests and (not event.approved or event.reviewed or event.cancelled or event.closed):
-                session.accepting_requests = False
-                session.save()
-
-    context['apps'] = apps
-
     # What the subledger says this show brought in and cost. Imported here
     # rather than at the top: finance already imports the events models, and
     # this is the only place the events app looks the other way.
