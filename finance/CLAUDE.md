@@ -16,6 +16,24 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **A second bill for an event is always a correction.** Payments are measured against `latest_bill`.
 - `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it.
 
+## More rules that are easy to break
+
+- **Billing:** the worktag is confirmed with the client for every event, even when one is on file. Never offer a way to skip that. The client form keeps updating the client's worktag and fund, except when the new fund would switch the client between Student Org and Department (`models.changes_client_type`). Finance takes over an event once it is approved for billing; the events app's VP review stays as it is.
+- **Encumbrances from POs:** when a funding request or budget line runs short, the encumbrance stays on the memo's line with a warning. It is never moved to Legacy. The queue picks a PO line in advance only on an exact match of invoice number and memo. Every bill on a PO draws from the same encumbrance, and every credit gives back to it.
+- **Pre-fill sources that mislead:** Workday tags almost everything LNL buys "Audio Visual Equipment" (rentals, film rights, parts and real gear alike), so its spend category is a weak hint. The FY27 *Tracking* worktag is sometimes wrong too. Neither ever outranks the memo.
+
+## Decided against (don't build these unless the maintainer asks)
+
+Each of these was built or proposed, then rejected by the Treasurer. The reasons are in git history and `docs/plans/`.
+
+- Forecasting of any kind: the forecast, "Can we afford it?", planned purchases, the draft budget and a minimum reserve. All were removed.
+- A "history" that classifies old lines automatically, or a pinned books-start date. Every imported line is settled by hand, and the books start at the oldest line.
+- A separate Workday revenue section on Balances. Revenue lines go into the normal ledger through the normal queue.
+- Linking expenses to multi-bills. Only revenue links to a multi-bill.
+- Hand-logged expected income. "Billed, not paid" comes only from bills, and nothing counts before a bill exists. Don't flag events whose costs are waiting but which have no bill yet.
+- A second, extra bill for added charges. A second bill is always a correction.
+- Placeholder words in empty inputs, descriptions of what a page is for under its title, and green or amber buttons.
+
 ## Words (fixed; also in the glossary)
 
 - **Settle** a Workday line, never file, allocate or reconcile it. What is written is an **entry**. An entry is **charged to** a fund or FR, **linked to** an event, and payments are **received** against a bill. Internal names (`reconcile`, `unfiled_*`) stay as they are.

@@ -15,6 +15,7 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 - `manage.py` **forces** `DJANGO_SETTINGS_MODULE=lnldb.settings`, so setting the environment variable does nothing. To point a command at a scratch database, pass `--settings=<module>` on the command line, and before any migrate or seed, print `connection.settings_dict['NAME']` with the same command line to check which file you are about to change.
 - Tests: `python manage.py test <app> --parallel 16`. Parallel runs need `tblib` installed, or one failing test crashes the whole run with `cannot pickle 'traceback' object`.
 - On Windows, a few tests in `emails`, `slack`, `pdfs` and `accounts` always fail (date formats, path separators, WeasyPrint). Compare against a clean checkout before blaming your change.
+- For data to develop on (fixtures, public event names, or a production copy and the scripts in `tools/devdata/`), see `docs/develop/dev-data.rst`.
 - WeasyPrint needs cairo and pango, which most Windows machines don't have. Tests mock `write_weasyprint_pdf`. CI is the only place real WeasyPrint runs.
 
 ## Rules

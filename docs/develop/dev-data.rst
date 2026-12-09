@@ -1,0 +1,72 @@
+==================
+Data to develop on
+==================
+
+A fresh checkout's database is empty, and many pages can't be judged with nothing in them. There are three levels of
+data to work with, from none at all to a full copy of production. Use the lowest one that answers your question.
+
+Fixtures and seeds (anyone)
+===========================
+
+``python manage.py migrate`` then ``python manage.py loaddata fixtures/*.json`` gives the groups, permissions and
+other reference data the site expects. The finance app seeds its own reference data (spend categories, fund and revenue
+sources, suggestion rules) in its migrations.
+
+``python manage.py seed_test_events`` adds a spread of searchable events, for trying the event pickers. Everything it
+writes is marked, so ``seed_test_events --clear`` removes it again.
+
+Real event names, from the public API (anyone)
+==============================================
+
+``python manage.py import_real_events`` imports events from the live site's public API: name, date and location for
+approved events that are not sensitive or test events. It needs no account, and everything it brings in is already
+public. Use it to try matching memos against real event names, which is what invented names can't test. It takes the
+current fiscal year unless you give ``--fiscal-year`` (or ``--start`` and ``--end``). ``--dry-run`` shows what it would
+do, and ``--clear`` removes what it made. Run it with ``--help`` for the rest.
+
+A copy of production (with the webmaster)
+=========================================
+
+For a migration rehearsal or a question only real data can answer, the webmaster can give you a ``mysqldump`` of
+production.
+
+.. warning::
+    A production dump holds members' personal details, sessions, tokens and laptop passwords. Keep the dump and
+    anything made from it inside ``runtime/``, which git ignores, and never in the repository root or a shared or
+    synced folder. Never use it for screenshots, fixtures, tests or anything posted publicly: those use invented
+    data. Delete it when you are done.
+
+The scripts are in ``tools/devdata/``. Each one explains itself at the top.
+
+1. **Load the dump into MariaDB** of the same version as production, so ``DATABASE_URL`` can point at it. A portable
+   MariaDB in its own folder is enough.
+2. **Check out the code production runs** in a separate worktree (``git worktree add``), and dump from there, so the
+   models match the data:
+
+   .. code-block:: bash
+
+       python <lnldb>/tools/devdata/dumpdata_polymorphic.py --natural-foreign --natural-primary \
+           --exclude contenttypes --exclude auth.permission --exclude sessions --exclude watson \
+           -o runtime/prod.json
+
+   Plain ``dumpdata`` gets events wrong. Their managers are polymorphic, so it writes no ``events.baseevent`` rows
+   and every event twice, and a many-to-many link to events (multi-bills) crashes it. ``--all`` doesn't help.
+3. **Clean the export** with ``clean_dump.py``. It drops or empties links to models that no longer exist, and
+   removes permissions the code no longer defines. Otherwise ``loaddata`` stops on them.
+4. **Make a new SQLite file at the production commit**: migrate it, ``flush`` it, then load with
+   ``loaddata_quiet.py``. That pauses the search index; plain ``loaddata`` fails on it. Use
+   ``--settings`` or ``DATABASE_URL`` to point at the new file, never at ``runtime/lnldb.db``.
+5. **Fix the site rows.** ``migrate`` creates ``example.com`` as site 1, and production's site loads as site 2. Make
+   site 1 production's domain and point the redirect tables' ``site_id`` at it.
+6. **Check out your branch and migrate the copy.** This is the rehearsal: a migration that fails here fails in
+   production. Then run ``python manage.py buildwatson``.
+
+Moving finance work onto a copy
+-------------------------------
+
+Until finance is in production, the Treasurer's books live in a local SQLite file. ``move_finance_work.py`` moves them
+into a migrated production copy. It relinks each event through the production id that ``import_real_events`` left
+in its notes, or by its name when exactly one event has it. It credits every row to one local account (``--user``),
+does everything in one transaction, and checks the row counts at the end. It doesn't move bills or multi-bills,
+because the copy already has production's real ones. ``clear_finance.py`` empties a copy's finance tables first, if
+you need to load the work some other way.
