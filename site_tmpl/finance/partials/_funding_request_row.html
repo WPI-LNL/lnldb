@@ -1,0 +1,27 @@
+{% comment %}
+    One funding request's row on the SGA Funding tab, shared by the open
+    requests and the folded closed ones so the two tables stay alike.
+    Expects ``fr``, from FundingRequest.objects.with_totals().
+{% endcomment %}
+{% load finance_extras %}
+<tr class="{% if fr.is_projection %}fin-row-projection{% endif %}">
+    <td>
+        <a href="{% url 'finance:fr-detail' fr.pk %}">{{ fr.name }}</a>
+        {% if fr.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
+        {% if fr.closed %}<span class="fin-tag">Closed</span>{% endif %}
+    </td>
+    <td>{{ fr.reference|or_dash }}</td>
+    <td>FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
+    <td class="fin-num">{% requested fr %}</td>
+    <td class="fin-num">{% approved fr %}</td>
+    <td class="fin-num {{ fr.total_spent|negate|money_class }}">{{ fr.total_spent|negate|money }}</td>
+    <td class="fin-num {{ fr.total_remaining|money_class }}">
+        {{ fr.total_remaining|money }}
+    </td>
+    <td>{% if fr.approved_known %}{% burndown_bar fr.total_spent fr.total_awarded %}{% endif %}</td>
+    <td class="fin-num">
+        {{ fr.total_received|money }}
+        <div class="fin-muted">{{ fr.reimbursement_status }}</div>
+    </td>
+    <td><a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-default">&rsaquo;</a></td>
+</tr>

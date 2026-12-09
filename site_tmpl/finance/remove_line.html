@@ -1,0 +1,63 @@
+{# Removing a Workday line imported by mistake (finance.corrections): what goes with it, and why. #}
+{% extends 'finance/base_titled.html' %}
+{% load finance_extras %}
+
+{% block fin_back %}<a class="fin-page-back hidden-print" href="{% url 'finance:txn-detail' txn.pk %}">&larr; Back</a>{% endblock %}
+
+{% block fin_content %}
+    <div class="row">
+        <div class="col-md-7">
+            <div class="fin-panel">
+                <div class="fin-panel-body">
+                    <dl class="fin-kv">
+                        <dt>Date</dt><dd>{{ txn.accounting_date|date:"M j, Y" }}</dd>
+                        <dt>Amount</dt><dd class="{{ txn.net_amount|money_class }}"><strong>{{ txn.net_amount|money }}</strong></dd>
+                        <dt>Payee</dt><dd>{{ txn.payee|default:"—" }}</dd>
+                        <dt>Reference</dt><dd>{% if txn.reference %}<code>{{ txn.reference }}</code>{% else %}—{% endif %}</dd>
+                        {% if txn.memo %}<dt>Memo</dt><dd>{{ txn.memo }}</dd>{% endif %}
+                        {% if txn.source_file %}<dt>Imported from</dt><dd>{{ txn.source_file }}</dd>{% endif %}
+                    </dl>
+
+                    <div class="alert alert-info">
+                        A Workday line is Workday's record, so it is normally never changed. This is for one that
+                        shouldn't have been imported: the wrong file, a line read with its columns shifted, or one
+                        imported twice. If Workday really has it, importing an export that has it brings it back.
+                    </div>
+
+                    {% if plan.entries %}
+                        <p><strong>{{ plan.entries|length }} entr{{ plan.entries|length|pluralize:"y,ies" }} on it go{{ plan.entries|length|pluralize:"es," }} too</strong>, as <em>Remove entry</em> would take {{ plan.entries|length|pluralize:"it,them" }} off:</p>
+                        <ul>
+                            {% for entry in plan.entries %}
+                                <li>{{ entry.description|default:"(untitled)" }} &middot; {{ entry.amount|money }}{% if entry.status == 'settled' %} &middot; settled{% endif %}{% if entry.encumbrance %} &middot; goes back on the encumbrance “{{ entry.encumbrance.description }}”{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                        <p class="fin-muted fin-small">A bill marked paid from this payment is marked unpaid again if what is left no longer covers it.</p>
+                    {% endif %}
+                    {% if plan.closed_year %}
+                        <div class="alert alert-warning">
+                            FY{{ txn.fiscal_year|stringformat:"s"|slice:"2:" }} is closed. Removing this line makes that
+                            year's figures on the Balances tab differ from what was closed.
+                        </div>
+                    {% endif %}
+
+                    {% if plan.blocked %}
+                        <div class="alert alert-warning">{{ plan.blocked }}</div>
+                        <a href="{% url 'finance:txn-detail' txn.pk %}" class="btn btn-default">Back</a>
+                    {% else %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <div class="form-group{% if form.reason.errors %} has-error{% endif %}">
+                                <label class="control-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+                                {{ form.reason }}
+                                {% for error in form.reason.errors %}<span class="help-block">{{ error }}</span>{% endfor %}
+                                <span class="help-block">{{ form.reason.help_text }}</span>
+                            </div>
+                            <a href="{% url 'finance:txn-detail' txn.pk %}" class="btn btn-default">Cancel</a>
+                            <button type="submit" class="btn btn-danger">Remove this line</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
