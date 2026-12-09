@@ -27,6 +27,10 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 - **Bootstrap 5 only.** `data/tests/test_front_end.py` fails if Bootstrap 3 or 4 markup or a CDN link comes back. Every page has to work in both light and dark mode; see `docs/develop/front-end.rst`.
 - **No real data in anything public.** Screenshots, fixtures, PR text and docs use invented names and figures. The repository is public.
 - **Removed features stay removed:** the old equipment inventory, MDM and software inventory, password rotation, the Snipe checkout pages, Slack message reports, the Messages page (SMS, announcements) and everything RT. `inventory/api.py` (the Snipe-IT client) is kept on purpose, so checkout can be rebuilt on it.
+- **No hardcoded vocabularies.** Lists people may want to change (categories, sources, codes, rules, colours) are models editable in the Django admin, seeded by a migration, not constants in code. A change to them should never need a code push.
+- **Hard to get wrong, never impossible.** Make the common mistake hard to make by accident (a warning, a confirmation, a default), but leave a deliberate way through for the unusual case. Finance's checks are the model for this.
+- **django-reversion:** a model saved through a view must be registered (`@reversion.register`), or the save fails with `RegistrationError`. A page that reads history must cope with versions saved before a schema change, which raise `RevertError`.
+- **Changing the events models** (fields, relations, primary keys, pricing, migrations 0017 or 0019) affects finance's money records. Read `docs/plans/events-overhaul-dependencies.md` first.
 - Areas have their own CLAUDE.md with rules that apply only there, such as `finance/CLAUDE.md`. Read it before working in that area.
 
 ## How work is done

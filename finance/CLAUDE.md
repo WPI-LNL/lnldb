@@ -20,6 +20,9 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 
 - **Billing:** the worktag is confirmed with the client for every event, even when one is on file. Never offer a way to skip that. The client form keeps updating the client's worktag and fund, except when the new fund would switch the client between Student Org and Department (`models.changes_client_type`). Finance takes over an event once it is approved for billing; the events app's VP review stays as it is.
 - **Encumbrances from POs:** when a funding request or budget line runs short, the encumbrance stays on the memo's line with a warning. It is never moved to Legacy. The queue picks a PO line in advance only on an exact match of invoice number and memo. Every bill on a PO draws from the same encumbrance, and every credit gives back to it.
+- **No supplier-specific logic in code** ("if Barbizon, then this category"). Suggestions come from the memo, Workday's own columns, and the admin-editable suggestion rules.
+- **Projection (315-AG) is a starting position, not a lock.** Projection purchases on a funding request are often paid from 226-AG and paid back there. Counting money on the other side is the `partition-crossed` check, a tick and a reason, never a refusal.
+- **Import identity:** Workday's Operational Transaction names a document, not a line, and identical lines can be real. The ledger holds as many copies of a line as the fullest export ever showed (`importers._resolve_duplicates`). Imports read CSV and .xlsx alike.
 - **Pre-fill sources that mislead:** Workday tags almost everything LNL buys "Audio Visual Equipment" (rentals, film rights, parts and real gear alike), so its spend category is a weak hint. The FY27 *Tracking* worktag is sometimes wrong too. Neither ever outranks the memo.
 
 ## Decided against (don't build these unless the maintainer asks)
