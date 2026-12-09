@@ -152,11 +152,6 @@ LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
 TFV_ATTEMPTS = env.str('TFV_ATTEMPTS', 3)
 TFV_CODE_EXPIRES = env.str('TFV_CODE_EXPIRES', 600)
 
-# Mobile Device Management
-MDM_UUID = env.str('MDM_UUID', None)
-MDM_PASS = env.str('MDM_PASS', None)
-MDM_TOKEN = env.str('MDM_TOKEN', 'DEV_TOKEN')
-
 # options we don't want in our env variables...
 for key in DATABASES:
     db = DATABASES[key]
@@ -635,7 +630,3 @@ if "STATIC_ROOT" in locals() and not os.path.exists(STATIC_ROOT):
 
 if "MEDIA_ROOT" in locals() and not os.path.exists(MEDIA_ROOT):
     os.makedirs(MEDIA_ROOT)
-
-if os.path.exists(MEDIA_ROOT) and not os.path.exists(os.path.join(MEDIA_ROOT, 'profiles')):
-    os.makedirs(os.path.join(MEDIA_ROOT, 'profiles'))
-    os.makedirs(os.path.join(MEDIA_ROOT, 'software'))

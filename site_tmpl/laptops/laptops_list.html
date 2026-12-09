@@ -26,14 +26,4 @@
         </div>
         {% endfor %}
     </div>
-    {% permission request.user has 'devices.view_apps' %}
-    <div>
-        <div class="card">
-            <div class="card-header">Software</div>
-            <div class="card-body">
-                <a class="btn btn-primary" href="{% url 'mdm:apps' %}">View Software</a>
-            </div>
-        </div>
-    </div>
-    {% endpermission %}
 {% endblock %}

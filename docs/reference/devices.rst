@@ -1,7 +1,7 @@
 Devices
 =======
 
-This module is used to manage information related to LNL's managed devices (i.e. Laptops).
+This module stores the passwords for LNL's shared laptops and logs every time a member looks one up.
 
 Models
 ------
@@ -14,13 +14,5 @@ Models
 Views
 -----
 .. automodule:: devices.views
-    :members:
-    :undoc-members:
-
------
-
-Forms
------
-.. automodule:: devices.forms
     :members:
     :undoc-members:

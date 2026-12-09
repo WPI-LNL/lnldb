@@ -88,7 +88,6 @@ Equipment
     :maxdepth: 1
 
     equipment/laptop-passwords
-    equipment/mdm-software
 
 Training
 ^^^^^^^^

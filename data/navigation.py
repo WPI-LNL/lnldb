@@ -211,9 +211,8 @@ AREAS = [
     ], actions=[
         Link('New meeting', 'meetings:new', 'meetings.create_mtg', icon='plus-lg'),
     ]),
-    Area('equipment', 'Equipment', paths=('/db/laptops/', '/mdm/'), tabs=[
+    Area('equipment', 'Equipment', paths=('/db/laptops/',), tabs=[
         Tab('Laptops', 'laptops:list', 'devices.view_laptop', paths=('/db/laptops/',)),
-        Tab('MDM', 'mdm:list', lambda u: u.is_superuser, paths=('/mdm/',)),
     ]),
     Area('finance', 'Finance', paths=('/db/finance/',), tabs=[
         Tab('Dashboard', 'finance:dashboard', 'finance.view_subledger'),

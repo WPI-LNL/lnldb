@@ -5,19 +5,13 @@
     <div class="lnl-page-head"><div class="lnl-page-heading"><a class="lnl-page-back" href="{% url 'laptops:list' %}">&larr; Laptops</a><h1 class="lnl-page-title">History</h1><div class="lnl-page-sub">{{ laptop }}</div></div></div>
     <br>
     <ul class="list-group">
-        {% for type, event in events %}
+        {% for retrieval in retrievals %}
             <li class="list-group-item">
-                <span style="color: var(--bs-secondary-color)">{{ event.timestamp }}</span>
-                {% if type == 'retrieval' %}
-                    {% if event.admin %}
-                        Administrator password retrieved by {{ event.user }}
-                    {% else %}
-                        User password retrieved by {{ event.user }}
-                    {% endif %}
-                {% elif type == 'rotation' %}
-                    Passwords rotated
-                {% endif %}
+                <span style="color: var(--bs-secondary-color)">{{ retrieval.timestamp }}</span>
+                {% if retrieval.admin %}Administrator{% else %}User{% endif %} password retrieved by {{ retrieval.user }}
             </li>
+        {% empty %}
+            <li class="list-group-item">No one has looked up these passwords yet.</li>
         {% endfor %}
     </ul>
 {% endblock %}

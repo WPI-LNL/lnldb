@@ -116,8 +116,7 @@ Upgrading a library
 
 1. Download the release and put it in a new folder under ``static/vendor/``, named with the new version, with its
    licence file.
-2. Change the paths in ``site_tmpl/partials/_vendor_assets.html`` (and, for Bootstrap, in ``500.html`` and
-   ``site_tmpl/mdm/app_list.html``), and the version named in ``data/tests/test_front_end.py``.
+2. Change the paths in ``site_tmpl/partials/_vendor_assets.html`` (and, for Bootstrap, in ``500.html``), and the version named in ``data/tests/test_front_end.py``.
 3. Read the library's migration notes. For Bootstrap, check ``lnl-theme.css`` against any renamed CSS variables.
 4. Run the full test suite, then open the pages that use the library in both colour modes.
 5. Delete the old folder.

@@ -55,7 +55,6 @@ urlpatterns += [
     re_path(r'', include(('members.urls', 'members'), namespace='members')),
     re_path(r'^api/', include(('api.urls', 'api'), namespace='api')),
     re_path(r'^slack/', include(('slack.urls', 'slack'), namespace='slack')),
-    re_path(r'^mdm/', include(('devices.urls.mdm', 'mdm'), namespace="mdm")),
     re_path(r'^support/', include(('rt.urls', 'support'), namespace='support')),
     re_path(r'^spotify/', include(('spotify.urls', 'spotify'), namespace='spotify')),
     re_path(r'', include(('pages.urls', 'pages'), namespace='pages')),
