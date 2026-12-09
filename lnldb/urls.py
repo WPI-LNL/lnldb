@@ -1,4 +1,3 @@
-import debug_toolbar
 import permission
 from ajax_select import urls as ajax_select_urls
 from django.conf import settings
@@ -29,7 +28,11 @@ if settings.SAML2_ENABLED:
         re_path(r'^saml2_auth/', include('django_saml2_auth.urls', namespace='djangosaml2')),
     ]
 
-    
+if settings.USE_DEBUG_TOOLBAR:
+    import debug_toolbar
+    urlpatterns += [
+        re_path(r'^__debug__/', include(debug_toolbar.urls)),
+    ]
 
 urlpatterns += [
     # Examples:
@@ -40,7 +43,6 @@ urlpatterns += [
     re_path(r'^admin/doc/', include('django.contrib.admindocs.urls')),
     re_path(r'^admin/', admin.site.urls),
     re_path(r'^hijack/', include(hijack.urls)),
-    re_path(r'^__debug__/', include(debug_toolbar.urls)),
     re_path(r'^db/lookups/', include(ajax_select_urls)),
     re_path(r'^db/meetings/', include(('meetings.urls', 'meetings'), namespace='meetings')),
     re_path(r'^db/clients/', include(('events.urls.orgs', 'lnldb'), namespace='orgs')),

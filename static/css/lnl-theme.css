@@ -29,6 +29,17 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 .lnl-navbar .navbar-text { color: #bbb; }
 .lnl-navbar .navbar-text a { color: #ffe303; }
+/* Log out is a form button (Django 5 only logs out on a POST), drawn like the links beside it. */
+.lnl-navbar .navbar-text .lnl-navbar-link-button {
+    color: #ffe303;
+    padding: 0;
+    border: 0;
+    font-size: inherit;
+    line-height: inherit;
+    vertical-align: baseline;
+    text-decoration: none;
+}
+.lnl-navbar .navbar-text .lnl-navbar-link-button:hover { text-decoration: underline; }
 /* ---- The app shell: areas, the open area's tabs, and a list family's views ------
    data/navigation.py decides what is in each row; this only lays them out. Tab and view
    rows never wrap: on a narrow screen they scroll sideways, so every page keeps one

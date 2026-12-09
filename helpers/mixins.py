@@ -32,11 +32,9 @@ class HasPermMixin(object):
     # assumed you have to log in to have any permissions...
     @method_decorator(login_required)
     def dispatch(self, request, *args, **kwargs):
-        import six
-
         if not request.user.is_active:
             logout(request)
-        if isinstance(self.perms, six.string_types):
+        if isinstance(self.perms, str):
             if not request.user.has_perm(self.perms):
                 raise PermissionDenied
         elif not request.user.has_perms(self.perms):
@@ -54,13 +52,11 @@ class HasPermOrTestMixin(object):
     # assumed you have to log in to have any permissions...
     @method_decorator(login_required)
     def dispatch(self, request, *args, **kwargs):
-        import six
-
         if not request.user.is_active:
             logout(request)
         if self.user_passes_test(request, *args, **kwargs):
             pass  # don't check for perms; we're good.
-        elif isinstance(self.perms, six.string_types):
+        elif isinstance(self.perms, str):
             if not request.user.has_perm(self.perms):
                 raise PermissionDenied
         elif not request.user.has_perms(self.perms):

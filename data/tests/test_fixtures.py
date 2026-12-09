@@ -2,7 +2,7 @@ from glob import glob
 
 from django.core import management
 from django.test import TestCase
-from six import StringIO
+from io import StringIO
 
 
 class FixtureTestCase(TestCase):

@@ -1,0 +1,58 @@
+# What the site itself imports. One line per package the code uses directly; their own
+# dependencies are worked out by the lock.
+#
+# Do not install from this file. requirements.txt (developers, CI, the docs build) and
+# requirements_server.txt (production) are generated from these lists and pin every version.
+# To add, remove or upgrade a package, see "Dependencies" in docs/develop/contribute.rst.
+
+-c constraints.txt
+
+# Django itself. Held to one release series on purpose.
+Django>=4.2,<4.3
+
+# Django apps
+crispy-bootstrap5
+django-ajax-selects @ git+https://github.com/SukiCZ/django-ajax-selects.git@9be8292263dc03e14eeba00031f56304dcf5f8fd
+django-crispy-forms
+django-easymde
+django-environ
+django-extensions
+django-formtools
+django-hijack
+django-ical
+django-jchart
+django-markdown-deux
+django-mptt
+django-multiselectfield
+django-multiupload
+django-permission2
+django-polymorphic
+django-reversion
+django-watson
+djangorestframework
+drf-spectacular
+grafana-django-saml2-auth
+
+# Files and documents
+openpyxl
+pillow
+pypdf
+reportlab
+weasyprint
+xhtml2pdf
+
+# Outside services
+icalendar
+ldap3
+msal
+requests
+sentry-sdk
+slack_sdk
+
+# Search
+RapidFuzz
+
+# Switched on by environment variables (USE_WHITENOISE, AWS_ACCESS_KEY_ID)
+boto3
+django-storages
+whitenoise

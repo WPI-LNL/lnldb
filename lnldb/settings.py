@@ -2,11 +2,15 @@
 
 from __future__ import print_function
 
+import importlib.util
+import logging
 import os
 import re
 import sys
 import environ
 from django.urls import reverse, NoReverseMatch
+
+from lnldb.release import git_sha
 
 def here(*x):
     return os.path.abspath(os.path.join(os.path.abspath(os.path.dirname(__file__)), *x))
@@ -25,21 +29,21 @@ env.read_env(from_root(".env"))
 
 GIT_RELEASE = env.str("SOURCE_VERSION", None)
 if GIT_RELEASE is None:
-    try:
-        import raven
+    GIT_RELEASE = git_sha(from_root('.')) or "unknown build"
 
-        path = from_root('.')
-        GIT_RELEASE = raven.fetch_git_sha(path)
-    except Exception as e:
-        print(e, file=sys.stderr)
-        GIT_RELEASE = "unknown build"
+# Error reports go to Sentry when SENTRY_DSN is set. The Django integration turns itself on
+# and reports unhandled errors with the signed-in user; the logging integration also reports
+# anything logged at ERROR or above.
+SENTRY_DSN = env.str("SENTRY_DSN", default="")
+if SENTRY_DSN:
+    import sentry_sdk
+    from sentry_sdk.integrations.logging import LoggingIntegration
 
-sentry_uri = env.get_value("SENTRY_DSN", default=None)
-if sentry_uri is not None:
-    RAVEN_CONFIG = {
-        'dsn': sentry_uri,
-        'release': GIT_RELEASE,
-    }
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        release=GIT_RELEASE,
+        integrations=[LoggingIntegration(event_level=logging.ERROR)],
+    )
 
 SNIPE_URL = env.str('SNIPE_URL', '')
 SNIPE_API_KEY = env.str('SNIPE_API_KEY', '')
@@ -180,25 +184,25 @@ SITE_ID = 1
 # to load the internationalization machinery.
 USE_I18N = False
 
-# If you set this to False, Django will not format dates, numbers and
-# calendars according to the current locale.
-USE_L10N = True
-
 # Set the default formatting for localized input fields (i.e. time)
 FORMAT_MODULE_PATH = ['lnldb.formats']
 
 # If you set this to False, Django will not use timezone-aware datetimes.
 USE_TZ = True
 
+# Where uploaded files go. STORAGES replaced DEFAULT_FILE_STORAGE, which Django 5.1 ignores
+# without a word: with the old setting, a server on S3 would quietly save uploads to its own disk.
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 if env.str("AWS_ACCESS_KEY_ID", ""):
-    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+    STORAGES['default'] = {'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage'}
+    # django-storages reads these four by name.
     AWS_ACCESS_KEY_ID = env.str('AWS_ACCESS_KEY_ID')
     AWS_SECRET_ACCESS_KEY = env.str('AWS_SECRET_ACCESS_KEY')
     AWS_STORAGE_BUCKET_NAME = env.str('AWS_STORAGE_BUCKET_NAME')
     AWS_S3_REGION_NAME = env.str("AWS_S3_REGION_NAME")
-    # if env.str("AWS_S3_HOST", ""):
-    #     AWS_S3_HOST = env.str("AWS_S3_HOST")
-    S3_USE_SIGV4 = True
 else:
     # Absolute filesystem path to the directory that will hold user-uploaded files.
     # Example: "/home/media/media.lawrence.com/media/"
@@ -257,7 +261,6 @@ TEMPLATES = [{
             'django.template.context_processors.request',
             'django.contrib.auth.context_processors.auth',
             'django.contrib.messages.context_processors.messages',
-            'django.template.context_processors.request',  # removed in 1.10
             'django.template.context_processors.static',
             'django.template.context_processors.media',
             'data.context_processors.flags',
@@ -273,10 +276,14 @@ TEMPLATES = [{
 
 FORM_RENDERER = 'django.forms.renderers.TemplatesSetting'
 
+# The debug toolbar is a development tool: it loads only where it is installed
+# (requirements.txt, not requirements_server.txt) and DEBUG is on.
+USE_DEBUG_TOOLBAR = DEBUG and importlib.util.find_spec('debug_toolbar') is not None
 DEBUG_TOOLBAR_CONFIG = {
     'SHOW_TOOLBAR_CALLBACK': lambda x: DEBUG and x.META['SERVER_NAME'] != "testserver",
     'IS_RUNNING_TESTS': False
 }
+DEBUG_TOOLBAR_MIDDLEWARE = ('debug_toolbar.middleware.DebugToolbarMiddleware',) if USE_DEBUG_TOOLBAR else tuple()
 
 USE_WHITENOISE = env.bool("USE_WHITENOISE", default=False)
 WN_MIDDLEWARE = ('whitenoise.middleware.WhiteNoiseMiddleware',) if USE_WHITENOISE else tuple()
@@ -292,7 +299,7 @@ MIDDLEWARE = (
                  # Uncomment the next line for simple clickjacking protection:
                  # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
                  # 'events.middleware.ContactReminderMiddleware',
-                 'debug_toolbar.middleware.DebugToolbarMiddleware',
+             ) + DEBUG_TOOLBAR_MIDDLEWARE + (
                  'data.middleware.SwappableRedirectMiddleware',
                  'data.middleware.HttpResponseNotAllowedMiddleware',
                  'hijack.middleware.HijackUserMiddleware',
@@ -339,12 +346,9 @@ INSTALLED_APPS = (
     'crispy_forms',
     'crispy_bootstrap5',
     'formtools',
-    'lineage',
     'multiselectfield',
     'ajax_select',
     'watson',
-    'debug_toolbar',
-    'raven.contrib.django.raven_compat',
     'permission',
     'reversion',
     'hijack',
@@ -358,20 +362,10 @@ INSTALLED_APPS = (
 )
 if SAML2_ENABLED:
     INSTALLED_APPS += ('django_saml2_auth',)
-if TESTING:
-    # bypass migrations for unit tests. **MUCH** faster
-    try:
-        import test_without_migrations  # NOQA
-
-        INSTALLED_APPS += ('test_without_migrations',)
-    except:
-        pass
+if USE_DEBUG_TOOLBAR:
+    INSTALLED_APPS += ('debug_toolbar',)
 
 MIGRATION_MODULES = {'redirects': 'data.redirects_migrations'}
-
-SHOW_HIJACKUSER_IN_ADMIN = False
-HIJACK_ALLOW_GET_REQUESTS = True
-# Needed since Hijack doesn't support custom UserAdmin
 
 
 GA_ID = env.str("GA_ID", "")
@@ -405,15 +399,10 @@ LOGGING = {
             'formatter': 'console',
             'class': 'logging.StreamHandler',
         },
-        'sentry': {
-            'level': 'ERROR',
-            'filters': ['require_debug_false'],
-            'class': 'raven.contrib.django.raven_compat.handlers.SentryHandler',
-        },
     },
     'loggers': {
         'django': {
-            'handlers': ['console', 'sentry'],
+            'handlers': ['console'],
         },
         'events.perms': {
             'level': 'DEBUG' if DEBUG else 'INFO',

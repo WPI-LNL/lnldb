@@ -13,7 +13,6 @@ from django.db.models import Count, Sum
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
-from six import python_2_unicode_compatible
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
@@ -227,7 +226,6 @@ class OptimizedEventManager(PolymorphicManager):
                                                  .select_related('projection')
 
 
-@python_2_unicode_compatible
 @reversion.register(follow=['extrainstance_set', 'arbitraryfees'])
 class BaseEvent(PolymorphicModel):
     """
@@ -1014,7 +1012,6 @@ class Event2019(BaseEvent):
         verbose_name = '2019 Event'
 
 
-@python_2_unicode_compatible
 class Building(models.Model):
     """ Used to group locations together in forms """
 
@@ -1029,7 +1026,6 @@ class Building(models.Model):
         ordering = ['name']
 
 
-@python_2_unicode_compatible
 class Location(models.Model):
     """ A place where an event, event setup or meeting can happen"""
     name = models.CharField(max_length=64)
@@ -1070,7 +1066,6 @@ class ExtraInstance(models.Model):
         return "%s ($%s)" % (self.extra.name, self.cost)
 
 
-@python_2_unicode_compatible
 class Extra(models.Model):
     """ An additional item or service to be added to an event (i.e. mirror ball) """
     name = models.CharField(max_length=64)
@@ -1108,7 +1103,6 @@ class Rental(models.Model):
         return f'{self.name} rental for {self.event}'
 
 
-@python_2_unicode_compatible
 class Category(models.Model):
     """ A category """
     name = models.CharField(max_length=16)
@@ -1117,7 +1111,6 @@ class Category(models.Model):
         return self.name
 
 
-@python_2_unicode_compatible
 class Service(models.Model):
     """
         Some chargable service that is added to an event;
@@ -1263,7 +1256,6 @@ class Projection(Service):
     pass
 
 
-@python_2_unicode_compatible
 class ServiceInstance(models.Model):
     """
         An instance of a service associated with a specific event.
@@ -1297,7 +1289,6 @@ class Quote(models.Model):
         ordering = ("-date_generated",)
 
 
-@python_2_unicode_compatible
 class CCReport(models.Model):
     """ Crew Chief post-event report """
     icon = 'chat'
@@ -1317,7 +1308,6 @@ class CCReport(models.Model):
         return ", ".join([x.name for x in self.for_service_cat.all()])
 
 
-@python_2_unicode_compatible
 class Organization(models.Model):
     """ AKA: A Client """
     icon = 'mortarboard'
@@ -1426,7 +1416,6 @@ class OrgBillingVerificationEvent(models.Model):
 
 
 # stats and the like
-@python_2_unicode_compatible
 class Hours(models.Model):
     """ Number of hours a particular crew member put in working at a particular event """
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="hours")
@@ -1583,7 +1572,6 @@ class EventOccurrence(models.Model):
         ordering = ('start',)
 
 
-@python_2_unicode_compatible
 class PostEventSurvey(models.Model):
     """ Survey sent to clients after an event to collect their feedback """
     # metadata
@@ -1672,7 +1660,6 @@ DAYS_OF_WEEK = (
 )
 
 
-@python_2_unicode_compatible
 class OfficeHour(models.Model):
     """ A listing for an officer's Office Hours """
     officer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

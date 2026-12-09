@@ -1,6 +1,5 @@
 import logging
 import inspect
-from six import string_types
 
 from django.core.exceptions import PermissionDenied
 from permission.logics import PermissionLogic
@@ -33,7 +32,7 @@ class AssocUsersCustomPermissionLogic(PermissionLogic):
             logger.debug("%s is not an active user" % user_obj)
             return False
         # get all authorized_users in the object
-        if isinstance(self.field_name, string_types):
+        if isinstance(self.field_name, str):
             self.field_name = [self.field_name]
         for lookup in self.field_name:
             authorized_users = field_lookup(obj, lookup)

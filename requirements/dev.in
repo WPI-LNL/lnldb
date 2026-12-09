@@ -1,0 +1,20 @@
+# What developers, CI and the docs build install: the site, plus the tools around it.
+# Generates requirements.txt.
+
+-r base.in
+
+# Tests
+coverage
+coveralls
+factory_boy
+model-bakery
+tblib  # parallel test runs crash on the first failing test without it
+
+# Development
+django-debug-toolbar
+flake8
+
+# Docs
+Sphinx
+sphinx-issues
+sphinx-rtd-theme

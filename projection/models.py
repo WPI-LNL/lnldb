@@ -2,7 +2,6 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.utils.functional import cached_property
-from six import python_2_unicode_compatible
 
 EXPIRY_WARNING_DAYS = 30
 
@@ -18,7 +17,6 @@ PIT_CHOICES = (
 )
 
 
-@python_2_unicode_compatible
 class Projectionist(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     # pit_level = models.CharField(choices=PIT_CHOICES,max_length=2,null=True,blank=True)
@@ -73,7 +71,6 @@ class Projectionist(models.Model):
         )
 
 
-@python_2_unicode_compatible
 class PITLevel(models.Model):
     """ Projectionist In Training (PIT) levels """
     name_short = models.CharField(max_length=3)

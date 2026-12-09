@@ -1,6 +1,5 @@
 import datetime
 
-from six import string_types
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
@@ -215,7 +214,7 @@ class DefaultLNLEmailGenerator(object):  # yay classes
                  build_html=True,
                  body=None,
                  attachments=None):
-        if isinstance(to_emails, string_types):
+        if isinstance(to_emails, str):
             to_emails = [to_emails]
         if context is None:
             context = {}
@@ -433,7 +432,7 @@ class BasicEmailGenerator(object):
     """ Non-HTML email with no LNL branding or formatting. Uses no-reply address by default. """
     def __init__(self, to_emails=settings.DEFAULT_TO_ADDR, from_email=settings.EMAIL_FROM_NOREPLY, reply_to=None,
                  bcc=None, context=None, template_basename="emails/email_basic", body=None):
-        if isinstance(to_emails, string_types):
+        if isinstance(to_emails, str):
             to_emails = [to_emails]
         if context is None:
             context = {}

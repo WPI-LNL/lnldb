@@ -8,7 +8,6 @@ from django.core.validators import MinValueValidator,MaxValueValidator
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
-from six import python_2_unicode_compatible
 from django.dispatch import receiver
 
 from data.storage import OverwriteStorage
@@ -36,7 +35,6 @@ carrier_choices = (
 )
 
 
-@python_2_unicode_compatible
 class User(AbstractUser):
     """Extended User Class"""
     def save(self, *args, **kwargs):
@@ -191,7 +189,6 @@ def path_and_rename(instance, filename):
     return os.path.join(upload_to, filename)
 
 
-@python_2_unicode_compatible
 class ProfilePhoto(Model):
     """ Officer profile photo """
     officer = OneToOneField(User, on_delete=CASCADE, related_name="img")

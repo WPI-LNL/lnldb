@@ -213,6 +213,49 @@ time to learn more about it! And if you are struggling with writing any of your 
 that have already been written for the existing code.
 
 
+Dependencies
+============
+
+The packages the project installs are kept in two layers.
+
+**The lists you edit** are in the ``requirements`` folder. They name only the packages our own code uses, with no
+version numbers:
+
+- ``base.in``: what the site itself imports.
+- ``server.in``: ``base.in`` plus what only production needs (the MySQL driver).
+- ``dev.in``: ``base.in`` plus what developers, CI and the docs build need (test tools, the debug toolbar, Sphinx).
+- ``constraints.txt``: versions the project deliberately holds back, each with a comment saying why.
+
+**The files everyone installs from** are generated from those lists and pin the exact version of every package,
+including the ones our packages depend on:
+
+- ``requirements.txt``, from ``dev.in``. Developers, CI and Read the Docs install this.
+- ``requirements_server.txt``, from ``server.in``. Production installs this.
+
+Never edit the two generated files by hand. To add, remove or upgrade a package, change the lists and generate the
+files again with `uv <https://docs.astral.sh/uv/>`_, from the top of the repository:
+
+.. code-block:: bash
+
+    uv pip compile requirements/dev.in --universal --python-version 3.12 -o requirements.txt
+    uv pip compile requirements/server.in --universal --python-version 3.12 -o requirements_server.txt
+
+Run as written, these keep every version that is already pinned and only add or remove what your change to the lists
+needs. To move packages to their newest versions, add ``--upgrade`` (everything) or ``--upgrade-package <name>``
+(one package) to both commands. Then install the result, run the tests, and commit the lists and the generated files
+together.
+
+A few rules:
+
+- Add a package to ``base.in`` only if our code imports it or names it in ``INSTALLED_APPS``. A package that is
+  needed only because another package needs it does not go in the lists; the generated files pick it up.
+- Django is held to one release series in ``base.in`` on purpose. Moving to a new series is a project of its own, not
+  a routine upgrade.
+- If a newer version of something breaks the site, hold it in ``constraints.txt`` with a comment saying what breaks
+  and what would let the hold go.
+- The debug toolbar loads only when it is installed and ``DEBUG`` is on, so it never runs in production.
+
+
 Documentation
 =============
 

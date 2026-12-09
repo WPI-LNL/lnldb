@@ -8,14 +8,18 @@
 
         <div class="collapse navbar-collapse justify-content-end" id="lnl-nav-collapse">
             {% include 'partials/_theme_switch.html' %}
-            <span class="navbar-text">
+            <div class="navbar-text">
             {% if user.is_authenticated %}
                 Logged in as <a href="#">{{ user }}</a> &middot;
-                <a href="{% url "accounts:logout" %}">Log Out</a>
+                {# A form, not a link: Django 5 only logs out on a POST. #}
+                <form method="post" action="{% url "accounts:logout" %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-link lnl-navbar-link-button">Log Out</button>
+                </form>
             {% else %}
                 <a href="{% url "accounts:login" %}"> Log In </a>
             {% endif %}
-            </span>
+            </div>
         </div>
     </div>
 </nav>

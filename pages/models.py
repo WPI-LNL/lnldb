@@ -2,11 +2,9 @@ from django.db import models
 from django.conf import settings
 from django.contrib.auth.models import Group
 
-from six import python_2_unicode_compatible
 
 
 # Create your models here.
-@python_2_unicode_compatible
 class Page(models.Model):
     """ Custom dynamic page using the static site stylesheets """
     title = models.CharField(max_length=64)
@@ -28,7 +26,6 @@ class Page(models.Model):
         return self.title
 
 
-@python_2_unicode_compatible
 class CarouselImg(models.Model):
     """ Image to be displayed as part of a carousel on a custom page """
     internal_name = models.CharField(max_length=64)

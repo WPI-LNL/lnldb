@@ -19,7 +19,6 @@ from events.models import BaseEvent, Category, EventOccurrence
 from meetings.models import Meeting
 from helpers.mixins import HasPermMixin
 
-from six import string_types
 
 
 class BaseFeed(ICalFeed):
@@ -287,7 +286,7 @@ def timestamp_to_datetime(timestamp):
     Converts string timestamp to datetime
     with json fix
     """
-    if isinstance(timestamp, string_types):
+    if isinstance(timestamp, str):
 
         if len(timestamp) == 13:
             timestamp = int(timestamp) / 1000

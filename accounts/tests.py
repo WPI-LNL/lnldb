@@ -6,8 +6,9 @@ from django.conf import settings
 from django.core import management
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
+from django.template.loader import render_to_string
 from django.utils import timezone
-from six import StringIO
+from io import StringIO
 
 from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory, OrgFactory, Event2019Factory
@@ -238,6 +239,19 @@ class AccountsTestCase(ViewTestCase):
         # Logout and check that it goes to the login page
         self.client.logout()
         self.assertOk(self.client.get(reverse("accounts:login")))
+
+    def test_logout_is_a_post(self):
+        # Django 5 only logs out on a POST, so both menus must offer a form and never a plain link
+        logout_url = reverse("accounts:logout")
+        shell = self.client.get(reverse("home")).content.decode()
+        # A page wearing the public bar (my.nav.html), drawn for a signed-in user
+        public = render_to_string("registration/logout.html", {}, request=self.client.get(reverse("home")).wsgi_request)
+        for html in (shell, public):
+            self.assertIn('<form method="post" action="%s"' % logout_url, html)
+            self.assertNotIn('href="%s"' % logout_url, html)
+
+        self.assertOk(self.client.post(logout_url))
+        self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_mdc(self):
         self.setup()

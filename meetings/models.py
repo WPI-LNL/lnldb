@@ -5,7 +5,6 @@ from django.conf import settings
 from django.db import models
 from django.urls.base import reverse
 from django.utils import timezone
-from six import python_2_unicode_compatible
 
 from django_extensions.db.models import TimeStampedModel
 
@@ -35,7 +34,6 @@ def get_default_email():
 #         db_table = 'meetings_meeting_attendance'
 
 
-@python_2_unicode_compatible
 def notice_events(events):
     """
     The events a meeting notice may list, soonest first: never a sensitive or a test event (#732). Used both
@@ -143,7 +141,6 @@ class MeetingAnnounce(models.Model):
         return notice_events(self.events)
 
 
-@python_2_unicode_compatible
 class TargetEmailList(models.Model):
     """ Represents a target email address (i.e. aliases) """
     name = models.CharField(max_length=16)
@@ -160,7 +157,6 @@ class AnnounceSend(models.Model):
     sent_success = models.BooleanField(default=False)
 
 
-@python_2_unicode_compatible
 class MeetingType(models.Model):
     """ Used to specify the type of meeting (i.e. Exec Board, General Body, etc.) """
     name = models.CharField(max_length=32)
