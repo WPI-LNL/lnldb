@@ -24,8 +24,15 @@ Your name in the top right corner (3) opens a menu with your profile, your prefe
 
 
 .. note::
-    LNL members can search from the box in the navigation bar. It finds events, people, clients and meetings at once,
-    but only the kinds of records you are allowed to open.
+    LNL members can search from the box in the navigation bar, or press :kbd:`/` (or :kbd:`Ctrl` + :kbd:`K`) on any
+    page to jump into it. As you type, it offers pages to go to ("billing", "new meeting", "preferences") and the best
+    matching events, people, clients and meetings; press :kbd:`Enter` to see every result. Spelling doesn't have to be
+    exact: "jhon" finds John and "harington" finds Harrington, and such close matches are marked. Words of three
+    letters or fewer, and numbers such as years, must be typed exactly.
+
+    On the results page, choose a kind of record to see all of it and to narrow it down: events by date, by whether
+    they are over, and by service; people by group and by whether they are still students. You only ever see the
+    kinds of records you are allowed to open.
 
 Quick Links
 -----------

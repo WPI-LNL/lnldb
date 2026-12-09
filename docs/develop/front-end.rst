@@ -110,6 +110,26 @@ The event list
 before. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
 link with ``events.views.list.events_url(status, **filters)``.
 
+Pages of a long list
+--------------------
+
+Every paginated list ends with the same pager: ``{% load lnldb_tags %}{% pager page %}`` with a Django ``Page``. It draws
+previous and next, the first and last pages, the pages around this one, and a "Go to page __ of N" box, and keeps the
+rest of the querystring (search, sort, filters) on every link (``site_tmpl/partials/_pager.html``). It draws nothing
+for a list that fits on one page.
+
+Search
+------
+
+``data/search.py`` is the search engine; ``data.views.search`` draws the results page (``/db/search?q=&in=``) and
+``data.views.search_quick`` answers the top bar's drop-down as JSON. Each kind of record (pages, events, people,
+clients, meetings) is a ``Kind`` with its own permission check, the words it is found by, and its filters. Names and
+titles are matched word by word in memory with RapidFuzz, allowing one typo from four letters and two from seven
+(numbers and short words must be exact); long text (descriptions, agendas, minutes) is matched exactly by the
+database. Close matches are shown only for a kind with no exact match. The "Go to" pages come from
+``data.navigation.destinations``, the same map and permissions as the menus; add other words people use for a page to
+``data.navigation.SYNONYMS``.
+
 
 Upgrading a library
 ===================

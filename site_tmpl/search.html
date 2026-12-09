@@ -1,74 +1,154 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% comment %}
-    Results from the search box in the top bar, one section per kind of record,
-    in the order people most often look for them. data.views.search decides
-    which sections this person may see.
+    Search results. One box, then a row of scopes (Everything, or one kind of
+    record), each with how many it found, so you can see where the matches are
+    before you click. Everything shows the best few of each kind and pages to go
+    to; one kind shows all of it, page by page, with that kind's filters.
+    data/search.py decides what matches and who may see what.
 {% endcomment %}
 {% block title %}{% if query %}{{ query }} | {% endif %}Search | Lens and Lights at WPI{% endblock %}
 {% block content %}
     <div class="lnl-page-head">
         <div class="lnl-page-heading">
             <h1 class="lnl-page-title">{% if query %}Results for &ldquo;{{ query }}&rdquo;{% else %}Search{% endif %}</h1>
-            {% if found %}
-                <div class="lnl-page-sub lnl-jumps">
-                    {% for title, kind, rows, more in sections %}{% if rows %}<a href="#search-{{ kind }}">{{ title }} {{ rows|length|add:more }}</a>{% endif %}{% endfor %}
+            {% if query %}
+                <div class="lnl-page-sub">
+                    {% if found %}{{ found }} found{% if kind %} in {{ kind.title|lower }}{% endif %}.{% if close_only %} Nothing matched exactly; these are close spellings.{% endif %}{% endif %}
                 </div>
             {% endif %}
         </div>
     </div>
 
-    <form class="lnl-filters d-print-none" method="get" action="{% url 'search' %}" role="search">
-        <div class="lnl-filter">
+    <form class="lnl-searchpage d-print-none" method="get" action="{% url 'search' %}" role="search">
+        {% if scope != 'all' %}<input type="hidden" name="in" value="{{ scope }}">{% endif %}
+        <div class="lnl-searchpage-box">
             <label for="search-q" class="visually-hidden">Search</label>
-            <input id="search-q" class="form-control form-control-sm lnl-find" type="search" name="q" value="{{ query }}"
-                   placeholder="Event, person, client or meeting" autofocus>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="search-q" class="form-control" type="search" name="q" value="{{ query }}" autocomplete="off"
+                   placeholder="An event, a person, a client, a meeting or a page" {% if not query %}autofocus{% endif %}>
+            <button class="btn btn-primary" type="submit">Search</button>
         </div>
-        <button class="btn btn-sm btn-outline-secondary" type="submit">Search</button>
+
+        <nav class="lnl-scopes" aria-label="Search in">
+            <ul class="nav nav-pills lnl-views">
+                {% for s in scopes %}
+                    <li class="nav-item">
+                        <a class="nav-link{% if s.active %} active{% endif %}" href="{{ s.url }}"{% if s.active %} aria-current="page"{% endif %}>
+                            {{ s.title }}{% if s.count is not None %} <span class="lnl-scope-n{% if not s.count %} is-zero{% endif %}">{{ s.count }}</span>{% endif %}
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </nav>
+
+        {% if kind.key == 'events' %}
+            <div class="lnl-filters">
+                <div class="lnl-filter">
+                    <label for="f-when">When</label>
+                    <select id="f-when" name="when" class="form-select form-select-sm">
+                        <option value="">Any time</option>
+                        <option value="upcoming"{% if filters.when == 'upcoming' %} selected{% endif %}>Not over yet</option>
+                        <option value="past"{% if filters.when == 'past' %} selected{% endif %}>Already over</option>
+                    </select>
+                </div>
+                <div class="lnl-filter">
+                    <label for="f-from">From</label>
+                    <input id="f-from" type="date" name="from" class="form-control form-control-sm" value="{{ filters.from|date:'Y-m-d' }}">
+                    <label for="f-to">to</label>
+                    <input id="f-to" type="date" name="to" class="form-control form-control-sm" value="{{ filters.to|date:'Y-m-d' }}">
+                </div>
+                <div class="lnl-filter">
+                    <label for="f-service">Service</label>
+                    <select id="f-service" name="service" class="form-select form-select-sm">
+                        <option value="">Any</option>
+                        {% for name in filter_choices %}<option{% if filters.service == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
+                {% if filter_params %}<a class="btn btn-sm btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=events">Clear filters</a>{% endif %}
+            </div>
+        {% elif kind.key == 'people' %}
+            <div class="lnl-filters">
+                <div class="lnl-filter">
+                    <label for="f-group">Group</label>
+                    <select id="f-group" name="group" class="form-select form-select-sm">
+                        <option value="">Anyone</option>
+                        {% for name in filter_choices %}<option{% if filters.group == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                        <option value="none"{% if filters.group == 'none' %} selected{% endif %}>Not a member</option>
+                    </select>
+                </div>
+                <div class="lnl-filter form-check">
+                    <input class="form-check-input" type="checkbox" id="f-student" name="student" value="1"{% if filters.student %} checked{% endif %}>
+                    <label class="form-check-label" for="f-student">Still a student</label>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
+                {% if filter_params %}<a class="btn btn-sm btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=people">Clear filters</a>{% endif %}
+            </div>
+        {% endif %}
     </form>
 
-    {% if msg %}<p class="lnl-empty">{{ msg }}</p>{% endif %}
-
-    {% if sections %}
-        {% if not found %}
-            <p class="lnl-empty-state">Nothing matches &ldquo;{{ query }}&rdquo;. Try fewer words, or part of a name.</p>
-        {% endif %}
-        {% for title, kind, rows, more in sections %}
-            {% if rows %}
-                <section class="lnl-section" aria-labelledby="search-{{ kind }}">
-                    <h2 class="lnl-section-title" id="search-{{ kind }}">{{ title }} <span class="lnl-count">{{ rows|length|add:more }}</span></h2>
-                    <ul class="lnl-rows">
-                        {% for r in rows %}
-                            <li class="lnl-row">
-                                {% if kind == 'event' %}
-                                    <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.datetime_start|date:"M j" }}</span></div>
-                                    <div class="lnl-row-main">
-                                        <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}">{{ r.event_name }}</a>
-                                        <div class="lnl-row-meta">{{ r.location }}</div>
-                                    </div>
-                                    <div class="lnl-row-tag">{{ r.status }}</div>
-                                {% elif kind == 'person' %}
-                                    <div class="lnl-row-main">
-                                        <a class="lnl-row-title" href="{% url 'accounts:detail' r.pk %}">{{ r }}</a>
-                                        <div class="lnl-row-meta">{{ r.username }}{% if r.email %} · {{ r.email }}{% endif %}</div>
-                                    </div>
-                                    <div class="lnl-row-tag">{{ r.group_str }}</div>
-                                {% elif kind == 'client' %}
-                                    <div class="lnl-row-main">
-                                        <a class="lnl-row-title" href="{% url 'orgs:detail' r.pk %}">{{ r.name }}</a>
-                                        {% if r.exec_email %}<div class="lnl-row-meta">{{ r.exec_email }}</div>{% endif %}
-                                    </div>
-                                {% elif kind == 'meeting' %}
-                                    <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime|date:"Y" }}</span><span class="lnl-date">{{ r.datetime|date:"M j" }}</span></div>
-                                    <div class="lnl-row-main">
-                                        <a class="lnl-row-title" href="{% url 'meetings:detail' r.pk %}">{{ r.meeting_type }} meeting</a>
-                                    </div>
-                                {% endif %}
-                            </li>
-                        {% endfor %}
-                    </ul>
-                    {% if more %}<p class="lnl-empty">{{ more }} more not shown. Add a word to narrow it down.</p>{% endif %}
-                </section>
-            {% endif %}
-        {% endfor %}
+    {% if not query %}
+        <p class="lnl-empty">Type part of a name, a title, a place or a page. Spelling doesn&rsquo;t have to be exact. Press <kbd>/</kbd> anywhere to search.</p>
+    {% elif not found %}
+        <p class="lnl-empty-state">
+            Nothing matches &ldquo;{{ query }}&rdquo;{% if kind %} in {{ kind.title|lower }}{% if filter_params %} with these filters{% endif %}{% endif %}.
+            {% if kind %}<a href="{{ all_url }}">Search everything</a>{% else %}Try fewer words, or part of a name.{% endif %}
+        </p>
     {% endif %}
+
+    {% for s in sections %}
+        <section class="lnl-section" aria-labelledby="search-{{ s.key }}">
+            {% if not kind %}
+                <div class="lnl-section-head">
+                    <h2 class="lnl-section-title" id="search-{{ s.key }}">{% if s.key == 'pages' %}Go to{% else %}{{ s.title }}{% endif %} <span class="lnl-count">{{ s.count }}</span></h2>
+                    {% if s.more_url %}<a class="lnl-section-more" href="{{ s.more_url }}">All {{ s.count }} {{ s.title|lower }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+                </div>
+            {% else %}
+                <h2 class="visually-hidden" id="search-{{ s.key }}">{{ s.title }}</h2>
+            {% endif %}
+
+            {% if s.key == 'pages' %}
+                <ul class="lnl-goto">
+                    {% for h in s.shown %}
+                        <li><a href="{{ h.obj.url }}">{% if h.obj.icon %}<i class="bi bi-{{ h.obj.icon }}" aria-hidden="true"></i>{% else %}<i class="bi bi-arrow-return-right" aria-hidden="true"></i>{% endif %}<span>{{ h.obj.label }}</span><span class="lnl-goto-where">{{ h.obj.where }}</span></a></li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <ul class="lnl-rows">
+                    {% for h in s.shown %}{% with r=h.obj %}
+                        <li class="lnl-row">
+                            {% if s.key == 'events' %}
+                                <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.datetime_start|date:"M j" }}</span></div>
+                                <div class="lnl-row-main">
+                                    <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}">{{ r.event_name }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <div class="lnl-row-meta">{{ r.location }}{% for o in r.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ o.name }}{% endfor %}</div>
+                                </div>
+                                <div class="lnl-row-tag">{{ r.status }}</div>
+                            {% elif s.key == 'people' %}
+                                <div class="lnl-row-main">
+                                    <a class="lnl-row-title" href="{% url 'accounts:detail' r.pk %}">{{ r }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <div class="lnl-row-meta">{{ r.username }}{% if r.email %} · {{ r.email }}{% endif %}{% if r.class_year %} · Class of {{ r.class_year }}{% endif %}</div>
+                                </div>
+                                <div class="lnl-row-tag">{{ r.group_str }}</div>
+                            {% elif s.key == 'clients' %}
+                                <div class="lnl-row-main">
+                                    <a class="lnl-row-title" href="{% url 'orgs:detail' r.pk %}">{{ r.name }}</a>{% if r.archived %}<span class="lnl-tag">Archived</span>{% endif %}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    {% if r.exec_email %}<div class="lnl-row-meta">{{ r.exec_email }}</div>{% endif %}
+                                </div>
+                            {% elif s.key == 'meetings' %}
+                                <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime|date:"Y" }}</span><span class="lnl-date">{{ r.datetime|date:"M j" }}</span></div>
+                                <div class="lnl-row-main">
+                                    <a class="lnl-row-title" href="{% url 'meetings:detail' r.pk %}">{{ r.meeting_type }} meeting</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    {% if r.location %}<div class="lnl-row-meta">{{ r.location }}</div>{% endif %}
+                                </div>
+                            {% endif %}
+                        </li>
+                    {% endwith %}{% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    {% endfor %}
+
+    {% if page %}{% pager page %}{% endif %}
 {% endblock %}

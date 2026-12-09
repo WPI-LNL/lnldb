@@ -63,6 +63,7 @@ urlpatterns += [
     re_path(r'^welcome/$', index, name="index"),
     re_path(r'^db/oldsearch$', event_search, name="events-search"),
     re_path(r'^db/search$', data.views.search, name="search"),
+    re_path(r'^db/search/quick$', data.views.search_quick, name="search-quick"),
     re_path(r'^db/survey-dashboard/$', survey_dashboard, name="survey-dashboard"),
     #    re_path(r'^db/workorderwizard-load$', data.views.workorderwizard_load, name="wizard-load"),
     #    re_path(r'^db/workorderwizard-submit$', data.views.workorderwizard_submit, name="wizard-submit"),

@@ -385,6 +385,91 @@ def build_shell(request):
     }
 
 
+# -- Going to a page by name -------------------------------------------------
+
+#: Other words people use for a page, by its label, so typing them in search finds it.
+SYNONYMS = {
+    'Billing': ('bills', 'invoices', 'invoice', 'quotes', 'payments'),
+    'Ledger': ('transactions', 'workday', 'lines', 'books'),
+    'Queue': ('import', 'settle', 'workday'),
+    'Balances': ('money', 'accounts', 'encumbrances', 'budget'),
+    'SGA Funding': ('fr', 'funding request', 'sga', 'budget'),
+    'Reports': ('report',),
+    'Dashboard': ('finance', 'treasurer'),
+    'Clients': ('organizations', 'orgs', 'groups'),
+    'Workshops': ('workshop', 'training'),
+    'Surveys': ('survey', 'feedback'),
+    'Members': ('people', 'roster', 'crew', 'members'),
+    'Training': ('trainings', 'certified', 'certifications'),
+    'Projectionists': ('projection', 'pit', 'pits', 'movies'),
+    'MDC': ('radio', 'rid', 'radio ids'),
+    'Secretary': ('membership', 'activate', 'deactivate', 'shame'),
+    'Meetings': ('meeting', 'attendance', 'gbm', 'exec'),
+    'New meeting': ('add meeting', 'create meeting', 'schedule meeting'),
+    'Laptops': ('laptop', 'passwords', 'password'),
+    'Needs a chief': ('cc', 'crew chief', 'unstaffed'),
+    'Upcoming': ('calendar', 'schedule', 'soon'),
+    'Add event': ('new event', 'create event'),
+    'Add client': ('new client', 'new organization'),
+    'Preferences': ('settings', 'notifications', 'email', 'unsubscribe', 'calendar invites'),
+    'Profile': ('me', 'my account'),
+    'Office hours': ('office', 'hours'),
+    'My events': ('my events', 'crew hours', 'cc report'),
+    'Pending review': ('billing review', 'review'),
+}
+
+
+class Destination(object):
+    """ A page someone can go to by typing its name. """
+
+    def __init__(self, label, url, area='', where='', icon=None):
+        self.label = label
+        self.url = url
+        self.area = area
+        self.where = where          # "Events › Upcoming" -- where it sits in the menus
+        self.icon = icon
+        self.synonyms = SYNONYMS.get(label, ())
+
+
+def destinations(user):
+    """
+    Every page the menus would show this user, with where each sits, for the
+    "Go to" part of search. The same permission rule as the menus, so search
+    never offers a page that then refuses.
+    """
+    out, seen = [], set()
+
+    def add(label, url, area, where, icon=None):
+        if url and url not in seen:
+            seen.add(url)
+            out.append(Destination(label, url, area, where, icon))
+
+    for a in AREAS:
+        tabs = [t for t in a.tabs if t.allowed(user)]
+        if not tabs:
+            continue
+        for act in a.actions:
+            if _allowed(user, act.perm):
+                add(act.label, act.url(), a.label, a.label, act.icon or 'plus-lg')
+        for t in tabs:
+            where = a.label if t.label == a.label else '%s › %s' % (a.label, t.label)
+            add(t.label, t.url_for(user), a.label, where, a.icon)
+            for v in t.visible_views(user):
+                label = v.label if v.label not in ('All', 'Active') else '%s: %s' % (t.label, v.label)
+                add(label, v.url(), a.label, where)
+            for act in (t.actions or ()):
+                if _allowed(user, act.perm):
+                    add(act.label, act.url(), a.label, where, act.icon)
+    if user.is_authenticated:
+        add('Profile', reverse('accounts:detail', args=[user.pk]), 'Account', 'Account')
+        add('Preferences', reverse('accounts:preferences'), 'Account', 'Account')
+        if _is_officer(user):
+            add('Office hours', reverse('my:office-hours'), 'Account', 'Account')
+        if user.is_staff:
+            add('Admin site', reverse('admin:index'), 'Account', 'Account')
+    return out
+
+
 def shell(request):
     """ Context processor: ``shell`` is computed only if a template uses it. """
     return {'shell': SimpleLazyObject(lambda: build_shell(request))}

@@ -70,3 +70,44 @@ def lnl_button_class(colour):
     if colour in ('success', 'danger', 'warning', 'info', 'light', 'dark'):
         return 'btn-' + colour
     return 'btn-primary'
+
+
+def pager_context(request, page, window=2):
+    """
+    What the page links under a long list need: first and last, the pages either
+    side of this one, previous and next, and the rest of the querystring for the
+    "Go to page" box. Every link keeps the list's other parameters (search,
+    sort, filters) and swaps only ``page``. Shared by every paginated list, so
+    they all page the same way (#978).
+    """
+    from django.http import QueryDict
+    params = request.GET.copy() if request is not None else QueryDict(mutable=True)
+    params.pop('page', None)
+    rest = params.urlencode()
+
+    def url(number):
+        return '?page=%d%s' % (number, '&' + rest if rest else '')
+
+    last = page.paginator.num_pages
+    shown = sorted({1, last} | set(range(max(1, page.number - window), min(last, page.number + window) + 1)))
+    links = []
+    for number in shown:
+        # A gap of one page is drawn as that page; anything wider as a dash.
+        if links and number - links[-1]['number'] == 2:
+            links.append({'number': number - 1, 'url': url(number - 1)})
+        elif links and number - links[-1]['number'] > 2:
+            links.append({'number': None})
+        links.append({'number': number, 'url': url(number), 'current': number == page.number})
+    return {
+        'page': page,
+        'links': links,
+        'previous_url': url(page.previous_page_number()) if page.has_previous() else None,
+        'next_url': url(page.next_page_number()) if page.has_next() else None,
+        'hidden': [(key, value) for key in params for value in params.getlist(key)],
+    }
+
+
+@register.inclusion_tag('partials/_pager.html', takes_context=True)
+def pager(context, page, window=2):
+    """ ``{% pager page %}``: the page links and "Go to page" box under a long list. Nothing for one page. """
+    return pager_context(context.get('request'), page, window)

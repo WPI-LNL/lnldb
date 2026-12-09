@@ -29,79 +29,140 @@ def maintenance(request):
     return render(request, 'maintenance.html', context)
 
 
-#: How many of each kind of result the search page lists.
-SEARCH_LIMIT = 25
+#: How many of each kind the "everything" results show before linking to the rest.
+SEARCH_PREVIEW = 5
+#: Pages in the "Go to" row of the everything results.
+SEARCH_PAGES_PREVIEW = 6
+#: Results per page when searching one kind.
+SEARCH_PER_PAGE = 25
+#: Records in the top bar's drop-down, and pages in it.
+QUICK_RECORDS = 7
+QUICK_PAGES = 3
 
 
-def _search_sections(user, q):
-    """
-    What one search finds, as ``[(title, kind, rows, more)]``, one section per
-    kind of record, each only for someone who could open that record's page:
-    the same check the page itself makes. ``more`` is how many matches were
-    left off.
-    """
-    from django.contrib.auth import get_user_model
-    from django.db.models import Q
-    from meetings.models import Meeting
-
-    sections = []
-    words = q.split()
-
-    def matching(qs, fields):
-        for word in words:
-            cond = Q()
-            for f in fields:
-                cond |= Q(**{f + '__icontains': word})
-            qs = qs.filter(cond)
-        return qs
-
-    if user.has_perm('events.view_events'):
-        events = matching(events_models.BaseEvent.objects.all(), ('event_name', 'description'))
-        if not user.has_perm('events.view_hidden_event'):
-            events = events.exclude(sensitive=True)
-        if not user.has_perm('events.view_test_event'):
-            events = events.exclude(test_event=True)
-        events = events.select_related('location').distinct().order_by('-datetime_start')
-        sections.append(('Events', 'event', list(events[:SEARCH_LIMIT]), max(events.count() - SEARCH_LIMIT, 0)))
-
-    if user.has_perm('accounts.view_member') or user.has_perm('accounts.view_user'):
-        people = matching(get_user_model().objects.all(),
-                          ('first_name', 'last_name', 'nickname', 'username', 'email'))
-        members = Q(groups__name__in=('Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive'))
-        if not user.has_perm('accounts.view_user'):
-            # Members may look each other up; anyone else's record needs View user.
-            people = people.filter(members)
-        elif not user.has_perm('accounts.view_member'):
-            people = people.exclude(members)
-        people = people.distinct().order_by('last_name', 'first_name')
-        sections.append(('People', 'person', list(people[:SEARCH_LIMIT]), max(people.count() - SEARCH_LIMIT, 0)))
-
-    if user.has_perm('events.view_org'):
-        orgs = matching(events_models.Organization.objects.filter(archived=False),
-                        ('name', 'shortname', 'exec_email')).order_by('name')
-        sections.append(('Clients', 'client', list(orgs[:SEARCH_LIMIT]), max(orgs.count() - SEARCH_LIMIT, 0)))
-
-    if user.has_perm('meetings.view_mtg_attendance'):
-        meetings = matching(Meeting.objects.all(), ('meeting_type__name', 'agenda', 'minutes'))             .select_related('meeting_type').order_by('-datetime')
-        sections.append(('Meetings', 'meeting', list(meetings[:SEARCH_LIMIT]),
-                         max(meetings.count() - SEARCH_LIMIT, 0)))
-    return sections
+def _search_scope(request, scopes):
+    scope = request.GET.get('in') or 'all'
+    return scope if scope in [k.key for k in scopes] else 'all'
 
 
 @login_required
 def search(request):
     """
-    Search events, people, clients and meetings at once, from the box in the
-    top bar. Each kind of result is shown only to someone who could open it.
+    Search the whole database from the box in the top bar. With no scope, the
+    best few of each kind of record (and pages to go to); with one, all of that
+    kind, page by page, with that kind's filters. data.search decides what
+    matches and who may see what.
     """
-    q = (request.GET.get('q') or request.POST.get('q') or '').strip()
-    context = {'query': q, 'q': q}
-    if len(q) >= 2:
-        context['sections'] = _search_sections(request.user, q)
-        context['found'] = sum(len(rows) + more for _, _, rows, more in context['sections'])
-    elif q:
-        context['msg'] = "Type at least two letters."
+    from django.core.paginator import Paginator
+    from data import search as engine
+
+    q = (request.GET.get('q') or '').strip()
+    scopes = engine.scopes_for(request.user)
+    scope = _search_scope(request, scopes)
+    context = {'query': q, 'q': q, 'scope': scope}
+
+    kind = engine.KINDS_BY_KEY.get(scope)
+    context['kind'] = kind
+    if kind is not None:
+        context['filters'] = kind.filters_from(request.GET)
+        context['filter_choices'] = kind.filter_choices()
+        filter_keys = ('from', 'to', 'when', 'service', 'group', 'student')
+        context['filter_params'] = {k: request.GET.get(k) for k in filter_keys if request.GET.get(k)}
+
+    sections = engine.run(request.user, q, 'all') if q else []
+    counts = {s.key: s.count for s in sections}
+    if kind is not None and q and context['filters']:
+        sections = engine.run(request.user, q, scope, request.GET)
+    context['scopes'] = [{'key': 'all', 'title': 'Everything', 'url': engine.url(q),
+                          'active': scope == 'all', 'count': sum(counts.values()) if q else None}] + [
+        {'key': k.key, 'title': k.title, 'url': engine.url(q, k.key), 'active': scope == k.key,
+         'count': counts.get(k.key, 0) if q else None} for k in scopes]
+
+    if not q:
+        return render(request, 'search.html', context)
+
+    if kind is None:
+        for s in sections:
+            show = SEARCH_PAGES_PREVIEW if s.key == 'pages' else SEARCH_PREVIEW
+            s.shown = s.hits[:show]
+            s.kind.load(s.shown)
+            s.more_url = engine.url(q, s.key) if s.count > show else None
+        context['sections'] = sections
+        context['found'] = sum(s.count for s in sections)
+    else:
+        section = next((s for s in sections if s.key == scope), None)
+        hits = section.hits if section else []
+        page = Paginator(hits, SEARCH_PER_PAGE).get_page(request.GET.get('page'))
+        kind.load(page.object_list)
+        if section:
+            section.shown = page.object_list
+        context['sections'] = [section] if section else []
+        context['page'] = page
+        context['found'] = len(hits)
+        context['all_url'] = engine.url(q)
+    context['close_only'] = context['found'] and all(
+        h.close for s in context['sections'] for h in s.shown)
     return render(request, 'search.html', context)
+
+
+@login_required
+def search_quick(request):
+    """
+    What the top bar's search box offers while you type, as JSON: a few pages to
+    go to, then the best records of every kind, each with where it goes.
+    """
+    from django.http import JsonResponse
+    from data import search as engine
+
+    q = (request.GET.get('q') or '').strip()
+    out = {'q': q, 'pages': [], 'records': [], 'all_url': engine.url(q) if q else reverse('search')}
+    if not q:
+        return JsonResponse(out)
+    sections = engine.run(request.user, q, 'all')
+    hits = []
+    for s in sections:
+        if s.key == 'pages':
+            shown = s.hits[:QUICK_PAGES]
+            s.kind.load(shown)
+            out['pages'] = [{'label': h.obj.label, 'where': h.obj.where, 'url': h.obj.url} for h in shown]
+        else:
+            # The best two of each kind first, so one kind cannot crowd out the rest.
+            hits += [(s, h) for h in s.hits[:QUICK_RECORDS]]
+    hits.sort(key=lambda sh: (sh[0].hits.index(sh[1]) >= 2, sh[1].sort_key()))
+    hits = hits[:QUICK_RECORDS]
+    for s in sections:
+        mine = [h for sec, h in hits if sec is s]
+        if mine:
+            s.kind.load(mine)
+    for s, h in hits:
+        out['records'].append(dict(_quick_row(s.key, h.obj), kind=s.kind.noun, close=h.close))
+    return JsonResponse(out)
+
+
+def _short_date(dt):
+    if not dt:
+        return ''
+    local = timezone.localtime(dt)
+    return '%s %d, %d' % (local.strftime('%b'), local.day, local.year)
+
+
+def _quick_row(key, obj):
+    """ Label, detail line and address of one record in the drop-down. """
+    if key == 'events':
+        when = _short_date(obj.datetime_start)
+        return {'label': obj.event_name, 'meta': ' · '.join(x for x in (when, str(obj.location or '')) if x),
+                'url': reverse('events:detail', args=[obj.pk])}
+    if key == 'people':
+        return {'label': str(obj), 'meta': obj.group_str.strip() or obj.username,
+                'url': reverse('accounts:detail', args=[obj.pk])}
+    if key == 'clients':
+        return {'label': obj.name, 'meta': 'Archived client' if obj.archived else 'Client',
+                'url': reverse('orgs:detail', args=[obj.pk])}
+    if key == 'meetings':
+        when = _short_date(obj.datetime)
+        return {'label': '%s meeting' % obj.meeting_type, 'meta': when,
+                'url': reverse('meetings:detail', args=[obj.pk])}
+    return {'label': str(obj), 'meta': '', 'url': '#'}
 
 
 def serve_file(request, att_file, forced_name=None):

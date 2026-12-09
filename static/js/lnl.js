@@ -127,11 +127,153 @@
         if (e.target.matches && e.target.matches('[data-lnl-find]')) { findIn(e.target); }
     });
 
+    /* ---- Search box in the top bar ----------------------------------------------
+       While you type, a drop-down offers pages to go to and the best records of
+       every kind (data.views.search_quick). Up and down move through it, Enter
+       opens the highlighted one (or, with none highlighted, the full results),
+       Escape closes it. "/" or Ctrl+K puts you in the box from anywhere. Without
+       JavaScript the box is a plain form that opens the results page. */
+    var KIND_ICON = {event: 'calendar-event', person: 'person', client: 'building', meeting: 'people',
+                     page: 'arrow-return-right'};
+
+    function quickSearch(form) {
+        var input = form.querySelector('input[name=q]');
+        var list = form.querySelector('.lnl-quick');
+        var endpoint = form.getAttribute('data-lnl-quick');
+        if (!input || !list || !endpoint) { return; }
+        var timer = null, pending = null, lastQuery = null, active = -1;
+
+        function items() { return list.querySelectorAll('.lnl-quick-item'); }
+
+        function setActive(i) {
+            var all = items();
+            if (!all.length) { return; }
+            active = (i + all.length) % all.length;
+            all.forEach(function (el, n) {
+                el.classList.toggle('is-active', n === active);
+                el.setAttribute('aria-selected', n === active ? 'true' : 'false');
+            });
+            input.setAttribute('aria-activedescendant', all[active].id);
+            all[active].scrollIntoView({block: 'nearest'});
+        }
+
+        function open(show) {
+            // The list hangs from the always-dark top bar but belongs to the page:
+            // draw it in the page's colour mode.
+            list.setAttribute('data-bs-theme', document.documentElement.getAttribute('data-bs-theme') || 'light');
+            list.hidden = !show;
+            input.setAttribute('aria-expanded', show ? 'true' : 'false');
+            if (!show) { active = -1; input.removeAttribute('aria-activedescendant'); }
+        }
+
+        function el(tag, cls, text) {
+            var e = document.createElement(tag);
+            if (cls) { e.className = cls; }
+            if (text) { e.textContent = text; }
+            return e;
+        }
+
+        function item(n, url, icon, label, meta) {
+            var a = el('a', 'lnl-quick-item');
+            a.href = url;
+            a.id = 'lnl-quick-' + n;
+            a.setAttribute('role', 'option');
+            a.setAttribute('aria-selected', 'false');
+            var i = el('i', 'bi bi-' + icon);
+            i.setAttribute('aria-hidden', 'true');
+            a.appendChild(i);
+            a.appendChild(el('span', 'lnl-quick-label', label));
+            if (meta) { a.appendChild(el('span', 'lnl-quick-meta', meta)); }
+            return a;
+        }
+
+        function draw(data) {
+            list.textContent = '';
+            active = -1;
+            var n = 0;
+            if (data.pages.length) {
+                list.appendChild(el('div', 'lnl-quick-head', 'Go to'));
+                data.pages.forEach(function (p) {
+                    list.appendChild(item(n++, p.url, KIND_ICON.page, p.label, p.where));
+                });
+            }
+            if (data.records.length) {
+                list.appendChild(el('div', 'lnl-quick-head', 'Found'));
+                data.records.forEach(function (r) {
+                    var meta = (r.close ? 'close match · ' : '') + r.meta;
+                    list.appendChild(item(n++, r.url, KIND_ICON[r.kind] || 'dot', r.label, meta));
+                });
+            }
+            if (!n) { list.appendChild(el('div', 'lnl-quick-none', 'Nothing matches yet.')); }
+            var all = item(n, data.all_url, 'search', 'See all results for “' + data.q + '”', '');
+            all.classList.add('lnl-quick-all');
+            list.appendChild(all);
+            open(true);
+        }
+
+        function fetchNow() {
+            var q = input.value.trim();
+            if (q.length < 2) { open(false); lastQuery = null; return; }
+            if (q === lastQuery) { open(true); return; }
+            if (pending) { pending.abort(); }
+            pending = window.AbortController ? new AbortController() : null;
+            fetch(endpoint + '?q=' + encodeURIComponent(q), {
+                credentials: 'same-origin', headers: {'Accept': 'application/json'},
+                signal: pending ? pending.signal : undefined
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+                if (data && input.value.trim() === data.q) { lastQuery = data.q; draw(data); }
+            }).catch(function () {});
+        }
+
+        input.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(fetchNow, 150);
+        });
+        input.addEventListener('focus', function () { if (input.value.trim().length >= 2) { fetchNow(); } });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (list.hidden) { fetchNow(); return; }
+                e.preventDefault();
+                setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
+            } else if (e.key === 'Enter' && !list.hidden && active >= 0) {
+                e.preventDefault();
+                window.location.href = items()[active].href;
+            } else if (e.key === 'Escape') {
+                // The first Escape closes the list and keeps what you typed (a search
+                // box would otherwise clear itself); the next one leaves the box.
+                if (!list.hidden) { e.preventDefault(); open(false); } else { input.blur(); }
+            }
+        });
+        document.addEventListener('click', function (e) { if (!form.contains(e.target)) { open(false); } });
+    }
+
+    function typing(target) {
+        return target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    }
+    document.addEventListener('keydown', function (e) {
+        var box = document.querySelector('.lnl-search input[name=q]') || document.getElementById('search-q');
+        if (!box) { return; }
+        if ((e.key === '/' && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) ||
+                (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+            e.preventDefault();
+            // On a narrow screen the box sits inside the folded menu: open it first.
+            var menu = box.closest('.navbar-collapse');
+            if (menu && !menu.classList.contains('show') && box.offsetParent === null && window.bootstrap) {
+                bootstrap.Collapse.getOrCreateInstance(menu).show();
+                setTimeout(function () { box.focus(); box.select(); }, 350);
+            } else {
+                box.focus();
+                box.select();
+            }
+        }
+    });
+
     /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
         showTabFromHash();
         document.querySelectorAll('[data-lnl-find]').forEach(function (el) { if (el.value) { findIn(el); } });
+        document.querySelectorAll('form[data-lnl-quick]').forEach(quickSearch);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

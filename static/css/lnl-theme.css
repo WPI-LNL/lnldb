@@ -40,7 +40,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 .lnl-navbar .lnl-account .btn, .lnl-navbar .lnl-theme-switch .btn { color: var(--bs-navbar-color); }
 .lnl-search { position: relative; }
-.lnl-search .bi {
+.lnl-search > .bi {
     position: absolute; left: .6rem; top: 50%; transform: translateY(-50%);
     color: #8a8a8a; pointer-events: none;
 }
@@ -192,6 +192,9 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 @media (max-width: 575.98px) {
     .lnl-row { flex-wrap: wrap; }
     .lnl-row-actions, .lnl-row-tag { flex-basis: 100%; max-width: none; justify-content: flex-start; text-align: left; padding-left: 4.5rem; }
+    /* Rows with no date column (people, clients) line up with their own title. */
+    .lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-actions,
+    .lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-tag { padding-left: 0; }
 }
 .lnl-empty { color: var(--bs-secondary-color); margin: .25rem 0 0; }
 
@@ -256,8 +259,23 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     color: var(--bs-secondary-color);
     text-align: center;
 }
-nav.lnl-pager { display: flex; justify-content: space-between; align-items: center; margin: 1rem 0; padding: 0; }
+/* ---- Pager: the same under every long list (site_tmpl/partials/_pager.html) ------
+   Pages on the left, "Go to page __ of N" on the right, so the far end of a long
+   list is one step away, not a hundred. */
+nav.lnl-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin: 1rem 0;
+    padding: 0;
+}
+nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-pager-at { color: var(--bs-secondary-color); }
+.lnl-pager-jump { display: flex; align-items: center; gap: .4rem; color: var(--bs-secondary-color); font-size: .929rem; }
+.lnl-pager-jump label { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.lnl-pager-jump input[type=number] { width: 5rem; }
 
 /* ---- Status labels and the "next step" line (the event page header) -----------
    Three tones, by what the status asks of the club: attention (someone here has to
@@ -486,3 +504,85 @@ label, .form-label { font-weight: 700; }
     --lnl-warning-row-bg: #4a2427;
     --lnl-strike-color: #8f979e;
 }
+
+/* ---- Search ---------------------------------------------------------------------
+   The results page: one big box, the scopes as a row of views with what each found,
+   then sections. "Go to" pages are a compact list, not full rows: they are a way
+   out, not records. */
+.lnl-searchpage { margin-bottom: 1.25rem; }
+.lnl-searchpage-box { position: relative; display: flex; gap: .5rem; max-width: 44rem; margin-bottom: .75rem; }
+.lnl-searchpage-box .bi-search {
+    position: absolute; left: .85rem; top: 50%; transform: translateY(-50%);
+    color: var(--bs-secondary-color); pointer-events: none;
+}
+.lnl-searchpage-box .form-control { padding-left: 2.4rem; }
+.lnl-scopes { margin-bottom: .75rem; overflow-x: auto; scrollbar-width: thin; }
+.lnl-scopes .lnl-views { flex-wrap: nowrap; white-space: nowrap; }
+.lnl-scope-n { margin-left: .25rem; font-variant-numeric: tabular-nums; font-weight: 600; opacity: .8; }
+.lnl-scope-n.is-zero { font-weight: 400; opacity: .55; }
+.lnl-goto {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: .25rem 1.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.lnl-goto a {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    padding: .35rem .5rem;
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-body-color);
+}
+.lnl-goto a:hover, .lnl-goto a:focus-visible { background-color: var(--bs-tertiary-bg); text-decoration: none; }
+.lnl-goto a > span:first-of-type { font-weight: 600; }
+.lnl-goto .bi { color: var(--bs-secondary-color); }
+.lnl-goto-where { margin-left: auto; color: var(--bs-secondary-color); font-size: .857rem; white-space: nowrap; }
+
+/* The top bar's box: a drop-down of pages and records while you type. */
+.lnl-search kbd {
+    position: absolute; right: .5rem; top: 50%; transform: translateY(-50%);
+    padding: 0 .35rem; border: 1px solid rgba(255, 255, 255, .35); border-radius: .25rem;
+    background: transparent; color: rgba(255, 255, 255, .7); font-size: .75rem; line-height: 1.4;
+    pointer-events: none;
+}
+.lnl-search .form-control:focus ~ kbd, .lnl-search .form-control:not(:placeholder-shown) ~ kbd { display: none; }
+.lnl-quick {
+    position: absolute;
+    top: calc(100% + .35rem);
+    right: 0;
+    z-index: 1050;
+    width: min(30rem, calc(100vw - 1.5rem));
+    max-height: min(70vh, 34rem);
+    overflow-y: auto;
+    padding: .35rem 0;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .18);
+}
+.lnl-quick[hidden] { display: none; }
+.lnl-quick-head {
+    padding: .4rem .9rem .2rem;
+    color: var(--bs-secondary-color);
+    font-size: .786rem;
+    font-weight: 600;
+}
+.lnl-quick-item {
+    display: flex;
+    align-items: baseline;
+    gap: .6rem;
+    padding: .4rem .9rem;
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+.lnl-quick-item:hover { background-color: var(--bs-tertiary-bg); text-decoration: none; }
+.lnl-quick-item.is-active { background-color: var(--bs-secondary-bg); color: var(--bs-emphasis-color); text-decoration: none; }
+.lnl-quick-item .bi { flex: 0 0 auto; color: var(--bs-secondary-color); }
+.lnl-quick-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lnl-quick-meta { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-size: .857rem; }
+.lnl-quick-all { border-top: 1px solid var(--bs-border-color); margin-top: .25rem; padding-top: .55rem; font-weight: 600; }
+.lnl-quick-none { padding: .5rem .9rem; color: var(--bs-secondary-color); }

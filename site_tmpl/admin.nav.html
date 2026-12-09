@@ -22,10 +22,14 @@
                     {% endfor %}
                 </ul>
                 {% if perms.data.search %}
-                    <form class="lnl-search my-2 my-lg-0 me-lg-2" action="{% url "search" %}" method="GET" role="search">
+                    <form class="lnl-search my-2 my-lg-0 me-lg-2" action="{% url "search" %}" method="GET" role="search"
+                          data-lnl-quick="{% url "search-quick" %}">
                         <i class="bi bi-search" aria-hidden="true"></i>
-                        <input type="search" class="form-control form-control-sm" name="q" placeholder="Search"
-                               aria-label="Search events, people, clients and meetings"{% if q %} value="{{ q }}"{% endif %}>
+                        <input type="search" class="form-control form-control-sm" name="q" placeholder="Search or go to"
+                               aria-label="Search events, people, clients, meetings and pages" autocomplete="off"
+                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lnl-quick"{% if q %} value="{{ q }}"{% endif %}>
+                        <kbd aria-hidden="true">/</kbd>
+                        <div class="lnl-quick" id="lnl-quick" role="listbox" aria-label="Suggestions" hidden></div>
                     </form>
                 {% endif %}
                 {% include 'partials/_theme_switch.html' %}

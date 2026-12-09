@@ -1,0 +1,37 @@
+{% comment %}
+    The page links under a long list, the same on every list in the app:
+    previous and next, first and last, the pages around this one, and a box to
+    go straight to any page (#978). Drawn by the lnldb_tags.pager tag, which
+    keeps the rest of the querystring on every link. Nothing for a list that
+    fits on one page.
+{% endcomment %}
+{% if page.has_other_pages %}
+    <nav class="lnl-pager d-print-none" aria-label="Pages">
+        <ul class="pagination pagination-sm">
+            {% if previous_url %}
+                <li class="page-item"><a class="page-link" href="{{ previous_url }}" rel="prev" aria-label="Previous page"><i class="bi bi-chevron-left" aria-hidden="true"></i></a></li>
+            {% else %}<li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left" aria-hidden="true"></i></span></li>{% endif %}
+            {% for link in links %}
+                {% if link.number is None %}
+                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                {% elif link.current %}
+                    <li class="page-item active"><span class="page-link" aria-current="page">{{ link.number }}</span></li>
+                {% else %}
+                    <li class="page-item"><a class="page-link" href="{{ link.url }}">{{ link.number }}</a></li>
+                {% endif %}
+            {% endfor %}
+            {% if next_url %}
+                <li class="page-item"><a class="page-link" href="{{ next_url }}" rel="next" aria-label="Next page"><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+            {% else %}<li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-right" aria-hidden="true"></i></span></li>{% endif %}
+        </ul>
+        <form method="get" class="lnl-pager-jump">
+            {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+            <label>Go to page
+                <input type="number" name="page" class="form-control form-control-sm"
+                       min="1" max="{{ page.paginator.num_pages }}" value="{{ page.number }}" required>
+            </label>
+            <span>of {{ page.paginator.num_pages }}</span>
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Go</button>
+        </form>
+    </nav>
+{% endif %}
