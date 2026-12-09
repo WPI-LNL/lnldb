@@ -189,30 +189,17 @@ def editattendance(request, mtg_id):
 @login_required
 @permission_required('meetings.list_mtgs', raise_exception=True)
 def listattendance(request, page=1):
-    """ List all meetings """
+    """ List all meetings: every upcoming one, then past ones ten to a page """
     context = {}
-    mtgs = Meeting.objects \
-        .select_related('meeting_type') \
-        .annotate(num_attendsees=Count('attendance'))
-    past_mtgs = mtgs.filter(datetime__lte=timezone.now()) \
-        .order_by('-datetime')
-    future_mtgs = mtgs.filter(datetime__gte=timezone.now()) \
-        .order_by('datetime')
+    mtgs = Meeting.objects         .select_related('meeting_type', 'location')         .annotate(num_attendees=Count('attendance'))
+    past_mtgs = mtgs.filter(datetime__lte=timezone.now())         .order_by('-datetime')
+    context['future'] = mtgs.filter(datetime__gte=timezone.now()).order_by('datetime')
 
     paginated = Paginator(past_mtgs, 10)
     try:
-        past_mtgs = paginated.page(page)
+        context['past'] = paginated.page(page)
     except InvalidPage:
-        past_mtgs = paginated.page(1)
-
-    paginated = Paginator(future_mtgs, 10)
-    try:
-        future_mtgs = paginated.page(page)
-    except InvalidPage:
-        future_mtgs = paginated.page(1)
-
-    context['lists'] = [("Past Meetings", past_mtgs),
-                        ("Future Meetings", future_mtgs)]
+        context['past'] = paginated.page(1)
     return render(request, 'meeting_list.html', context)
 
 

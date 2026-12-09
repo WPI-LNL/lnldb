@@ -5,7 +5,7 @@
 {% block content %}
     <div class="row">
         <div class="col-md-12">
-                <h2>Crew Chiefs for "{{ event }}"</h2>
+                <div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">Crew chiefs</h1></div></div>
                 <form method="post" action="" class="lnl-form-inline">
                 {% csrf_token %}
                 {{ formset.management_form }}

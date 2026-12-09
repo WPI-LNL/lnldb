@@ -167,6 +167,10 @@ class BaseUserList(mixins.HasPermMixin, generic.ListView):
     name = "User List"
     perms = ['accounts.view_user']
 
+    def get_queryset(self):
+        # By surname, the way people look each other up.
+        return super(BaseUserList, self).get_queryset().order_by('last_name', 'first_name', 'username')
+
     def get_context_data(self, **kwargs):
         context = super(BaseUserList, self).get_context_data(**kwargs)
         context['h2'] = self.name
@@ -179,7 +183,7 @@ class OfficerList(BaseUserList):
     """Lists LNL officers"""
     perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__name="Officer")
-    name = "Officer List"
+    name = "Officers"
     accounts_disabled_column = False
     positions = True
 
@@ -188,7 +192,7 @@ class ActiveList(BaseUserList):
     """Lists active LNL members"""
     perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__name="Active")
-    name = "Active List"
+    name = "Active members"
     accounts_disabled_column = False
     positions = False
 
@@ -197,7 +201,7 @@ class AwayList(BaseUserList):
     """Lists LNL members on away status"""
     perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__name="Away")
-    name = "Away List"
+    name = "Away"
     accounts_disabled_column = False
     positions = False
 
@@ -206,7 +210,7 @@ class AssociateList(BaseUserList):
     """Lists associate LNL members"""
     perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__name="Associate")
-    name = "Associate List"
+    name = "Associate members"
     accounts_disabled_column = False
     positions = False
 
@@ -215,7 +219,7 @@ class AlumniList(BaseUserList):
     """Lists LNL alumni"""
     perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__name="Alumni")
-    name = "Alumni List"
+    name = "Alumni"
     accounts_disabled_column = False
     positions = False
 
@@ -224,7 +228,7 @@ class InactiveList(BaseUserList):
     """Lists inactive LNL members"""
     perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__name="Inactive")
-    name = "Inactive List"
+    name = "Inactive members"
     accounts_disabled_column = True
     positions = False
 
@@ -233,7 +237,7 @@ class AllMembersList(BaseUserList):
     """Lists all LNL members"""
     perms = ['accounts.view_member']
     queryset = get_user_model().objects.filter(groups__isnull=False).distinct()
-    name = "All Members List"
+    name = "All members"
     accounts_disabled_column = False
     positions = False
 
@@ -241,7 +245,7 @@ class AllMembersList(BaseUserList):
 class LimboList(BaseUserList):
     """Lists unassociated users"""
     queryset = get_user_model().objects.filter(groups__isnull=True)
-    name = "Users without Association"
+    name = "Unaffiliated users"
     accounts_disabled_column = False
     positions = False
 

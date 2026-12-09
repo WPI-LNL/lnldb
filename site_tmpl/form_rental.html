@@ -5,7 +5,7 @@
 {% block content %}
     <div class="row">
         <div class="col-md-12">
-            <h2> {{ msg }} </h2>
+            <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">{{ msg }}</h1></div></div>
             <form action="" class="uniForm" method="post">
                 {% if helper %}
                     {% crispy form helper %}
@@ -16,12 +16,12 @@
                 {% if tags %}
                 <h3 class="h4">Pending Items</h3>
                 <table class="table table-striped">
-                    <thead style="background-color: grey; color: white">
+                    <thead class="table-dark">
                         <tr>
-                            <td>Asset Tag</td>
-                            <td>Asset Name</td>
-                            <td>Rental Price (weekly)</td>
-                            <td>Remove?</td>
+                            <th scope="col">Asset Tag</th>
+                            <th scope="col">Asset Name</th>
+                            <th scope="col">Rental Price (weekly)</th>
+                            <th scope="col">Remove?</th>
                         </tr>
                     </thead>
                     <tbody>

@@ -4,7 +4,7 @@
 {% block content %}
     <div class="row">
         <div class="col-md-12">
-                <h2> {{msg }}</h2>
+                <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">{{ msg }}</h1></div></div>
                 <form method="post" action="" class="form" enctype="multipart/form-data">
                 {% csrf_token %}
                 {{ formset.management_form }}

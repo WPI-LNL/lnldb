@@ -9,33 +9,29 @@
 
 {% block title %}{{org}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <div class="row" xmlns="http://www.w3.org/1999/html">
-        <div class="col-md-12">
-            <div class="lnl-jumbotron{% if org.delinquent %} jumbotron-delinquent-org{% endif %}">
-                {% if org.delinquent %}
-                    <strong>This organization is delinquent on one or more bills.</strong>
-                    <hr>
+    {% if org.delinquent %}
+        <div class="alert alert-danger">This client is delinquent on one or more bills.</div>
+    {% endif %}
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <a class="lnl-page-back" href="{% url 'orgs:list' %}">&larr; Clients</a>
+            <h1 class="lnl-page-title">{{ org }}{% if org.personal %} <span class="lnl-tag">Personal</span>{% endif %}</h1>
+            {% if org.shortname %}<div class="lnl-page-sub">{{ org.shortname }}</div>{% endif %}
+        </div>
+        <div class="lnl-page-actions d-print-none">
+            {% permission user has 'events.edit_org' %}
+                <a class="btn btn-outline-secondary" href="{% url "orgs:edit" org.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+                {% if user.is_superuser %}
+                    <a class="btn btn-outline-secondary" href="{% url "my:org-edit" org.id %}" title="The form the client sees">Edit as client</a>
                 {% endif %}
-                <h1>{{org }}</h1>
-                {% if org.shortname %}
-                    ({{ org.shortname }})
-                {% endif %}
-                <div class="btn-group">
-                    {% permission user has 'events.edit_org' %}
-                        <a class="btn btn-lg btn-warning" href="{% url "orgs:edit" org.id %}">Edit</a>
-                        {% if user.is_superuser %}
-                            <a class="btn btn-lg btn-primary" href="{% url "my:org-edit" org.id %}">Edit (External)</a>
-                        {% endif %}
-                    {% elpermission user has 'events.edit_org' of org %}
-                        <a class="btn btn-lg btn-primary" href="{% url "my:org-edit" org.id %}">Edit</a>
-                    {% endpermission %}
-                    {% if not org.locked %}
-                    {% permission user has 'events.transfer_org_ownership' of org %}
-                        <a class="btn btn-lg btn-success" href="{% url "my:org-transfer" org.id %}">Transfer</a>
-                    {% endpermission %}
-                    {% endif %}
-                </div>
-            </div>
+            {% elpermission user has 'events.edit_org' of org %}
+                <a class="btn btn-outline-secondary" href="{% url "my:org-edit" org.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+            {% endpermission %}
+            {% if not org.locked %}
+                {% permission user has 'events.transfer_org_ownership' of org %}
+                    <a class="btn btn-outline-secondary" href="{% url "my:org-transfer" org.id %}">Transfer ownership</a>
+                {% endpermission %}
+            {% endif %}
         </div>
     </div>
     <div class="row">

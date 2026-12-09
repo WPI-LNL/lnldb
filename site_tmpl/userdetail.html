@@ -2,49 +2,34 @@
 {% load permissionif %}
 {% block title %}{{u}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <div class="row">
-        <div class="col-md-12">
-            <div class="lnl-jumbotron" style="padding-bottom: 2%">
-                <h1> {{u}} </h1>
-		        <div class="row">
-			        <div class="col-md-8 col-lg-9">
-				        <h3>{{ u.groups.all|join:", " }}</h3>
-                        {% if u.pronouns %}
-                            <p><em>{{ u.pronouns }}</em></p>
-                        {% endif %}
-			        </div>
-                    <div class="col-md-4 col-lg-3 text-end" style="margin-top: 2.5%">
-                        {% if active == False %}
-                            <a class="btn btn-danger btn-lg" href="" disabled>Account Disabled</a>
-                        {% else %}
-                            {% if request.user.is_superuser and request.user != u %}
-                                <form action="{% url 'hijack:acquire' %}" method="POST">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="user_pk" value="{{ user.id }}">
-                                    <button type="submit" class="btn btn-danger btn-lg">Impersonate {{ another_user }}</button>
-                                    <input type="hidden" name="next" value="{{ request.path }}">
-                                </form>
-                            {% endif %}
-                            {% permission request.user has 'accounts.change_user' of u %}
-                                <a class="btn btn-info btn-lg" href="{% url "accounts:update" u.id %}">Modify</a>
-                            <!-- TODO make a perm logic so that users have accounts.change_user permission on themselves,
-                                 and then remove the below -->
-                            {% elpermission request.user == u %}
-                                <a class="btn btn-info btn-lg" href="{% url "accounts:update" u.id %}">Modify</a>
-                            {% endpermission %}
-                            {% if request.user == u and request.user.is_lnl %}
-                                <a class="btn btn-outline-secondary btn-lg" href="{% url "accounts:preferences" %}">Preferences</a>
-                            {% endif %}
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">{{ u }}{% if active == False %} <span class="lnl-status lnl-status-done">Account disabled</span>{% endif %}</h1>
+            <div class="lnl-page-sub">{{ u.groups.all|join:", " }}{% if u.pronouns %}{% if u.groups.exists %} · {% endif %}{{ u.pronouns }}{% endif %}</div>
         </div>
+        {% if active != False %}
+            <div class="lnl-page-actions d-print-none">
+                {% permission request.user has 'accounts.change_user' of u %}
+                    <a class="btn btn-outline-secondary" href="{% url "accounts:update" u.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit profile</a>
+                {% elpermission request.user == u %}
+                    <a class="btn btn-outline-secondary" href="{% url "accounts:update" u.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit profile</a>
+                {% endpermission %}
+                {% if request.user == u and request.user.is_lnl %}
+                    <a class="btn btn-outline-secondary" href="{% url "accounts:preferences" %}">Preferences</a>
+                {% endif %}
+                {% if request.user.is_superuser and request.user != u %}
+                    <form action="{% url 'hijack:acquire' %}" method="POST" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="user_pk" value="{{ u.id }}">
+                        <input type="hidden" name="next" value="{{ request.path }}">
+                        <button type="submit" class="btn btn-outline-danger">Impersonate</button>
+                    </form>
+                {% endif %}
+            </div>
+        {% endif %}
     </div>
     {% if pending_reports and request.user == u %}
-    <div class="container">
-        <div class="alert alert-warning">You have {{ pending_reports|length }} pending CC report{{ pending_reports|length|pluralize }}</div>
-    </div>
+        <div class="alert alert-warning">You owe {{ pending_reports|length }} crew chief report{{ pending_reports|length|pluralize }}. <a href="{% url 'home' %}">See them on Home</a>.</div>
     {% endif %}
     <div class="row">
         <div class="col-md-4">

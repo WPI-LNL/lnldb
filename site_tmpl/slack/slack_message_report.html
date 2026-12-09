@@ -5,7 +5,7 @@
 {% block content %}
     <div class="row">
         <div class="col">
-            <h1>Reported Details</h1>
+            <div class="lnl-page-head"><div class="lnl-page-heading"><a class="lnl-page-back" href="{% url 'slack:moderate' %}">&larr; Slack reports</a><h1 class="lnl-page-title">Reported message</h1></div></div>
             <p style="padding-top: 1%; padding-bottom: 2%">
                 <strong>Posted by: </strong>{{ posted_by|id_to_name }}<br>
                 <strong>Posted to: </strong>{{ posted_to|id_to_name|channel_from_id }}<br>

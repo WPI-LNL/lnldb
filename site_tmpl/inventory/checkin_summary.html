@@ -4,7 +4,7 @@
 {% block content %}
     <p style="float: right"><a href="{% url 'inventory:snipe_checkin' %}?checkin_from={{ checkin_from }}" class="btn btn-primary">Check in more items</a></p>
     <p>The information below has been emailed to you.</p>
-    <h1>Checkin Receipt</h1>
+    <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Check-in receipt</h1></div></div>
     <p>
         {% now 'F jS, Y H:i' %}<br>
         {{ num_assets }} assets checked in{% if num_extra_assets %}<span style="color: var(--bs-danger-text-emphasis)"> + {{ num_extra_assets }} extra</span>{% endif %}<br>

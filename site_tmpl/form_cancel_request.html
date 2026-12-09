@@ -2,9 +2,9 @@
 
 {% block title %}Cancel PIT Request | Lens and Lights at WPI{% endblock %}
 {% block content %}
-<h3>Are you sure you want to cancel this request?</h3>
+<div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Cancel this training request?</h1></div></div>
 <form action="" method="post">{% csrf_token %}
-<input class="btn btn-danger btn-lg" type="submit" value="Yes"/>  <input class="btn btn-info btn-lg" type="button" value="No" onclick="window.history.go(-1);"/>
+<button class="btn btn-danger" type="submit">Cancel the request</button> <button class="btn btn-outline-secondary" type="button" onclick="window.history.go(-1);">Keep it</button>
 </form>
 {% endblock %}
 

@@ -3,14 +3,12 @@
 {% load permissionif %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
-<div class="float-end">
-    <a class="btn btn-warning btn-lg" href="{% url "projection:list" %}"><i class="bi bi-grid icon-white"></i>&nbsp;Standard List</a>
-    {% permission request.user has 'projection.edit_pits' %}
-        <a class="btn btn-info btn-lg" href="{% url "projection:bulk-edit" %}"><i class="bi bi-fast-forward icon-white"></i>&nbsp;Bulk Update Projectionists</a>
-    {% endpermission %}
-    <a class="btn btn-info btn-lg" href="{% url "projection:pdf" %}"><i class="bi bi-printer icon-white"></i>&nbsp;PDF</a>
+<div class="lnl-page-head">
+    <div class="lnl-page-heading"><h1 class="lnl-page-title">{{ h2 }}</h1></div>
+    <div class="lnl-page-actions d-print-none">
+        <a class="btn btn-outline-secondary" href="{% url "projection:pdf" %}"><i class="bi bi-printer" aria-hidden="true"></i> PDF</a>
+    </div>
 </div>
-<h2> {{ h2 }} </h2>
 <table class="table table-striped table-bordered table-sm">
     <tr> 
         <th> User Name </th>
@@ -77,8 +75,6 @@
     </li>
 {% endfor %}
 </ul>
-{% permission request.user has 'projection.edit_pits' %}
-    <a class="btn btn-lg btn-primary" href="{% url "projection:new" %}">Create</a>
-{% endpermission %}
+
 
 {% endblock %}

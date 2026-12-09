@@ -5,16 +5,10 @@
 {% block title %}{{ h2 }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
 
 {% block content %}
-<h1>{{ h2 }}</h1>
+<div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ h2 }}</h1><div class="lnl-page-sub">{{ event.location }} · {{ event.datetime_start|date:"D M j, Y, g:i A" }} – {{ event.datetime_end|date:"g:i A" }}</div></div></div>
 
 <div class="row">
     <div class="col-md-6">
-        <h2><em>"{{ event.event_name }}"</em></h2>
-        <h3>
-            {{ event.location }}<br />
-            Started: {{ event.datetime_start }}<br />
-            Ended: {{ event.datetime_end }}
-        </h3>
         <h2>
             Contact: {% if event.contact %}
             <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>
@@ -30,7 +24,7 @@
                         <li class="list-group-item">
                             {% if org.delinquent %}
                                 <a href="{% url "orgs:detail" org.id %}">
-                                    <span style='color:red'>{{ org.retname }}
+                                    <span class="text-danger-emphasis">{{ org.retname }}
                                         <span class="bi bi-exclamation-circle" title="Delinquent client"></span>
                                     </span>
                                 </a><br />

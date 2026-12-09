@@ -1,28 +1,53 @@
 {% extends 'base_admin.html' %}
-{% block title %}Client List | Lens and Lights at WPI{% endblock %}
+{% comment %}
+    Every client that is not archived. People come here to find one client and
+    open it, so the find box comes first. A personal client and a delinquent
+    one are marked next to the name, where the eye already is, instead of in a
+    True / False column.
+{% endcomment %}
+{% block title %}Clients | Lens and Lights at WPI{% endblock %}
 {% block content %}
-<h2> Client List </h2>
-<table class="table table-striped table-bordered">
-    <thead>
-    <tr>
-        <th>Client Name</th>
-        <th>Email</th>
-        <th>User in charge</th>
-        <th>Personal Org?</th>
-    </tr>
-    </thead>
-    {% for org in orgs %}
-        <tr>
-            <td>
-                <a href="{% url "orgs:detail" org.id %}">{{org}}</a>
-                {% if org.delinquent %}
-                    <span class="bi bi-exclamation-circle" title="Delinquent client"></span>
-                {% endif %}
-            </td>
-            <td>{{ org.exec_email }}</td>
-            <td>{{ org.user_in_charge }}</td>
-            <td>{{ org.personal }}</td>
-        </tr>
-    {% endfor %}
-</table>
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">Clients</h1>
+            <div class="lnl-page-sub"><span id="client-count">{{ orgs|length }}</span> client{{ orgs|length|pluralize }}, not counting archived ones</div>
+        </div>
+    </div>
+
+    {% if orgs %}
+        <div class="lnl-filters d-print-none">
+            <div class="lnl-filter flex-grow-1">
+                <label for="client-find" class="visually-hidden">Find a client</label>
+                <input id="client-find" class="form-control form-control-sm lnl-find" type="search" placeholder="Find by name, email or contact"
+                       data-lnl-find="#client-table" data-lnl-find-count="#client-count" data-lnl-find-none="#client-none" autocomplete="off">
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle lnl-table" id="client-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Client</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Person in charge</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for org in orgs %}
+                        <tr>
+                            <td>
+                                <a href="{% url "orgs:detail" org.id %}">{{ org }}</a>
+                                {% if org.personal %}<span class="lnl-tag">Personal</span>{% endif %}
+                                {% if org.delinquent %}<span class="lnl-tag lnl-tag-danger" title="This client owes LNL money">Delinquent</span>{% endif %}
+                            </td>
+                            <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% endif %}</td>
+                            <td>{{ org.user_in_charge.get_full_name|default:org.user_in_charge }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="lnl-empty-state" id="client-none" hidden>No client matches.</p>
+    {% else %}
+        <p class="lnl-empty-state">There are no clients yet.</p>
+    {% endif %}
 {% endblock %}

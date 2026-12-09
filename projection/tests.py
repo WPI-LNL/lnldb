@@ -371,7 +371,7 @@ class ProjViewTest(ViewTestCase):
 
         resp = self.client.post("%s?contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue" %
                                 (reverse("projection:add-movies"), self.user.pk), valid_data)
-        self.assertContains(resp, "Events Added")
+        self.assertContains(resp, "Events added")
         self.assertOk(resp)
 
         # Check that event was automatically approved
@@ -392,7 +392,7 @@ class ProjViewTest(ViewTestCase):
         valid_data['form-0-name'] = "Test Movie 3"
         resp = self.client.post("%s?contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=False&save=Continue" %
                                 (reverse("projection:add-movies"), self.user.pk), valid_data)
-        self.assertContains(resp, "Events Added")
+        self.assertContains(resp, "Events added")
         self.assertOk(resp)
         movie = Event2019.objects.get(
             event_name="Test Movie 3",
@@ -406,7 +406,7 @@ class ProjViewTest(ViewTestCase):
         valid_data['form-0-name'] = "Test Movie 2"
         resp = self.client.post("%s?contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue" %
                                 (reverse("projection:add-movies"), self.user.pk), valid_data)
-        self.assertContains(resp, "Events Added")
+        self.assertContains(resp, "Events added")
         self.assertOk(resp)
         movie = Event2019.objects.get(
             event_name="Test Movie 2",

@@ -1,52 +1,31 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
+{% comment %}
+    The equipment pages' frame. It keeps its old block names (jumbotitle,
+    jumbosubtitle, buttons, body) so the pages built on it need no change, but
+    draws them as the shared page header: the breadcrumbs become the way back,
+    the title and subtitle the heading and its facts, the buttons the actions.
+{% endcomment %}
 {% block content %}
-
-    <nav aria-label="breadcrumb">
-        {% block breadcrumbs %}
-            {% if breadcrumbs %}
-                <ol class="breadcrumb">
-                    {% for pair in breadcrumbs %}
-                        <li class="breadcrumb-item{% if forloop.last %} active{% endif %}">
-                            {% if pair|is_list %}
-                                <a href="{{ pair.1 }}">{{ pair.0 }}</a>
-                            {% else %}
-                                {{ pair }}
-                            {% endif %}
-                        </li>
-                    {% endfor %}
-                </ol>
-            {% endif %}
-        {% endblock %}
-    </nav>
-
-    <div class="row">
-        <div class="col-md-12">
-            <div class="lnl-jumbotron">
-                <h1>
-                {% block jumbotitle %}
-
-                {% endblock %}
-                </h1>
-
-                <h2>
-                    {% block jumbosubtitle %}
-
-                    {% endblock %}
-                </h2>
-
-
-                <div class="actions float-end">
-                    <div class="btn-group">
-                        {% block buttons %}
-
-                        {% endblock %}
-                    </div>
-                </div>
-            </div>
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            {% block breadcrumbs %}
+                {% if breadcrumbs %}
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb lnl-breadcrumb">
+                            {% for pair in breadcrumbs %}
+                                <li class="breadcrumb-item{% if forloop.last %} active{% endif %}">
+                                    {% if pair|is_list %}<a href="{{ pair.1 }}">{{ pair.0 }}</a>{% else %}{{ pair }}{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+                {% endif %}
+            {% endblock %}
+            <h1 class="lnl-page-title">{% block jumbotitle %}{% endblock %}</h1>
+            <div class="lnl-page-sub">{% block jumbosubtitle %}{% endblock %}</div>
         </div>
+        <div class="lnl-page-actions d-print-none">{% block buttons %}{% endblock %}</div>
     </div>
-    {% block body %}
-
-    {% endblock %}
+    {% block body %}{% endblock %}
 {% endblock %}

@@ -5,13 +5,17 @@
 {% load slack %}
 {% block title %}{{m.name}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <div class="lnl-jumbotron">
-        <h1>{{ m.name }}</h1>
-
-        <h2>{{ m.datetime | daterange:m.endtime }}</h2>
-        {% permission user has 'meetings.edit_mtg' of m %}
-            <a class="btn btn-lg btn-primary" href="{% url "meetings:edit" m.id %}">Edit</a>
-        {% endpermission %}
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <a class="lnl-page-back" href="{% url 'meetings:list' %}">&larr; Meetings</a>
+            <h1 class="lnl-page-title">{{ m.name }}</h1>
+            <div class="lnl-page-sub">{{ m.datetime | daterange:m.endtime }}{% if m.location %} · {{ m.location }}{% endif %}</div>
+        </div>
+        <div class="lnl-page-actions d-print-none">
+            {% permission user has 'meetings.edit_mtg' of m %}
+                <a class="btn btn-outline-secondary" href="{% url "meetings:edit" m.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+            {% endpermission %}
+        </div>
     </div>
     <div class="row">
         <div class="col-md-2">

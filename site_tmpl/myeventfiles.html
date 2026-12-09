@@ -5,7 +5,7 @@
 {% endblock %}
 
 {% block content %}    
-    <h2> <a href="{% url "accounts:me" %}">My</a> Files for '<em>{{event }}</em>'</h2>
+    <div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">Files</h1></div></div>
     <table class="table">
         <tr>
             <th>Service</th>

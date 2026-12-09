@@ -2,7 +2,7 @@
 
 {% block title %}My Hours for '{{event}}' | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <h1><a href="{% url "my:events" %}">My</a> Hours for '<em>{{event}}</em>'</h1>
+    <div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">Crew hours</h1></div></div>
     <table class="table">
         <thead>
         <tr>
@@ -21,7 +21,7 @@
         </tr>
     {% endfor %}
     </table>
-    <a class="btn btn-primary btn-lg" href="{% url "my:hours-bulk" event.id %}">Bulk Add</a>
-    <a class="btn btn-warning btn-lg" href="{% url "my:hours-new" event.id %}">Single Add</a>
-    <a class="btn btn-warning btn-lg" href="{% url "my:events" %}">Done</a>
+    <a class="btn btn-primary" href="{% url "my:hours-bulk" event.id %}">Add hours for the crew</a>
+    <a class="btn btn-outline-secondary" href="{% url "my:hours-new" event.id %}">Add one person</a>
+    <a class="btn btn-outline-secondary" href="{% url "my:events" %}">Done</a>
 {% endblock %}

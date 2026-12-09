@@ -1,58 +1,68 @@
 {% extends 'base_admin.html' %}
-{% load static %}
-{% block title %}View Meetings | Lens and Lights at WPI{% endblock %}
+{% comment %}
+    Coming-up meetings first, all of them (there are only ever a few), because
+    the next meeting is what people come for. Past meetings follow, newest
+    first, ten to a page.
+{% endcomment %}
+{% block title %}Meetings | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    {% for name, mtgs in lists %}
-        <h1>{{ name }}</h1>
-        <div class="row">
-            <div class="col-lg-11">
-            <table class="table table-sm">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Type</th>
-                        <th>Count</th>
-                    </tr>
-                </thead>
-                {% for m in mtgs %}
-                <tr>
-                    <td><a href="{% url "meetings:detail" m.id %}">{{ m }}</a></td>
-                    <td>{{m.meeting_type}}</td>
-                    <td>{{ m.num_attendees }}</td>
-                </tr>
-                {% endfor %}
-            </table>
-            {% if name != "Meetings In Progress" %}
-            <ul class="lnl-pager">
-
-                {% if mtgs.has_previous %}
-                    <li class="previous">
-                    <a href="{% url "meetings:list_bypage" mtgs.previous_page_number %}">&larr; Previous</a>
-                {% else %}
-                    <li class="previous disabled">
-                    <a>&larr; Previous</a>
-                {% endif %}
-                
-                </li>
-        
-                
-                <li>
-                    <a href="#">Page {{ mtgs.number }} of {{ mtgs.paginator.num_pages }}</a>
-                </li>
-        
-                {% if mtgs.has_next %}
-                    <li class="next">
-                    <a href="{% url "meetings:list_bypage" mtgs.next_page_number %}">Next &rarr;</a>
-                {% else %}
-                    <li class="next disabled">
-                    <a>Next &rarr;</a>
-                {% endif %}
-                
-                </li>
-
-            </ul>
-            {% endif %}
-            </div>
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">Meetings</h1>
         </div>
-    {% endfor %}
+    </div>
+
+    <section class="lnl-section" aria-labelledby="mtg-next">
+        <h2 class="lnl-section-title" id="mtg-next">Coming up</h2>
+        {% if future %}
+            <ul class="lnl-rows">
+                {% for m in future %}
+                    <li class="lnl-row">
+                        <div class="lnl-row-when"><span class="lnl-day">{{ m.datetime|date:"D" }}</span><span class="lnl-date">{{ m.datetime|date:"M j" }}</span></div>
+                        <div class="lnl-row-main">
+                            <a class="lnl-row-title" href="{% url "meetings:detail" m.id %}">{{ m.meeting_type }}</a>
+                            <div class="lnl-row-meta">{{ m.datetime|date:"g:i A" }}{% if m.location %} · {{ m.location }}{% endif %}</div>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="lnl-empty">No meetings are scheduled.{% if perms.meetings.create_mtg %} <a href="{% url 'meetings:new' %}">Schedule one</a>.{% endif %}</p>
+        {% endif %}
+    </section>
+
+    <section class="lnl-section" aria-labelledby="mtg-past">
+        <h2 class="lnl-section-title" id="mtg-past">Past meetings</h2>
+        {% if past %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle lnl-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Type</th>
+                            <th scope="col" class="text-end">Attended</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in past %}
+                            <tr>
+                                <td><a href="{% url "meetings:detail" m.id %}">{{ m.datetime|date:"D M j, Y" }}</a></td>
+                                <td>{{ m.meeting_type }}</td>
+                                <td class="text-end lnl-num">{{ m.num_attendees }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if past.paginator.num_pages > 1 %}
+                <nav class="lnl-pager" aria-label="Pages of past meetings">
+                    {% if past.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="{% url "meetings:list_bypage" past.previous_page_number %}">&larr; Newer</a>{% else %}<span></span>{% endif %}
+                    <span class="lnl-pager-at">Page {{ past.number }} of {{ past.paginator.num_pages }}</span>
+                    {% if past.has_next %}<a class="btn btn-sm btn-outline-secondary" href="{% url "meetings:list_bypage" past.next_page_number %}">Older &rarr;</a>{% else %}<span></span>{% endif %}
+                </nav>
+            {% endif %}
+        {% else %}
+            <p class="lnl-empty">No meetings yet.</p>
+        {% endif %}
+    </section>
 {% endblock %}

@@ -2,15 +2,12 @@
 {% load permissionif %}
 {% block title %}Training List | Lens and Lights at WPI{% endblock %}
 {% block content %}
-<div class="float-end">
-    <a class="btn btn-lg btn-success" href="{% url 'members:training:list' %}">View Active Only</a>
-    {% permission request.user has 'members.add_training' %}
-        <a class="btn btn-lg btn-primary" href="{% url 'members:training:entry' %}">Enter Training</a>
-        <a class="btn btn-lg btn-info" href="{% url 'members:authorization' %}">Authorized Members (for CPD)</a>
-    {% endpermission %}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <h1 class="lnl-page-title">Training</h1>
+        <div class="lnl-page-sub">Everyone with a training on record</div>
+    </div>
 </div>
-<h2> Training</h2>
-<h4> All Members</h4>
 <table class="table table-striped table-bordered table-sm">
     <tr> 
         <th> User Name </th>
