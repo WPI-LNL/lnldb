@@ -296,7 +296,9 @@ Closing a Request
 -----------------
 
 Once a request or a budget is finished, edit it and tick **Closed**. It disappears from the dashboard's burndown, but
-its history stays, and SGA's payments are still matched to it. Nothing more can be charged to its lines.
+its history stays, and SGA's payments are still matched to it. Nothing more can be charged to its lines. On the
+*SGA Funding* tab a closed request moves to a folded **Closed** group under the open ones; click it to open it. Like the
+rest of the list, it shows the fiscal year chosen in the filter bar, so choose *All years* to find an older request.
 
 **A side can't change once money depends on it.** Each entry takes its side from its request or budget line when it is
 saved, so **Projection request** locks once a request has money charged to it or a payment from SGA, and a budget

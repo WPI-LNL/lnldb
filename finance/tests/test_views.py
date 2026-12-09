@@ -946,6 +946,33 @@ class ProjectExplorerTests(FinanceViewTestCase):
             reverse('finance:projects-detail', args=[self.parent.pk]) + '?fy=2026&children=0')
         self.assertNotContains(response, "Lustr fixtures")
 
+    def test_the_sub_project_switch_names_both_choices(self):
+        response = self.client.get(reverse('finance:projects-detail', args=[self.parent.pk]))
+        self.assertContains(response, "This project only")
+        self.assertContains(response, "Including sub-projects")
+        self.assertNotContains(response, "sub-asset")
+
+    def test_an_archived_project_is_folded_at_the_bottom_of_the_tree(self):
+        ProjectTag.objects.filter(pk=self.child.pk).update(archived=True)
+        response = self.client.get(reverse('finance:projects'))
+        self.assertEqual([item['node'].name for item in response.context['tree']],
+                         ['New Equipment List'])
+        self.assertEqual([item['node'].name for item in response.context['archived']],
+                         ['D60 Lustrs'])
+        self.assertContains(response, "Archived (1)")
+        self.assertNotContains(response, '<details class="fin-panel-fold" open>')
+
+    def test_the_archived_fold_opens_on_an_archived_project(self):
+        ProjectTag.objects.filter(pk=self.child.pk).update(archived=True)
+        response = self.client.get(reverse('finance:projects-detail', args=[self.child.pk]))
+        self.assertContains(response, '<details class="fin-panel-fold" open>')
+        self.assertContains(response, '<span class="fin-tag">Archived</span>')
+
+    def test_a_projection_project_has_the_projection_bar(self):
+        ProjectTag.objects.filter(pk=self.parent.pk).update(is_projection=True)
+        response = self.client.get(reverse('finance:projects'))
+        self.assertContains(response, 'fin-row-projection')
+
     def test_create_project(self):
         response = self.client.post(reverse('finance:project-new'), {
             'name': 'Console Refresh', 'parent': '',
@@ -966,6 +993,24 @@ class FundingRequestViewTests(FinanceViewTestCase):
     def test_list_renders(self):
         response = self.client.get(reverse('finance:fr-list') + '?fy=2026')
         self.assertContains(response, "NEL26 Grant")
+
+    def test_closed_requests_fold_under_the_open_ones(self):
+        FundingRequest.objects.create(name='Old Haze Grant', fiscal_year=2026, closed=True)
+        response = self.client.get(reverse('finance:fr-list') + '?fy=2026')
+        self.assertEqual([fr.name for fr in response.context['requests']], ['NEL26 Grant'])
+        self.assertEqual([fr.name for fr in response.context['closed_requests']], ['Old Haze Grant'])
+        self.assertContains(response, "Closed (1)")
+
+    def test_only_closed_requests_says_none_are_open(self):
+        FundingRequest.objects.filter(pk=self.fr.pk).update(closed=True)
+        response = self.client.get(reverse('finance:fr-list') + '?fy=2026')
+        self.assertContains(response, "No open funding requests in this filter.")
+        self.assertContains(response, "NEL26 Grant")
+
+    def test_a_projection_request_has_the_projection_bar(self):
+        FundingRequest.objects.filter(pk=self.fr.pk).update(is_projection=True)
+        response = self.client.get(reverse('finance:fr-list') + '?fy=2026')
+        self.assertContains(response, 'class="fin-row-projection"')
 
     def test_detail_renders_burndown(self):
         response = self.client.get(reverse('finance:fr-detail', args=[self.fr.pk]))

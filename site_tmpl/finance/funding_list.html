@@ -80,7 +80,7 @@
                     </thead>
                     <tbody>
                         {% for row in receivables.rows %}
-                            <tr>
+                            <tr class="{% if row.request.is_projection %}fin-row-projection{% endif %}">
                                 <td>
                                     <a href="{% url 'finance:fr-detail' row.request.pk %}">{{ row.request.name }}</a>
                                     {% if row.request.reference %}<code class="fin-muted">{{ row.request.reference }}</code>{% endif %}
@@ -125,36 +125,35 @@
                 </thead>
                 <tbody>
                     {% for fr in requests %}
-                        <tr>
-                            <td>
-                                <a href="{% url 'finance:fr-detail' fr.pk %}">{{ fr.name }}</a>
-                                {% if fr.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
-                                {% if fr.closed %}<span class="fin-tag">Closed</span>{% endif %}
-                            </td>
-                            <td>{{ fr.reference|or_dash }}</td>
-                            <td>FY{{ fr.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
-                            <td class="fin-num">{% requested fr %}</td>
-                            <td class="fin-num">{% approved fr %}</td>
-                            <td class="fin-num {{ fr.total_spent|negate|money_class }}">{{ fr.total_spent|negate|money }}</td>
-                            <td class="fin-num {{ fr.total_remaining|money_class }}">
-                                {{ fr.total_remaining|money }}
-                            </td>
-                            <td>{% if fr.approved_known %}{% burndown_bar fr.total_spent fr.total_awarded %}{% endif %}</td>
-                            <td class="fin-num">
-                                {{ fr.total_received|money }}
-                                <div class="fin-muted">{{ fr.reimbursement_status }}</div>
-                            </td>
-                            <td><a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-default">&rsaquo;</a></td>
-                        </tr>
+                        {% include 'finance/partials/_funding_request_row.html' %}
                     {% empty %}
                         <tr><td colspan="10">
                             <div class="fin-empty">
                                 <span class="glyphicon glyphicon-inbox"></span>
-                                No funding requests in this filter.
+                                {% if closed_requests %}No open funding requests in this filter.{% else %}No funding requests in this filter.{% endif %}
                             </div>
                         </td></tr>
                     {% endfor %}
                 </tbody>
+                {% comment %}
+                    Closed requests, folded away under the open ones: finished,
+                    but SGA often pays for one after it is closed, so they stay
+                    here. In the same table, so the columns line up when opened.
+                {% endcomment %}
+                {% if closed_requests %}
+                    <tbody class="fin-fold-body">
+                        <tr class="fin-fold-row collapsed" role="button" tabindex="0"
+                            data-toggle="collapse" data-target="#fin-closed-requests"
+                            aria-expanded="false" aria-controls="fin-closed-requests">
+                            <td colspan="10">Closed ({{ closed_requests|length }})</td>
+                        </tr>
+                    </tbody>
+                    <tbody class="collapse fin-fold-body" id="fin-closed-requests">
+                        {% for fr in closed_requests %}
+                            {% include 'finance/partials/_funding_request_row.html' %}
+                        {% endfor %}
+                    </tbody>
+                {% endif %}
             </table>
         </div>
     </div>

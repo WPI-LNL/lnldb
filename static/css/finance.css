@@ -78,6 +78,7 @@
 .fin-panel-divider,
 .fin-panel-subhead,
 .fin-panel-fold > summary,
+.fin-table > tbody > tr.fin-fold-row > td,
 .fin-field > label,
 .fin-brf-facts dt,
 .fin-table > thead > tr > th {
@@ -309,14 +310,23 @@
 .fin-howto > ul { margin: 6px 0 0; padding-left: 18px; color: var(--fin-text-soft); }
 .fin-howto > ul > li { margin-bottom: 4px; }
 
-/* Something a panel holds but nobody reads every time: a divider that opens. */
-.fin-panel-fold > summary {
+/* Something a panel holds but nobody reads every time: a divider that opens.
+   The table row is the same divider for rows that fold away inside a table
+   (Bootstrap's collapse on a tbody), so the columns still line up when open;
+   a row can't carry summary's marker, so it draws the same one itself. */
+.fin-panel-fold > summary,
+.fin-table > tbody > tr.fin-fold-row > td {
     display: list-item;
     padding: 6px 14px;
     border-top: 1px solid var(--fin-border);
     background: var(--fin-surface-soft);
     cursor: pointer;
 }
+.fin-table > tbody > tr.fin-fold-row > td { display: table-cell; }
+/* Bootstrap draws 2px between tbodies; the fold's divider is the usual 1px. */
+.fin-table > tbody.fin-fold-body { border-top: 0; }
+.fin-fold-row > td::before { content: "\25B8\00A0"; }
+.fin-fold-row:not(.collapsed) > td::before { content: "\25BE\00A0"; }
 
 /* A form's short boxes side by side, rather than one full-width box a line. */
 .fin-form-grid {
@@ -656,7 +666,8 @@
 .fin-sort-arrow { margin-left: 3px; color: var(--fin-faint); }
 .fin-table-wrap { overflow-x: auto; }
 .fin-row-selected { background: var(--fin-accent-soft) !important; }
-.fin-row-projection td:first-child { border-left: 3px solid var(--fin-projection); }
+.fin-row-projection td:first-child,
+.fin-tree-node.fin-row-projection { border-left: 3px solid var(--fin-projection); }
 
 /*
  * An entry filed on the opposite side from the account that paid for it. Not

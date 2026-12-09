@@ -33,7 +33,7 @@
             </div>
             {% for item in tree %}
                 <a href="{% url 'finance:projects-detail' item.node.pk %}?{{ filter_state.querystring }}"
-                   class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.is_ancestor %}is-ancestor{% endif %}"
+                   class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.is_ancestor %}is-ancestor{% endif %} {% if item.node.is_projection %}fin-row-projection{% endif %}"
                    style="padding-left:{{ item.depth|indent_px|add:10 }}px;">
                     <span>
                         {% if item.node.is_leaf_node %}
@@ -49,9 +49,31 @@
             {% empty %}
                 <div class="fin-empty">
                     <span class="glyphicon glyphicon-inbox"></span>
-                    No projects yet.
+                    {% if archived %}Every project is archived.{% else %}No projects yet.{% endif %}
                 </div>
             {% endfor %}
+
+            {% comment %}
+                Archived projects, folded away at the bottom: finished, not
+                gone. Open when the project on the right is one of them.
+            {% endcomment %}
+            {% if archived %}
+                <details class="fin-panel-fold" {% if selected.archived %}open{% endif %}>
+                    <summary>Archived ({{ archived|length }})</summary>
+                    {% for item in archived %}
+                        <a href="{% url 'finance:projects-detail' item.node.pk %}?{{ filter_state.querystring }}"
+                           class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.node.is_projection %}fin-row-projection{% endif %}">
+                            <span>
+                                <span class="glyphicon glyphicon-tag fin-muted"></span>
+                                {{ item.node.name }}
+                                {% if item.node.parent %}<span class="fin-muted">in {{ item.node.parent.name }}</span>{% endif %}
+                                {% if item.node.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
+                            </span>
+                            <span class="fin-tree-cost">{{ item.cost|money }}</span>
+                        </a>
+                    {% endfor %}
+                </details>
+            {% endif %}
         </div>
 
         {# ---- RIGHT: the filtered ledger for the selected node ---- #}
@@ -61,6 +83,8 @@
                     <div class="fin-panel-head">
                         <span>
                             {{ selected.name }}
+                            {% if selected.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
+                            {% if selected.archived %}<span class="fin-tag">Archived</span>{% endif %}
                             {% if selected.parent %}
                                 <span class="fin-muted fin-panel-note">
                                     in <a href="{% url 'finance:projects-detail' selected.parent.pk %}">{{ selected.parent.name }}</a>
@@ -68,10 +92,13 @@
                             {% endif %}
                         </span>
                         <span class="hidden-print">
-                            <a href="?children={% if include_children %}0{% else %}1{% endif %}&amp;{{ filter_state.querystring }}"
-                               class="btn btn-default">
-                                {% if include_children %}Leave out sub-assets{% else %}Include sub-assets{% endif %}
-                            </a>
+                            {# Both choices shown, the one in force pressed in, like the filter bar's side. #}
+                            <span class="btn-group" role="group">
+                                <a href="?children=0&amp;{{ filter_state.querystring }}"
+                                   class="btn btn-default {% if not include_children %}active{% endif %}">This project only</a>
+                                <a href="?children=1&amp;{{ filter_state.querystring }}"
+                                   class="btn btn-default {% if include_children %}active{% endif %}">Including sub-projects</a>
+                            </span>
                             <a href="?print=1&amp;{{ filter_state.querystring }}" class="btn btn-default"
                                onclick="window.print();return false;">
                                 <span class="glyphicon glyphicon-print"></span> Print
@@ -92,7 +119,7 @@
                                 <div class="fin-stat-value">{{ lifetime_cost|money }}</div>
                                 <div class="fin-stat-sub">
                                     all fiscal years &middot;
-                                    {% if include_children %}including sub-assets{% else %}this project only{% endif %}
+                                    {% if include_children %}including sub-projects{% else %}this project only{% endif %}
                                 </div>
                             </div>
                             {% if filter_state.fiscal_year %}
@@ -113,7 +140,7 @@
                             </div>
                             {% if children %}
                                 <div class="fin-stat">
-                                    <div class="fin-stat-label">Sub-assets</div>
+                                    <div class="fin-stat-label">Sub-projects</div>
                                     <div class="fin-stat-value">{{ children|length }}</div>
                                 </div>
                             {% endif %}
@@ -123,13 +150,13 @@
 
                 {% if children %}
                     <div class="fin-panel">
-                        <div class="fin-panel-head">Sub-assets</div>
+                        <div class="fin-panel-head">Sub-projects</div>
                         <div class="fin-table-wrap">
                             <table class="table fin-table">
-                                <thead><tr><th>Asset</th><th class="fin-num">Fully-loaded cost</th></tr></thead>
+                                <thead><tr><th>Project</th><th class="fin-num">Fully-loaded cost</th></tr></thead>
                                 <tbody>
                                     {% for child in children %}
-                                        <tr>
+                                        <tr class="{% if child.node.is_projection %}fin-row-projection{% endif %}">
                                             <td><a href="{% url 'finance:projects-detail' child.node.pk %}?{{ filter_state.querystring }}">
                                                 {{ child.node.name }}</a></td>
                                             <td class="fin-num">{{ child.cost|money }}</td>

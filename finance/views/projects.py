@@ -42,8 +42,14 @@ def _tree_context(state, selected=None, rollup=None):
     there is, and asking each one separately made the page cost a pair of
     queries per project. The caller passes the map in when it has already
     built one, since it needs the same figures for the pane on the right.
+
+    Returns ``(tree, archived)``. Archived projects are not in the tree but
+    in a list of their own, which the sidebar keeps folded at the bottom: an
+    archived project is finished, not gone, and this is the one place to find
+    it again. They are listed flat, each with the project it sits in, since
+    its place in the tree may be among projects that are still live.
     """
-    nodes = ProjectTag.objects.filter(archived=False)
+    nodes = ProjectTag.objects.select_related('parent')
     if state.projection_flag is not None:
         nodes = nodes.filter(is_projection=state.projection_flag)
 
@@ -55,16 +61,18 @@ def _tree_context(state, selected=None, rollup=None):
     if selected is not None:
         ancestors = set(selected.get_ancestors().values_list('pk', flat=True))
 
-    tree = []
+    tree, archived = [], []
     for node in nodes:
-        tree.append({
+        item = {
             'node': node,
             'depth': node.level,
             'cost': rollup.get(node.pk, Decimal('0.00')),
             'is_selected': selected is not None and node.pk == selected.pk,
             'is_ancestor': node.pk in ancestors,
-        })
-    return tree
+        }
+        (archived if node.archived else tree).append(item)
+    archived.sort(key=lambda item: item['node'].name.lower())
+    return tree, archived
 
 
 @login_required
@@ -100,10 +108,12 @@ def project_explorer(request, pk=None):
             children.append({'node': child,
                              'cost': rollup_costs.get(child.pk, Decimal('0.00'))})
 
+    tree, archived = _tree_context(state, selected, rollup_costs)
     context = {
         'h2': "Projects",
         'fin_page': 'projects',
-        'tree': _tree_context(state, selected, rollup_costs),
+        'tree': tree,
+        'archived': archived,
         'selected': selected,
         'entries': entries,
         'total_cost': total,
@@ -214,6 +224,10 @@ def funding_list(request):
     ``prefetch_related('line_items__allocations')`` bought nothing here, since
     an aggregate never reads a prefetch cache. The totals are computed in SQL
     alongside the rows instead.
+
+    Closed requests are split off into a list the page keeps folded under
+    the open ones: they are finished, so they are kept out of the way, but
+    they stay on the page because SGA often pays for one after it is closed.
     """
     state = get_filter_state(request)
     qs = FundingRequest.objects.requests().with_totals()
@@ -221,11 +235,15 @@ def funding_list(request):
         qs = qs.filter(fiscal_year=state.fiscal_year)
     if state.projection_flag is not None:
         qs = qs.filter(is_projection=state.projection_flag)
+    requests, closed_requests = [], []
+    for fr in qs:
+        (closed_requests if fr.closed else requests).append(fr)
 
     context = {
         'h2': "SGA Funding",
         'fin_page': 'funding',
-        'requests': qs,
+        'requests': requests,
+        'closed_requests': closed_requests,
         'budgets': budget_rows(state),
         # Across every year, whatever the filter says: SGA can owe on an FY26
         # request well into FY27, and that is exactly what this is for.
