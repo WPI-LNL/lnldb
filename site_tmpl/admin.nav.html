@@ -1,252 +1,104 @@
-{% load lineage %}
-{% load permissionif %}
-{% load cache %}
-<nav class="navbar navbar-expand-xl lnl-navbar" data-bs-theme="dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="{% url "home" %}">LNLDB</a>
-        <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#db-navbar-collapse-1"
-                aria-controls="db-navbar-collapse-1" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
+{% comment %}
+    The members' app shell: a bar of areas, then the open area's tabs and its main
+    action, then -- for a family of lists -- the row of views. What appears, and
+    which item is current, comes from data/navigation.py; nothing here decides
+    who may see what.
+{% endcomment %}
+<header class="lnl-shell d-print-none">
+    <nav class="navbar navbar-expand-lg lnl-navbar" data-bs-theme="dark" aria-label="Areas">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{% url "home" %}">LNLDB</a>
+            <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#lnl-areas"
+                    aria-controls="lnl-areas" aria-expanded="false" aria-label="Menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
 
-        <div class="collapse navbar-collapse" id="db-navbar-collapse-1">
-            <ul class="navbar-nav me-auto">
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% ancestor '/db/events/' %}" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
-                        Events
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{% url "my:events" %}">My Events</a></li>
-
-                        {% permission request.user has 'events.add_raw_event' %}
-                        <li><a class="dropdown-item" href="{% url "events:new" %}">Add Event</a></li>
-                        {% endpermission %}
-
-                        {% permission request.user has 'events.view_event' %}
-                        <li><hr class="dropdown-divider"></li>
-                        {% endpermission %}
-
-                        {% permission request.user has 'events.approve_event' %}
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:prerequest" %}">Pre-Requests</a>
-                            <a class="dropdown-item" href="{% url "events:prerequest-cal" %}" title="Calendar" aria-label="Pre-Requests calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
+            <div class="collapse navbar-collapse" id="lnl-areas">
+                <ul class="navbar-nav me-auto">
+                    {% for a in shell.areas %}
+                        <li class="nav-item">
+                            <a class="nav-link{% if a.active %} active{% endif %}" href="{{ a.url }}"{% if a.active %} aria-current="true"{% endif %}>{{ a.label }}</a>
                         </li>
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:prospective" %}">Prospective Events</a>
-                            <a class="dropdown-item" href="{% url "events:prospective-cal" %}" title="Calendar" aria-label="Prospective Events calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        {% endpermission %}
-                        {% permission request.user has 'events.can_chief_event' %}
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:findchief" %}">Needs a Chief</a>
-                            <a class="dropdown-item" href="{% url "events:findchief-cal" %}" title="Calendar" aria-label="Needs a Chief calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        {% endpermission %}
-                        {% permission request.user has 'events.view_event' %}
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:incoming" %}">Incoming Events</a>
-                            <a class="dropdown-item" href="{% url "events:incoming-cal" %}" title="Calendar" aria-label="Incoming Events calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:confirmed" %}">Confirmed Events</a>
-                            <a class="dropdown-item" href="{% url "events:confirmed-cal" %}" title="Calendar" aria-label="Confirmed Events calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:open" %}">Open Events</a>
-                            <a class="dropdown-item" href="{% url "events:open-cal" %}" title="Calendar" aria-label="Open Events calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:closed" %}">Closed Events</a>
-                            <a class="dropdown-item" href="{% url "events:closed-cal" %}" title="Calendar" aria-label="Closed Events calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:all" %}">All Events</a>
-                            <a class="dropdown-item" href="{% url "events:all-cal" %}" title="Calendar" aria-label="All Events calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        <li class="lnl-nav-pair">
-                            <a class="dropdown-item" href="{% url "events:allfuture" %}">All Future Events</a>
-                            <a class="dropdown-item" href="{% url "events:all-future-cal" %}" title="Calendar" aria-label="All Future Events calendar"><i class="bi bi-calendar" aria-hidden="true"></i></a>
-                        </li>
-                        {% endpermission %}
-
-
-                        {% permission request.user has 'events.view_event_billing' %}
-                        <li><hr class="dropdown-divider"></li>
-                        <li><h6 class="dropdown-header">Event Payments</h6></li>
-
-                        <li><a class="dropdown-item" href="{% url "events:unreviewed" %}">Events Pending Review</a></li>
-                        {% endpermission %}
-
-                        {% permission request.user has 'events.edit_workshops' %}
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{% url "events:workshops:list" %}">Workshops</a></li>
-                        {% endpermission %}
-                    </ul>
-                </li>
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% ancestor '/db/clients/' %}" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
-                        Clients
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{% url "my:orgs" %}">My Organizations</a></li>
-                        {% permission request.user has 'events.view_org' %}
-                            <li><a class="dropdown-item" href="{% url "orgs:list" %}">View Organizations</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'events.add_org' %}
-                            <li><a class="dropdown-item" href="{% url "orgs:add" %}">Add Organization</a></li>
-                            {% else %}
-                            <li><a class="dropdown-item" href="{% url "my:org-request" %}">Request Organization</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'events.view_posteventsurveyresults' %}
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{% url 'survey-dashboard' %}">Survey Dashboard</a></li>
-                        {% endpermission %}
-                    </ul>
-                </li>
-                {% permission request.user has 'accounts.view_user' or request.user has 'accounts.view_member' %}
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% ancestor '/db/members/' %}" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
-                        Members
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{% url "accounts:officers" %}">Officers</a></li>
-                        <li><a class="dropdown-item" href="{% url "accounts:active" %}">Active</a></li>
-                        <li><a class="dropdown-item" href="{% url "accounts:away" %}">Away</a></li>
-                        <li><a class="dropdown-item" href="{% url "accounts:inactive" %}">Inactive</a></li>
-                        <li><a class="dropdown-item" href="{% url "accounts:associate" %}">Associate</a></li>
-                        <li><a class="dropdown-item" href="{% url "accounts:alumni" %}">Alumni</a></li>
-                        <li><a class="dropdown-item" href="{% url "accounts:allmembers" %}">All Members</a></li>
-                        {% permission request.user has 'accounts.view_user' %}
-                            <li><a class="dropdown-item" href="{% url "accounts:limbo" %}">Unaffiliated Users</a></li>
-                        {% endpermission %}
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{% url "accounts:mdc" %}">MDC List</a></li>
-                        {% permission request.user has 'emails.send' or request.user has 'events.edit_event_hours' %}
-                        <li><a class="dropdown-item" href="{% url "emails:dispatch" %}">Send Message...</a></li>
-                        {% permission request.user has 'slack.view_reportedmessage' %}
-                        <li><a class="dropdown-item" href="{% url "slack:moderate" %}">Moderate Slack</a></li>
-                        {% endpermission %}
-                        <li><hr class="dropdown-divider"></li>
-                        {% endpermission %}
-                        <li><a class="dropdown-item" href="{% url "members:training:list" %}">Training</a></li>
-                        {% permission request.user has 'accounts.change_membership' %}
-                            <li><a class="dropdown-item" href="{% url "accounts:secretary_dashboard" %}">Secretary</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'accounts.add_user' %}
-                            <li><a class="dropdown-item" href="{% url "accounts:add" %}">Add User</a></li>
-                        {% endpermission %}
-                    </ul>
-                </li>
-                {% endpermission %}
-                {% permission request.user has 'meetings.list_mtgs' %}
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% ancestor '/db/meetings/' %}" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
-                        Meetings
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{% url "meetings:list" %}">View Meetings</a></li>
-                        {% permission request.user has 'meetings.create_mtg' %}
-                            <li><a class="dropdown-item" href="{% url "meetings:new" %}">New Meeting</a></li>
-                        {% endpermission %}
-                    </ul>
-                </li>
-                {% endpermission %}
-                {% permission request.user has 'inventory.view_equipment' %}
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% ancestor '/db/inventory/' %}" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
-                        Equipment
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" target="_blank" href="https://wpi0.sharepoint.com/:f:/r/sites/gr-lnl/Shared%20Documents/Technical%20Reference?csf=1&e=uEtBtt">User Guides &amp; Datasheets</a></li>
-                        {% if request.user.is_superuser %}
-                            <li><a class="dropdown-item" href="{% url 'mdm:list' %}">MDM Console</a></li>
-                        {% endif %}
-                        {% permission request.user has 'devices.view_laptop' %}
-                            <li><a class="dropdown-item" href="{% url 'laptops:list' %}">Laptops</a></li>
-                        {% endpermission %}
-                        <li><a class="dropdown-item" href="{% url 'inventory:snipe_checkout' %}">Inventory checkout</a></li>
-                        <li><a class="dropdown-item" href="{% url 'inventory:snipe_checkin' %}">Inventory checkin</a></li>
-                        <li><a class="dropdown-item" href="{% url 'inventory:snipe_password' %}">View inventory - Snipe</a></li>
-                    </ul>
-                </li>
-                {% endpermission %}
-                {% permission request.user has 'projection.view_pits' or request.user has 'projection.add_bulk_events' %}
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% ancestor '/db/projection/' %}" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
-                        Projection
-                    </a>
-                    <ul class="dropdown-menu">
-                        {% permission request.user has 'projection.view_pits' %}
-                            <li><a class="dropdown-item" href="{% url "projection:grid" %}">View Projectionists</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'projection.view_pits' %}
-                            <li><a class="dropdown-item" href="{% url "projection:pit-request" %}">Request Training</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'projection.edit_pits' %}
-                            <li><a class="dropdown-item" href="{% url "projection:pit-schedule" %}">Schedule PITs</a></li>
-                            <li><a class="dropdown-item" href="{% url "projection:bulk-edit" %}">Bulk Update Projectionists</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'projection.add_bulk_events' %}
-                            <li><a class="dropdown-item" href="{% url "projection:add-movies" %}">Bulk Add Movies</a></li>
-                        {% endpermission %}
-                    </ul>
-                </li>
-                {% endpermission %}
-                {% if perms.finance.view_subledger or perms.events.bill_event %}
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% ancestor '/db/finance/' %}" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
-                        Finance
-                    </a>
-                    <ul class="dropdown-menu">
-                        {% permission request.user has 'finance.view_subledger' %}
-                            <li><a class="dropdown-item" href="{% url "finance:dashboard" %}">Dashboard</a></li>
-                            <li><a class="dropdown-item" href="{% url "finance:ledger" %}">Ledger</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'finance.edit_subledger' %}
-                            <li><a class="dropdown-item" href="{% url "finance:queue" %}">Queue</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'finance.view_subledger' %}
-                            <li><a class="dropdown-item" href="{% url "finance:events" %}">Events</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'events.bill_event' %}
-                            <li><a class="dropdown-item" href="{% url "finance:billing" %}">Billing</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'finance.view_subledger' %}
-                            <li><a class="dropdown-item" href="{% url "finance:balances" %}">Balances</a></li>
-                            <li><a class="dropdown-item" href="{% url "finance:projects" %}">Projects</a></li>
-                            <li><a class="dropdown-item" href="{% url "finance:fr-list" %}">SGA Funding</a></li>
-                            <li><a class="dropdown-item" href="{% url "finance:reports" %}">Reports</a></li>
-                        {% endpermission %}
-                        {% if perms.finance.import_workdaytransaction or perms.finance.edit_subledger %}
-                            <li><hr class="dropdown-divider"></li>
-                        {% endif %}
-                        {% permission request.user has 'finance.import_workdaytransaction' %}
-                            <li><a class="dropdown-item" href="{% url "finance:queue" %}?import=1">Import Workday Export</a></li>
-                        {% endpermission %}
-                        {% permission request.user has 'finance.edit_subledger' %}
-                            <li><a class="dropdown-item" href="{% url "finance:encumbrance-new" %}">Add Encumbrance</a></li>
-                        {% endpermission %}
-                    </ul>
-                </li>
+                    {% endfor %}
+                </ul>
+                {% if perms.data.search %}
+                    <form class="lnl-search my-2 my-lg-0 me-lg-2" action="{% url "search" %}" method="GET" role="search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" class="form-control form-control-sm" name="q" placeholder="Search"
+                               aria-label="Search events, people, clients and meetings"{% if q %} value="{{ q }}"{% endif %}>
+                    </form>
                 {% endif %}
-                <!-- paste menu bar text above here -->
-            </ul>
-            {% permission request.user has 'data.search' %}
-            <form class="d-flex me-xl-3 my-2 my-xl-0" action="{% url "events-search" %}" method="GET" role="search">
-                <input type="search" class="form-control form-control-sm" name="q" placeholder="Search Events" aria-label="Search Events"
-                        {% if q %}value="{{ q }}"{% endif %}>
-            </form>
-            {% endpermission %}
-            {% include 'partials/_theme_switch.html' %}
-            <span class="navbar-text">
-                {% if request.user.pk %}
-                    Logged in as <a href="{% url  "accounts:detail" request.user.pk %}">{{ request.user }}</a>
-                &middot;
-                <a href="{% url "accounts:logout" %}">Log Out</a>
+                {% include 'partials/_theme_switch.html' %}
+                {% if request.user.is_authenticated %}
+                    <div class="dropdown lnl-account">
+                        <button class="btn btn-link nav-link px-2 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{{ request.user.first_name|default:request.user.username }}
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><h6 class="dropdown-header">{{ request.user.get_full_name|default:request.user.username }}</h6></li>
+                            <li><a class="dropdown-item" href="{% url "accounts:detail" request.user.pk %}">Profile</a></li>
+                            <li><a class="dropdown-item" href="{% url "accounts:preferences" %}">Preferences</a></li>
+                            {% if shell.is_officer %}
+                                <li><a class="dropdown-item" href="{% url "my:office-hours" %}">Office hours</a></li>
+                            {% endif %}
+                            {% if request.user.is_staff %}
+                                <li><a class="dropdown-item" href="{% url "admin:index" %}">Admin site</a></li>
+                            {% endif %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url "accounts:logout" %}">Log out</a></li>
+                        </ul>
+                    </div>
                 {% else %}
-                    <a href="{% url "accounts:login" %}">Log In</a>
+                    <a class="nav-link px-2" href="{% url "accounts:login" %}">Log in</a>
                 {% endif %}
-            </span>
-        </div><!--/.nav-collapse -->
-    </div>
-</nav>
+            </div>
+        </div>
+    </nav>
+
+    {% if shell.area %}
+        <div class="lnl-areabar">
+            <div class="container-fluid lnl-areabar-inner">
+                <nav class="lnl-tabs-wrap" aria-label="{{ shell.area.label }}">
+                    <ul class="nav nav-underline lnl-tabs">
+                        {% for t in shell.tabs %}
+                            <li class="nav-item">
+                                <a class="nav-link{% if t.active %} active{% endif %}" href="{{ t.url }}"{% if t.active %} aria-current="page"{% endif %}{% if t.external %} target="_blank" rel="noopener"{% endif %}>{{ t.label }}{% if t.external %} <i class="bi bi-box-arrow-up-right small" aria-label="(opens in a new tab)"></i>{% endif %}</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </nav>
+                {% if shell.actions %}
+                    <div class="lnl-area-actions">
+                        {% for act in shell.actions %}
+                            <a class="btn btn-sm {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}">
+                                {% if act.icon %}<i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {% endif %}{{ act.label }}
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+            {% if shell.views %}
+                <div class="container-fluid lnl-viewbar">
+                    <nav class="lnl-views-wrap" aria-label="Views">
+                        <ul class="nav nav-pills lnl-views">
+                            {% for v in shell.views %}
+                                {% if v.new_group %}<li class="lnl-views-divider" aria-hidden="true"></li>{% endif %}
+                                <li class="nav-item">
+                                    <a class="nav-link{% if v.active %} active{% endif %}" href="{{ v.url }}"{% if v.active %} aria-current="page"{% endif %}>{{ v.label }}</a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </nav>
+                    {% if shell.calendar %}
+                        <div class="btn-group btn-group-sm lnl-viewmode" role="group" aria-label="Show as">
+                            <a class="btn btn-outline-secondary{% if not shell.in_calendar %} active{% endif %}" href="{{ shell.calendar.list_url }}" aria-label="List"
+                               {% if not shell.in_calendar %}aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i> <span class="lnl-viewmode-label">List</span></a>
+                            <a class="btn btn-outline-secondary{% if shell.in_calendar %} active{% endif %}" href="{{ shell.calendar.calendar_url }}" aria-label="Calendar"
+                               {% if shell.in_calendar %}aria-current="page"{% endif %}><i class="bi bi-calendar3" aria-hidden="true"></i> <span class="lnl-viewmode-label">Calendar</span></a>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+</header>

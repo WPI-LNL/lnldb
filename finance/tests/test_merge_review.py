@@ -558,9 +558,10 @@ class BillingInTheMenuTests(FinanceViewTestCase):
     """ #10: the old Billing links are gone, so this menu has to reach whoever bills. """
 
     def menu(self):
+        """ The Finance tabs in the app shell's tab row (data/navigation.py). """
         html = self.client.get(reverse('finance:billing')).content.decode()
-        found = re.search(r'Finance\s*</a>\s*<ul class="dropdown-menu">(.*?)</ul>', html, re.S)
-        return re.findall(r'<a class="dropdown-item" href="[^"]*">([^<]+)</a>', found.group(1)) if found else None
+        found = re.search(r'<nav class="lnl-tabs-wrap" aria-label="Finance">(.*?)</nav>', html, re.S)
+        return re.findall(r'<a class="nav-link[^"]*" href="[^"]*"[^>]*>([^<]+)</a>', found.group(1)) if found else None
 
     def test_someone_who_only_bills_sees_billing(self):
         self.grant('bill_event')

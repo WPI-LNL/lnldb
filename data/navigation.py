@@ -1,0 +1,398 @@
+"""
+The members' app shell: which areas exist, which tabs each has, and who sees them.
+
+Everything that draws navigation reads this one map -- the top bar, the tab row
+under it and the row of views a list family offers -- so a page cannot be in a
+menu but missing from its tabs, or the other way round. A link is shown when the
+user holds its permission, the same rule the old drop-down menus used.
+
+How a request finds its place:
+
+* The **area** is the one whose path prefix is the longest match for the URL.
+* Within it, the **tab** is the one that names the current view outright, else
+  the one with the longest matching path prefix, else none (a record page that
+  belongs to the area but to no list).
+* Within the tab, the **view** is the one whose URL name is the current view.
+
+Nothing here touches the database: permissions come from ``user.has_perm``,
+which the auth backends cache on the user for the rest of the request.
+"""
+from fnmatch import fnmatchcase
+
+from django.urls import NoReverseMatch, reverse
+from django.utils.http import urlencode
+from django.utils.functional import SimpleLazyObject
+
+
+def _allowed(user, perm):
+    """ ``None``: anyone signed in. A string: that permission. A tuple: any of them. A callable: its verdict. """
+    if not user.is_authenticated:
+        return False
+    if perm is None:
+        return True
+    if callable(perm):
+        return bool(perm(user))
+    if isinstance(perm, (tuple, list)):
+        return any(user.has_perm(p) for p in perm)
+    return user.has_perm(perm)
+
+
+class Link(object):
+    """ One place to go: a named URL (or an outside address) and who may see it. """
+
+    def __init__(self, label, url_name=None, perm=None, names=(), paths=(), href=None,
+                 query=None, external=False, icon=None, group=None):
+        self.label = label
+        self.url_name = url_name
+        self.perm = perm
+        # URL names (fnmatch patterns allowed) that count as being on this link.
+        self.names = tuple(names) + ((url_name,) if url_name else ())
+        self.paths = tuple(paths)
+        self.href = href
+        self.query = dict(query or {})    # what in the address picks this view of a shared page
+        self.external = external
+        self.icon = icon
+        self.group = group                # views in one group sit together; groups are divided
+
+    def url(self):
+        if self.href:
+            return self.href
+        try:
+            url = reverse(self.url_name)
+        except NoReverseMatch:
+            return None
+        return url + ('?' + urlencode(self.query) if self.query else '')
+
+    def matches_name(self, view_name):
+        return bool(view_name) and any(fnmatchcase(view_name, n) for n in self.names)
+
+    def path_score(self, path):
+        """ Length of the longest prefix of ``path`` this link claims, or 0. """
+        return max((len(p) for p in self.paths if path.startswith(p)), default=0)
+
+
+class Tab(Link):
+    """ A tab in an area's tab row. A tab with ``views`` is a family of lists. """
+
+    def __init__(self, label, url_name=None, perm=None, views=(), actions=None, carry=(), modes=None, **kwargs):
+        super(Tab, self).__init__(label, url_name, perm, **kwargs)
+        # Filters that stay put when you switch between this tab's views (the
+        # dates you chose apply to every list), and the parameter that switches
+        # the same list between ways of drawing it (list or calendar).
+        self.carry = tuple(carry)
+        self.modes = modes
+        self.views = list(views)
+        # The tab's own main action, when it has one, replaces the area's: on the
+        # Clients tab the thing to make is a client, not an event. An empty list
+        # means "no action here"; None means "use the area's".
+        self.actions = actions
+        for v in self.views:
+            self.names += v.names
+
+    def visible_views(self, user):
+        return [v for v in self.views if _allowed(user, v.perm)]
+
+    def allowed(self, user):
+        if self.views:
+            return _allowed(user, self.perm) and bool(self.visible_views(user))
+        return _allowed(user, self.perm)
+
+    def url_for(self, user):
+        """ A family tab opens its first view the user may see. """
+        if self.views and not self.url_name:
+            views = self.visible_views(user)
+            return views[0].url() if views else None
+        return self.url()
+
+
+class Area(object):
+    def __init__(self, key, label, paths, tabs, actions=(), icon=None):
+        self.key = key
+        self.label = label
+        self.paths = tuple(paths)
+        self.tabs = list(tabs)
+        self.actions = list(actions)
+        self.icon = icon
+
+    def path_score(self, path):
+        return max((len(p) for p in self.paths if path.startswith(p)), default=0)
+
+
+def _is_officer(user):
+    return getattr(user, 'exec_position', None) is not None
+
+
+# -- The map ------------------------------------------------------------------
+
+# Grouped by the job each serves. "Coming up" is what crew and chiefs check (and
+# so is where the Events tab opens); "By stage" follows an event's life from
+# request to close, left to right, which is the officers' approval and billing
+# work; "All" is the archive. Needs a chief sits with Coming up because looking
+# for an event to chief is a crew member's question, not a stage.
+# Each view asks for exactly the permission its page checks (events/views/list.py),
+# so nobody is shown a list that then refuses them. The old menus used
+# events.view_event for most of these while the pages check events.view_events.
+EVENT_VIEWS = [
+    Link('Upcoming', 'events:list', 'events.view_events', query={'status': 'upcoming'}, group='soon'),
+    Link('Needs a chief', 'events:list', 'events.view_events', query={'status': 'needs-chief'}, group='soon'),
+    Link('Pre-requests', 'events:list', 'events.approve_event', query={'status': 'pre-request'}, group='stage'),
+    Link('Prospective', 'events:list', 'events.approve_event', query={'status': 'prospective'}, group='stage'),
+    Link('Incoming', 'events:list', 'events.view_events', query={'status': 'incoming'}, group='stage'),
+    Link('Confirmed', 'events:list', 'events.view_events', query={'status': 'confirmed'}, group='stage'),
+    Link('Open', 'events:list', 'events.view_events', query={'status': 'open'}, group='stage'),
+    Link('Pending review', 'events:list', 'events.review_event', query={'status': 'pending-review'}, group='stage'),
+    Link('Closed', 'events:list', 'events.view_events', query={'status': 'closed'}, group='stage'),
+    Link('All', 'events:list', 'events.view_events', query={'status': 'all'}, group='all'),
+]
+
+# As with events, each view asks for what its page checks (accounts/views.py).
+MEMBER_VIEWS = [
+    Link('Active', 'accounts:active', 'accounts.view_member'),
+    Link('Officers', 'accounts:officers', 'accounts.view_member'),
+    Link('Away', 'accounts:away', 'accounts.view_member'),
+    Link('Inactive', 'accounts:inactive', 'accounts.view_member'),
+    Link('Associate', 'accounts:associate', 'accounts.view_member'),
+    Link('Alumni', 'accounts:alumni', 'accounts.view_member'),
+    Link('All', 'accounts:allmembers', 'accounts.view_member'),
+    Link('Unaffiliated', 'accounts:limbo', 'accounts.view_user'),
+]
+
+PEOPLE_PERM = ('accounts.view_user', 'accounts.view_member')
+
+AREAS = [
+    Area('home', 'Home', paths=('/my/',), icon='house', tabs=[
+        Tab('My work', 'home', names=('home',)),
+        Tab('My events', 'my:events', paths=('/my/events/',)),
+        Tab('My organizations', 'my:orgs', paths=('/my/orgs/',)),
+        Tab('My workorders', 'my:workorders', paths=('/my/workorders/',)),
+    ]),
+    Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/',
+                                    '/db/oldsearch'), tabs=[
+        Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection', 'view'), modes='view',
+            paths=('/db/events/view/', '/db/events/edit/')),
+        Tab('Workshops', 'events:workshops:list', 'events.edit_workshops', paths=('/db/events/workshops/',),
+            actions=[Link('Add workshop', 'events:workshops:add', 'events.edit_workshops', icon='plus-lg')]),
+        Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
+            Link('Add client', 'orgs:add', 'events.add_org', icon='plus-lg'),
+            # Someone who may see clients but not add one asks for one, as before.
+            Link('Request a client', 'my:org-request', lambda u: not u.has_perm('events.add_org'), icon='plus-lg'),
+        ]),
+        Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults', actions=[]),
+    ], actions=[
+        Link('Add event', 'events:new', 'events.add_raw_event', icon='plus-lg'),
+    ]),
+    Area('people', 'People', paths=('/db/members/', '/email/', '/slack/moderate/', '/db/projection/'), tabs=[
+        Tab('Members', perm=PEOPLE_PERM, views=MEMBER_VIEWS, paths=('/db/members/',), actions=[
+            Link('Add user', 'accounts:add', 'accounts.add_user', icon='person-plus')]),
+        Tab('Training', 'members:training:list', 'members.view_training',
+            names=('members:training:*',), paths=('/db/members/training/',),
+            views=[
+                Link('Active members', 'members:training:list', 'members.view_training', group='a'),
+                Link('Everyone trained', 'members:training:listall', 'members.view_training', group='a'),
+                # The list Campus Police are given: who may call in and who may work a show.
+                Link('Authorized for CPD', 'members:authorization', 'members.add_training', group='b'),
+            ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
+        Tab('Projectionists', views=[
+            Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),
+            Link('Simple list', 'projection:list', 'projection.view_pits', group='list'),
+            Link('Request training', 'projection:pit-request', 'projection.view_pits', group='do'),
+            Link('Schedule PITs', 'projection:pit-schedule', 'projection.edit_pits', group='do'),
+            Link('Bulk update', 'projection:bulk-edit', 'projection.edit_pits', group='do'),
+            Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', group='do'),
+        ], paths=('/db/projection/',), actions=[
+            Link('Add projectionist', 'projection:new', 'projection.edit_pits', icon='person-plus')]),
+        Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw',)),
+        Tab('Messages', 'emails:dispatch', ('emails.send', 'events.edit_event_hours'), paths=('/email/',)),
+        Tab('Slack reports', 'slack:moderate', 'slack.view_reportedmessage', paths=('/slack/moderate/',)),
+        Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership', names=('accounts:shame',)),
+    ]),
+    Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[
+        Tab('Meetings', 'meetings:list', 'meetings.list_mtgs', names=('meetings:*',)),
+    ], actions=[
+        Link('New meeting', 'meetings:new', 'meetings.create_mtg', icon='plus-lg'),
+    ]),
+    Area('equipment', 'Equipment', paths=('/db/equipment/', '/db/laptops/', '/mdm/'), tabs=[
+        Tab('Check out', 'equipment:snipe_checkout', 'inventory.view_equipment', names=('equipment:legacy_checkout',)),
+        Tab('Check in', 'equipment:snipe_checkin', 'inventory.view_equipment', names=('equipment:legacy_checkin',)),
+        Tab('Snipe-IT', 'equipment:snipe_password', 'inventory.view_equipment'),
+        Tab('Laptops', 'laptops:list', 'devices.view_laptop', paths=('/db/laptops/',)),
+        Tab('MDM', 'mdm:list', lambda u: u.is_superuser, paths=('/mdm/',)),
+        Tab('Guides & datasheets', perm='inventory.view_equipment', external=True,
+            href='https://wpi0.sharepoint.com/:f:/r/sites/gr-lnl/Shared%20Documents/Technical%20Reference?csf=1&e=uEtBtt'),
+    ]),
+    Area('finance', 'Finance', paths=('/db/finance/',), tabs=[
+        Tab('Dashboard', 'finance:dashboard', 'finance.view_subledger'),
+        Tab('Ledger', 'finance:ledger', 'finance.view_subledger',
+            names=('finance:entry-*', 'finance:txn-*', 'finance:bulk-action')),
+        Tab('Queue', 'finance:queue', 'finance.edit_subledger',
+            names=('finance:upload*', 'finance:po-review', 'finance:bulk-reconcile', 'finance:bulk-match-*',
+                   'finance:reconcile', 'finance:unreconcile', 'finance:settle', 'finance:match-encumbrance',
+                   'finance:suggestions')),
+        Tab('Events', 'finance:events', 'finance.view_subledger'),
+        Tab('Billing', 'finance:billing', 'events.bill_event',
+            names=('finance:billing-*', 'finance:bill-*', 'finance:no-bill-needed*', 'finance:multibill-*')),
+        Tab('Balances', 'finance:balances', 'finance.view_subledger',
+            names=('finance:encumbrance-*', 'finance:checkpoint-*', 'finance:transfer-*',
+                   'finance:opening-balances', 'finance:close-year', 'finance:reopen-year')),
+        Tab('Projects', 'finance:projects', 'finance.view_subledger', names=('finance:project*',)),
+        Tab('SGA Funding', 'finance:fr-list', 'finance.view_subledger', names=('finance:fr-*',)),
+        Tab('Reports', 'finance:reports', 'finance.view_subledger',
+            names=('finance:report', 'finance:budget-report-save')),
+    ], actions=[
+        # The Treasurer's weekly job, and the one way in for someone who may
+        # import but not settle (they cannot see the Queue tab).
+        Link('Import Workday export', 'finance:queue', 'finance.import_workdaytransaction', query={'import': '1'},
+             icon='upload'),
+        Link('Add encumbrance', 'finance:encumbrance-new', 'finance.edit_subledger', icon='plus-lg'),
+    ]),
+]
+
+
+# -- Resolving a request -------------------------------------------------------
+
+class _Item(object):
+    """ A link as drawn for one user: label, address, and whether it is the current one. """
+
+    def __init__(self, label, url, active=False, external=False, icon=None):
+        self.label = label
+        self.url = url
+        self.active = active
+        self.external = external
+        self.icon = icon
+
+
+def _view_name(request):
+    match = getattr(request, 'resolver_match', None)
+    return match.view_name if match else None
+
+
+def find_area(path, view_name=None):
+    """ The area this URL belongs to, or ``None``. ``/db/`` itself is Home. """
+    if view_name == 'home':
+        return AREAS[0]
+    best, score = None, 0
+    for area in AREAS:
+        s = area.path_score(path)
+        if s > score:
+            best, score = area, s
+    return best
+
+
+def find_tab(area, path, view_name):
+    if area is None:
+        return None
+    for tab in area.tabs:
+        if tab.matches_name(view_name):
+            return tab
+    best, score = None, 0
+    for tab in area.tabs:
+        s = tab.path_score(path)
+        if s > score:
+            best, score = tab, s
+    return best
+
+
+def _with(request, keep, **changes):
+    """ The current page's address, keeping only ``keep`` of its query, with ``changes`` applied. """
+    params = {k: request.GET.get(k) for k in keep if request.GET.get(k)}
+    params.update(changes)
+    params = {k: v for k, v in params.items() if v}
+    return request.path + ('?' + urlencode(params) if params else '')
+
+
+def _views_row(request, tab, view_name):
+    """
+    The row of a list family's views, and its List / Calendar switch.
+
+    Views that share one page (the event list's statuses) are told apart by
+    their query. On that page, switching view keeps the filters the tab
+    carries (dates, projection, list or calendar) and drops the rest (sort,
+    page), which belong to the list you were on. With no status in the
+    address, the page shows the first view the person may see, so that one is
+    marked.
+    """
+    user = request.user
+    visible = tab.visible_views(user)
+    current = None
+    for v in visible:
+        if v.matches_name(view_name) and all(request.GET.get(k) == val for k, val in v.query.items()):
+            current = v
+            break
+    if current is None:
+        same_page = [v for v in visible if v.query and v.matches_name(view_name)]
+        if same_page and not any(request.GET.get(k) for k in same_page[0].query):
+            current = same_page[0]
+    if current is None:
+        # A record page (one event, one member) is in the tab but on none of
+        # its lists, so the row of lists would only be noise there.
+        return [], None, False
+
+    views = []
+    for v in visible:
+        if v.query and v.matches_name(view_name):
+            url = _with(request, tab.carry, **v.query)
+        else:
+            url = v.url()
+        item = _Item(v.label, url, active=(v is current))
+        item.new_group = bool(views) and views[-1].group != v.group
+        item.group = v.group
+        views.append(item)
+
+    calendar, in_calendar = None, False
+    if tab.modes:
+        in_calendar = request.GET.get(tab.modes) == 'calendar'
+        keep = tuple(k for k in tab.carry if k != tab.modes) + tuple(current.query)
+        calendar = _Item(current.label, None)
+        calendar.list_url = _with(request, keep)
+        calendar.calendar_url = _with(request, keep, **{tab.modes: 'calendar'})
+    return views, calendar, in_calendar
+
+
+def build_shell(request):
+    """ Everything the shell draws for this request, already filtered by permission. """
+    user = request.user
+    path = request.path
+    view_name = _view_name(request)
+    area = find_area(path, view_name)
+    tab = find_tab(area, path, view_name)
+
+    areas = []
+    for a in AREAS:
+        tabs = [t for t in a.tabs if t.allowed(user)]
+        if not tabs:
+            continue
+        areas.append(_Item(a.label, tabs[0].url_for(user), active=(a is area), icon=a.icon))
+
+    tabs, views, actions, calendar = [], [], [], None
+    in_calendar = False
+    if area is not None:
+        for t in area.tabs:
+            if t.allowed(user):
+                tabs.append(_Item(t.label, t.url_for(user), active=(t is tab), external=t.external))
+        chosen = tab.actions if (tab is not None and tab.actions is not None) else area.actions
+        for act in chosen:
+            if _allowed(user, act.perm):
+                actions.append(_Item(act.label, act.url(), icon=act.icon))
+        if tab is not None and tab.views:
+            views, calendar, in_calendar = _views_row(request, tab, view_name)
+
+    # An area the user cannot see (a member's own profile for someone without
+    # People access, say) draws no tab row rather than an empty one.
+    if not tabs:
+        area = None
+
+    return {
+        'areas': areas,
+        'area': area,
+        'tabs': tabs,
+        'views': views,
+        'actions': actions,
+        'calendar': calendar,
+        'in_calendar': in_calendar,
+        'is_officer': _is_officer(user) if user.is_authenticated else False,
+    }
+
+
+def shell(request):
+    """ Context processor: ``shell`` is computed only if a template uses it. """
+    return {'shell': SimpleLazyObject(lambda: build_shell(request))}

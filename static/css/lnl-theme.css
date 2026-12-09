@@ -29,6 +29,297 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 .lnl-navbar .navbar-text { color: #bbb; }
 .lnl-navbar .navbar-text a { color: #ffe303; }
+/* ---- The app shell: areas, the open area's tabs, and a list family's views ------
+   data/navigation.py decides what is in each row; this only lays them out. Tab and view
+   rows never wrap: on a narrow screen they scroll sideways, so every page keeps one
+   line of navigation rather than a stack of them. */
+.lnl-navbar .navbar-nav .nav-link { padding-left: .75rem; padding-right: .75rem; }
+.lnl-navbar .navbar-nav .nav-link.active { box-shadow: inset 0 -3px 0 #ffe303; }
+@media (max-width: 991.98px) {
+    .lnl-navbar .navbar-nav .nav-link.active { box-shadow: none; font-weight: 700; }
+}
+.lnl-navbar .lnl-account .btn, .lnl-navbar .lnl-theme-switch .btn { color: var(--bs-navbar-color); }
+.lnl-search { position: relative; }
+.lnl-search .bi {
+    position: absolute; left: .6rem; top: 50%; transform: translateY(-50%);
+    color: #8a8a8a; pointer-events: none;
+}
+.lnl-search .form-control { padding-left: 1.9rem; min-width: 14rem; }
+
+.lnl-areabar {
+    background-color: var(--bs-body-bg);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+.lnl-areabar-inner, .lnl-viewbar {
+    display: flex;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+.lnl-tabs-wrap, .lnl-views-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.lnl-tabs {
+    --bs-nav-link-padding-y: .7rem;
+    --bs-nav-underline-gap: 1.25rem;
+    --bs-nav-underline-link-active-color: var(--bs-emphasis-color);
+    --bs-nav-link-color: var(--bs-secondary-color);
+    --bs-nav-link-hover-color: var(--bs-emphasis-color);
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+.lnl-tabs .nav-link.active { border-bottom-color: #8f7600; }
+[data-bs-theme="dark"] .lnl-tabs .nav-link.active { border-bottom-color: #ffe303; }
+.lnl-area-actions { flex: 0 0 auto; display: flex; gap: .4rem; }
+
+.lnl-viewbar {
+    padding-top: .5rem;
+    padding-bottom: .5rem;
+    border-top: 1px solid var(--bs-border-color-translucent);
+    background-color: var(--bs-tertiary-bg);
+}
+.lnl-views {
+    --bs-nav-link-padding-y: .2rem;
+    --bs-nav-link-padding-x: .65rem;
+    --bs-nav-link-color: var(--bs-body-color);
+    --bs-nav-pills-link-active-bg: var(--bs-emphasis-color);
+    --bs-nav-pills-link-active-color: var(--bs-body-bg);
+    --bs-nav-pills-border-radius: 999px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    gap: .15rem;
+}
+.lnl-views-divider {
+    flex: 0 0 1px;
+    align-self: stretch;
+    margin: .2rem .5rem;
+    background-color: var(--bs-border-color);
+}
+.lnl-viewmode { flex: 0 0 auto; }
+@media (max-width: 575.98px) {
+    .lnl-viewmode .lnl-viewmode-label { display: none; }
+}
+/* The page below sits inside two container-fluids; the shell's rows line up with it. */
+.lnl-shell .lnl-areabar .container-fluid { padding-left: 1.5rem; padding-right: 1.5rem; }
+@media (max-width: 575.98px) {
+    .lnl-shell .lnl-areabar .container-fluid { padding-left: .75rem; padding-right: .75rem; }
+}
+
+/* ---- Page header: where you are, what this is, and what you can do from here ------
+   The same header on every page that has one (site_tmpl/base_page.html). Finance's
+   fin-page-head is the model. */
+.lnl-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin: 0 0 1rem;
+}
+.lnl-page-heading { flex: 1 1 20rem; min-width: 0; }
+.lnl-page-back { display: inline-block; margin-bottom: .15rem; font-size: .875rem; }
+.lnl-breadcrumb { margin-bottom: .15rem; font-size: .875rem; }
+.lnl-page-title { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
+.lnl-page-sub { margin-top: .15rem; color: var(--bs-secondary-color); }
+.lnl-page-sub:empty { display: none; }
+.lnl-page-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+
+/* ---- Sections and row lists (Home, and any page that lists things to act on) ------
+   A section is a heading, an optional count and a "see all" link, then rows. A row is
+   when, what (a link, with a line of facts under it), and what you can do about it. */
+.lnl-section { margin-bottom: 2rem; }
+.lnl-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+    margin-bottom: .5rem;
+}
+.lnl-section-title {
+    margin: 0 0 .5rem;
+    font-size: 1.143rem;
+    font-weight: 600;
+}
+.lnl-section-head .lnl-section-title { margin-bottom: 0; }
+.lnl-count {
+    display: inline-block;
+    min-width: 1.6em;
+    margin-left: .35rem;
+    padding: 0 .45em;
+    border-radius: 999px;
+    background-color: var(--bs-secondary-bg);
+    color: var(--bs-emphasis-color);
+    font-size: .8em;
+    font-weight: 600;
+    text-align: center;
+    vertical-align: .1em;
+}
+.lnl-section-more { font-size: .929rem; }
+.lnl-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--bs-border-color);
+}
+.lnl-row {
+    display: flex;
+    align-items: center;
+    gap: .25rem 1rem;
+    padding: .6rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+.lnl-row-when {
+    flex: 0 0 3.5rem;
+    line-height: 1.2;
+    text-align: center;
+}
+.lnl-day {
+    display: block;
+    color: var(--bs-secondary-color);
+    font-size: .786rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+.lnl-date { display: block; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lnl-row-main { flex: 1 1 0; min-width: 0; }
+.lnl-row-title { font-weight: 600; }
+.lnl-row-meta { color: var(--bs-secondary-color); font-size: .929rem; }
+.lnl-row-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+.lnl-row-tag { flex: 0 1 auto; max-width: 40%; color: var(--bs-secondary-color); font-size: .929rem; text-align: right; }
+@media (max-width: 575.98px) {
+    .lnl-row { flex-wrap: wrap; }
+    .lnl-row-actions, .lnl-row-tag { flex-basis: 100%; max-width: none; justify-content: flex-start; text-align: left; padding-left: 4.5rem; }
+}
+.lnl-empty { color: var(--bs-secondary-color); margin: .25rem 0 0; }
+
+/* Tallies: a label and a number, the whole line a link to the list behind it. */
+.lnl-tally, .lnl-links { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--bs-border-color); }
+.lnl-tally a {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .55rem .25rem;
+    border-bottom: 1px solid var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+.lnl-tally a:hover { background-color: var(--bs-tertiary-bg); text-decoration: none; }
+.lnl-tally-n { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--bs-emphasis-color); }
+.lnl-tally-n.is-zero { color: var(--bs-secondary-color); font-weight: 400; }
+.lnl-links li { padding: .45rem .25rem; border-bottom: 1px solid var(--bs-border-color); }
+.lnl-links .bi { font-size: .75em; color: var(--bs-secondary-color); }
+
+/* On a phone at the venue: check in first. */
+.lnl-checkin {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--bs-success-border-subtle);
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-success-bg-subtle);
+    color: var(--bs-success-text-emphasis);
+}
+.lnl-checkin span { flex: 1 1 100%; font-weight: 600; }
+
+/* A plain data table: rules between rows, a quiet header. */
+.lnl-table > thead th {
+    color: var(--bs-secondary-color);
+    font-size: .857rem;
+    font-weight: 600;
+    border-bottom-color: var(--bs-border-color);
+}
+
+/* ---- List filters: one line of plain controls above a list -------------------- */
+.lnl-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin-bottom: 1rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+}
+.lnl-filter { display: flex; align-items: center; gap: .4rem; }
+.lnl-filter > label, .lnl-filter-label { margin: 0; font-weight: 600; font-size: .929rem; }
+.lnl-filter .form-control { width: auto; }
+.lnl-empty-state {
+    padding: 2rem 1rem;
+    border: 1px dashed var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-secondary-color);
+    text-align: center;
+}
+nav.lnl-pager { display: flex; justify-content: space-between; align-items: center; margin: 1rem 0; padding: 0; }
+.lnl-pager-at { color: var(--bs-secondary-color); }
+
+/* ---- Status labels and the "next step" line (the event page header) -----------
+   Three tones, by what the status asks of the club: attention (someone here has to
+   act), waiting (on the calendar or on someone else), done. */
+.lnl-status {
+    display: inline-block;
+    margin-left: .35rem;
+    padding: .15em .6em;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: .5em;
+    font-weight: 600;
+    vertical-align: .35em;
+    white-space: nowrap;
+}
+.lnl-status-attention { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); border-color: var(--bs-warning-border-subtle); }
+.lnl-status-waiting { background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); border-color: var(--bs-info-border-subtle); }
+.lnl-status-done { background: var(--bs-secondary-bg); color: var(--bs-secondary-color); border-color: var(--bs-border-color); }
+.lnl-next-step { margin: .4rem 0 0; max-width: 70ch; }
+.lnl-event-head { align-items: flex-start; padding-bottom: 1rem; border-bottom: 1px solid var(--bs-border-color); }
+.lnl-event-head .lnl-page-actions { padding-top: .25rem; }
+
+/* A record's own tabs stay on one line and scroll sideways on a narrow screen. */
+.lnl-scroll-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; }
+
+/* A small word next to a name: Personal, Delinquent, Test. */
+.lnl-tag {
+    display: inline-block;
+    margin-left: .35rem;
+    padding: 0 .45em;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-sm);
+    color: var(--bs-secondary-color);
+    font-size: .786rem;
+    line-height: 1.5;
+    vertical-align: .1em;
+}
+.lnl-tag-danger { border-color: var(--bs-danger-border-subtle); background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+.lnl-num { font-variant-numeric: tabular-nums; }
+.lnl-filter .lnl-find { width: 100%; max-width: 28rem; }
+.lnl-filter:has(> .lnl-find) { flex: 0 1 28rem; }
+/* Links to the sections of a page, side by side, divided by a dot. */
+.lnl-jumps a + a::before { content: "\00b7"; display: inline-block; margin: 0 .5em; color: var(--bs-secondary-color); }
+
+/* A page that is one form: kept to a readable width, so a label and its box stay
+   close together instead of a screen apart. */
+.lnl-form-page { max-width: 64rem; }
+
+/* The browser draws date pickers and scrollbars itself; tell it which mode we are in. */
+[data-bs-theme="dark"] { color-scheme: dark; }
+[data-bs-theme="light"] { color-scheme: light; }
+
+/* ---- Footer ---------------------------------------------------------------------- */
+.lnl-footer {
+    margin-top: 3rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--bs-border-color-translucent);
+    color: var(--bs-secondary-color);
+    font-size: .857rem;
+}
+.lnl-footer p { margin: 0; }
+
 
 /* ---- Messages ---------------------------------------------------------------
    Django's messages framework tags errors "error"; Bootstrap calls the style "danger". */

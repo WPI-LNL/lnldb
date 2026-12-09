@@ -278,6 +278,7 @@ TEMPLATES = [{
             'data.context_processors.flags',
             'data.context_processors.revision',
             'data.context_processors.analytics',
+            'data.navigation.shell',
             # 'lnldb.processors.staticz',
             'processors.navs',
         ],

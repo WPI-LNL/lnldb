@@ -389,7 +389,7 @@ def incoming(request, start=None, end=None):
     return response
 
 @login_required
-@permission_required('events.view_event', raise_exception=True)
+@permission_required('events.view_events', raise_exception=True)
 def incoming_cal(request, start=None, end=None):
     """ Calendar view of incoming events """
     context = {'h2': "Incoming Events", 'listurl': reverse('events:incoming'),
@@ -441,7 +441,7 @@ def confirmed(request, start=None, end=None):
     return response
 
 @login_required
-@permission_required('events.view_event', raise_exception=True)
+@permission_required('events.view_events', raise_exception=True)
 def confirmed_cal(request, start=None, end=None):
     """ Calendar view of confirmed events """
     context = {'h2': "Confirmed Events", 'listurl': reverse('events:confirmed'),
@@ -736,7 +736,7 @@ def allfuture(request, start=None, end=None):
     events = BaseEvent.objects.distinct()
     events, context = filter_events(request, context, events, start, end, prefetch_billing=True, hide_unapproved=True, sort='datetime_start')
 
-    context['h2'] = "All Future Events"
+    context['h2'] = "Upcoming Events"
     context['events'] = events
     context['baseurl'] = reverse("events:allfuture")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -756,7 +756,7 @@ def allfuture(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def allfuture_cal(request, start=None, end=None):
     """ Calendar view for all future events """
-    context = {'h2': "All Future Events", 'listurl': reverse('events:allfuture'), 'bootcal_endpoint': reverse('cal:api-all-future')}
+    context = {'h2': "Upcoming Events", 'listurl': reverse('events:allfuture'), 'bootcal_endpoint': reverse('cal:api-all-future')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
 
@@ -858,3 +858,86 @@ class DeleteWorkshop(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVi
 
     def get_success_url(self):
         return reverse('events:workshops:list')
+
+
+# ## ONE EVENT LIST
+#
+# Every list above is now a status of one list at /db/events/: ?status= picks
+# which, ?from= and ?to= narrow the dates, ?view=calendar draws it as a
+# calendar, and ?projection= and ?sort= work as before. All of it is in the
+# address, so a view can be bookmarked and sent to someone. The old addresses
+# (/db/events/incoming/2026-01-01/ and the rest) redirect to the same view.
+
+#: status -> (list view, calendar view). The order is the order the views row
+#: shows them in (data/navigation.py EVENT_VIEWS).
+STATUSES = {
+    'upcoming': (allfuture, allfuture_cal),
+    'needs-chief': (findchief, findchief_cal),
+    'pre-request': (prerequest, prerequest_cal),
+    'prospective': (prospective, prospective_cal),
+    'incoming': (incoming, incoming_cal),
+    'confirmed': (confirmed, confirmed_cal),
+    'open': (openworkorders, openworkorders_cal),
+    'pending-review': (unreviewed, unreviewed_cal),
+    'closed': (closed, closed_cal),
+    'all': (all, all_cal),
+}
+
+_DAY = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+
+def events_url(status=None, **params):
+    """ The address of the event list at a status, with any other filters. """
+    if status:
+        params = dict(params, status=status)
+    query = urlencode({k: v for k, v in params.items() if v})
+    return reverse('events:list') + ('?' + query if query else '')
+
+
+def _day(value):
+    return value if value and _DAY.match(value) else None
+
+
+@login_required
+def event_list(request):
+    """
+    The event list. A status the person may not open falls back to the first
+    one they may, in the views row's order, so /db/events/ always lands
+    somewhere useful.
+    """
+    from data.navigation import EVENT_VIEWS, _allowed
+    status = request.GET.get('status')
+    allowed = [v.query['status'] for v in EVENT_VIEWS if _allowed(request.user, v.perm)]
+    if status not in STATUSES or status not in allowed:
+        if status in STATUSES:
+            # Asked for by name and not theirs to see: say so, as the old page did.
+            list_view, cal_view = STATUSES[status]
+        elif allowed:
+            status = allowed[0]
+            list_view, cal_view = STATUSES[status]
+        else:
+            list_view, cal_view = STATUSES['upcoming']
+    else:
+        list_view, cal_view = STATUSES[status]
+    start, end = _day(request.GET.get('from')), _day(request.GET.get('to'))
+    # Dates live in the address now. The old lists also remembered them in a
+    # cookie for ten minutes and quietly put them back, so clearing the dates
+    # could not be done; that memory is not consulted here.
+    request.COOKIES = {k: v for k, v in request.COOKIES.items() if k not in ('start', 'end')}
+    view = cal_view if request.GET.get('view') == 'calendar' else list_view
+    return view(request, start, end)
+
+
+def old_list(status, calendar=False):
+    """ An old list's address, sent on to the same view of the one list. """
+    def redirect(request, start=None, end=None):
+        params = request.GET.copy()
+        params['status'] = status
+        if start:
+            params['from'] = start
+        if end:
+            params['to'] = end
+        if calendar:
+            params['view'] = 'calendar'
+        return HttpResponseRedirect(reverse('events:list') + '?' + params.urlencode())
+    return redirect

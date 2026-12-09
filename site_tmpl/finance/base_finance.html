@@ -116,32 +116,6 @@
                 </span>
             {% endif %}
 
-            <div class="fin-topbar-nav">
-                <ul class="nav nav-pills nav-sm">
-                    <li class="nav-item">
-                        <a class="nav-link nav-link{% if fin_page == 'dashboard' %} active{% endif %}" href="{% url 'finance:dashboard' %}?{{ filter_state.querystring }}">Dashboard</a></li>
-                    <li class="nav-item">
-                        <a class="nav-link nav-link{% if fin_page == 'ledger' %} active{% endif %}" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">Ledger</a></li>
-                    {% permission request.user has 'finance.edit_subledger' %}
-                        <li class="nav-item">
-                            <a class="nav-link nav-link{% if fin_page == 'queue' %} active{% endif %}" href="{% url 'finance:queue' %}?{{ filter_state.querystring }}">Queue</a></li>
-                    {% endpermission %}
-                    <li class="nav-item">
-                        <a class="nav-link nav-link{% if fin_page == 'events' %} active{% endif %}" href="{% url 'finance:events' %}?{{ filter_state.querystring }}">Events</a></li>
-                    {% permission request.user has 'events.bill_event' %}
-                        <li class="nav-item">
-                            <a class="nav-link nav-link{% if fin_page == 'billing' %} active{% endif %}" href="{% url 'finance:billing' %}?{{ filter_state.querystring }}">Billing</a></li>
-                    {% endpermission %}
-                    <li class="nav-item">
-                        <a class="nav-link nav-link{% if fin_page == 'balances' %} active{% endif %}" href="{% url 'finance:balances' %}?{{ filter_state.querystring }}">Balances</a></li>
-                    <li class="nav-item">
-                        <a class="nav-link nav-link{% if fin_page == 'projects' %} active{% endif %}" href="{% url 'finance:projects' %}?{{ filter_state.querystring }}">Projects</a></li>
-                    <li class="nav-item">
-                        <a class="nav-link nav-link{% if fin_page == 'funding' %} active{% endif %}" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">SGA Funding</a></li>
-                    <li class="nav-item">
-                        <a class="nav-link nav-link{% if fin_page == 'reports' %} active{% endif %}" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">Reports</a></li>
-                </ul>
-            </div>
         </div>
     </div>
 

@@ -127,20 +127,22 @@ class PermissionTests(FinanceViewTestCase):
         response = self.client.get(reverse('finance:dashboard'))
         self.assertNotContains(response, "Read-only view")
 
-    def finance_menu_html(self):
+    def finance_bar_html(self):
+        """ The Finance area's row in the app shell: its tabs, then its actions. """
         html = self.client.get(reverse('finance:dashboard')).content.decode()
-        return re.search(r'Finance\s*</a>\s*'
-                         r'<ul class="dropdown-menu">(.*?)</ul>', html, re.S).group(1)
+        return re.search(r'<div class="container-fluid lnl-areabar-inner">(.*?)</div>\s*</div>', html, re.S).group(1)
 
     def finance_menu(self):
-        """ The labels in the site's Finance dropdown, in order, as this user sees them. """
-        return re.findall(r'<a class="dropdown-item" href="[^"]*">([^<]+)</a>', self.finance_menu_html())
+        """ The Finance tabs, then the Finance actions, in order, as this user sees them. """
+        html = self.finance_bar_html()
+        tabs = re.findall(r'<a class="nav-link[^"]*" href="[^"]*"[^>]*>([^<]+)</a>', html)
+        actions = re.findall(r'<a class="btn btn-sm [^"]*" href="[^"]*">\s*(?:<i [^>]*></i>)?\s*([^<]+?)\s*</a>', html)
+        return tabs + actions
 
     def test_finance_menu_lists_the_tabs_for_a_member(self):
         self.grant('view_subledger')
         self.assertEqual(self.finance_menu(), [
             'Dashboard', 'Ledger', 'Events', 'Balances', 'Projects', 'SGA Funding', 'Reports'])
-        self.assertNotIn('divider', self.finance_menu_html())
 
     def test_finance_menu_adds_what_the_treasurer_can_do(self):
         self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
@@ -148,12 +150,12 @@ class PermissionTests(FinanceViewTestCase):
             codename='bill_event', content_type__app_label='events'))
         self.assertEqual(self.finance_menu(), [
             'Dashboard', 'Ledger', 'Queue', 'Events', 'Billing', 'Balances', 'Projects',
-            'SGA Funding', 'Reports', 'Import Workday Export', 'Add Encumbrance'])
+            'SGA Funding', 'Reports', 'Import Workday export', 'Add encumbrance'])
 
-    def test_finance_menu_divides_off_import_for_someone_who_can_only_import(self):
+    def test_finance_menu_offers_import_to_someone_who_can_only_import(self):
         self.grant('view_subledger', 'import_workdaytransaction')
-        self.assertEqual(self.finance_menu()[-2:], ['Reports', 'Import Workday Export'])
-        self.assertIn('divider', self.finance_menu_html())
+        self.assertEqual(self.finance_menu()[-2:], ['Reports', 'Import Workday export'])
+        self.assertIn(reverse('finance:queue') + '?import=1', self.finance_bar_html())
 
     def test_import_panel_is_folded_unless_the_link_asks_for_it(self):
         self.grant('view_subledger', 'import_workdaytransaction')

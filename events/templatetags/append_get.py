@@ -28,7 +28,7 @@ def append_to_get(context, replace=True, **kwargs):
     # if the kwarg is None delete it instead
     for arg, val in kwargs.items():
         if val is None:
-            updated.pop(arg)
+            updated.pop(arg, None)
     if updated:
         return "?" + updated.urlencode()
     else:

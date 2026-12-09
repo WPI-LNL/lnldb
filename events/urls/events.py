@@ -28,29 +28,32 @@ app_name = 'lnldb'
 
 # prefix: /db/events
 urlpatterns = [
-    # list views
-    re_path(r'^findchief/', generate_date_patterns(list_views.findchief, name="findchief")),
-    re_path(r'^prerequest/', generate_date_patterns(list_views.prerequest, name="prerequest")),
-    re_path(r'^prospective/', generate_date_patterns(list_views.prospective, name="prospective")),
-    re_path(r'^incoming/', generate_date_patterns(list_views.incoming, name="incoming")),
-    re_path(r'^confirmed/', generate_date_patterns(list_views.confirmed, name="confirmed")),
-    re_path(r'^open/', generate_date_patterns(list_views.openworkorders, name="open")),
-    re_path(r'^unreviewed/', generate_date_patterns(list_views.unreviewed, name="unreviewed")),
-    re_path(r'^closed/', generate_date_patterns(list_views.closed, name="closed")),
-    re_path(r'^all/', generate_date_patterns(list_views.all, name="all")),
-    re_path(r'^allfuture/', generate_date_patterns(list_views.allfuture, name="allfuture")),
+    # The one event list; see events.views.list.event_list.
+    re_path(r'^$', list_views.event_list, name="list"),
+
+    # The old lists' addresses, sent on to the matching view of the one list.
+    re_path(r'^findchief/', generate_date_patterns(list_views.old_list('needs-chief'), name="findchief")),
+    re_path(r'^prerequest/', generate_date_patterns(list_views.old_list('pre-request'), name="prerequest")),
+    re_path(r'^prospective/', generate_date_patterns(list_views.old_list('prospective'), name="prospective")),
+    re_path(r'^incoming/', generate_date_patterns(list_views.old_list('incoming'), name="incoming")),
+    re_path(r'^confirmed/', generate_date_patterns(list_views.old_list('confirmed'), name="confirmed")),
+    re_path(r'^open/', generate_date_patterns(list_views.old_list('open'), name="open")),
+    re_path(r'^unreviewed/', generate_date_patterns(list_views.old_list('pending-review'), name="unreviewed")),
+    re_path(r'^closed/', generate_date_patterns(list_views.old_list('closed'), name="closed")),
+    re_path(r'^all/', generate_date_patterns(list_views.old_list('all'), name="all")),
+    re_path(r'^allfuture/', generate_date_patterns(list_views.old_list('upcoming'), name="allfuture")),
 
     # calendar views corresponding to the list views
-    re_path(r'^findchief/calendar/', generate_date_patterns(list_views.findchief_cal, name="findchief-cal")),
-    re_path(r'^prerequest/calendar/', generate_date_patterns(list_views.prerequest_cal, name="prerequest-cal")),
-    re_path(r'^prospective/calendar/', generate_date_patterns(list_views.prospective_cal, name="prospective-cal")),
-    re_path(r'^incoming/calendar/', generate_date_patterns(list_views.incoming_cal, name="incoming-cal")),
-    re_path(r'^confirmed/calendar/', generate_date_patterns(list_views.confirmed_cal, name="confirmed-cal")),
-    re_path(r'^open/calendar/', generate_date_patterns(list_views.openworkorders_cal, name="open-cal")),
-    re_path(r'^unreviewed/calendar/', generate_date_patterns(list_views.unreviewed_cal, name="unreviewed-cal")),
-    re_path(r'^closed/calendar/', generate_date_patterns(list_views.closed_cal, name="closed-cal")),
-    re_path(r'^all/calendar/', generate_date_patterns(list_views.all_cal, name="all-cal")),
-    re_path(r'^allfuture/calendar/', generate_date_patterns(list_views.allfuture_cal, name="all-future-cal")),
+    re_path(r'^findchief/calendar/', generate_date_patterns(list_views.old_list('needs-chief', calendar=True), name="findchief-cal")),
+    re_path(r'^prerequest/calendar/', generate_date_patterns(list_views.old_list('pre-request', calendar=True), name="prerequest-cal")),
+    re_path(r'^prospective/calendar/', generate_date_patterns(list_views.old_list('prospective', calendar=True), name="prospective-cal")),
+    re_path(r'^incoming/calendar/', generate_date_patterns(list_views.old_list('incoming', calendar=True), name="incoming-cal")),
+    re_path(r'^confirmed/calendar/', generate_date_patterns(list_views.old_list('confirmed', calendar=True), name="confirmed-cal")),
+    re_path(r'^open/calendar/', generate_date_patterns(list_views.old_list('open', calendar=True), name="open-cal")),
+    re_path(r'^unreviewed/calendar/', generate_date_patterns(list_views.old_list('pending-review', calendar=True), name="unreviewed-cal")),
+    re_path(r'^closed/calendar/', generate_date_patterns(list_views.old_list('closed', calendar=True), name="closed-cal")),
+    re_path(r'^all/calendar/', generate_date_patterns(list_views.old_list('all', calendar=True), name="all-cal")),
+    re_path(r'^allfuture/calendar/', generate_date_patterns(list_views.old_list('upcoming', calendar=True), name="all-future-cal")),
 
     # The billing lists, and their calendars, became the finance app's Billing page. Their old addresses, with or
     # without dates, open the matching tab.

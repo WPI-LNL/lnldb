@@ -100,10 +100,38 @@
     });
     window.addEventListener('popstate', showTabFromHash);
 
+    /* ---- Find in a list ------------------------------------------------------
+       <input data-lnl-find="#some-table"> hides the table's body rows that don't
+       contain what was typed, and says how many are left in the element named by
+       data-lnl-find-count. Without JavaScript the box does nothing and every row
+       stays on screen, so nothing is ever out of reach. */
+    function findIn(input) {
+        var table = document.querySelector(input.getAttribute('data-lnl-find'));
+        if (!table) { return; }
+        var words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+        var rows = table.querySelectorAll('tbody tr'), shown = 0;
+        rows.forEach(function (row) {
+            var text = row.textContent.toLowerCase();
+            var hit = words.every(function (w) { return text.indexOf(w) !== -1; });
+            row.hidden = !hit;
+            if (hit) { shown += 1; }
+        });
+        var count = document.querySelector(input.getAttribute('data-lnl-find-count'));
+        if (count) {
+            count.textContent = words.length ? shown + ' of ' + rows.length : rows.length;
+        }
+        var none = document.querySelector(input.getAttribute('data-lnl-find-none'));
+        if (none) { none.hidden = shown !== 0; }
+    }
+    document.addEventListener('input', function (e) {
+        if (e.target.matches && e.target.matches('[data-lnl-find]')) { findIn(e.target); }
+    });
+
     /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
         showTabFromHash();
+        document.querySelectorAll('[data-lnl-find]').forEach(function (el) { if (el.value) { findIn(el); } });
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

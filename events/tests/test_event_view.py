@@ -1689,6 +1689,9 @@ class EventBasicViewTest(ViewTestCase):
 class EventListBasicViewTest(ViewTestCase):
     def setUp(self):
         super(EventListBasicViewTest, self).setUp()
+        # The old list addresses now redirect to the one event list (?status=...); follow them there.
+        get = self.client.get
+        self.client.get = lambda *args, **kwargs: get(*args, **dict({'follow': True}, **kwargs))
         self.e = EventFactory.create(event_name="Test Event", sensitive=True,
                                      datetime_start=timezone.make_aware(timezone.datetime(2019, 12, 31, 11, 59)),
                                      datetime_end=timezone.make_aware(timezone.datetime(2020, 1, 1)))
@@ -1776,8 +1779,9 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertContains(resp, "2019 Event")
         self.assertNotContains(resp, "Test Event")
 
+        # The projection choice is remembered: the next visit is sent to the same choice.
         resp = self.client.get(reverse(url, args=['2019-12-30', '2020-02-02']))
-        self.assertRedirects(resp, reverse(url, args=['2019-12-30', '2020-02-02']) + "?projection=only")
+        self.assertIn('projection=only', resp.redirect_chain[-1][0])
 
     def base_cal_json(self, url):
         # Reset permissions
@@ -2438,3 +2442,38 @@ class LookupTests(ViewTestCase):
         # Test format_match with default user
         self.assertEqual(lookup.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
         self.assertEqual(lookup_limited.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
+
+
+class OneEventListTests(ViewTestCase):
+    """ The old lists' addresses land on the matching view of /db/events/. """
+
+    def test_old_address_redirects_to_status(self):
+        self.assertRedirects(self.client.get(reverse('events:incoming')), reverse('events:list') + '?status=incoming',
+                             fetch_redirect_response=False)
+
+    def test_old_dates_become_filters(self):
+        response = self.client.get(reverse('events:closed', args=['2020-01-01', '2020-02-01']))
+        self.assertRedirects(response, reverse('events:list') + '?status=closed&from=2020-01-01&to=2020-02-01',
+                             fetch_redirect_response=False)
+
+    def test_old_calendar_becomes_calendar_view(self):
+        response = self.client.get(reverse('events:all-future-cal'))
+        self.assertRedirects(response, reverse('events:list') + '?status=upcoming&view=calendar',
+                             fetch_redirect_response=False)
+
+    def test_query_survives_the_redirect(self):
+        response = self.client.get(reverse('events:open') + '?projection=hide')
+        self.assertRedirects(response, reverse('events:list') + '?projection=hide&status=open',
+                             fetch_redirect_response=False)
+
+    def test_list_without_status_opens_the_first_allowed_view(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        response = self.client.get(reverse('events:list'))
+        self.assertContains(response, 'Upcoming Events')
+
+    def test_bad_dates_are_ignored(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.assertOk(self.client.get(reverse('events:list') + '?status=all&from=yesterday&to=1'))
+
+    def test_a_status_not_yours_is_refused(self):
+        self.assertOk(self.client.get(reverse('events:list') + '?status=pre-request'), 403)

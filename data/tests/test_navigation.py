@@ -1,0 +1,144 @@
+"""
+The app shell (data/navigation.py): every page the old menus reached is still one
+click from the shell, and permissions still decide who sees what.
+"""
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.test import RequestFactory, TestCase
+from django.urls import resolve, reverse
+from django.utils.http import urlencode
+from urllib.parse import parse_qsl
+
+from data.navigation import AREAS, build_shell, find_area, find_tab
+
+#: Every link the drop-down menus offered before the shell replaced them
+#: (site_tmpl/admin.nav.html at fedbfff), as URL names.
+OLD_MENU = [
+    'my:events', 'events:new', 'events:prerequest', 'events:prospective', 'events:findchief',
+    'events:incoming', 'events:confirmed', 'events:open', 'events:closed', 'events:all', 'events:allfuture',
+    'events:prerequest-cal', 'events:prospective-cal', 'events:findchief-cal', 'events:incoming-cal',
+    'events:confirmed-cal', 'events:open-cal', 'events:closed-cal', 'events:all-cal', 'events:all-future-cal',
+    'events:unreviewed', 'events:workshops:list', 'my:orgs', 'orgs:list', 'orgs:add', 'survey-dashboard',
+    'accounts:officers', 'accounts:active', 'accounts:away', 'accounts:inactive', 'accounts:associate',
+    'accounts:alumni', 'accounts:allmembers', 'accounts:limbo', 'accounts:mdc', 'emails:dispatch',
+    'slack:moderate', 'members:training:list', 'accounts:secretary_dashboard', 'accounts:add',
+    'meetings:list', 'meetings:new', 'mdm:list', 'laptops:list', 'equipment:snipe_checkout',
+    'equipment:snipe_checkin', 'equipment:snipe_password', 'projection:grid', 'projection:pit-request',
+    'projection:pit-schedule', 'projection:bulk-edit', 'projection:add-movies', 'finance:dashboard',
+    'finance:ledger', 'finance:queue', 'finance:events', 'finance:billing', 'finance:balances',
+    'finance:projects', 'finance:fr-list', 'finance:reports',
+]
+
+
+def _shell_for(user, url):
+    path, _, query = url.partition('?')
+    request = RequestFactory().get(url)
+    request.user = user
+    request.resolver_match = resolve(path)
+    return build_shell(request)
+
+
+def _norm(url):
+    """ A URL with its query in a fixed order, so equal addresses compare equal. """
+    path, _, query = url.partition('?')
+    return path + ('?' + urlencode(sorted(parse_qsl(query))) if query else '')
+
+
+def _every_url(user):
+    """ Every address the shell offers this user, found by visiting every page it links to. """
+    seen, todo = set(), [t.url_for(user) for a in AREAS for t in a.tabs if t.allowed(user)]
+    while todo:
+        url = todo.pop()
+        if not url or not url.startswith('/') or _norm(url) in seen:
+            continue
+        seen.add(_norm(url))
+        shell = _shell_for(user, url)
+        found = [i.url for i in shell['tabs'] + shell['views'] + shell['actions'] + shell['areas']]
+        if shell['calendar']:
+            found += [shell['calendar'].list_url, shell['calendar'].calendar_url]
+        todo.extend(found)
+    return seen
+
+
+class ShellTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        self.crew = get_user_model().objects.create_user('crew', 'crew@example.com', 'x')
+
+    def test_nothing_the_old_menus_reached_is_lost(self):
+        reachable = _every_url(self.admin)
+        self.client.force_login(self.admin)
+        missing = []
+        for name in OLD_MENU:
+            # An old list's address redirects to its view of the one event list.
+            response = self.client.get(reverse(name))
+            url = response['Location'] if response.status_code == 302 and name.startswith('events:') else reverse(name)
+            if _norm(url) not in reachable:
+                missing.append(name)
+        self.assertEqual(missing, [], 'Pages the old menus linked to that the shell no longer reaches')
+
+    def test_member_without_permissions_sees_only_home(self):
+        shell = _shell_for(self.crew, reverse('home'))
+        self.assertEqual([a.label for a in shell['areas']], ['Home'])
+        self.assertEqual(shell['area'].key, 'home')
+
+    def test_a_permission_opens_its_area(self):
+        self.crew.user_permissions.add(Permission.objects.get(codename='list_mtgs'))
+        self.crew = get_user_model().objects.get(pk=self.crew.pk)  # drop the cached permissions
+        shell = _shell_for(self.crew, reverse('home'))
+        self.assertIn('Meetings', [a.label for a in shell['areas']])
+        self.assertNotIn('Finance', [a.label for a in shell['areas']])
+
+    def test_area_without_access_draws_no_tab_row(self):
+        shell = _shell_for(self.crew, reverse('finance:dashboard'))
+        self.assertIsNone(shell['area'])
+        self.assertEqual(shell['tabs'], [])
+
+    def test_events_opens_on_upcoming(self):
+        events = [a for a in _shell_for(self.admin, reverse('home'))['areas'] if a.label == 'Events'][0]
+        self.assertEqual(events.url, reverse('events:list') + '?status=upcoming')
+
+    def test_list_page_marks_its_tab_and_view(self):
+        shell = _shell_for(self.admin, reverse('events:list') + '?status=confirmed')
+        self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Events'])
+        self.assertEqual([v.label for v in shell['views'] if v.active], ['Confirmed'])
+        self.assertFalse(shell['in_calendar'])
+
+    def test_no_status_marks_the_first_view(self):
+        shell = _shell_for(self.admin, reverse('events:list'))
+        self.assertEqual([v.label for v in shell['views'] if v.active], ['Upcoming'])
+
+    def test_switching_view_keeps_dates_and_drops_sort(self):
+        shell = _shell_for(self.admin, reverse('events:list') + '?status=closed&from=2026-01-01&sort=org&page=2')
+        closed_to_open = [v for v in shell['views'] if v.label == 'Open'][0]
+        self.assertEqual(_norm(closed_to_open.url), _norm(reverse('events:list') + '?status=open&from=2026-01-01'))
+
+    def test_calendar_keeps_you_in_calendar(self):
+        shell = _shell_for(self.admin, reverse('events:list') + '?status=confirmed&view=calendar')
+        self.assertTrue(shell['in_calendar'])
+        self.assertEqual([v.label for v in shell['views'] if v.active], ['Confirmed'])
+        upcoming = [v for v in shell['views'] if v.label == 'Upcoming'][0]
+        self.assertEqual(_norm(upcoming.url), _norm(reverse('events:list') + '?status=upcoming&view=calendar'))
+        self.assertEqual(shell['calendar'].list_url, reverse('events:list') + '?status=confirmed')
+
+    def test_tab_action_replaces_area_action(self):
+        clients = _shell_for(self.admin, reverse('orgs:list'))
+        self.assertEqual([a.label for a in clients['actions']], ['Add client'])
+        events = _shell_for(self.admin, reverse('events:list') + '?status=incoming')
+        self.assertEqual([a.label for a in events['actions']], ['Add event'])
+
+    def test_record_page_has_no_list_row(self):
+        self.assertEqual(find_tab(find_area('/db/events/view/12/'), '/db/events/view/12/', 'events:detail').label,
+                         'Events')
+        shell = _shell_for(self.admin, '/db/clients/1/')
+        self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Clients'])
+        self.assertEqual(shell['views'], [])
+
+    def test_finance_record_lights_its_tab(self):
+        shell = _shell_for(self.admin, reverse('finance:multibill-list'))
+        self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Billing'])
+
+    def test_projection_is_under_people(self):
+        shell = _shell_for(self.admin, reverse('projection:pit-schedule'))
+        self.assertEqual(shell['area'].key, 'people')
+        self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Projectionists'])

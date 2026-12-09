@@ -865,7 +865,7 @@ class MenuTests(ViewTestCase):
         grant(self.user, 'bill_event', 'view_event_billing', 'view_subledger')
         resp = self.client.get(reverse('finance:billing'))
         self.assertContains(resp, 'href="%s"' % reverse('finance:billing'))
-        self.assertContains(resp, 'Events Pending Review')
+        # Pending review is a view of the Events list now (data.tests.test_navigation).
         for gone in ('Events to be Billed', 'Events Billed, Pending Payment', 'Events Awaiting Workday Entry',
                      'Events Entered Into Workday', 'Events Paid', '>MultiBills<'):
             self.assertNotContains(resp, gone)

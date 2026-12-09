@@ -8,78 +8,55 @@
 {% endblock %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
-<div class="row">
-    <div class="col-md-12">
-        <div class="float-end">
-            {% if calurl %}
-                <a href="{{calurl}}" class="btn btn-primary">Calendar</a>
-            {% endif %}
-            <a href="#" class="btn btn-warning" id="showselect">PDF Select</a>
-            <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders">Get workorders</a>
-            <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills">Get Bills</a>
-        </div>
-        <h2>{{h2}}</h2>
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <h1 class="lnl-page-title">{{ h2 }}</h1>
+        <div class="lnl-page-sub">{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}</div>
+    </div>
+    <div class="lnl-page-actions d-print-none">
+        <a href="#" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF select</a>
+        <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders">Get workorders</a>
+        <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills">Get bills</a>
     </div>
 </div>
-<div class="row">
-    <div class="col-md-12">
-        <div class="lnl-accordion" id="accordion">
-            <div class="card">
-                <div class="card-header">
-                    <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapse">
-                        Filter <i class="bi bi-search"></i>
-                    </a>
-                </div>
-                <div id="collapse" class="collapse" data-bs-parent="#accordion">
-                    <div class="card-body">
-                        <script type="text/javascript">
-                        $(document).ready(function () {
-                            $( "#filterform" ).submit(function( event ) {
-                                var baseurl = "{{baseurl}}";
-                                var start = $("#fstart").val();
-                                var end = $("#fend").val();
-                                window.location.href = baseurl + start + "/" + end + "/";
-                                event.preventDefault();
-                                });
-                            });
-                        </script>
-                        <form id="filterform" class="lnl-form-inline">
-                            <input id="fstart" class="input-large datepick" type="text" title="Start" name="start" placeholder="Start" value="{{start}}">
-                            <input id="fend" class="input-large datepick" type="text" title="End" name="end" placeholder="End" value="{{end}}">
-                            <input class="btn btn-info" type="submit" value="submit">
-                        </form>
-                        {% if start and end %}
-                        <hr>
-                        <ul class="nav nav-pills">
-                            <li class="nav-item"><a class="nav-link disabled" href="#">View This Range as</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:prerequest" start end %}{% append_to_get page=1 %}">Pre-Requests</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:prospective" start end %}{% append_to_get page=1 %}">Prospective</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:incoming" start end %}{% append_to_get page=1 %}">Incoming</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:confirmed" start end %}{% append_to_get page=1 %}">Confirmed</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:open" start end %}{% append_to_get page=1 %}">Open</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:unreviewed" start end %}{% append_to_get page=1 %}">Unreviewed</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "finance:billing" %}?stage=ready">Unbilled</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "finance:billing" %}?stage=waiting-on-client">Billed/UnPaid</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "finance:billing" %}?stage=paid">Paid</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:closed" start end %}{% append_to_get page=1 %}">Closed</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{% url "events:all" start end %}{% append_to_get page=1 %}">All</a></li>
-                        </ul>
-                        {% endif %}
-                        {% if takes_param_projection %}
-                        <hr>
-                            <div class="btn-group" role="group" aria-label="Projection filter">
-                                <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get page=1 projection='hide' %}">Hide Projection</a>
-                                <a class="btn btn-outline-secondary{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get page=1 projection='show' %}">Show Projection</a>
-                                <a class="btn btn-outline-secondary{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get page=1 projection='only' %}">Show Only Projection</a>
-                            </div>
-                        {% endif %}
-                        <hr>
-                    </div>
-                </div>
+{% comment %}
+    The filters are on show, not folded away: narrowing by date is how most
+    people use a long list. They are a plain GET form, so the result is an
+    address that can be bookmarked or sent; the status, list or calendar, and
+    projection choice ride along in hidden fields.
+{% endcomment %}
+<form class="lnl-filters d-print-none" method="get" action="">
+    {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}
+    {% if request.GET.projection %}<input type="hidden" name="projection" value="{{ request.GET.projection }}">{% endif %}
+    <div class="lnl-filter">
+        <label for="f-from">From</label>
+        <input id="f-from" class="form-control form-control-sm" type="date" name="from" value="{{ request.GET.from }}">
+    </div>
+    <div class="lnl-filter">
+        <label for="f-to">To</label>
+        <input id="f-to" class="form-control form-control-sm" type="date" name="to" value="{{ request.GET.to }}">
+    </div>
+    <button class="btn btn-sm btn-outline-secondary" type="submit">Show</button>
+    {% if request.GET.from or request.GET.to %}
+        <a class="btn btn-sm btn-link" href="{% append_to_get from=None to=None page=None %}">Clear dates</a>
+    {% endif %}
+    {% if takes_param_projection %}
+        <div class="lnl-filter ms-md-auto">
+            <span class="lnl-filter-label" id="f-proj">Projection</span>
+            <div class="btn-group btn-group-sm" role="group" aria-labelledby="f-proj">
+                <a class="btn btn-outline-secondary{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get page=None projection='show' %}">Include</a>
+                <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get page=None projection='hide' %}">Leave out</a>
+                <a class="btn btn-outline-secondary{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get page=None projection='only' %}">Only</a>
             </div>
         </div>
-    </div>
-</div>
+    {% endif %}
+</form>
+{% if not events %}
+    <p class="lnl-empty-state">
+        No events in this list{% if request.GET.from or request.GET.to %} between these dates.
+        <a href="{% append_to_get from=None to=None page=None %}">Clear the dates</a>{% else %}.{% endif %}
+    </p>
+{% else %}
 <div class="row">
     <div class="col-md-12">
         <table class="table table-striped table-bordered event-list">
@@ -94,12 +71,12 @@
                         <div class="btn-group flexfix" role="group"
                              aria-label="{{ field.verbose_name | title }} Sorts">
                             <a role="button" class="btn btn-outline-secondary btn-sm"
-                               href="?sort={{ field.name }}"
+                               href="{% append_to_get sort=field.name page=None %}"
                                aria-label="Sort {{ field.verbose_name | title }} Ascending">
                                 <span class="bi bi-chevron-up" aria-hidden="true"></span>
                             </a>
                             <a role="button" class="btn btn-outline-secondary btn-sm"
-                               href="?sort=-{{ field.name }}"
+                               href="{% with '-'|add:field.name as down %}{% append_to_get sort=down page=None %}{% endwith %}"
                                aria-label="Sort {{ field.verbose_name | title }} Descending">
                                 <span class="bi bi-chevron-down" aria-hidden="true"></span>
                             </a>
@@ -221,29 +198,13 @@
         </table>
     </div>
 </div>
-<div class="row">
-    <ul class="lnl-pager">
-        {% if events.has_previous %}
-            <li class="previous">
-            <a href="{% append_to_get page=events.previous_page_number %}">&larr; {%if pagninate_last_label %}{{pagninate_last_label}}{% else %}Newer{% endif %}</a>
-        {% else %}
-            <li class="previous disabled">
-            <a href="#" >&larr; {%if pagninate_last_label %}{{pagninate_last_label}}{% else %}Newer{% endif %}</a>
-        {% endif %}
-        
-        </li>
-        <li class="current">
-            <a href="#">Page {{ events.number }} of {{ events.paginator.num_pages }}.</a>
-        </li>
-        
-        {% if events.has_next %}
-            <li class="next">
-            <a href="{% append_to_get page=events.next_page_number %}">{%if pagninate_next_label %}{{pagninate_next_label}}{% else %}Older{% endif %} &rarr;</a>
-        {% else %}
-            <li class="next disabled">
-            <a href="#">{%if pagninate_next_label %}{{pagninate_next_label}}{% else %}Older{% endif %} &rarr;</a>
-        {% endif %}
-        </li>
-    </ul>
-</div>
+{% endif %}
+{% if events.paginator.num_pages > 1 %}
+    {# Previous and Next, not Newer and Older: some lists run forward in time and some back. #}
+    <nav class="lnl-pager" aria-label="Pages">
+        {% if events.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="{% append_to_get page=events.previous_page_number %}">&larr; Previous</a>{% else %}<span></span>{% endif %}
+        <span class="lnl-pager-at">Page {{ events.number }} of {{ events.paginator.num_pages }}</span>
+        {% if events.has_next %}<a class="btn btn-sm btn-outline-secondary" href="{% append_to_get page=events.next_page_number %}">Next &rarr;</a>{% else %}<span></span>{% endif %}
+    </nav>
+{% endif %}
 {% endblock %}
