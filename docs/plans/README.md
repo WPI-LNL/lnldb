@@ -6,7 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
-| [ui-overhaul-2.md](ui-overhaul-2.md): search, go-to pages, shared pager, meeting form and meeting emails | In progress |
+| [ui-overhaul-2.md](ui-overhaul-2.md): search, go-to pages, shared pager, meeting form and meeting emails | Done (c1a7dc0..f8f7cca) |
 | [events-overhaul-dependencies.md](events-overhaul-dependencies.md): what finance needs from the events models, and what a rewrite would break | Reference for events-overhaul |
 | [ui-overhaul.md](ui-overhaul.md): app shell, navigation, Home, one event list, event page | Done |
 | [bootstrap5.md](bootstrap5.md): the whole app on Bootstrap 5.3.9, plus dark mode | Done |
