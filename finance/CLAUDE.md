@@ -1,0 +1,49 @@
+# Finance
+
+The Treasurer's books: Workday exports are imported into a queue, and every line is settled by hand into entries charged to funds, SGA funding requests or budget lines, and linked to events. The app also holds billing and multi-bills, encumbrances, purchase orders, balances, and reports for the board and for SGA.
+
+**`docs/reference/finance.rst` is the source of truth.** It has the glossary ("Words used throughout"), where the code is, the ledger, settling, fund balances and the page layout rules. Read the parts that bear on your change first. `docs/help/finance/` is the Treasurer's guide. Any change to how finance works updates both.
+
+## Product rules (from the Treasurer; don't relitigate)
+
+- **Pre-fill aggressively, never decide.** Suggestions (`finance/suggestions.py`) may fill a box. They never save, and rendering a page never writes. Each pre-filled box shows a caption saying where its value came from. No code path may classify money without an entry a person confirmed: there is no automatic "history", and every imported line is settled by hand.
+- **The memo beats Workday.** The Treasurer types memos as `{what}, {FR line}, {FR code}`, for example `Velcro restock, consumables, (A.27.16)`. A request number in the memo always fills the request, and Workday's spend category never overrides what the memo implies. A near-miss code (for example `A.27.16` in the memo, `F.27.16` on file) is a "check it" suggestion, never a fill.
+- **Picking an FR line** looks the same everywhere: a request box, and beside it the lines indented under their request.
+- **Nearly every rule can be overridden.** A new refusal is an overridable check (`finance/checks.py`): "Save anyway" plus a required reason, recorded as a `RuleOverride`. A rule may only be fixed if breaking it would make lnldb's own figures contradict each other, and then the UI must offer another way to record the odd case. When you widen what a rule accepts, check every reader of that data: odd data must never crash a page (`tests/test_odd_data.py`).
+- **Charges over an encumbrance always warn**, even when the encumbrance stretches to cover them. Undoing a match puts the money back on the encumbrance, read from `ParsedTransaction.held_before_match`, and never deletes the entries.
+- **Costs linked to an event wait** in "Event costs awaiting payment", outside Legacy, until the event is paid, marked No bill needed, or closed. Costs on SGA-paid funds don't wait. New Legacy figures must follow the same rule.
+- **Revenue can link to a multi-bill; expenses can't.** Any per-event revenue figure must include the `calculators.multibill_income` shares.
+- **A second bill for an event is always a correction.** Payments are measured against `latest_bill`.
+- `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it.
+
+## Words (fixed; also in the glossary)
+
+- **Settle** a Workday line, never file, allocate or reconcile it. What is written is an **entry**. An entry is **charged to** a fund or FR, **linked to** an event, and payments are **received** against a bill. Internal names (`reconcile`, `unfiled_*`) stay as they are.
+- **Encumbrance / encumbered**, never "reserved".
+- SGA states: "Pending SGA Approval" (approved amount blank) and "Denied" ($0).
+
+## Figures
+
+- Format money with `finance.models.dollars` in Python, or the `money` and `figure` template filters; never `"$%s" % amount`.
+- Below zero is shown in parentheses, `$0` means zero, `?` means not known yet, and a grey dash means it doesn't apply. Where figures add up, money going out is shown below zero. In reports, `None` means doesn't apply and `reports.UNKNOWN` means not known.
+- Documents for clients and SGA keep their own convention: invoices show `-$25.00`, and the FR and Budget Report Forms show positive figures, as SGA's PDFs do.
+
+## UI
+
+Follow "Page layout" in the reference doc: every page extends `finance/base_titled.html`, a button's size comes from where it sits (no `btn-sm`), there is one blue primary action per group, rows are removed with an `fin-x` X, there is one icon per meaning, and colours come from the tokens at the top of `finance.css` in both light and dark mode. Never put words inside an empty input box. The line under a title gives facts about the period or record, never what the page is for. `tests/test_ui_rules.py` enforces part of this.
+
+## Migrations
+
+- The finance migrations were squashed (with a `replaces` list) while the app had not been deployed. Don't squash again without asking the maintainer, and keep the `replaces` lists.
+- Reference data (spend categories, fund and revenue sources, partition codes, suggestion rules) is seeded in `0002_seed_reference_data`. To change it, follow the two-change rule in the root CLAUDE.md. The catch-up migration has to rename what survives, create what is new, move transactions and FR lines off retired rows before deleting them (the foreign keys are `PROTECT`), and re-point suggestion rules.
+
+## Workday and SGA facts that explain the code
+
+- Workday lines post weeks late and are dated back to the invoice date, and P-card lines appear only when an expense report is approved. Import the whole fiscal year each time; re-uploads skip duplicates. A balance can disagree with the ledger for its own day.
+- Workday has no freight line: a PO's freight is spread across its item lines in proportion to their size. A journal line matches its PO line exactly on invoice number plus memo.
+- Checks and cash sale forms are in Workday's separate YTD Revenue export. They go through the normal importer into the normal ledger.
+- SGA codes are `[A|F|S|E|?].[FY two digits].[sequence]`, where `?` or `X` stands for a part SGA left out. Budget lines have a four-digit Request ID instead. Funding requests are paid back after the spending; a budget is deposited at the start of the year, and whatever is unspent goes back to SGA. Legacy (226-AG) and the Mandatory Transfer (315-AG) carry forward.
+
+## PDFs
+
+Invoices and multi-bills use WeasyPrint (mocked in local tests). The FR and Budget Report Forms use xhtml2pdf, ReportLab and pypdf. In xhtml2pdf, horizontal padding on table cells collapses narrow columns, so use vertical padding instead (see `site_tmpl/finance/frrf_pdf.html`).

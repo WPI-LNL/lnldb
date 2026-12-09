@@ -1,0 +1,14 @@
+# Plans
+
+One file per large change: what was asked, the decisions made and why, the phases, and a Progress section. Build one phase at a time and stop for review before the next. Keep the decisions and progress current as you go. That is how the next person, or the next agent session, picks the work up.
+
+A finished plan stays here as the record of why things are the way they are. Mark it done in its status line, with the commits.
+
+| Plan | Status |
+|---|---|
+| [ui-overhaul-2.md](ui-overhaul-2.md): search, go-to pages, shared pager, meeting form and meeting emails | In progress |
+| [ui-overhaul.md](ui-overhaul.md): app shell, navigation, Home, one event list, event page | Done |
+| [bootstrap5.md](bootstrap5.md): the whole app on Bootstrap 5.3.9, plus dark mode | Done |
+| [finance-overrides.md](finance-overrides.md): checks that can be saved past with a reason, and ways through the fixed rules | Done |
+
+Plans never hold real club data (names, amounts, PO or invoice numbers). The repository is public.

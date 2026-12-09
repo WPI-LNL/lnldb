@@ -1,0 +1,44 @@
+# LNLDB
+
+The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 4.2, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 on Linux.
+
+`PRODUCT.md` says who uses it and the product principles. Read it before any UI or UX work.
+
+## Where things are
+
+- One Django app per area: `events`, `finance`, `meetings`, `members`, `accounts`, `projection`, `inventory`, `devices`, `emails`, `pdfs`, `slack`, `spotify`, `pages`, `api`. `data` holds what the whole site shares (navigation, search, template tags, front-end tests). `helpers` holds mixins, widgets and test helpers.
+- Templates are in `site_tmpl/`, not inside the apps. Static files are in `static/`; third-party libraries are self-hosted in `static/vendor/`, never a CDN.
+- Docs are Sphinx in `docs/`: `docs/develop/` for developers (start with `contribute.rst` and `front-end.rst`), `docs/reference/<app>.rst` for how each app works, `docs/help/` for users. When you change how something works, update its reference page in the same change.
+
+## Running it
+
+- `manage.py` **forces** `DJANGO_SETTINGS_MODULE=lnldb.settings`, so setting the environment variable does nothing. To point a command at a scratch database, pass `--settings=<module>` on the command line, and before any migrate or seed, print `connection.settings_dict['NAME']` with the same command line to check which file you are about to change.
+- Tests: `python manage.py test <app> --parallel 16`. Parallel runs need `tblib` installed, or one failing test crashes the whole run with `cannot pickle 'traceback' object`.
+- On Windows, a few tests in `emails`, `slack`, `pdfs` and `accounts` always fail (date formats, path separators, WeasyPrint). Compare against a clean checkout before blaming your change.
+- WeasyPrint needs cairo and pango, which most Windows machines don't have. Tests mock `write_weasyprint_pdf`. CI is the only place real WeasyPrint runs.
+
+## Rules
+
+- **Never edit a migration that has been committed.** People run these branches against their own databases and migrate as soon as a commit lands, and Django will not re-run an edited migration. Add a new migration instead. Before touching a migration file, check `git log -- <file>`.
+- **Changing seeded reference data takes two changes:** edit the seed so new installs are right, and add a data migration that brings existing databases into line. A green test suite says nothing about this, because tests always build a fresh database.
+- **Every migration must work on MySQL and roll back.** Test it both ways on a copy before calling it done.
+- **Menus come only from `data/navigation.py`.** Give a new page's menu entry the same permission the page itself checks. The rule: the tab row owns navigation, and the page header owns the actions on that page.
+- **Bootstrap 5 only.** `data/tests/test_front_end.py` fails if Bootstrap 3 or 4 markup or a CDN link comes back. Every page has to work in both light and dark mode; see `docs/develop/front-end.rst`.
+- **No real data in anything public.** Screenshots, fixtures, PR text and docs use invented names and figures. The repository is public.
+- **Removed features stay removed:** the old equipment inventory, MDM and software inventory, password rotation, the Snipe checkout pages, Slack message reports, the Messages page (SMS, announcements) and everything RT. `inventory/api.py` (the Snipe-IT client) is kept on purpose, so checkout can be rebuilt on it.
+- Areas have their own CLAUDE.md with rules that apply only there, such as `finance/CLAUDE.md`. Read it before working in that area.
+
+## How work is done
+
+- **Agents never commit, push, or open or merge a pull request unless the developer asks for that step.** Finish with the uncommitted diff and a proposed commit message.
+- Large changes get a plan in `docs/plans/<feature>.md` (see `docs/plans/README.md`): the goal, the decisions made and why, phases, and a Progress section. Build one phase at a time, then stop for review. Keep the plan's decisions and progress current as you go: it is how the next person, or the next agent session, picks up the work.
+- Branches come off `dev`, and pull requests go back into `dev`. `master` is production and only receives `dev`.
+- Commit messages: one long descriptive subject line, a blank line, then one line per bullet or paragraph. No hard wrapping.
+
+## Gotchas for agents
+
+- In Git Bash, heredocs mangle backslashes and apostrophes, for example `\b` in a regex becomes a backspace character. Write scripts and any code containing regexes with the file-writing tool, not a heredoc.
+- `sed -i` in Git Bash rewrites CRLF files as LF. Edit those files with the editor tool or Python.
+- `django-reversion`'s middleware wraps every POST in one revision, so nested `create_revision()` blocks merge, and a revision keeps only one version of each row. Don't rely on history for step-by-step changes inside one request.
+- The docs build (`docs/conf.py`) crashes on a relation declared on an abstract model. Put foreign keys on the concrete models.
+- A headless browser for checking pages must run with its own profile (`--headless=new --user-data-dir=<scratch dir>`), otherwise it opens in the developer's own browser.
