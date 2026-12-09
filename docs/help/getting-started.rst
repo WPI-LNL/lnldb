@@ -12,16 +12,20 @@ Navigating the Site
 .. image:: ../_static/img/home-annotated.png
     :align: center
 
-To navigate the LNLDB, select a menu item from one of the dropdowns (1). LNL members can also find Quick Links to some
-of our more commonly used services in the Quick Links menu on the homepage (2). If you ever need to return to this
-page, click `LNLDB` in the top left corner.
+The bar across the top of every page (1) lists the parts of the LNLDB you can use: `Home`, `Events`, `People`,
+`Meetings`, `Equipment` and `Finance`, each shown only if you have access to it. Under it, the part you are in has a
+row of tabs, and its main action (such as `Add event`) on the right. On a phone, the parts are behind the menu button.
 
-Additionally, you can update your profile or log out of your account at any time using the respective links in the top
-right corner (3).
+`Home` shows your own work: the events you are crewing next, the crew chief reports and hours you still owe, and, for
+officers, what is waiting on them. LNL members also find *Quick links* to our other services, such as the Wiki and
+Slack, on the right of `Home` (2). To come back to `Home`, click `LNLDB` in the top left corner.
+
+Your name in the top right corner (3) opens a menu with your profile, your preferences and `Log out`.
 
 
 .. note::
-    LNL members have the ability to search for events using a search field located in the navigation bar. However, in the near future, this will likely be replaced by a newer and more expansive search tool.
+    LNL members can search from the box in the navigation bar. It finds events, people, clients and meetings at once,
+    but only the kinds of records you are allowed to open.
 
 Quick Links
 -----------

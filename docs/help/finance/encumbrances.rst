@@ -21,7 +21,7 @@ booked for a show, an invoice on its way.
 Add an Encumbrance
 ------------------
 
-#. On the `Queue` tab click `Add encumbrance`, or choose `Finance` > `Add Encumbrance` in the navigation bar.
+#. On the `Queue` tab click `Add encumbrance`, or click `Add encumbrance` at the right of the Finance tabs.
 #. Fill in the top of the form:
 
    - **Description** -- what the purchase is. Nobody else will know later.

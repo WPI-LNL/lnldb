@@ -9,7 +9,7 @@ notifications. This is often used by the Secretary to send meeting notices to th
     **Permission Required:** Modify Meeting Details
 
     In order to create new meetings or send meeting notices, you must have been assigned a role that allows you to
-    modify meeting records. If you do not see the option to create a new meeting under `Meetings` in the navigation bar,
+    modify meeting records. If you do not see the option to create a new meeting on the `Meetings` page,
     your current roles do not grant you adequate permission.
 
 

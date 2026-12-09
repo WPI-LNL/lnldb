@@ -11,7 +11,7 @@ individual. Who you choose to be primarily responsible for your organization is 
 Submit a Transfer Request
 -------------------------
 
-#. Log into the `LNLDB <https://lnl.wpi.edu/db>`_ then select `Clients` > `My Organizations` from the navigation bar.
+#. Log into the `LNLDB <https://lnl.wpi.edu/db>`_ then select `Home` > `My organizations` from the navigation bar.
 #. In the table that appears, select your organization. Once you are on your organization's profile page, click the
    green `Transfer` button to start a transfer request.
 #. Next, select the user you would like to transfer ownership of the organization to. This user must already be

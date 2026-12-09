@@ -15,7 +15,7 @@ Where to Write the Report
 
 Reports are stored alongside events in the LNL Database (LNLDB), which can be accessed at
 `lnl.wpi.edu/db <https://lnl.wpi.edu>`_. The easiest way to access the events you have been a crew chief for is by
-selecting `Events` > `My Events` from the navigation bar, which should take you to a list with a section titled
+selecting `Home` > `My events` from the navigation bar, which should take you to a list with a section titled
 `Events as Crew Chief`. From here you can select the blue `CC Report` button in the right column to write your report.
 
 You can also get to it from the event detail page under the `Reports` tab. Click the `New` button to add a report.

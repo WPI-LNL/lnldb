@@ -40,7 +40,7 @@ gets a revenue source, such as *Cash Sale and Deposits* or *Donations*.
 Import the File
 ---------------
 
-#. Open the `Queue` tab and click `Import an export`, or choose `Import Workday Export` from the `Finance` menu.
+#. Open the `Queue` tab and click `Import an export`, or click `Import Workday export` at the right of the Finance tabs.
 #. Drop the file onto the box, or click `browse for a file`, then click `Import`. Tick `Preview only` if you just want to
    look at what is in the file.
 #. **Check the confirmation page before going on.** It says how many new lines the file will add to the queue, their

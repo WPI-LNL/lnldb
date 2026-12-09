@@ -73,6 +73,44 @@ are the browser's own pickers: ``helpers/widgets.py`` defines the widgets and ``
 defaults, so a new ``DateField`` or ``SplitDateTimeField`` needs nothing extra.
 
 
+The app shell
+=============
+
+Every members' page has the same frame: a bar of **areas** (Home, Events, People, Meetings, Equipment, Finance), the
+open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Incoming, Closed...). All of it comes from
+one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn by
+``site_tmpl/admin.nav.html``. To add a page to the menus, add it to the map; nothing in a template decides who sees what.
+
+* A link's ``perm`` must be the permission its page checks, so nobody is shown a link that refuses them.
+* An area shows only if the user can open one of its tabs, and opens on the first one they can.
+* The tab is found from the URL name (``names``, which may use ``*``) or else the longest matching ``paths`` prefix.
+* A tab's own ``actions`` replace the area's (the Clients tab offers *Add client*, not *Add event*).
+* Views that share a page, like the event list's statuses, are told apart by ``query``; switching view keeps the
+  parameters the tab ``carry``-s (dates, projection, list or calendar) and drops sort and page.
+
+``data/tests/test_navigation.py`` checks that every page the old drop-down menus reached is still reachable.
+
+Page headers
+------------
+
+A page starts with the shared header: an optional way back, the title, one line of key facts and the actions on the
+right. Extend ``base_page.html`` and fill ``page_title``, ``page_sub``, ``page_actions`` and ``page_back``, or write
+the ``lnl-page-head`` markup directly. ``jumbotron.html`` and the ``form_crispy`` templates already draw it. Finance's
+``finance/base_titled.html`` is the same header in finance's own type scale.
+
+Lists that can be long carry a find box: ``<input data-lnl-find="#table-id">`` hides the rows that don't match as you
+type (``static/js/lnl.js``). Without JavaScript every row stays on screen.
+
+The event list
+--------------
+
+``/db/events/`` is the one event list. ``?status=`` picks the list (``upcoming``, ``needs-chief``, ``pre-request``,
+``prospective``, ``incoming``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``all``), ``?from=`` and
+``?to=`` narrow the dates, ``?view=calendar`` draws it as a calendar, and ``?projection=`` and ``?sort=`` work as
+before. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
+link with ``events.views.list.events_url(status, **filters)``.
+
+
 Upgrading a library
 ===================
 

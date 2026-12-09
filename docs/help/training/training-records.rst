@@ -17,11 +17,11 @@ View Training Records
 ---------------------
 
 .. caution::
-    If you do not see `Members` > `Training` in the navigation bar, then you do not have permission to access member
+    If you do not see `People` > `Training` in the navigation bar, then you do not have permission to access member
     training records. Typically, you will need to be an active or alumni member.
 
 There are actually a few different places in the LNLDB where you will find training records. The first is the training
-dashboard. To get to the training dashboard select `Members` > `Training` from the navigation bar.
+dashboard. To get to the training dashboard select `People` > `Training` from the navigation bar.
 
 You can also view training records for specific individuals on the member's profile page. Training records typically
 include the type of training, the date the training was performed, who issued the training, and when it expires.
@@ -42,7 +42,7 @@ Update Training Records
 Enter New Training
 ^^^^^^^^^^^^^^^^^^
 
-#. Start by selecting `Members` > `Training` from the navigation bar.
+#. Start by selecting `People` > `Training` from the navigation bar.
 #. Click the big blue `Enter Training` button.
 #. Under `Training type`, select the type of training that was performed.
 #. Enter the date on which the training session was held. You may use the built-in calendar widget or enter the date

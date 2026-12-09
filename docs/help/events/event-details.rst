@@ -10,8 +10,8 @@ approach when compared to the workorder wizard with additional options for speci
 Using the Event Editor
 ----------------------
 
-To access the event editor, start from the `LNLDB <https://lnl.wpi.edu/db/>`_, then select `Events` > `Add Event` from
-the navigation bar.
+To access the event editor, start from the `LNLDB <https://lnl.wpi.edu/db/>`_, then select `Events` in the
+navigation bar and click `Add event` on the right.
 
 #. **Name and Location:** All the basic information for the event goes here. This includes the event name, location, and
    description. Check the help text below each field for additional information and clarification on what each option

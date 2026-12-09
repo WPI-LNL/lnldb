@@ -10,13 +10,13 @@ attendance records, and related files.
     **Permission Required:** Modify Meeting Details
 
     In order to create new meetings or send meeting notices, you must have been assigned a role that allows you to
-    modify meeting records. If you do not see the option to create a new meeting under `Meetings` in the navigation bar,
+    modify meeting records. If you do not see the option to create a new meeting on the `Meetings` page,
     your current roles do not grant you adequate permission.
 
 
 **To create a new meeting or edit an existing one:**
 
-#. In the navigation bar, select `Meetings` > `New Meeting`.
+#. In the navigation bar, select `Meetings`, then click `New meeting` on the right.
 #. Select the meeting type from the dropdown.
 #. Next, you’ll have the option to select the location where your meeting will take place. If the meeting will be
    virtual, select `Zoom – Virtual Meeting`.
