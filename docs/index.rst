@@ -96,7 +96,6 @@ Table of Contents
    reference/pages
    reference/pdfs
    reference/projection
-   reference/rt
    reference/slack
    reference/spotify
 

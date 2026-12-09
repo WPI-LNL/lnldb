@@ -429,11 +429,6 @@ def user_preferences(request):
         if form.is_valid():
             obj = form.save(commit=False)
             obj.event_edited_field_subscriptions += ['location', 'datetime_setup_complete', 'datetime_start', 'datetime_end']
-            if request.POST.get('submit', None) == 'rt-delete':
-                obj.rt_token = None
-                obj.save()
-                form.save_m2m()
-                return HttpResponseRedirect(reverse("accounts:preferences"))
             obj.save()
             form.save_m2m()
             messages.success(request, "Your preferences have been updated successfully!")

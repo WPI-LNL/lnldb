@@ -250,8 +250,6 @@ class UserPreferences(Model):
     user = OneToOneField(settings.AUTH_USER_MODEL, on_delete=CASCADE, related_name="preferences")
     theme = CharField(choices=(("default", "Default"),), default="default", max_length=12)
 
-    rt_token = CharField(blank=True, null=True, verbose_name="RT Auth Token", max_length=256)
-
     # Communication Preferences
     cc_add_subscriptions = MultiSelectField(choices=(('email', 'Email'), ('slack', 'Slack Notification')),
                                             default=['email'], blank=True, null=True)

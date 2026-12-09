@@ -206,12 +206,6 @@ class UserPreferencesForm(forms.ModelForm):
                      'meeting_invite_subscriptions', 'srv'):
             self.fields[name].label = ''
 
-        if self.instance.rt_token not in [None, '']:
-            rt_button = HTML('<button class="btn btn-danger btn-sm" type="submit" name="submit" '
-                             'value="rt-delete">Delete Token</button>')
-        else:
-            rt_button = HTML('<a href="/support/connect/rt/" class="btn btn-outline-success">Connect Account</a>')
-
         if 'Inactive' in self.instance.user.group_str or 'Unclassified' in self.instance.user.group_str:
             cc_needed = (
                 _pref_help('Receive an alert whenever the VP needs crew chiefs to run an event. These messages may be '
@@ -290,11 +284,6 @@ class UserPreferencesForm(forms.ModelForm):
                     css_class='accordion mb-3', css_id='pref-calendar',
                 ),
                 Div(Switch('ignore_user_action'), css_class='card card-body'),
-                css_class='card card-body bg-body-tertiary mb-3',
-            ),
-            Div(
-                HTML('<h2 class="h5 border-bottom pb-1 mb-3">Request Tracker</h2>'),
-                Div(rt_button),
                 css_class='card card-body bg-body-tertiary mb-3',
             ),
         )

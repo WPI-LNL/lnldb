@@ -44,7 +44,6 @@ if sentry_uri is not None:
 SNIPE_URL = env.str('SNIPE_URL', '')
 SNIPE_API_KEY = env.str('SNIPE_API_KEY', '')
 
-RT_TOKEN = env.str('RT_API_KEY', '')
 
 CRYPTO_KEY = env.str('CRYPTO_KEY', '')
 
@@ -112,8 +111,6 @@ SLACK_TARGET_EXEC = env.str('SLACK_TARGET_EXEC', None)
 SLACK_TARGET_ACTIVE = env.str('SLACK_TARGET_ACTIVE', None)
 SLACK_TARGET_WEBDEV = env.str('SLACK_TARGET_WEBDEV', None)
 SLACK_TARGET_TESTING = env.str('SLACK_TARGET_TESTING', None)
-SLACK_TARGET_TFED = env.str('SLACK_TARGET_TFED', '')
-SLACK_TARGET_TFED_DB = env.str('SLACK_TARGET_TFED_DB', '')
 SLACK_TARGET_WEBMASTER = env.str('SLACK_TARGET_WEBMASTER', '')
 
 SPOTIFY_CLIENT_ID = env.str('SPOTIFY_CLIENT', '')
@@ -341,7 +338,6 @@ INSTALLED_APPS = (
     'mptt',
     'devices',
     'api',
-    'rt',
     'slack',
     'spotify',
     'pdfs',

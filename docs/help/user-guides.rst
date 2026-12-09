@@ -38,7 +38,6 @@ Accounts
     accounts/dark-mode
     accounts/local-login
     accounts/member-roles
-    accounts/linking-rt
     accounts/add-pronouns
 
 Events
