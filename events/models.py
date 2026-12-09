@@ -1661,29 +1661,6 @@ class PostEventSurvey(models.Model):
         ordering = ['event', 'person']
 
 
-@python_2_unicode_compatible
-class Workshop(models.Model):
-    """ A Workshop series hosted by LNL """
-    name = models.CharField(max_length=128)
-    instructors = models.CharField(max_length=100)
-    description = models.TextField()
-    location = models.CharField(max_length=100)
-    notes = models.TextField(null=True, blank=True)
-
-    class Meta:
-        permissions = (
-            ("edit_workshops", "Modify workshops"),
-        )
-
-    def __str__(self):
-        return self.name
-
-
-class WorkshopDate(models.Model):
-    workshop = models.ForeignKey(Workshop, on_delete=models.CASCADE, related_name='dates')
-    date = models.DateTimeField()
-
-
 DAYS_OF_WEEK = (
     (0, 'Sunday'),
     (1, 'Monday'),

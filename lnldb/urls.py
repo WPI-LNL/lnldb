@@ -10,7 +10,7 @@ from django.views.generic.base import RedirectView
 import hijack.urls
 import data.views
 from events.views.indices import admin as db_home, index
-from events.views.indices import event_search, survey_dashboard, workshops
+from events.views.indices import event_search, survey_dashboard
 from pages.views import page as view_page
 
 admin.autodiscover()
@@ -69,7 +69,6 @@ urlpatterns += [
     #    re_path(r'^db/workorderwizard-submit$', data.views.workorderwizard_submit, name="wizard-submit"),
     #    re_path(r'^db/workorderwizard-autopopulate$', data.views.workorderwizard_findprevious, name="wizard-findprevious"),
     #    re_path(r'^workorder/', RedirectView.as_view(url='/workorder/', permanent=False)),
-    re_path(r'^workshops/$', workshops, name='workshops'),
 
     re_path(r'^maintenance/$', data.views.maintenance, name="maintenance"),
 

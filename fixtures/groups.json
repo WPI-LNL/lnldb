@@ -937,41 +937,6 @@
     "name": "Committee Leader",
     "permissions": [
       [
-        "add_workshop",
-        "events",
-        "workshop"
-      ],
-      [
-        "change_workshop",
-        "events",
-        "workshop"
-      ],
-      [
-        "delete_workshop",
-        "events",
-        "workshop"
-      ],
-      [
-        "edit_workshops",
-        "events",
-        "workshop"
-      ],
-      [
-        "add_workshopdate",
-        "events",
-        "workshopdate"
-      ],
-      [
-        "change_workshopdate",
-        "events",
-        "workshopdate"
-      ],
-      [
-        "delete_workshopdate",
-        "events",
-        "workshopdate"
-      ],
-      [
         "add_meeting",
         "meetings",
         "meeting"

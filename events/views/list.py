@@ -4,17 +4,13 @@ import re
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db.models import Count, F, Q
-from django.forms.models import modelformset_factory
 from django.http.response import HttpResponseRedirect
-from django.views.generic.edit import DeleteView
 from django.shortcuts import render
 from django.urls.base import reverse
 from django.utils.http import urlencode
 from django.utils.timezone import make_aware
 
-from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
-from events.models import BaseEvent, Category, Workshop, WorkshopDate
-from events.forms import WorkshopForm, WorkshopDatesForm
+from events.models import BaseEvent, Category
 
 DEFAULT_ENTRY_COUNT = 40
 DATEFILTER_COOKIE_MAX_AGE = 600
@@ -768,86 +764,6 @@ def public_facing(request):
     context['bootcal_endpoint'] = reverse('cal:api-public')
 
     return render(request, "events_public.html", context)
-
-
-@login_required
-@permission_required('events.edit_workshops', raise_exception=True)
-def new_workshop(request):
-    """ Form to add a new workshop series """
-    context = {'msg': "Create Workshop"}
-    if request.method == 'POST':
-        form = WorkshopForm(request.POST)
-        if form.is_valid():
-            form.save()
-            return HttpResponseRedirect(reverse('events:workshops:list'))
-    else:
-        form = WorkshopForm()
-    context['form'] = form
-    return render(request, 'form_crispy.html', context)
-
-
-@login_required
-@permission_required('events.edit_workshops', raise_exception=True)
-def edit_workshop(request, pk):
-    """ Form to edit the details for a workshop series """
-    context = {'msg': "Edit Workshop"}
-    workshop = Workshop.objects.get(pk=pk)
-    if request.method == 'POST':
-        form = WorkshopForm(request.POST)
-        if form.is_valid():
-            workshop.name = request.POST['name']
-            workshop.instructors = request.POST['instructors']
-            workshop.description = request.POST['description']
-            workshop.location = request.POST['location']
-            workshop.notes = request.POST['notes']
-            workshop.save()
-            return HttpResponseRedirect(reverse("events:workshops:list"))
-    else:
-        form = WorkshopForm(instance=workshop)
-        context['form'] = form
-    return render(request, 'form_crispy.html', context)
-
-
-@login_required
-@permission_required('events.edit_workshops', raise_exception=True)
-def workshop_dates(request, pk):
-    """ Form to add / edit sessions (dates) for a workshop series """
-    context = {}
-    workshop = Workshop.objects.get(pk=pk)
-    dates = WorkshopDate.objects.filter(workshop=workshop)
-    dates_formset = modelformset_factory(WorkshopDate, exclude=['workshop'], extra=3, can_delete=True,
-                                         form=WorkshopDatesForm)
-    formset = dates_formset(queryset=dates)
-
-    if request.method == 'POST':
-        formset = dates_formset(request.POST)
-        if formset.is_valid():
-            for form in formset.forms:
-                form.instance.workshop = workshop
-            formset.save()
-            return HttpResponseRedirect(reverse("events:workshops:list"))
-    context['formset'] = formset
-    context['msg'] = "Workshop Dates for \"" + workshop.name + "\""
-    return render(request, 'formset_workshop_dates.html', context)
-
-
-@login_required
-@permission_required('events.edit_workshops', raise_exception=True)
-def workshops_list(request):
-    """ List all workshop series """
-    workshops = Workshop.objects.all()
-    return render(request, 'workshops_list.html', {'workshops': workshops})
-
-
-class DeleteWorkshop(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteView):
-    """ Delete a series of workshops """
-    model = Workshop
-    template_name = "form_delete_cbv.html"
-    msg = "Delete workshop"
-    perms = 'events.edit_workshops'
-
-    def get_success_url(self):
-        return reverse('events:workshops:list')
 
 
 # ## ONE EVENT LIST

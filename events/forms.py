@@ -23,7 +23,7 @@ from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent,
                            Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, Extra,
                            ExtraInstance, Hours, Lighting, Location, Organization, OrganizationTransfer,
-                           OrgBillingVerificationEvent, Workshop, WorkshopDate, Projection, Service, ServiceInstance,
+                           OrgBillingVerificationEvent, Projection, Service, ServiceInstance,
                            Sound, PostEventSurvey, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
 from events.widgets import ValueSelectField
 from helpers.form_text import markdown_at_msgs
@@ -1510,51 +1510,6 @@ class OfficeHoursForm(forms.ModelForm):
     class Meta:
         model = OfficeHour
         fields = ('day', 'location', 'hour_start', 'hour_end')
-
-
-class WorkshopForm(forms.ModelForm):
-    def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal col-md-6"
-        self.helper.form_method = "post"
-        self.helper.form_action = ""
-        self.helper.layout = Layout(
-            Field('name'),
-            Field('instructors'),
-            Field('description'),
-            Field('location'),
-            Field('notes'),
-            FormActions(
-                Submit('save', 'Save')
-            )
-        )
-        super(WorkshopForm, self).__init__(*args, **kwargs)
-
-    class Meta:
-        model = Workshop
-        fields = ('name', 'instructors', 'description', 'location', 'notes')
-
-
-class WorkshopDatesForm(forms.ModelForm):
-    def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal col-md-6"
-        self.helper.form_method = "post"
-        self.helper.form_action = ""
-        self.helper.layout = Layout(
-            Field('workshop'),
-            Field('date', css_class="form-control"),
-            FormActions(
-                Submit('save', 'Save')
-            )
-        )
-        super(WorkshopDatesForm, self).__init__(*args, **kwargs)
-
-    date = forms.SplitDateTimeField(required=False)
-
-    class Meta:
-        model = WorkshopDate
-        fields = ('workshop', 'date')
 
 
 class CrewCheckinForm(forms.Form):

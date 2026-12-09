@@ -163,14 +163,6 @@ class ExtraAdmin(admin.ModelAdmin):
     list_filter = ('category', 'disappear', 'checkbox')
 
 
-class WorkshopDatesAdmin(admin.TabularInline):
-    model = models.WorkshopDate
-
-
-class WorkshopAdmin(admin.ModelAdmin):
-    inlines = [WorkshopDatesAdmin]
-
-
 admin.site.register(models.Hours)
 admin.site.register(models.Building)
 admin.site.register(models.Location, LocAdmin)
@@ -188,7 +180,6 @@ admin.site.register(models.Projection)
 admin.site.register(models.Category)
 admin.site.register(models.Service)
 admin.site.register(models.PostEventSurvey)
-admin.site.register(models.Workshop, WorkshopAdmin)
 admin.site.register(models.OfficeHour)
 admin.site.register(models.Pricelist, PricelistAdmin)
 admin.site.register(models.Fee)
