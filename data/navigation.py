@@ -170,8 +170,6 @@ AREAS = [
                                     '/db/oldsearch'), tabs=[
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection', 'view'), modes='view',
             paths=('/db/events/view/', '/db/events/edit/')),
-        Tab('Workshops', 'events:workshops:list', 'events.edit_workshops', paths=('/db/events/workshops/',),
-            actions=[Link('Add workshop', 'events:workshops:add', 'events.edit_workshops', icon='plus-lg')]),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
             Link('Add client', 'orgs:add', 'events.add_org', icon='plus-lg'),
             # Someone who may see clients but not add one asks for one, as before.
@@ -397,7 +395,6 @@ SYNONYMS = {
     'Reports': ('report',),
     'Dashboard': ('finance', 'treasurer'),
     'Clients': ('organizations', 'orgs', 'groups'),
-    'Workshops': ('workshop', 'training'),
     'Surveys': ('survey', 'feedback'),
     'Members': ('people', 'roster', 'crew', 'members'),
     'Training': ('trainings', 'certified', 'certifications'),

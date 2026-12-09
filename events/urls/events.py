@@ -121,16 +121,6 @@ urlpatterns = [
     # Multi-bills moved to the finance app; the old list address still takes you there
     re_path(r'^multibills/$', RedirectView.as_view(pattern_name='finance:multibill-list', permanent=False)),
 
-    re_path(r'^workshops/', include(([
-        # The list's obvious address goes to it rather than to a "not found" page.
-        re_path(r'^$', RedirectView.as_view(pattern_name='events:workshops:list', permanent=False)),
-        re_path(r'^manage/$', list_views.workshops_list, name="list"),
-        re_path(r'^(?P<pk>[0-9]+)/edit/$', list_views.edit_workshop, name="edit"),
-        re_path(r'^(?P<pk>[0-9]+)/dates/$', list_views.workshop_dates, name="dates"),
-        re_path(r'^new/$', list_views.new_workshop, name="add"),
-        re_path(r'^rm/(?P<pk>[0-9]+)/$', list_views.DeleteWorkshop.as_view(), name="delete")
-    ], 'lnldb'), namespace="workshops")),
-
     re_path(r'^crew/self-service/$', flow_views.crew_tracker, name="crew-tracker"),
     re_path(r'^crew/checkin/$', flow_views.checkin, name="crew-checkin"),
     re_path(r'^crew/checkout/$', flow_views.checkout, name="crew-checkout"),
