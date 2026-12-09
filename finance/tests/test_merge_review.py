@@ -559,8 +559,8 @@ class BillingInTheMenuTests(FinanceViewTestCase):
 
     def menu(self):
         html = self.client.get(reverse('finance:billing')).content.decode()
-        found = re.search(r'Finance\s*<b class="caret"></b>\s*</a>\s*<ul class="dropdown-menu">(.*?)</ul>', html, re.S)
-        return re.findall(r'<a href="[^"]*">([^<]+)</a>', found.group(1)) if found else None
+        found = re.search(r'Finance\s*</a>\s*<ul class="dropdown-menu">(.*?)</ul>', html, re.S)
+        return re.findall(r'<a class="dropdown-item" href="[^"]*">([^<]+)</a>', found.group(1)) if found else None
 
     def test_someone_who_only_bills_sees_billing(self):
         self.grant('bill_event')

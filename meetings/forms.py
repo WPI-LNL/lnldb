@@ -5,6 +5,7 @@ from crispy_forms.bootstrap import FormActions, Tab, TabHolder
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Button, Field, Layout, Submit, HTML
 from django import forms
+from helpers.widgets import NativeDateInput
 from django.db.models import Q
 from django.forms.fields import SplitDateTimeField
 from django.urls.base import reverse
@@ -92,7 +93,7 @@ class MeetingAdditionForm(FieldAccessForm):
     class Meta:
         model = Meeting
         widgets = {
-            'datetime': forms.widgets.DateInput(attrs={"class": "datepick"}),
+            'datetime': NativeDateInput(),
         }
         fields = ('meeting_type', 'location', 'datetime', 'attendance', 'duration',
                   'agenda', 'minutes', 'minutes_private')

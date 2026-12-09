@@ -11,7 +11,7 @@
         var $button = $(this);
         var open = $('#fin-import-panel').toggleClass('is-folded').hasClass('is-folded') === false;
         $button.attr('aria-expanded', open ? 'true' : 'false')
-               .toggleClass('btn-primary', open).toggleClass('btn-default', !open);
+               .toggleClass('btn-primary', open).toggleClass('btn-outline-secondary', !open);
     });
 
     /* ---- The per-row fold --------------------------------------------------
@@ -179,7 +179,7 @@
 
     function clearErrors($form) {
         $form.find('.fin-field-error').remove();
-        $form.find('.has-error').removeClass('has-error');
+        $form.find('.lnl-has-error').removeClass('lnl-has-error');
         $form.closest('.fin-queue-row').find('.fin-queue-note').remove();
     }
 
@@ -190,8 +190,8 @@
             var $field = $form.find('[name$="-' + field + '"], [name="' + field + '"]').first();
             var text = messages.join(' ');
             if ($field.length) {
-                var $group = $field.closest('.form-group');
-                $group.addClass('has-error');
+                var $group = $field.closest('.mb-3');
+                $group.addClass('lnl-has-error');
                 $('<div class="fin-field-error"></div>').text(text).appendTo($group);
                 // An error pointing at a folded field would otherwise be
                 // invisible, which is worse than the clutter the fold removes.
@@ -224,7 +224,7 @@
         var name = function (field) { return checks.prefix + '-' + field; };
         var $box = $('<div class="alert alert-warning fin-override" role="alert"></div>');
         $('<p></p>')
-            .append('<span class="glyphicon glyphicon-alert" aria-hidden="true"></span> ')
+            .append('<span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ')
             .append($('<strong></strong>').text(checks.messages.length === 1
                 ? "This isn't how it normally goes" : "These aren't how it normally goes"))
             .appendTo($box);
@@ -245,14 +245,14 @@
                 .append($('<input type="checkbox" value="on">').attr('name', name('confirm')))
                 .append(' Save anyway')
                 .appendTo($box);
-            var $why = $('<div class="form-group"></div>').appendTo($box);
+            var $why = $('<div class="mb-3"></div>').appendTo($box);
             var id = 'id_' + name('reason');
-            $('<label class="control-label">Why</label>').attr('for', id).appendTo($why);
+            $('<label class="form-label">Why</label>').attr('for', id).appendTo($why);
             $('<input type="text" class="form-control" maxlength="500">')
                 .attr({name: name('reason'), id: id}).val(checks.reason || '').appendTo($why);
             if (checks.missing_reason) {
-                $why.addClass('has-error');
-                $('<span class="help-block">Say why, to save anyway.</span>').appendTo($why);
+                $why.addClass('lnl-has-error');
+                $('<span class="form-text">Say why, to save anyway.</span>').appendTo($why);
             }
         }
         $form.prepend($box);

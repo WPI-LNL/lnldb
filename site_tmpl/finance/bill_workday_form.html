@@ -3,7 +3,7 @@
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -29,8 +29,8 @@
                         {% csrf_token %}
                         {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
-                        <div class="text-right">
-                            <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>
+                        <div class="text-end">
+                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             {% if isd and bill.isd_number %}
                                 <button type="submit" name="remove-isd" class="btn btn-link text-danger" formnovalidate>Remove the ISD</button>
                             {% endif %}

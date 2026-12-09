@@ -4,7 +4,7 @@
 {% load finance_extras %}
 {% load static %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}">&larr; {% if instance %}{{ instance.name }}{% else %}SGA Funding{% endif %}</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}">&larr; {% if instance %}{{ instance.name }}{% else %}SGA Funding{% endif %}</a>{% endblock %}
 
 {% block fin_content %}
     <div class="fin-panel">
@@ -75,8 +75,8 @@
                                         <td colspan="10">
                                             <span class="fin-cat-caret" aria-hidden="true">&#9662;</span>
                                             <span class="fin-muted">No category</span>
-                                            <button type="button" class="btn btn-default fin-cat-add-line">
-                                                <span class="glyphicon glyphicon-plus"></span> Line
+                                            <button type="button" class="btn btn-outline-secondary fin-cat-add-line">
+                                                <span class="bi bi-plus-lg"></span> Line
                                             </button>
                                         </td>
                                     </tr>
@@ -103,17 +103,17 @@
                 </template>
 
                 <div class="fin-form-row">
-                    <button type="button" class="btn btn-default fin-request-only" id="fin-fr-add">
-                        <span class="glyphicon glyphicon-plus"></span> Add another line
+                    <button type="button" class="btn btn-outline-secondary fin-request-only" id="fin-fr-add">
+                        <span class="bi bi-plus-lg"></span> Add another line
                     </button>
-                    <button type="button" class="btn btn-default fin-budget-only" id="fin-category-add">
-                        <span class="glyphicon glyphicon-plus"></span> Add category
+                    <button type="button" class="btn btn-outline-secondary fin-budget-only" id="fin-category-add">
+                        <span class="bi bi-plus-lg"></span> Add category
                     </button>
                     <span class="fin-muted fin-small">
                         Blank lines are ignored when you save.
                     </span>
                     <span class="fin-push">
-                        <a href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}" class="btn btn-default">Cancel</a>
+                        <a href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
                         <button type="submit" class="btn btn-primary">Save</button>
                     </span>
                 </div>

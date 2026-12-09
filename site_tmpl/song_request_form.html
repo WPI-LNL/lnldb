@@ -56,11 +56,11 @@
                     {% if not track.explicit or session.allow_explicit %}
                     <tr>
                         <td>{% if track.preview_url %}
-                            <i style="cursor: pointer" class="fas fa-play" onclick="play_preview('{{ track.id }}', this);"></i>
+                            <i style="cursor: pointer" class="bi bi-play-fill" onclick="play_preview('{{ track.id }}', this);"></i>
                             {% else %}
-                            <i class="fas fa-play text-muted" disabled title="Preview not available"></i>
+                            <i class="bi bi-play-fill text-muted" disabled title="Preview not available"></i>
                             {% endif %}
-                            &nbsp;&nbsp;{{ track.name }} {% if track.explicit %}<span class='badge badge-warning'>Explicit</span>{% endif %}
+                            &nbsp;&nbsp;{{ track.name }} {% if track.explicit %}<span class='badge rounded-pill text-bg-warning'>Explicit</span>{% endif %}
                             <audio id="audio-{{ track.id }}" src="{{ track.preview_url }}" style="display: none"></audio>
                         </td>
                         <td>{{ track.artists|artists }}</td>
@@ -79,7 +79,7 @@
             {% endif %}
             {% if albums %}
             <h4>Albums</h4>
-            <p class="text-right text-muted">Scroll for more >></p>
+            <p class="text-end text-muted">Scroll for more >></p>
             <div class="container-fluid">
                 <div class="row flex-row flex-nowrap" style="overflow: scroll" id="albums">
                     {% for album in albums %}
@@ -99,7 +99,7 @@
             {% endif %}
             {% if artists %}
             <h4>Artists</h4>
-            <p class="text-right text-muted">Scroll for more >></p>
+            <p class="text-end text-muted">Scroll for more >></p>
             <div class="container-fluid">
                 <div class="row flex-row flex-nowrap" style="overflow: scroll" id="artists">
                     {% for artist in artists %}
@@ -124,14 +124,14 @@
     <div class="alert alert-danger">Sorry, this event is no longer accepting requests.</div>
     {% endif %}
     {% if complete %}
-    <div class="jumbotron text-center pb-5">
+    <div class="lnl-jumbotron text-center pb-5">
         <h2>Request Submitted</h2>
         <p>We have received your request and will review it shortly.{% if runtime %}
             <br><br><strong>Estimated wait</strong>: {{ runtime }} minute{{ runtime|pluralize }}{% endif %}</p>
     </div>
     {% endif %}
     <br><br>
-    <p class="text-center">Powered by: <span style="color: #1db954"><i class="fab fa-spotify"></i> Spotify</span></p>
+    <p class="text-center">Powered by: <span style="color: #1db954"><i class="bi bi-spotify"></i> Spotify</span></p>
     <p class="small">{% if complete %}<br>Note: Lens and Lights reserves the right to decline your request at any time and for any
         reason with or without advance notice.<br>{% endif %}By using this site you agree to
         <a href="https://www.spotify.com/us/legal/end-user-agreement/">Spotify's Terms of Use</a> as well as LNL's

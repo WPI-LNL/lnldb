@@ -14,19 +14,8 @@
         <title>Lens and Lights</title>
         {% endif %}
         <base href="/">
-		<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
-		<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.6.3/css/all.css" integrity="sha384-UHRtZLI+pbxtHCWp1t77Bi1L4ZtiqrqD80Kn4Z8NTSRyMA2Fd33n5dQ8lWUE00s/" crossorigin="anonymous">
+        {% include 'partials/_vendor_assets.html' with public=True %}
         <link rel="stylesheet" href="assets/css/main.css">
-        <script src="https://code.jquery.com/jquery-3.4.1.min.js" integrity="sha256-CSXorXvZcTkaix6Yvo6HppcZGetbYMGWSFlBw8HfCJo=" crossorigin="anonymous"></script>
-
-        <link href="{% static 'css/datepicker.css' %}" rel="stylesheet" type="text/css">
-        <link href="{% static 'css/jquery-ui.css' %}" rel="stylesheet">
-        <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js" integrity="sha256-VazP97ZCwtekAsvgPBSUwPFKdrwD3unUfSGVYrahUqU=" crossorigin="anonymous"></script>
-        <link href="{% static 'css/bootstrap-datepicker3.css' %}" rel="stylesheet" type="text/css">
-        <link href="{% static 'css/bootstrap-timepicker.min.css' %}" rel="stylesheet" type="text/css">
-        <script src="{% static 'js/bootstrap-datepicker.js' %}"></script>
-        <script src="{% static 'js/bootstrap-timepicker.min.js' %}"></script>
-        <script src="{% static 'js/flexmenu.min.js' %}"></script>
         <link href='{% static 'ajax_select/css/ajax_select.css' %}' rel="stylesheet" type="text/css">
         <style>{% if LIGHT_THEME %}
             html {
@@ -59,10 +48,6 @@
 		  	ga('create', 'UA-66611753-1', 'auto');
 		  	ga('send', 'pageview');
 		</script>
-		<!-- HTML5 shim, for IE6-8 support of HTML5 elements -->
-		<!--[if lt IE 9]>
-		  <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
-		<![endif]-->
 
 		<!-- Fav and touch icons -->
 		<link rel="shortcut icon" href="assets/ico/favicon.ico">
@@ -80,9 +65,9 @@
 			<nav id="main-nav" class="navbar mb-4 justify-content-between">
 				<h1 style="color: white; padding-top: 5px" class="h3"><img id="brand" src="assets/ico/LNL-logo-transparent.png" onclick="window.location.href='/';" alt="LNL Logo"/></h1>
 				{% if not NO_NAV %}
-                <i class="fas fa-bars fa-2x" id="menu" onclick="toggleMenu();"></i>
-				<i class="fas fa-bars" id="menu-sm" onclick="toggleMenu();"></i>
-				<nav class="my-2 my-md-0 mr-md-3" id="nav">
+                <i class="bi bi-list lnl-icon-2x" id="menu" onclick="toggleMenu();"></i>
+				<i class="bi bi-list" id="menu-sm" onclick="toggleMenu();"></i>
+				<nav class="my-2 my-md-0 me-md-3" id="nav">
 					<a class="p-2 text-light" href="about.html" title="About">About</a>
 					<a class="p-2 text-light" href="services/lighting.html" title="Lighting">Lighting</a>
 					<a class="p-2 text-light" href="services/sound.html" title="Sound">Sound</a>
@@ -118,15 +103,13 @@
 				<div class="modal-content">
 					<div class="modal-header" id="alert-header">
 						<h5 class="modal-title" id="alert-title"></h5>
-						<button type="button" class="close" data-dismiss="modal" aria-label="Close">
-							<span aria-hidden="true">&times;</span>
-						</button>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 					</div>
 					<div class="modal-body" id="alert-message">
 						<p></p>
 					</div>
 					<div class="modal-footer">
-						<button class="btn btn-secondary" data-dismiss="modal">Close</button>
+						<button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
 					</div>
 				</div>
 			</div>
@@ -145,10 +128,10 @@
 					<div class="col-12 col-md">
 						<img class="fluid" id="long" src="assets/ico/LNL-logo-long.png" alt="LNL Logo - Long"/>
 						<small class="d-block mb-3" style="color: #bbb;">&nbsp;Worcester&nbsp;Polytechnic&nbsp;Institute<br>&nbsp;&copy; 2019 - <span id="year">2020</span></small>
-						<p style="font-size: 1.2em" class="pl-2"><a href="https://instagram.com/wpilnl" target="_blank" title="Follow us on Instagram"><i class="fab fa-instagram text-light"></i></a>&nbsp;&nbsp;
-							<a href="https://facebook.com/wpilnl" target="_blank" title="Like us on Facebook"><i class="fab fa-facebook text-light"></i></a>&nbsp;&nbsp;
-							<a href="https://www.youtube.com/channel/UC5sap_N-wodpAtQGdrhhfIg" target="_blank" title="Check us out on YouTube"><i class="fab fa-youtube text-light"></i></a>&nbsp;&nbsp;
-                            <a href="mailto:lnl@wpi.edu" title="Email Us"><i class="fas fa-envelope text-light"></i></a></p>
+						<p style="font-size: 1.2em" class="ps-2"><a href="https://instagram.com/wpilnl" target="_blank" title="Follow us on Instagram"><i class="bi bi-instagram text-light"></i></a>&nbsp;&nbsp;
+							<a href="https://facebook.com/wpilnl" target="_blank" title="Like us on Facebook"><i class="bi bi-facebook text-light"></i></a>&nbsp;&nbsp;
+							<a href="https://www.youtube.com/channel/UC5sap_N-wodpAtQGdrhhfIg" target="_blank" title="Check us out on YouTube"><i class="bi bi-youtube text-light"></i></a>&nbsp;&nbsp;
+                            <a href="mailto:lnl@wpi.edu" title="Email Us"><i class="bi bi-envelope-fill text-light"></i></a></p>
 					</div>
 					<div id="spacer" class="col-6 col-md"></div>
 					<div class="col-6 col-md">
@@ -205,8 +188,6 @@
         {% endif %}
 		</script>
 		<script src="assets/js/api.js"></script>
-    	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.3/umd/popper.min.js" integrity="sha384-ZMP7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49" crossorigin="anonymous"></script>
-    	<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/js/bootstrap.min.js" integrity="sha384-ChfqqxuZUCnJSK3+MXmPNIyE6ZbWh2IMqE241rYiqJxyMiZ6OW/JmZQ5stwEULTy" crossorigin="anonymous"></script>
 	    {% endblock %}
     </body>
 </html>

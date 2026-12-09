@@ -103,8 +103,8 @@
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
-                        <h3 id="calInfoModalLabel">How to Subscribe</h3>
+                        <h3 class="modal-title fs-5" id="calInfoModalLabel">How to Subscribe</h3>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         <p>Get instant access to event information with your existing calendar! Simply copy the url from
@@ -113,11 +113,9 @@
                         <div class="input-group">
                             <input class="form-control" id="cal_url" type="text" readonly onclick="$(this).select();"
                                    value="{{ request.scheme }}://{{ request.get_host }}{% url 'cal:feed' %}" >
-                            <span class="input-group-btn">
-                                <button class="btn btn-default" type="button"
+                                <button class="btn btn-outline-secondary" type="button"
                                         onclick="$('#cal_url').select();document.execCommand('copy');">
                                     Copy</button>
-                            </span>
                         </div>
                     </div>
                 </div>
@@ -133,8 +131,8 @@
            </div>
 </div>
 
-<div class="panel panel-default">
-    <div id="fullcalendar" class="panel-body"></div>
+<div class="card">
+    <div id="fullcalendar" class="card-body"></div>
 </div>
 
 <div class="row" id="event-list">

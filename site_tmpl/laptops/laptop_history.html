@@ -7,7 +7,7 @@
     <ul class="list-group">
         {% for type, event in events %}
             <li class="list-group-item">
-                <span style="color:grey">{{ event.timestamp }}</span>
+                <span style="color: var(--bs-secondary-color)">{{ event.timestamp }}</span>
                 {% if type == 'retrieval' %}
                     {% if event.admin %}
                         Administrator password retrieved by {{ event.user }}

@@ -4,7 +4,7 @@
 {% block content %}
     <div class="row">
         <div class="col-md-12">
-            <div class="jumbotron" style="padding-bottom: 2%">
+            <div class="lnl-jumbotron" style="padding-bottom: 2%">
                 <h1> {{u}} </h1>
 		        <div class="row">
 			        <div class="col-md-8 col-lg-9">
@@ -13,7 +13,7 @@
                             <p><em>{{ u.pronouns }}</em></p>
                         {% endif %}
 			        </div>
-                    <div class="col-md-4 col-lg-3 text-right" style="margin-top: 2.5%">
+                    <div class="col-md-4 col-lg-3 text-end" style="margin-top: 2.5%">
                         {% if active == False %}
                             <a class="btn btn-danger btn-lg" href="" disabled>Account Disabled</a>
                         {% else %}
@@ -33,7 +33,7 @@
                                 <a class="btn btn-info btn-lg" href="{% url "accounts:update" u.id %}">Modify</a>
                             {% endpermission %}
                             {% if request.user == u and request.user.is_lnl %}
-                                <a class="btn btn-default btn-lg" href="{% url "accounts:preferences" %}">Preferences</a>
+                                <a class="btn btn-outline-secondary btn-lg" href="{% url "accounts:preferences" %}">Preferences</a>
                             {% endif %}
                         {% endif %}
                     </div>
@@ -100,7 +100,7 @@
                     <th>Slack</th>
                     <td>
                         <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank" {% if slack_active %}style="color: green; text-decoration: none"{% endif %}>
-                            {{ slack_username }} {% if slack_active %}<i class="glyphicon glyphicon-signal" style="color: green"></i>{% endif %}
+                            {{ slack_username }} {% if slack_active %}<i class="bi bi-bar-chart" style="color: green"></i>{% endif %}
                         </a>
                     </td>
                 </tr>
@@ -232,20 +232,20 @@
             <div class="col-md-4">
                 <h3>Trainings</h3>
                 {% for t in u.trainings.all %}
-                    <div class="panel panel-default">
-                        <div class="panel-heading">
+                    <div class="card">
+                        <div class="card-header">
                             {{ t.training }}
                             {% if t.revoked %}
-                                <span class="label label-danger">Revoked</span>
+                                <span class="badge text-bg-danger">Revoked</span>
                             {% endif %}
                             {% if t.training.is_expired %}
-                                <span class="label label-warning">Expired</span>
+                                <span class="badge text-bg-warning">Expired</span>
                             {% endif %}
                             {% if t.is_valid %}
-                                <span class="label label-success">Valid</span>
+                                <span class="badge text-bg-success">Valid</span>
                             {% endif %}
                         </div>
-                        <div class="panel-body">
+                        <div class="card-body">
                             Trainer: {{ t.training.trainer }}<br>
                             Expiration date: {{ t.training.expiration_date }}<br>
                             {% if t.revoked %}
@@ -256,7 +256,7 @@
                             {% if t.notes %}Notes: {{ t.notes }}<br>{% endif %}
                             {% if t.is_valid %}
                                 {% permission request.user has 'members.revoke_training' %}
-                                    <form class="form-inline" action="{% url 'members:training:revoke' t.pk %}" method="post" style="display:inline;">
+                                    <form class="lnl-form-inline" action="{% url 'members:training:revoke' t.pk %}" method="post" style="display:inline;">
                                         {% csrf_token %}
                                         <button class="btn btn-danger" type="submit">Revoke</button>
                                     </form>
@@ -274,12 +274,12 @@
             {% endif %}
         {% endpermission %}
     </div>
-    <div id="statusmodal" class="modal hide fade">
+    <div id="statusmodal" class="modal fade">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
-                    <h3 id="StatusModalLabel">Status Change History</h3>
+                    <h3 class="modal-title fs-5" id="StatusModalLabel">Status Change History</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <table class="table">
@@ -302,7 +302,7 @@
                     </table>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-default" data-dismiss="modal" aria-hidden="true">Close</button>
+                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Close</button>
                 </div>
             </div>
         </div>

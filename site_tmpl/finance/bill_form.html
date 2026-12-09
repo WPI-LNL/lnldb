@@ -4,10 +4,9 @@
 
 {% block extras %}
     {{ block.super }}
-    {% include "js_datetimepick.tmpl" %}
 {% endblock %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 {% block fin_sub %}{{ extra }}{% endblock %}
 
 {% block fin_content %}

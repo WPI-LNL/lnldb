@@ -58,7 +58,7 @@ def new_ticket(request):
         form = forms.TicketSubmissionForm()
     context['form'] = form
     context['title'] = 'Submit a Ticket'
-    return render(request, 'form_semanticui.html', context)
+    return render(request, 'form_centered.html', context)
 
 
 @login_required
@@ -92,4 +92,4 @@ def link_account(request):
 
         form = forms.AuthTokenForm()
     context['form'] = form
-    return render(request, 'form_semanticui.html', context)
+    return render(request, 'form_centered.html', context)

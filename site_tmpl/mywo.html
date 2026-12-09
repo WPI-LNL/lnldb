@@ -17,9 +17,9 @@
     {% for org,events in events.items %} 
         <thead><tr ><th colspan="5">{{ org }}</th></tr></thead>
         {% for event in events %}
-            <tr class="info">
+            <tr class="table-info">
                 <td>{{event.event_name}}
-                    {% if event.test_event %}<span class="label label-info">Test Event</span>{% endif %}
+                    {% if event.test_event %}<span class="badge text-bg-info">Test Event</span>{% endif %}
                 </td>
                 <td title="{{event.datetime_end}}">{{event.datetime_end|timesince}} ago</td>
                 <td>{{event.location}}</td>
@@ -28,8 +28,8 @@
                     {% if not event.closed and not event.cancelled and not event.over %}
                     <a class="btn btn-primary" href="{% url "my:event-attach" event.id %}">Attachments</a>
                     {% endif %}
-                    <a class="btn btn-default"  href="{% url 'events:pdf' event.id %}">Workorder PDF </a>
-                    {# <a class="btn btn-default">Repeat </a> #}
+                    <a class="btn btn-outline-secondary"  href="{% url 'events:pdf' event.id %}">Workorder PDF </a>
+                    {# <a class="btn btn-outline-secondary">Repeat </a> #}
                 </td>
             </tr>
         {% endfor %}

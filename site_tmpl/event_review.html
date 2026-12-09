@@ -23,15 +23,15 @@
     </div>
     <div class="col-md-6">
         <h2>
-            <div class="panel panel-default">
-                <div class="panel-heading">Client(s)</div>
+            <div class="card">
+                <div class="card-header">Client(s)</div>
                 <ul class="list-group">
                     {% for org in event.org.all %}
                         <li class="list-group-item">
                             {% if org.delinquent %}
                                 <a href="{% url "orgs:detail" org.id %}">
                                     <span style='color:red'>{{ org.retname }}
-                                        <span class="glyphicon glyphicon-exclamation-sign" title="Delinquent client"></span>
+                                        <span class="bi bi-exclamation-circle" title="Delinquent client"></span>
                                     </span>
                                 </a><br />
                             {% else %}
@@ -57,7 +57,7 @@
         <h2> Reports </h2> 
         {% for report in event.ccreport_set.all %}
             <h4>Report by {{report.crew_chief }}</h4> 
-            <em class="text-muted pull-right">
+            <em class="text-muted float-end">
                 Posted on {{ report.created_on }} <br />
                 {% if report.created_on != report.updated_on %}
                     Last Updated: {{ report.updated_on }}
@@ -69,13 +69,13 @@
                 {% comment %} <small>For {{ report.pretty_cat_list }}</small>{% endcomment %}
             </blockquote> 
         {% endfor %}
-        <table class="table table-condensed">
+        <table class="table table-sm">
         {% for crew in event.crew_needing_reports %}
         {% if forloop.first %}<h4> Crew Needing Reports </h4> {% endif %}
         
         <tr>
             <td>{{ crew.crew_chief.get_full_name }}</td>
-            <td><a class="btn btn-warning btn-default btn-xs"
+            <td><a class="btn btn-warning btn-outline-secondary btn-sm"
                    href="{% url 'events:remind' id=event.id uid=crew.crew_chief.id %}">Remind</a></td>
         </tr>
         {% endfor %}
@@ -94,7 +94,7 @@
                     <td>
                         {% if hour.hours is None %}
                             Pending
-                            <span class="glyphicon glyphicon-question-sign"
+                            <span class="bi bi-question-circle"
                                 title="A number of hours has not yet been entered by the crew chief. If you review the event for billing now, this record will be deleted and the person will likely never get hours for this event."></span>
                         {% else %}
                             {{ hour.hours }}

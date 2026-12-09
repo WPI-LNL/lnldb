@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}">&larr; Back</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}">&larr; Back</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -55,7 +55,7 @@
                     <form method="post">
                         {% csrf_token %}
                         <a href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}"
-                           class="btn btn-default">{% if blocked %}Back{% else %}Cancel{% endif %}</a>
+                           class="btn btn-outline-secondary">{% if blocked %}Back{% else %}Cancel{% endif %}</a>
                         {% if not blocked %}<button type="submit" class="btn btn-danger">{% if open_line and not other_lines %}Delete encumbrance{% else %}Remove entry{% endif %}</button>{% endif %}
                     </form>
                 </div>

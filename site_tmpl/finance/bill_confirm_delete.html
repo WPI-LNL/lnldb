@@ -1,7 +1,7 @@
 {# The last step before a bill or a multi-bill is deleted. #}
 {% extends 'finance/base_titled.html' %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ back_label }}</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -12,8 +12,8 @@
                     <p>Are you sure you want to delete {{ object }}?</p>
                     <form method="post">
                         {% csrf_token %}
-                        <div class="text-right">
-                            <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>
+                        <div class="text-end">
+                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-danger">Delete</button>
                         </div>
                     </form>

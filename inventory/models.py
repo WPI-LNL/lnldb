@@ -215,7 +215,7 @@ class EquipmentClass(models.Model):
 @python_2_unicode_compatible
 class EquipmentStatus(models.Model):
     name = models.CharField(max_length=32)
-    glyphicon = models.CharField(max_length=32)
+    icon = models.CharField(max_length=32, help_text='A Bootstrap Icons name, e.g. check-circle or wrench')
 
     def __str__(self):
         return self.name

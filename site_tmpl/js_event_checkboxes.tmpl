@@ -1,7 +1,7 @@
 <script type="text/javascript">
     $(document).ready(function () {
         $("#showselect").click(function(){
-            $(".eventselect").toggleClass("hide");
+            $(".eventselect").toggleClass("d-none");
         });
         $("#submitselect-workorders").click(function(){
             var selectedids = $("input.eventselect[type='checkbox']:checked").map(

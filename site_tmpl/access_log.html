@@ -15,13 +15,13 @@
                 <td>{{ record.timestamp }}</td>
                 <td><a href="{% url "accounts:detail" record.user.pk %}">{{ record.user }}</a></td>
                 <td>{{ record.location }}</td>
-                    <td>{% if record.reason == "OUT" %}<span class="label label-primary">CHECKOUT</span>{% else %}{{ record.reason }}{% endif %}</td>
+                    <td>{% if record.reason == "OUT" %}<span class="badge text-bg-primary">CHECKOUT</span>{% else %}{{ record.reason }}{% endif %}</td>
                 {% else %}
                 <td><a href="{% url "accounts:detail" record.user.pk %}">{{ record.user }}</a></td>
                 <td>{{ record.event }}</td>
                 <td>{{ record.event.location }}</td>
                 <td>{{ record.checkin }}</td>
-                <td><span {% if record.checkout == "UNKNOWN" %}class="label label-danger"{% endif %}>{{ record.checkout|default_if_none:"--" }}</span></td>
+                <td><span {% if record.checkout == "UNKNOWN" %}class="badge text-bg-danger"{% endif %}>{{ record.checkout|default_if_none:"--" }}</span></td>
                 {% endif %}
             </tr>
         {% endfor %}
@@ -33,7 +33,7 @@
         {% endfor %}
     </table>
     <div class="row">
-        <ul class="pager">
+        <ul class="lnl-pager">
         {% if records %}
             {% if records.has_previous %}
                 <li class="previous">

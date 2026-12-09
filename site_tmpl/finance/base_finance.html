@@ -43,7 +43,6 @@
         -- the page that needs it most -- has one form per row and none at all
         when the queue is empty.
     {% endcomment %}
-    {% autocomplete_media %}
     {% comment %}
         Folding away the seldom-used fields is an enhancement, and an
         enhancement that cannot be undone is a trap: a script that fails to
@@ -74,25 +73,24 @@
 
 {% block content %}
     {# ---- Persistent filter bar: fiscal year + Event | Projection partition ---- #}
-    <div class="fin-topbar {% if print_mode %}hidden-print{% endif %}">
+    <div class="fin-topbar {% if print_mode %}d-print-none{% endif %}">
         <div class="fin-topbar-inner">
             <div class="fin-topbar-group">
                 <span class="fin-topbar-label">Fiscal year</span>
                 <div class="btn-group" role="group">
-                    <button type="button" class="btn btn-default dropdown-toggle"
-                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <button type="button" class="btn btn-outline-secondary dropdown-toggle"
+                            data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                         {% if filter_state.fiscal_year %}FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }}{% else %}All years{% endif %}
-                        <span class="caret"></span>
                     </button>
                     <ul class="dropdown-menu">
                         {% for fy, label in fiscal_year_options %}
-                            <li {% if filter_state.fiscal_year == fy %}class="active"{% endif %}>
-                                <a href="{% filter_url fiscal_year=fy %}">{{ label }}</a>
+                            <li>
+                                <a class="dropdown-item{% if filter_state.fiscal_year == fy %} active{% endif %}" href="{% filter_url fiscal_year=fy %}">{{ label }}</a>
                             </li>
                         {% endfor %}
-                        <li role="separator" class="divider"></li>
-                        <li {% if not filter_state.fiscal_year %}class="active"{% endif %}>
-                            <a href="{% filter_url fiscal_year='' %}">All years</a>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item{% if not filter_state.fiscal_year %} active{% endif %}" href="{% filter_url fiscal_year='' %}">All years</a>
                         </li>
                     </ul>
                 </div>
@@ -103,7 +101,7 @@
                 <div class="btn-group fin-partition" role="group">
                     {% for value, label in partition_options %}
                         <a href="{% filter_url partition=value %}"
-                           class="btn btn-default {% if filter_state.partition == value %}active fin-partition-{{ value }}{% endif %}">
+                           class="btn btn-outline-secondary {% if filter_state.partition == value %}active fin-partition-{{ value }}{% endif %}">
                             {{ label }}
                         </a>
                     {% endfor %}
@@ -113,43 +111,43 @@
             {% if filter_state.partition == 'projection' %}
                 <span class="fin-firewall-note"
                       title="University rules require film/Projection money to be tracked separately from Event Production. A line from the 315-AG account starts on this side, and counting it on the other side needs a written reason.">
-                    <span class="glyphicon glyphicon-lock"></span>
+                    <span class="bi bi-lock"></span>
                     Showing Projection money only
                 </span>
             {% endif %}
 
             <div class="fin-topbar-nav">
                 <ul class="nav nav-pills nav-sm">
-                    <li {% if fin_page == 'dashboard' %}class="active"{% endif %}>
-                        <a href="{% url 'finance:dashboard' %}?{{ filter_state.querystring }}">Dashboard</a></li>
-                    <li {% if fin_page == 'ledger' %}class="active"{% endif %}>
-                        <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">Ledger</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link{% if fin_page == 'dashboard' %} active{% endif %}" href="{% url 'finance:dashboard' %}?{{ filter_state.querystring }}">Dashboard</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link{% if fin_page == 'ledger' %} active{% endif %}" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">Ledger</a></li>
                     {% permission request.user has 'finance.edit_subledger' %}
-                        <li {% if fin_page == 'queue' %}class="active"{% endif %}>
-                            <a href="{% url 'finance:queue' %}?{{ filter_state.querystring }}">Queue</a></li>
+                        <li class="nav-item">
+                            <a class="nav-link nav-link{% if fin_page == 'queue' %} active{% endif %}" href="{% url 'finance:queue' %}?{{ filter_state.querystring }}">Queue</a></li>
                     {% endpermission %}
-                    <li {% if fin_page == 'events' %}class="active"{% endif %}>
-                        <a href="{% url 'finance:events' %}?{{ filter_state.querystring }}">Events</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link{% if fin_page == 'events' %} active{% endif %}" href="{% url 'finance:events' %}?{{ filter_state.querystring }}">Events</a></li>
                     {% permission request.user has 'events.bill_event' %}
-                        <li {% if fin_page == 'billing' %}class="active"{% endif %}>
-                            <a href="{% url 'finance:billing' %}?{{ filter_state.querystring }}">Billing</a></li>
+                        <li class="nav-item">
+                            <a class="nav-link nav-link{% if fin_page == 'billing' %} active{% endif %}" href="{% url 'finance:billing' %}?{{ filter_state.querystring }}">Billing</a></li>
                     {% endpermission %}
-                    <li {% if fin_page == 'balances' %}class="active"{% endif %}>
-                        <a href="{% url 'finance:balances' %}?{{ filter_state.querystring }}">Balances</a></li>
-                    <li {% if fin_page == 'projects' %}class="active"{% endif %}>
-                        <a href="{% url 'finance:projects' %}?{{ filter_state.querystring }}">Projects</a></li>
-                    <li {% if fin_page == 'funding' %}class="active"{% endif %}>
-                        <a href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">SGA Funding</a></li>
-                    <li {% if fin_page == 'reports' %}class="active"{% endif %}>
-                        <a href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">Reports</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link{% if fin_page == 'balances' %} active{% endif %}" href="{% url 'finance:balances' %}?{{ filter_state.querystring }}">Balances</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link{% if fin_page == 'projects' %} active{% endif %}" href="{% url 'finance:projects' %}?{{ filter_state.querystring }}">Projects</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link{% if fin_page == 'funding' %} active{% endif %}" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">SGA Funding</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link{% if fin_page == 'reports' %} active{% endif %}" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">Reports</a></li>
                 </ul>
             </div>
         </div>
     </div>
 
     {% if not perms.finance.edit_subledger %}
-        <div class="fin-readonly-banner hidden-print">
-            <span class="glyphicon glyphicon-eye-open"></span>
+        <div class="fin-readonly-banner d-print-none">
+            <span class="bi bi-eye"></span>
             Read-only view. Contact the Treasurer to make changes.
         </div>
     {% endif %}

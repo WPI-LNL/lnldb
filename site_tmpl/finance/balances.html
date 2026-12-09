@@ -10,19 +10,19 @@
 {% block fin_actions %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}
         {% permission request.user has 'finance.edit_subledger' %}
-            <a href="{% url 'finance:checkpoint-new' %}" class="btn btn-default">
-                <span class="glyphicon glyphicon-piggy-bank"></span> Record a Workday balance
+            <a href="{% url 'finance:checkpoint-new' %}" class="btn btn-outline-secondary">
+                <span class="bi bi-piggy-bank"></span> Record a Workday balance
             </a>
-            <a href="{% url 'finance:transfer-new' %}" class="btn btn-default">
-                <span class="glyphicon glyphicon-transfer"></span> Move money between funds
+            <a href="{% url 'finance:transfer-new' %}" class="btn btn-outline-secondary">
+                <span class="bi bi-arrow-left-right"></span> Move money between funds
             </a>
             {% if year.books_start %}
-                <a href="{% url 'finance:opening-balances' %}" class="btn btn-default">Opening balances</a>
+                <a href="{% url 'finance:opening-balances' %}" class="btn btn-outline-secondary">Opening balances</a>
             {% endif %}
         {% endpermission %}
         {% if can_close %}
             <a href="{% url 'finance:close-year' year.fiscal_year %}" class="btn btn-primary">
-                <span class="glyphicon glyphicon-lock"></span> Close FY{{ short }}
+                <span class="bi bi-lock"></span> Close FY{{ short }}
             </a>
         {% endif %}
     {% endwith %}
@@ -84,7 +84,7 @@
 
     {% if close %}
         <div class="alert {% if changes %}alert-warning{% else %}alert-success{% endif %}">
-            <span class="glyphicon glyphicon-lock"></span>
+            <span class="bi bi-lock"></span>
             <strong>FY{{ short }} was closed</strong>
             on {{ close.closed_on|date:"M j, Y" }}{% if close.closed_by %} by {{ close.closed_by.get_full_name|default:close.closed_by.username }}{% endif %}.
             {% if changes %}
@@ -104,7 +104,7 @@
                 <form class="fin-inline" method="post" action="{% url 'finance:reopen-year' year.fiscal_year %}"
                       onsubmit="return confirm('Reopen FY{{ short }}? Its year-end transfers are taken back. Workday balances stay.');">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-default">Reopen</button>
+                    <button type="submit" class="btn btn-outline-secondary">Reopen</button>
                 </form>
             {% endpermission %}
         </div>
@@ -112,7 +112,7 @@
 
     {% if year.before_books %}
         <div class="fin-empty">
-            <span class="glyphicon glyphicon-inbox"></span>
+            <span class="bi bi-inbox"></span>
             <strong>FY{{ short }} is before the books start.</strong>
             <div>Balances count from {{ year.books_start|date:"M j, Y" }}. What the accounts held then is the opening balance of FY{{ books_start_year|stringformat:"s"|slice:"2:" }}.</div>
         </div>
@@ -185,7 +185,7 @@
                         shows only what moved. Copy any balance for it out of Workday
                         -- today's is fine -- and every other day is worked out from it.
                         {% permission request.user has 'finance.edit_subledger' %}
-                            <a href="{% url 'finance:checkpoint-new' %}?account={{ account.account.pk }}" class="btn btn-primary fin-ml-8"><span class="glyphicon glyphicon-piggy-bank"></span> Record a Workday balance</a>
+                            <a href="{% url 'finance:checkpoint-new' %}?account={{ account.account.pk }}" class="btn btn-primary fin-ml-8"><span class="bi bi-piggy-bank"></span> Record a Workday balance</a>
                         {% endpermission %}
                     </div>
                 {% endif %}
@@ -352,7 +352,7 @@
                                             Agrees.
                                         {% endif %}
                                     </td>
-                                    <td class="text-right">
+                                    <td class="text-end">
                                         {% permission request.user has 'finance.edit_subledger' %}
                                             <form method="post" action="{% url 'finance:checkpoint-delete' row.checkpoint.pk %}"
                                                   onsubmit="return confirm('Remove this Workday balance?');">
@@ -372,7 +372,7 @@
     {% empty %}
         {% if not year.before_books and year.books_start %}
             <div class="fin-empty">
-                <span class="glyphicon glyphicon-inbox"></span>
+                <span class="bi bi-inbox"></span>
                 <strong>No account has any money in FY{{ short }} yet.</strong>
                 <div>Set which account each fund is held in under Fund Sources in the admin.</div>
             </div>
@@ -408,7 +408,7 @@
                                 <td>{{ transfer.from_fund }} &rarr; {{ transfer.to_fund }}</td>
                                 <td class="fin-num">{{ transfer.amount|figure }}</td>
                                 <td>{{ transfer.description }}</td>
-                                <td class="text-right">
+                                <td class="text-end">
                                     {% if transfer.kind == 'transfer' %}
                                         {% permission request.user has 'finance.edit_subledger' %}
                                             <form method="post" action="{% url 'finance:transfer-delete' transfer.pk %}"

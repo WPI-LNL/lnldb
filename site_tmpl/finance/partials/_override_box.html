@@ -5,7 +5,7 @@
 {% endcomment %}
 {% if override.checks %}
     <div class="alert alert-warning fin-override" role="alert">
-        <p><span class="glyphicon glyphicon-alert" aria-hidden="true"></span>
+        <p><span class="bi bi-exclamation-triangle" aria-hidden="true"></span>
             <strong>{% if override.checks|length == 1 %}This isn't how it normally goes{% else %}These aren't how it normally goes{% endif %}</strong></p>
         <ul>
             {% for tripped in override.checks %}
@@ -17,14 +17,14 @@
             <p class="fin-small">Fix the problems marked in red first. Then you can save anyway, if this is right.</p>
         {% else %}
             <p class="fin-small">If it's right anyway, tick <em>Save anyway</em> and say why. It's recorded on the page and on the Overrides report.</p>
-            <div class="checkbox">
+            <div class="lnl-check">
                 <label for="{{ override.confirm.id_for_label }}">{{ override.confirm }} Save anyway</label>
             </div>
-            <div class="form-group{% if override.missing_reason %} has-error{% endif %}">
-                <label class="control-label" for="{{ override.reason.id_for_label }}">Why</label>
+            <div class="mb-3{% if override.missing_reason %} lnl-has-error{% endif %}">
+                <label class="form-label" for="{{ override.reason.id_for_label }}">Why</label>
                 {{ override.reason }}
                 {% if override.missing_reason %}
-                    <span class="help-block">Say why, to save anyway.</span>
+                    <span class="form-text">Say why, to save anyway.</span>
                 {% endif %}
             </div>
         {% endif %}

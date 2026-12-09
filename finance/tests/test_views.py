@@ -129,12 +129,12 @@ class PermissionTests(FinanceViewTestCase):
 
     def finance_menu_html(self):
         html = self.client.get(reverse('finance:dashboard')).content.decode()
-        return re.search(r'Finance\s*<b class="caret"></b>\s*</a>\s*'
+        return re.search(r'Finance\s*</a>\s*'
                          r'<ul class="dropdown-menu">(.*?)</ul>', html, re.S).group(1)
 
     def finance_menu(self):
         """ The labels in the site's Finance dropdown, in order, as this user sees them. """
-        return re.findall(r'<a href="[^"]*">([^<]+)</a>', self.finance_menu_html())
+        return re.findall(r'<a class="dropdown-item" href="[^"]*">([^<]+)</a>', self.finance_menu_html())
 
     def test_finance_menu_lists_the_tabs_for_a_member(self):
         self.grant('view_subledger')
@@ -284,7 +284,7 @@ class DashboardTests(FinanceViewTestCase):
         # The lines are present in the DOM but inside a collapsed container.
         self.assertContains(response, 'class="collapse fin-fr-lines"')
         self.assertContains(response, 'id="fr-lines-%s"' % fr.pk)
-        self.assertContains(response, 'data-target="#fr-lines-%s"' % fr.pk)
+        self.assertContains(response, 'data-bs-target="#fr-lines-%s"' % fr.pk)
         self.assertContains(response, 'aria-expanded="false"')
         self.assertContains(response, '2 line items')
 
@@ -697,7 +697,8 @@ class IngestionTests(FinanceViewTestCase):
                      if 'type="text"' in tag]
         self.assertTrue(controls)
         for tag in controls:
-            self.assertIn('form-control', tag, tag)
+            # Bootstrap 5 styles a select with form-select, everything else with form-control.
+            self.assertIn('form-select' if tag.startswith('<select') else 'form-control', tag, tag)
 
     def test_the_row_carries_no_inline_styling(self):
         """ Every rule lives in the stylesheet, so the rows cannot drift apart. """
@@ -1580,26 +1581,21 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
     """
     Every finance page must be able to run ``ajax_select.js`` to completion.
 
-    Merely having the script on the page proves nothing, and asserting that was
-    the first mistake made here. ``base.html`` loads ``ajax_select.js`` for the
-    whole site, and its last line is::
+    Merely having the script on the page proves nothing. Its last line is::
 
         })(window.jQuery, window.django.jQuery);
 
-    ``window.django`` is created by ``admin/js/jquery.init.js``, which
-    ``base.html`` does not load. So on any page that supplies nothing further,
-    that line throws ``TypeError`` before the module body runs: the plugin is
-    never registered, the ready handler never binds, and every
-    ``data-ajax-select`` input on the page stays an ordinary text box that
-    searches nothing.
-
-    The condition worth testing is therefore an ordering one -- ``jquery.init.js``
-    must appear, and an ``ajax_select.js`` tag must come *after* it.
+    ``window.django`` is normally made by Django admin's ``jquery.init.js``,
+    which the site does not load. Without it that line throws before the module
+    body runs: the plugin is never registered and every ``data-ajax-select``
+    input stays an ordinary text box that searches nothing, with no visible
+    symptom. ``partials/_vendor_assets.html`` defines the alias right after
+    jQuery, so the condition worth testing is an ordering one: the alias, then
+    exactly one ``ajax_select.js`` -- a second copy binds every picker twice --
+    on a page that loads jQuery once.
     """
 
-    #: Defines ``window.django`` and calls ``jQuery.noConflict(true)``, which
-    #: also puts ``window.$`` back to the jQuery 1.10 the finance scripts want.
-    INIT = 'admin/js/jquery.init.js'
+    ALIAS = 'window.django.jQuery = window.django.jQuery || window.jQuery'
     LOOKUP = 'ajax_select/js/ajax_select.js'
 
     def setUp(self):
@@ -1611,18 +1607,15 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
 
-        self.assertIn(
-            self.INIT, body,
-            '%s never loads jquery.init.js, so window.django is undefined and the '
-            'copy of ajax_select.js that base.html loads throws before registering '
-            'anything. The event picker is an inert text box.' % url_name)
-
-        init_at = body.index(self.INIT)
-        after = body.find(self.LOOKUP, init_at)
-        self.assertNotEqual(
-            after, -1,
-            '%s loads jquery.init.js but no copy of ajax_select.js after it, so '
-            'nothing ever registers the autocomplete.' % url_name)
+        self.assertIn(self.ALIAS, body, '%s never defines window.django.jQuery, so ajax_select.js throws '
+                                        'before registering anything.' % url_name)
+        self.assertEqual(body.count(self.LOOKUP), 1,
+                         '%s should load ajax_select.js exactly once.' % url_name)
+        self.assertLess(body.index(self.ALIAS), body.index(self.LOOKUP),
+                        '%s loads ajax_select.js before the alias it reads.' % url_name)
+        self.assertEqual(len(re.findall(r'/jquery(?:-[\d.]+)?(?:\.min)?\.js', body)), 1,
+                         '%s loads more than one jQuery.' % url_name)
+        self.assertNotIn('admin/js/jquery.init.js', body)
         return body
 
     def test_the_queue_can_run_the_autocomplete_script(self):

@@ -6,7 +6,7 @@
     <div class="row">
         <div class="col-md-12">
                 <h2> {{msg }} for "<em>{{ event }}</em>"</h2>
-                <form method="post" action="" class="form-inline" enctype="multipart/form-data">
+                <form method="post" action="" class="lnl-form-inline" enctype="multipart/form-data">
                 {% csrf_token %}
                 {{ formset.management_form }}
                 <table class="table table-striped" valign="top"> <tbody id="form_data">
@@ -19,12 +19,12 @@
                     </tr>
                 {% for form in formset %}
                     {% if form.errors %}
-                    <tr class="warning">
-                        <td>{% for e in form.name.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.start.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.end.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.display_on_cal.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.DELETE.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
+                    <tr class="table-warning">
+                        <td>{% for e in form.name.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.start.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.end.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.display_on_cal.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.DELETE.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
                         <td></td>
                     </tr>
                     {% endif %}
@@ -60,7 +60,6 @@
 {% endblock %}
 
 {% block extras %}
-{% include "js_datetimepick.tmpl" %}
     {{ formset.media }}
 {% endblock %}
 

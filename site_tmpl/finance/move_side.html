@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ back }}">&larr; Back</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ back }}">&larr; Back</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -33,17 +33,17 @@
 
                     {% if plan.blocked %}
                         <div class="alert alert-warning">{{ plan.blocked }}</div>
-                        <a href="{{ back }}" class="btn btn-default">Back</a>
+                        <a href="{{ back }}" class="btn btn-outline-secondary">Back</a>
                     {% else %}
                         <form method="post">
                             {% csrf_token %}
-                            <div class="form-group{% if form.reason.errors %} has-error{% endif %}">
-                                <label class="control-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+                            <div class="mb-3{% if form.reason.errors %} lnl-has-error{% endif %}">
+                                <label class="form-label" for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
                                 {{ form.reason }}
-                                {% for error in form.reason.errors %}<span class="help-block">{{ error }}</span>{% endfor %}
-                                <span class="help-block">{{ form.reason.help_text }}</span>
+                                {% for error in form.reason.errors %}<span class="form-text">{{ error }}</span>{% endfor %}
+                                <span class="form-text">{{ form.reason.help_text }}</span>
                             </div>
-                            <a href="{{ back }}" class="btn btn-default">Cancel</a>
+                            <a href="{{ back }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">Move to {% if plan.to %}Projection{% else %}Event Production{% endif %}</button>
                         </form>
                     {% endif %}

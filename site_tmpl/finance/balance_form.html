@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -13,8 +13,8 @@
                         {% csrf_token %}
                         {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
-                        <div class="text-right">
-                            <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>
+                        <div class="text-end">
+                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">Save</button>
                         </div>
                     </form>

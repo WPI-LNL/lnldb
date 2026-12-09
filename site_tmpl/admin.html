@@ -7,7 +7,7 @@
         <div class="col-md-12">
             {% if msg %}
             <div class="alert">
-                <button type="button" class="close" data-dismiss="alert">×</button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 <strong>{{msg}}</strong>
             </div>
             {% endif %}
@@ -15,28 +15,28 @@
     </div>
     <div class="row">
         {% if request.user.is_lnl %}
-            <div class="col-sm-6 col-sm-push-6">
+            <div class="col-sm-6 order-sm-last">
                 {% if selfcrew_events.exists %}
-                    <div class="visible-xs panel panel-default">
-                        <div class="panel-heading">
-                            <h3 class="panel-title">Mark yourself as crew for an ongoing event</h3>
+                    <div class="d-sm-none card">
+                        <div class="card-header">
+                            <h3 class="card-title">Mark yourself as crew for an ongoing event</h3>
                         </div>
-                        <div class="panel-body">
+                        <div class="card-body">
                             <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
                             <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out</a>
                             {% comment %}
                             {% for event in selfcrew_events %}
-                                <a class="btn btn-default" href="{% url 'events:selfcrew' event.id %}">{{ event.event_name }}</a>
+                                <a class="btn btn-outline-secondary" href="{% url 'events:selfcrew' event.id %}">{{ event.event_name }}</a>
                             {% endfor %}
                             {% endcomment %}
                         </div>
                     </div>
                 {% endif %}
-                <div class="panel panel-default">
-                    <div class="panel-heading">
-                        <h3 class="panel-title">Quick Links</h3>
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Quick Links</h3>
                     </div>
-                    <div class="panel-body">
+                    <div class="card-body">
                         <a class="btn btn-warning" href="https://wiki.lnl.wpi.edu/">Wiki</a>
                         <a class="btn btn-success" href="https://wpi0.sharepoint.com/sites/gr-lnl/">Sharepoint</a>
                         {% if request.user.group_str == 'Officer' %}
@@ -52,7 +52,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-sm-6 col-sm-pull-6">
+            <div class="col-sm-6 order-sm-first">
                 <h2>Welcome to the LNL Database</h2>
                 <p class="lead">Here's the ongoing and approaching event schedule </p>
             </div>

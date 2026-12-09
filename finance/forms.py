@@ -55,12 +55,10 @@ def finance_form_helper(**attrs):
         meant to submit.
 
     ``include_media = False``
-        ``base_finance.html`` emits the autocomplete scripts once for the whole
-        app -- see
-        :func:`finance.templatetags.finance_extras.autocomplete_media` -- so
-        crispy must not emit them again: its copy also carries a jQuery UI 1.13
-        theme, and the widget here runs on jQuery UI 1.10. Two themes over one
-        widget is what made the dropdown flicker.
+        ``base.html`` loads ``ajax_select.js`` once for the whole site, after
+        jQuery, jQuery UI and the ``window.django.jQuery`` alias it reads (see
+        ``partials/_vendor_assets.html``). Crispy's copy of the form media would
+        load the script a second time and bind every event picker twice.
 
     Both were previously copied, comment and all, into six ``__init__``
     methods. That is six places to edit the day ajax_select bumps a jQuery
@@ -682,13 +680,14 @@ class BaseAllocationForm(forms.ModelForm):
 
     def _style_widgets(self):
         """
-        Put ``form-control`` on every text-like widget.
+        Put ``form-control`` on every text-like widget, ``form-select`` on a select.
 
         Django renders a bare ``<select>``, crispy adds the class itself, and
         django-ajax-selects does its own thing, so the same three fields came
         out looking like three different form libraries depending on which page
         they were on. Checkboxes and file inputs are left alone: Bootstrap's
-        ``form-control`` is wrong for both.
+        ``form-control`` is wrong for both. A select needs Bootstrap 5's
+        ``form-select``, which draws its arrow; ``form-control`` hides it.
         """
         for field in self.fields.values():
             widget = field.widget
@@ -696,8 +695,9 @@ class BaseAllocationForm(forms.ModelForm):
                                    forms.RadioSelect, forms.HiddenInput)):
                 continue
             existing = widget.attrs.get('class', '')
-            if 'form-control' not in existing.split():
-                widget.attrs['class'] = (existing + ' form-control').strip()
+            wanted = 'form-select' if isinstance(widget, forms.Select) else 'form-control'
+            if wanted not in existing.split():
+                widget.attrs['class'] = (existing + ' ' + wanted).strip()
 
     # -- fiscal year --------------------------------------------------------
     def _entry_fiscal_year(self):
@@ -1967,7 +1967,8 @@ class BulkSelectionForm(forms.Form):
 
     def _style_for_dark_bar(self):
         """
-        Put ``form-control input-sm`` on every visible widget but a tick box.
+        Put ``form-control form-control-sm`` (``form-select form-select-sm`` on a
+        select) on every visible widget but a tick box.
 
         The bar these render into is dark and sets ``color: #fff``. A bare
         ``<select>`` inherits that colour while keeping the browser's own white
@@ -1987,8 +1988,9 @@ class BulkSelectionForm(forms.Form):
             existing = field.widget.attrs.get('class', '')
             # Guarded so calling this twice cannot stack duplicate classes,
             # the same way BaseAllocationForm._style_widgets guards.
-            missing = [cls for cls in ('form-control', 'input-sm')
-                       if cls not in existing.split()]
+            wanted = (('form-select', 'form-select-sm') if isinstance(field.widget, forms.Select)
+                      else ('form-control', 'form-control-sm'))
+            missing = [cls for cls in wanted if cls not in existing.split()]
             if missing:
                 field.widget.attrs['class'] = ' '.join([existing] + missing).strip()
 

@@ -3,7 +3,7 @@
 {% load finance_extras %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
 {% block fin_title %}{{ entry.description|default:"(untitled)" }}{% endblock %}
 {% block fin_sub %}Entry &middot; {{ entry.effective_date|date:"M j, Y" }} &middot; {{ entry.amount|money }}{% endblock %}
 
@@ -30,7 +30,7 @@
             {% if txn %}
                 <div class="fin-panel fin-immutable">
                     <div class="fin-panel-head">
-                        <span><span class="glyphicon glyphicon-lock"></span> Workday record</span>
+                        <span><span class="bi bi-lock"></span> Workday record</span>
                         <span class="fin-locked-note">read-only</span>
                     </div>
                     <div class="fin-panel-body">
@@ -51,7 +51,7 @@
                         {% endif %}
                         {% if entry.crosses_partition %}
                             <div class="alert alert-warning fin-mb-0 fin-mt-8">
-                                <span class="glyphicon glyphicon-transfer"></span>
+                                <span class="bi bi-arrow-left-right"></span>
                                 {{ entry.partition_note }}
                                 That is allowed — SGA reimburses one account for the other’s
                                 spending — but it is worth being sure it is deliberate.
@@ -156,7 +156,7 @@
                             {% csrf_token %}
                             {% include 'finance/partials/_override_box.html' %}
                             {% crispy form %}
-                            <div class="text-right">
+                            <div class="text-end">
                                 <a href="{% url 'finance:entry-delete' entry.pk %}" class="btn btn-link text-danger">Remove</a>
                                 <button type="submit" class="btn btn-primary">Save</button>
                             </div>
@@ -182,8 +182,8 @@
                 <div class="fin-panel-body">
                     {% if entry.receipt_file %}
                         {% if can_view_receipts %}
-                            <a href="{{ entry.receipt_file.url }}" target="_blank" class="btn btn-default">
-                                <span class="glyphicon glyphicon-paperclip"></span>
+                            <a href="{{ entry.receipt_file.url }}" target="_blank" class="btn btn-outline-secondary">
+                                <span class="bi bi-paperclip"></span>
                                 View receipt
                             </a>
                             <span class="fin-muted">{{ entry.receipt_file.name|cut:"finance/receipts/" }}</span>

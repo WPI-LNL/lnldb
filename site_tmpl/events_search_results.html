@@ -16,9 +16,7 @@
             <div class="input-group">
                 {% csrf_token %}
                 <input type="text" class="col-md-10 form-control" name="q" placeholder="Search Events" value="{{q}}">
-                <span class="input-group-btn">
-                    <button type="submit" class="btn btn-default">Search</button>
-                </span>
+                <button type="submit" class="btn btn-outline-secondary">Search</button>
             </div>
         </form>
         <hr>
@@ -33,10 +31,10 @@
                 <th> Organization </th>
                 <th> Location </th>
                 <th> Crew Chief </th>
-                <th> Light <i class="glyphicon glyphicon-fire"></i></th>
-                <th> Sound <i class="glyphicon glyphicon-volume-up"></i></th>
-                <th> Projection <i class="glyphicon glyphicon-film"></i></th>
-                <th> Other Services <i class="glyphicon glyphicon-off"></i></th>
+                <th> Light <i class="bi bi-fire"></i></th>
+                <th> Sound <i class="bi bi-volume-up"></i></th>
+                <th> Projection <i class="bi bi-film"></i></th>
+                <th> Other Services <i class="bi bi-power"></i></th>
                 <th> &nbsp;</th>
             </tr>
             {% for event in events %}
@@ -78,7 +76,7 @@
                         </td>
                         <td class="tasks">
                             <span class="crewtask"><a href="{% url "events:add-crew" event.id %}">Crew</a></span>
-                            <input type="checkbox" class="hide eventselect" title="Select {{ event.event_name }}"
+                            <input type="checkbox" class="d-none eventselect" title="Select {{ event.event_name }}"
                                    value="{{ event.id }}">
                         </td>
                     </tr>

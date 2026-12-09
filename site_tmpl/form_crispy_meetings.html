@@ -19,21 +19,20 @@
 
 {% block extras %}
 {{ form.media }}
-{% include "js_datetimepick.tmpl" %}
 {% include "js_phonelimit.tmpl" %}
 <script>
     $(document).ready(function () {
         $("#samedate1").click(function(){
             var date = $("#id_datetime_setup_complete_0").val();
-            $("#id_datetime_start_0").data("datepicker").setDate(date);
+            $("#id_datetime_start_0").val(date);
             var time = $("#id_datetime_setup_complete_1").val();
-            $("#id_datetime_start_1").data("timepicker").setTime(time);
+            $("#id_datetime_start_1").val(time);
         });
         $("#samedate2").click(function(){
             var date = $("#id_datetime_start_0").val();
-            $("#id_datetime_end_0").data("datepicker").setDate(date);
+            $("#id_datetime_end_0").val(date);
             var time = $("#id_datetime_start_1").val();
-            $("#id_datetime_end_1").data("timepicker").setTime(time);
+            $("#id_datetime_end_1").val(time);
         });
         var readOnly = document.getElementsByClassName("r");
         for (var i = 0; i < readOnly.length; i++) {

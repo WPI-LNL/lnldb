@@ -3,7 +3,7 @@
 {% load finance_extras %}
 {% load permissionif %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">&larr; SGA Funding</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">&larr; SGA Funding</a>{% endblock %}
 {% block fin_title %}
     {{ fr.name }}
     {% if fr.closed %}<span class="fin-tag">Closed</span>{% endif %}
@@ -11,13 +11,13 @@
 {% block fin_sub %}SGA budget{% endblock %}
 {% block fin_actions %}
     {% permission request.user has 'finance.view_subledger' %}
-        <a href="{% url 'finance:report' 'budget-report-form' %}?budget={{ fr.pk }}" class="btn btn-default"
+        <a href="{% url 'finance:report' 'budget-report-form' %}?budget={{ fr.pk }}" class="btn btn-outline-secondary"
            title="SGA's proof of spending: a payment request for each line item, with its receipts">
-            <span class="glyphicon glyphicon-file"></span> Budget Report Form
+            <span class="bi bi-file-earmark"></span> Budget Report Form
         </a>
     {% endpermission %}
     {% permission request.user has 'finance.manage_fundingrequest' %}
-        <a href="{% url 'finance:fr-edit' fr.pk %}" class="btn btn-default"><span class="glyphicon glyphicon-pencil"></span> Edit</a>
+        <a href="{% url 'finance:fr-edit' fr.pk %}" class="btn btn-outline-secondary"><span class="bi bi-pencil"></span> Edit</a>
     {% endpermission %}
 {% endblock %}
 
@@ -266,7 +266,7 @@
             </div>
         {% else %}
             <div class="fin-empty">
-                <span class="glyphicon glyphicon-inbox"></span>
+                <span class="bi bi-inbox"></span>
                 This budget has no lines yet.
                 {% permission request.user has 'finance.manage_fundingrequest' %}
                     <br><a href="{% url 'finance:fr-edit' fr.pk %}">Add some</a>

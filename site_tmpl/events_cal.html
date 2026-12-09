@@ -104,8 +104,8 @@
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
-                        <h3 id="calInfoModalLabel">How to Subscribe</h3>
+                        <h3 class="modal-title fs-5" id="calInfoModalLabel">How to Subscribe</h3>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         <p>Get instant access to event information with your existing calendar! Simply copy the url from
@@ -114,11 +114,9 @@
                         <div class="input-group">
                             <input class="form-control" id="cal_url" type="text" readonly onclick="$(this).select();"
                                    value="{{ request.scheme }}://{{ request.get_host }}{% url 'cal:feed' %}" >
-                            <span class="input-group-btn">
-                                <button class="btn btn-default" type="button"
+                                <button class="btn btn-outline-secondary" type="button"
                                         onclick="$('#cal_url').select();document.execCommand('copy');">
                                     Copy</button>
-                            </span>
                         </div>
                     </div>
                 </div>
@@ -132,37 +130,37 @@
         <h2>{{h2}}</h2>
     </div>
 </div>
-<div class="panel panel-default">
-    <div id="fullcalendar" class="panel-body"></div>
-    <h4 class="well" style="margin: 10px 15px;">
-      <span class="label" style="color:black">View This Range as</span>
+<div class="card">
+    <div id="fullcalendar" class="card-body"></div>
+    <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">
+      <span class="fw-bold me-2">View This Range as</span>
       <div class="btn-group">
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'prerequest-cal' %}active{% endif %}" href="{% url "events:prerequest-cal" %}">Pre-Requests</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'prospective-cal' %}active{% endif %}" href="{% url "events:prospective-cal" %}">Prospective</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'incoming-cal' %}active{% endif %}" href="{% url "events:incoming-cal" %}">Incoming</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'confirmed-cal' %}active{% endif %}" href="{% url "events:confirmed-cal" %}">Confirmed</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'open-cal' %}active{% endif %}" href="{% url "events:open-cal" %}">Open</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'unreviewed-cal' %}active{% endif %}" href="{% url "events:unreviewed-cal" %}">Unreviewed</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'closed-cal' %}active{% endif %}" href="{% url "events:closed-cal" %}">Closed</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'all-cal' %}active{% endif %}" href="{% url "events:all-cal" %}">All</a>
-        <a type="button" class="btn btn-default {% if request.resolver_match.url_name == 'all-future-cal' %}active{% endif %}" href="{% url "events:all-future-cal" %}">All Future</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'prerequest-cal' %}active{% endif %}" href="{% url "events:prerequest-cal" %}">Pre-Requests</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'prospective-cal' %}active{% endif %}" href="{% url "events:prospective-cal" %}">Prospective</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'incoming-cal' %}active{% endif %}" href="{% url "events:incoming-cal" %}">Incoming</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'confirmed-cal' %}active{% endif %}" href="{% url "events:confirmed-cal" %}">Confirmed</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'open-cal' %}active{% endif %}" href="{% url "events:open-cal" %}">Open</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'unreviewed-cal' %}active{% endif %}" href="{% url "events:unreviewed-cal" %}">Unreviewed</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'closed-cal' %}active{% endif %}" href="{% url "events:closed-cal" %}">Closed</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'all-cal' %}active{% endif %}" href="{% url "events:all-cal" %}">All</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'all-future-cal' %}active{% endif %}" href="{% url "events:all-future-cal" %}">All Future</a>
       </div>
   </h4>
-    <h4 class="well" style="margin: 10px 15px;">
-      <span class="label" style="color:black">Filter Projection Events</span>
+    <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">
+      <span class="fw-bold me-2">Filter Projection Events</span>
       <div class="btn-group" role="group" aria-label="Projection filter">
-        <a class="btn btn-default{% if request.GET.projection == 'hide'%} active{% endif %}" href="{% append_to_get projection='hide' %}">Hide Projection</a>
-        <a class="btn btn-default{% if request.GET.projection == 'show' or not request.GET.projection %} active{% endif %}" href="{% append_to_get projection='show' %}">Show Projection</a>
-        <a class="btn btn-default{% if request.GET.projection == 'only'%} active{% endif %}" href="{% append_to_get projection='only' %}">Show Only Projection</a>
+        <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide'%} active{% endif %}" href="{% append_to_get projection='hide' %}">Hide Projection</a>
+        <a class="btn btn-outline-secondary{% if request.GET.projection == 'show' or not request.GET.projection %} active{% endif %}" href="{% append_to_get projection='show' %}">Show Projection</a>
+        <a class="btn btn-outline-secondary{% if request.GET.projection == 'only'%} active{% endif %}" href="{% append_to_get projection='only' %}">Show Only Projection</a>
     </div>
   </h4>
-  <h4 class="well" style="margin: 10px 15px;">
-    <span class="label" style="color:black">Event Color Key</span>
-    <span class="label cal-status-awaiting-approval">Awaiting Approval</span>
-    <span class="label cal-status-approved">Confirmed</span>
-    <span class="label cal-status-awaiting-review">Awaiting Billing Review</span>
-    <span class="label cal-status-paid">To be billed, Awaiting payment, Paid, Cancelled, or Closed</span> <!-- .cal-status-paid, .cal-status-cancelled, .cal-status-closed, .cal-status-awaiting-payment, .cal-status-to-be-billed -->
-    <span class="label" style="background-color: blue; border: darkblue;">Other/Unknown</span>
+  <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">
+    <span class="fw-bold me-2">Event Color Key</span>
+    <span class="badge cal-status-awaiting-approval">Awaiting Approval</span>
+    <span class="badge cal-status-approved">Confirmed</span>
+    <span class="badge cal-status-awaiting-review">Awaiting Billing Review</span>
+    <span class="badge cal-status-paid">To be billed, Awaiting payment, Paid, Cancelled, or Closed</span> <!-- .cal-status-paid, .cal-status-cancelled, .cal-status-closed, .cal-status-awaiting-payment, .cal-status-to-be-billed -->
+    <span class="badge" style="background-color: blue;">Other/Unknown</span>
   </h4>
 </div>
 

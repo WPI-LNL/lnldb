@@ -3,35 +3,16 @@
 
 {% block extras %}
 {% include "js_phonelimit.tmpl" %}
-{% include "js_datetimepick_wo.tmpl" %}
 <script type="text/javascript">
-        $(document).ready(function () {
-            
-            $('.radio-inline').addClass("btn btn-warning btn-lg");
-//             $('.radio-inline input').hide();
-            $('.radio-inline').button();
-            $('input:checked').parent().button('toggle');
-            $('.radio').parent().attr("data-toggle", "buttons").parent().addClass('btn-group');
-            $('.radio').parent().mousedown(function () {
-                $(this).button('toggle');
-                $(this).siblings().removeClass('active');
-                });
-            // checkboxes
-            $('.checkboxinput').addClass('btn');
-            // set this before the extras selector
-            var id_string = "#div_id_lighting-";
-            {% include 'js_extras_select.tmpl' %}
-            
-            // for checboxes
-            $('.checkbox-inline').addClass("btn btn-warning btn-lg");
-            $('.checkbox-inline input ').hide();
-            $('.checkbox-inline').parent().button();
-            $('input:checked').parent().button('toggle');
-            $('.checkbox-inline').mousedown(function () {
-                $(this).button('toggle');
-                });
-            });
-            
+    // Inline radio and checkbox choices show as large yellow toggle buttons, as they did
+    // under Bootstrap 3: Bootstrap 5's btn-check, applied to crispy's inline choices.
+    $(document).ready(function () {
+        $('.form-check-inline').each(function () {
+            $(this).removeClass('form-check form-check-inline').addClass('d-inline-block me-1 mb-1');
+            $(this).find('input[type=radio], input[type=checkbox]').removeClass('form-check-input').addClass('btn-check');
+            $(this).find('label').removeClass('form-check-label').addClass('btn btn-outline-warning btn-lg');
+        });
+    });
 </script>
 {% endblock %}
 
@@ -41,7 +22,7 @@
 {% block content %}    
 <h1> <a href="{% url "accounts:me" %}">My</a> {{msg|safe}} </h1>
 
-    <div class="well well-lg">
+    <div class="card card-body bg-body-tertiary p-4">
 {% if extra_text %}<p class="text-muted">{{ extra_text|safe }}<br /><br /></p>{% endif %}
 {% crispy formset %}
 </div>

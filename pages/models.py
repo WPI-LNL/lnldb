@@ -45,7 +45,9 @@ class OnboardingScreen(models.Model):
     """ Custom page to display to users after they log in. Can be assigned to individual users or groups. """
     title = models.CharField(max_length=64)
     slug = models.SlugField(max_length=64)
-    icon = models.CharField(max_length=300, blank=True, null=True, help_text='Icon or image HTML')
+    icon = models.CharField(max_length=300, blank=True, null=True,
+                            help_text='Icon or image HTML. Icons come from Bootstrap Icons, '
+                                      'e.g. an i element with class "bi bi-slack lnl-icon-7x"')
     content = models.TextField()
     users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, help_text='Select users to display this to')
     groups = models.ManyToManyField(Group, blank=True, help_text='Select groups of users to display this to.')

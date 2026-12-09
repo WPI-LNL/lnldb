@@ -50,7 +50,53 @@
 
     /* Every bar is one height, tall enough for the 11px words on an overspent
        burndown. */
+    --fin-surface: #fff;
+    --fin-bar-bg: #323f4b;
+
     --fin-bar-height: 14px;
+}
+
+/* ---- Colour, dark mode ------------------------------------------------------
+   The same roles on a dark page. Text tokens still clear 4.5:1 against the
+   surfaces they sit on; --fin-faint is still for marks only. The chart colours
+   (--fin-*-strong) stay as they are, so a chart means the same in either mode. */
+[data-bs-theme="dark"] {
+    --fin-text: #dde3e9;
+    --fin-text-soft: #c0c8d1;
+    --fin-muted: #a3adb8;
+    --fin-faint: #66717d;
+
+    --fin-surface: var(--bs-body-bg);
+    --fin-surface-faint: #262a2f;
+    --fin-surface-soft: #2a2f35;
+    --fin-surface-tint: #30363d;
+
+    --fin-border-soft: #30363d;
+    --fin-border: #3a414a;
+    --fin-border-strong: #4b545e;
+
+    --fin-accent: #7cbbe0;
+    --fin-accent-dark: #a6d1ea;
+    --fin-accent-soft: #1d3240;
+    --fin-accent-border: #2c4a5e;
+
+    --fin-ok: #86cf88;
+    --fin-ok-bg: #1c3320;
+    --fin-ok-border: #2d4f31;
+
+    --fin-warn: #e8c77f;
+    --fin-warn-bg: #362d12;
+    --fin-warn-border: #55471d;
+
+    --fin-alert: #f29b99;
+    --fin-alert-bg: #3d1f20;
+    --fin-alert-border: #5e2f30;
+
+    --fin-projection: #c3aef0;
+    --fin-projection-bg: #2c2540;
+    --fin-projection-border: #44385f;
+
+    --fin-bar-bg: #3b4652;
 }
 
 /* ---- Type -----------------------------------------------------------------
@@ -67,10 +113,10 @@
    of an empty state and the drop zone are not text. An icon takes the size of
    the text beside it. */
 .fin-page { font-size: 13px; }
-.fin-page .form-control { font-size: 13px; }
+.fin-page .form-control, .fin-page .form-select { font-size: 13px; }
 .fin-page .dropdown-menu,
 .fin-topbar .dropdown-menu { font-size: 13px; }
-.fin-page .help-block { font-size: 12px; color: var(--fin-muted); }
+.fin-page .form-text { font-size: 12px; color: var(--fin-muted); }
 
 .fin-topbar-label,
 .fin-stat-label,
@@ -145,7 +191,7 @@
 }
 .fin-page .btn.fin-x:hover,
 .fin-page .btn.fin-x:focus { background: var(--fin-alert-bg); text-decoration: none; }
-.fin-page .btn.fin-x .glyphicon { font-size: 12px; }
+.fin-page .btn.fin-x .bi { font-size: 12px; }
 .fin-x-col { width: 40px; }
 
 /* ---- Alerts ---------------------------------------------------------------
@@ -199,17 +245,12 @@
 }
 
 .fin-topbar-nav { margin-left: auto; }
-.fin-topbar-nav .nav-pills > li > a {
+.fin-topbar-nav .nav-pills .nav-link {
     padding: 4px 12px;
     font-size: 13px;
     border-radius: 3px;
 }
 
-/* local_styles.css sets `ul.dropdown-menu > li { display: flex }` site-wide,
-   which makes each anchor shrink to fit its own text. Long labels get clamped
-   to the menu width and look right, but the shortest one ("All years") ends up
-   visibly narrower with a stunted hover target. Let the anchor fill the row. */
-.fin-topbar .dropdown-menu > li > a { flex: 1 1 auto; }
 
 .fin-partition .btn.active.fin-partition-projection {
     background: var(--fin-projection);
@@ -261,7 +302,7 @@
 
 .fin-stat {
     flex: 1 1 160px;
-    background: #fff;
+    background: var(--fin-surface);
     border: 1px solid var(--fin-border);
     border-radius: 3px;
     padding: 12px 14px;
@@ -405,13 +446,10 @@
 }
 .fin-page-actions .dropdown-menu { min-width: 170px; }
 
-/* As in the top bar: local_styles.css makes each menu item a flex row, which
-   would shrink the link to its own text. */
-.fin-page-actions .dropdown-menu > li > a { flex: 1 1 auto; }
 
 /* ---- Panels --------------------------------------------------------------- */
 .fin-panel {
-    background: #fff;
+    background: var(--fin-surface);
     border: 1px solid var(--fin-border);
     border-radius: 3px;
     margin-bottom: 18px;
@@ -497,7 +535,7 @@
 .fin-fr {
     border: 1px solid var(--fin-border);
     border-radius: 3px;
-    background: #fff;
+    background: var(--fin-surface);
     overflow: hidden;
 }
 
@@ -621,7 +659,7 @@
 }
 
 /* Two pickers stacked in one split-table cell -- an FR line over the request
-   SGA paid for. Each is a form-group so routing.js can hide one without
+   SGA paid for. Each is a wrapper (.mb-3) so routing.js can hide one without
    hiding the cell, which would shift every column after it. */
 .fin-cell-group { margin-bottom: 4px; }
 .fin-cell-group:last-child { margin-bottom: 0; }
@@ -682,7 +720,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: var(--fin-text);
+    background: var(--fin-bar-bg);
     color: #fff;
     padding: 12px 20px;
     box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
@@ -711,7 +749,7 @@
     border-left: 1px solid rgba(255, 255, 255, 0.15);
     padding-left: 12px;
 }
-.fin-bulk-bar .form-control { display: inline-block; width: auto; }
+.fin-bulk-bar .form-control, .fin-bulk-bar .form-select { display: inline-block; width: auto; }
 .fin-bulk-bar .btn-link { color: var(--fin-border-strong); }
 
 /* The funding request and line pickers and their "other year" tick box, which
@@ -723,7 +761,7 @@
    buttons off the bottom of the screen. Capped here; the full text is still
    there in the open dropdown. */
 .fin-bulk-fr { display: inline-flex; align-items: center; gap: 12px; }
-.fin-bulk-bar .fin-bulk-fr .form-control { max-width: 240px; }
+.fin-bulk-bar .fin-bulk-fr .form-control, .fin-bulk-bar .fin-bulk-fr .form-select { max-width: 240px; }
 .fin-bulk-check {
     font-weight: 400;
     font-size: 12px;
@@ -745,10 +783,10 @@
 .fin-bulk-bar input,
 .fin-bulk-bar textarea {
     color: var(--fin-text);
-    background-color: #fff;
+    background-color: var(--fin-surface);
 }
 .fin-bulk-bar select optgroup,
-.fin-bulk-bar select option { color: var(--fin-text); background-color: #fff; }
+.fin-bulk-bar select option { color: var(--fin-text); background-color: var(--fin-surface); }
 
 /* ---- Ingestion queue ------------------------------------------------------
    Worked top to bottom, twenty-five rows at a time, so the layout is built for
@@ -775,7 +813,7 @@
 
 .fin-dropzone:hover { border-color: var(--fin-accent); background: var(--fin-accent-soft); }
 .fin-dropzone.is-dragover { border-color: var(--fin-accent); background: var(--fin-accent-soft); color: var(--fin-accent); }
-.fin-dropzone .glyphicon { font-size: 24px; display: block; margin-bottom: 6px; }
+.fin-dropzone .bi { font-size: 24px; display: block; margin-bottom: 6px; }
 .fin-dropzone-hint { font-size: 12px; margin-top: 3px; }
 .fin-dropzone-file { margin-top: 8px; font-weight: 600; color: var(--fin-text); }
 /* Named with its element: Bootstrap shows every input[type="file"], and that
@@ -796,7 +834,7 @@ input.hidden-file-input { display: none; }
     border-left-width: 3px;
     border-radius: 3px;
     margin-bottom: 10px;
-    background: #fff;
+    background: var(--fin-surface);
     transition: box-shadow 0.15s, border-color 0.15s;
 }
 
@@ -895,7 +933,7 @@ input.hidden-file-input { display: none; }
 }
 
 .fin-queue-open:hover { color: var(--fin-accent); background: var(--fin-accent-soft); text-decoration: none; }
-.fin-queue-open .glyphicon { margin-right: 3px; }
+.fin-queue-open .bi { margin-right: 3px; }
 
 .fin-queue-body { padding: 12px 14px; }
 
@@ -926,7 +964,7 @@ input.hidden-file-input { display: none; }
     white-space: nowrap;
 }
 
-.fin-encumbrance-lede .glyphicon { margin-right: 4px; }
+.fin-encumbrance-lede .bi { margin-right: 4px; }
 
 /* Grows to eat the strip: the labels carry a description, an amount, a date
    and the gap against the bank line, and truncating any of those is what
@@ -947,7 +985,7 @@ input.hidden-file-input { display: none; }
     font-size: 12px;
     color: var(--fin-warn);
 }
-.fin-encumbrance-caption .glyphicon { margin-right: 4px; }
+.fin-encumbrance-caption .bi { margin-right: 4px; }
 
 /* ---- The field component --------------------------------------------------
    Label, control, one caption. Every box on the page is this, which is what
@@ -983,6 +1021,7 @@ input.hidden-file-input { display: none; }
    django-ajax-selects rendered it. The funding form's table of lines draws its
    own inputs, with no class to hang this on, so it is named here. */
 .fin-field .form-control,
+.fin-field .form-select,
 .fin-field select,
 .fin-field input[type="text"],
 .fin-field textarea,
@@ -996,13 +1035,17 @@ input.hidden-file-input { display: none; }
     font-size: 13px;
     border: 1px solid var(--fin-border-strong);
     border-radius: 3px;
-    background: #fff;
+    background: var(--fin-surface);
     box-shadow: none;
 }
+
+/* Bootstrap 5 draws a select's arrow as a background on the right; leave it room. */
+.fin-field .form-select { padding-right: 28px; background-position: right 8px center; }
 
 .fin-field textarea,
 #fin-fr-lines textarea { height: 30px; resize: vertical; min-height: 30px; }
 .fin-field .form-control:focus,
+.fin-field .form-select:focus,
 #fin-fr-lines input[type="text"]:focus,
 #fin-fr-lines input[type="number"]:focus,
 #fin-fr-lines select:focus,
@@ -1045,7 +1088,7 @@ input.hidden-file-input { display: none; }
 
 .fin-more-toggle:hover { background: var(--fin-surface-tint); color: var(--fin-text-soft); }
 .fin-more-toggle[aria-expanded="true"] { background: var(--fin-accent-soft); color: var(--fin-accent); border-color: var(--fin-accent-border); }
-.fin-more-toggle .glyphicon { margin-right: 3px; }
+.fin-more-toggle .bi { margin-right: 3px; }
 
 /* ---- Captions under a control ---------------------------------------------
    Two kinds, one geometry: what the export already answered, and what we are
@@ -1064,7 +1107,7 @@ input.hidden-file-input { display: none; }
     white-space: nowrap;
 }
 
-.fin-note .glyphicon { margin-right: 4px; }
+.fin-note .bi { margin-right: 4px; }
 
 /* Already filled in: a caption, not an offer. Quiet, dashed, not clickable. */
 .fin-note-auto {
@@ -1130,7 +1173,8 @@ input.hidden-file-input { display: none; }
 .fin-remainder.is-balanced { color: var(--fin-ok); }
 .fin-remainder.is-unbalanced { color: var(--fin-alert); }
 .fin-split-row td { padding: 6px 4px; vertical-align: top; }
-.fin-split-row .form-control { height: 30px; padding: 4px 8px; }
+.fin-split-row .form-control, .fin-split-row .form-select { height: 30px; padding: 4px 8px; }
+.fin-split-row .form-select { padding-right: 28px; background-position: right 8px center; }
 
 /* ---- Immutable / editable detail panes ------------------------------------ */
 .fin-immutable {
@@ -1181,7 +1225,7 @@ input.hidden-file-input { display: none; }
 .fin-explorer { display: flex; gap: 16px; align-items: flex-start; }
 .fin-tree {
     flex: 0 0 280px;
-    background: #fff;
+    background: var(--fin-surface);
     border: 1px solid var(--fin-border);
     border-radius: 3px;
     max-height: 75vh;
@@ -1348,12 +1392,12 @@ input.hidden-file-input { display: none; }
     padding: 24px 20px;
     color: var(--fin-muted);
 }
-.fin-empty .glyphicon { font-size: 24px; display: block; margin-bottom: 8px; opacity: 0.5; }
+.fin-empty .bi { font-size: 24px; display: block; margin-bottom: 8px; opacity: 0.5; }
 .fin-tree .fin-empty { padding: 20px 10px; }
 
 /* A panel's strip of filters, above the table they drive. */
 .fin-filter-bar { padding: 10px 14px; }
-.fin-filter-bar .checkbox { margin-left: 12px; }
+.fin-filter-bar .lnl-check { margin-left: 12px; }
 
 /* A row of a form's controls, with its save button pushed to the far end. */
 .fin-form-row { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
@@ -1469,7 +1513,7 @@ input.hidden-file-input { display: none; }
 .fin-budget-line.is-open .fin-line-caret { transform: rotate(90deg); }
 .fin-budget-entries.is-folded { display: none; }
 .fin-budget-entries > td { background: var(--fin-surface-faint); padding: 4px 12px 10px 36px !important; }
-.fin-budget-entries .fin-table { margin: 0; background: #fff; }
+.fin-budget-entries .fin-table { margin: 0; background: var(--fin-surface); }
 .fin-budget-line .fin-burndown { margin: 3px 0 0; min-width: 90px; }
 
 /* The Budget Report Form: SGA's questions for each line, in a row of facts
@@ -1491,7 +1535,7 @@ input.hidden-file-input { display: none; }
 .fin-po-memo { margin-top: 4px; }
 .fin-po-replaces, .fin-po-note { margin-top: 4px; font-size: 12px; }
 .fin-po-note.is-warn { color: var(--fin-warn); }
-.fin-po-replaces .glyphicon, .fin-po-note .glyphicon { margin-right: 4px; }
+.fin-po-replaces .bi, .fin-po-note .bi { margin-right: 4px; }
 /* An unticked line is left out: faded, its boxes still there to fill in and tick. */
 .fin-po-group.is-off > .fin-po-line { opacity: 0.5; }
 .fin-po-group.is-off > .fin-po-head .fin-po-note.is-warn { color: var(--fin-muted); }

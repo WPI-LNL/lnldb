@@ -1,7 +1,7 @@
 {% extends 'watson/includes/search_result_item.html' %}
 {% load linkify_map %}
 {% block search_result %}
-    <h2><span class="glyphicon glyphicon-user" aria-hidden="true"></span> <a
+    <h2><span class="bi bi-person" aria-hidden="true"></span> <a
             href="{% url 'accounts:detail' result.object.id %}">{{ result.object }}
         ({{ result.object.username }})</a>
         <span class="result-subtitle">User - {{ result.object.group_str }}</span></h2>

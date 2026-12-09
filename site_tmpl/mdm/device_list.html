@@ -3,7 +3,7 @@
 {% block title %}Device List for {{resource}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
 	<div class="container">
-		<div class="row">
+		<div>
             {% if installed %}
 			<h3>Installed</h3>
 			<div class="row">
@@ -23,7 +23,7 @@
                             <td>{{ record.version }}</td>
                             <td>{% if resource_type == 'Profile' %}{{ record.expires|default_if_none:"Never" }}{% if record.expires %}
                                 {% if today < record.expires and record.expires < expiration_warning %}<br>
-                                    <span class="label label-danger">Expiring Soon</span>{% endif %}{% endif %}{% else %}
+                                    <span class="badge text-bg-danger">Expiring Soon</span>{% endif %}{% endif %}{% else %}
                                 {{ record.installed_on|default_if_none:"Never" }}{% endif %}</td>
 							<td><a href="{% if resource_type == "Profile" %}{% url "mdm:disassociate" record.device.pk resource.pk %}{% else %}{% url "mdm:uninstall-app" record.device.pk resource.pk %}{% endif %}"
                                    class="btn btn-danger">Remove</a></td>

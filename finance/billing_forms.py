@@ -38,7 +38,7 @@ class CustomOrganizationEmailModelMultipleChoiceField(forms.ModelMultipleChoiceF
 
 
 # crispy escapes an add-on's text, so markup has to say it is safe.
-CALENDAR_ADDON = mark_safe('<i class="glyphicon glyphicon-calendar"></i>')
+CALENDAR_ADDON = mark_safe('<i class="bi bi-calendar" aria-hidden="true"></i>')
 
 
 class BillingForm(forms.ModelForm):
@@ -53,7 +53,7 @@ class BillingForm(forms.ModelForm):
             FormActions(
                 Submit('save-and-return', 'Save and return'),
                 Submit('save-and-make-email', 'Save and make email'),
-                Reset('reset', 'Reset form', css_class='btn-default'),
+                Reset('reset', 'Reset form', css_class='btn-outline-secondary'),
             )
         )
         super(BillingForm, self).__init__(*args, **kwargs)
@@ -89,7 +89,7 @@ class BillingUpdateForm(forms.ModelForm):
             PrependedText('amount', '$'),
             FormActions(
                 Submit('save', 'Save changes'),
-                Reset('reset', 'Reset form', css_class='btn-default'),
+                Reset('reset', 'Reset form', css_class='btn-outline-secondary'),
             )
         )
         super(BillingUpdateForm, self).__init__(*args, **kwargs)

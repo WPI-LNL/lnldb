@@ -379,12 +379,14 @@ class BulkReconcileFormTests(TestCase):
         for name, field in form.fields.items():
             if name in ('selected', 'allow_cross_year_fr'):
                 continue
-            self.assertIn('form-control', field.widget.attrs.get('class', ''), name)
+            classes = field.widget.attrs.get('class', '').split()
+            self.assertTrue({'form-control', 'form-select'} & set(classes), name)
 
     def test_the_tick_box_is_left_unstyled(self):
         form = BulkReconcileForm()
         classes = form.fields['allow_cross_year_fr'].widget.attrs.get('class', '')
         self.assertNotIn('form-control', classes)
+        self.assertNotIn('form-select', classes)
 
 
 class BulkReconcileFundingRequestTests(TestCase):

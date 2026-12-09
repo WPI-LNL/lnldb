@@ -10,26 +10,26 @@
         Every row the filters select, not only this page of
         them, with every column whether it is showing or not.
     {% endcomment %}
-    <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}format=csv" class="btn btn-default"
+    <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}format=csv" class="btn btn-outline-secondary"
        title="Download every row these filters select, with every column, as CSV">
-        <span class="glyphicon glyphicon-download-alt"></span> Download CSV
+        <span class="bi bi-download"></span> Download CSV
     </a>
     {# ---- Column visibility ---- #}
     <div class="btn-group">
-        <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown">
-            <span class="glyphicon glyphicon-th-list"></span> Columns <span class="caret"></span>
+        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+            <span class="bi bi-list-ul"></span> Columns
         </button>
-        <ul class="dropdown-menu dropdown-menu-right" id="fin-column-picker">
+        <ul class="dropdown-menu dropdown-menu-end" id="fin-column-picker">
             {% for key, label, default in columns %}
                 <li>
-                    <a href="#" class="fin-col-toggle" data-col="{{ key }}">
+                    <a href="#" class="dropdown-item fin-col-toggle" data-col="{{ key }}">
                         <input type="checkbox" class="fin-col-check" data-col="{{ key }}"
                                {% if default %}checked{% endif %}> {{ label }}
                     </a>
                 </li>
             {% endfor %}
-            <li role="separator" class="divider"></li>
-            <li><a href="#" id="fin-col-reset">Reset to defaults</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="#" id="fin-col-reset">Reset to defaults</a></li>
         </ul>
     </div>
 {% endblock %}
@@ -82,7 +82,7 @@
     {# ---- The spreadsheet, with the search and filters that drive it ---- #}
     <div class="fin-panel">
         <div class="fin-panel-body fin-filter-bar">
-            <form method="get" class="form-inline" id="fin-ledger-filters">
+            <form method="get" class="lnl-form-inline" id="fin-ledger-filters">
                 {% comment %}
                     Written out explicitly so submitting the filter form keeps
                     "All years" / "All" instead of falling back to the session.
@@ -96,14 +96,14 @@
                     <input type="hidden" name="multibill" value="{{ multibill_filter.pk }}">
                 {% endif %}
 
-                <div class="form-group">
-                    <input type="search" name="q" class="form-control input-sm" style="width:240px;"
+                <div class="mb-3">
+                    <input type="search" name="q" class="form-control form-control-sm" style="width:240px;"
                            placeholder="Search description, payee, memo, event…" value="{{ query }}">
                 </div>
 
                 {# The same words as the Type column, each matching exactly the rows that column labels with it. #}
-                <div class="form-group">
-                    <select name="kind" class="form-control input-sm">
+                <div class="mb-3">
+                    <select name="kind" class="form-select form-control-sm">
                         <option value="">Any type</option>
                         {% for value, label in type_choices %}
                             <option value="{{ value }}" {% if active_filters.kind == value %}selected{% endif %}>{{ label }}</option>
@@ -111,8 +111,8 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <select name="status" class="form-control input-sm">
+                <div class="mb-3">
+                    <select name="status" class="form-select form-control-sm">
                         <option value="">Any status</option>
                         {% for value, label in status_choices %}
                             <option value="{{ value }}" {% if active_filters.status == value %}selected{% endif %}>{{ label }}</option>
@@ -120,8 +120,8 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <select name="category" class="form-control input-sm">
+                <div class="mb-3">
+                    <select name="category" class="form-select form-control-sm">
                         <option value="">Any category</option>
                         {% for value, label in category_choices %}
                             <option value="{{ value }}" {% if active_filters.category == value %}selected{% endif %}>{{ label }}</option>
@@ -129,8 +129,8 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <select name="fund" class="form-control input-sm">
+                <div class="mb-3">
+                    <select name="fund" class="form-select form-control-sm">
                         <option value="">Any fund</option>
                         {% for value, label in fund_choices %}
                             <option value="{{ value }}" {% if active_filters.fund == value %}selected{% endif %}>{{ label }}</option>
@@ -138,8 +138,8 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <select name="project" class="form-control input-sm">
+                <div class="mb-3">
+                    <select name="project" class="form-select form-control-sm">
                         <option value="">Any project</option>
                         {# indented_label nests sub-projects; same source the form fields use #}
                         {% for tag in projects %}
@@ -148,7 +148,7 @@
                     </select>
                 </div>
 
-                <button type="submit" class="btn btn-default">Apply</button>
+                <button type="submit" class="btn btn-outline-secondary">Apply</button>
                 <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}" class="btn btn-link">Reset</a>
 
             </form>
@@ -212,7 +212,7 @@
                                 {% endcomment %}
                                 {% if entry.crosses_partition %}
                                     <span class="fin-cross-badge" title="{{ entry.partition_note }}">
-                                        <span class="glyphicon glyphicon-transfer"></span>
+                                        <span class="bi bi-arrow-left-right"></span>
                                     </span>
                                 {% endif %}
                             </td>
@@ -269,12 +269,12 @@
                             <td data-col="receipt">
                                 {% if entry.receipt_file %}
                                     <a href="{{ entry.receipt_file.url }}" target="_blank" title="View receipt">
-                                        <span class="glyphicon glyphicon-paperclip"></span></a>
+                                        <span class="bi bi-paperclip"></span></a>
                                 {% else %}<span class="fin-na">—</span>{% endif %}
                             </td>
                             {% endif %}
                             <td>
-                                <a href="{% url 'finance:entry-detail' entry.pk %}" class="btn btn-default"
+                                <a href="{% url 'finance:entry-detail' entry.pk %}" class="btn btn-outline-secondary"
                                    title="Open">&rsaquo;</a>
                             </td>
                         </tr>
@@ -282,7 +282,7 @@
                         <tr>
                             <td colspan="20">
                                 <div class="fin-empty">
-                                    <span class="glyphicon glyphicon-search"></span>
+                                    <span class="bi bi-search"></span>
                                     Nothing matches these filters.
                                 </div>
                             </td>
@@ -306,7 +306,7 @@
                 <div class="fin-bulk-inner">
                     <span class="fin-bulk-count"><span id="fin-bulk-count">0</span> selected</span>
 
-                    <select name="action" class="form-control input-sm" id="fin-bulk-action">
+                    <select name="action" class="form-select form-control-sm" id="fin-bulk-action">
                         {% for value, label in bulk_form.fields.action.choices %}
                             <option value="{{ value }}">{{ label }}</option>
                         {% endfor %}

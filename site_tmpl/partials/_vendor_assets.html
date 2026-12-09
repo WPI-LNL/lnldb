@@ -1,0 +1,36 @@
+{% load static %}{% comment %}
+    Every page's front-end libraries, in one place. Loaded in <head> by each base template.
+    public=True (the pages styled to match the public website) keeps Bootstrap's light components
+    and leaves out lnldb's own theme, which those pages never used.
+{% endcomment %}
+<script>
+    {% if public %}
+    document.documentElement.setAttribute('data-bs-theme', 'light');
+    document.documentElement.setAttribute('data-lnl-fixed-theme', '');
+    {% else %}
+    {# Set the colour mode before anything paints, so a dark page never flashes white. #}
+    (function () {
+        var saved;
+        try { saved = localStorage.getItem('lnl-theme'); } catch (e) {}
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+    })();
+    {% endif %}
+</script>
+<link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.9/css/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons-1.13.2/bootstrap-icons.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/jquery-ui-1.14.2/jquery-ui.min.css' %}">
+{% if public %}<style>.lnl-icon-2x { font-size: 2em; } .lnl-icon-3x { font-size: 3em; } .lnl-icon-4x { font-size: 4em; } .lnl-icon-5x { font-size: 5em; }</style>
+{% else %}<link rel="stylesheet" href="{% static 'css/lnl-theme.css' %}">{% endif %}
+<script src="{% static 'vendor/jquery-3.8.0/jquery.min.js' %}"></script>
+<script>
+    {# django-ajax-selects expects Django admin's jQuery alias; give it the page's own jQuery. #}
+    window.django = window.django || {};
+    window.django.jQuery = window.django.jQuery || window.jQuery;
+    {# ...and the hook Django admin's "add another" popup calls, which only admin pages define. #}
+    window.dismissAddRelatedObjectPopup = window.dismissAddRelatedObjectPopup || function (win) { win.close(); };
+</script>
+<script src="{% static 'vendor/jquery-ui-1.14.2/jquery-ui.min.js' %}"></script>
+<script src="{% static 'vendor/bootstrap-5.3.9/js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/lnl.js' %}"></script>

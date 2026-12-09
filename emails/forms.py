@@ -114,7 +114,7 @@ class PokeCCForm(forms.Form):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal container"
         if preview is not None:
-            result = Div(HTML('<h4>Preview</h4>'), Div(HTML(preview.replace('\n', '<br>')), css_class="well"),
+            result = Div(HTML('<h4>Preview</h4>'), Div(HTML(preview.replace('\n', '<br>')), css_class="card card-body bg-body-tertiary"),
                          css_class="col-md-6")
         else:
             result = None

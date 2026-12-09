@@ -1,0 +1,23 @@
+{% extends 'base_centered.html' %}
+{% load i18n %}
+{% load crispy_forms_tags %}
+
+{% block content %}
+    <nav class="lnl-centered-bar d-flex align-items-center justify-content-between px-3" data-bs-theme="dark">
+        <img id="brand" src="/assets/ico/LNL-logo-transparent.png" alt="LNL Logo">
+        <a class="link-light link-underline-opacity-0 px-3 py-2" href="{% url 'home' %}">Exit</a>
+    </nav>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-lg-9 pb-5">
+                <h1 class="h3 border-bottom pb-2 mt-5 mb-4">{{ title }}</h1>
+                <form action="" method="POST" id="form" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    {{ form.management_form }}
+                    {% crispy form %}
+                    <button class="btn btn-primary mt-3" type="submit" value="{% trans "submit" %}">{{ submit_btn.text|default:"Submit" }}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}

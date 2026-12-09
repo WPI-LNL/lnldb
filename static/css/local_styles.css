@@ -1,14 +1,8 @@
-.navbar-collapse.in {
-    overflow-y: visible;
-    max-height: none;
-}
+/* Site-wide styles for lnldb's own markup. Bootstrap-level settings (density, links, the
+   navbar's colours, colour-mode tokens) are in lnl-theme.css. Use Bootstrap's CSS variables
+   (var(--bs-...)) or the --lnl-* tokens for colours, never fixed hex values, so that dark
+   mode works. */
 
-/*.sidebar-nav {
-    padding: 9px 0;
-}
-.dropdown-backdrop {
-    position: static;
-}*/
 ul.ui-autocomplete {
     max-height: 30%;
     overflow-y: auto;
@@ -41,75 +35,44 @@ ul.ui-autocomplete {
     display: inline-flex;
 }
 
-.navbar-nav {
-    float: none;
+/* ---- Navbar ------------------------------------------------------------------ */
+/* A menu item with a calendar link beside it: the name fills the row. */
+.lnl-nav-pair {
+    display: flex;
 }
-
-.navbar-right {
-    margin-right: 5px;
-    text-align: center;
+.lnl-nav-pair > .dropdown-item:first-child {
+    flex: 1;
+}
+.lnl-nav-pair > .dropdown-item + .dropdown-item {
+    width: auto;
+    padding-left: .5rem;
+}
+/* The colour-mode switch reads as a nav link inside the dark navbar. */
+.lnl-theme-switch .dropdown-toggle {
+    color: var(--bs-navbar-color);
+    text-decoration: none;
+}
+.lnl-theme-switch .dropdown-toggle:hover,
+.lnl-theme-switch .dropdown-toggle:focus {
+    color: var(--bs-navbar-hover-color);
+}
+/* Long menus scroll inside the open hamburger instead of running off the page. */
+@media (max-width: 1199.98px) {
+    .lnl-navbar .dropdown-menu {
+        max-height: 60vh;
+        overflow-y: auto;
+    }
 }
 
 /* make side-scrolling not ruin the navbar on mobile */
 .content {
     overflow-x: auto;
     min-height: calc(100vh - 70px);
+    padding-top: 15px;
     padding-bottom: 40px;
 }
 
-.dropdown-menu .dropdown-toggle {
-    font-weight: bold;
-    cursor: default;
-}
-
-.dropdown-menu .dropdown-toggle .caret {
-    border: none;
-}
-
-.dropdown-menu .dropdown-menu {
-    display: block;
-    position: relative;
-    border-left: none;
-    border-right: none;
-    box-shadow: none;
-    width: 100%;
-    border-radius: 0;
-}
-
-.dropdown-menu .dropdown-menu li {
-    display: block;
-}
-
-ul.dropdown-menu > li {
-    display: flex;
-}
-
-.navbar-nav .open .dropdown-menu {
-    background-color: white;
-}
-
-.navbar-inverse .navbar-nav > .active > a {
-    color: #EEE;
-}
-
-.navbar-inverse .navbar-nav > li > a,
-.navbar-inverse .navbar-nav > li > a:hover,
-.navbar-inverse .navbar-nav > li > a:focus,
-.navbar-inverse .navbar-brand {
-    color: #FFE303;
-}
-
-ul.nav ul.dropdown-menu li a,
-.navbar-inverse .navbar-nav .open .dropdown-menu>li>a {
-    color: #111;
-    display:inline-flex;
-}
-ul.nav ul.dropdown-menu li >:first-child,
-.navbar-inverse .navbar-nav .open .dropdown-menu>li >:first-child {
-    flex:1;
-}
-
-/* Search */
+/* ---- Search -------------------------------------------------------------------- */
 .search-results > li {
     display: block;
 }
@@ -122,10 +85,10 @@ ul.nav ul.dropdown-menu li >:first-child,
 }
 
 .search-results h2 a {
-    color: black;
+    color: var(--bs-emphasis-color);
 }
 
-.result h2 .glyphicon {
+.result h2 .bi {
     float: left;
     font-size: 30pt;
     margin-right: 15px;
@@ -152,11 +115,11 @@ span.result-subtitle {
     margin: 0;
 }
 
-@media print { 
+@media print {
     h2:first-of-type:before {
         content: "LNLDB: ";
     }
-    a[href]:after { 
+    a[href]:after {
         content: none;
     }
     a[href] {
@@ -164,17 +127,31 @@ span.result-subtitle {
     }
 }
 
-.bootstrap-timepicker-widget table td input {
-    display: inline-block;
-}
-
-
 footer {
     margin-top: 2em;
 }
 
-.jumbotron .actions {
-    margin-top: -2em;
+/* The banner at the top of the event and equipment pages (Bootstrap 3's "jumbotron"). */
+.lnl-jumbotron {
+    padding: 2rem 2.5rem;
+    margin-bottom: 1.5rem;
+    background-color: var(--bs-tertiary-bg);
+    border-radius: var(--bs-border-radius-lg);
+}
+
+@media (min-width: 768px) {
+    .lnl-jumbotron { padding: 3rem 4rem; }
+    .lnl-jumbotron h1, .lnl-jumbotron .h1 { font-size: 4.5rem; }
+}
+.lnl-jumbotron p { font-size: 1.5rem; font-weight: 200; }
+
+.lnl-jumbotron .actions {
+    margin-top: -1rem;
+    max-width: 100%;
+}
+/* Bootstrap 3's button groups wrapped on a narrow screen; Bootstrap 5's don't. */
+.lnl-jumbotron .actions .btn-group {
+    flex-wrap: wrap;
 }
 
 .jumboglyph {
@@ -189,11 +166,22 @@ footer {
 }
 
 .jumbotron-delinquent-org {
-	background-color: #eeb4b4;
+	background-color: var(--lnl-warning-row-bg);
 }
 
 input[type="file"] {
     height: auto;
+}
+
+/* Native date and time inputs side by side (helpers/widgets.py) */
+.lnl-split-datetime {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.lnl-split-datetime > input {
+    flex: 1 1 10rem;
+    width: auto;
 }
 
 /* Markdown Widget */
@@ -203,7 +191,8 @@ input[type="file"] {
     }
 }
 .wmd-input {
-    background-color: white !important;
+    background-color: var(--bs-body-bg) !important;
+    color: var(--bs-body-color);
 }
 
 #mdModal table {
@@ -255,26 +244,14 @@ h3 {
     font-weight: bold;
 }
 
-.breadcrumb {
-    margin-top: -15px;
-}
-
 /* highlights row when linked to, regardless of striping */
-tr:target, .table-striped>tbody>tr:nth-of-type(odd):target {
-	background-color: darkgrey;
+tr:target, tr:target > * {
+	--bs-table-bg-state: var(--lnl-highlight-bg);
+	background-color: var(--lnl-highlight-bg);
 }
 
 td.checkbox {
     display: table-cell; /* i don't know why it thought a cell WASNT a cell... */
-}
-
-/* Bootstrap calls it alert-danger, but django messages calls it alert-error.
-   bootstrap-admin.css defines both, but most pages don't use that file, they use bootstrap.min.css
-   There is probably a better way to fix this than pasting the block here */
-.alert-error {
-    color: #b94a48;
-    background-color: #f2dede;
-    border-color: #eed3d7;
 }
 
 body>.djhj>.djhj-notification {
@@ -282,8 +259,6 @@ body>.djhj>.djhj-notification {
     background-size: 50px 50px;
     background-color: #ffe761;
     color: #000;
-    background-image: -webkit-linear-gradient(-45deg, rgba(0, 0, 0, .04) 25%, transparent 25%, transparent 50%, rgba(0, 0, 0, .04) 50%, rgba(0, 0, 0, .04) 75%, transparent 75%, transparent);
-    background-image: -moz-linear-gradient(-45deg, rgba(0, 0, 0, .04) 25%, transparent 25%, transparent 50%, rgba(0, 0, 0, .04) 50%, rgba(0, 0, 0, .04) 75%, transparent 75%, transparent);
     background-image: linear-gradient(135deg, rgba(0, 0, 0, .04) 25%, transparent 25%, transparent 50%, rgba(0, 0, 0, .04) 50%, rgba(0, 0, 0, .04) 75%, transparent 75%, transparent);
 
     z-index: 1000000;
@@ -307,19 +282,9 @@ body>.djhj>.djhj-notification>.djhj-actions {
 }
 
 body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
-    -moz-box-shadow:inset 0px 1px 0px 0px #ffffff;
-	-webkit-box-shadow:inset 0px 1px 0px 0px #ffffff;
 	box-shadow:inset 0px 1px 0px 0px #ffffff;
-	background:-webkit-gradient(linear, left top, left bottom, color-stop(0.05, #ffffff), color-stop(1, #f6f6f6));
-	background:-moz-linear-gradient(top, #ffffff 5%, #f6f6f6 100%);
-	background:-webkit-linear-gradient(top, #ffffff 5%, #f6f6f6 100%);
-	background:-o-linear-gradient(top, #ffffff 5%, #f6f6f6 100%);
-	background:-ms-linear-gradient(top, #ffffff 5%, #f6f6f6 100%);
 	background:linear-gradient(to bottom, #ffffff 5%, #f6f6f6 100%);
-	filter:progid:DXImageTransform.Microsoft.gradient(startColorstr='#ffffff', endColorstr='#f6f6f6',GradientType=0);
 	background-color:#ffffff;
-	-moz-border-radius:6px;
-	-webkit-border-radius:6px;
 	border-radius:6px;
 	border:1px solid #dcdcdc;
 	display:inline-block;

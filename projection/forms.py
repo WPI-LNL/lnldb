@@ -26,7 +26,7 @@ class ProjectionistUpdateForm(forms.ModelForm):
 
             # 'pit_level',
             'license_number',
-            HTML('<div class="pull-right"><a id="resetdate" class="btn btn-lg btn-warning">Reset Date</a></div>'),
+            HTML('<div class="float-end"><a id="resetdate" class="btn btn-lg btn-warning">Reset Date</a></div>'),
             Field('license_expiry', css_class="datepick"),
         )
         super(ProjectionistUpdateForm, self).__init__(*args, **kwargs)
@@ -244,7 +244,7 @@ class PITRequestForm(forms.ModelForm):
         self.helper.form_tag = False
         self.helper.layout = Layout(
             Field('level'),
-            HTML('<div class="col-3 form-inline" style="display: inline-block">'),
+            HTML('<div style="max-width: 30rem">'),
             Field('scheduled_for', css_class="form-control"),
             HTML('</div><br><br>'),
             Hidden('approved', False),
@@ -267,7 +267,7 @@ class PITRequestAdminForm(PITRequestForm):
         super(PITRequestAdminForm, self).__init__(*args, **kwargs)
         self.helper.layout = Layout(
             Field('level'),
-            HTML('<div class="col-3 form-inline" style="display: inline-block">'),
+            HTML('<div style="max-width: 30rem">'),
             Field('scheduled_for', css_class="form-control"),
             HTML('</div><br><br>'),
             Field('approved'),

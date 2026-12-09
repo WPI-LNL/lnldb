@@ -26,11 +26,11 @@
 						</tr>
 					{% for form in formset %}
 						{% if form.errors %}
-						<tr class="warning">
-							<td>{% for e in form.pit_level.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-							<td>{% for e in form.created_on.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-							<td>{% for e in form.valid.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-							<td>{% for e in form.DELETE.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
+						<tr class="table-warning">
+							<td>{% for e in form.pit_level.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+							<td>{% for e in form.created_on.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+							<td>{% for e in form.valid.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+							<td>{% for e in form.DELETE.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
 							<td></td>
 						</tr>
 						{% endif %}
@@ -69,7 +69,6 @@
 
 {% block extras %}
 
-{% include "js_datetimepick.tmpl" %}
 <script type="text/javascript">
 $(document).ready(function () { 
     $("#resetdate").click(function(){

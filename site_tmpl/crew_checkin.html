@@ -5,10 +5,10 @@
 {% if request.user.is_lnl %}
     <div style="max-width: 330px; margin: 0 auto; color: black" class="text-center">
         <br>
-        <a class="btn btn-primary btn-block" href="{% url 'events:crew-checkin' %}">Checkin</a>
-        <a class="btn btn-primary btn-block" href="{% url 'events:crew-checkout' %}">Checkout</a>
+        <a class="btn btn-primary w-100" href="{% url 'events:crew-checkin' %}">Checkin</a>
+        <a class="btn btn-primary w-100" href="{% url 'events:crew-checkout' %}">Checkout</a>
         <br>
-        <a href="{% url 'events:crew-bulk' %}" style="color: gray" class="small" target="_blank">Open Bulk Checkin <i class="fas fa-external-link-alt small" style="color: grey"></i></a>
+        <a href="{% url 'events:crew-bulk' %}" style="color: #6c757d" class="small" target="_blank">Open Bulk Checkin <i class="bi bi-box-arrow-up-right small" style="color: #6c757d"></i></a>
 {% else %}
     <div style="margin: 0 auto; color: black" class="text-center">
         <br>

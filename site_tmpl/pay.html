@@ -5,10 +5,10 @@
     <br>
     <p><strong>Your total: </strong>${{ amount }}.00</p>
     <p>LNL currently accepts the following payment methods. Feel free to choose whichever option is most convenient for you!</p>
-    <div class="icon-container row px-3" style="font-size: 2em">
-        <i class="far fa-money-bill-alt pr-3" style="color: green; font-size: 1.5em" title="Come visit us in person to make your payment"></i>
-        {% if session.paypal %}<i class="fab fa-cc-paypal pr-3" style="color:blue; border: none; background: none; font-size: 1.5em"></i>{% endif %}
-        {% if session.venmo %}<i style="font-size: 0.9em; color: #4da6ff" class="pr-3">Venmo</i>{% endif %}
+    <div class="icon-container d-flex align-items-center" style="font-size: 2em">
+        <i class="bi bi-cash pe-3" style="color: green; font-size: 1.5em" title="Come visit us in person to make your payment"></i>
+        {% if session.paypal %}<i class="bi bi-paypal pe-3" style="color:blue; border: none; background: none; font-size: 1.5em"></i>{% endif %}
+        {% if session.venmo %}<i style="font-size: 0.9em; color: #4da6ff" class="pe-3">Venmo</i>{% endif %}
     </div>
     {% if session.paypal or session.venmo %}
     <div>
@@ -39,7 +39,7 @@
     {% endif %}
     <br>
     <hr>
-    <div class="jumbotron">
+    <div class="p-5 mb-4 rounded-3">
         <h3>Having trouble paying?</h3>
         <p>Come visit us in person and we'll be more than happy to help you out!</p>
     </div>

@@ -46,8 +46,8 @@
                 <hr>
                 {% if SAML2_ENABLED %}
                 <div id="btns"{% if form.errors %} style="display: none"{% endif %}>
-                    <button class="btn btn-warning btn btn-lg btn-block" onclick="local_login();">Local Login</button>
-                    <a class="btn btn-lg btn-block btn-primary" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next | urlencode }}{% endif %}"
+                    <button class="btn btn-warning btn btn-lg w-100" onclick="local_login();">Local Login</button>
+                    <a class="btn btn-lg w-100 btn-primary" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next | urlencode }}{% endif %}"
                            style="background: #2f2f2f url('/static/img/ms_signin_dark.png') no-repeat center;">&nbsp;</a>
                     <br>
                     <form>
@@ -60,15 +60,15 @@
                 {% endif %}
                 <div id="local-login"{% if SAML2_ENABLED and not form.errors %} style="display: none"{% endif %} class="pb-4">
                     {% crispy form %}
-                    {% if SAML2_ENABLED %}<button class="btn text-secondary p-0" style="background-color: transparent; display: inline-block" onclick="back();"><span class="small"><i class="fas fa-arrow-circle-left"></i> Back</span></button>{% endif %}
+                    {% if SAML2_ENABLED %}<button class="btn text-secondary p-0" style="background-color: transparent; display: inline-block" onclick="back();"><span class="small"><i class="bi bi-arrow-left-circle-fill"></i> Back</span></button>{% endif %}
                     <a href="{% url "accounts:reset:start" %}" class="small pt-2" style="float: right">Forgot Password?</a>
                 </div>
             </div>
         </div>
     </div>
     <div class='bg-dark w-100'>
-        <a class="mb-0 p-2 pl-4 text-white small" style="display: inline-block; text-decoration: none; vertical-align: middle" href="/">WPI Lens and Lights</a>
-        <p class="mb-0 p-2 pr-4 text-white small" style="float: right; display: inline-block"><a href="/help" style="color: #bbb">Help</a> &middot; <a href="/legal/privacy/" style="color: #bbb">Privacy</a> &middot; <a href="/sitemap" style="color: #bbb">Sitemap</a></p>
+        <a class="mb-0 p-2 ps-4 text-white small" style="display: inline-block; text-decoration: none; vertical-align: middle" href="/">WPI Lens and Lights</a>
+        <p class="mb-0 p-2 pe-4 text-white small" style="float: right; display: inline-block"><a href="/help" style="color: #bbb">Help</a> &middot; <a href="/legal/privacy/" style="color: #bbb">Privacy</a> &middot; <a href="/sitemap" style="color: #bbb">Sitemap</a></p>
     </div>
     <script>
     function local_login() {

@@ -11,12 +11,12 @@
                     {% for crew in event.crew.all %}
                     
                     <tr>
-                        <td> <a href="{% url "events:remove-crew" event.id crew.id %}"><i class="glyphicon glyphicon-remove"></i></a>
+                        <td> <a href="{% url "events:remove-crew" event.id crew.id %}"><i class="bi bi-x-lg"></i></a>
                         <td> {{ crew.first_name }} {{crew.last_name}} </td>
                         
                     </tr>
                     {% empty %}
-                    <tr class="warning"><td> No Crew Set </td></tr>
+                    <tr class="table-warning"><td> No Crew Set </td></tr>
                     {% endfor %}
                 </table>
                 <h4>Add More</h4>
@@ -26,18 +26,9 @@
 {% endblock %}
 
 {% block extras %}
-    <link href="{% static 'css/bootstrap-datetimepicker.min.css' %}" rel="stylesheet">
-    <script type="text/javascript" src="{% static 'js//bootstrap-datetimepicker.min.js' %}"></script>
-<script type="text/javascript">
-$(function() {
-    $('.dtw').datetimepicker({
-        language: 'en'
-    });
-  });
-</script>
 <style>
     .ui-corner-all {
-        background: #FFF;
+        background: var(--bs-body-bg);
     }
 </style>
 {% endblock %}

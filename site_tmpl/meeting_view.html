@@ -1,12 +1,11 @@
 {% extends 'base_admin.html' %}
 {% load markdown_deux_tags %}
-{% load bootstrap3 %}
 {% load permissionif %}
 {% load lnldb_tags %}
 {% load slack %}
 {% block title %}{{m.name}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <div class="jumbotron">
+    <div class="lnl-jumbotron">
         <h1>{{ m.name }}</h1>
 
         <h2>{{ m.datetime | daterange:m.endtime }}</h2>
@@ -16,16 +15,16 @@
     </div>
     <div class="row">
         <div class="col-md-2">
-            <ul class="nav nav-pills nav-stacked" id="meetingtabs">
-                <li class="active"><a href="#attendance" data-toggle="tab">Attendance</a></li>
-                <li><a href="#emails" data-toggle="tab">Emails</a></li>
-                <li><a href="#agenda" data-toggle="tab">Agenda</a></li>
-                <li><a href="#minutes" data-toggle="tab">Minutes</a></li>
+            <ul class="nav nav-pills flex-column" id="meetingtabs">
+                <li class="nav-item"><a class="nav-link active" href="#attendance" data-bs-toggle="tab">Attendance</a></li>
+                <li class="nav-item"><a class="nav-link" href="#emails" data-bs-toggle="tab">Emails</a></li>
+                <li class="nav-item"><a class="nav-link" href="#agenda" data-bs-toggle="tab">Agenda</a></li>
+                <li class="nav-item"><a class="nav-link" href="#minutes" data-bs-toggle="tab">Minutes</a></li>
                 {% permission request.user has 'meetings.view_mtg_closed' of m %}
-                    <li><a href="#closed" data-toggle="tab">Closed Minutes</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#closed" data-bs-toggle="tab">Closed Minutes</a></li>
                 {% endpermission %}
-                <li><a href="#attachments" data-toggle="tab">Attachments</a></li>
-                <li><a href="#events" data-toggle="tab">Events</a></li>
+                <li class="nav-item"><a class="nav-link" href="#attachments" data-bs-toggle="tab">Attachments</a></li>
+                <li class="nav-item"><a class="nav-link" href="#events" data-bs-toggle="tab">Events</a></li>
             </ul>
         </div>
         <div class="col-md-10">
@@ -107,17 +106,17 @@
                     {% if m.meetingannounce_set.exists or m.meetingccnotices.exists %}
                         <strong> Emails Sent:</strong>
 
-                        <div class="panel-group" id="accordion0">
+                        <div class="lnl-accordion" id="accordion0">
 
                             {% for announce in m.meetingannounce_set.all %}
-                            <div class="panel panel-default">
-                                <div class="panel-heading">
-                                    <a class="accordion-toggle" data-toggle="collapse" data-parent="#accordion0" href="#collapsea{{ forloop.counter0 }}">
+                            <div class="card">
+                                <div class="card-header">
+                                    <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapsea{{ forloop.counter0 }}">
                                         ({{ announce.added }})
                                     </a>
                                 </div>
-                                <div id="collapsea{{ forloop.counter0 }}" class="panel-collapse collapse">
-                                    <div class="panel-body">
+                                <div id="collapsea{{ forloop.counter0 }}" class="collapse" data-bs-parent="#accordion0">
+                                    <div class="card-body">
                                         <b>Subj:</b> {{ announce.subject }} <br/>
                                         <b>Sent To:</b> {{ announce.email_to }} <br/>
 
@@ -138,14 +137,14 @@
                             </div>
                             {% endfor %}
                             {% for announce in m.meetingccnotices.all %}
-                            <div class="panel panel-default">
-                                <div class="panel-heading">
-                                    <a class="accordion-toggle" data-toggle="collapse" data-parent="#accordion0" href="#collapseb{{ forloop.counter0 }}">
+                            <div class="card">
+                                <div class="card-header">
+                                    <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseb{{ forloop.counter0 }}">
                                         CC ({{ announce.sent_at }})
                                     </a>
                                 </div>
-                                <div id="collapseb{{ forloop.counter0 }}" class="panel-collapse collapse">
-                                    <div class="panel-body">
+                                <div id="collapseb{{ forloop.counter0 }}" class="collapse" data-bs-parent="#accordion0">
+                                    <div class="card-body">
                                         <b>Subj:</b> {{ announce.subject }} <br/>
                                         <b>Sent To:</b> {{ announce.email_to }} <br/>
 
@@ -167,7 +166,7 @@
 
 
                         <br />
-                    <a class="btn btn-default" href="{% url "meetings:email" m.id %}">Send Meeting E-Mail</a>
+                    <a class="btn btn-outline-secondary" href="{% url "meetings:email" m.id %}">Send Meeting E-Mail</a>
                     <a class="btn btn-primary" href="{% url "meetings:cc-email" m.id %}">Send Crew E-Mail</a>
                     {% else %}
                     <a class="btn btn-primary" href="{% url "meetings:email" m.id %}">Send Meeting E-Mail</a>
@@ -186,7 +185,7 @@
                             <th></th>
                         </tr>
                         {% for e in events %}
-                            <tr data-toggle="collapse" data-target="#entry{{e.id}}">
+                            <tr data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
                                 <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a></td>
                                 <td>
                                     {% if e.lighting %} {{ e.lighting.shortname }} {% endif %}
@@ -213,7 +212,7 @@
                                 </td>
                                 <td>
                                     {% permission user has 'meetings.edit_mtg' of m %}
-                                    <a class="btn btn-default" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup Time &amp; Crew Chiefs</a>
+                                    <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup Time &amp; Crew Chiefs</a>
                                     {% endpermission %}
                                 </td>
                             </tr>
@@ -237,7 +236,7 @@
                             <th></th>
                         </tr>
                         {% for e in future %}
-                            <tr data-toggle="collapse" data-target="#entry{{e.id}}">
+                            <tr data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
                                 <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a></td>
                                 <td>
                                     {% if e.lighting %} {{ e.lighting.shortname }} {% endif %}
@@ -258,7 +257,7 @@
                                     {% endfor %}
                                 </td>
                                 <td>
-                                    <a class="btn btn-default" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup Time &amp; Crew Chiefs</a>
+                                    <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup Time &amp; Crew Chiefs</a>
                                 </td>
                             </tr>
                             <tr>

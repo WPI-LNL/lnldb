@@ -24,7 +24,7 @@
                     <td>{{ instance.event.location }}</td>
                     <td>
                         <div class="btn-group">
-                            <a class="btn btn-default" href="{% url 'events:pdf' instance.event.id %}">Workorder
+                            <a class="btn btn-outline-secondary" href="{% url 'events:pdf' instance.event.id %}">Workorder
                                 PDF </a>
                             {% if instance.event.approved %} 
                                 {% if instance in did_cc_report %}
@@ -35,7 +35,7 @@
                                 <a class="btn btn-primary" href="{% url "my:hours-list" instance.event.id %}">Crew Hours</a>
                             {% endif %}
                             <a class="btn btn-success" target="_blank" href="https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q={{ instance.event.event_name|urlencode }}">Photos</a>
-                            <a class="btn btn-default" href="{% url "my:event-files" instance.event.id %}">Files</a>
+                            <a class="btn btn-outline-secondary" href="{% url "my:event-files" instance.event.id %}">Files</a>
 
                         </div>
                     </td>
@@ -70,7 +70,7 @@
                     <td>{{ instance.hours }} hrs.</td>
                 </tr>
             {% if forloop.last %}
-                <tr class="info">
+                <tr class="table-info">
                     <td colspan="3">Total </td>
                     <td>{{ totalhours }}</td>
                 </tr>

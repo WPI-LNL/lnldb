@@ -485,7 +485,7 @@ class Event(BaseEvent):
 
         This model is full of old garbage that was not kept in Event2019. Let it rest in peace.
     """
-    glyphicon = 'bullhorn'
+    icon = 'megaphone'
     objects = OptimizedEventManager()
     event_mg = EventManager()
 
@@ -601,13 +601,13 @@ class Event(BaseEvent):
     def allservices(self):
         foo = []
         if self.lighting:
-            foo.append({"i": "glyphicon glyphicon-fire", "title": "lighting"})
+            foo.append({"i": "bi bi-fire", "title": "lighting"})
         if self.sound:
-            foo.append({"i": "glyphicon glyphicon-volume-up", "title": "sound"})
+            foo.append({"i": "bi bi-volume-up", "title": "sound"})
         if self.projection:
-            foo.append({"i": "glyphicon glyphicon-film", "title": "projection"})
+            foo.append({"i": "bi bi-film", "title": "projection"})
         if self.otherservices:
-            foo.append({"i": "glyphicon glyphicon-tasks", "title": "other services"})
+            foo.append({"i": "bi bi-list-task", "title": "other services"})
         return foo
 
     @property
@@ -996,18 +996,18 @@ class Event2019(BaseEvent):
             str(self.worktag)
         ).encode('utf-8')).hexdigest()
 
-    # Service glyphicon for templates
+    # Service icons for templates
     @property
     def allservices(self):
         foo = []
         if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Lighting")).exists():
-            foo.append({"i": "glyphicon glyphicon-fire", "title": "lighting"})
+            foo.append({"i": "bi bi-fire", "title": "lighting"})
         if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Sound")).exists():
-            foo.append({"i": "glyphicon glyphicon-volume-up", "title": "sound"})
+            foo.append({"i": "bi bi-volume-up", "title": "sound"})
         if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Projection")).exists():
-            foo.append({"i": "glyphicon glyphicon-film", "title": "projection"})
+            foo.append({"i": "bi bi-film", "title": "projection"})
         if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Misc")).exists():
-            foo.append({"i": "glyphicon glyphicon-tasks", "title": "misc services"})
+            foo.append({"i": "bi bi-list-task", "title": "misc services"})
         return foo
 
     class Meta:
@@ -1300,7 +1300,7 @@ class Quote(models.Model):
 @python_2_unicode_compatible
 class CCReport(models.Model):
     """ Crew Chief post-event report """
-    glyphicon = 'comment'
+    icon = 'chat'
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE)
     report = models.TextField(validators=[MinLengthValidator(20)])
@@ -1320,7 +1320,7 @@ class CCReport(models.Model):
 @python_2_unicode_compatible
 class Organization(models.Model):
     """ AKA: A Client """
-    glyphicon = 'education'
+    icon = 'mortarboard'
     name = models.CharField(max_length=128, unique=True)
     shortname = models.CharField(max_length=8, null=True, blank=True)
     email = models.EmailField(null=True, blank=True, verbose_name="normal_email_unused")

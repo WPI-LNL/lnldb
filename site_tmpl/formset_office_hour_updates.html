@@ -16,15 +16,15 @@
                     </tr>
                 {% for form in formset %}
                     {% if form.errors %}
-                    <tr class="warning">
+                    <tr class="table-warning">
                         <td>{% for e in form.non_field_errors %}
                         {{ e }}
                         {% endfor %}
-                        {% for e in form.user.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.officer.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.message.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.expires.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.DELETE.errors %} {{ e }} <i class="glyphicon glyphicon-chevron-down"></i> {% endfor %}</td>
+                        {% for e in form.user.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.officer.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.message.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.expires.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
+                        <td>{% for e in form.DELETE.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
                     </tr>
                     {% endif %}
                     <tr>
@@ -40,18 +40,6 @@
                 <div class="form-actions"><input name="save" value="Save Changes" class="btn btn-primary" id="submit-id-save" type="submit">
                 <input type="button" class="btn btn-success" value="Add Row" id="add_form"></div>
                 </form>
-                <script>
-                    $("[id*='expires_0']").datepicker({
-                        format: 'yyyy-mm-dd',
-                    });
-                    $("[id*='expires_1']").timepicker({
-                        minuteStep: 30,
-                        showInputs: true,
-                        disableFocus: true,
-                        showMeridian: true,
-                        defaultTime: false,
-                    });
-                </script>
         </div>
     </div>
     {% include "js_formset_add_row.tmpl" %}
@@ -69,7 +57,6 @@
 
 {% block extras %}
 {{ formset.media }}
-{% include "js_datetimepick.tmpl" %}
 {% endblock %}
 
 {% block finalsay %}

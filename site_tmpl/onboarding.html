@@ -1,69 +1,62 @@
-{% extends "base_semanticui.html" %}
+{% extends "base_centered.html" %}
 {% load i18n %}
-{% load semanticui %}
+{% load crispy_forms_tags %}
+{% load lnldb_tags %}
 
 {% block content %}
     {% if wizard %}
-    <div class="ui text container" style="background-color: white; padding-left: 3%; padding-right: 3%">
-        <form class="ui form" action="" method="POST" id="form">
+    <div class="container py-4" style="max-width: 700px">
+        <form action="" method="POST" id="form">
             {% csrf_token %}
             {{ wizard.management_form }}
             {% if wizard.form.forms %}
                 {{ wizard.form.management_form }}
                 {% for form in wizard.form.forms %}
-                    {% render_form form %}
+                    {% crispy form %}
                 {% endfor %}
             {% else %}
-                {% render_form wizard.form %}
+                {% crispy wizard.form %}
             {% endif %}
             {% if wizard.steps.prev %}
-            <button class="ui animated button" type="button" onclick="window.history.back()">
-                <div class="visible content">Back</div>
-                <div class="hidden content"><i class="left arrow icon"></i></div>
+            <button class="btn btn-outline-secondary" type="button" onclick="window.history.back()">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
             </button>
             {% endif %}
-            <button class="ui animated button" type="submit" value="{% trans "submit" %}">
-                <div class="visible content">Next</div>
-                <div class="hidden content"><i class="right arrow icon"></i></div>
+            <button class="btn btn-primary" type="submit" value="{% trans "submit" %}">
+                Next <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </button>
         </form>
-    <br><br>
     </div>
     {% else %}
-    <div class="ui middle aligned center aligned grid" id="page">
+    <div class="lnl-centered-page{% if page.left_align %} lnl-left{% endif %}" id="page">
         {% if format == 'title' %}
-            <div class="column">
-                <h1 class="ui {% if page.inverted %}inverted {% endif %}header" style="font-size: 2.5em">{{ page.title|safe }}</h1>
-				<h2 id="subtitle">{{ page.subtitle }}</h2>
-				<br>
-				<br>
-				<button class="ui {% if page.inverted %}inverted {% endif %}animated huge {{ page.btn_color|default_if_none:'yellow' }} button" tabindex="0" onclick="nextPage();" id="start">
-  					<div class="visible content">{{ page.btn_txt|default_if_none:'Get Started' }}</div>
-  					<div class="hidden content"><i class="right arrow icon"></i></div>
-  				</button>
+            <div>
+                <h1>{{ page.title|safe }}</h1>
+                <h2 id="subtitle" class="h4 fw-normal">{{ page.subtitle }}</h2>
+                <button class="btn btn-lg {{ page.btn_color|default_if_none:'yellow'|lnl_button_class }} mt-5 px-4" tabindex="0" onclick="nextPage();" id="start">
+                    {{ page.btn_txt|default_if_none:'Get Started' }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </button>
                 {% if page.skip_btn %}
-				<br>
-				<br>
-				<a href="{{ page.skip_href }}" style="padding-top: 3em; color: {{ page.skip_color }}" id="skip">Maybe later</a>
+                <div class="mt-4">
+                    <a href="{{ page.skip_href }}" id="skip" {% if page.skip_color %}style="color: {{ page.skip_color }}"{% else %}class="link-secondary"{% endif %}>Maybe later</a>
+                </div>
                 {% endif %}
             </div>
         {% else %}
-            <div class="column{% if page.left_align %} left{% endif %}" style="max-width: 650px;">
-				<div class="ui container">
-                    {% block page_content %}
-                    {{ page.icon|default_if_none:''|safe }}
-					<h2 style="padding-top: 5%">{{ page.title }}</h2>
-					<p>{{ page.content|safe }}</p>
-                    <br>
-					{% if page.action_title and page.action_href %}
-                        <a href="{{ page.action_href }}" {% if page.new_window %}target="_blank"{% endif %} class="ui {% if page.action_color %}{{ page.action_color|lower }}{% else %}primary{% endif %} button">{{ page.action_title }}</a>
-                    {% endif %}&nbsp;
-                    <a href="{{ next_href }}" class="ui gray button">{{ page.next_btn|default_if_none:'Next' }}</a>
-                    {% endblock %}
-				</div>
+            <div class="lnl-centered-content w-100" style="max-width: 650px;">
+                {% block page_content %}
+                {{ page.icon|default_if_none:''|safe }}
+                <h2 class="h3 pt-4">{{ page.title }}</h2>
+                <div>{{ page.content|safe }}</div>
+                <div class="mt-4">
+                {% if page.action_title and page.action_href %}
+                    <a href="{{ page.action_href }}" {% if page.new_window %}target="_blank"{% endif %} class="btn {% if page.action_color %}{{ page.action_color|lower|lnl_button_class }}{% else %}btn-primary{% endif %}">{{ page.action_title }}</a>
+                {% endif %}
+                    <a href="{{ next_href }}" class="btn btn-secondary">{{ page.next_btn|default_if_none:'Next' }}</a>
+                </div>
+                {% endblock %}
             </div>
         {% endif %}
-        </div>
     </div>
     {% endif %}
 {% endblock %}

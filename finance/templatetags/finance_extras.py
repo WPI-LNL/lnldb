@@ -26,81 +26,6 @@ from finance.models import dollars
 register = template.Library()
 
 
-@register.simple_tag
-def autocomplete_media():
-    """
-    The scripts django-ajax-selects needs to wire itself up. Scripts only.
-
-    ``AutoCompleteSelectField`` renders an ordinary text box plus a hidden input
-    carrying ``data-ajax-select`` and a ``source`` URL. Those attributes are
-    inert markup on their own; ``ajax_select.js`` is what finds them on ready
-    and attaches the jQuery UI autocomplete.
-
-    ``base.html`` already loads that script site-wide, which makes this look
-    redundant. It is not, and the reason is its very last line::
-
-        })(window.jQuery, window.django.jQuery);
-
-    ``window.django`` is created by ``admin/js/jquery.init.js``, which
-    ``base.html`` does not load. On a page that supplies nothing further, that
-    line throws ``TypeError`` before the module body runs -- so the plugin is
-    never registered, nothing binds on ready, and the "Link to Event" box looks
-    completely normal, accepts typing and searches nothing. No error reaches the
-    page, which is what made it hard to attribute.
-
-    Emitting the real media fixes it by supplying the missing prerequisite and
-    re-running ``ajax_select.js`` after it, this time with a ``window.django``
-    to read.
-
-    Every other form template in this project gets these from
-    ``{{ form.media }}``. The finance pages cannot rely on that: the queue
-    renders one form per row and has none at all when the queue is empty, and
-    the split modal has a formset rather than a form -- so the pages that need
-    the scripts most are the ones with no ``form`` in context. Asking the widget
-    class for its own media instead means no finance page can forget, and no
-    file list is duplicated here to rot when ajax_select bumps a jQuery version.
-
-    Because this is emitted app-wide, the finance forms set
-    ``helper.include_media = False`` so crispy does not emit a second copy on
-    the pages it renders. One source for these assets, one place to reason
-    about them.
-
-    .. warning::
-
-       The stylesheets are dropped on purpose, and putting them back breaks the
-       dropdown. ``ajax_select``'s media carries a complete **jQuery UI 1.13.2**
-       theme, but the widget that actually runs here is **jQuery UI 1.10.3** --
-       the copy ``base.html`` loads and hands to ``window.$``. Loading 1.13's
-       stylesheet over 1.10's markup styles a menu that is not the menu on the
-       page: 1.13 wraps each row in ``.ui-menu-item-wrapper`` and drops the
-       ``.ui-menu-item a`` rules 1.10 relies on, so the results list rendered
-       misaligned and flickered as it opened.
-
-       ``base.html`` already loads a full jQuery UI 1.10.2 stylesheet matching
-       that widget, and ``ajax_select.css`` besides, so there is nothing missing
-       to supply -- only a mismatched theme to avoid.
-
-    .. note::
-
-       The bundled jQuery is not a conflict. ``AJAX_SELECT_BOOTSTRAP`` is on, so
-       this pulls jQuery 3.7.1 alongside the jQuery 1.10 that ``base.html``
-       already loaded -- but ``jquery.init.js`` immediately calls
-       ``jQuery.noConflict(true)``, which hands the new copy to
-       ``django.jQuery`` and puts ``window.$`` back to 1.10. The finance scripts
-       keep the jQuery they were written against, and the separate instance also
-       isolates them from the ``dismissAddRelatedObjectPopup`` error that
-       ``ajax_select.js`` raises outside the admin.
-    """
-    from django import forms
-    from ajax_select.fields import AutoCompleteSelectWidget
-
-    # Any channel will do -- the media is the same for all of them, and the
-    # widget is built purely to be asked for it. Taking the script list from
-    # ajax_select rather than writing it out here means a version bump in the
-    # package cannot leave a stale filename behind in this file.
-    scripts = AutoCompleteSelectWidget(channel='Events').media._js
-    return forms.Media(js=scripts)
-
 
 @register.simple_tag
 def asset(path):
@@ -394,10 +319,10 @@ def sort_indicator(context, column):
 # fin-tag on a finance page. The event page draws these badges too and does not
 # load finance.css, so Bootstrap's own classes stay as what it falls back on;
 # finance.css comes later and overrides them.
-BADGE_PLAIN = 'label label-default fin-tag'
-BADGE_OK = 'label label-success fin-tag is-ok'
-BADGE_WARN = 'label label-warning fin-tag is-warn'
-BADGE_INFO = 'label label-info fin-tag is-info'
+BADGE_PLAIN = 'badge text-bg-secondary fin-tag'
+BADGE_OK = 'badge text-bg-success fin-tag is-ok'
+BADGE_WARN = 'badge text-bg-warning fin-tag is-warn'
+BADGE_INFO = 'badge text-bg-info fin-tag is-info'
 
 
 @register.filter

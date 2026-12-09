@@ -64,10 +64,10 @@
     'use strict';
 
     /* The controls live in different wrappers on each page: a crispy
-       form-group on the entry page, a plain one in the queue and the split
+       wrapper (.mb-3) on the entry page, a plain one in the queue and the split
        modal. Walking up to the nearest wrapper keeps this page-agnostic. */
     function container($field) {
-        var $wrap = $field.closest('.form-group');
+        var $wrap = $field.closest('.mb-3');
         return $wrap.length ? $wrap : $field.parent();
     }
 
@@ -203,9 +203,9 @@
             $target.removeData('fin-inherited');
         }
         $target.trigger('change.fin-inherit');
-        $target.closest('.form-group, td').addClass('fin-inherited-flash');
+        $target.closest('.mb-3, td').addClass('fin-inherited-flash');
         window.setTimeout(function () {
-            $target.closest('.form-group, td').removeClass('fin-inherited-flash');
+            $target.closest('.mb-3, td').removeClass('fin-inherited-flash');
         }, 900);
     }
 

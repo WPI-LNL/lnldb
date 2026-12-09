@@ -20,8 +20,8 @@ class ExtraSelectorWidget(widgets.MultiWidget):
             # output.append('<div class="form-group"><label class="control-label" for="inputEmail">%s</label>
             # <div class="controls"><input type="text" name="extra_%s"></input></div></div>' % (zname,id))
             output.append(
-                '<div><input class="input-mini" type="text" name="extra_%s" value=0></input>'
-                '<span class="help-inline">%s</span></div><i class="glyphicon glyphicon-plus"></i>' % (id, zname))
+                '<div><input class="form-control form-control-sm" type="text" name="extra_%s" value=0></input>'
+                '<span class="form-text">%s</span></div><i class="bi bi-plus-lg" aria-hidden="true"></i>' % (id, zname))
         return mark_safe(self.format_output(output))
 
     def decompress(self, value):

@@ -11,7 +11,7 @@
     {% if unreconciled_count %}
         <div class="fin-action-banner">
             <div class="fin-banner-text">
-                <span class="glyphicon glyphicon-alert"></span>
+                <span class="bi bi-exclamation-triangle"></span>
                 <strong>{{ unreconciled_count }}</strong>
                 line{{ unreconciled_count|pluralize }} waiting to be settled,
                 covering <strong>{{ unreconciled_total|money }}</strong> of activity.
@@ -30,12 +30,12 @@
     {% elif pending_encumbrances %}
         <div class="fin-action-banner">
             <div class="fin-banner-text">
-                <span class="glyphicon glyphicon-time"></span>
+                <span class="bi bi-clock"></span>
                 {{ pending_encumbrances }} pending encumbrance{{ pending_encumbrances|pluralize }}
                 waiting for the Workday feed.
             </div>
             <a href="{% url 'finance:ledger' %}?status=pending&amp;{{ filter_state.querystring }}"
-               class="btn btn-default">Review</a>
+               class="btn btn-outline-secondary">Review</a>
         </div>
     {% endif %}
 
@@ -82,7 +82,7 @@
                 <canvas id="fin-cashflow" height="80"></canvas>
             {% else %}
                 <div class="fin-empty">
-                    <span class="glyphicon glyphicon-inbox"></span>
+                    <span class="bi bi-inbox"></span>
                     No activity recorded in this period yet.
                 </div>
             {% endif %}
@@ -176,7 +176,7 @@
                         </div>
                     {% empty %}
                         <div class="fin-empty">
-                            <span class="glyphicon glyphicon-inbox"></span>
+                            <span class="bi bi-inbox"></span>
                             No revenue recorded in this period yet.
                         </div>
                     {% endfor %}
@@ -269,7 +269,7 @@
                         </div>
                     {% empty %}
                         <div class="fin-empty">
-                            <span class="glyphicon glyphicon-inbox"></span>
+                            <span class="bi bi-inbox"></span>
                             No revenue recorded in this period yet.
                         </div>
                     {% endfor %}
@@ -313,7 +313,7 @@
                         </div>
                     {% empty %}
                         <div class="fin-empty">
-                            <span class="glyphicon glyphicon-inbox"></span>
+                            <span class="bi bi-inbox"></span>
                             Nothing tagged to a project in this period yet.
                         </div>
                     {% endfor %}
@@ -428,7 +428,7 @@
                 {% empty %}
                     <tr><td>
                         <div class="fin-empty">
-                            <span class="glyphicon glyphicon-inbox"></span>
+                            <span class="bi bi-inbox"></span>
                             No event with linked costs lost money in this period.
                         </div>
                     </td></tr>
@@ -452,10 +452,10 @@
                 {% endcomment %}
                 <div class="fin-fr">
                     <div class="fin-fr-head collapsed" role="button" tabindex="0"
-                         data-toggle="collapse" data-target="#fr-lines-{{ fr.obj.pk }}"
+                         data-bs-toggle="collapse" data-bs-target="#fr-lines-{{ fr.obj.pk }}"
                          aria-expanded="false" aria-controls="fr-lines-{{ fr.obj.pk }}">
                         <span class="fin-fr-title">
-                            <span class="fin-fr-caret glyphicon glyphicon-chevron-right"></span>
+                            <span class="fin-fr-caret bi bi-chevron-right"></span>
                             <strong>{{ fr.obj.name }}</strong>
                             {% if fr.obj.is_budget %}
                                 <span class="fin-tag">Budget</span>
@@ -476,8 +476,8 @@
                     <div class="fin-fr-bar">{% if fr.approved_known %}{% burndown_bar fr.spent fr.awarded %}{% endif %}</div>
 
                     <div class="fin-fr-meta">
-                        <span class="fin-fr-count" data-toggle="collapse"
-                              data-target="#fr-lines-{{ fr.obj.pk }}" role="button">
+                        <span class="fin-fr-count" data-bs-toggle="collapse"
+                              data-bs-target="#fr-lines-{{ fr.obj.pk }}" role="button">
                             {{ fr.lines|length }} line item{{ fr.lines|length|pluralize }}
                         </span>
                         <a href="{% url 'finance:fr-detail' fr.obj.pk %}">Open {% if fr.obj.is_budget %}budget{% else %}request{% endif %} &rarr;</a>
@@ -504,7 +504,7 @@
                 </div>
             {% empty %}
                 <div class="fin-empty">
-                    <span class="glyphicon glyphicon-inbox"></span>
+                    <span class="bi bi-inbox"></span>
                     No open funding requests or budgets.
                     {% permission request.user has 'finance.manage_fundingrequest' %}
                         <br><a href="{% url 'finance:fr-new' %}">Create one</a>

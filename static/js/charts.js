@@ -8,6 +8,10 @@
     var payload = document.getElementById('fin-chart-data');
     if (!payload) { return; }
 
+    /* Colours that follow the page's light or dark mode (finance.css tokens). */
+    function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
+    var charts = [];
+
     var data;
     try {
         data = JSON.parse(payload.textContent);
@@ -131,7 +135,7 @@
 
         var total = spec.data.reduce(function (a, b) { return a + b; }, 0);
 
-        new Chart(el.getContext('2d'), {
+        charts.push(new Chart(el.getContext('2d'), {
             type: 'doughnut',
             data: {
                 labels: spec.labels,
@@ -139,7 +143,7 @@
                     data: spec.data,
                     backgroundColor: spec.colors,
                     borderWidth: 1,
-                    borderColor: '#fff'
+                    borderColor: token('--fin-surface') || '#fff'
                 }]
             },
             options: {
@@ -160,7 +164,7 @@
                     }
                 }
             }
-        });
+        }));
     }
 
     doughnut('fin-chart-categories', data.categories);
@@ -170,7 +174,7 @@
     /* ---- Cash flow --------------------------------------------------------- */
     var cashEl = document.getElementById('fin-cashflow');
     if (cashEl && data.cash_flow && data.cash_flow.labels.length) {
-        new Chart(cashEl.getContext('2d'), {
+        charts.push(new Chart(cashEl.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: data.cash_flow.labels,
@@ -208,7 +212,7 @@
                             fontSize: 11,
                             callback: function (value) { return compact(value); }
                         },
-                        gridLines: { color: '#eceff1' }
+                        gridLines: { color: token('--fin-border-soft') || '#eceff1' }
                     }]
                 },
                 tooltips: {
@@ -228,6 +232,18 @@
                     }
                 }
             }
-        });
+        }));
     }
+
+    /* On a switch between light and dark, recolour the slice borders and grid. */
+    document.addEventListener('lnl:theme', function () {
+        charts.forEach(function (chart) {
+            if (chart.config.type === 'doughnut') {
+                chart.data.datasets[0].borderColor = token('--fin-surface');
+            } else if (chart.options.scales) {
+                chart.options.scales.yAxes[0].gridLines.color = token('--fin-border-soft');
+            }
+            chart.update();
+        });
+    });
 })();

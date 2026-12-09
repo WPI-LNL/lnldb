@@ -1,8 +1,6 @@
-import datetime
 from random import randint
 
 from django.shortcuts import get_object_or_404, render, reverse
-from django.utils import timezone
 from django.http import HttpResponseRedirect
 from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_GET
@@ -11,7 +9,6 @@ from django.conf import settings
 from django.contrib import messages
 from formtools.wizard.views import SessionWizardView
 
-from events.models import BaseEvent
 from emails.generators import generate_sms_email
 from pages.models import Page, OnboardingScreen
 from pages.forms import OnboardingContactInfoForm, OnboardingUserInfoForm, SMSVerificationForm
@@ -168,16 +165,3 @@ class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
         self.request.user.save()
         messages.success(self.request, 'Success! Your profile has been updated.')
         return HttpResponseRedirect(reverse('home'))
-
-
-@require_GET
-def recruitment_page(request):
-    """ Serve LNL's join page with list of upcoming or ongoing events """
-    # MOVED TO THE STATIC SITE - THIS VERSION NO LONGER IN USE
-    now = timezone.now()
-    five_days_from_now = now + datetime.timedelta(days=5)
-    events = BaseEvent.objects\
-        .filter(approved=True, cancelled=False, sensitive=False, test_event=False, closed=False)\
-        .filter(datetime_end__gte=now, ccinstances__setup_start__lte=five_days_from_now)\
-        .order_by('datetime_start').distinct()
-    return render(request, 'recruitment.html', {'events': events})

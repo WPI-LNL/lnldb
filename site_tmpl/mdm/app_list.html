@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 		<meta name="robots" content="noindex">
 		<title>MDM Apps</title>
-		<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
+		{# Absolute: the <base> below points every relative URL at formulae.brew.sh. #}
+		<link rel="stylesheet" href="{{ request.scheme }}://{{ request.get_host }}{% static 'vendor/bootstrap-5.3.9/css/bootstrap.min.css' %}">
         <base href="https://formulae.brew.sh">
 		<style>
 		p, h2 {
@@ -32,7 +33,7 @@
 			<div id="apps" class="table-responsive pt-4"></div>
 		</div>
 	</body>
-	<script src="https://code.jquery.com/jquery-3.4.1.min.js" integrity="sha256-CSXorXvZcTkaix6Yvo6HppcZGetbYMGWSFlBw8HfCJo=" crossorigin="anonymous"></script>
+	<script src="{{ request.scheme }}://{{ request.get_host }}{% static 'vendor/jquery-3.8.0/jquery.min.js' %}"></script>
 	<script>
 	$('#apps').load('https://formulae.brew.sh/cask/ #default');
 

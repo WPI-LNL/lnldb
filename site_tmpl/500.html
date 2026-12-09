@@ -1,15 +1,28 @@
-{% extends 'base_semanticui.html' %}
-
-{% block content %}
-    <div class="ui middle aligned centered grid container">
-        <div class="twelve wide column">
-            <h1><i class="red times circle outline icon"></i> I don't know what went wrong!</h1>
-            <p>Our web code has goofed. Rest assured, our Webmaster has been informed. In the meantime, some of your
-                data may have gotten through, so please go back and check again. If the problem persists, please submit
-                a ticket.</p>
-            <br>
-            <a class="ui {% if inverted %}inverted{% else %}secondary{% endif %} button" onclick="window.history.back();">Back</a>
-            <a class="ui {% if inverted %}inverted {% endif %}button" href="{% url 'support:new-ticket' %}">Open a Ticket</a>
+{% load static %}<!DOCTYPE html>
+{% comment %}
+    Shown when the site itself has failed. Django renders it with no context, so it uses no variables,
+    no context processors and no base template: only the local Bootstrap file.
+{% endcomment %}
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Something went wrong | WPI Lens and Lights</title>
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.9/css/bootstrap.min.css' %}">
+    <link rel="shortcut icon" href="/assets/ico/favicon.ico">
+</head>
+<body class="min-vh-100 d-flex align-items-center">
+    <main class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-9">
+                <h1 class="h2 mb-3"><span class="text-danger" aria-hidden="true">&#x2716;</span> I don't know what went wrong!</h1>
+                <p>Our web code has goofed. Rest assured, our Webmaster has been informed. In the meantime, some of your
+                    data may have gotten through, so please go back and check again. If the problem persists, please submit
+                    a ticket.</p>
+                <a class="btn btn-dark" href="javascript:window.history.back();">Back</a>
+                <a class="btn btn-outline-secondary" href="/support/tickets/new/">Open a Ticket</a>
+            </div>
         </div>
-    </div>
-{% endblock %}
+    </main>
+</body>
+</html>

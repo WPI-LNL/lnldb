@@ -890,7 +890,7 @@ class ProfileForm(forms.Form):
                         css_class='col-md-6'
                     ),
                 ),
-                css_class='form-row'
+                css_class='row g-2'
             ),
             HTML("<p><br><br></p>"),
             submit_btns

@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -20,11 +20,11 @@
                         </div>
                         <div class="fin-panel-body">
                             {% with field=section.cash %}
-                                <div class="form-group{% if field.errors %} has-error{% endif %}">
+                                <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
                                     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                                     {{ field }}
-                                    {% for error in field.errors %}<div class="help-block">{{ error }}</div>{% endfor %}
-                                    <div class="help-block">{{ field.help_text }}</div>
+                                    {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
+                                    <div class="form-text">{{ field.help_text }}</div>
                                 </div>
                             {% endwith %}
                             {% if section.funds %}
@@ -33,11 +33,11 @@
                                 </p>
                                 {% for fund, field in section.funds %}
                                     {% with field=field %}
-                                        <div class="form-group{% if field.errors %} has-error{% endif %}">
+                                        <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
                                             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                                             {{ field }}
-                                            {% for error in field.errors %}<div class="help-block">{{ error }}</div>{% endfor %}
-                                            {% if field.help_text %}<div class="help-block">{{ field.help_text }}</div>{% endif %}
+                                            {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
+                                            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
                                         </div>
                                     {% endwith %}
                                 {% endfor %}
@@ -50,8 +50,8 @@
                     </div>
                 {% endfor %}
                 {% if form.sections %}
-                    <div class="text-right fin-mb-20">
-                        <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>
+                    <div class="text-end fin-mb-20">
+                        <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                         <button type="submit" class="btn btn-primary">Save opening balances</button>
                     </div>
                 {% endif %}

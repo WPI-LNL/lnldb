@@ -34,7 +34,7 @@
                         <td>{% if profile.install_record.version == "RM" %}--{% else %}
                         {{ profile.install_record.version|default_if_none:"--" }}{% endif %}</td>
                         <td>{{ profile.install_record.expires|default_if_none:"Never" }}{% if profile.expires_soon %}<br>
-                            <span class="label label-danger">Expiring Soon</span>{% endif %}</td>
+                            <span class="badge text-bg-danger">Expiring Soon</span>{% endif %}</td>
                         {% else %}
                             <td>--</td>
                             <td>N/A</td>

@@ -1049,7 +1049,7 @@ def request_token(request, client_id):
     sent = False
     context = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True,
                'styles': "#main {\n\tbackground-color: white !important;\n\theight: 100vh;\n}\n.text-white {"
-                         "\n\tcolor: black !important;\n}\n.help-block {\n\tdisplay: none;\n}"}
+                         "\n\tcolor: black !important;\n}\n.form-text {\n\tdisplay: none;\n}"}
 
     # Verify Client ID and retrieve corresponding application record
     if not settings.CRYPTO_KEY:

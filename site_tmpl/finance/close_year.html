@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
 
 {% block fin_content %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}
@@ -20,7 +20,7 @@
                         <ul class="list-unstyled fin-m-0">
                             {% for ok, text, link in checklist %}
                                 <li class="fin-mb-4">
-                                    <span class="glyphicon {% if ok %}glyphicon-ok text-success{% else %}glyphicon-alert text-warning{% endif %}"></span>
+                                    <span class="bi {% if ok %}bi-check-lg text-success{% else %}bi-exclamation-triangle text-warning{% endif %}"></span>
                                     {{ text }}
                                     {% if link %}<a href="{{ link }}">Look</a>{% endif %}
                                 </li>
@@ -37,11 +37,11 @@
                     <div class="fin-panel-head">2. What Workday says on {{ year.last|date:"M j, Y" }}</div>
                     <div class="fin-panel-body">
                         {% for account, field in form.workday_rows %}
-                            <div class="form-group{% if field.errors %} has-error{% endif %}">
+                            <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
                                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                                 {{ field }}
-                                {% for error in field.errors %}<div class="help-block">{{ error }}</div>{% endfor %}
-                                <div class="help-block">
+                                {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
+                                <div class="form-text">
                                     {% if account.cash_known %}The ledger says {{ account.closing_cash|money }}.{% else %}The ledger cannot work out the cash yet: there is no Workday balance to start from.{% endif %} {{ field.help_text }}
                                 </div>
                             </div>
@@ -54,7 +54,7 @@
                     <div class="fin-panel-body">
                         {% for proposal in proposals %}
                             {% with field=proposal.bound_field row=proposal.row %}
-                                <div class="form-group{% if field.errors %} has-error{% endif %}">
+                                <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
                                     {% if proposal.kind == 'cover' %}
                                         <p class="fin-mb-4">
                                             <strong>{{ row.name }}</strong> ({{ proposal.account.code }}) was overspent by
@@ -71,9 +71,9 @@
                                         </p>
                                         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                                         {{ field }}
-                                        <div class="help-block">{{ field.help_text }}</div>
+                                        <div class="form-text">{{ field.help_text }}</div>
                                     {% endif %}
-                                    {% for error in field.errors %}<div class="help-block">{{ error }}</div>{% endfor %}
+                                    {% for error in field.errors %}<div class="form-text">{{ error }}</div>{% endfor %}
                                 </div>
                             {% endwith %}
                         {% empty %}
@@ -98,15 +98,15 @@
                 <div class="fin-panel">
                     <div class="fin-panel-head">4. Close</div>
                     <div class="fin-panel-body">
-                        <div class="form-group">
+                        <div class="mb-3">
                             <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
                             {{ form.notes }}
-                            <div class="help-block">{{ form.notes.help_text }}</div>
+                            <div class="form-text">{{ form.notes.help_text }}</div>
                         </div>
-                        <div class="text-right">
-                            <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>
+                        <div class="text-end">
+                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">
-                                <span class="glyphicon glyphicon-lock"></span> Close FY{{ short }}
+                                <span class="bi bi-lock"></span> Close FY{{ short }}
                             </button>
                         </div>
                     </div>

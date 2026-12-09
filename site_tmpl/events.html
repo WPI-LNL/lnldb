@@ -10,29 +10,28 @@
 {% block content %}
 <div class="row">
     <div class="col-md-12">
-        <div class="pull-right">
+        <div class="float-end">
             {% if calurl %}
                 <a href="{{calurl}}" class="btn btn-primary">Calendar</a>
             {% endif %}
             <a href="#" class="btn btn-warning" id="showselect">PDF Select</a>
-            <a href="#" class="btn hide btn-default eventselect" id="submitselect-workorders">Get workorders</a>
-            <a href="#" class="btn hide btn-default eventselect" id="submitselect-bills">Get Bills</a>
+            <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders">Get workorders</a>
+            <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills">Get Bills</a>
         </div>
         <h2>{{h2}}</h2>
     </div>
 </div>
 <div class="row">
     <div class="col-md-12">
-        <div class="panel-group" id="accordion">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <a class="accordion-toggle" data-toggle="collapse" data-parent="#accordion" href="#collapse">
-                        Filter <i class="glyphicon glyphicon-search"></i>
+        <div class="lnl-accordion" id="accordion">
+            <div class="card">
+                <div class="card-header">
+                    <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapse">
+                        Filter <i class="bi bi-search"></i>
                     </a>
                 </div>
-                <div id="collapse" class="panel-collapse collapse">
-                    <div class="panel-body">
-                        {% include "js_datepick.tmpl" %}
+                <div id="collapse" class="collapse" data-bs-parent="#accordion">
+                    <div class="card-body">
                         <script type="text/javascript">
                         $(document).ready(function () {
                             $( "#filterform" ).submit(function( event ) {
@@ -44,7 +43,7 @@
                                 });
                             });
                         </script>
-                        <form id="filterform" class="form-inline">
+                        <form id="filterform" class="lnl-form-inline">
                             <input id="fstart" class="input-large datepick" type="text" title="Start" name="start" placeholder="Start" value="{{start}}">
                             <input id="fend" class="input-large datepick" type="text" title="End" name="end" placeholder="End" value="{{end}}">
                             <input class="btn btn-info" type="submit" value="submit">
@@ -52,26 +51,26 @@
                         {% if start and end %}
                         <hr>
                         <ul class="nav nav-pills">
-                            <li class="disabled"><a href="#">View This Range as</a></li>
-                            <li><a href="{% url "events:prerequest" start end %}{% append_to_get page=1 %}">Pre-Requests</a></li>
-                            <li><a href="{% url "events:prospective" start end %}{% append_to_get page=1 %}">Prospective</a></li>
-                            <li><a href="{% url "events:incoming" start end %}{% append_to_get page=1 %}">Incoming</a></li>
-                            <li><a href="{% url "events:confirmed" start end %}{% append_to_get page=1 %}">Confirmed</a></li>
-                            <li><a href="{% url "events:open" start end %}{% append_to_get page=1 %}">Open</a></li>
-                            <li><a href="{% url "events:unreviewed" start end %}{% append_to_get page=1 %}">Unreviewed</a></li>
-                            <li><a href="{% url "finance:billing" %}?stage=ready">Unbilled</a></li>
-                            <li><a href="{% url "finance:billing" %}?stage=waiting-on-client">Billed/UnPaid</a></li>
-                            <li><a href="{% url "finance:billing" %}?stage=paid">Paid</a></li>
-                            <li><a href="{% url "events:closed" start end %}{% append_to_get page=1 %}">Closed</a></li>
-                            <li><a href="{% url "events:all" start end %}{% append_to_get page=1 %}">All</a></li>
+                            <li class="nav-item"><a class="nav-link disabled" href="#">View This Range as</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:prerequest" start end %}{% append_to_get page=1 %}">Pre-Requests</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:prospective" start end %}{% append_to_get page=1 %}">Prospective</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:incoming" start end %}{% append_to_get page=1 %}">Incoming</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:confirmed" start end %}{% append_to_get page=1 %}">Confirmed</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:open" start end %}{% append_to_get page=1 %}">Open</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:unreviewed" start end %}{% append_to_get page=1 %}">Unreviewed</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "finance:billing" %}?stage=ready">Unbilled</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "finance:billing" %}?stage=waiting-on-client">Billed/UnPaid</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "finance:billing" %}?stage=paid">Paid</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:closed" start end %}{% append_to_get page=1 %}">Closed</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url "events:all" start end %}{% append_to_get page=1 %}">All</a></li>
                         </ul>
                         {% endif %}
                         {% if takes_param_projection %}
                         <hr>
                             <div class="btn-group" role="group" aria-label="Projection filter">
-                                <a class="btn btn-default{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get page=1 projection='hide' %}">Hide Projection</a>
-                                <a class="btn btn-default{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get page=1 projection='show' %}">Show Projection</a>
-                                <a class="btn btn-default{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get page=1 projection='only' %}">Show Only Projection</a>
+                                <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get page=1 projection='hide' %}">Hide Projection</a>
+                                <a class="btn btn-outline-secondary{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get page=1 projection='show' %}">Show Projection</a>
+                                <a class="btn btn-outline-secondary{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get page=1 projection='only' %}">Show Only Projection</a>
                             </div>
                         {% endif %}
                         <hr>
@@ -85,24 +84,24 @@
     <div class="col-md-12">
         <table class="table table-striped table-bordered event-list">
             <tr>
-                <td class="hide eventselect"></td>
+                <td class="d-none eventselect"></td>
                 {% for field in cols %}
                     <th>{{ field.verbose_name | title | lnl_caps}}
                         {% if field.favicon %}
-                            <span class="glyphicon glyphicon-{{ field.favicon }}" aria-hidden="true"></span>
+                            <span class="bi bi-{{ field.favicon }}" aria-hidden="true"></span>
                         {% endif %}
                         {% if field.sortable %}
                         <div class="btn-group flexfix" role="group"
                              aria-label="{{ field.verbose_name | title }} Sorts">
-                            <a role="button" class="btn btn-default btn-xs"
+                            <a role="button" class="btn btn-outline-secondary btn-sm"
                                href="?sort={{ field.name }}"
                                aria-label="Sort {{ field.verbose_name | title }} Ascending">
-                                <span class="glyphicon glyphicon-chevron-up" aria-hidden="true"></span>
+                                <span class="bi bi-chevron-up" aria-hidden="true"></span>
                             </a>
-                            <a role="button" class="btn btn-default btn-xs"
+                            <a role="button" class="btn btn-outline-secondary btn-sm"
                                href="?sort=-{{ field.name }}"
                                aria-label="Sort {{ field.verbose_name | title }} Descending">
-                                <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
+                                <span class="bi bi-chevron-down" aria-hidden="true"></span>
                             </a>
                         </div>
                     {% endif %}
@@ -112,15 +111,15 @@
             </tr>
             {% for event in events %}
                 <tr class="event-status-{{ event.status | slugify }}">
-                        <td class="hide eventselect">
-                            <input type="checkbox" class="hide eventselect" title="Select {{ event.event_name }}"
+                        <td class="d-none eventselect">
+                            <input type="checkbox" class="d-none eventselect" title="Select {{ event.event_name }}"
                                    value="{{ event.id }}">
                         </td>
                     {% for field in cols %}
                         {% if field.name == 'event_name' %}
                             <td class="event-name"><a
                                     href="{% url "events:detail" event.id %}">{{ event.event_name }}
-                                {% if event.test_event %} <span class="label label-info">Test Event</span> {% endif %}</a>
+                                {% if event.test_event %} <span class="badge text-bg-info">Test Event</span> {% endif %}</a>
                             </td>
 
                         {% elif field.name == 'org' %}
@@ -189,7 +188,7 @@
                                 {% endif %}
                                 {% if event.approved and not event.reviewed and event.crew_needing_reports %}
                                     {% permission request.user has 'events.review_event' of event %}
-                                        <form class="form-inline" action="{% url 'events:remindall' event.id %}?next={{ request.get_full_path }}" method="post">
+                                        <form class="lnl-form-inline" action="{% url 'events:remindall' event.id %}?next={{ request.get_full_path }}" method="post">
                                             {% csrf_token %}
                                             <span class="remindtask"><button class="btn btn-link" type="submit">Remind</button></span>
                                         </form>
@@ -204,11 +203,11 @@
                         {% elif field.name == 'approval' %}
                             <td class="approval">
                                 {% if event.approved %}
-                                    <span class="glyphicon glyphicon-ok"></span>
+                                    <span class="bi bi-check-lg"></span>
                                 {% elif event.closed %}
-                                    <span class="glyphicon glyphicon-remove"></span>
+                                    <span class="bi bi-x-lg"></span>
                                 {% else %}
-                                    <span class="glyphicon glyphicon-minus"></span>
+                                    <span class="bi bi-dash-lg"></span>
                                 {% endif %}
                             </td>
                         {% else %}
@@ -223,7 +222,7 @@
     </div>
 </div>
 <div class="row">
-    <ul class="pager">
+    <ul class="lnl-pager">
         {% if events.has_previous %}
             <li class="previous">
             <a href="{% append_to_get page=events.previous_page_number %}">&larr; {%if pagninate_last_label %}{{pagninate_last_label}}{% else %}Newer{% endif %}</a>

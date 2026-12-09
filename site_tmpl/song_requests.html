@@ -82,11 +82,11 @@
                 </div>
                 {% endif %}
                 <div class="col-md-6">
-                    <div class="panel panel-default">
-                        <div class="panel-heading">
+                    <div class="card">
+                        <div class="card-header">
                             <h3 class="h4">Sent to Queue</h3>
                         </div>
-                        <div class="panel-body">
+                        <div class="card-body">
                             <ul>
                                 {% for request in paid %}
                                 <li>{% if request.identifier != "Silence" and request.identifier != "Donation" %}

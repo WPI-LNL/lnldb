@@ -3,12 +3,12 @@
 {% load finance_extras %}
 {% load permissionif %}
 
-{% block fin_head_class %}hidden-print{% endblock %}
+{% block fin_head_class %}d-print-none{% endblock %}
 {% block fin_title %}Projects{% endblock %}
 {% block fin_actions %}
     {% permission request.user has 'finance.manage_projecttag' %}
         <a href="{% url 'finance:project-new' %}" class="btn btn-primary">
-            <span class="glyphicon glyphicon-plus"></span> New project
+            <span class="bi bi-plus-lg"></span> New project
         </a>
     {% endpermission %}
 {% endblock %}
@@ -27,7 +27,7 @@
 
     <div class="fin-explorer">
         {# ---- LEFT: hierarchical folder tree ---- #}
-        <div class="fin-tree hidden-print">
+        <div class="fin-tree d-print-none">
             <div class="fin-panel-head">
                 <span>All projects</span>
             </div>
@@ -37,9 +37,9 @@
                    style="padding-left:{{ item.depth|indent_px|add:10 }}px;">
                     <span>
                         {% if item.node.is_leaf_node %}
-                            <span class="glyphicon glyphicon-tag fin-muted"></span>
+                            <span class="bi bi-tag fin-muted"></span>
                         {% else %}
-                            <span class="glyphicon glyphicon-folder-open fin-muted"></span>
+                            <span class="bi bi-folder2-open fin-muted"></span>
                         {% endif %}
                         {{ item.node.name }}
                         {% if item.node.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
@@ -48,7 +48,7 @@
                 </a>
             {% empty %}
                 <div class="fin-empty">
-                    <span class="glyphicon glyphicon-inbox"></span>
+                    <span class="bi bi-inbox"></span>
                     {% if archived %}Every project is archived.{% else %}No projects yet.{% endif %}
                 </div>
             {% endfor %}
@@ -64,7 +64,7 @@
                         <a href="{% url 'finance:projects-detail' item.node.pk %}?{{ filter_state.querystring }}"
                            class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.node.is_projection %}fin-row-projection{% endif %}">
                             <span>
-                                <span class="glyphicon glyphicon-tag fin-muted"></span>
+                                <span class="bi bi-tag fin-muted"></span>
                                 {{ item.node.name }}
                                 {% if item.node.parent %}<span class="fin-muted">in {{ item.node.parent.name }}</span>{% endif %}
                                 {% if item.node.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
@@ -91,20 +91,20 @@
                                 </span>
                             {% endif %}
                         </span>
-                        <span class="hidden-print">
+                        <span class="d-print-none">
                             {# Both choices shown, the one in force pressed in, like the filter bar's side. #}
                             <span class="btn-group" role="group">
                                 <a href="?children=0&amp;{{ filter_state.querystring }}"
-                                   class="btn btn-default {% if not include_children %}active{% endif %}">This project only</a>
+                                   class="btn btn-outline-secondary {% if not include_children %}active{% endif %}">This project only</a>
                                 <a href="?children=1&amp;{{ filter_state.querystring }}"
-                                   class="btn btn-default {% if include_children %}active{% endif %}">Including sub-projects</a>
+                                   class="btn btn-outline-secondary {% if include_children %}active{% endif %}">Including sub-projects</a>
                             </span>
-                            <a href="?print=1&amp;{{ filter_state.querystring }}" class="btn btn-default"
+                            <a href="?print=1&amp;{{ filter_state.querystring }}" class="btn btn-outline-secondary"
                                onclick="window.print();return false;">
-                                <span class="glyphicon glyphicon-print"></span> Print
+                                <span class="bi bi-printer"></span> Print
                             </a>
                             {% permission request.user has 'finance.manage_projecttag' %}
-                                <a href="{% url 'finance:project-edit' selected.pk %}" class="btn btn-default"><span class="glyphicon glyphicon-pencil"></span> Edit</a>
+                                <a href="{% url 'finance:project-edit' selected.pk %}" class="btn btn-outline-secondary"><span class="bi bi-pencil"></span> Edit</a>
                             {% endpermission %}
                         </span>
                     </div>
@@ -205,7 +205,7 @@
                                 {% empty %}
                                     <tr><td colspan="9">
                                         <div class="fin-empty">
-                                            <span class="glyphicon glyphicon-inbox"></span>
+                                            <span class="bi bi-inbox"></span>
                                             Nothing tagged to this project in the current filter.
                                         </div>
                                     </td></tr>
@@ -214,7 +214,7 @@
                             {% if entries %}
                                 <tfoot>
                                     <tr>
-                                        <th colspan="4" class="text-right">Total</th>
+                                        <th colspan="4" class="text-end">Total</th>
                                         <th class="fin-num">{{ total_cost|money }}</th>
                                         <th colspan="4"></th>
                                     </tr>
@@ -226,7 +226,7 @@
             {% else %}
                 <div class="fin-panel">
                     <div class="fin-empty">
-                        <span class="glyphicon glyphicon-inbox"></span>
+                        <span class="bi bi-inbox"></span>
                         <strong>Pick a project from the tree.</strong>
                                             </div>
                 </div>

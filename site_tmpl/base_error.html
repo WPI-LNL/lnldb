@@ -10,8 +10,7 @@
         <title>Whoops!</title>
         {% endif %}
         <base href="/">
-		<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
-        <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.6.3/css/all.css" integrity="sha384-UHRtZLI+pbxtHCWp1t77Bi1L4ZtiqrqD80Kn4Z8NTSRyMA2Fd33n5dQ8lWUE00s/" crossorigin="anonymous">
+        {% include 'partials/_vendor_assets.html' with public=True %}
         <link rel="stylesheet" href="assets/css/main.css">
         <style>{% if styles %}{{ styles }}{% endif %}</style>
 		<!-- Fav and touch icons -->
@@ -38,7 +37,7 @@
             <div class="container mt-4 pb-4 text-white">
 		    {% block content %}
             {% endblock %}
-            <p class="pl-2">{% if status %}{{ status }} - {% endif %}{{ error_message }}</p>
+            <p class="ps-2">{% if status %}{{ status }} - {% endif %}{{ error_message }}</p>
             </div>
         </section>
 	</body>

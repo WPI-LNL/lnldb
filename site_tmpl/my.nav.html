@@ -1,26 +1,21 @@
-<div class="navbar navbar-inverse navbar-static-top" role="navigation">
+<nav class="navbar navbar-expand-md lnl-navbar" data-bs-theme="dark">
     <div class="container-fluid">
-        <div class="navbar-header">
-            <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#lnl-nav-collapse">
-                <span class="sr-only">Toggle navigation</span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-            </button>
-            <a class="navbar-brand" href="/">WPI Lens and Lights</a>
-        </div>
-    
-        <div class="collapse navbar-collapse" id="lnl-nav-collapse">
-            
-            <p class="navbar-text navbar-right">
+        <a class="navbar-brand" href="/">WPI Lens and Lights</a>
+        <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#lnl-nav-collapse"
+                aria-controls="lnl-nav-collapse" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse justify-content-end" id="lnl-nav-collapse">
+            {% include 'partials/_theme_switch.html' %}
+            <span class="navbar-text">
             {% if user.is_authenticated %}
-                Logged in as <a href="#" class="navbar-link">{{ user }}</a> &middot;
+                Logged in as <a href="#">{{ user }}</a> &middot;
                 <a href="{% url "accounts:logout" %}">Log Out</a>
             {% else %}
                 <a href="{% url "accounts:login" %}"> Log In </a>
             {% endif %}
-            </p>
+            </span>
         </div>
-
     </div>
-</div>
+</nav>

@@ -430,18 +430,18 @@ class InternalEventForm(FieldAccessForm):
                 ),
                 Div(
                     HTML(
-                        '<div class="pull-left pushdown"><br />'
+                        '<div class="float-start pushdown"><br />'
                         '<a class="btn btn-primary" href="#" id="samedate1" title="Cascade Dates">'
-                        '<i class="glyphicon glyphicon-resize-small icon-white"></i>&nbsp;'
-                        '<i class="glyphicon glyphicon-calendar icon-white"></i></a></div>'),
+                        '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
+                        '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
                     Div(Field('datetime_start', css_class='dtp'), css_class="padleft"),
                 ),
                 Div(
                     HTML(
-                        '<div class="pull-left pushdown"><br />'
+                        '<div class="float-start pushdown"><br />'
                         '<a class="btn btn-primary" href="#" id="samedate2" title="Cascade Dates">'
-                        '<i class="glyphicon glyphicon-resize-small icon-white"></i>&nbsp;'
-                        '<i class="glyphicon glyphicon-calendar icon-white"></i></a></div>'),
+                        '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
+                        '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
                     Div(Field('datetime_end', css_class='dtp'), css_class="padleft"),
                 ),
             ),
@@ -603,18 +603,18 @@ class InternalEventForm2019(FieldAccessForm):
                 ),
                 Div(
                     HTML(
-                        '<div class="pull-left pushdown"><br />'
+                        '<div class="float-start pushdown"><br />'
                         '<a class="btn btn-primary" href="#" id="samedate1" title="Cascade Dates">'
-                        '<i class="glyphicon glyphicon-resize-small icon-white"></i>&nbsp;'
-                        '<i class="glyphicon glyphicon-calendar icon-white"></i></a></div>'),
+                        '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
+                        '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
                     Div(Field('datetime_start', css_class='dtp'), css_class="padleft"),
                 ),
                 Div(
                     HTML(
-                        '<div class="pull-left pushdown"><br />'
+                        '<div class="float-start pushdown"><br />'
                         '<a class="btn btn-primary" href="#" id="samedate2" title="Cascade Dates">'
-                        '<i class="glyphicon glyphicon-resize-small icon-white"></i>&nbsp;'
-                        '<i class="glyphicon glyphicon-calendar icon-white"></i></a></div>'),
+                        '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
+                        '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
                     Div(Field('datetime_end', css_class='dtp'), css_class="padleft"),
                 ),
             ),
@@ -1053,7 +1053,7 @@ class CCIForm(forms.ModelForm):
     def __init__(self, event, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
-        self.helper.form_class = "form-inline"
+        self.helper.form_class = "lnl-form-inline"
         self.helper.template = 'bootstrap/table_inline_formset.html'
         self.helper.form_tag = False
         self.helper.layout = Layout(
@@ -1115,7 +1115,7 @@ class AttachmentForm(forms.ModelForm):
     def __init__(self, event, externally_uploaded=False, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
-        self.helper.form_class = "form-inline"
+        self.helper.form_class = "lnl-form-inline"
         self.helper.template = 'bootstrap/table_inline_formset.html'
         self.helper.form_tag = False
         self.helper.layout = Layout(

@@ -17,8 +17,7 @@ from django.template import Context, Template
 from django.test import RequestFactory, TestCase, override_settings
 
 from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction
-from finance.templatetags.finance_extras import (abs_value, asset, autocomplete_media,
-                                                 burndown_bar, entry_badge, filter_url,
+from finance.templatetags.finance_extras import (abs_value, asset, burndown_bar, entry_badge, filter_url,
                                                  get_item, indent_px, money, money_class, or_dash,
                                                  pager, percent_of, sort_indicator, sort_url,
                                                  status_badge)
@@ -159,7 +158,7 @@ class BadgeTests(TestCase):
     def test_each_entry_type_gets_its_own_word_and_colour(self):
         expense = self._entry()
         self.assertIn('Expense', entry_badge(expense))
-        self.assertIn('label-default fin-tag', entry_badge(expense))
+        self.assertIn('text-bg-secondary fin-tag', entry_badge(expense))
 
         encumbrance = self._entry(parent_transaction=None)
         self.assertIn('Encumbrance', entry_badge(encumbrance))
@@ -385,64 +384,3 @@ class PagerTests(TestCase):
         self.assertIn('value="a&quot;b"', html)
 
 
-class AutocompleteMediaTests(TestCase):
-    """
-    The scripts that make the "Link to Event" box do anything at all.
-
-    django-ajax-selects renders a plain text input plus a hidden field of data
-    attributes; ``ajax_select.js`` is what turns that into an autocomplete. The
-    finance pages could not run it to completion, so the box accepted typing
-    and searched nothing -- and looked entirely normal while doing so. There is
-    no visible symptom to assert on, which is exactly why the assets have to be
-    asserted on directly.
-
-    Two properties matter and they pull in opposite directions: the scripts
-    must all be here, and the stylesheets must not be. See
-    :func:`~finance.templatetags.finance_extras.autocomplete_media`.
-    """
-
-    def test_it_includes_the_ajax_select_script(self):
-        self.assertIn('ajax_select/js/ajax_select.js', str(autocomplete_media()))
-
-    def test_it_includes_the_bundled_jquery_ui_script(self):
-        """ ajax_select.js needs a jQuery UI on the instance it is handed. """
-        self.assertIn('jquery-ui', str(autocomplete_media()))
-
-    def test_it_includes_the_jquery_namespacing_shim(self):
-        """
-        ``jquery.init.js`` is what keeps the bundled jQuery out of the way.
-
-        It calls ``jQuery.noConflict(true)``, restoring the jQuery 1.10 that
-        ``base.html`` loaded and that every finance script is written against.
-        Without it the finance pages would get jQuery 3 under ``$`` and the
-        ledger, queue and split scripts would break.
-        """
-        self.assertIn('admin/js/jquery.init.js', str(autocomplete_media()))
-
-    def test_it_renders_as_script_tags(self):
-        markup = str(autocomplete_media())
-        self.assertIn('<script', markup)
-
-    def test_it_emits_no_stylesheets_at_all(self):
-        """
-        The regression guard for the flickering dropdown.
-
-        ``ajax_select``'s media carries a complete jQuery UI **1.13.2** theme,
-        but the widget on the page is jQuery UI **1.10.3** -- the copy
-        ``base.html`` loads and hands to ``window.$``. Serving 1.13's
-        stylesheet over 1.10's markup styles a menu that is not the menu being
-        rendered: 1.13 wraps each row in ``.ui-menu-item-wrapper`` and drops the
-        ``.ui-menu-item a`` rules 1.10 depends on, and the results list came out
-        misaligned and flickered as it opened.
-
-        ``base.html`` already provides a matching 1.10.2 theme and
-        ``ajax_select.css``, so there is nothing to add here -- only a
-        mismatched theme to keep out.
-        """
-        markup = str(autocomplete_media())
-        self.assertNotIn('<link', markup)
-        self.assertNotIn('.css', markup)
-
-    def test_it_does_not_serve_a_second_jquery_ui_theme(self):
-        """ Named explicitly, because this is the file that caused the flicker. """
-        self.assertNotIn('jquery-ui.min.css', str(autocomplete_media()))

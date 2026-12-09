@@ -7,7 +7,7 @@
     <div class="row">
         <div class="col-md-12">
             {% if extra %}
-                <div class="pull-right">
+                <div class="float-end">
                     <p class="lead">{{ extra }}</p>
                 </div>
             {% endif %}
@@ -21,7 +21,6 @@
 
 {% block extras %}
 {% include "js_phonelimit.tmpl" %}
-{% include "js_datetimepick.tmpl" %}
 {% endblock %}
 
 {% block finalsay %}

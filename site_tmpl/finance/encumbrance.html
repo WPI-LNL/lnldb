@@ -3,7 +3,7 @@
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{% url 'finance:ledger' %}">&larr; Ledger</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:ledger' %}">&larr; Ledger</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -65,19 +65,19 @@
                         </template>
 
                         <div class="fin-form-row">
-                            <button type="button" class="btn btn-default" id="fin-add-line">
-                                <span class="glyphicon glyphicon-plus"></span> Add a line
+                            <button type="button" class="btn btn-outline-secondary" id="fin-add-line">
+                                <span class="bi bi-plus-lg"></span> Add a line
                             </button>
                             <span class="fin-muted">Total <strong id="fin-encumbrance-total">$0.00</strong></span>
                         </div>
 
-                        <div class="text-right">
+                        <div class="text-end">
                             {% if instance %}
                                 {# Posts the form below: forms cannot nest. #}
                                 <button type="submit" form="fin-encumbrance-delete"
-                                        class="btn btn-danger pull-left">Delete</button>
+                                        class="btn btn-danger float-start">Delete</button>
                             {% endif %}
-                            <a href="{% url 'finance:ledger' %}" class="btn btn-default">Cancel</a>
+                            <a href="{% url 'finance:ledger' %}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">
                                 {% if instance %}Save{% else %}Encumber funds{% endif %}
                             </button>
@@ -98,7 +98,7 @@
                             <p id="fin-po-status"><strong>In Workday</strong>
                                 <span class="fin-muted">&middot; {{ order.number }}, {{ order.status|default:"no status" }}{% if order.document_date %}, raised {{ order.document_date|date:"M j, Y" }}{% endif %}{% if order.last_seen_on %}, as of the report uploaded {{ order.last_seen_on|date:"M j, Y" }}{% endif %}</span></p>
                             {% if order.is_finished and workday.held %}
-                                <div class="fin-po-note is-warn"><span class="glyphicon glyphicon-alert"></span>
+                                <div class="fin-po-note is-warn"><span class="bi bi-exclamation-triangle"></span>
                                     Workday has {{ order.status|lower }} this order, so the {{ workday.held|money }} still encumbered will never be charged. Remove the lines above, or upload the report again to release it.</div>
                             {% endif %}
                             <div class="fin-table-wrap">
@@ -107,10 +107,10 @@
                                         <tr>
                                             <th>Line</th>
                                             <th>Memo</th>
-                                            <th class="text-right">Ordered</th>
-                                            <th class="text-right">Invoiced</th>
-                                            <th class="text-right" title="Workday's Obligation Amount Remaining">Still to charge</th>
-                                            <th class="text-right">Encumbered here</th>
+                                            <th class="text-end">Ordered</th>
+                                            <th class="text-end">Invoiced</th>
+                                            <th class="text-end" title="Workday's Obligation Amount Remaining">Still to charge</th>
+                                            <th class="text-end">Encumbered here</th>
                                             <th>Received</th>
                                             <th>Paid</th>
                                         </tr>
@@ -120,10 +120,10 @@
                                             <tr>
                                                 <td class="fin-nowrap">{{ line.line_number }}</td>
                                                 <td>{{ line.memo|default:line.item }}</td>
-                                                <td class="text-right">{{ line.obligation|money }}</td>
-                                                <td class="text-right">{{ line.invoiced|money }}</td>
-                                                <td class="text-right">{{ line.workday_remaining|money }}</td>
-                                                <td class="text-right">{{ held|money }}</td>
+                                                <td class="text-end">{{ line.obligation|money }}</td>
+                                                <td class="text-end">{{ line.invoiced|money }}</td>
+                                                <td class="text-end">{{ line.workday_remaining|money }}</td>
+                                                <td class="text-end">{{ held|money }}</td>
                                                 <td>{{ line.receipt_status|or_dash }}</td>
                                                 <td>{{ line.payment_status|or_dash }}</td>
                                             </tr>
@@ -145,7 +145,7 @@
                                         <td><a href="{{ entry.get_absolute_url }}">{{ entry.description }}</a></td>
                                         <td>{{ entry.fund_source|default:"" }}</td>
                                         <td>{{ entry.parent_transaction.reference }}</td>
-                                        <td class="text-right">{{ entry.amount|money }}</td>
+                                        <td class="text-end">{{ entry.amount|money }}</td>
                                     </tr>
                                 {% endfor %}
                             </tbody>

@@ -4,14 +4,14 @@
 
 {% block fin_title %}Billing{% endblock %}
 {% block fin_actions %}
-    <a href="{% url 'finance:multibill-list' %}" class="btn btn-default">All multi-bills</a>
+    <a href="{% url 'finance:multibill-list' %}" class="btn btn-outline-secondary">All multi-bills</a>
 {% endblock %}
 
 {% block fin_content %}
-    <ul class="nav nav-tabs fin-subnav hidden-print">
+    <ul class="nav nav-tabs fin-subnav d-print-none">
         {% for tab in tabs %}
-            <li {% if tab.stage == stage %}class="active"{% endif %}>
-                <a href="?stage={{ tab.stage }}">{{ tab.label }} <span class="badge">{{ tab.count }}</span></a>
+            <li class="nav-item">
+                <a class="nav-link{% if tab.stage == stage %} active{% endif %}" href="?stage={{ tab.stage }}">{{ tab.label }} <span class="badge rounded-pill text-bg-secondary">{{ tab.count }}</span></a>
             </li>
         {% endfor %}
     </ul>
@@ -69,7 +69,7 @@
                                     <td class="fin-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
                                     <td class="fin-num">{{ item.amount|money }}</td>
                                     <td class="fin-num">{{ item.days }}</td>
-                                    <td class="text-right fin-nowrap">
+                                    <td class="text-end fin-nowrap">
                                         {% comment %}
                                             Emailing is the usual next step, not the only one: a bill
                                             handed over some other way can be marked sent, take the
@@ -80,9 +80,9 @@
                                         {% else %}
                                             <a href="{% url 'finance:bill-email' item.event.pk item.bill.pk %}" class="btn btn-primary">Email client</a>
                                         {% endif %}
-                                        <a href="{{ item.sent_url }}?next={{ here|urlencode }}" class="btn btn-default" title="It reached the client some other way, such as by hand">Mark sent…</a>
-                                        <a href="{{ item.worktag_url }}?next={{ here|urlencode }}" class="btn btn-default" title="The client sent the worktag without being emailed the bill">Enter worktag</a>
-                                        <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-default" title="Paid without being emailed: give the day and how">Mark paid…</a>
+                                        <a href="{{ item.sent_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="It reached the client some other way, such as by hand">Mark sent…</a>
+                                        <a href="{{ item.worktag_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="The client sent the worktag without being emailed the bill">Enter worktag</a>
+                                        <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="Paid without being emailed: give the day and how">Mark paid…</a>
                                     </td>
                                 </tr>
                             {% endfor %}
@@ -122,7 +122,7 @@
                                     <td class="fin-nowrap">{{ item.date|date:"M j, Y" }}</td>
                                     <td class="fin-num">{{ item.price_now|money }}</td>
                                     <td class="fin-num">{{ item.days }}</td>
-                                    <td class="text-right fin-nowrap">
+                                    <td class="text-end fin-nowrap">
                                         {% if item.suggest_no_bill %}
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-primary">No bill needed</a>
                                             <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill</a>
@@ -137,7 +137,7 @@
                         </table>
                     </div>
                 {% else %}
-                    <div class="fin-empty"><span class="glyphicon glyphicon-inbox"></span>No event is waiting to be billed on its own.</div>
+                    <div class="fin-empty"><span class="bi bi-inbox"></span>No event is waiting to be billed on its own.</div>
                 {% endif %}
             </div>
 
@@ -158,14 +158,14 @@
                             </thead>
                             {% for group in ready.bulk %}
                                 <tbody>
-                                <tr class="active">
+                                <tr class="table-active">
                                     <td colspan="3">
                                         <strong>{{ group.client.retname|default:"No client on file" }}</strong>
                                         <span class="fin-muted">&middot; {{ group.items|length }} event{{ group.items|length|pluralize }}</span>
                                     </td>
                                     <td class="fin-num"><strong>{{ group.total|money }}</strong></td>
                                     <td></td>
-                                    <td class="text-right">
+                                    <td class="text-end">
                                         <a href="{% url 'finance:multibill-new' %}?{% for item in group.items %}events={{ item.event.pk }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}"
                                            class="btn btn-primary">Make a multi-bill of these</a>
                                     </td>
@@ -182,7 +182,7 @@
                                         <td class="fin-nowrap">{{ item.date|date:"M j, Y" }}</td>
                                         <td class="fin-num">{{ item.price_now|money }}</td>
                                         <td class="fin-num">{{ item.days }}</td>
-                                        <td class="text-right fin-nowrap">
+                                        <td class="text-end fin-nowrap">
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn {% if item.suggest_no_bill %}btn-primary{% else %}btn-link{% endif %}">No bill needed</a>
                                             <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill on its own</a>
                                         </td>
@@ -193,12 +193,12 @@
                         </table>
                     </div>
                 {% else %}
-                    <div class="fin-empty"><span class="glyphicon glyphicon-inbox"></span>No event marked to be billed in bulk is waiting.</div>
+                    <div class="fin-empty"><span class="bi bi-inbox"></span>No event marked to be billed in bulk is waiting.</div>
                 {% endif %}
             </div>
 
             {% if ready.alone or ready.bulk %}
-                <div class="text-right hidden-print fin-mb-20">
+                <div class="text-end d-print-none fin-mb-20">
                     <button type="submit" class="btn btn-primary">Make a multi-bill of the ticked events</button>
                 </div>
             {% endif %}
@@ -236,15 +236,15 @@
                                 {% if item.no_bill.decided_by %}<br><small class="fin-muted">{{ item.no_bill.decided_by.get_full_name|default:item.no_bill.decided_by.username }}</small>{% endif %}
                             </td>
                             <td class="fin-num">{{ item.days }}</td>
-                            <td class="text-right fin-nowrap">
+                            <td class="text-end fin-nowrap">
                                 <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
                                 <form class="fin-inline" method="post" action="{% url 'finance:no-bill-needed-undo' item.event.pk %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="next" value="{{ here }}">
-                                    <button type="submit" class="btn btn-default"><span class="glyphicon glyphicon-repeat"></span> Undo</button>
+                                    <button type="submit" class="btn btn-outline-secondary"><span class="bi bi-arrow-clockwise"></span> Undo</button>
                                 </form>
                                 {% if can_close %}
-                                    <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-default"
+                                    <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary"
                                             onclick="return confirm('Close {% if item.is_multibill %}the events on {% endif %}{{ item.name|escapejs }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event for edits, and cannot be easily undone.');">Close</button>
                                 {% endif %}
                             </td>
@@ -255,7 +255,7 @@
             </div>
         </div>
         {% if can_close %}
-            <div class="text-right hidden-print fin-mb-20">
+            <div class="text-end d-print-none fin-mb-20">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" onclick="return confirm('Close the ticked events? Closing locks each event for edits, and cannot be easily undone.');">Close the ticked events</button>
             </div>
         {% endif %}
@@ -403,7 +403,7 @@
                                 </td>
                             {% endif %}
                             <td class="fin-num" title="{% if item.since %}Since {{ item.since|date:'M j, Y' }}{% endif %}">{% if item.days is None %}<span class="fin-unknown" title="Not known: there is no record of when it reached this step">?</span>{% else %}{{ item.days }}{% endif %}</td>
-                            <td class="text-right fin-nowrap">
+                            <td class="text-end fin-nowrap">
                                 {% if item.covered %}
                                     {% comment %}
                                         The money is in, whatever stage the bill was left at.
@@ -411,34 +411,34 @@
                                     <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-primary" title="The payments received for it cover it">Mark paid…</a>
                                 {% endif %}
                                 {% if stage == 'waiting-on-client' %}
-                                    <a href="{{ item.worktag_url }}?next={{ here|urlencode }}" class="btn btn-default" title="The client sent the worktag by email">Enter worktag</a>
+                                    <a href="{{ item.worktag_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="The client sent the worktag by email">Enter worktag</a>
                                     {% if item.is_multibill %}
-                                        <a href="{% url 'finance:multibill-email' item.bill.pk %}" class="btn btn-default">Email again</a>
+                                        <a href="{% url 'finance:multibill-email' item.bill.pk %}" class="btn btn-outline-secondary">Email again</a>
                                     {% else %}
-                                        <a href="{% url 'finance:bill-email' item.event.pk item.bill.pk %}" class="btn btn-default">Email again</a>
+                                        <a href="{% url 'finance:bill-email' item.event.pk item.bill.pk %}" class="btn btn-outline-secondary">Email again</a>
                                     {% endif %}
                                 {% elif stage == 'create-isd' %}
                                     {% comment %}
                                         Recording the ISD takes what this row shows. To charge
                                         anything else, Change opens the whole form.
                                     {% endcomment %}
-                                    <form method="post" action="{{ item.isd_url }}" class="form-inline fin-inline">
+                                    <form method="post" action="{{ item.isd_url }}" class="lnl-form-inline fin-inline">
                                         {% csrf_token %}
                                         <input type="hidden" name="next" value="{{ here }}">
                                         <input type="hidden" name="worktag" value="{{ item.worktag }}">
                                         <input type="hidden" name="fund" value="{{ item.fund_number|default_if_none:'' }}">
                                         <input type="hidden" name="amount" value="{{ item.amount }}">
                                         <input type="hidden" name="entered_on" value="{% now 'Y-m-d' %}">
-                                        <input type="text" name="isd_number" class="form-control input-sm" placeholder="ISD number" aria-label="ISD number for {{ item.name }}" style="width:130px;" required>
+                                        <input type="text" name="isd_number" class="form-control form-control-sm" placeholder="ISD number" aria-label="ISD number for {{ item.name }}" style="width:130px;" required>
                                         <button type="submit" class="btn btn-primary">Record ISD</button>
                                     </form>
                                     <br>
-                                    <a href="{{ item.pdf_url }}" class="btn btn-link" target="_blank"><span class="glyphicon glyphicon-file"></span> Bill PDF</a>
+                                    <a href="{{ item.pdf_url }}" class="btn btn-link" target="_blank"><span class="bi bi-file-earmark"></span> Bill PDF</a>
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
                                 {% elif stage == 'waiting-on-approval' %}
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">{% if item.bill.isd_number %}Change ISD{% else %}Record ISD{% endif %}</a>
                                 {% elif stage == 'paid' and can_close and not item.close_refusal %}
-                                    <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-default"
+                                    <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary"
                                             onclick="return confirm('Close {% if item.is_multibill %}the events on {% endif %}{{ item.name|escapejs }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event for edits, and cannot be easily undone.');">Close</button>
                                 {% endif %}
                                 {% if stage != 'paid' and not item.covered %}
@@ -446,7 +446,7 @@
                                         A bill can be paid at any stage -- cash or a check before the
                                         worktag came back, or one from before the books start.
                                     {% endcomment %}
-                                    <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-default" title="Paid by cash or check, or before the books start: give the day and how">Mark paid…</a>
+                                    <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="Paid by cash or check, or before the books start: give the day and how">Mark paid…</a>
                                 {% endif %}
                             </td>
                         </tr>
@@ -456,7 +456,7 @@
             </div>
         </div>
         {% if stage == 'paid' and can_close %}
-            <div class="text-right hidden-print fin-mb-12">
+            <div class="text-end d-print-none fin-mb-12">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" onclick="return confirm('Close the ticked events? Closing locks each event for edits, and cannot be easily undone.');">Close the ticked events</button>
             </div>
             <p class="fin-muted">
@@ -475,7 +475,7 @@
             </p>
         {% endif %}
     {% else %}
-        <div class="fin-panel"><div class="fin-empty"><span class="glyphicon glyphicon-inbox"></span>Nothing is at this stage.</div></div>
+        <div class="fin-panel"><div class="fin-empty"><span class="bi bi-inbox"></span>Nothing is at this stage.</div></div>
     {% endif %}
 {% endblock %}
 

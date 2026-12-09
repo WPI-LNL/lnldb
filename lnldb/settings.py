@@ -352,11 +352,9 @@ INSTALLED_APPS = (
     'spotify',
     'pdfs',
 
-    'bootstrap3',
     'crispy_forms',
-    'crispy_bootstrap3',
+    'crispy_bootstrap5',
     'formtools',
-    'semanticuiforms',
     'lineage',
     'multiselectfield',
     'ajax_select',
@@ -445,7 +443,7 @@ AUTH_USER_MODEL = 'accounts.User'
 # AJAX_SELECT_BOOTSTRAP = False
 # AJAX_SELECT_INLINES = False
 # let's just shit all over the page. its okay. I'm fine with it :-\
-AJAX_SELECT_BOOTSTRAP = True
+AJAX_SELECT_BOOTSTRAP = False  # base templates load jQuery and jQuery UI once
 # AJAX_SELECT_INLINES = 'staticfiles'
 
 AJAX_LOOKUP_CHANNELS = {
@@ -539,8 +537,8 @@ EVENT_STATUSES = (
 )
 
 # crispy_forms
-CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap3"
-CRISPY_TEMPLATE_PACK = 'bootstrap3'
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
+CRISPY_TEMPLATE_PACK = 'bootstrap5'
 
 SYNC_STUDENT_ID = env.bool("STUDENT_AUTO_ID", False)
 

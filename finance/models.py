@@ -1434,7 +1434,7 @@ class ProjectTag(MPTTModel):
     Parent nodes are projects (*New Equipment List 2026*); children are the
     individual assets bought under them (*D60 Lustrs*).
     """
-    glyphicon = 'tags'
+    icon = 'tags'
 
     name = models.CharField(max_length=128)
     parent = TreeForeignKey('self', on_delete=models.PROTECT, null=True, blank=True,
@@ -1789,7 +1789,7 @@ class FundingRequest(models.Model):
     SGA money granted line by line: an out-of-cycle funding request, or the
     year's budget (see :class:`FundingKind`). The parent of a set of line items.
     """
-    glyphicon = 'inbox'
+    icon = 'inbox'
 
     kind = models.CharField(
         max_length=16, choices=FundingKind.choices, default=FundingKind.REQUEST,
@@ -2676,7 +2676,7 @@ class WorkdayTransaction(AccountLine, models.Model):
 
     Mutable interpretation lives on :class:`ParsedTransaction`.
     """
-    glyphicon = 'university'
+    icon = 'bank'
 
     operational_transaction = models.CharField(
         max_length=128, blank=True, db_index=True, verbose_name="Operational Transaction",
@@ -2990,7 +2990,7 @@ PO_FINISHED_STATUSES = ('closed', 'canceled', 'cancelled')
 @reversion.register()
 class PurchaseOrder(models.Model):
     """ One Workday purchase order, as the last upload of the report showed it. """
-    glyphicon = 'shopping-cart'
+    icon = 'cart'
 
     number = models.CharField(max_length=32, unique=True, help_text="Workday's number, e.g. 26100578-PO.")
     supplier = models.CharField(max_length=255, blank=True)
@@ -3168,7 +3168,7 @@ class Encumbrance(models.Model):
     the money was committed in Workday
     (:func:`finance.purchase_orders.encumbrance_date`).
     """
-    glyphicon = 'bookmark'
+    icon = 'bookmark'
 
     description = models.CharField(max_length=255, help_text="What the purchase is.")
     receipt_file = models.FileField(upload_to='finance/receipts/%Y/%m/', null=True, blank=True,
@@ -3278,7 +3278,7 @@ class ParsedTransaction(models.Model):
       routed like an expense, and always Pending until the real charge is
       matched to it.
     """
-    glyphicon = 'list-alt'
+    icon = 'card-list'
 
     parent_transaction = models.ForeignKey(
         WorkdayTransaction, on_delete=models.CASCADE, null=True, blank=True, related_name='slices',
@@ -4120,7 +4120,7 @@ class BalanceCheckpoint(models.Model):
     later checkpoint is a test of that arithmetic, and a disagreement means
     lines are missing from the ledger or a balance was copied down wrong.
     """
-    glyphicon = 'piggy-bank'
+    icon = 'piggy-bank'
 
     account = models.ForeignKey(PartitionCode, on_delete=models.PROTECT,
                                 related_name='checkpoints')
@@ -4161,7 +4161,7 @@ class FundTransfer(models.Model):
     needs it here because this is the only place money changes hands without a
     bank line to show for it.
     """
-    glyphicon = 'transfer'
+    icon = 'arrow-left-right'
 
     #: What prompted it. Opening and year-end transfers are written by their
     #: own pages, which find and replace them by this; a plain transfer is
@@ -4232,7 +4232,7 @@ class FiscalYearClose(models.Model):
     and the year-end transfers made to square it. When the arithmetic later
     disagrees with the snapshot, the balance page says so and by how much.
     """
-    glyphicon = 'lock'
+    icon = 'lock'
 
     fiscal_year = models.PositiveIntegerField(unique=True)
     closed_on = models.DateTimeField(auto_now_add=True)
@@ -4675,7 +4675,7 @@ class RuleOverride(models.Model):
     later save no longer trips the check -- the number was fixed, say -- the
     override is marked as no longer needed, and kept.
     """
-    glyphicon = 'alert'
+    icon = 'exclamation-triangle'
 
     content_type = models.ForeignKey('contenttypes.ContentType', on_delete=models.CASCADE)
     object_id = models.PositiveIntegerField()

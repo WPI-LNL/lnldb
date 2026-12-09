@@ -5,7 +5,7 @@
 {% endcomment %}
 {% if overrides %}
     <div class="alert alert-warning fin-overrides-note">
-        <p><span class="glyphicon glyphicon-alert" aria-hidden="true"></span>
+        <p><span class="bi bi-exclamation-triangle" aria-hidden="true"></span>
             <strong>Saved despite {% if overrides|length == 1 %}a check{% else %}{{ overrides|length }} checks{% endif %}</strong></p>
         <ul>
             {% for item in overrides %}

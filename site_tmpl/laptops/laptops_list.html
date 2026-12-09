@@ -8,18 +8,18 @@
     <div class="row">
         {% for laptop in laptops %}
         <div class="col-sm-3">
-            <div class="panel panel-default">
-                <div class="panel-heading">{{ laptop }}</div>
-                <div class="panel-body">
+            <div class="card">
+                <div class="card-header">{{ laptop }}</div>
+                <div class="card-body">
                     <p>{{ laptop.description|linebreaks }}</p>
                     {% permission request.user has 'devices.retrieve_user_password' of laptop %}
-                        <a class="btn btn-default btn-block" href="{% url 'laptops:user-password' laptop.pk %}">View Password</a>
+                        <a class="btn btn-outline-secondary w-100" href="{% url 'laptops:user-password' laptop.pk %}">View Password</a>
                     {% endpermission %}
                     {% permission request.user has 'devices.retrieve_admin_password' of laptop %}
-                        <a class="btn btn-default btn-block" href="{% url 'laptops:admin-password' laptop.pk %}">View Admin Password</a>
+                        <a class="btn btn-outline-secondary w-100" href="{% url 'laptops:admin-password' laptop.pk %}">View Admin Password</a>
                     {% endpermission %}
                     {% permission request.user has 'devices.view_laptop_history' of laptop %}
-                        <a class="btn btn-default btn-block" href="{% url 'laptops:history' laptop.pk %}">View History</a>
+                        <a class="btn btn-outline-secondary w-100" href="{% url 'laptops:history' laptop.pk %}">View History</a>
                     {% endpermission %}
                 </div>
             </div>
@@ -28,9 +28,9 @@
     </div>
     {% permission request.user has 'devices.view_apps' %}
     <div>
-        <div class="panel panel-default">
-            <div class="panel-heading">Software</div>
-            <div class="panel-body">
+        <div class="card">
+            <div class="card-header">Software</div>
+            <div class="card-body">
                 <a class="btn btn-primary" href="{% url 'mdm:apps' %}">View Software</a>
             </div>
         </div>

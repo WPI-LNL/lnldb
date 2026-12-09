@@ -15,7 +15,7 @@
     'use strict';
 
     var CROSS = '&times;';
-    var UNDO = '<span class="glyphicon glyphicon-repeat" aria-hidden="true"></span>';
+    var UNDO = '<span class="bi bi-arrow-clockwise" aria-hidden="true"></span>';
 
     function label($button, text) {
         $button.attr({title: text, 'aria-label': text});

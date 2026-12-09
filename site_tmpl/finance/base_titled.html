@@ -9,7 +9,7 @@
     is for: the tab's name does that, and how a page works is in the help.
 
     A page that prints its own heading (see fin-print-header) sets
-    fin_head_class to hidden-print, so a sheet does not carry the title twice.
+    fin_head_class to d-print-none, so a sheet does not carry the title twice.
 {% endcomment %}
 {% block fin_head %}
     <div class="fin-page-head {% block fin_head_class %}{% endblock %}">
@@ -18,6 +18,6 @@
             <h3 class="fin-page-title">{% block fin_title %}{{ h2 }}{% endblock %}</h3>
             <div class="fin-page-sub">{% block fin_sub %}{% endblock %}</div>
         </div>
-        <div class="fin-page-actions hidden-print">{% block fin_actions %}{% endblock %}</div>
+        <div class="fin-page-actions d-print-none">{% block fin_actions %}{% endblock %}</div>
     </div>
 {% endblock %}

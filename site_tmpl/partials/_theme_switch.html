@@ -1,0 +1,13 @@
+{# Light / dark / follow-the-device switch. lnl.js does the work; see static/js/lnl.js. #}
+<div class="dropdown lnl-theme-switch me-xl-2">
+    <button class="btn btn-link nav-link px-2 dropdown-toggle" type="button" data-bs-toggle="dropdown"
+            aria-expanded="false" aria-label="Colour mode" title="Colour mode">
+        <i class="bi bi-circle-half" data-lnl-theme-icon aria-hidden="true"></i>
+        <span class="d-xl-none ms-1">Colour mode</span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        <li><button type="button" class="dropdown-item" data-lnl-theme="light"><i class="bi bi-sun me-2" aria-hidden="true"></i>Light</button></li>
+        <li><button type="button" class="dropdown-item" data-lnl-theme="dark"><i class="bi bi-moon-stars me-2" aria-hidden="true"></i>Dark</button></li>
+        <li><button type="button" class="dropdown-item" data-lnl-theme="auto"><i class="bi bi-circle-half me-2" aria-hidden="true"></i>Match my device</button></li>
+    </ul>
+</div>

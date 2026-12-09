@@ -3,7 +3,7 @@
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
 {% block fin_content %}
     {% if bill.isd_number %}
@@ -26,11 +26,11 @@
                     <form method="post">
                         {% csrf_token %}
                         {% crispy form %}
-                        <div class="text-right">
-                            <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>
+                        <div class="text-end">
+                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">{% if bill %}Save{% else %}Create{% endif %}</button>
                             {% if not bill %}
-                                <button type="submit" name="save-and-email" class="btn btn-default">Create and email the client</button>
+                                <button type="submit" name="save-and-email" class="btn btn-outline-secondary">Create and email the client</button>
                             {% endif %}
                         </div>
                     </form>

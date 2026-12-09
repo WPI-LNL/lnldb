@@ -23,12 +23,12 @@
     </div>
     {% permission request.user has 'accounts.edit_mdc' %}
         <div class="col-sm-6 col-md-4">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <h3 class="panel-title">Members missing MDCs</h3>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Members missing MDCs</h3>
                     <p>Only people with permission to edit MDCs can see this.</p>
                 </div>
-                <div class="panel-body">
+                <div class="card-body">
                     <ul>
                         {% for user in members_without_mdc %}
                             <li><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></li>

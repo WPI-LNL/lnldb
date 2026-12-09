@@ -1,4 +1,5 @@
-from crispy_forms.bootstrap import FormActions
+from crispy_bootstrap5.bootstrap5 import Switch
+from crispy_forms.bootstrap import FormActions, InlineCheckboxes
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Fieldset, Layout, Row, Submit, Hidden
 from django.contrib.auth import get_user_model
@@ -17,7 +18,7 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super(LoginForm, self).__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.add_input(Submit('submit', 'Log In', css_class="btn btn-lg btn-block btn-warning"))
+        self.helper.add_input(Submit('submit', 'Log In', css_class="btn btn-lg w-100 btn-warning"))
 
 
 class UserEditForm(FieldAccessForm):
@@ -32,7 +33,7 @@ class UserEditForm(FieldAccessForm):
         self.helper.field_class = 'col-lg-8'
         password = None
         if instance_user == request_user or request_user.is_superuser:
-            password = HTML("""<div class="col-lg-offset-2 col-lg-8">
+            password = HTML("""<div class="offset-lg-2 col-lg-8 mb-3">
             <a href="{% url 'accounts:password' object.pk %}">Set a password for non-SSO login</a></div>""")
         layout = [
             Fieldset("User Info", 'first_name', 'last_name', 'username', 'email', 'nickname', 'pronouns', password),
@@ -175,37 +176,54 @@ class UserAddForm(UserCreationForm):
         return user
 
 
+def _pref_panel(parent, key, title, *content):
+    """One fold of the preferences page's accordions."""
+    target = 'pref-%s' % key
+    return Div(
+        HTML('<h3 class="accordion-header"><button class="accordion-button collapsed" type="button" '
+             'data-bs-toggle="collapse" data-bs-target="#%s" aria-expanded="false" aria-controls="%s">%s</button>'
+             '</h3>' % (target, target, title)),
+        Div(Div(*content, css_class='accordion-body'), css_class='accordion-collapse collapse', css_id=target,
+            data_bs_parent='#' + parent),
+        css_class='accordion-item',
+    )
+
+
+def _pref_help(text):
+    return HTML('<p class="form-text mt-0">%s</p>' % text)
+
+
+OPT_OUT = HTML('<a href="https://lnl.wpi.edu/legal/opt-out/" class="btn btn-outline-primary btn-sm">Opt out</a>')
+
+
 class UserPreferencesForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super(UserPreferencesForm, self).__init__(*args, **kwargs)
+
+        # Fields that show no label: the fold's title names them.
+        for name in ('cc_add_subscriptions', 'cc_report_reminders', 'cc_needed_subscriptions',
+                     'event_edited_notification_methods', 'event_edited_field_subscriptions',
+                     'meeting_invite_subscriptions', 'srv'):
+            self.fields[name].label = ''
+
         if self.instance.rt_token not in [None, '']:
-            self.Meta.layout.pop(-2)
-            self.Meta.layout.insert(-1, (
-                "Text", "<button class=\"ui red small button\" type=\"submit\" name=\"submit\" "
-                        "value=\"rt-delete\">Delete Token</button>"
-            ))
+            rt_button = HTML('<button class="btn btn-danger btn-sm" type="submit" name="submit" '
+                             'value="rt-delete">Delete Token</button>')
         else:
-            self.Meta.layout.pop(-2)
-            self.Meta.layout.insert(-1, (
-                "Text", "<a href=\"/support/connect/rt/\" class=\"ui green small button\">Connect Account</a>"
-            ))
+            rt_button = HTML('<a href="/support/connect/rt/" class="btn btn-outline-success">Connect Account</a>')
 
         if 'Inactive' in self.instance.user.group_str or 'Unclassified' in self.instance.user.group_str:
-            self.Meta.layout[8] = ("Text", "</div><div class=\"title\"><i class=\"dropdown icon\"></i>"
-                                           "Crew Chief Needed Notifications</div><div class=\"content\">"
-                                           "<p class=\"ui help\">Receive an alert whenever the VP needs crew chiefs "
-                                           "to run an event. These messages may be sent to either "
-                                           "<em>gr-lnl-needcc@wpi.edu</em> or <em>lnl-active@wpi.edu</em>. You may "
-                                           "unsubscribe from these messages at any time through Outlook.</p>")
-            self.Meta.layout[9] = (
-                "Text", "<a href=\"https://lnl.wpi.edu/legal/opt-out/\" class=\"ui blue basic button\">Opt out</a>"
+            cc_needed = (
+                _pref_help('Receive an alert whenever the VP needs crew chiefs to run an event. These messages may be '
+                           'sent to either <em>gr-lnl-needcc@wpi.edu</em> or <em>lnl-active@wpi.edu</em>. You may '
+                           'unsubscribe from these messages at any time through Outlook.'),
+                OPT_OUT,
             )
         else:
-            self.Meta.layout[8] = ("Text", "</div><div class=\"title\"><i class=\"dropdown icon\"></i>"
-                                           "Crew Chief Needed Notifications</div><div class=\"content\">"
-                                           "<p class=\"ui help\">Receive an alert whenever the VP needs crew chiefs "
-                                           "to run an event.</p>")
-            self.Meta.layout[9] = ("Field", "cc_needed_subscriptions")
+            cc_needed = (
+                _pref_help('Receive an alert whenever the VP needs crew chiefs to run an event.'),
+                'cc_needed_subscriptions',
+            )
             self.fields['cc_needed_subscriptions'].initial = ['email', 'slack']
 
         event_fields_required = [
@@ -221,45 +239,92 @@ class UserPreferencesForm(forms.ModelForm):
                 event_fields_optional.append(field)
         self.fields['event_edited_field_subscriptions'].choices = event_fields_optional
 
-        self.fields['ignore_user_action'].widget.attrs['_style'] = 'toggle'
-        self.fields['ignore_user_action'].widget.attrs['_help'] = True
-        self.fields['meeting_invites'].widget.attrs['_style'] = 'toggle'
-        self.fields['meeting_invites'].widget.attrs['_help'] = True
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.disable_csrf = True
+        self.helper.layout = Layout(
+            Div(
+                HTML('<h2 class="h5 border-bottom pb-1 mb-3">Appearance</h2>'),
+                'theme',
+                css_class='card card-body bg-body-tertiary mb-3',
+            ),
+            Div(
+                HTML('<h2 class="h5 border-bottom pb-1 mb-3">Communications</h2>'),
+                Div(
+                    _pref_panel('pref-comms', 'news', 'LNL News',
+                                _pref_help('General club information, advertisements and meeting notices. This '
+                                           'content will typically be sent to the <em>lnl-news@wpi.edu</em> email '
+                                           'alias. You may opt out of receiving these messages at any time through '
+                                           'Outlook.'),
+                                OPT_OUT),
+                    _pref_panel('pref-comms', 'cc-add', 'Crew Chief Add Notifications',
+                                _pref_help('Receive a notification whenever you are added as a Crew Chief for a new '
+                                           'event.'),
+                                'cc_add_subscriptions'),
+                    _pref_panel('pref-comms', 'cc-reports', 'Crew Chief Report Reminders',
+                                _pref_help('Receive reminders for missing crew chief reports.'),
+                                'cc_report_reminders'),
+                    _pref_panel('pref-comms', 'cc-needed', 'Crew Chief Needed Notifications', *cc_needed),
+                    _pref_panel('pref-comms', 'event-edits', 'Event Edit Notifications',
+                                _pref_help('Receive alerts whenever details for an event you are involved with have '
+                                           'changed.'),
+                                'event_edited_notification_methods',
+                                HTML('<hr><p class="form-text">Notify me of changes to any of the following fields:'
+                                     '</p><p><span class="badge text-bg-secondary me-1">Location</span>'
+                                     '<span class="badge text-bg-secondary me-1">Event Setup Time</span>'
+                                     '<span class="badge text-bg-secondary me-1">Event Start</span>'
+                                     '<span class="badge text-bg-secondary">Event End</span></p>'),
+                                InlineCheckboxes('event_edited_field_subscriptions')),
+                    _pref_panel('pref-comms', 'services', 'Web Service Notifications',
+                                _pref_help('General account and system-wide notices. You may not unsubscribe from '
+                                           'these messages.'),
+                                'srv'),
+                    css_class='accordion mb-3', css_id='pref-comms',
+                ),
+                Div(
+                    _pref_panel('pref-calendar', 'meetings', 'Calendar Invites - Meetings',
+                                Switch('meeting_invites'),
+                                HTML('<hr><p class="form-text">Automatically send me invites for the following types '
+                                     'of meetings:</p>'),
+                                InlineCheckboxes('meeting_invite_subscriptions')),
+                    css_class='accordion mb-3', css_id='pref-calendar',
+                ),
+                Div(Switch('ignore_user_action'), css_class='card card-body'),
+                css_class='card card-body bg-body-tertiary mb-3',
+            ),
+            Div(
+                HTML('<h2 class="h5 border-bottom pb-1 mb-3">Request Tracker</h2>'),
+                Div(rt_button),
+                css_class='card card-body bg-body-tertiary mb-3',
+            ),
+        )
 
     cc_add_subscriptions = forms.MultipleChoiceField(
         choices=(('email', 'Email'), ('slack', 'Slack Notification')),
         required=False,
-        widget=forms.CheckboxSelectMultiple(attrs={
-            '_no_required': True, 'style': 'margin: 0.5% 0.5% 0 0; cursor: pointer', '_no_label': True
-        })
+        widget=forms.CheckboxSelectMultiple
     )
 
     cc_report_reminders = forms.ChoiceField(
         choices=(('email', 'Email'), ('slack', 'Slack Notification'), ('all', 'Both')),
-        widget=forms.RadioSelect(attrs={
-            '_no_required': True, 'style': 'margin: 0.5% 0.5% 0 0; cursor: pointer', '_no_label': True
-        })
+        widget=forms.RadioSelect
     )
 
     cc_needed_subscriptions = forms.MultipleChoiceField(
         choices=(('email', 'Email'), ('slack', 'Slack Notification')),
         required=False,
-        widget=forms.CheckboxSelectMultiple(
-            attrs={'_no_required': True, 'style': 'margin: 0.5% 0.5% 0 0; cursor: pointer', '_no_label': True, 'disabled': True}
-        )
+        widget=forms.CheckboxSelectMultiple(attrs={'disabled': True})
     )
 
     event_edited_notification_methods = forms.ChoiceField(
         choices=(('email', 'Email'), ('slack', 'Slack Notification'), ('all', 'Both')),
-        widget=forms.RadioSelect(attrs={
-            '_no_required': True, 'style': 'margin: 0.5% 0.5% 0 0; cursor: pointer', '_no_label': True
-        })
+        widget=forms.RadioSelect
     )
 
     event_edited_field_subscriptions = forms.MultipleChoiceField(
         choices=event_fields,
         required=False,
-        widget=forms.SelectMultiple(attrs={'_no_required': True, '_no_label': True, 'placeholder': 'Add more'})
+        widget=forms.CheckboxSelectMultiple
     )
 
     meeting_invites = forms.BooleanField(
@@ -270,7 +335,7 @@ class UserPreferencesForm(forms.ModelForm):
     meeting_invite_subscriptions = forms.ModelMultipleChoiceField(
         queryset=MeetingType.objects.all(),
         required=False,
-        widget=forms.SelectMultiple(attrs={'_no_required': True, '_no_label': True})
+        widget=forms.CheckboxSelectMultiple
     )
 
     ignore_user_action = forms.BooleanField(label="Ignore my actions", required=False,
@@ -280,9 +345,7 @@ class UserPreferencesForm(forms.ModelForm):
         choices=(('email', 'Email'), ('slack', 'Slack Notification'), ('sms', 'SMS (Text Message)')),
         initial=['email', 'slack', 'sms'],
         required=False,
-        widget=forms.CheckboxSelectMultiple(
-            attrs={'_no_required': True, 'style': 'margin: 0.5% 0.5% 0 0', '_no_label': True, 'disabled': True}
-        )
+        widget=forms.CheckboxSelectMultiple(attrs={'disabled': True})
     )
 
     class Meta:
@@ -290,63 +353,6 @@ class UserPreferencesForm(forms.ModelForm):
         fields = ('theme', 'cc_add_subscriptions', 'cc_report_reminders', 'event_edited_notification_methods',
                   'event_edited_field_subscriptions', 'ignore_user_action', 'meeting_invites',
                   'meeting_invite_subscriptions')
-        layout = [
-            ("Text", "<div class=\"ui secondary segment\"><h4 class=\"ui dividing header\">Appearance</h4>"),
-            ("Field", "theme"),
-
-            ("Text", "</div><div class=\"ui secondary segment nobullet\"><h4 class=\"ui dividing header\">"
-                     "Communications</h4><div class=\"ui styled accordion\" style=\"width: 100%\"><div class=\"title\">"
-                     "<i class=\"dropdown icon\"></i>LNL News</div><div class=\"content\"><p class=\"ui help\">"
-                     "General club information, advertisements and meeting notices. This content will typically be "
-                     "sent to the <em>lnl-news@wpi.edu</em> email alias. You may opt out of receiving these messages "
-                     "at any time through Outlook.</p>"),
-            ("Text", "<a href=\"https://lnl.wpi.edu/legal/opt-out/\" class=\"ui blue basic button\">Opt out</a>"),
-
-            ("Text", "</div><div class=\"title\"><i class=\"dropdown icon\"></i>Crew Chief Add Notifications</div>"
-                     "<div class=\"content\"><p class=\"ui help\">Receive a notification whenever you are added as a "
-                     "Crew Chief for a new event.</p>"),
-            ("Field", "cc_add_subscriptions"),
-
-            ("Text", "</div><div class=\"title\"><i class=\"dropdown icon\"></i>Crew Chief Report Reminders</div>"
-                     "<div class=\"content\"><p class=\"ui help\">Receive reminders for missing crew chief reports.</p>"),
-            ("Field", "cc_report_reminders"),
-
-            ("Text", "</div><div class=\"title\"><i class=\"dropdown icon\"></i>Crew Chief Needed Notifications</div>"
-                     "<div class=\"content\"><p class=\"ui help\">Receive an alert whenever the VP needs crew chiefs "
-                     "to run an event.</p>"),
-            ("Field", "cc_needed_subscriptions"),
-
-            ("Text", "</div><div class=\"title\"><i class=\"dropdown icon\"></i>Event Edit Notifications</div>"
-                     "<div class=\"content\"><p class=\"ui help\">Receive alerts whenever details for an event you are "
-                     "involved with have changed.</p>"),
-            ("Field", "event_edited_notification_methods"),
-            ("Text", "<br><hr style='border: 1px dashed gray'><br>"
-                     "<p class\"ui help\">Notify me of changes to any of the following fields:<br><br>"
-                     "<span class=\"ui label\">Location</span><span class=\"ui label\">Event Setup Time</span>"
-                     "<span class=\"ui label\">Event Start</span><span class=\"ui label\">Event End</span></p>"),
-            ("Field", "event_edited_field_subscriptions"),
-
-            ("Text", "</div><div class=\"title\"><i class=\"dropdown icon\"></i>Web Service Notifications</div>"
-                     "<div class=\"content\"><p class=\"ui help\">General account and system-wide notices. You may not "
-                     "unsubscribe from these messages.</p>"),
-            ("Field", "srv"),
-
-            ("Text", "</div></div><br><div class=\"ui styled accordion\" style=\"width: 100%\">"
-                     "<div class=\"title\"><i class=\"dropdown icon\"></i>Calendar Invites - Meetings</div>"
-                     "<div class=\"content\">"),
-            ("Field", "meeting_invites"),
-            ("Text", "<br><hr style='border: 1px dashed gray'>"
-                     "<p class\"ui help\">Automatically send me invites for the following types of meetings:<br>"),
-            ("Field", "meeting_invite_subscriptions"),
-
-            ("Text", "</div></div><div class=\"ui segment\">"),
-            ("Field", "ignore_user_action"),
-
-            ("Text", "</div></div><div class=\"ui secondary segment\">"
-                     "<h4 class=\"ui dividing header\">Request Tracker</h4>"),
-            ("Text", "<a href=\"/support/connect/rt/\" class=\"ui green basic button\">Connect Account</a>"),
-            ("Text", "</div>")
-        ]
 
 
 class OfficerPhotoForm(forms.ModelForm):
@@ -389,7 +395,7 @@ class SMSOptInForm(forms.ModelForm):
                 Hidden('phone', value=request.user.phone),
                 Hidden('carrier', value=request.user.carrier),
                 FormActions(
-                    HTML('<a class="btn btn-secondary mr-2" '
+                    HTML('<a class="btn btn-secondary me-2" '
                          'href="{% url \'accounts:detail\' request.user.pk %}">Edit</a>'),
                     Submit('save', 'Continue')
                 )

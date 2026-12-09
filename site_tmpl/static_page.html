@@ -3,7 +3,7 @@
 {% block carousel %}
     {% if page.imgs.all %}
     <section class="pb-0" style="background-color: #777; border-bottom: 2px solid yellow">
-        <div id="slides" class="carousel slide" data-ride="carousel">
+        <div id="slides" class="carousel slide" data-bs-ride="carousel">
             <div class="carousel-inner">
                 {% for img in page.imgs.all %}
                 <div class="carousel-item full{% if img == page.imgs.all|first %} active{% endif %}"
@@ -17,8 +17,8 @@
                 {% endfor %}
             </div>
             {% if page.imgs.all.count > 1 %}
-            <a class="carousel-control-prev" href="#slides" role="button" data-slide="prev">&lsaquo;</a>
-            <a class="carousel-control-next" href="#slides" role="button" data-slide="next">&rsaquo;</a>
+            <a class="carousel-control-prev" href="#slides" role="button" data-bs-slide="prev">&lsaquo;</a>
+            <a class="carousel-control-next" href="#slides" role="button" data-bs-slide="next">&rsaquo;</a>
             {% endif %}
         </div>
     </section>
@@ -28,7 +28,7 @@
 {% block content %}
     <div class="container{% if page.imgs.all %} py-5{% endif %}">
     {% if page.body_in_jumbo %}
-        <div class="jumbotron" style="color: black">
+        <div class="p-5 mb-4 rounded-3" style="color: black">
             {{ page.body|safe }}
         </div>
     {% else %}

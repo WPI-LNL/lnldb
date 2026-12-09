@@ -1,0 +1,32 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title|default_if_none:'WPI Lens and Lights' }}</title>
+    {% include "partials/_vendor_assets.html" %}
+    <link rel="stylesheet" href="{% static 'css/centered.css' %}">
+    <link rel="shortcut icon" href="/assets/ico/favicon.ico">
+    <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/assets/ico/apple-touch-icon-144-precomposed.png">
+    <link rel="apple-touch-icon-precomposed" sizes="114x114" href="/assets/ico/apple-touch-icon-114-precomposed.png">
+    <link rel="apple-touch-icon-precomposed" sizes="72x72" href="/assets/ico/apple-touch-icon-72-precomposed.png">
+    <link rel="apple-touch-icon-precomposed" href="/assets/ico/apple-touch-icon-57-precomposed.png">
+    {% if noindex %}<meta name="robots" content="noindex">{% endif %}
+</head>
+{% comment %}
+    Full-screen, centred pages: the onboarding screens, the account and support forms, the scope request.
+    "inverted" (or page.inverted) makes the page dark whatever the reader's colour mode is.
+{% endcomment %}
+<body class="lnl-centered min-vh-100 bg-body"{% if inverted or page.inverted %} data-bs-theme="dark"{% endif %}>
+    {% block content %}
+    {% endblock %}
+    <script>
+        function nextPage() {
+            document.getElementById('page').classList.add('lnl-leaving');
+            setTimeout(function () {
+                window.location.href = '{{ next_href|escapejs }}';
+            }, 1000);
+        }
+    </script>
+</body>
+</html>

@@ -2,11 +2,11 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{% url 'finance:billing' %}">&larr; Billing</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:billing' %}">&larr; Billing</a>{% endblock %}
 {% block fin_title %}Multi-bills{% endblock %}
 {% block fin_actions %}
     <a href="{% url 'finance:multibill-new' %}" class="btn btn-primary">
-        <span class="glyphicon glyphicon-plus"></span> New multi-bill
+        <span class="bi bi-plus-lg"></span> New multi-bill
     </a>
 {% endblock %}
 
@@ -45,13 +45,13 @@
                                 {% if bill.date_paid %}{{ bill.date_paid|date:"M j, Y" }}
                                 {% else %}<span class="fin-muted">Unpaid</span>{% endif %}
                             </td>
-                            <td class="text-right fin-nowrap">
-                                <a href="{% url 'finance:multibill-email' bill.pk %}" class="btn btn-default">Email client</a>
+                            <td class="text-end fin-nowrap">
+                                <a href="{% url 'finance:multibill-email' bill.pk %}" class="btn btn-outline-secondary">Email client</a>
                                 {% if not bill.date_paid and not bill.closed_events %}
                                     <a href="{% url 'finance:multibill-paid' bill.pk %}?next={{ request.get_full_path|urlencode }}"
-                                       class="btn btn-default">Mark paid…</a>
+                                       class="btn btn-outline-secondary">Mark paid…</a>
                                 {% endif %}
-                                <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-link"><span class="glyphicon glyphicon-file"></span> PDF</a>
+                                <a href="{% url 'finance:multibill-pdf' bill.pk %}" class="btn btn-link"><span class="bi bi-file-earmark"></span> PDF</a>
                             </td>
                         </tr>
                     {% endfor %}
@@ -63,7 +63,7 @@
             {% endif %}
         {% else %}
             <div class="fin-empty">
-                <span class="glyphicon glyphicon-inbox"></span>
+                <span class="bi bi-inbox"></span>
                 No multi-bills yet. A multi-bill covers several events with one invoice, such as a term of films.
             </div>
         {% endif %}

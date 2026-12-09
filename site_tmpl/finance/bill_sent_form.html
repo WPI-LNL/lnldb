@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
@@ -17,11 +17,11 @@
                         {% csrf_token %}
                         {% include 'finance/partials/_override_box.html' %}
                         {% crispy form %}
-                        <div class="text-right">
+                        <div class="text-end">
                             {% if bill.sent_on %}
-                                <button type="submit" name="unsend" value="1" class="btn btn-link pull-left" formnovalidate>Mark not sent</button>
+                                <button type="submit" name="unsend" value="1" class="btn btn-link float-start" formnovalidate>Mark not sent</button>
                             {% endif %}
-                            <a href="{{ cancel_url }}" class="btn btn-default">Cancel</a>
+                            <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">Mark sent</button>
                         </div>
                     </form>

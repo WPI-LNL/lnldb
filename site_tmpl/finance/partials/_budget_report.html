@@ -18,7 +18,7 @@
                 <thead><tr><th>Request ID</th><th>Line</th><th class="fin-num">Approved</th></tr></thead>
                 <tbody>
                     {% for item in budget_form.unspent %}
-                        <tr class="danger">
+                        <tr class="table-danger">
                             <td>{% if item.line.number %}<code>{{ item.line.number }}</code>{% else %}<span class="fin-na">&mdash;</span>{% endif %}</td>
                             <td>{{ item.line.name }}{% if item.line.category %} <span class="fin-muted">({{ item.line.category.name }})</span>{% endif %}</td>
                             <td class="fin-num">{{ item.line.amount_awarded|money }}</td>
@@ -49,8 +49,8 @@
                         {% if item.line.category %}<span class="fin-muted">({{ item.line.category.name }})</span>{% endif %}
                     </span>
                     {% if can_view_receipts %}
-                        <a href="?{{ budget_query }}&amp;format=pdf&amp;line={{ item.line.pk }}" class="btn btn-default fin-no-print" target="_blank">
-                            <span class="glyphicon glyphicon-file"></span> PDF for SGA
+                        <a href="?{{ budget_query }}&amp;format=pdf&amp;line={{ item.line.pk }}" class="btn btn-outline-secondary fin-no-print" target="_blank">
+                            <span class="bi bi-file-earmark"></span> PDF for SGA
                         </a>
                     {% endif %}
                 </div>
@@ -64,7 +64,7 @@
                         <div><dt>Date spent</dt><dd>{% if item.last_date %}{{ item.last_date|date:"M j, Y" }}{% if item.purchases|length > 1 %} <span class="fin-muted">(the last day)</span>{% endif %}{% else %}<span class="fin-na">&mdash;</span>{% endif %}</dd></div>
                         <div><dt><label for="undergraduates-{{ item.line.pk }}">Undergraduates</label></dt><dd>
                             {% if can_edit_lines %}
-                                <input type="number" min="0" step="1" class="form-control input-sm fin-brf-count"
+                                <input type="number" min="0" step="1" class="form-control form-control-sm fin-brf-count"
                                        id="undergraduates-{{ item.line.pk }}" name="undergraduates-{{ item.line.pk }}"
                                        value="{{ item.line.undergraduates|default_if_none:'' }}"
                                        title="How many undergraduates benefited, as SGA's form asks">
@@ -87,7 +87,7 @@
                         </thead>
                         <tbody>
                             {% for purchase in item.purchases %}
-                                <tr {% if purchase.receipt is None and not purchase.is_refund %}class="danger"{% endif %}>
+                                <tr {% if purchase.receipt is None and not purchase.is_refund %}class="table-danger"{% endif %}>
                                     <td class="fin-num">{{ purchase.receipt.number|default:"" }}</td>
                                     <td>{{ purchase.date|date:"M j, Y" }}</td>
                                     <td>{{ purchase.payee }}</td>

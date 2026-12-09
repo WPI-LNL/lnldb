@@ -37,7 +37,7 @@ def get_default_email():
 
 @python_2_unicode_compatible
 class Meeting(models.Model):
-    glyphicon = 'briefcase'
+    icon = 'briefcase'
     datetime = models.DateTimeField(verbose_name="Start Time")
     duration = models.DurationField(default=timedelta(hours=1), null=False, blank=False)
     attendance = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True)
@@ -108,7 +108,7 @@ def mtg_attachment_file_name(instance, filename):
 
 
 class MtgAttachment(TimeStampedModel):
-    glyphicon = 'paperclip'
+    icon = 'paperclip'
     name = models.CharField(max_length=64, null=False, blank=False)
     file = models.FileField(upload_to=mtg_attachment_file_name, blank=False, null=False)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False, null=False)

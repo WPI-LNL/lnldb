@@ -2,25 +2,25 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_head_class %}hidden-print{% endblock %}
-{% block fin_back %}<a class="fin-page-back hidden-print" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
+{% block fin_head_class %}d-print-none{% endblock %}
+{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
 {% block fin_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}</span>{% endblock %}
 {% block fin_actions %}
     {% if pdf_url and can_view_receipts %}
         <a href="{{ pdf_url }}" class="btn btn-primary" target="_blank">
-            <span class="glyphicon glyphicon-file"></span> PDF for SGA
+            <span class="bi bi-file-earmark"></span> PDF for SGA
         </a>
     {% endif %}
     {% if budget_form and budget_form.spent_lines and can_view_receipts %}
         <a href="?{{ budget_query }}&amp;format=zip" class="btn btn-primary">
-            <span class="glyphicon glyphicon-download-alt"></span> Every line's PDF (zip)
+            <span class="bi bi-download"></span> Every line's PDF (zip)
         </a>
     {% endif %}
-    <a href="{{ csv_url }}" class="btn btn-default">
-        <span class="glyphicon glyphicon-download-alt"></span> Download CSV
+    <a href="{{ csv_url }}" class="btn btn-outline-secondary">
+        <span class="bi bi-download"></span> Download CSV
     </a>
-    <button type="button" class="btn btn-default" onclick="window.print();">
-        <span class="glyphicon glyphicon-print"></span> Print
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print();">
+        <span class="bi bi-printer"></span> Print
     </button>
 {% endblock %}
 
@@ -43,20 +43,20 @@
     <div class="fin-panel fin-no-print">
         <div class="fin-panel-body">
             {% if takes == 'range' %}
-                <form method="get" class="form-inline">
+                <form method="get" class="lnl-form-inline">
                     <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                     <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label class="fin-regular" for="fin-report-from">From</label>
-                        <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control input-sm">
+                        <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control form-control-sm">
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label class="fin-regular" for="fin-report-to">to</label>
-                        <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control input-sm">
+                        <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control form-control-sm">
                     </div>
                     {% if fund_choices %}
-                        <div class="form-group">
-                            <select name="fund" class="form-control input-sm">
+                        <div class="mb-3">
+                            <select name="fund" class="form-select form-control-sm">
                                 <option value="">Every fund</option>
                                 {% for choice in fund_choices %}
                                     <option value="{{ choice.slug }}" {% if fund and fund.pk == choice.pk %}selected{% endif %}>{{ choice.name }} only</option>
@@ -64,7 +64,7 @@
                             </select>
                         </div>
                     {% endif %}
-                    <button type="submit" class="btn btn-default">Apply</button>
+                    <button type="submit" class="btn btn-outline-secondary">Apply</button>
                     {% if range_from or range_to %}
                         <a href="?{{ filter_state.querystring }}{% if fund %}&amp;fund={{ fund.slug }}{% endif %}" class="btn btn-link">Back to the fiscal year</a>
                     {% endif %}
@@ -73,41 +73,41 @@
                     With no dates, the report covers the fiscal year chosen above.
                 </div>
             {% elif takes == 'trend' %}
-                <form method="get" class="form-inline">
+                <form method="get" class="lnl-form-inline">
                     <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                     <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                    <div class="form-group">
-                        <select name="by" class="form-control input-sm" aria-label="Columns">
+                    <div class="mb-3">
+                        <select name="by" class="form-select form-control-sm" aria-label="Columns">
                             {% for value, label in trend_groupings %}
                                 <option value="{{ value }}" {% if trend_by == value %}selected{% endif %}>{{ label }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="form-group">
-                        <select name="measure" class="form-control input-sm" aria-label="Count">
+                    <div class="mb-3">
+                        <select name="measure" class="form-select form-control-sm" aria-label="Count">
                             {% for value, label in trend_measures %}
                                 <option value="{{ value }}" {% if trend_measure == value %}selected{% endif %}>{{ label }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-default">Apply</button>
+                    <button type="submit" class="btn btn-outline-secondary">Apply</button>
                 </form>
                 <div class="fin-muted fin-mt-8">
                     Ends with the fiscal year chosen above. The Event Production / Projection switch does not apply.
                 </div>
             {% elif takes == 'request' %}
                 {% if fr_choices %}
-                    <form method="get" class="form-inline">
+                    <form method="get" class="lnl-form-inline">
                         <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                         <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                        <div class="form-group">
-                            <select name="request" class="form-control input-sm" aria-label="Funding request">
+                        <div class="mb-3">
+                            <select name="request" class="form-select form-control-sm" aria-label="Funding request">
                                 {% for choice in fr_choices %}
                                     <option value="{{ choice.pk }}" {% if fr and fr.pk == choice.pk %}selected{% endif %}>{{ choice.picker_label }}</option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <button type="submit" class="btn btn-default">Apply</button>
+                        <button type="submit" class="btn btn-outline-secondary">Apply</button>
                         {% if fr %}
                             <a href="{% url 'finance:fr-detail' fr.pk %}" class="btn btn-link">Open the request</a>
                         {% endif %}
@@ -122,17 +122,17 @@
                 </div>
             {% elif takes == 'budget' %}
                 {% if budget_choices %}
-                    <form method="get" class="form-inline">
+                    <form method="get" class="lnl-form-inline">
                         <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                         <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
-                        <div class="form-group">
-                            <select name="budget" class="form-control input-sm" aria-label="Budget">
+                        <div class="mb-3">
+                            <select name="budget" class="form-select form-control-sm" aria-label="Budget">
                                 {% for choice in budget_choices %}
                                     <option value="{{ choice.pk }}" {% if budget and budget.pk == choice.pk %}selected{% endif %}>{{ choice.name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <button type="submit" class="btn btn-default">Apply</button>
+                        <button type="submit" class="btn btn-outline-secondary">Apply</button>
                         {% if budget %}
                             <a href="{% url 'finance:fr-detail' budget.pk %}" class="btn btn-link">Open the budget</a>
                         {% endif %}
@@ -201,7 +201,7 @@
                     </thead>
                     <tbody>
                         {% for row, cells in section.lines %}
-                            <tr {% if row.tone == 'muted' %}class="fin-report-muted"{% elif row.tone == 'danger' %}class="danger"{% endif %}>
+                            <tr {% if row.tone == 'muted' %}class="fin-report-muted"{% elif row.tone == 'danger' %}class="table-danger"{% endif %}>
                                 {% for column, value in cells %}
                                     <td class="{% if column.is_numeric %}fin-num{% endif %} {% if column.wraps %}fin-wrap{% endif %} {% if column.coloured and value %}{{ value|money_class }}{% endif %}">
                                         {% if column.key == row.link and row.url %}<a href="{{ row.url }}">{% include 'finance/_report_cell.html' %}</a>{% else %}{% include 'finance/_report_cell.html' %}{% endif %}

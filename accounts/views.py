@@ -439,7 +439,7 @@ def user_preferences(request):
             form_data['srv'] = ['email', 'slack', 'sms']
             form.data = form_data
     context['form'] = form
-    return render(request, 'form_semanticui.html', context)
+    return render(request, 'form_centered.html', context)
 
 
 @login_required

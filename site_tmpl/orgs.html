@@ -16,7 +16,7 @@
             <td>
                 <a href="{% url "orgs:detail" org.id %}">{{org}}</a>
                 {% if org.delinquent %}
-                    <span class="glyphicon glyphicon-exclamation-sign" title="Delinquent client"></span>
+                    <span class="bi bi-exclamation-circle" title="Delinquent client"></span>
                 {% endif %}
             </td>
             <td>{{ org.exec_email }}</td>

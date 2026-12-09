@@ -12,12 +12,12 @@
     {% permission request.user has 'finance.manage_fundingrequest' %}
         <div class="btn-group">
             <button type="button" class="btn btn-primary dropdown-toggle"
-                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <span class="glyphicon glyphicon-plus"></span> New <span class="caret"></span>
+                    data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                <span class="bi bi-plus-lg"></span> New
             </button>
-            <ul class="dropdown-menu dropdown-menu-right">
-                <li><a href="{% url 'finance:fr-new' %}?kind=request">Funding request</a></li>
-                <li><a href="{% url 'finance:fr-new' %}?kind=budget">Budget</a></li>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{% url 'finance:fr-new' %}?kind=request">Funding request</a></li>
+                <li><a class="dropdown-item" href="{% url 'finance:fr-new' %}?kind=budget">Budget</a></li>
             </ul>
         </div>
     {% endpermission %}
@@ -129,7 +129,7 @@
                     {% empty %}
                         <tr><td colspan="10">
                             <div class="fin-empty">
-                                <span class="glyphicon glyphicon-inbox"></span>
+                                <span class="bi bi-inbox"></span>
                                 {% if closed_requests %}No open funding requests in this filter.{% else %}No funding requests in this filter.{% endif %}
                             </div>
                         </td></tr>
@@ -143,7 +143,7 @@
                 {% if closed_requests %}
                     <tbody class="fin-fold-body">
                         <tr class="fin-fold-row collapsed" role="button" tabindex="0"
-                            data-toggle="collapse" data-target="#fin-closed-requests"
+                            data-bs-toggle="collapse" data-bs-target="#fin-closed-requests"
                             aria-expanded="false" aria-controls="fin-closed-requests">
                             <td colspan="10">Closed ({{ closed_requests|length }})</td>
                         </tr>
@@ -204,12 +204,12 @@
                                 {{ row.budget.total_deposited|money }}
                                 <div class="fin-muted">{{ row.budget.deposit_status }}</div>
                             </td>
-                            <td><a href="{% url 'finance:fr-detail' row.budget.pk %}" class="btn btn-default">&rsaquo;</a></td>
+                            <td><a href="{% url 'finance:fr-detail' row.budget.pk %}" class="btn btn-outline-secondary">&rsaquo;</a></td>
                         </tr>
                     {% empty %}
                         <tr><td colspan="9">
                             <div class="fin-empty">
-                                <span class="glyphicon glyphicon-inbox"></span>
+                                <span class="bi bi-inbox"></span>
                                 No budget in this filter.
                             </div>
                         </td></tr>

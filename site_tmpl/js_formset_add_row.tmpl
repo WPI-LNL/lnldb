@@ -4,23 +4,9 @@
         $('#form_data').append($('#empty_form').html().replace(/__prefix__/g, form_idx));
         // console.log('Adding field ' + form_idx);
         $('#id_{{formset.prefix}}-TOTAL_FORMS').val(parseInt(form_idx) + 1);
-        $('#form_data>tr:last-child>td:first').find('input[type=text]').focus();
+        $('#form_data>tr:last-child>td').first().find('input[type=text]').trigger('focus');
 
 
-        // Adds datepicker/timepicker popup for forms which contain date/time fields
-        $(".dateinput").datepicker({
-                    format: 'yyyy-mm-dd',
-                    clearBtn: true,
-                    todayBtn: true,
-                    todayHighlight: true,
-                    orientation: 'top'
-                });
-        $(".timeinput").timepicker({
-                    minuteStep: 1,
-                    showInputs: true,
-                    defaultTime: '',
-                    showMeridian: true
-                });
         $('#form_data').get(0).dispatchEvent(new CustomEvent('formset:row-added'))
     }
     $('#add_form').click(function() {

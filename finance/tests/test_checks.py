@@ -200,7 +200,9 @@ class SaveAnywayPageTests(FinanceViewTestCase):
         self.assertContains(response, 'name="override-confirm"')
         self.assertContains(response, 'name="override-reason"')
         # In the amber box, not again in red beside the box.
-        self.assertNotIn('has-error', response.content.decode().split('fin-override')[0])
+        above_the_box = response.content.decode().split('fin-override')[0]
+        self.assertNotIn('lnl-has-error', above_the_box)
+        self.assertNotIn('is-invalid', above_the_box)
 
     def test_save_anyway_with_a_reason_saves_and_records_it(self):
         first = self.client.post(reverse('finance:fr-new'), request_post())

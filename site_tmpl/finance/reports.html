@@ -27,10 +27,10 @@
                                 </div>
                             </td>
                             <td class="fin-nowrap" style="width:140px;">
-                                <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}" class="btn btn-default">View</a>
+                                <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}" class="btn btn-outline-secondary">View</a>
                                 {% if item.takes != 'request' %}
-                                    <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-default">
-                                        <span class="glyphicon glyphicon-download-alt"></span> CSV
+                                    <a href="{% url 'finance:report' item.slug %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-outline-secondary">
+                                        <span class="bi bi-download"></span> CSV
                                     </a>
                                 {% endif %}
                             </td>
@@ -43,9 +43,9 @@
                             <div class="fin-muted">Fiscal year and side, or the ledger's own filters</div>
                         </td>
                         <td class="fin-nowrap">
-                            <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}" class="btn btn-default">View</a>
-                            <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-default">
-                                <span class="glyphicon glyphicon-download-alt"></span> CSV
+                            <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}" class="btn btn-outline-secondary">View</a>
+                            <a href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}&amp;format=csv" class="btn btn-outline-secondary">
+                                <span class="bi bi-download"></span> CSV
                             </a>
                         </td>
                     </tr>

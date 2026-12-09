@@ -2,12 +2,12 @@
 {% load lnldb_tags %}
 {% block content %}
 
-    <p class="lead">
+    <nav aria-label="breadcrumb">
         {% block breadcrumbs %}
             {% if breadcrumbs %}
                 <ol class="breadcrumb">
                     {% for pair in breadcrumbs %}
-                        <li>
+                        <li class="breadcrumb-item{% if forloop.last %} active{% endif %}">
                             {% if pair|is_list %}
                                 <a href="{{ pair.1 }}">{{ pair.0 }}</a>
                             {% else %}
@@ -18,11 +18,11 @@
                 </ol>
             {% endif %}
         {% endblock %}
-    </p>
+    </nav>
 
     <div class="row">
         <div class="col-md-12">
-            <div class="jumbotron">
+            <div class="lnl-jumbotron">
                 <h1>
                 {% block jumbotitle %}
 
@@ -36,7 +36,7 @@
                 </h2>
 
 
-                <div class="actions pull-right">
+                <div class="actions float-end">
                     <div class="btn-group">
                         {% block buttons %}
 

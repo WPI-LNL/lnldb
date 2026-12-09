@@ -36,7 +36,7 @@ house format. It follows the same rule as every other field: one chip at most,
 offered only when a single event leads outright -- see
 finance.suggestions.suggest_expense_event.
 {% endcomment %}
-<div class="form-group fin-field fin-field-{{ size|default:"md" }}">
+<div class="mb-3 fin-field fin-field-{{ size|default:"md" }}">
     <label for="{{ field.id_for_label }}"
            {% if field.help_text %}title="{{ field.help_text }}"{% endif %}>{{ label }}</label>
     {{ field }}

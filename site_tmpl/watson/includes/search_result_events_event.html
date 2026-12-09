@@ -1,7 +1,7 @@
 {% extends 'watson/includes/search_result_item.html' %}
 {% load markdown_deux_tags %}
 {% block search_result %}
-    <h2><span class="glyphicon glyphicon-{{ result.object.glyphicon|default_if_none:'asterisk' }}"
+    <h2><span class="bi bi-{{ result.object.icon|default_if_none:'asterisk'  }}"
               aria-hidden="true"></span> <a
             href="{% url 'events:detail' result.object.id %}">{{ result.title }}
         ({{ result.object.short_services }})</a>
