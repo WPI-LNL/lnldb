@@ -82,6 +82,6 @@ No new visual look; no stored-data changes except none planned (duration kept); 
 - To close when this branch merges: #818, #971 (duplicate of #818), #744, #873, #978, #1033, #329, #582, #804, #398, #724, #426, #732, #994, #1006, #1007, #1034, #598, #1001, #1010, #602, #995, #605, #904, #555. Before closing #1033, confirm on production that the oldest events can be reached.
 - #1046 (sending email over OAuth2) is the biggest risk to this work. If Microsoft turns off basic authentication, every meeting invite and notice fixed here stops sending.
 - Still open: #968 (the user has not decided how the projection filter should relate to services), #808, and #805. #805 would change the rule `notice_events` applies.
-- The design checker flags the original greys and line spacing in `site_tmpl/emails/email_base.html` (the header links, title and footer, plus sample content no email shows). They were left for a restyle of the emails.
+- The design checker's findings (email greys, link blue and footer spacing; finance side-bar banners and Projection row stripes; Arial on the log-in-as button) were fixed in ed0863e.
 - e90389b is large (the pager, Cancel, the event table and the consistency pass together). It can be split for review if a reviewer asks.
 - Another agent works in this repository at the same time. Commit only files you changed, staged by name.
