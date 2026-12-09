@@ -116,12 +116,19 @@ def viewattendance(request, mtg_id):
     yest = now + datetime.timedelta(days=-1)
     morethanaweek = now + datetime.timedelta(days=7, hours=12)
 
-    upcoming = BaseEvent.objects.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek)
+    # The events tab may only name events the reader could otherwise see (#732).
+    visible = BaseEvent.objects.all()
+    if not request.user.has_perm('events.view_hidden_event'):
+        visible = visible.exclude(sensitive=True)
+    if not request.user.has_perm('events.view_test_event'):
+        visible = visible.exclude(test_event=True)
+
+    upcoming = visible.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek)
     context['events'] = upcoming.prefetch_related('ccinstances__crew_chief') \
         .prefetch_related('ccinstances__service')
 
     lessthantwoweeks = morethanaweek + datetime.timedelta(days=7)
-    future = BaseEvent.objects.filter(datetime_start__gte=morethanaweek, datetime_start__lte=lessthantwoweeks).order_by(
+    future = visible.filter(datetime_start__gte=morethanaweek, datetime_start__lte=lessthantwoweeks).order_by(
         'datetime_start').prefetch_related('ccinstances__crew_chief') \
         .prefetch_related('ccinstances__service')
     context['future'] = future

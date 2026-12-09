@@ -522,6 +522,29 @@ class EventBasicViewTest(ViewTestCase):
         self.e.refresh_from_db()
         self.assertFalse(self.e.closed)
 
+    def test_approve_does_not_name_sensitive_unbilled_events(self):
+        """ The approval page warns about a client's unpaid bills without naming sensitive events (#426). """
+        import datetime
+        from finance.models import Billing
+        self.setup()
+        self.e3.org.add(self.org)
+        for event, sensitive in ((self.e, False), (self.e2, True)):
+            event.sensitive = sensitive
+            event.save()
+            event.org.add(self.org)
+            Billing.objects.create(event=event, date_billed=datetime.date.today(), amount=10)
+        for codename in ('approve_event', 'view_events'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+
+        page = self.client.get(reverse("events:approve", args=[self.e3.pk])).content.decode()
+        self.assertIn("Test Event", page)
+        self.assertNotIn("Other Test Event", page)
+        self.assertIn("1 sensitive event", page)
+
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        page = self.client.get(reverse("events:approve", args=[self.e3.pk])).content.decode()
+        self.assertIn("Other Test Event", page)
+
     def test_approve(self):
         self.setup()
         # By default, should not have permission to approve events

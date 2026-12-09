@@ -36,6 +36,14 @@ def get_default_email():
 
 
 @python_2_unicode_compatible
+def notice_events(events):
+    """
+    The events a meeting notice may list, soonest first: never a sensitive or a test event (#732). Used both
+    for the events offered when writing a notice and for the events shown in one already sent.
+    """
+    return events.exclude(sensitive=True).exclude(test_event=True).order_by('datetime_start')
+
+
 class Meeting(models.Model):
     icon = 'briefcase'
     datetime = models.DateTimeField(verbose_name="Start Time")
@@ -129,7 +137,10 @@ class MeetingAnnounce(models.Model):
 
     @property
     def reverse_ordered_events(self):
-        return self.events.order_by('datetime_start')
+        """The events this notice lists, soonest first. Sensitive and test events are never listed (#732), even
+        on notices saved before the pickers left them out: a notice goes to a mailing list and has a public web
+        version."""
+        return notice_events(self.events)
 
 
 @python_2_unicode_compatible
@@ -177,4 +188,7 @@ class CCNoticeSend(models.Model):
 
     @property
     def reverse_ordered_events(self):
-        return self.events.order_by('datetime_start')
+        """The events this notice lists, soonest first. Sensitive and test events are never listed (#732), even
+        on notices saved before the pickers left them out: a notice goes to a mailing list and has a public web
+        version."""
+        return notice_events(self.events)

@@ -103,10 +103,18 @@ def approval(request, id):
                                        .filter(cancelled=False)\
                                        .filter(test_event=False)\
                                        .distinct()
-        unbilled_events = map(str, unbilled_events)
-        if event.org.exists() and unbilled_events:
+        # Name only the events this officer may see; the rest are counted, not named (#426).
+        named, hidden = [], 0
+        for unbilled in unbilled_events:
+            if unbilled.sensitive and not request.user.has_perm('events.view_hidden_event', unbilled):
+                hidden += 1
+            else:
+                named.append(str(unbilled))
+        if hidden:
+            named.append("%d sensitive event%s" % (hidden, "" if hidden == 1 else "s"))
+        if event.org.exists() and named:
             messages.add_message(request, messages.WARNING, "Organization has unbilled events: %s" % ", ".join(
-                unbilled_events))
+                named))
         for org in event.org.filter(delinquent=True):
             messages.add_message(request, messages.WARNING, "The client '%s' has been marked as delinquent. \
                     This means that the client has one or more long-outstanding bills which they should be required to \

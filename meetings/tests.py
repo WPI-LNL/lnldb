@@ -334,3 +334,58 @@ class MeetingsViewTest(ViewTestCase):
 
         # Check that the meeting was actually deleted
         self.assertFalse(models.Meeting.objects.filter(pk=pk).exists())
+
+
+class SensitiveEventsInNoticesTest(ViewTestCase):
+    """ Sensitive and test events never reach a meeting notice or the meeting page's events tab (#732). """
+
+    def setUp(self):
+        super().setUp()
+        from events.tests.generators import Event2019Factory
+        self.meeting = models.Meeting.objects.create(
+            datetime=timezone.now(), meeting_type=models.MeetingType.objects.create(name='Exec'))
+        self.open_event = Event2019Factory.create(event_name="Open Gala", approved=True)
+        self.secret = Event2019Factory.create(event_name="Secret Summit", approved=True, sensitive=True)
+        self.testing = Event2019Factory.create(event_name="Pretend Party", approved=True, test_event=True)
+        for codename in ('send_mtg_notice', 'view_mtg_attendance'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+
+    def test_pickers_leave_them_out(self):
+        from meetings.forms import AnnounceCCSendForm, AnnounceSendForm
+        for form in (AnnounceSendForm(self.meeting), AnnounceCCSendForm(self.meeting)):
+            offered = list(form.fields['events'].queryset)
+            self.assertIn(self.open_event, offered)
+            self.assertNotIn(self.secret, offered)
+            self.assertNotIn(self.testing, offered)
+
+    def test_old_notices_do_not_list_them(self):
+        recipient = models.TargetEmailList.objects.create(name="Test", email="test@wpi.edu")
+        notice = models.MeetingAnnounce.objects.create(meeting=self.meeting, subject="Hi", message="x",
+                                                       email_to=recipient)
+        notice.events.add(self.open_event, self.secret, self.testing)
+        cc = models.CCNoticeSend.objects.create(meeting=self.meeting, email_to=recipient)
+        cc.events.add(self.open_event, self.secret, self.testing)
+        for sent in (notice, cc):
+            self.assertEqual(list(sent.reverse_ordered_events), [self.open_event])
+
+        from emails.generators import generate_notice_cc_email, generate_notice_email
+        for email in (generate_notice_email(notice), generate_notice_cc_email(cc)):
+            bodies = email.body + ''.join(content for content, _ in email.alternatives)
+            self.assertIn("Open Gala", bodies)
+            self.assertNotIn("Secret Summit", bodies)
+            self.assertNotIn("Pretend Party", bodies)
+
+        page = self.client.get(reverse("meetings:detail", args=[self.meeting.pk])).content.decode()
+        self.assertIn("Open Gala", page)
+        self.assertNotIn("Secret Summit", page)
+
+    def test_events_tab_needs_permission(self):
+        page = self.client.get(reverse("meetings:detail", args=[self.meeting.pk])).content.decode()
+        self.assertIn("Open Gala", page)
+        self.assertNotIn("Secret Summit", page)
+        self.assertNotIn("Pretend Party", page)
+
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)  # drop the permission cache
+        page = self.client.get(reverse("meetings:detail", args=[self.meeting.pk])).content.decode()
+        self.assertIn("Secret Summit", page)

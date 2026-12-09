@@ -126,12 +126,12 @@
 
                                         <br/>{{ announce.message | markdown }} <br/>
 
-                                        {% if announce.events.exists %}
+                                        {% with notice_events=announce.reverse_ordered_events %}{% if notice_events %}
                                             <b>Events:</b> <br/>
-                                            {% for event in announce.events.all %}
+                                            {% for event in notice_events %}
                                                 {{ event.event_name }}<br/>
                                             {% endfor %}
-                                        {% endif %}
+                                        {% endif %}{% endwith %}
 
                                         <br/>
                                         <a href="{% url "emails:pre-meeting" announce.uuid %}" class="cm-webversion">View
@@ -154,12 +154,12 @@
 
                                         <br/>{{ announce.addtl_message | markdown }} <br/>
 
-                                        {% if announce.events.exists %}
+                                        {% with notice_events=announce.reverse_ordered_events %}{% if notice_events %}
                                             <b>Events:</b> <br/>
-                                            {% for event in announce.events.all %}
+                                            {% for event in notice_events %}
                                                 {{ event.event_name }}<br/>
                                             {% endfor %}
-                                        {% endif %}
+                                        {% endif %}{% endwith %}
 
                                     <a href="{% url "emails:post-meeting" announce.uuid %}" class="cm-webversion">View Online</a>
                                     </div>
