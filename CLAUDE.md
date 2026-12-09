@@ -1,6 +1,6 @@
 # LNLDB
 
-The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 4.2, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 on Linux.
+The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 5.2 LTS, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 on Linux.
 
 `PRODUCT.md` says who uses it and the product principles. Read it before any UI or UX work.
 
@@ -26,6 +26,7 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 - **Menus come only from `data/navigation.py`.** Give a new page's menu entry the same permission the page itself checks. The rule: the tab row owns navigation, and the page header owns the actions on that page.
 - **Bootstrap 5 only.** `data/tests/test_front_end.py` fails if Bootstrap 3 or 4 markup or a CDN link comes back. Every page has to work in both light and dark mode; see `docs/develop/front-end.rst`.
 - **`requirements.txt` and `requirements_server.txt` are generated.** Never edit them by hand. Change the lists in `requirements/` and regenerate both with `uv pip compile`; the commands and the rules are under "Dependencies" in `docs/develop/contribute.rst`. Only a package our own code imports goes in the lists.
+- **Don't copy Django's admin templates into `site_tmpl/admin/`.** Copies stop following Django upgrades; 39 stale ones crashed the admin on Django 5.2. The only override is `site_tmpl/admin/base_site.html` (LNL's name and colours); change the admin through `ModelAdmin` options or that file.
 - **No real data in anything public.** Screenshots, fixtures, PR text and docs use invented names and figures. The repository is public.
 - **Removed features stay removed:** the old equipment inventory, MDM and software inventory, password rotation, the Snipe checkout pages, Slack message reports, the Messages page (SMS, announcements), Workshops (the models, the officer pages and the public `/workshops/` page), Spotify song requests, the API's token flow (token request and fetch, registered applications, the crew attendance endpoint), the old event search (`/db/oldsearch`), the `acct` app and everything RT. The workorder wizard's old back end was removed too; the wizard will be rebuilt with the events overhaul. `inventory/api.py` (the Snipe-IT client) is kept on purpose, so checkout can be rebuilt on it.
 - **No hardcoded vocabularies.** Lists people may want to change (categories, sources, codes, rules, colours) are models editable in the Django admin, seeded by a migration, not constants in code. A change to them should never need a code push.

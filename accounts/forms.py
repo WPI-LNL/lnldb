@@ -157,12 +157,8 @@ class UserAddForm(UserCreationForm):
         )
         super(UserAddForm, self).__init__(*args, **kwargs)
 
-    # the rest is to make passwords optional.
-    def clean_password2(self):
-        if self.cleaned_data['password1'] or self.cleaned_data['password2']:
-            return super(UserAddForm, self).clean_password2()
-        else:
-            return ""
+    # Passwords are optional: __init__ makes both boxes not required, and Django's own
+    # validate_passwords only complains when both are filled in and differ.
 
     def save(self, commit=True):
         # we want to bypass UserCreationForm's save.

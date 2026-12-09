@@ -3434,41 +3434,41 @@ class ParsedTransaction(models.Model):
         )
         constraints = [
             # A zero-amount slice is always a data-entry mistake.
-            models.CheckConstraint(check=~Q(amount=0), name='finance_slice_amount_nonzero'),
+            models.CheckConstraint(condition=~Q(amount=0), name='finance_slice_amount_nonzero'),
             # Encumbrances have no bank line yet, so they cannot be settled.
             models.CheckConstraint(
-                check=Q(parent_transaction__isnull=False) | Q(status='pending'),
+                condition=Q(parent_transaction__isnull=False) | Q(status='pending'),
                 name='finance_encumbrance_must_be_pending'),
             # Expenses and refunds may not be classified as non-event revenue,
             # nor be a multi-bill's payment. linked_event is deliberately
             # absent: an expense may name the event it was incurred for. See
             # SHARED_FIELDS above.
             models.CheckConstraint(
-                check=(Q(amount__gt=0, refund_of__isnull=True)
-                       | Q(non_event_revenue_type__isnull=True, linked_multibill__isnull=True)),
+                condition=(Q(amount__gt=0, refund_of__isnull=True)
+                           | Q(non_event_revenue_type__isnull=True, linked_multibill__isnull=True)),
                 name='finance_no_revenue_routing_on_expense'),
             # A multi-bill's payment names the bill, and nothing else that says
             # where the money came from: its events take their shares from it.
             models.CheckConstraint(
-                check=(Q(linked_multibill__isnull=True)
-                       | Q(linked_event__isnull=True, non_event_revenue_type__isnull=True)),
+                condition=(Q(linked_multibill__isnull=True)
+                           | Q(linked_event__isnull=True, non_event_revenue_type__isnull=True)),
                 name='finance_multibill_payment_names_only_the_bill'),
             # Revenue may not carry expense routing. fund_source is absent for
             # the same reason linked_event is above: income goes into a fund.
             models.CheckConstraint(
-                check=(Q(amount__lt=0)
-                       | Q(refund_of__isnull=False)
-                       | Q(lnl_spend_category__isnull=True, fr_line_target__isnull=True)),
+                condition=(Q(amount__lt=0)
+                           | Q(refund_of__isnull=False)
+                           | Q(lnl_spend_category__isnull=True, fr_line_target__isnull=True)),
                 name='finance_no_expense_routing_on_revenue'),
             # A refund credits money back; it can never be negative.
             models.CheckConstraint(
-                check=Q(refund_of__isnull=True) | Q(amount__gt=0),
+                condition=Q(refund_of__isnull=True) | Q(amount__gt=0),
                 name='finance_refund_must_be_positive'),
             # Spending against a request names its line; SGA paying for that
             # spending names the request. One entry is one or the other, or a
             # reimbursement would also count as a draw on the award.
             models.CheckConstraint(
-                check=Q(funding_request__isnull=True) | Q(fr_line_target__isnull=True),
+                condition=Q(funding_request__isnull=True) | Q(fr_line_target__isnull=True),
                 name='finance_sga_payment_is_not_a_charge'),
         ]
 
@@ -4198,9 +4198,9 @@ class FundTransfer(models.Model):
         ordering = ('-date', '-pk')
         verbose_name = "Fund Transfer"
         constraints = (
-            models.CheckConstraint(check=Q(amount__gt=0),
+            models.CheckConstraint(condition=Q(amount__gt=0),
                                    name='finance_transfer_amount_positive'),
-            models.CheckConstraint(check=~Q(from_fund=models.F('to_fund')),
+            models.CheckConstraint(condition=~Q(from_fund=models.F('to_fund')),
                                    name='finance_transfer_between_two_funds'),
         )
 
@@ -4548,11 +4548,11 @@ class MultiBillingCharge(models.Model):
         verbose_name = "Multi-bill charge"
         constraints = (
             models.CheckConstraint(
-                check=(Q(kind='percent', percent__isnull=False, unit_price__isnull=True)
-                       | (~Q(kind='percent') & Q(unit_price__isnull=False, percent__isnull=True))),
+                condition=(Q(kind='percent', percent__isnull=False, unit_price__isnull=True)
+                           | (~Q(kind='percent') & Q(unit_price__isnull=False, percent__isnull=True))),
                 name='finance_multibill_charge_priced_by_kind'),
             models.CheckConstraint(
-                check=Q(kind='rental') | Q(rental_fee_percent__isnull=True),
+                condition=Q(kind='rental') | Q(rental_fee_percent__isnull=True),
                 name='finance_multibill_charge_fee_on_rentals_only'),
         )
 
@@ -4639,7 +4639,7 @@ class NoBillNeeded(models.Model):
         verbose_name = "No bill needed"
         verbose_name_plural = "No bill needed"
         constraints = (
-            models.CheckConstraint(check=~Q(reason='other') | ~Q(note=''),
+            models.CheckConstraint(condition=~Q(reason='other') | ~Q(note=''),
                                    name='finance_no_bill_needed_other_has_a_note'),
         )
 

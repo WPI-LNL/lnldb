@@ -8,10 +8,8 @@ arabic-reshaper==3.0.0
     # via
     #   -c requirements/constraints.txt
     #   xhtml2pdf
-asgiref==3.8.1
-    # via
-    #   -c requirements/constraints.txt
-    #   django
+asgiref==3.13.0
+    # via django
 asn1crypto==1.5.1
     # via
     #   -c requirements/constraints.txt
@@ -47,9 +45,8 @@ certifi==2024.12.14
     #   -c requirements/constraints.txt
     #   requests
     #   sentry-sdk
-cffi==1.17.1
+cffi==2.1.1
     # via
-    #   -c requirements/constraints.txt
     #   cairocffi
     #   cryptography
     #   weasyprint
@@ -79,13 +76,10 @@ coveralls==4.0.1
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/dev.in
-crispy-bootstrap5==2026.3
+crispy-bootstrap5==2026.9
+    # via -r requirements/base.in
+cryptography==51.0.1
     # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-cryptography==44.0.0
-    # via
-    #   -c requirements/constraints.txt
     #   msal
     #   pyhanko
     #   pyhanko-certvalidator
@@ -103,13 +97,8 @@ defusedxml==0.7.1
     #   -c requirements/constraints.txt
     #   cairosvg
     #   pysaml2
-dictor==0.1.12
+django==5.2.20
     # via
-    #   -c requirements/constraints.txt
-    #   grafana-django-saml2-auth
-django==4.2.13
-    # via
-    #   -c requirements/constraints.txt
     #   -r requirements/base.in
     #   crispy-bootstrap5
     #   django-ajax-selects
@@ -124,6 +113,7 @@ django==4.2.13
     #   django-js-asset
     #   django-multiselectfield
     #   django-multiupload
+    #   django-permission2
     #   django-polymorphic
     #   django-recurrence
     #   django-reversion
@@ -131,96 +121,68 @@ django==4.2.13
     #   djangorestframework
     #   drf-spectacular
     #   model-bakery
-django-ajax-selects @ git+https://github.com/SukiCZ/django-ajax-selects.git@9be8292263dc03e14eeba00031f56304dcf5f8fd
+django-ajax-selects==3.0.3
     # via -r requirements/base.in
-django-appconf==1.0.6
+django-appconf==1.2.0
+    # via django-permission2
+django-crispy-forms==2.7
     # via
-    #   -c requirements/constraints.txt
-    #   django-permission2
-django-crispy-forms==2.3
-    # via
-    #   -c requirements/constraints.txt
     #   -r requirements/base.in
     #   crispy-bootstrap5
-django-debug-toolbar==4.4.6
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/dev.in
+django-debug-toolbar==9.0.0
+    # via -r requirements/dev.in
 django-easymde==1.0.4
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/base.in
-django-environ==0.11.2
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-extensions==3.2.3
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-formtools==2.5.1
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-hijack==3.7.1
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-ical==1.9.2
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
+django-environ==0.14.0
+    # via -r requirements/base.in
+django-extensions==4.1
+    # via -r requirements/base.in
+django-formtools==2.7
+    # via -r requirements/base.in
+django-hijack==3.7.9 ; python_full_version < '3.14'
+    # via -r requirements/base.in
+django-hijack==3.8.1 ; python_full_version >= '3.14'
+    # via -r requirements/base.in
+django-ical==1.10.0
+    # via -r requirements/base.in
 django-jchart==0.4.2
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/base.in
-django-js-asset==3.0.1
-    # via
-    #   -c requirements/constraints.txt
-    #   django-mptt
+django-js-asset==5.0.0
+    # via django-mptt
 django-markdown-deux==1.0.6
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/base.in
-django-mptt==0.16.0
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-multiselectfield==0.1.13
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
+django-mptt==0.22.0
+    # via -r requirements/base.in
+django-multiselectfield==1.0.1
+    # via -r requirements/base.in
 django-multiupload==0.6.1
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/base.in
-django-permission2==2.1.0
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-polymorphic==3.1.0
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-recurrence==1.11.1
-    # via
-    #   -c requirements/constraints.txt
-    #   django-ical
-django-reversion==5.1.0
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
-django-storages==1.14.4
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
+django-permission2==2.2.0
+    # via -r requirements/base.in
+django-polymorphic==4.11.7
+    # via -r requirements/base.in
+django-recurrence==1.15.1
+    # via django-ical
+django-reversion==6.5.2
+    # via -r requirements/base.in
+django-saml2-auth-community==3.23.0
+    # via -r requirements/base.in
+django-storages==1.14.6
+    # via -r requirements/base.in
 django-watson==1.6.3
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/base.in
-djangorestframework==3.15.2
+djangorestframework==3.18.3
     # via
-    #   -c requirements/constraints.txt
     #   -r requirements/base.in
     #   drf-spectacular
 docopt==0.6.2
@@ -232,10 +194,8 @@ docutils==0.21.2
     #   -c requirements/constraints.txt
     #   sphinx
     #   sphinx-rtd-theme
-drf-spectacular==0.28.0
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
+drf-spectacular==0.30.0
+    # via -r requirements/base.in
 elementpath==4.7.0
     # via
     #   -c requirements/constraints.txt
@@ -244,10 +204,8 @@ et-xmlfile==2.0.0
     # via
     #   -c requirements/constraints.txt
     #   openpyxl
-factory-boy==3.3.1
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/dev.in
+factory-boy==3.3.3
+    # via -r requirements/dev.in
 faker==33.1.0
     # via
     #   -c requirements/constraints.txt
@@ -256,10 +214,6 @@ flake8==7.3.0
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/dev.in
-grafana-django-saml2-auth==3.18.1
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
 html5lib==1.1
     # via
     #   -c requirements/constraints.txt
@@ -319,14 +273,10 @@ mccabe==0.7.0
     # via
     #   -c requirements/constraints.txt
     #   flake8
-model-bakery==1.20.0
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/dev.in
-msal==1.31.1
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
+model-bakery==1.25.0
+    # via -r requirements/dev.in
+msal==1.40.0
+    # via -r requirements/base.in
 openpyxl==3.1.5
     # via
     #   -c requirements/constraints.txt
@@ -355,10 +305,8 @@ pycodestyle==2.14.0
     # via
     #   -c requirements/constraints.txt
     #   flake8
-pycparser==2.22
-    # via
-    #   -c requirements/constraints.txt
-    #   cffi
+pycparser==3.12 ; implementation_name != 'PyPy'
+    # via cffi
 pyflakes==3.4.0
     # via
     #   -c requirements/constraints.txt
@@ -376,15 +324,12 @@ pyhanko-certvalidator==0.26.5
     #   -c requirements/constraints.txt
     #   pyhanko
     #   xhtml2pdf
-pyjwt==2.10.1
+pyjwt==2.15.1
     # via
-    #   -c requirements/constraints.txt
-    #   grafana-django-saml2-auth
+    #   django-saml2-auth-community
     #   msal
-pyopenssl==24.3.0
-    # via
-    #   -c requirements/constraints.txt
-    #   pysaml2
+pyopenssl==26.5.1
+    # via pysaml2
 pypdf==5.1.0
     # via
     #   -c requirements/constraints.txt
@@ -392,10 +337,8 @@ pypdf==5.1.0
     #   xhtml2pdf
 pyphen==0.19.0
     # via weasyprint
-pysaml2==7.5.0
-    # via
-    #   -c requirements/constraints.txt
-    #   grafana-django-saml2-auth
+pysaml2==7.5.5
+    # via django-saml2-auth-community
 python-bidi==0.4.2
     # via
     #   -c requirements/constraints.txt
@@ -407,10 +350,6 @@ python-dateutil==2.9.0.post0
     #   django-recurrence
     #   faker
     #   icalendar
-    #   pysaml2
-pytz==2024.2
-    # via
-    #   -c requirements/constraints.txt
     #   pysaml2
 pyyaml==6.0.2
     # via
@@ -519,9 +458,8 @@ sphinxcontrib-serializinghtml==2.0.0
     # via
     #   -c requirements/constraints.txt
     #   sphinx
-sqlparse==0.5.3
+sqlparse==0.6.1
     # via
-    #   -c requirements/constraints.txt
     #   django
     #   django-debug-toolbar
 svglib==1.5.1
@@ -539,13 +477,13 @@ tinycss2==1.4.0
     #   cssselect2
     #   svglib
     #   weasyprint
-typing-extensions==4.12.2
+typing-extensions==4.16.0
     # via
-    #   -c requirements/constraints.txt
+    #   django-polymorphic
     #   faker
-tzdata==2024.2
+    #   pyopenssl
+tzdata==2026.6
     # via
-    #   -c requirements/constraints.txt
     #   django
     #   icalendar
     #   tzlocal
@@ -577,10 +515,8 @@ webencodings==0.5.1
     #   cssselect2
     #   html5lib
     #   tinycss2
-whitenoise==6.8.2
-    # via
-    #   -c requirements/constraints.txt
-    #   -r requirements/base.in
+whitenoise==6.12.0
+    # via -r requirements/base.in
 xhtml2pdf==0.2.16
     # via
     #   -c requirements/constraints.txt

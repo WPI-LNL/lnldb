@@ -1,6 +1,6 @@
 # Django 5.2 LTS and dependency upgrade
 
-Status: Phase 1 built on branch `django-5.2`, waiting for review. Phases 2 to 5 not started.
+Status: Phases 1 and 2 built on branch `django-5.2`; Phase 2 waiting for review. Phases 3 to 5 not started.
 
 ## Goal
 
@@ -70,6 +70,7 @@ Most of these now require Django 5.2, so they cannot move earlier.
 | django-multiselectfield | 0.1.13 | 1.0.1 | Named in four `accounts` migrations. |
 | django-storages | 1.14.4 | 1.14.6 | |
 | grafana-django-saml2-auth | 3.18.1 | django-saml2-auth-community 3.23.0 | The package was renamed and the old name is marked inactive. Same module, `django_saml2_auth`. Login is tested by hand, see Risks. |
+| msal, PyJWT, pysaml2, pyOpenSSL, cryptography | 1.31.1, 2.10.1, 7.5.0, 24.3.0, 44.0.0 | 1.40.0, 2.15.1, 7.5.5, 26.5.1, 51.0.1 | Moved here from Phase 3: the SAML package needs PyJWT 2.13+, which needs a newer msal, and pysaml2 7.5.5 needs pyOpenSSL 26. They are the login stack, so they move with it. |
 | django-ajax-selects | a commit on a personal fork (3.0.2) | 3.0.3 from PyPI | The fork's fix (a crash when `django.jQuery` is undefined) was merged upstream and released in 3.0.3. Check the lookup boxes in a browser after switching. |
 | model-bakery, factory_boy | 1.20.0, 3.3.1 | 1.25.0, 3.3.3 | Tests only. |
 | whitenoise, mysqlclient | 6.8.2, 2.2.6 | 6.12.0, 2.3.2 | |
@@ -84,7 +85,7 @@ Most of these now require Django 5.2, so they cannot move earlier.
 | pypdf | 5.1.0 | 7.3.1 | Two major versions. |
 | pillow | 11.0.0 | 13.0.0 | |
 | icalendar | 6.1.0 | 7.3.3 | Major version. `events/cal.py` and the calendar feeds. |
-| msal, slack_sdk, requests, boto3 | 1.31.1, 3.34.0, 2.32.3, 1.35.90 | 1.40.0, 3.50.0, 2.34.2, 1.44.21 | They talk to outside services, so tests mock them. Checked by hand after deploy. |
+| slack_sdk, requests, boto3 | 3.34.0, 2.32.3, 1.35.90 | 3.50.0, 2.34.2, 1.44.21 | They talk to outside services, so tests mock them. Checked by hand after deploy. (msal moved in Phase 2.) |
 | RapidFuzz, openpyxl | 3.11.0, 3.1.5 | 3.14.7, 3.1.5 | |
 | Sphinx, sphinx-rtd-theme, sphinx-issues | 8.1.3, 3.0.2, 5.0.0 | 9.1.1, 3.1.0, 6.0.0 | Build the docs and read the warnings. |
 | coverage, coveralls, Faker | 7.6.10, 4.0.1, 33.1.0 | 7.18.0, 4.1.0, 40.69.0 | |
@@ -120,11 +121,11 @@ All of these load and pass on Django 5.2 today. Each has a way out if it stops w
 
 ## Admin templates
 
-`site_tmpl/admin/` holds 39 copies of Django's admin templates, taken from an older Django. On 5.2 they sit in front of the newer stock templates.
+`site_tmpl/admin/` held 39 copies of Django's admin templates. On 5.2 they sat in front of the newer stock templates.
 
-- 14 are identical to Django 4.2's originals. They change nothing today and would hide 5.2's improvements. Delete them.
-- 15 were customised by LNL and have also changed upstream between 4.2 and 5.2. Each is rebuilt from the 5.2 original with LNL's changes re-applied. `includes/fieldset.html` (the crash), `base.html`, `edit_inline/*`, `app_list.html`, `change_list.html` and `auth/user/change_password.html` carry the most change.
-- 10 were customised by LNL and are unchanged upstream. They stay.
+The plan first counted 25 of them as "customised by LNL", by comparing them with Django 4.2. Building Phase 2 showed that was wrong: compared with Django 3.2, 4.0 and 4.1, nearly all of them are untouched copies of an older Django (the `length_is` crash in `includes/fieldset.html` was stock Django 3.2). LNL's own edits come down to three: the site name "LNLDB", a black header, and grey breadcrumbs and table captions.
+
+**Decision (Phase 2):** delete all 39 copies and keep one small `site_tmpl/admin/base_site.html`, built from Django 5.2's, that carries those three edits. The admin now follows Django upgrades by itself, including its own dark mode, which was checked in both themes.
 
 `base.html` also logs out with a plain link. Django 5.0 only logs out on a POST, so that link would return "method not allowed". The same goes for the Log out links in `site_tmpl/admin.nav.html` and `site_tmpl/my.nav.html` whenever SAML login is off (local development; production logs out through SAML, which still accepts a link). All three become small POST forms styled as links.
 
@@ -137,7 +138,7 @@ All of these load and pass on Django 5.2 today. Each has a way out if it stops w
 | `site_tmpl/admin/includes/fieldset.html` | `length_is` filter removed. | 5.1 |
 | Log out links (three templates) | Logging out needs a POST. | 5.0 |
 | `lnldb/settings.py` | `USE_L10N` is ignored; remove it, with the dead hijack settings and the duplicate context processor. | 5.0 |
-| `site_tmpl/workorder.html` | A bare `{{ formset }}` now renders as divs, not a table. Check the page, or delete the template if the wizard removal left it unused. | 5.0 |
+| `site_tmpl/workorder.html` | A bare `{{ formset }}` now renders as divs, not a table. Nothing used the template after the wizard removal, so Phase 2 deleted it. | 5.0 |
 | `finance/models.py` | `CheckConstraint(check=...)` becomes `condition=...` (twelve places). A warning on 5.2, an error on 6.0. The committed migrations keep `check=`; that is a job for the 6.x upgrade. | 5.1 |
 | `accounts`, `api`, `events`, `meetings` `__init__.py` | `default_app_config` has been ignored since 4.1; remove the four lines. | tidy |
 | `pdfs/views.py` | WeasyPrint's function-style `url_fetcher` gives way to a `URLFetcher` class. | WeasyPrint 68 |
@@ -178,3 +179,7 @@ One phase at a time, then stop for review. Every phase ends with the full suite 
 - 2026-12-09: Phase 1 built. `requirements/` holds `base.in`, `server.in`, `dev.in` and `constraints.txt`; `requirements.txt` and `requirements_server.txt` are now generated by `uv pip compile --universal --python-version 3.12`. Every version is unchanged (checked package by package against the old file); the server lock drops the docs, test and debug-toolbar packages. Removed: the 23 unused or replaced packages, six (twelve files), `pdfs/overlay.py` and `pdfs/utils.py`, the `default_app_config` lines, `USE_L10N`, the dead hijack settings, the duplicate context processor, `S3_USE_SIGV4`, `.travis.yml`, `.pyup.yml`, `.landscape.yml`, `bin/pre_compile`. Sentry now goes through `sentry-sdk` (same `SENTRY_DSN`; reports unhandled errors with the user, and anything logged at ERROR); the build number comes from `lnldb/release.py`, which reads `.git` without git and has its own tests. `STORAGES` replaces `DEFAULT_FILE_STORAGE`. The debug toolbar loads only where it is installed and `DEBUG` is on. The three log out links are POST forms, checked in light and dark mode, with a test. `gunicorn` and `redis` stay in `server.in` until the server is checked. Both locks install into clean Python 3.12 environments and pass `manage.py check`; full suite on the new lock: 2,525 tests, only the 7 Windows-only failures, the same as before.
 - 2026-12-09: server checks answered. `AWS_ACCESS_KEY_ID` not set (uploads are on local disk), `SENTRY_DSN` set but the Sentry account is probably lapsed (no reports for a long time), `USE_WHITENOISE` not set, `SAML2_ENABLED` true. No `local_settings.py`. Served by Apache httpd on RHEL 8. MariaDB 10.5.29. **Pango 1.42.3, older than the 1.44 WeasyPrint 53 and later need**, so WeasyPrint 70 cannot run on the server as it is; the WeasyPrint row in the Phase 3 table needs a decision.
 - 2026-12-09: how the site is served. httpd's `mod_passenger` (Passenger 6.0.26) runs `passenger_wsgi.py` with `PassengerPython` set to the server's virtualenv, which is already Python 3.12. No gunicorn process runs; the `ProxyPass` lines in the httpd config belong to other sites on the same machine. On the server `redis` was installed only for `spotipy`, which went with Spotify. Removed `gunicorn` and `redis` from `server.in` and `constraints.txt`, and the dead `python3.6` path from `passenger_wsgi.py`. The server's environment still holds removed packages such as `spotipy`, so the deploy in Phase 4 builds a fresh virtualenv from `requirements_server.txt` instead of installing over the old one. Restart is `touch tmp/restart.txt`.
+- 2026-12-09: the developer confirmed production runs MariaDB (`SELECT VERSION()`); the `mysql://` in `DATABASE_URL` only names Django's MySQL backend, which serves both.
+- 2026-12-09: Phase 2 built. django-polymorphic 4.11.7 went first, alone, on Django 4.2: full suite unchanged, no migration. Then Django 5.2.20 and the rest of the Phase 2 table, plus the login stack (msal, PyJWT, pysaml2, pyOpenSSL, cryptography, see the table). `grafana-django-saml2-auth` is now `django-saml2-auth-community`; django-ajax-selects comes from PyPI (3.0.3) instead of a fork. Code: `CheckConstraint(check=...)` is `condition=` in `finance/models.py` (no migration; the committed migrations keep `check=`); `UserAddForm` lost its `clean_password2` override, since Django's own `validate_passwords` already allows both boxes empty; the 39 admin template copies became one `base_site.html` (see Admin templates); `site_tmpl/workorder.html` deleted; the two event admins use reversion's history template, with tests (`events/tests/test_admin.py`). PR 1029's `cache.clear()` was already in the calendar test; its WeasyPrint fetcher belongs to Phase 3. CLAUDE.md, PRODUCT.md and README say Django 5.2, and CLAUDE.md forbids copying admin templates again.
+- Phase 2 tests: full suite on Django 5.2, with `DeprecationWarning` from our own code turned into errors, 2,534 tests, only the 7 Windows-only failures.
+- Phase 2 rehearsal, on a fresh copy of the production dump in local MariaDB 10.5.29: this branch's migrations applied on Django 4.2 in 15 s; on Django 5.2 `migrate --plan` had nothing to do and `check` passed. 413 pages (every page without an id, a sample of events, clients, people and meetings, and every admin list, edit and history page) were loaded as a superuser on 4.2 and again on 5.2 and compared. Statuses matched except the three event History pages, which crashed on 5.2: django-polymorphic's child admin chose Django's own history template, which cannot read reversion's list (on 4.2 it had shown empty rows through LNL's old copy). Fixed as above and re-checked on the copy. Outside the admin, only four pages' text differed: the order of crew names on the event list (the query leaves it unordered) and the generation timestamp in the three calendar feeds. Every finance page's text was identical, so finance's figures did not move. Old saved versions that cannot be previewed (their related rows are gone) fail the same way on 4.2 and 5.2; one version page that crashed on 4.2 opens on 5.2. Calendar feeds and the JSON event lists take 20 to 50 s on real data on both versions, which is not new.

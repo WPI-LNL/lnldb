@@ -13,7 +13,7 @@ Primarily LNL (Lens and Lights, WPI's student lighting and sound club) members a
 LNLDB is the club's internal database and website: it takes event requests, tracks events from request to billing, staffs crew, records meetings and equipment, and keeps the club's books. Success is officers getting their routine work done quickly and correctly without spreadsheets on the side.
 
 ## Operating Context
-- Server-rendered Django 4.2 app (Python 3.12), MySQL in production, SQLite locally.
+- Server-rendered Django 5.2 app (Python 3.12), MySQL (MariaDB) in production, SQLite locally.
 - The finance module follows WPI's Workday exports and SGA (Student Government Association) funding rules; its wording is fixed (for example "settle" a line, "encumbrance", figures below zero in parentheses).
 
 ## Capabilities and Constraints

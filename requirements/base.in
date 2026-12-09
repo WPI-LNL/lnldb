@@ -8,11 +8,11 @@
 -c constraints.txt
 
 # Django itself. Held to one release series on purpose.
-Django>=4.2,<4.3
+Django>=5.2,<5.3
 
 # Django apps
 crispy-bootstrap5
-django-ajax-selects @ git+https://github.com/SukiCZ/django-ajax-selects.git@9be8292263dc03e14eeba00031f56304dcf5f8fd
+django-ajax-selects
 django-crispy-forms
 django-easymde
 django-environ
@@ -31,7 +31,7 @@ django-reversion
 django-watson
 djangorestframework
 drf-spectacular
-grafana-django-saml2-auth
+django-saml2-auth-community  # was grafana-django-saml2-auth, renamed upstream
 
 # Files and documents
 openpyxl

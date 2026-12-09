@@ -85,6 +85,9 @@ class EventOccurrenceInline(admin.TabularInline):
 
 
 class EventAdmin(PolymorphicChildModelAdmin, VersionAdmin):
+    # django-polymorphic's child admin picks its own history templates, ending in Django's,
+    # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
+    object_history_template = "reversion/object_history.html"
     inlines = [EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline]
     filter_horizontal = ('crew', 'crew_chief', 'org')
     search_fields = ['event_name']
@@ -92,6 +95,9 @@ class EventAdmin(PolymorphicChildModelAdmin, VersionAdmin):
 
 
 class Event2019Admin(PolymorphicChildModelAdmin, VersionAdmin):
+    # django-polymorphic's child admin picks its own history templates, ending in Django's,
+    # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
+    object_history_template = "reversion/object_history.html"
     inlines = [ServiceInstanceInline, EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline]
     filter_horizontal = ('org', 'applied_fees', 'applied_discounts')
     search_fields = ['event_name']

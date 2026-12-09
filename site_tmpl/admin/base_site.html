@@ -1,9 +1,25 @@
 {% extends "admin/base.html" %}
+{% comment %}
+    LNL's only change to Django's admin: the site name, and the black header with grey
+    breadcrumbs and table captions. Everything else is Django's own template, so the admin
+    follows Django upgrades by itself. Copied from Django 5.2's admin/base_site.html; keep
+    it that small.
+{% endcomment %}
 
-{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+    #header { background: #000; }
+    div.breadcrumbs, .module caption { background: #888; }
+</style>
+{% endblock %}
 
 {% block branding %}
-<h1 id="site-name"><a href="{% url 'admin:index' %}">LNLDB</a></h1>
+<div id="site-name"><a href="{% url 'admin:index' %}">LNLDB</a></div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
 {% endblock %}
 
 {% block nav-global %}{% endblock %}
