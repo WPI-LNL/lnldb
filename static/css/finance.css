@@ -272,7 +272,7 @@
 
 .fin-readonly-banner {
     background: var(--fin-accent-soft);
-    border-left: 3px solid var(--fin-accent);
+    border: 1px solid var(--fin-accent-border);
     color: var(--fin-accent);
     padding: 6px 12px;
     font-size: 13px;
@@ -284,7 +284,6 @@
 .fin-action-banner {
     background: var(--fin-warn-bg);
     border: 1px solid var(--fin-warn-border);
-    border-left: 4px solid var(--fin-warn-strong);
     border-radius: 3px;
     padding: 12px 16px;
     margin-bottom: 18px;
@@ -693,8 +692,10 @@
 .fin-sort-arrow { margin-left: 3px; color: var(--fin-faint); }
 .fin-table-wrap { overflow-x: auto; }
 .fin-row-selected { background: var(--fin-accent-soft) !important; }
-.fin-row-projection td:first-child,
-.fin-tree-node.fin-row-projection { border-left: 3px solid var(--fin-projection); }
+/* A Projection (315-AG) row is tinted purple. Bootstrap paints each table cell
+   from --bs-table-bg, so a table row sets that and a tree node its background. */
+tr.fin-row-projection { --bs-table-bg: var(--fin-projection-bg); }
+.fin-tree-node.fin-row-projection { background: var(--fin-projection-bg); }
 
 /*
  * An entry filed on the opposite side from the account that paid for it. Not
@@ -940,7 +941,6 @@ input.hidden-file-input { display: none; }
     margin-bottom: 12px;
     padding: 8px 10px;
     border: 1px solid var(--fin-warn-border);
-    border-left: 3px solid var(--fin-warn-strong);
     border-radius: 3px;
     background: var(--fin-warn-bg);
 }
