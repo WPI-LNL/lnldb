@@ -211,14 +211,9 @@ AREAS = [
     ], actions=[
         Link('New meeting', 'meetings:new', 'meetings.create_mtg', icon='plus-lg'),
     ]),
-    Area('equipment', 'Equipment', paths=('/db/equipment/', '/db/laptops/', '/mdm/'), tabs=[
-        Tab('Check out', 'equipment:snipe_checkout', 'inventory.view_equipment', names=('equipment:legacy_checkout',)),
-        Tab('Check in', 'equipment:snipe_checkin', 'inventory.view_equipment', names=('equipment:legacy_checkin',)),
-        Tab('Snipe-IT', 'equipment:snipe_password', 'inventory.view_equipment'),
+    Area('equipment', 'Equipment', paths=('/db/laptops/', '/mdm/'), tabs=[
         Tab('Laptops', 'laptops:list', 'devices.view_laptop', paths=('/db/laptops/',)),
         Tab('MDM', 'mdm:list', lambda u: u.is_superuser, paths=('/mdm/',)),
-        Tab('Guides & datasheets', perm='inventory.view_equipment', external=True,
-            href='https://wpi0.sharepoint.com/:f:/r/sites/gr-lnl/Shared%20Documents/Technical%20Reference?csf=1&e=uEtBtt'),
     ]),
     Area('finance', 'Finance', paths=('/db/finance/',), tabs=[
         Tab('Dashboard', 'finance:dashboard', 'finance.view_subledger'),

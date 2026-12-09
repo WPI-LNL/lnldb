@@ -44,7 +44,6 @@ urlpatterns += [
     re_path(r'^db/lookups/', include(ajax_select_urls)),
     re_path(r'^db/meetings/', include(('meetings.urls', 'meetings'), namespace='meetings')),
     re_path(r'^db/clients/', include(('events.urls.orgs', 'lnldb'), namespace='orgs')),
-    re_path(r'^db/equipment/', include(('inventory.urls', 'inventory'), namespace='equipment')),
     re_path(r'^db/laptops/', include(('devices.urls.laptops', 'laptops'), namespace='laptops')),
     re_path(r'^db/projection/', include(('projection.urls', 'projection'), namespace='projection')),
     re_path(r'^db/finance/', include(('finance.urls', 'finance'), namespace='finance')),

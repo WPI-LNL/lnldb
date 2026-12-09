@@ -207,29 +207,6 @@ nav.page-nav {
     text-align: center;
 }
 
-/* Inventory */
-ul.category-tree, .category-tree ul {
-    padding-left: 15px;
-}
-
-.category-tree li {
-    list-style: none;
-}
-
-.category-tree .active::before {
-    content: '> ';
-    margin-left: -1em;
-    position: absolute;
-}
-
-.eqp-item {
-    padding-left: 50px;
-}
-
-.eqp-item .mini-title {
-    margin-left: -35px;
-}
-
 .table > tbody > tr > th.checkbox {
     border: none;
     padding: 0;

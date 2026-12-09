@@ -43,8 +43,6 @@ if sentry_uri is not None:
 
 SNIPE_URL = env.str('SNIPE_URL', '')
 SNIPE_API_KEY = env.str('SNIPE_API_KEY', '')
-SNIPE_GENERAL_USER = env.str('SNIPE_USERNAME', "")
-SNIPE_GENERAL_PASS = env.str('SNIPE_PASSWORD', "")
 
 RT_TOKEN = env.str('RT_API_KEY', '')
 
@@ -454,8 +452,6 @@ AJAX_LOOKUP_CHANNELS = {
     'Officers': ('accounts.lookups', 'OfficerLookup'),
     'Members': ('accounts.lookups', 'MemberLookup'),
     'AssocMembers': ('accounts.lookups', 'AssocMemberLookup'),
-    'EquipmentClass': ('inventory.lookups', 'ClassLookup'),
-    'EquipmentContainer': ('inventory.lookups', 'ContainerLookup'),
     'Events': ('finance.lookups', 'EventLookup'),
     'ProjectTags': ('finance.lookups', 'ProjectTagLookup')
 }

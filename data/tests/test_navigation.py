@@ -12,7 +12,7 @@ from urllib.parse import parse_qsl
 from data.navigation import AREAS, build_shell, find_area, find_tab
 
 #: Every link the drop-down menus offered before the shell replaced them
-#: (site_tmpl/admin.nav.html at fedbfff), as URL names.
+#: (site_tmpl/admin.nav.html at fedbfff), as URL names, less the Snipe pages removed since.
 OLD_MENU = [
     'my:events', 'events:new', 'events:prerequest', 'events:prospective', 'events:findchief',
     'events:incoming', 'events:confirmed', 'events:open', 'events:closed', 'events:all', 'events:allfuture',
@@ -22,8 +22,7 @@ OLD_MENU = [
     'accounts:officers', 'accounts:active', 'accounts:away', 'accounts:inactive', 'accounts:associate',
     'accounts:alumni', 'accounts:allmembers', 'accounts:limbo', 'accounts:mdc', 'emails:dispatch',
     'slack:moderate', 'members:training:list', 'accounts:secretary_dashboard', 'accounts:add',
-    'meetings:list', 'meetings:new', 'mdm:list', 'laptops:list', 'equipment:snipe_checkout',
-    'equipment:snipe_checkin', 'equipment:snipe_password', 'projection:grid', 'projection:pit-request',
+    'meetings:list', 'meetings:new', 'mdm:list', 'laptops:list', 'projection:grid', 'projection:pit-request',
     'projection:pit-schedule', 'projection:bulk-edit', 'projection:add-movies', 'finance:dashboard',
     'finance:ledger', 'finance:queue', 'finance:events', 'finance:billing', 'finance:balances',
     'finance:projects', 'finance:fr-list', 'finance:reports',

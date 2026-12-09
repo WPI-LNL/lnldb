@@ -436,86 +436,6 @@
         "fiscalyearclose"
       ],
       [
-        "add_equipmentcategory",
-        "inventory",
-        "equipmentcategory"
-      ],
-      [
-        "change_equipmentcategory",
-        "inventory",
-        "equipmentcategory"
-      ],
-      [
-        "delete_equipmentcategory",
-        "inventory",
-        "equipmentcategory"
-      ],
-      [
-        "add_equipmentclass",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "change_equipmentclass",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "delete_equipmentclass",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "edit_equipment_wiki",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "view_equipment",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "view_equipment_value",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "add_equipmentitem",
-        "inventory",
-        "equipmentitem"
-      ],
-      [
-        "change_equipmentitem",
-        "inventory",
-        "equipmentitem"
-      ],
-      [
-        "delete_equipmentitem",
-        "inventory",
-        "equipmentitem"
-      ],
-      [
-        "add_equipmentmaintentry",
-        "inventory",
-        "equipmentmaintentry"
-      ],
-      [
-        "change_equipmentmaintentry",
-        "inventory",
-        "equipmentmaintentry"
-      ],
-      [
-        "add_equipmentstatus",
-        "inventory",
-        "equipmentstatus"
-      ],
-      [
-        "change_equipmentstatus",
-        "inventory",
-        "equipmentstatus"
-      ],
-      [
         "add_meeting",
         "meetings",
         "meeting"
@@ -665,11 +585,6 @@
         "organization"
       ],
       [
-        "view_equipment",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
         "list_mtgs",
         "meetings",
         "meeting"
@@ -754,46 +669,6 @@
         "organization"
       ],
       [
-        "add_equipmentclass",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "change_equipmentclass",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "edit_equipment_wiki",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "view_equipment",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "add_equipmentitem",
-        "inventory",
-        "equipmentitem"
-      ],
-      [
-        "change_equipmentitem",
-        "inventory",
-        "equipmentitem"
-      ],
-      [
-        "add_equipmentmaintentry",
-        "inventory",
-        "equipmentmaintentry"
-      ],
-      [
-        "change_equipmentmaintentry",
-        "inventory",
-        "equipmentmaintentry"
-      ],
-      [
         "list_mtgs",
         "meetings",
         "meeting"
@@ -871,16 +746,6 @@
         "view_org",
         "events",
         "organization"
-      ],
-      [
-        "edit_equipment_wiki",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "view_equipment",
-        "inventory",
-        "equipmentclass"
       ],
       [
         "list_mtgs",
@@ -1061,71 +926,6 @@
         "view_laptop_history",
         "devices",
         "laptop"
-      ],
-      [
-        "add_equipmentcategory",
-        "inventory",
-        "equipmentcategory"
-      ],
-      [
-        "change_equipmentcategory",
-        "inventory",
-        "equipmentcategory"
-      ],
-      [
-        "add_equipmentclass",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "change_equipmentclass",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "edit_equipment_wiki",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "view_equipment",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "view_equipment_value",
-        "inventory",
-        "equipmentclass"
-      ],
-      [
-        "add_equipmentitem",
-        "inventory",
-        "equipmentitem"
-      ],
-      [
-        "change_equipmentitem",
-        "inventory",
-        "equipmentitem"
-      ],
-      [
-        "add_equipmentmaintentry",
-        "inventory",
-        "equipmentmaintentry"
-      ],
-      [
-        "change_equipmentmaintentry",
-        "inventory",
-        "equipmentmaintentry"
-      ],
-      [
-        "add_equipmentstatus",
-        "inventory",
-        "equipmentstatus"
-      ],
-      [
-        "change_equipmentstatus",
-        "inventory",
-        "equipmentstatus"
       ]
     ]
   }

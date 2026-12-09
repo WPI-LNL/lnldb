@@ -39,7 +39,7 @@ Depending on your level of involvement with LNL the following Quick Links may be
 +------------+------------------------------------------------+--------------------+
 | Slack      | Communicate with other LNL members             | All LNL members    |
 +------------+------------------------------------------------+--------------------+
-| Snipe      | LNL's equipment inventory management system    | Active LNL members |
+| Snipe      | LNL's equipment inventory management system    | All LNL members    |
 +------------+------------------------------------------------+--------------------+
 
 

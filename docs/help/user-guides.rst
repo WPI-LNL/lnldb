@@ -87,7 +87,6 @@ Equipment
 .. toctree::
     :maxdepth: 1
 
-    equipment/snipe
     equipment/laptop-passwords
     equipment/mdm-software
 
