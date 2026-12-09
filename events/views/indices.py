@@ -9,6 +9,7 @@ from django.shortcuts import render, reverse
 from django.utils import timezone
 
 from events.charts import SurveyVpChart, SurveyCrewChart, SurveyPricelistChart, SurveyLnlChart
+from events import home
 from events.models import BaseEvent, Workshop
 from helpers.challenges import is_officer
 from pages.models import OnboardingScreen, OnboardingRecord
@@ -78,6 +79,11 @@ def admin(request, msg=None):
         Q(closed=False) & Q(cancelled=False), ccinstances__setup_start__lte=now,
         datetime_end__gte=(now - datetime.timedelta(hours=3))).distinct()
     context['selfcrew_events'] = selfcrew_events
+
+    # What this person can act on: see events/home.py for who sees what, and why.
+    context['sections'] = home.build(request.user, now)
+    if not request.user.is_lnl:
+        context['my_requests'] = request.user.submitter.filter(datetime_end__gte=now)            .exclude(cancelled=True).select_related('location').order_by('datetime_start')[:10]
 
     return render(request, 'admin.html', context)
 

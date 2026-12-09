@@ -1,110 +1,203 @@
 {% extends 'base_admin.html' %}
 {% load tz %}
 {% load permissionif %}
-{% block title %}Database Home | Lens and Lights at WPI{% endblock %}
+{% comment %}
+    Home ("my work"): what the person looking at it can act on, each with a link
+    straight to the task. events/home.py decides the sections and who sees them.
+    The main column is your own work; the side column is the club's tallies and
+    the outside links; the full-width table at the foot is what's happening in
+    the next two days, for everyone in LNL.
+{% endcomment %}
+{% block title %}Home | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <div class="row">
-        <div class="col-md-12">
-            {% if msg %}
-            <div class="alert">
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                <strong>{{msg}}</strong>
-            </div>
+    {% if msg %}
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    {% endif %}
+
+    {% if request.user.is_lnl and selfcrew_events.exists %}
+        {# At the venue you are on your phone: the one thing to do there comes first. #}
+        <div class="lnl-checkin d-sm-none">
+            <span>An event is on now.</span>
+            <a class="btn btn-primary btn-sm" href="{% url 'events:crew-checkin' %}">Check in</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'events:crew-checkout' %}">Check out</a>
+        </div>
+    {% endif %}
+
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">Hi{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}</h1>
+            <div class="lnl-page-sub">{% now "l, F j" %}</div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            {% for s in sections %}
+                {% if not s.counts %}
+                    <section class="lnl-section" id="home-{{ s.key }}" aria-labelledby="home-{{ s.key }}-title">
+                        <div class="lnl-section-head">
+                            <h2 class="lnl-section-title" id="home-{{ s.key }}-title">
+                                {{ s.title }}
+                                {% if s.total %}<span class="lnl-count">{{ s.total }}</span>{% endif %}
+                            </h2>
+                            {% if s.more_url and s.total %}
+                                <a class="lnl-section-more" href="{{ s.more_url }}">{% if s.hidden %}{{ s.hidden }} more · {% endif %}{{ s.more_label }}</a>
+                            {% endif %}
+                        </div>
+                        {% if s.rows %}
+                            <ul class="lnl-rows">
+                                {% for row in s.rows %}
+                                    {% if s.key == 'owed' %}
+                                        <li class="lnl-row">
+                                            <div class="lnl-row-main">
+                                                <a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>
+                                                <div class="lnl-row-meta">Ended {{ row.event.datetime_end|timesince }} ago · can be written until {{ row.due|date:"M j" }}</div>
+                                            </div>
+                                            <div class="lnl-row-actions">
+                                                {% if row.report %}<a class="btn btn-sm btn-primary" href="{% url 'my:report' row.event.pk %}">Write report</a>{% endif %}
+                                                {% if row.hours %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'my:hours-list' row.event.pk %}">Enter crew hours</a>{% endif %}
+                                            </div>
+                                        </li>
+                                    {% elif s.key == 'next' %}
+                                        <li class="lnl-row">
+                                            <div class="lnl-row-when" title="{{ row.event.datetime_start }}">
+                                                {% if row.on_now %}<span class="badge text-bg-success">On now</span>
+                                                {% else %}<span class="lnl-day">{{ row.event.datetime_start|date:"D" }}</span>
+                                                    <span class="lnl-date">{{ row.event.datetime_start|date:"M j" }}</span>{% endif %}
+                                            </div>
+                                            <div class="lnl-row-main">
+                                                <a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>
+                                                <div class="lnl-row-meta">{{ row.event.datetime_start|date:"g:i A" }} · {{ row.event.location }}</div>
+                                            </div>
+                                            <div class="lnl-row-tag">{{ row.role }}</div>
+                                        </li>
+                                    {% else %}
+                                        {% with event=row %}
+                                            <li class="lnl-row">
+                                                <div class="lnl-row-when" title="{{ event.datetime_start }}">
+                                                    <span class="lnl-day">{{ event.datetime_start|date:"D" }}</span>
+                                                    <span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span>
+                                                </div>
+                                                <div class="lnl-row-main">
+                                                    <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
+                                                    <div class="lnl-row-meta">{{ event.datetime_start|date:"g:i A" }} · {{ event.location }}{% if s.key == 'approve' %} · {{ event.event_status }}{% endif %}</div>
+                                                </div>
+                                                <div class="lnl-row-actions">
+                                                    {% if s.key == 'chief' %}
+                                                        {% permission request.user has 'events.edit_event_hours' of event %}
+                                                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:chiefs' event.pk %}">Assign chief</a>
+                                                        {% endpermission %}
+                                                    {% elif s.key == 'approve' %}
+                                                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:approve' event.pk %}">Review</a>
+                                                    {% endif %}
+                                                </div>
+                                            </li>
+                                        {% endwith %}
+                                    {% endif %}
+                                {% endfor %}
+                            </ul>
+                        {% elif s.empty %}
+                            <p class="lnl-empty">
+                                {{ s.empty }}
+                                {% if s.key == 'next' and perms.events.view_events %}
+                                    <a href="{% url 'events:list' %}?status=upcoming">See what's coming up</a>{% if perms.events.can_chief_event %} or <a href="{% url 'events:list' %}?status=needs-chief">find an event to chief</a>{% endif %}.
+                                {% endif %}
+                            </p>
+                        {% endif %}
+                    </section>
+                {% endif %}
+            {% endfor %}
+
+            {% if not request.user.is_lnl %}
+                <section class="lnl-section" aria-labelledby="home-requests-title">
+                    <div class="lnl-section-head">
+                        <h2 class="lnl-section-title" id="home-requests-title">Your upcoming requests</h2>
+                        <a class="lnl-section-more" href="{% url 'my:workorders' %}">Request an event</a>
+                    </div>
+                    {% if my_requests %}
+                        <ul class="lnl-rows">
+                            {% for event in my_requests %}
+                                <li class="lnl-row">
+                                    <div class="lnl-row-when"><span class="lnl-day">{{ event.datetime_start|date:"D" }}</span>
+                                        <span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span></div>
+                                    <div class="lnl-row-main">
+                                        <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
+                                        <div class="lnl-row-meta">{{ event.location }}</div>
+                                    </div>
+                                    <div class="lnl-row-tag">{{ event.status }}</div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="lnl-empty">You have no upcoming events with LNL.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+        </div>
+
+        <div class="col-lg-4">
+            {% for s in sections %}
+                {% if s.counts %}
+                    <section class="lnl-section" aria-labelledby="home-{{ s.key }}-title">
+                        <h2 class="lnl-section-title" id="home-{{ s.key }}-title">{{ s.title }}</h2>
+                        <ul class="lnl-tally">
+                            {% for label, number, url in s.counts %}
+                                <li><a href="{{ url }}"><span>{{ label }}</span><span class="lnl-tally-n{% if not number %} is-zero{% endif %}">{{ number }}</span></a></li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                {% endif %}
+            {% endfor %}
+
+            {% if request.user.is_lnl %}
+                <section class="lnl-section" aria-labelledby="home-links-title">
+                    <h2 class="lnl-section-title" id="home-links-title">Quick links</h2>
+                    <ul class="lnl-links">
+                        <li><a href="https://wiki.lnl.wpi.edu/" target="_blank" rel="noopener">Wiki <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
+                        <li><a href="https://wpi0.sharepoint.com/sites/gr-lnl/" target="_blank" rel="noopener">SharePoint <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
+                        {% if request.user.group_str == 'Officer' %}
+                            <li><a href="https://wpi0.sharepoint.com/sites/gr-lnl-exec/" target="_blank" rel="noopener">Exec SharePoint <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
+                        {% endif %}
+                        <li><a href="https://wpilnl.slack.com/" target="_blank" rel="noopener">Slack <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
+                        {% permission request.user has 'inventory.view_equipment' %}
+                            <li><a href="https://lnl-rt.wpi.edu/" target="_blank" rel="noopener">Snipe-IT <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
+                        {% endpermission %}
+                    </ul>
+                </section>
             {% endif %}
         </div>
     </div>
-    <div class="row">
-        {% if request.user.is_lnl %}
-            <div class="col-sm-6 order-sm-last">
-                {% if selfcrew_events.exists %}
-                    <div class="d-sm-none card">
-                        <div class="card-header">
-                            <h3 class="card-title">Mark yourself as crew for an ongoing event</h3>
-                        </div>
-                        <div class="card-body">
-                            <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
-                            <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out</a>
-                            {% comment %}
-                            {% for event in selfcrew_events %}
-                                <a class="btn btn-outline-secondary" href="{% url 'events:selfcrew' event.id %}">{{ event.event_name }}</a>
-                            {% endfor %}
-                            {% endcomment %}
-                        </div>
-                    </div>
-                {% endif %}
-                <div class="card">
-                    <div class="card-header">
-                        <h3 class="card-title">Quick Links</h3>
-                    </div>
-                    <div class="card-body">
-                        <a class="btn btn-warning" href="https://wiki.lnl.wpi.edu/">Wiki</a>
-                        <a class="btn btn-success" href="https://wpi0.sharepoint.com/sites/gr-lnl/">Sharepoint</a>
-                        {% if request.user.group_str == 'Officer' %}
-                            <a class="btn btn-success" href="https://wpi0.sharepoint.com/sites/gr-lnl-exec/">Exec Sharepoint</a>
-                        {% endif %}
-                        <a class="btn btn-primary" href="https://wpilnl.slack.com/">Slack</a>
-                        {% permission request.user has 'inventory.view_equipment' %}
-                            <a class="btn btn-primary" href="https://lnl-rt.wpi.edu/">Snipe</a>
-                        {% endpermission %}
-                        {% if request.user.is_superuser %}
-                            <a class="btn btn-danger" href="../admin">Admin</a>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            <div class="col-sm-6 order-sm-first">
-                <h2>Welcome to the LNL Database</h2>
-                <p class="lead">Here's the ongoing and approaching event schedule </p>
-            </div>
-        {% else %}
-            <div class="col-md-12">
-                <h2>Welcome to the LNL Database</h2>
-                <p class="lead">Here's the ongoing and approaching event schedule </p>
-            </div>
-        {% endif %}
-    </div>
-    <div class="row">
-        <div class="col-md-12">
-            <table class="table table-striped table-bordered">
-                <tr> 
-                    <th> Event Name </th>
-                    <th> Event Start </th>
-                    <th> Event End </th>
-                    <th> Organization </th>
-                    <th> Location </th>
-                    <th> Crew Chief </th>
-                </tr>
-                {% for event in events %}
-                        <tr>
-                            <td><a href="{% url "events:detail" event.id %}">{{event.event_name}}</a></td>
-                            <td>{{event.datetime_start}}</td>
-                            <td>{{event.datetime_end}}</td>
-                            <td>
-                                {% for org in event.org.all %}
-                                <a href="{% url "orgs:detail" org.id %}">{{org.name}}</a>
-                                {% endfor %}
-                            </td>
-                            <td>{{event.location}}</td>
-                            <td>
-                                {% if event.crew_chief.count %}
-                                    {% for cc in event.crew_chief.all %}
-                                        <a href="{% url "accounts:detail" cc.id %}">
-                                            {{ cc }}{% if not forloop.last %},{% endif %} </a>
-                                    {% endfor %}
-                                {% elif event.ccinstances.count %}
-                                    {% for cc in event.ccinstances.all %}
-                                        <a href="{% url "accounts:detail" cc.crew_chief.id %}">
-                                            {{ cc.crew_chief }}{% if not forloop.last %},{% endif %} </a>
-                                    {% endfor %}
-                                {% else %}
-                                    None Assigned
-                                {% endif %}
-                                
-                        </tr>
-                {% endfor %}
-            </table>
-        </div>
-    </div><!--/row-->
-    <hr>
-{% endblock %}
 
+    {% if request.user.is_lnl %}
+        <section class="lnl-section mt-2" aria-labelledby="home-soon-title">
+            <div class="lnl-section-head">
+                <h2 class="lnl-section-title" id="home-soon-title">Happening in the next two days</h2>
+                {% if perms.events.view_events %}<a class="lnl-section-more" href="{% url 'events:list' %}?status=upcoming&amp;view=calendar">Calendar</a>{% endif %}
+            </div>
+            {% if events %}
+                <ul class="lnl-rows">
+                    {% for event in events %}
+                        <li class="lnl-row">
+                            <div class="lnl-row-when" title="{{ event.datetime_start }}">
+                                <span class="lnl-day">{{ event.datetime_start|date:"D" }}</span>
+                                <span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span>
+                            </div>
+                            <div class="lnl-row-main">
+                                <a class="lnl-row-title" href="{% url "events:detail" event.id %}">{{ event.event_name }}</a>
+                                <div class="lnl-row-meta">{{ event.datetime_start|date:"g:i A" }}–{{ event.datetime_end|date:"g:i A" }} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
+                            </div>
+                            <div class="lnl-row-tag">
+                                {% for cc in event.ccinstances.all %}{% if forloop.first %}Chief: {% endif %}<a href="{% url "accounts:detail" cc.crew_chief.id %}">{{ cc.crew_chief.get_full_name|default:cc.crew_chief }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="lnl-empty">Nothing is on in the next two days.</p>
+            {% endif %}
+        </section>
+    {% endif %}
+{% endblock %}
