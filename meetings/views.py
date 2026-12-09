@@ -2,7 +2,7 @@ import datetime
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import InvalidPage, Paginator
+from django.core.paginator import Paginator
 from django.db.models.aggregates import Count
 from django.views.generic.edit import DeleteView
 from django.forms.models import inlineformset_factory
@@ -202,11 +202,8 @@ def listattendance(request, page=1):
     past_mtgs = mtgs.filter(datetime__lte=timezone.now())         .order_by('-datetime')
     context['future'] = mtgs.filter(datetime__gte=timezone.now()).order_by('datetime')
 
-    paginated = Paginator(past_mtgs, 10)
-    try:
-        context['past'] = paginated.page(page)
-    except InvalidPage:
-        context['past'] = paginated.page(1)
+    # ?page= (the shared pager), or the older /page/N/ address.
+    context['past'] = Paginator(past_mtgs, 10).get_page(request.GET.get('page') or page)
     return render(request, 'meeting_list.html', context)
 
 

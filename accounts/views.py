@@ -125,7 +125,12 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         context['u'] = u = self.object
         context['hours'] = u.hours.filter(hours__isnull=False).select_related('event', 'service', 'category')
         context['hour_total'] = u.hours.aggregate(hours=Sum('hours'))
-        context['ccs'] = u.ccinstances.select_related('event').all()
+        context['ccs'] = u.ccinstances.select_related('event').order_by('-event__datetime_start')
+        context['meetings'] = u.meeting_set.select_related('meeting_type').order_by('-datetime')
+        # Their highest valid PIT, as the projectionist lists show it (#724).
+        if self.request.user.has_perm('projection.view_pits'):
+            from projection.models import Projectionist
+            context['projectionist'] = Projectionist.objects.filter(user=u).first()
 
         slack_id = lookup_user(u.email)
         slack_profile = user_profile(slack_id)
@@ -290,7 +295,7 @@ def mdc(request):
 
     context['users'] = users_with_mdc
     context['members_without_mdc'] = members_without_mdc
-    context['h2'] = "Member MDC List"
+    context['h2'] = "MDC numbers"
 
     return render(request, 'users_mdc.html', context)
 

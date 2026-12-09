@@ -9,9 +9,10 @@ ul.ui-autocomplete {
     overflow-x: hidden;
 }
 
-.event-list .event-status-cancelled {
-    text-decoration: line-through;
-}
+/* A cancelled event's name is struck through and the rest of its row dimmed, so the
+   column labels a phone shows beside each value stay readable. */
+.event-list .event-status-cancelled td[data-col="event_name"] a { text-decoration: line-through; }
+.event-list .event-status-cancelled td { color: var(--bs-secondary-color); }
 
 [data-event-class="cal-status-cancelled"] {
 	text-decoration: line-through;

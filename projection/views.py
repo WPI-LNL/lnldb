@@ -28,7 +28,7 @@ def plist(request):
     users = Projectionist.objects.select_related('user').order_by('user__last_name')
 
     context['users'] = users
-    context['h2'] = "Projectionist List"
+    context['h2'] = "Projectionists"
 
     return render(request, 'projectionlist.html', context)
 
@@ -52,7 +52,7 @@ def plist_detail(request):
     context['licensed_users'] = users.filter(licensed).exclude(alumni)
     context['alumni_users'] = users.filter(licensed).filter(alumni)
     context['levels'] = levels
-    context['h2'] = "Projectionist List Detailed"
+    context['h2'] = "Projectionists by PIT"
 
     return render(request, 'projectionlist_detail.html', context)
 

@@ -21,7 +21,7 @@
         </tr>
     {% endfor %}
     </table>
-    <a class="btn btn-primary" href="{% url "my:hours-bulk" event.id %}">Add hours for the crew</a>
-    <a class="btn btn-outline-secondary" href="{% url "my:hours-new" event.id %}">Add one person</a>
+    <a class="btn btn-primary" href="{% url "my:hours-bulk" event.id %}">{% if single_add %}Add hours for the crew{% else %}Add hours{% endif %}</a>
+    {% if single_add %}<a class="btn btn-outline-secondary" href="{% url "my:hours-new" event.id %}">Add one person</a>{% endif %}
     <a class="btn btn-outline-secondary" href="{% url "my:events" %}">Done</a>
 {% endblock %}

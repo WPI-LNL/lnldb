@@ -331,7 +331,8 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 /* ---- Footer ---------------------------------------------------------------------- */
 .lnl-footer {
     margin-top: 3rem;
-    padding: 1rem 0;
+    /* Lines up with the page above it, which sits in a second container-fluid. */
+    padding: 1rem calc(var(--bs-gutter-x, 1.5rem) * .5);
     border-top: 1px solid var(--bs-border-color-translucent);
     color: var(--bs-secondary-color);
     font-size: .857rem;
@@ -368,7 +369,8 @@ label, .form-label { font-weight: 700; }
    crispy-bootstrap5 draws it at the top and on the left (col-form-label pt-0). */
 .form-horizontal .col-form-label.pt-0 { padding-top: calc(.375rem + var(--bs-border-width)) !important; }
 @media (min-width: 992px) {
-    .form-horizontal .col-form-label { text-align: right; }
+    /* Only a label that sits beside its box lines up with it; one above its box stays left. */
+    .form-horizontal .row > .col-form-label { text-align: right; }
 }
 
 /* ---- Cards (Bootstrap 3's panels) -----------------------------------------------
@@ -586,3 +588,68 @@ label, .form-label { font-weight: 700; }
 .lnl-quick-meta { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-size: .857rem; }
 .lnl-quick-all { border-top: 1px solid var(--bs-border-color); margin-top: .25rem; padding-top: .55rem; font-weight: 600; }
 .lnl-quick-none { padding: .5rem .9rem; color: var(--bs-secondary-color); }
+
+/* ---- Event lists ----------------------------------------------------------------
+   Click a column name to sort by it, again to reverse; the arrow says which way. The
+   Columns menu (lnl.js) hides what you don't need. On a phone each event becomes a
+   short stack of labelled lines instead of a table you scroll sideways (#398). */
+.lnl-table-wrap { overflow-x: auto; }
+.lnl-table-wrap > .lnl-table { margin-bottom: 0; }
+.lnl-table > thead th { white-space: nowrap; vertical-align: bottom; }
+.lnl-sort { color: inherit; text-decoration: none; }
+.lnl-sort:hover, .lnl-sort:focus-visible { color: var(--bs-emphasis-color); text-decoration: underline; }
+.lnl-table > thead th[aria-sort] { color: var(--bs-emphasis-color); }
+.lnl-table td[data-col="event_name"] a { font-weight: 600; }
+.lnl-columns-menu { min-width: 14rem; max-height: 60vh; overflow-y: auto; }
+.lnl-columns-item { display: flex; align-items: center; cursor: pointer; }
+.lnl-columns-item:has(input:disabled) { cursor: default; color: var(--bs-secondary-color); }
+@media (max-width: 767.98px) {
+    .lnl-stack-table > thead { display: none; }
+    .lnl-stack-table, .lnl-stack-table > tbody, .lnl-stack-table > tbody > tr { display: block; }
+    .lnl-stack-table > tbody > tr { padding: .6rem 0; border-bottom: 1px solid var(--bs-border-color); }
+    /* The label hangs in a fixed gutter so the value (links, commas, several
+       names) flows as ordinary text beside it. */
+    .lnl-stack-table > tbody > tr > td {
+        display: block;
+        position: relative;
+        min-height: 1.5em;
+        padding: .1rem 0 .1rem 8.25rem;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+    .lnl-stack-table > tbody > tr > td[data-label]::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 0;
+        top: .2rem;
+        width: 7.5rem;
+        color: var(--bs-secondary-color);
+        font-size: .857rem;
+    }
+    .lnl-stack-table > tbody > tr > td[data-col="event_name"] { font-size: 1.0714rem; padding-left: 0; padding-bottom: .2rem; }
+    .lnl-stack-table > tbody > tr > td[data-col="event_name"]::before { display: none; }
+    .lnl-stack-table > tbody > tr > td.d-none { display: none; }
+    .lnl-table-wrap { overflow-x: visible; }
+}
+
+/* Cancel sits beside Save (lnl.js puts it there). */
+.lnl-form-cancel { margin-left: .25rem; }
+
+/* Outline buttons in dark mode: Bootstrap's grey on the dark page is about 3.3:1, too faint
+   for the app's most-used button. Body-secondary text on a visible border reads at 4.5:1+. */
+[data-bs-theme="dark"] .btn-outline-secondary {
+    --bs-btn-color: var(--bs-secondary-color);
+    --bs-btn-border-color: var(--bs-border-color);
+    --bs-btn-hover-color: var(--bs-emphasis-color);
+    --bs-btn-hover-bg: var(--bs-tertiary-bg);
+    --bs-btn-hover-border-color: var(--bs-secondary-color);
+    --bs-btn-active-color: var(--bs-emphasis-color);
+    --bs-btn-active-bg: var(--bs-secondary-bg);
+    --bs-btn-active-border-color: var(--bs-secondary-color);
+}
+/* A heading inside a section (one client's events under "Your organizations' events"). */
+.lnl-subsection-title { margin: 1rem 0 .4rem; font-size: 1rem; font-weight: 600; }
+/* "All 120 meetings": the rest of a long list, folded away until asked for. */
+.lnl-more > summary { margin: .25rem 0; color: var(--bs-link-color); cursor: pointer; }
+.lnl-more[open] > summary { margin-bottom: .4rem; }

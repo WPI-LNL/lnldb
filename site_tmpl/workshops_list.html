@@ -1,44 +1,40 @@
 {% extends 'base_admin.html' %}
-
-{% block title %}Manage Workshops | Lens and Lights at WPI{% endblock %}
+{% comment %}
+    The workshops LNL runs. "Add workshop" is in the tab row, so it isn't repeated
+    here. Each row's actions are quiet; deleting a workshop says so and asks first.
+{% endcomment %}
+{% block title %}Workshops | Lens and Lights at WPI{% endblock %}
 {% block content %}
-	<div class="container">
-		<div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Workshops</h1></div></div>
-        <p>&nbsp;</p>
-		<div>
-			<div class="row">
-				<div class="col-md-12">
-					<table class="table table-striped table-bordered">
-						<tr>
-							<th> Workshop </th>
-							<th> Instructors </th>
-							<th> Location </th>
-                            <th> Date(s) </th>
-                            <th> Actions </th>
-						</tr>
-						{% if not workshops %}
-						<tr>
-							<td colspan="5">There are currently no workshops to manage</td>
-						</tr>
-						{% endif %}
-						{% for event in workshops %}
-						<tr>
-							<td>{{ event.name }}</td>
-							<td>{{ event.instructors }}</td>
-                            <td>{{ event.location }}</td>
-                            <td>{% if event.dates.all.count > 0 %}{% for value in event.dates.all %}
-                            {{ value.date|date:"M d" }} at {{ value.date|date:"h:i A" }}{% if value != workshop.dates.all.last %},{% endif %}
-                            {% endfor %}{% else %}None{% endif %}</td>
-							<td><a href="{% url "events:workshops:edit" event.pk %}" class="btn btn-primary" style="margin-bottom: 5px">Manage</a>
-                                <a href="{% url "events:workshops:dates" event.pk %}" class="btn btn-primary" style="margin-bottom: 5px">Edit Dates</a>
-                            <a href="{% url "events:workshops:delete" event.pk %}" class="btn btn-danger" style="margin-bottom: 5px">Cancel</a></td>
-						</tr>
-						{% endfor %}
-					</table>
-				</div>
-			</div>
-			<br>
-		</div>
-        <a href="{% url "events:workshops:add" %}" class="btn btn-primary">New Workshop</a>
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">Workshops</h1>
+            <div class="lnl-page-sub">{{ workshops|length }} workshop{{ workshops|length|pluralize }}</div>
+        </div>
     </div>
+    {% if workshops %}
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle lnl-table">
+                <thead>
+                    <tr><th>Workshop</th><th>Instructors</th><th>Location</th><th>Dates</th><th><span class="visually-hidden">Actions</span></th></tr>
+                </thead>
+                <tbody>
+                    {% for event in workshops %}
+                        <tr>
+                            <td><a href="{% url "events:workshops:edit" event.pk %}">{{ event.name }}</a></td>
+                            <td>{{ event.instructors }}</td>
+                            <td>{{ event.location }}</td>
+                            <td>{% for value in event.dates.all %}{{ value.date|date:"M j" }} at {{ value.date|date:"g:i A" }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-body-secondary">No dates yet</span>{% endfor %}</td>
+                            <td class="text-end text-nowrap">
+                                <a href="{% url "events:workshops:edit" event.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                <a href="{% url "events:workshops:dates" event.pk %}" class="btn btn-sm btn-outline-secondary">Edit dates</a>
+                                <a href="{% url "events:workshops:delete" event.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="lnl-empty-state">No workshops yet. Add one with <strong>Add workshop</strong> above.</p>
+    {% endif %}
 {% endblock %}

@@ -36,7 +36,7 @@
     </div>
     <div class="row">
         <div class="col-md-3">
-            <h3>Contact</h3>
+            <h2 class="lnl-section-title">Contact</h2>
             <table class="table">
                 <tr>
                     <th>Address</th>
@@ -61,7 +61,7 @@
             </table>
         </div>
         <div class="col-md-3">
-            <h3>Associated Users</h3>
+            <h2 class="lnl-section-title">People</h2>
             <ul class="list-unstyled">
                 <li><b>
                     {% permission request.user has 'accounts.view_member' %}
@@ -86,12 +86,12 @@
             </ul>
         </div>
         <div class="col-md-3">
-            <h3>Associated Orgs</h3>
+            <h2 class="lnl-section-title">Related clients</h2>
             <ul class="list-unstyled">
                 {% for o in org.associated_orgs.all %}
                 <li><a href="{% url "orgs:detail" o.id %}">{{o}}</a></li>
                 {% empty %}
-                <li>No Associated Orgs</li>
+                <li class="text-body-secondary">None</li>
                 {% endfor %}
             </ul>
         </div>
@@ -100,7 +100,7 @@
         <hr>
         <div class="row">
             <div class="col-md-12">
-                <h3>Internal Notes</h3>
+                <h2 class="lnl-section-title">Internal notes</h2>
                 {{ org.notes | markdown }}
             </div>
         </div>
@@ -109,7 +109,7 @@
     {% permission user has 'events.list_org_events' of org %}
         <div class="row">
             <div class="col-md-12">
-                <h3>Events</h3>
+                <h2 class="lnl-section-title">Events</h2>
                 <table class="table table-compact">
                     <thead>
                     <tr>
@@ -159,7 +159,7 @@
     {% endpermission %}
     <div class="row">
         <div class="col-md-12">
-            <h3>Audit Log</h3>
+            <h2 class="lnl-section-title">Change history</h2>
             <table class="table">
                 <tr>
                     <th>Date</th>
@@ -175,7 +175,7 @@
                             {% if version.revision.user %}
                                 {{ version.revision.user }}
                             {% else %}
-                                [None]
+                                <span class="text-body-secondary">None</span>
                             {% endif %}
                         </td>
                         <td>{{ version.revision.comment }}</td>

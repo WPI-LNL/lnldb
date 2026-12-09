@@ -268,12 +268,104 @@
         }
     });
 
+    /* ---- Columns menu -------------------------------------------------------------
+       <div data-lnl-columns="#table" data-lnl-columns-key="..." data-lnl-columns-hidden="a,b">
+       lists the table's columns (th[data-col]) as checkboxes. What you untick is
+       hidden by a style rule and remembered in this browser under the key, so each
+       list keeps its own choice; columns named in data-lnl-columns-hidden start
+       hidden until you choose otherwise. Without JavaScript every column shows. */
+    function columnsMenu(box) {
+        var table = document.querySelector(box.getAttribute('data-lnl-columns'));
+        var menu = box.querySelector('.lnl-columns-menu');
+        if (!table || !menu || !table.id) { return; }
+        var key = 'lnl-cols:' + box.getAttribute('data-lnl-columns-key');
+        var heads = Array.prototype.slice.call(table.querySelectorAll('thead th[data-col]'));
+        if (heads.length < 2) { return; }
+        var hidden;
+        try { hidden = JSON.parse(localStorage.getItem(key)); } catch (e) { hidden = null; }
+        if (!Array.isArray(hidden)) {
+            hidden = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
+        }
+        var style = document.createElement('style');
+        document.head.appendChild(style);
+
+        function apply() {
+            style.textContent = hidden.map(function (c) {
+                return '#' + table.id + ' [data-col="' + c.replace(/["\\]/g, '') + '"] { display: none; }';
+            }).join('\n');
+        }
+
+        heads.forEach(function (th) {
+            var col = th.getAttribute('data-col');
+            var label = document.createElement('label');
+            label.className = 'dropdown-item lnl-columns-item';
+            var check = document.createElement('input');
+            check.type = 'checkbox';
+            check.className = 'form-check-input me-2';
+            check.checked = hidden.indexOf(col) === -1;
+            // The event name is what each row is; it cannot be hidden.
+            check.disabled = col === 'event_name';
+            check.addEventListener('change', function () {
+                hidden = hidden.filter(function (c) { return c !== col; });
+                if (!check.checked) { hidden.push(col); }
+                try { localStorage.setItem(key, JSON.stringify(hidden)); } catch (e) {}
+                apply();
+            });
+            label.appendChild(check);
+            label.appendChild(document.createTextNode(th.textContent.replace(/\s+/g, ' ').trim()));
+            menu.appendChild(label);
+        });
+        var reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'dropdown-item lnl-columns-reset';
+        reset.textContent = 'Show the usual columns';
+        reset.addEventListener('click', function () {
+            try { localStorage.removeItem(key); } catch (e) {}
+            hidden = (box.getAttribute('data-lnl-columns-hidden') || '').split(',').filter(Boolean);
+            menu.querySelectorAll('input').forEach(function (c, n) {
+                c.checked = hidden.indexOf(heads[n].getAttribute('data-col')) === -1;
+            });
+            apply();
+        });
+        var hr = document.createElement('hr');
+        hr.className = 'dropdown-divider';
+        menu.appendChild(hr);
+        menu.appendChild(reset);
+        apply();
+        box.hidden = false;
+    }
+
+    /* ---- Cancel beside Save -----------------------------------------------------
+       A form page's Cancel link (partials/_form_cancel.html) is drawn after the
+       form; put it next to the form's last submit button, where people look for
+       a way out. Left where it is if there is no such button. */
+    function placeCancel(link) {
+        var form = link.closest('form');
+        if (!form) {
+            var prev = link.previousElementSibling;
+            while (prev && prev.tagName !== 'FORM') {
+                var inner = prev.querySelector && prev.querySelector('form');
+                if (inner) { prev = inner; break; }
+                prev = prev.previousElementSibling;
+            }
+            form = prev;
+        }
+        if (!form) { return; }
+        var buttons = form.querySelectorAll('button[type=submit], input[type=submit]');
+        var last = buttons[buttons.length - 1];
+        if (last && last !== link.previousElementSibling) {
+            last.insertAdjacentElement('afterend', link);
+        }
+    }
+
     /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
         showTabFromHash();
         document.querySelectorAll('[data-lnl-find]').forEach(function (el) { if (el.value) { findIn(el); } });
         document.querySelectorAll('form[data-lnl-quick]').forEach(quickSearch);
+        document.querySelectorAll('.lnl-form-cancel').forEach(placeCancel);
+        document.querySelectorAll('[data-lnl-columns]').forEach(columnsMenu);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

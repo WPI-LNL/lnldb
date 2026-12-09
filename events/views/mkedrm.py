@@ -179,9 +179,9 @@ def eventnew(request, id=None, initial=None):
         else:
             context['form'] = InternalEventForm(request_user=request.user, instance=instance)
     if instance:
-        context['msg'] = "Edit Event"
+        context['msg'] = "Edit event"
     else:
-        context['msg'] = "New Event"
+        context['msg'] = "New event"
 
     return render(request, 'form_crispy_event.html', context, status = 400 if request.method == 'POST' else 200)
 

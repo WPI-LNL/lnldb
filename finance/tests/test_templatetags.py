@@ -371,7 +371,7 @@ class PagerTests(TestCase):
         page = Paginator(range(3), 10).get_page(1)
         html = Template('{% load finance_extras %}{% pager page %}').render(
             Context({'request': request, 'page': page}))
-        self.assertNotIn('fin-pager', html)
+        self.assertNotIn('lnl-pager', html)
 
     def test_it_renders_the_jump_box(self):
         request = RequestFactory().get('/?q=a%22b')

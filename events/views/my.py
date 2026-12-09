@@ -89,7 +89,8 @@ def myorgform(request):
 def myevents(request):
     """ Lists events that a user has CC'd or been involved with """
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
-               'ccinstances': request.user.ccinstances.select_related('event__location').all(),
+               'ccinstances': request.user.ccinstances.select_related('event__location')
+                                         .order_by('-event__datetime_start'),
                'did_cc_report': request.user.ccinstances.filter(event__ccreport__crew_chief=request.user.pk).all(),
                'orgs': request.user.all_orgs.prefetch_related('events__location'),
                'submitted_events': request.user.submitter.select_related('location').all(),
@@ -159,6 +160,9 @@ def hours_list(request, eventid):
         return HttpResponse("You must not have cc'd this event, or it's closed")
     event = event[0].event
     context['event'] = event
+    # The one-person form only works for pre-2019 events; newer ones add hours on
+    # the crew form, which takes one person as well as many (#582).
+    context['single_add'] = isinstance(event, Event)
 
     hours = event.hours.all()
     context['hours'] = hours

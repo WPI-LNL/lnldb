@@ -50,6 +50,13 @@
             </div>
         </div>
     {% endif %}
+    {# Which columns to show, remembered per list in this browser (#804). Drawn by lnl.js. #}
+    <div class="dropdown lnl-filter{% if not takes_param_projection %} ms-md-auto{% endif %}" data-lnl-columns="#event-table"
+         data-lnl-columns-key="events:{{ request.GET.status|default:'default' }}" data-lnl-columns-hidden="{{ hidden_cols|join:',' }}" hidden>
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns</button>
+        <div class="dropdown-menu dropdown-menu-end lnl-columns-menu"></div>
+    </div>
 </form>
 {% if not events %}
     <p class="lnl-empty-state">
@@ -57,60 +64,50 @@
         <a href="{% append_to_get from=None to=None page=None %}">Clear the dates</a>{% else %}.{% endif %}
     </p>
 {% else %}
-<div class="row">
-    <div class="col-md-12">
-        <table class="table table-striped table-bordered event-list">
+<div class="lnl-table-wrap">
+        <table class="table lnl-table lnl-stack-table event-list" id="event-table">
+            <thead>
             <tr>
-                <td class="d-none eventselect"></td>
+                <th class="d-none eventselect"><span class="visually-hidden">Select</span></th>
                 {% for field in cols %}
-                    <th>{{ field.verbose_name | title | lnl_caps}}
-                        {% if field.favicon %}
-                            <span class="bi bi-{{ field.favicon }}" aria-hidden="true"></span>
-                        {% endif %}
+                    {% with label=field.verbose_name|title|lnl_caps down='-'|add:field.name %}
+                    <th scope="col" data-col="{{ field.name }}"{% if request.GET.sort == field.name %} aria-sort="ascending"{% elif request.GET.sort == down %} aria-sort="descending"{% endif %}>
                         {% if field.sortable %}
-                        <div class="btn-group flexfix" role="group"
-                             aria-label="{{ field.verbose_name | title }} Sorts">
-                            <a role="button" class="btn btn-outline-secondary btn-sm"
-                               href="{% append_to_get sort=field.name page=None %}"
-                               aria-label="Sort {{ field.verbose_name | title }} Ascending">
-                                <span class="bi bi-chevron-up" aria-hidden="true"></span>
-                            </a>
-                            <a role="button" class="btn btn-outline-secondary btn-sm"
-                               href="{% with '-'|add:field.name as down %}{% append_to_get sort=down page=None %}{% endwith %}"
-                               aria-label="Sort {{ field.verbose_name | title }} Descending">
-                                <span class="bi bi-chevron-down" aria-hidden="true"></span>
-                            </a>
-                        </div>
-                    {% endif %}
+                            {# One click sorts by the column, a second reverses it; the arrow shows which way. #}
+                            <a class="lnl-sort" href="{% if request.GET.sort == field.name %}{% append_to_get sort=down page=None %}{% else %}{% append_to_get sort=field.name page=None %}{% endif %}">{{ label }}{% if request.GET.sort == field.name %} <i class="bi bi-arrow-up" aria-label="(A to Z)"></i>{% elif request.GET.sort == down %} <i class="bi bi-arrow-down" aria-label="(Z to A)"></i>{% endif %}</a>
+                        {% else %}{{ label }}{% endif %}
+                        {% if field.favicon %}<span class="bi bi-{{ field.favicon }}" aria-hidden="true"></span>{% endif %}
                     </th>
+                    {% endwith %}
                 {% endfor %}
-
             </tr>
+            </thead>
+            <tbody>
             {% for event in events %}
                 <tr class="event-status-{{ event.status | slugify }}">
-                        <td class="d-none eventselect">
+                        <td class="d-none eventselect" data-col="select">
                             <input type="checkbox" class="d-none eventselect" title="Select {{ event.event_name }}"
                                    value="{{ event.id }}">
                         </td>
                     {% for field in cols %}
                         {% if field.name == 'event_name' %}
-                            <td class="event-name"><a
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-name"><a
                                     href="{% url "events:detail" event.id %}">{{ event.event_name }}
                                 {% if event.test_event %} <span class="badge text-bg-info">Test Event</span> {% endif %}</a>
                             </td>
 
                         {% elif field.name == 'org' %}
-                            <td class="event-orgs">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-orgs">
                                 {% for org in event.org.all %}
                                     <a href="{% url "orgs:detail" org.id %}">{{ org.name }}</a>
                                 {% endfor %}
                             </td>
 
                         {% elif field.name == 'location' %}
-                            <td class="event-loc">{{ event.location }} ({{ event.location.building.shortname }})</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-loc">{{ event.location }} ({{ event.location.building.shortname }})</td>
 
                         {% elif field.name == 'crew_chief' %}
-                            <td class="event-cc">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-cc">
                                 {% if event.crew_chief.exists %}
                                 {% for cc in event.crew_chief.all %}
                                     {% permission request.user has 'accounts.view_member' %}
@@ -131,7 +128,7 @@
                             </td>
 
                         {% elif field.name == 'lnl_contact' %}
-                            <td class="event-lnl_contact">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-lnl_contact">
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} 
                                     <a href="{% url "accounts:detail" event.lnl_contact.id %}">
                                 {% endpermission %}{% endif %}
@@ -139,27 +136,27 @@
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} </a>{% endpermission %}{% endif %}
                             </td>
                         {% elif field.name == 'lighting' %}
-                            <td class="event-lighting">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-lighting">
                                 {% if event.lighting %} {{ event.lighting.shortname }} {% endif %}
                             </td>
 
                         {% elif field.name == 'sound' %}
-                            <td class="event-sound">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-sound">
                                 {% if event.sound %} {{ event.sound.shortname }} {% endif %}
                             </td>
 
                         {% elif field.name == 'projection' %}
-                            <td class="event-proj">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-proj">
                                 {% if event.projection %} {{ event.projection.longname }}  {% endif %}
                             </td>
 
                         {% elif field.name == 'other_services' %}
-                            <td class="event-other-serv">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="event-other-serv">
                                 {% if event.otherservices.count %} Y {% else %} N {% endif %}
                             </td>
 
                         {% elif field.name == 'tasks' %}
-                            <td class="tasks">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="tasks">
                                 {% if event.approved %}
                                     <span class="crewtask"><a href="{% url "events:add-crew" event.id %}">Crew</a></span>
                                 {% endif %}
@@ -178,7 +175,7 @@
                                 {% endif %}
                             </td>
                         {% elif field.name == 'approval' %}
-                            <td class="approval">
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="approval">
                                 {% if event.approved %}
                                     <span class="bi bi-check-lg"></span>
                                 {% elif event.closed %}
@@ -188,23 +185,16 @@
                                 {% endif %}
                             </td>
                         {% else %}
-                            <td class="{{ field.name }}">{{ event|getattribute:field.name }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|title|lnl_caps }}" class="{{ field.name }}">{{ event|getattribute:field.name }}</td>
                         {% endif %}
                     {% endfor %}
 
 
                     </tr>
             {% endfor %}
+            </tbody>
         </table>
-    </div>
 </div>
 {% endif %}
-{% if events.paginator.num_pages > 1 %}
-    {# Previous and Next, not Newer and Older: some lists run forward in time and some back. #}
-    <nav class="lnl-pager" aria-label="Pages">
-        {% if events.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="{% append_to_get page=events.previous_page_number %}">&larr; Previous</a>{% else %}<span></span>{% endif %}
-        <span class="lnl-pager-at">Page {{ events.number }} of {{ events.paginator.num_pages }}</span>
-        {% if events.has_next %}<a class="btn btn-sm btn-outline-secondary" href="{% append_to_get page=events.next_page_number %}">Next &rarr;</a>{% else %}<span></span>{% endif %}
-    </nav>
-{% endif %}
+{% pager events %}
 {% endblock %}

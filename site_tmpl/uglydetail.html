@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% load markdown_deux_tags %}
 {% load permissionif %}
 {% load gpa_scale_emoji %}
@@ -16,6 +17,7 @@
     {% endcomment %}
     <div class="lnl-page-head lnl-event-head">
         <div class="lnl-page-heading">
+            {% back_to_tab %}
             <h1 class="lnl-page-title">
                 {% if event.icon %}<span class="bi bi-{{ event.icon }} me-1" aria-hidden="true"></span>{% endif %}{{ event }}
                 <span class="lnl-status lnl-status-{{ next_step.0 }}">{{ event.status }}</span>
@@ -102,7 +104,7 @@
                     <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Go Back</button>
                     <form class="lnl-form-inline" action="{% url 'events:close' event.id %}" method="post">
                         {% csrf_token %}
-                        <button class="btn btn-primary" type="submit">Close Event</button>
+                        <button class="btn btn-primary" type="submit">Close event</button>
                     </form>
                 </div>
             </div>
@@ -130,7 +132,7 @@
                     <form class="lnl-form-inline" action="{% url 'events:cancel' event.id %}" method="post">
                         {% csrf_token %}
                         <input type="checkbox" name="notify" id="notify" /> <label for="notify">Notify event contact via email</label>
-                        <button class="btn btn-primary" type="submit" style="margin-left: 12px;">Cancel Event</button>
+                        <button class="btn btn-danger" type="submit" style="margin-left: 12px;">Cancel event</button>
                     </form>
                 </div>
             </div>
@@ -156,7 +158,7 @@
                     <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Go Back</button>
                     <form class="lnl-form-inline" action="{% url 'events:reopen' event.id %}" method="post">
                         {% csrf_token %}
-                        <button class="btn btn-primary" type="submit">Reopen Event</button>
+                        <button class="btn btn-primary" type="submit">Reopen event</button>
                     </form>
                 </div>
             </div>
@@ -192,11 +194,11 @@
                 <div id="home" class="tab-pane active">
                     <table class="table">
                         <tr>
-                            <th>Event Status</th>
+                            <th>Status</th>
                             <td>{{event.event_status}}</td>
                         </tr>
                         <tr>
-                            <th>LNL Contact</th>
+                            <th>LNL contact</th>
                             <td>
                                 {% if event.lnl_contact %}
                                 <a href="{% url "accounts:detail" event.lnl_contact.id %}">{{ event.lnl_contact.get_full_name }}</a>
@@ -204,21 +206,21 @@
                             </td>
                         </tr>
                         <tr>
-                            <th>Posted Description</th>
-                            <td>{{ event.description|markdown }}</td>
+                            <th>Description</th>
+                            <td>{% if event.description %}{{ event.description|markdown }}{% else %}<span class="text-body-secondary">—</span>{% endif %}</td>
                         </tr>
                         <tr>
-                            <th>Event Contact Name</th>
+                            <th>Contact</th>
                             <td>{% if event.contact %}
                                 <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>
                                 {% else %}{{ event.contact }} {% endif %}</td>
                         </tr>
                         <tr>
-                            <th>Event Contact Phone</th>
-                            <td>{{ event.contact.phone }}</td>
+                            <th>Contact phone</th>
+                            <td>{{ event.contact.phone|default:"—" }}</td>
                         </tr>
                         <tr>
-                            <th>Event Contact Email</th>
+                            <th>Contact email</th>
 
                             <td><a href="mailto:{{ event.contact.email }}">{{ event.contact.email }}</a></td>
 
@@ -240,7 +242,7 @@
                         {% permission request.user has 'events.event_view_granular' of event %}
                         <tr>
                             <th>Submitted from</th>
-                            <td>{{event.submitted_ip}}</td>
+                            <td class="text-body-secondary">{{ event.submitted_ip|default:"—" }}</td>
                         </tr>
                         {% endpermission %}
                         {% if event.reference_code %}
@@ -250,7 +252,7 @@
                         </tr>
                         {% endif %}
                         <tr>
-                            <th>Approved:</th>
+                            <th>Approved</th>
                             <td>
                                 {% if event.approved_by %}
                                     <a href="{% url "accounts:detail" event.approved_by.id %}">{{ event.approved_by.get_full_name }}</a>
@@ -262,7 +264,7 @@
                         </tr>
                         {% if event.cancelled %}
                         <tr>
-                            <th>Cancelled:</th>
+                            <th>Cancelled</th>
                             <td>
                                 {% if event.cancelled_by %}
                                     <a href="{% url "accounts:detail" event.cancelled_by.id %}">{{ event.cancelled_by.get_full_name }}</a>
@@ -274,7 +276,7 @@
                         </tr>
                         {% permission request.user has 'events.event_view_sensitive' of event %}
                             <tr>   
-                                <th>Cancellation Reason:</th>
+                                <th>Why it was cancelled</th>
                                 <td>
                                     {% if event.cancelled_reason %}
                                         {{ event.cancelled_reason }}
@@ -287,7 +289,7 @@
                         {% endif %}
                         {% if event.closed %}
                             <tr>
-                                <th>Closed:</th>
+                                <th>Closed</th>
                                 <td>
                                     {% if event.closed_by %}
                                         <a href="{% url "accounts:detail" event.closed_by.id %}">{{ event.closed_by.get_full_name }}</a>
@@ -301,7 +303,7 @@
                         {% permission request.user has 'events.view_event_billing' of event %}
                             {% if event.reviewed %}
                                 <tr>
-                                    <th>Reviewed for billing:</th>
+                                    <th>Reviewed for billing</th>
                                     <td>
                                         {% if event.reviewed_by %}
                                             <a href="{% url "accounts:detail" event.reviewed_by.id %}">{{ event.reviewed_by.get_full_name }}</a>
@@ -330,7 +332,7 @@
                             {% endif %}
                             <tr>
                                 <th>Billed in bulk</th>
-                                <td> {{ event.billed_in_bulk }} </td>
+                                <td>{{ event.billed_in_bulk|yesno:"Yes,No" }}</td>
                             </tr>
                             {% if event.pricelist %}
                                 <tr>
@@ -356,15 +358,15 @@
                         {% permission request.user has 'events.view_hidden_event' of event %}
                             {% if event.sensitive %}
                                 <tr>
-                                    <th>Sensitive and Hidden</th>
-                                    <td> {{ event.sensitive }} </td>
+                                    <th>Sensitive (hidden)</th>
+                                    <td>{{ event.sensitive|yesno:"Yes,No" }}</td>
                                 </tr>
                             {% endif %}
                         {% endpermission %}
                         {% if event.test_event %}
                             <tr>
                                 <th>Test Event</th>
-                                <td> {{ event.test_event }} </td>
+                                <td>{{ event.test_event|yesno:"Yes,No" }}</td>
                             </tr>
                         {% endif %}
                         {% permission request.user has 'events.event_view_sensitive' of event %}

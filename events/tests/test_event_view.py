@@ -2492,7 +2492,7 @@ class OneEventListTests(ViewTestCase):
     def test_list_without_status_opens_the_first_allowed_view(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         response = self.client.get(reverse('events:list'))
-        self.assertContains(response, 'Upcoming Events')
+        self.assertContains(response, 'Upcoming events')
 
     def test_bad_dates_are_ignored(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))

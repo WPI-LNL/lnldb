@@ -134,16 +134,6 @@ def paginate_helper(queryset, page, sort=None, count=DEFAULT_ENTRY_COUNT):
 #     return start, end
 
 
-def get_very_large_date_range():
-    """ Helper function to return start and end that go very far into past and future """
-    today = datetime.date.today()
-    start = today - datetime.timedelta(days=3652.5)
-    start = start.strftime('%Y-%m-%d')
-    end = today + datetime.timedelta(days=3652.5)
-    end = end.strftime('%Y-%m-%d')
-    return start, end
-
-
 def build_redirect(request, **kwargs):
     """ Add query string to URL """
     return HttpResponseRedirect(request.path + '?' + urlencode(kwargs))
@@ -271,7 +261,7 @@ def prerequest(request, start=None, end=None):
     events = BaseEvent.objects.filter(event_status="Pre-Request").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
     events, context = filter_events(request, context, events, start, end, sort='datetime_start')
 
-    context['h2'] = "Pre-Requests"
+    context['h2'] = "Pre-requests"
     context['events'] = events
     context['baseurl'] = reverse("events:prerequest")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -288,7 +278,7 @@ def prerequest(request, start=None, end=None):
 @permission_required('events.approve_event', raise_exception=True)
 def prerequest_cal(request, start=None, end=None):
     """ Calendar view of prerequests """
-    context = {'h2': "Pre-Requests", 'listurl': reverse('events:prerequest'),
+    context = {'h2': "Pre-requests", 'listurl': reverse('events:prerequest'),
                'bootcal_endpoint': reverse('cal:api-prerequest')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
@@ -322,7 +312,7 @@ def prospective(request, start=None, end=None):
     events = BaseEvent.objects.filter(event_status="Prospective").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
     events, context = filter_events(request, context, events, start, end, sort='datetime_start')
 
-    context['h2'] = "Prospective Events"
+    context['h2'] = "Prospective events"
     context['events'] = events
     context['baseurl'] = reverse("events:prospective")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -340,7 +330,7 @@ def prospective(request, start=None, end=None):
 @permission_required('events.approve_event', raise_exception=True)
 def prospective_cal(request, start=None, end=None):
     """ Calendar view of prospective events """
-    context = {'h2': "Prospective Events", 'listurl': reverse('events:prospective'),
+    context = {'h2': "Prospective events", 'listurl': reverse('events:prospective'),
                'bootcal_endpoint': reverse('cal:api-prospective')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
@@ -374,7 +364,7 @@ def incoming(request, start=None, end=None):
     events = BaseEvent.objects.filter(event_status="Incoming").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
     events, context = filter_events(request, context, events, start, end, sort='datetime_start')
 
-    context['h2'] = "Incoming Events"
+    context['h2'] = "Incoming events"
     context['events'] = events
     context['baseurl'] = reverse("events:incoming")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -392,7 +382,7 @@ def incoming(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def incoming_cal(request, start=None, end=None):
     """ Calendar view of incoming events """
-    context = {'h2': "Incoming Events", 'listurl': reverse('events:incoming'),
+    context = {'h2': "Incoming events", 'listurl': reverse('events:incoming'),
                'bootcal_endpoint': reverse('cal:api-incoming')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
@@ -426,7 +416,7 @@ def confirmed(request, start=None, end=None):
     events = BaseEvent.objects.filter(event_status="Confirmed").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
     events, context = filter_events(request, context, events, start, end, sort='datetime_start')
 
-    context['h2'] = "Confirmed Events"
+    context['h2'] = "Confirmed events"
     context['events'] = events
     context['baseurl'] = reverse("events:confirmed")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -444,7 +434,7 @@ def confirmed(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def confirmed_cal(request, start=None, end=None):
     """ Calendar view of confirmed events """
-    context = {'h2': "Confirmed Events", 'listurl': reverse('events:confirmed'),
+    context = {'h2': "Confirmed events", 'listurl': reverse('events:confirmed'),
                'bootcal_endpoint': reverse('cal:api-confirmed')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
@@ -464,8 +454,7 @@ def openworkorders(request, start=None, end=None):
     elif not end and request.COOKIES.get('end'):
         return HttpResponseRedirect(reverse('events:open', args=(start, request.COOKIES.get('end'))))
     time_range_unspecified = not start and not end
-    if not start and not end:
-        start, end = get_very_large_date_range()
+    # No dates chosen means all of them (#1033: a hidden ten-year window hid everything before 2016).
 
     if (not request.GET.get('projection') and request.COOKIES.get('projection')
             and request.COOKIES['projection'] != 'show'):
@@ -474,7 +463,7 @@ def openworkorders(request, start=None, end=None):
     events = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False).distinct()
     events, context = filter_events(request, context, events, start, end, prefetch_billing=True, sort='datetime_start')
 
-    context['h2'] = "Open Events"
+    context['h2'] = "Open events"
     context['events'] = events
     context['baseurl'] = reverse("events:open")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -492,7 +481,7 @@ def openworkorders(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def openworkorders_cal(request, start=None, end=None):
     """ Calendar view for open events """
-    context = {'h2': "Open Events", 'listurl': reverse('events:open'), 'bootcal_endpoint': reverse('cal:api-open')}
+    context = {'h2': "Open events", 'listurl': reverse('events:open'), 'bootcal_endpoint': reverse('cal:api-open')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
 
@@ -530,7 +519,7 @@ def findchief(request, start=None, end=None):
 
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')
 
-    context['h2'] = "Needs a Crew Chief"
+    context['h2'] = "Needs a chief"
     context['takes_param_projection'] = True
     context['events'] = events
     context['baseurl'] = reverse("events:findchief")
@@ -542,6 +531,9 @@ def findchief(request, start=None, end=None):
                        FakeExtendedField('datetime_end', verbose_name="Ends At"),
                        'num_ccs', FakeField('eventcount', verbose_name="# Services"),
                        FakeField('short_services', verbose_name="Services", sortable=False),FakeField('approval')]
+    # #804 asks for name, client, location, LNL contact, chiefs, times and services here; the
+    # rest start hidden and are one click away in the Columns menu.
+    context['hidden_cols'] = ['event_status', 'num_ccs', 'eventcount', 'approval']
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -550,7 +542,7 @@ def findchief(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def findchief_cal(request, start=None, end=None):
     """ Calendar view for events that need crew chiefs """
-    context = {'h2': "Needs a Crew Chief", 'listurl': reverse('events:findchief'),
+    context = {'h2': "Needs a chief", 'listurl': reverse('events:findchief'),
                'bootcal_endpoint': reverse('cal:api-findchief')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
@@ -587,7 +579,7 @@ def unreviewed(request, start=None, end=None):
         .filter(datetime_end__lte=now).distinct()
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')
 
-    context['h2'] = "Events Pending Billing Review"
+    context['h2'] = "Pending billing review"
     context['events'] = events
     context['baseurl'] = reverse("events:unreviewed")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -606,7 +598,7 @@ def unreviewed(request, start=None, end=None):
 @permission_required('events.review_event', raise_exception=True)
 def unreviewed_cal(request, start=None, end=None):
     """ Calendar view for events that are ready to be reviewed for billing """
-    context = {'h2': "Events Pending Billing Review", 'listurl': reverse('events:unreviewed'),
+    context = {'h2': "Pending billing review", 'listurl': reverse('events:unreviewed'),
                'bootcal_endpoint': reverse('cal:api-unreviewed')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
@@ -627,8 +619,7 @@ def closed(request, start=None, end=None):
     elif not end and request.COOKIES.get('end'):
         return HttpResponseRedirect(reverse('events:closed', args=(start, request.COOKIES.get('end'))))
     time_range_unspecified = not start and not end
-    if not start and not end:
-        start, end = get_very_large_date_range()
+    # No dates chosen means all of them (#1033: a hidden ten-year window hid everything before 2016).
 
     if (not request.GET.get('projection') and request.COOKIES.get('projection')
             and request.COOKIES['projection'] != 'show'):
@@ -637,7 +628,7 @@ def closed(request, start=None, end=None):
     events = BaseEvent.objects.filter(closed=True)
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True)
 
-    context['h2'] = "Closed Events"
+    context['h2'] = "Closed events"
     context['events'] = events
     context['baseurl'] = reverse("events:closed")
     context['takes_param_projection'] = True
@@ -654,7 +645,7 @@ def closed(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def closed_cal(request, start=None, end=None):
     """ Calendar view for closed events """
-    context = {'h2': "Closed Events", 'listurl': reverse('events:closed'),
+    context = {'h2': "Closed events", 'listurl': reverse('events:closed'),
                'bootcal_endpoint': reverse('cal:api-closed')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
@@ -675,8 +666,7 @@ def all(request, start=None, end=None):
     elif not end and request.COOKIES.get('end'):
         return HttpResponseRedirect(reverse('events:all', args=(start, request.COOKIES.get('end'))))
     time_range_unspecified = not start and not end
-    if not start and not end:
-        start, end = get_very_large_date_range()
+    # No dates chosen means all of them (#1033: a hidden ten-year window hid everything before 2016).
 
     if (not request.GET.get('projection') and request.COOKIES.get('projection')
             and request.COOKIES['projection'] != 'show'):
@@ -685,7 +675,7 @@ def all(request, start=None, end=None):
     events = BaseEvent.objects.distinct()
     events, context = filter_events(request, context, events, start, end, prefetch_billing=True, hide_unapproved=True)
 
-    context['h2'] = "All Events"
+    context['h2'] = "All events"
     context['events'] = events
     context['baseurl'] = reverse("events:all")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -706,7 +696,7 @@ def all(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def all_cal(request, start=None, end=None):
     """ Calendar view for all events """
-    context = {'h2': "All Events", 'listurl': reverse('events:all'), 'bootcal_endpoint': reverse('cal:api-all')}
+    context = {'h2': "All events", 'listurl': reverse('events:all'), 'bootcal_endpoint': reverse('cal:api-all')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
 
@@ -736,7 +726,7 @@ def allfuture(request, start=None, end=None):
     events = BaseEvent.objects.distinct()
     events, context = filter_events(request, context, events, start, end, prefetch_billing=True, hide_unapproved=True, sort='datetime_start')
 
-    context['h2'] = "Upcoming Events"
+    context['h2'] = "Upcoming events"
     context['events'] = events
     context['baseurl'] = reverse("events:allfuture")
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
@@ -756,7 +746,7 @@ def allfuture(request, start=None, end=None):
 @permission_required('events.view_events', raise_exception=True)
 def allfuture_cal(request, start=None, end=None):
     """ Calendar view for all future events """
-    context = {'h2': "Upcoming Events", 'listurl': reverse('events:allfuture'), 'bootcal_endpoint': reverse('cal:api-all-future')}
+    context = {'h2': "Upcoming events", 'listurl': reverse('events:allfuture'), 'bootcal_endpoint': reverse('cal:api-all-future')}
     response = render(request, 'events_cal.html', context)
     return set_projection_filter_cookie(request, response)
 
@@ -853,7 +843,7 @@ class DeleteWorkshop(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVi
     """ Delete a series of workshops """
     model = Workshop
     template_name = "form_delete_cbv.html"
-    msg = "Delete Workshop"
+    msg = "Delete workshop"
     perms = 'events.edit_workshops'
 
     def get_success_url(self):

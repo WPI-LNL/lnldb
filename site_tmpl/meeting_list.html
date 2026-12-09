@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% comment %}
     Coming-up meetings first, all of them (there are only ever a few), because
     the next meeting is what people come for. Past meetings follow, newest
@@ -54,13 +55,7 @@
                     </tbody>
                 </table>
             </div>
-            {% if past.paginator.num_pages > 1 %}
-                <nav class="lnl-pager" aria-label="Pages of past meetings">
-                    {% if past.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="{% url "meetings:list_bypage" past.previous_page_number %}">&larr; Newer</a>{% else %}<span></span>{% endif %}
-                    <span class="lnl-pager-at">Page {{ past.number }} of {{ past.paginator.num_pages }}</span>
-                    {% if past.has_next %}<a class="btn btn-sm btn-outline-secondary" href="{% url "meetings:list_bypage" past.next_page_number %}">Older &rarr;</a>{% else %}<span></span>{% endif %}
-                </nav>
-            {% endif %}
+            {% pager past %}
         {% else %}
             <p class="lnl-empty">No meetings yet.</p>
         {% endif %}

@@ -1,29 +1,35 @@
 {% extends 'base_admin.html' %}
 {% load permissionif %}
-
+{% comment %}
+    The club's shared laptops, one row each, with what you may do: see its
+    password, its admin password, or who looked them up.
+{% endcomment %}
 {% block title %}Laptops | Lens and Lights at WPI{% endblock %}
 {% block content %}
     <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Laptops</h1></div></div>
-    <br>
-    <div class="row">
-        {% for laptop in laptops %}
-        <div class="col-sm-3">
-            <div class="card">
-                <div class="card-header">{{ laptop }}</div>
-                <div class="card-body">
-                    <p>{{ laptop.description|linebreaks }}</p>
-                    {% permission request.user has 'devices.retrieve_user_password' of laptop %}
-                        <a class="btn btn-outline-secondary w-100" href="{% url 'laptops:user-password' laptop.pk %}">View Password</a>
-                    {% endpermission %}
-                    {% permission request.user has 'devices.retrieve_admin_password' of laptop %}
-                        <a class="btn btn-outline-secondary w-100" href="{% url 'laptops:admin-password' laptop.pk %}">View Admin Password</a>
-                    {% endpermission %}
-                    {% permission request.user has 'devices.view_laptop_history' of laptop %}
-                        <a class="btn btn-outline-secondary w-100" href="{% url 'laptops:history' laptop.pk %}">View History</a>
-                    {% endpermission %}
-                </div>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
+    {% if laptops %}
+        <ul class="lnl-rows">
+            {% for laptop in laptops %}
+                <li class="lnl-row">
+                    <div class="lnl-row-main">
+                        <span class="lnl-row-title">{{ laptop }}</span>
+                        {% if laptop.description %}<div class="lnl-row-meta">{{ laptop.description|linebreaksbr }}</div>{% endif %}
+                    </div>
+                    <div class="lnl-row-actions">
+                        {% permission request.user has 'devices.retrieve_user_password' of laptop %}
+                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'laptops:user-password' laptop.pk %}">Password</a>
+                        {% endpermission %}
+                        {% permission request.user has 'devices.retrieve_admin_password' of laptop %}
+                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'laptops:admin-password' laptop.pk %}">Admin password</a>
+                        {% endpermission %}
+                        {% permission request.user has 'devices.view_laptop_history' of laptop %}
+                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'laptops:history' laptop.pk %}">Who looked</a>
+                        {% endpermission %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="lnl-empty-state">No laptops on record.</p>
+    {% endif %}
 {% endblock %}

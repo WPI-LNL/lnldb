@@ -122,6 +122,8 @@ urlpatterns = [
     re_path(r'^multibills/$', RedirectView.as_view(pattern_name='finance:multibill-list', permanent=False)),
 
     re_path(r'^workshops/', include(([
+        # The list's obvious address goes to it rather than to a "not found" page.
+        re_path(r'^$', RedirectView.as_view(pattern_name='events:workshops:list', permanent=False)),
         re_path(r'^manage/$', list_views.workshops_list, name="list"),
         re_path(r'^(?P<pk>[0-9]+)/edit/$', list_views.edit_workshop, name="edit"),
         re_path(r'^(?P<pk>[0-9]+)/dates/$', list_views.workshop_dates, name="dates"),

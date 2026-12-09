@@ -108,7 +108,21 @@ The event list
 ``prospective``, ``incoming``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``all``), ``?from=`` and
 ``?to=`` narrow the dates, ``?view=calendar`` draws it as a calendar, and ``?projection=`` and ``?sort=`` work as
 before. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
-link with ``events.views.list.events_url(status, **filters)``.
+link with ``events.views.list.events_url(status, **filters)``. With no dates chosen a list shows every event it
+holds, back to 2001.
+
+The table sorts by clicking a column name (again to reverse). Its Columns menu (``data-lnl-columns`` in
+``static/js/lnl.js``) hides columns per list, remembered in the browser; a view lists the columns that start hidden in
+``context['hidden_cols']``. Below 768px wide each event is drawn as a stack of labelled lines (``lnl-stack-table``,
+with ``data-label`` on every cell), so nothing scrolls sideways on a phone.
+
+Leaving a form
+--------------
+
+Every form page offers a way out without saving: ``partials/_form_cancel.html`` draws a Cancel link, and ``lnl.js``
+moves it beside the form's Save button. It goes to the ``back_url`` the view puts in the context, else the page of the
+record being edited (``lnldb_tags.form_back``); a brand-new record has no page yet, so no Cancel is drawn. The shared
+form wrappers (``form_crispy*.html``) include it already.
 
 Pages of a long list
 --------------------

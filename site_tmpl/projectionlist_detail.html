@@ -9,13 +9,22 @@
         <a class="btn btn-outline-secondary" href="{% url "projection:pdf" %}"><i class="bi bi-printer" aria-hidden="true"></i> PDF</a>
     </div>
 </div>
-<table class="table table-striped table-bordered table-sm">
-    <tr> 
-        <th> User Name </th>
+<div class="lnl-filters d-print-none">
+    <div class="lnl-filter flex-grow-1">
+        <label for="projectionist-table-find" class="visually-hidden">Find a projectionist</label>
+        <input id="projectionist-table-find" class="form-control form-control-sm lnl-find" type="search" placeholder="Find a projectionist"
+               data-lnl-find="#projectionist-table" autocomplete="off">
+    </div>
+</div>
+<div class="table-responsive">
+<table class="table table-sm table-hover align-middle lnl-table" id="projectionist-table">
+    <thead><tr> 
+        <th>Name</th>
         {% for level in levels %}
         <th> {{ level }} </th>
         {% endfor %}
-    </tr>
+    </tr></thead>
+    <tbody>
     {% for user in current_users %}
         {% if user.expired %}
             <tr class="error" title="Expired"> 
@@ -49,7 +58,9 @@
             </tr>
     {% endfor %}
     
+</tbody>
 </table>
+</div>
 
 
 <h3> Alumni Projectionists </h3>

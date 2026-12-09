@@ -1,6 +1,6 @@
 # LNLDB UI/UX overhaul, part 2: search, navigation, meetings
 
-Branch: `ui-overhaul` (part 1 committed 095e499..a7ea179 + cleanup commits). Mode: Operate. Brief shaped with /impeccable 2026-12-09. Status: Phase 0 done (c1a7dc0, #732 and #426); Phase 1 (search) under way.
+Branch: `ui-overhaul` (part 1 committed 095e499..a7ea179 + cleanup commits). Mode: Operate. Brief shaped with /impeccable 2026-12-09. Status: Phases 0, 1 and 2 done; Phase 3 (meeting form) under way. The user asked for all phases in one go, with a commit after each (2026-12-09).
 
 ## Who and why
 Crew, chiefs and officers at a laptop (phones must still work) who need to find a record or a page fast, and officers who set up meetings every week. Success: type something half-remembered and land on it; reach any page without knowing where it lives; set up a term's meetings in one form, without the invite emails failing.
@@ -40,7 +40,7 @@ Crew, chiefs and officers at a laptop (phones must still work) who need to find 
 - #1010: DeleteMeeting cancellation moves from delete() to form_valid().
 - #904: the events table at the bottom of meeting notices/invites gets a clean table layout (date, time, event, location, chief); tested in the email preview.
 
-## Phases (one at a time; review before the next)
+## Phases (one at a time, a commit after each)
 0. #732 sensitive-event fix alone (small, security).
 1. Search.
 2. Navigation: go-to pages + shared pager + consistency critique/fixes.
@@ -62,3 +62,12 @@ No new visual look; no stored-data changes except none planned (duration kept); 
 
 ## Open
 - None blocking. Assumed: "active member" = in the Active group (not Officer/Associate). Correct if officers should count.
+
+## Progress
+- Phase 0 (c1a7dc0): notice pickers, saved notices, the meeting page's Events tab and the approval page's unbilled warning no longer show sensitive or test events to those who may not see them.
+- Phase 1 (eb60b4c): data/search.py engine (one typo from 4 letters, two from 7, numbers and short words exact; close matches only when nothing exact), scopes with counts, event and people filters, "Go to" pages from data.navigation.destinations + SYNONYMS, top-bar drop-down (search_quick JSON, "/" and Ctrl+K), shared {% pager %} tag. Locations are not a scope (no location page); a place name finds its events. Bills are not a scope; their events and the Billing page are found instead.
+- Decided while building: Typesense-style typo counts (OSA distance) instead of a similarity ratio, which flooded results ("alden" found every Allen); a year never typo-matches another year.
+- Phase 2: shared pager on the event list, past meetings and finance (finance's own pager partial removed; the finance tag draws the shared one); #1033 All/Closed/Open lists no longer hide everything older than ten years; Cancel beside Save on every shared form wrapper (#329, lnldb_tags.form_back, falls back to the open tab's list); "Add one person" only where that form works (#582); projectionist level on the member page (#724); event tables sort by clicking a column name, a Columns menu remembered per list in the browser, Needs a chief starts with #804's columns, phone rows stack with labels (#398).
+- Phase 2 consistency pass (impeccable critique, 18 findings): old striped tables moved to lnl-table with quick-find (Training, Projectionists, MDC, Workshops, My events); Workshops lost its duplicate add button, "Cancel" that deleted, dates bug, and /db/events/workshops/ now redirects; Secretary got a page header and plain empty states; My events is rows with one next step and a More menu; member page section headings, plain labels, quiet buttons, long lists folded to ten; client and survey headings; event page Yes/No instead of True/False, a red confirm for Cancel event; sentence-case titles matching view labels; footer aligned and its dead "Report a problem" link (RT) now mails the Webmaster; dark-mode outline buttons readable.
+- Left from the critique on purpose: Finance keeps its own header (its standard); the event list's strike-through for unapproved events (an event-status decision for the user); quick-find on the event page tabs.
+

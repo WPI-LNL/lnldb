@@ -111,3 +111,59 @@ def pager_context(request, page, window=2):
 def pager(context, page, window=2):
     """ ``{% pager page %}``: the page links and "Go to page" box under a long list. Nothing for one page. """
     return pager_context(context.get('request'), page, window)
+
+
+def record_url(obj):
+    """ The page of a saved record, when it has one. Events and people have pages but no get_absolute_url. """
+    if obj is None or not getattr(obj, 'pk', None):
+        return None
+    from django.urls import reverse
+    from django.contrib.auth import get_user_model
+    from events.models import BaseEvent
+    if isinstance(obj, BaseEvent):
+        return reverse('events:detail', args=[obj.pk])
+    if isinstance(obj, get_user_model()):
+        return reverse('accounts:detail', args=[obj.pk])
+    if hasattr(obj, 'get_absolute_url'):
+        try:
+            return obj.get_absolute_url()
+        except Exception:
+            return None
+    return None
+
+
+@register.simple_tag(takes_context=True)
+def form_back(context, form=None):
+    """
+    Where "Cancel" on a form page goes (#329): the ``back_url`` the view gave, else
+    the page of the record being edited, else nowhere (a new record has no page
+    yet, and guessing from the browser's history sends people round in circles).
+    """
+    if context.get('back_url'):
+        return context['back_url']
+    for name in ('event', 'object', 'instance'):
+        url = record_url(context.get(name))
+        if url:
+            return url
+    form = form if form is not None else context.get('form')
+    url = record_url(getattr(form, 'instance', None))
+    if url:
+        return url
+    # A new record has no page yet: back to the list it belongs to (the open tab).
+    tab = current_tab(context)
+    return tab.url if tab else ''
+
+
+def current_tab(context):
+    shell = context.get('shell')
+    try:
+        tabs = shell['tabs'] if shell else []
+    except (KeyError, TypeError):
+        return None
+    return next((t for t in tabs if t.active), None)
+
+
+@register.inclusion_tag('partials/_back_to_tab.html', takes_context=True)
+def back_to_tab(context):
+    """ ``{% back_to_tab %}``: "← Members" above a record's title, back to the list it sits under. """
+    return {'tab': current_tab(context)}

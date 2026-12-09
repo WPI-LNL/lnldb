@@ -1,9 +1,11 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 {% load permissionif %}
 {% block title %}{{u}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
     <div class="lnl-page-head">
         <div class="lnl-page-heading">
+            {% back_to_tab %}
             <h1 class="lnl-page-title">{{ u }}{% if active == False %} <span class="lnl-status lnl-status-done">Account disabled</span>{% endif %}</h1>
             <div class="lnl-page-sub">{{ u.groups.all|join:", " }}{% if u.pronouns %}{% if u.groups.exists %} · {% endif %}{{ u.pronouns }}{% endif %}</div>
         </div>
@@ -33,42 +35,42 @@
     {% endif %}
     <div class="row">
         <div class="col-md-4">
-            <h3>Stats</h3>
+            <h2 class="lnl-section-title">Stats</h2>
             <table class="table">
                 {% if u.is_lnl %}
                 {% if hour_total.hours %}
                 <tr>
-                    <th>Hours:</th>
+                    <th>Hours worked</th>
                     <td>{{ hour_total.hours|floatformat:"0" }}</td>
                 </tr>
                 {% endif %}
                 <tr>
-                    <th>Events CC'd:</th>
+                    <th>Events chiefed</th>
                     <td>{{u.crewchiefx.count|add:u.ccinstances.count}}</td>
                 </tr>
                 <tr>
-                    <th>Events Participated:</th>
+                    <th>Events worked</th>
                     <td>{{u.hours.count}}</td>
                 </tr>
                 <tr>
-                    <th>Films CC'd:</th>
+                    <th>Films chiefed</th>
                     <td>{{ moviesccd }}</td>
                 </tr>
                 {% if pending_reports %}
                 {% permission request.user has 'accounts.change_user' of u %}
                 <tr>
-                    <th>Missing CC Reports:</th>
+                    <th>Reports not written</th>
                     <td>{{ pending_reports|length }}</td>
                 </tr>
                 {% endpermission %}
                 {% endif %}
                 <tr>
-                    <th>Meeting Attendance Count:</th>
+                    <th>Meetings attended</th>
                     <td>{{ u.meeting_set.count }}</td>
                 </tr>
                 {% endif %}
             </table>
-            <h3> Contact</h3>
+            <h2 class="lnl-section-title">Contact</h2>
             <table class="table">
                 <tr>
                     <th>Username</th>
@@ -114,6 +116,12 @@
                         <td>{{ u.mdc }}</td>
                     </tr>
                 {% endif %}
+                {% if projectionist %}
+                    <tr>
+                        <th>Projectionist</th>
+                        <td>{% with top=projectionist.level %}{% if top %}{{ top.pit_level }}{% else %}No valid PITs{% endif %}{% endwith %}{% if projectionist.license_number %} · license {{ projectionist.license_number }}{% if projectionist.expired %} <span class="lnl-tag lnl-tag-danger">expired</span>{% elif projectionist.expiring %} <span class="lnl-tag">expires {{ projectionist.license_expiry|date:"M j, Y" }}</span>{% endif %}{% endif %}</td>
+                    </tr>
+                {% endif %}
                 {% permission request.user has 'accounts.change_user' of u %}
                     {% if u.student_id %}
                     <tr>
@@ -139,7 +147,7 @@
                     {% endif %}
                     {% permission request.user has 'accounts.change_user' of u %}
                         <tr>
-                            <th colspan="2"><a class="btn btn-primary" href="{% url "accounts:officer-photo" u.pk %}">Update Officer Photo</a></th>
+                            <th colspan="2"><a class="btn btn-sm btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></th>
                             <td>&nbsp;</td>
                         </tr>
                     {% endpermission %}
@@ -149,18 +157,25 @@
 
         {% if u.ccinstances.exists or u.crewchiefx.exists %}
         <div class="col-md-4">
-            <h3>Events CC'd</h3>
+            <h2 class="lnl-section-title">Events chiefed</h2>
             <ul class="list-unstyled">
-                {% for event in ccs %}
-                    <li><a href="{% url "events:detail" event.event.id %}">{{ event.event }}</a> ({{ event.event.datetime_start|date:'N d, Y' }})</li>
+                {% for event in ccs|slice:":10" %}
+                    <li><a href="{% url "events:detail" event.event.id %}">{{ event.event }}</a> <span class="text-body-secondary">{{ event.event.datetime_start|date:'M j, Y' }}</span></li>
                 {% endfor %}
+                {% if ccs|length > 10 %}
+                    <li><details class="lnl-more"><summary>All {{ ccs|length }}</summary><ul class="list-unstyled">
+                        {% for event in ccs|slice:"10:" %}
+                            <li><a href="{% url "events:detail" event.event.id %}">{{ event.event }}</a> <span class="text-body-secondary">{{ event.event.datetime_start|date:'M j, Y' }}</span></li>
+                        {% endfor %}
+                    </ul></details></li>
+                {% endif %}
                 {% for event in u.crewchiefx.all %}
                     <li><a href="{% url "events:detail" event.id %}">{{ event }}</a> ({{ event.datetime_start }})</li>
                 {% endfor %}
             </ul>
             {% if pending_reports and request.user == u %}
             <br>
-            <h4>Pending Reports</h4>
+            <h3 class="lnl-subsection-title">Reports to write</h3>
             <ul class="list-unstyled">
                 {% for report in pending_reports %}
                     <li><a href="{% url "my:report" report.event.id %}">{{ report.event }}</a></li>
@@ -171,43 +186,61 @@
         {% endif %}
         {% if hours %}
         <div class="col-md-4">
-            <h3>Events Participated</h3>
+            <h2 class="lnl-section-title">Events worked</h2>
             <ul class="list-unstyled">
-                {% for h in hours|dictsortreversed:"event.datetime_start" %}
-                    <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }} {% if h.service %}({{ h.service.shortname }}){% elif h.category%}({{ h.category }}){% endif %}</a> : {{ h.hours }}h ({{ h.event.datetime_start|date:'N d, Y' }})</li>
+                {% for h in hours|dictsortreversed:"event.datetime_start"|slice:":10" %}
+                    <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.service %}{{ h.service.shortname }} · {% elif h.category %}{{ h.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
                 {% endfor %}
             </ul>
+            {% if hours|length > 10 %}
+                <details class="lnl-more"><summary>All {{ hours|length }} events</summary>
+                    <ul class="list-unstyled">
+                        {% for h in hours|dictsortreversed:"event.datetime_start"|slice:"10:" %}
+                            <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.service %}{{ h.service.shortname }} · {% elif h.category %}{{ h.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
+                        {% endfor %}
+                    </ul>
+                </details>
+            {% endif %}
         </div>
         {% endif %}
         {% if u.meeting_set.exists %}
         <div class="col-md-4">
-            <h3>Meetings Attended</h3>
+            <h2 class="lnl-section-title">Meetings attended</h2>
             <ul class="list-unstyled">
-                {% for m in u.meeting_set.all %}
-                    <li><a href="{% url "meetings:detail" m.pk %}">{{ m }}</a> ({{ m.meeting_type }})</li>
+                {% for m in meetings|slice:":10" %}
+                    <li><a href="{% url "meetings:detail" m.pk %}">{{ m.meeting_type }} meeting</a> <span class="text-body-secondary">{{ m.datetime|date:'M j, Y' }}</span></li>
                 {% endfor %}
             </ul>
+            {% if meetings|length > 10 %}
+                <details class="lnl-more"><summary>All {{ meetings|length }} meetings</summary>
+                    <ul class="list-unstyled">
+                        {% for m in meetings|slice:"10:" %}
+                            <li><a href="{% url "meetings:detail" m.pk %}">{{ m.meeting_type }} meeting</a> <span class="text-body-secondary">{{ m.datetime|date:'M j, Y' }}</span></li>
+                        {% endfor %}
+                    </ul>
+                </details>
+            {% endif %}
         </div>
         {% endif %}
         <div class="col-md-4">
-            <h3>Organizations</h3>
+            <h2 class="lnl-section-title">Organizations</h2>
             {% if u.orgowner %}
-                <h4>Owner of:</h4>
+                <h3 class="lnl-subsection-title">Owner of</h3>
                 <ul class="list-unstyled">
                     {% for org in u.orgowner.all %}
                         <li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>
                     {% empty %}
-                        [None]
+                        <li class="text-body-secondary">None</li>
                     {% endfor %}
                 </ul>
             {% endif %}
             {% if u.orgusers %}
-                <h4>Member of:</h4>
+                <h3 class="lnl-subsection-title">Member of</h3>
                 <ul class="list-unstyled">
                     {% for org in u.orgusers.all %}
                         <li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>
                     {% empty %}
-                        [None]
+                        <li class="text-body-secondary">None</li>
                     {% endfor %}
                 </ul>
             {% endif %}
@@ -215,7 +248,7 @@
         {% permission request.user has 'members.view_training' %}
             {% if u.trainings.exists %}
             <div class="col-md-4">
-                <h3>Trainings</h3>
+                <h2 class="lnl-section-title">Trainings</h2>
                 {% for t in u.trainings.all %}
                     <div class="card">
                         <div class="card-header">
@@ -241,15 +274,15 @@
                             {% if t.notes %}Notes: {{ t.notes }}<br>{% endif %}
                             {% if t.is_valid %}
                                 {% permission request.user has 'members.revoke_training' %}
-                                    <form class="lnl-form-inline" action="{% url 'members:training:revoke' t.pk %}" method="post" style="display:inline;">
+                                    <form class="lnl-form-inline" action="{% url 'members:training:revoke' t.pk %}" method="post" style="display:inline;" onsubmit="return confirm('Revoke {{ t.training|escapejs }} for {{ u|escapejs }}?')">
                                         {% csrf_token %}
-                                        <button class="btn btn-danger" type="submit">Revoke</button>
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button>
                                     </form>
                                 {% endpermission %}
                             {% endif %}
                             {% if not t.training.is_expired %}
                                 {% permission request.user has 'members.edit_trainee_notes' %}
-                                    <a class="btn btn-primary" href="{% url 'members:training:traineenotes' t.pk %}">Edit notes</a>
+                                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'members:training:traineenotes' t.pk %}">Edit notes</a>
                                 {% endpermission %}
                             {% endif %}
                         </div>

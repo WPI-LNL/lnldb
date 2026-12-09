@@ -1,6 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load permissionif %}
-{% block title %}Training List | Lens and Lights at WPI{% endblock %}
+{% block title %}Training | Lens and Lights at WPI{% endblock %}
 {% block content %}
 <div class="lnl-page-head">
     <div class="lnl-page-heading">
@@ -8,13 +8,22 @@
         <div class="lnl-page-sub">Everyone with a training on record</div>
     </div>
 </div>
-<table class="table table-striped table-bordered table-sm">
-    <tr> 
-        <th> User Name </th>
+<div class="lnl-filters d-print-none">
+    <div class="lnl-filter flex-grow-1">
+        <label for="training-table-find" class="visually-hidden">Find a member</label>
+        <input id="training-table-find" class="form-control form-control-sm lnl-find" type="search" placeholder="Find a member"
+               data-lnl-find="#training-table" autocomplete="off">
+    </div>
+</div>
+<div class="table-responsive">
+<table class="table table-sm table-hover align-middle lnl-table" id="training-table">
+    <thead><tr> 
+        <th>Name</th>
         {% for training_type in training_types %}
             <th> {{ training_type }} </th>
         {% endfor %}
-    </tr>
+    </tr></thead>
+    <tbody>
     {% for data in training_data %}
         <tr>
             <td>
@@ -36,5 +45,7 @@
         </tr>
     {% endfor %}
     
+</tbody>
 </table>
+</div>
 {% endblock %}
