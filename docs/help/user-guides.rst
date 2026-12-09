@@ -35,6 +35,7 @@ Accounts
 
     accounts/update-profile
     accounts/preferences
+    accounts/dark-mode
     accounts/local-login
     accounts/member-roles
     accounts/linking-rt

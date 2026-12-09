@@ -294,34 +294,36 @@ record, such as its date and amount. It never says what the page is for: a tab
 has no ``fin_sub`` unless it has a fact to give. How a page works goes in the
 help pages, or, if it has to be on the page, folded away in a ``fin-howto``
 ``<details>`` so the page opens on its figures. A page with its own printed
-heading sets ``fin_head_class`` to ``hidden-print``.
+heading sets ``fin_head_class`` to ``d-print-none``.
 
 A button's size comes from where it sits, in ``finance.css``, not from a class:
-30px by default, and 22px in a table row, a panel heading or an alert. So
-``btn-xs`` and ``btn-sm`` have no place in these templates, with one exception:
+30px by default, and 22px in a table row, a card header or an alert. So
+``btn-sm`` has no place in these templates, with one exception:
 ``partials/_billing_next_step.html`` also draws on the event page, which does
 not load ``finance.css``, and keeps its ``btn-sm``.
 
-Blue (``btn-primary``) is the one main action of a group, white (``btn-default``)
+Blue (``btn-primary``) is the one main action of a group, white (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
 delete. A row of a table is removed with an X, class ``fin-x``, in a column with
 no heading. On a form's table of lines, that is ``partials/_row_remove.html``
 with ``js/row_remove.js``: Django needs a row's ``DELETE`` box ticked to remove
 it, so the box is there, hidden, and the X drives it. A saved row stays on screen,
 struck through, until the form is saved, and its X becomes an undo. A row that was
-never saved goes at once. Each meaning has one icon: ``plus`` to add,
-``pencil`` to edit, ``download-alt`` to download, ``file`` for a PDF or form,
-``bookmark`` for an encumbrance, ``scissors`` to split, and ``lock`` for anything
-locked, closed or read-only. An empty state is ``inbox``, ``search`` or
-``ok-circle``.
+never saved goes at once. Icons come from Bootstrap Icons (``<i class="bi
+bi-NAME">``), and each meaning has one: ``plus-lg`` to add, ``pencil`` to edit,
+``download`` to download, ``file-earmark`` for a PDF or form, ``bookmark`` for an
+encumbrance, ``scissors`` to split, and ``lock`` for anything locked, closed or
+read-only. An empty state is ``inbox``, ``search`` or ``check-circle``.
 
 A bar on the page takes its colours from the charts. A burndown uses those of
 *Money in vs money out*, ``--fin-alert-strong`` for spent and ``--fin-ok-strong``
 for what is left, and the darker ``--fin-alert`` when it is overspent. Every bar
 is ``--fin-bar-height`` tall.
 
-The top of ``finance.css`` holds the colours and the type scale. Any colour that
-carries words clears 4.5:1 against what it sits on, and ``--fin-faint`` is for
+The top of ``finance.css`` holds the colours and the type scale, once for light
+mode and again under ``[data-bs-theme="dark"]`` for dark mode; a page's white
+surfaces are ``--fin-surface``, never a written ``#fff``. Any colour that
+carries words clears 4.5:1 against what it sits on, in both modes, and ``--fin-faint`` is for
 marks, never words. Status badges are ``fin-tag``. Spacing that a component does
 not set itself uses the small ``fin-m*`` classes at the end of the file; inline
 styles are left only for table column widths and for what a script toggles or a
