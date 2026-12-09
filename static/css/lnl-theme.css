@@ -636,6 +636,32 @@ label, .form-label { font-weight: 700; }
 /* Cancel sits beside Save (lnl.js puts it there). */
 .lnl-form-cancel { margin-left: .25rem; }
 
+/* ---- Form pages in sections (the meeting form) ----------------------------------
+   A long form split by what each part is about, headings instead of tabs, so every
+   field (and every Markdown editor) is on the page and findable by scrolling. */
+.lnl-form-section { margin-bottom: 1.75rem; padding-top: .25rem; }
+.lnl-form-section + .lnl-form-section { border-top: 1px solid var(--bs-border-color); padding-top: 1.25rem; }
+.lnl-form-section .lnl-section-title { margin-bottom: .75rem; }
+.lnl-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--bs-border-color);
+}
+.lnl-repeat-dates { margin-top: .75rem; }
+.lnl-repeat-count { margin-bottom: .4rem; font-weight: 600; }
+.lnl-repeat-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: .15rem 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.lnl-repeat-list .form-check { margin: 0; font-variant-numeric: tabular-nums; }
+
 /* Outline buttons in dark mode: Bootstrap's grey on the dark page is about 3.3:1, too faint
    for the app's most-used button. Body-secondary text on a visible border reads at 4.5:1+. */
 [data-bs-theme="dark"] .btn-outline-secondary {
@@ -653,3 +679,19 @@ label, .form-label { font-weight: 700; }
 /* "All 120 meetings": the rest of a long list, folded away until asked for. */
 .lnl-more > summary { margin: .25rem 0; color: var(--bs-link-color); cursor: pointer; }
 .lnl-more[open] > summary { margin-bottom: .4rem; }
+
+/* Name pickers (django-ajax-selects) are typed into, not picked from: crispy styles them
+   as a select because of their widget class, so take the drop-down arrow back off. */
+.form-select.autocompleteselectmultiplewidget, .form-select.autocompleteselectwidget {
+    padding-right: .75rem;
+    background-image: none;
+}
+/* A field whose section heading already names it (Agenda, Attendance, Repeat) keeps its
+   label for screen readers only. */
+.lnl-label-hidden .form-label {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}

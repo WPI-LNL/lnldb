@@ -1,8 +1,12 @@
 import datetime
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.db import transaction
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.db.models.aggregates import Count
 from django.views.generic.edit import DeleteView
 from django.forms.models import inlineformset_factory
@@ -25,7 +29,7 @@ from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
 
 from .forms import (AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
-                    MtgAttachmentEditForm)
+                    MtgAttachmentEditForm, meeting_defaults)
 from .models import AnnounceSend, Meeting, MtgAttachment
 
 
@@ -111,6 +115,11 @@ def viewattendance(request, mtg_id):
             request.user.has_perms(perms, m)):
         raise PermissionDenied
     context['m'] = m
+    # How much of the active membership came (#1006): "Active" is the group as it stands today.
+    attendees = list(m.attendance.order_by('first_name', 'last_name').prefetch_related('groups'))
+    context['attendees'] = attendees
+    context['active_present'] = sum(1 for a in attendees if any(g.name == 'Active' for g in a.groups.all()))
+    context['active_total'] = get_user_model().objects.filter(groups__name='Active').distinct().count()
 
     now = m.datetime
     yest = now + datetime.timedelta(days=-1)
@@ -170,8 +179,9 @@ def editattendance(request, mtg_id):
     """ Update event details """
     context = {}
     perms = ('meetings.edit_mtg',)
-    context['msg'] = "Edit Meeting"
     m = get_object_or_404(Meeting, pk=mtg_id)
+    context['msg'] = "Edit meeting"
+
     if not (request.user.has_perms(perms) or
             request.user.has_perms(perms, m)):
         raise PermissionDenied
@@ -183,14 +193,17 @@ def editattendance(request, mtg_id):
             for each in form.cleaned_data.get('attachments_private', []):
                 MtgAttachment.objects.create(file=each, name=each.name, author=request.user, meeting=m, private=True)
             m = form.save()
-            if 'location' in form.changed_data or 'datetime' in form.changed_data:
+            # Attendees' calendars need to know when the meeting moved, in time or place.
+            if set(form.changed_data) & {'location', 'date', 'start', 'end'}:
                 send_invite(m, is_update=True)
             url = reverse('meetings:detail', args=(m.id,)) + "#attendance"
             return HttpResponseRedirect(url)
     else:
         form = MeetingAdditionForm(instance=m, request_user=request.user)
     context['form'] = form
-    return render(request, 'form_crispy_meetings.html', context)
+    context['meeting'] = m
+    context['back_url'] = reverse('meetings:detail', args=(m.id,))
+    return render(request, 'meeting_form.html', context)
 
 
 @login_required
@@ -198,7 +211,8 @@ def editattendance(request, mtg_id):
 def listattendance(request, page=1):
     """ List all meetings: every upcoming one, then past ones ten to a page """
     context = {}
-    mtgs = Meeting.objects         .select_related('meeting_type', 'location')         .annotate(num_attendees=Count('attendance'))
+    mtgs = Meeting.objects         .select_related('meeting_type', 'location')         .annotate(num_attendees=Count('attendance', distinct=True),
+                  num_active=Count('attendance', filter=Q(attendance__groups__name='Active'), distinct=True))
     past_mtgs = mtgs.filter(datetime__lte=timezone.now())         .order_by('-datetime')
     context['future'] = mtgs.filter(datetime__gte=timezone.now()).order_by('datetime')
 
@@ -210,25 +224,46 @@ def listattendance(request, page=1):
 @login_required
 @permission_required('meetings.create_mtg', raise_exception=True)
 def newattendance(request):
-    """ Create a new meeting """
+    """
+    Create a meeting, or a run of them: with Repeat, one meeting per date from
+    the first to "until", less any dates unticked on the page (#994). Each gets
+    its own calendar invite.
+    """
     context = {}
     if request.method == 'POST':
         form = MeetingAdditionForm(request.user, request.POST, request.FILES)
         if form.is_valid():
-            mtg = form.save()
-            send_invite(mtg)
-            for attachment in form.cleaned_data.get('attachments', []):
-                MtgAttachment.objects.create(file=attachment, name=attachment.name, author=request.user, private=False,
-                                             meeting=mtg)
-            for attachment in form.cleaned_data.get('attachments_private', []):
-                MtgAttachment.objects.create(file=attachment, name=attachment.name, author=request.user, private=True,
-                                             meeting=mtg)
-            return HttpResponseRedirect(reverse('meetings:detail', args=(mtg.id,)))
+            with transaction.atomic():
+                first = form.save()
+                made = [first]
+                start = timezone.localtime(first.datetime).time()
+                for day in form.extra_dates(request.POST):
+                    made.append(Meeting.objects.create(
+                        meeting_type=first.meeting_type, location=first.location, agenda=first.agenda,
+                        datetime=timezone.make_aware(datetime.datetime.combine(day, start)),
+                        duration=first.duration))
+            for mtg in made:
+                send_invite(mtg)
+            if len(made) > 1:
+                messages.success(request, "Added %d %s meetings, %s to %s." % (
+                    len(made), first.meeting_type, _day(made[0].datetime), _day(made[-1].datetime)))
+                return HttpResponseRedirect(reverse('meetings:list'))
+            return HttpResponseRedirect(reverse('meetings:detail', args=(first.id,)))
     else:
-        form = MeetingAdditionForm(request.user)
+        initial = {}
+        if request.GET.get('type'):
+            initial['meeting_type'] = request.GET['type']
+        form = MeetingAdditionForm(request.user, initial=initial)
     context['form'] = form
-    context['msg'] = "New Meeting"
-    return render(request, 'form_crispy_meetings.html', context)
+    context['msg'] = "New meeting"
+    context['defaults'] = meeting_defaults()
+    context['back_url'] = reverse('meetings:list')
+    return render(request, 'meeting_form.html', context)
+
+
+def _day(dt):
+    local = timezone.localtime(dt)
+    return '%s %d' % (local.strftime('%b'), local.day)
 
 
 class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteView):

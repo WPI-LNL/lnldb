@@ -14,6 +14,14 @@
         <div class="lnl-page-actions d-print-none">
             {% permission user has 'meetings.edit_mtg' of m %}
                 <a class="btn btn-outline-secondary" href="{% url "meetings:edit" m.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{% url "meetings:invite" m.id %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Calendar file (.ics)</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}"><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
+                    </ul>
+                </div>
             {% endpermission %}
         </div>
     </div>
@@ -34,64 +42,60 @@
         <div class="col-md-10">
             <div class="tab-content">
                 <div class="tab-pane active" id="attendance">
-                    <h3>Attendance:</h3>
-                    <ul>
-                    {% for a in m.attendance.all %}
-                        <li>
-                            {% permission request.user has 'accounts.view_member' %}
-                                <a href="{% url "accounts:detail" a.id %}">
-                            {% endpermission %}
-                            {{ a.first_name }} {{ a.last_name }}
-                            {% permission request.user has 'accounts.view_member' %}
-                                </a>
-                            {% endpermission %}
-                        </li>
-                    {% empty %}
-                        <small>Nobody is here I guess.</small>
-                    {% endfor %}
-                    </ul>
+                    <h2 class="lnl-section-title">Attendance <span class="lnl-count">{{ attendees|length }}</span></h2>
+                    {# How much of the voting membership came (#1006): Active is the group as it stands today. #}
+                    <p class="lnl-empty">{{ active_present }} of {{ active_total }} active member{{ active_total|pluralize }} came.</p>
+                    {% if attendees %}
+                        <ul class="lnl-attendees">
+                            {% for a in attendees %}
+                                <li>{% if perms.accounts.view_member %}<a href="{% url "accounts:detail" a.id %}">{{ a.first_name }} {{ a.last_name }}</a>{% else %}{{ a.first_name }} {{ a.last_name }}{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="lnl-empty">Nobody signed in yet.{% permission user has 'meetings.edit_mtg' of m %} <a href="{% url "meetings:edit" m.id %}#attendance">Take attendance</a>{% endpermission %}</p>
+                    {% endif %}
                 </div>
 
                 <div class="tab-pane" id="agenda">
-                    <h3>Agenda:</h3>
+                    <h2 class="lnl-section-title">Agenda</h2>
 
                     <div class="note-body agenda">
                         {% if m.agenda %}
                             {{ m.agenda | markdown }}
                         {% else %}
-                            <i>There is nothing here</i>
+                            <span class="lnl-empty">Nothing written yet.</span>
                         {% endif %}
                     </div>
                 </div>
 
                 <div class="tab-pane" id="minutes">
-                    <h3>Meeting Minutes:</h3>
+                    <h2 class="lnl-section-title">Meeting minutes</h2>
 
                     <div class="note-body minutes">
                         {% if m.minutes %}
                             {{ m.minutes | slack | markdown }}
                         {% else %}
-                            <i>There is nothing here</i>
+                            <span class="lnl-empty">Nothing written yet.</span>
                         {% endif %}
                     </div>
                 </div>
 
                 {% permission request.user has 'meetings.view_mtg_closed' of m %}
                     <div class="tab-pane" id="closed">
-                        <h3>Closed Meeting Minutes:</h3>
+                        <h2 class="lnl-section-title">Closed meeting minutes</h2>
 
                         <div class="note-body closed-minutes">
                             {% if m.minutes_private %}
                                 {{ m.minutes_private | slack | markdown }}
                             {% else %}
-                                <i>There is nothing here</i>
+                                <span class="lnl-empty">Nothing written yet.</span>
                             {% endif %}
                         </div>
                     </div>
                 {% endpermission %}
 
                 <div class="tab-pane" id="attachments">
-                    <h3>Attachments:</h3>
+                    <h2 class="lnl-section-title">Attachments</h2>
                     <ul>
                         {% for a in m.attachments.all %}
                             {% permission not a.private or request.user has 'meetings.view_mtg_closed' of m %}
@@ -106,7 +110,7 @@
                 </div>
 
                 <div class="tab-pane" id="emails">
-                    <h3>E-Mail</h3>
+                    <h2 class="lnl-section-title">E-mail</h2>
                     {% if m.meetingannounce_set.exists or m.meetingccnotices.exists %}
                         <strong> Emails Sent:</strong>
 
@@ -178,7 +182,7 @@
                 </div>
 
                 <div class="tab-pane" id="events">
-                <h3>This Week's Upcoming Events</h3>
+                <h2 class="lnl-section-title">Events this week</h2>
                     <table class="table">
                         <tr>
                             <th>Name</th>
@@ -229,7 +233,7 @@
                             </tr>
                         {% endfor %}
                     </table>
-                    <h3>Future Events (next week)</h3>
+                    <h2 class="lnl-section-title">Events the week after</h2>
                     <table class="table">
                         <tr>
                             <th>Name</th>

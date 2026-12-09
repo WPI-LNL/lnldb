@@ -1,0 +1,222 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags %}
+{% comment %}
+    New meeting and Edit meeting, one page, no tabs. When and where come first,
+    as a calendar asks them (a date, a start, an end), then the agenda. A new
+    meeting can repeat; the dates it will make are listed, each one untickable,
+    before anything is saved. Editing adds the record of the meeting:
+    attendance, minutes and files, each its own section so every editor is
+    drawn on screen (#1034). meetings.forms.MeetingAdditionForm has the rules.
+{% endcomment %}
+{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block content %}
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            {% if meeting %}
+                <a class="lnl-page-back" href="{{ back_url }}">&larr; {{ meeting.name }}</a>
+            {% else %}
+                <a class="lnl-page-back" href="{{ back_url }}">&larr; Meetings</a>
+            {% endif %}
+            <h1 class="lnl-page-title">{{ msg }}</h1>
+            {% if meeting %}
+                <div class="lnl-page-sub lnl-jumps">
+                    <a href="#when">When and where</a><a href="#attendance">Attendance</a><a href="#agenda-section">Agenda</a><a href="#minutes-section">Minutes</a><a href="#files">Files</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="lnl-form-page lnl-meeting-form" novalidate
+          data-defaults-id="meeting-defaults">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+        <section class="lnl-form-section" id="when" aria-labelledby="when-title">
+            <h2 class="lnl-section-title" id="when-title">When and where</h2>
+            <div class="row g-3">
+                <div class="col-sm-6">{{ form.meeting_type|as_crispy_field }}</div>
+                <div class="col-sm-6">{{ form.location|as_crispy_field }}</div>
+                <div class="col-sm-4">{{ form.date|as_crispy_field }}</div>
+                <div class="col-6 col-sm-4">{{ form.start|as_crispy_field }}</div>
+                <div class="col-6 col-sm-4">{{ form.end|as_crispy_field }}</div>
+            </div>
+        </section>
+
+        {% if form.repeat %}
+            <section class="lnl-form-section" aria-labelledby="repeat-title">
+                <h2 class="lnl-section-title" id="repeat-title">Repeat it</h2>
+                <div class="row g-3">
+                    <div class="col-sm-6">{{ form.repeat|as_crispy_field }}</div>
+                    <div class="col-sm-6 lnl-repeat-until">{{ form.until|as_crispy_field }}</div>
+                </div>
+                {# Drawn by the script below: the dates the repeat makes, each with a box to untick. #}
+                <div class="lnl-repeat-dates" hidden>
+                    <p class="lnl-repeat-count"></p>
+                    <input type="hidden" name="dates_listed" value="" disabled>
+                    <ul class="lnl-repeat-list"></ul>
+                </div>
+            </section>
+        {% endif %}
+
+        {% if form.attendance %}
+            <section class="lnl-form-section" id="attendance" aria-labelledby="attendance-title">
+                <h2 class="lnl-section-title" id="attendance-title">Attendance</h2>
+                <div class="lnl-label-hidden">{{ form.attendance|as_crispy_field }}</div>
+            </section>
+        {% endif %}
+
+        <section class="lnl-form-section" id="agenda-section" aria-labelledby="agenda-title">
+            <h2 class="lnl-section-title" id="agenda-title">Agenda</h2>
+            <div class="lnl-label-hidden">{{ form.agenda|as_crispy_field }}</div>
+        </section>
+
+        {% if form.minutes or form.minutes_private %}
+            <section class="lnl-form-section" id="minutes-section" aria-labelledby="minutes-title">
+                <h2 class="lnl-section-title" id="minutes-title">Minutes</h2>
+                {% if form.minutes %}{{ form.minutes|as_crispy_field }}{% endif %}
+                {% if form.minutes_private %}
+                    <p class="lnl-empty">Closed minutes are seen only by those allowed to read them.</p>
+                    {{ form.minutes_private|as_crispy_field }}
+                {% endif %}
+                <p class="form-text">Type a Slack channel as #name (like #general) and it becomes a link.</p>
+            </section>
+        {% endif %}
+
+        {% if form.attachments or form.attachments_private %}
+            <section class="lnl-form-section" id="files" aria-labelledby="files-title">
+                <h2 class="lnl-section-title" id="files-title">Files</h2>
+                <div class="row g-3">
+                    {% if form.attachments %}<div class="col-md-6">{{ form.attachments|as_crispy_field }}</div>{% endif %}
+                    {% if form.attachments_private %}<div class="col-md-6">{{ form.attachments_private|as_crispy_field }}</div>{% endif %}
+                </div>
+            </section>
+        {% endif %}
+
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary" data-label-one="{% if meeting %}Save changes{% else %}Add meeting{% endif %}">{% if meeting %}Save changes{% else %}Add meeting{% endif %}</button>
+            <a class="btn btn-link" href="{{ back_url }}">Cancel</a>
+        </div>
+    </form>
+    {{ defaults|json_script:"meeting-defaults" }}
+{% endblock %}
+
+{% block extras %}
+{{ form.media }}
+<script>
+/* The meeting form's small helps, all optional: without them the form still works.
+   - Picking a type fills its usual start, room and length (from its last meeting),
+     unless you already set them.
+   - Moving the start moves the end with it, keeping the meeting's length.
+   - Repeat lists the dates it will make; untick any to skip them.
+   This block sits in the page head, so it waits for the form to exist. */
+document.addEventListener('DOMContentLoaded', function () {
+    'use strict';
+    var form = document.querySelector('.lnl-meeting-form');
+    if (!form) { return; }
+    var defaults = JSON.parse(document.getElementById('meeting-defaults').textContent || '{}');
+    var type = form.querySelector('[name=meeting_type]');
+    var place = form.querySelector('[name=location]');
+    var date = form.querySelector('[name=date]');
+    var start = form.querySelector('[name=start]');
+    var end = form.querySelector('[name=end]');
+    var repeat = form.querySelector('[name=repeat]');
+    var until = form.querySelector('[name=until]');
+    var touched = {};
+    [start, end, place].forEach(function (el) {
+        if (el) { el.addEventListener('input', function () { touched[el.name] = true; }); }
+    });
+
+    function minutes(t) {
+        if (!t) { return null; }
+        var p = t.split(':');
+        return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+    }
+    function clock(m) {
+        m = Math.max(0, Math.min(m, 23 * 60 + 59));
+        var h = Math.floor(m / 60), mm = m % 60;
+        return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+    }
+    var length = (minutes(end && end.value) || 0) - (minutes(start && start.value) || 0);
+    if (!(length > 0)) { length = 60; }
+
+    if (type && !form.querySelector('[name=attendance]')) {
+        type.addEventListener('change', function () {
+            var d = defaults[type.value];
+            if (!d) { return; }
+            if (start && !touched.start) { start.value = d.start; }
+            if (place && !touched.location && d.location) { place.value = d.location; }
+            if (!touched.end) { length = d.minutes; }
+            if (start && end && start.value) { end.value = clock(minutes(start.value) + length); }
+            listDates();
+        });
+    }
+    if (start && end) {
+        start.addEventListener('change', function () {
+            if (start.value) { end.value = clock(minutes(start.value) + length); }
+        });
+        end.addEventListener('change', function () {
+            var gap = minutes(end.value) - minutes(start.value);
+            if (gap > 0) { length = gap; }
+        });
+    }
+
+    var box = form.querySelector('.lnl-repeat-dates');
+    var submit = form.querySelector('button[type=submit]');
+    var untilWrap = form.querySelector('.lnl-repeat-until');
+    function day(d) {
+        return d.toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
+    }
+    function iso(d) {
+        var m = d.getMonth() + 1, dd = d.getDate();
+        return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd;
+    }
+    function count() {
+        var n = 1 + box.querySelectorAll('input[name=also_on]:checked').length;
+        submit.textContent = n > 1 ? 'Add ' + n + ' meetings' : submit.getAttribute('data-label-one');
+        box.querySelector('.lnl-repeat-count').textContent = n > 1
+            ? 'This adds ' + n + ' meetings: the first on ' + day(new Date(date.value + 'T12:00')) + ', then:'
+            : 'Only the first meeting will be added.';
+    }
+    function listDates() {
+        if (!box || !repeat) { return; }
+        var weeks = parseInt(repeat.value || '0', 10);
+        if (untilWrap) { untilWrap.hidden = !weeks; }
+        var list = box.querySelector('.lnl-repeat-list');
+        var flag = box.querySelector('[name=dates_listed]');
+        list.textContent = '';
+        if (!weeks || !date.value || !until.value) {
+            box.hidden = true;
+            flag.disabled = true;
+            submit.textContent = submit.getAttribute('data-label-one');
+            return;
+        }
+        var d = new Date(date.value + 'T12:00'), last = new Date(until.value + 'T12:00'), n = 0;
+        d.setDate(d.getDate() + 7 * weeks);
+        while (d <= last && n < 30) {
+            var li = document.createElement('li');
+            var label = document.createElement('label');
+            label.className = 'form-check';
+            var check = document.createElement('input');
+            check.type = 'checkbox';
+            check.className = 'form-check-input';
+            check.name = 'also_on';
+            check.value = iso(d);
+            check.checked = true;
+            check.addEventListener('change', count);
+            label.appendChild(check);
+            label.appendChild(document.createTextNode(' ' + day(d)));
+            li.appendChild(label);
+            list.appendChild(li);
+            d.setDate(d.getDate() + 7 * weeks);
+            n += 1;
+        }
+        box.hidden = false;
+        flag.disabled = false;
+        flag.value = '1';
+        count();
+    }
+    [repeat, until, date].forEach(function (el) { if (el) { el.addEventListener('change', listDates); } });
+    listDates();
+});
+</script>
+{% endblock %}

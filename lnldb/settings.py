@@ -438,6 +438,7 @@ AJAX_SELECT_BOOTSTRAP = False  # base templates load jQuery and jQuery UI once
 
 AJAX_LOOKUP_CHANNELS = {
     'Users': ('accounts.lookups', 'UserLookup'),
+    'Attendees': ('accounts.lookups', 'AttendeeLookup'),
     'Orgs': ('events.lookups', 'OrgLookup'),
     'UserLimitedOrgs': ('events.lookups', 'UserLimitedOrgLookup'),
     'Officers': ('accounts.lookups', 'OfficerLookup'),

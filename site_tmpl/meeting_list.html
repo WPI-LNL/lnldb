@@ -42,6 +42,7 @@
                             <th scope="col">Date</th>
                             <th scope="col">Type</th>
                             <th scope="col" class="text-end">Attended</th>
+                            <th scope="col" class="text-end" title="Members in the Active group today">Active members</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -50,6 +51,7 @@
                                 <td><a href="{% url "meetings:detail" m.id %}">{{ m.datetime|date:"D M j, Y" }}</a></td>
                                 <td>{{ m.meeting_type }}</td>
                                 <td class="text-end lnl-num">{{ m.num_attendees }}</td>
+                                <td class="text-end lnl-num">{{ m.num_active }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

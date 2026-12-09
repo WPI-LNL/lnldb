@@ -9,8 +9,8 @@ from helpers.widgets import NativeDateInput
 from django.db.models import Q
 from django.forms.fields import SplitDateTimeField
 from django.urls.base import reverse
+from django.utils import timezone
 from multiupload.fields import MultiFileField
-from natural_duration import NaturalDurationField
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import FieldAccessForm, FieldAccessLevel
@@ -19,84 +19,63 @@ from events.models import Event2019, Location
 from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, notice_events)
 
 
-class MeetingAdditionForm(FieldAccessForm):
-    def __init__(self, *args, **kwargs):
-        super(MeetingAdditionForm, self).__init__(*args, **kwargs)
-        self.helper = FormHelper()
-        self.helper.form_class = 'form-horizontal'
-        self.helper.form_tag = False
-        self.helper.include_media = False
-        actions = FormActions(
-            Submit('save', 'Save Changes')
-        )
-        if kwargs.get("instance", None):
-            actions = FormActions(
-                Submit('save', 'Save Changes'),
-                HTML('<a class="btn btn-danger" href="{%% url "meetings:delete" %s %%}"> Delete </a>'
-                     % kwargs.get("instance").pk),
-            )
-        self.helper.layout = Layout(
-            TabHolder(
-                Tab(
-                    'Basic Info',
-                    'meeting_type',
-                    'location',
-                    Field('datetime', css_class='dtp'),
-                    'duration'
-                ),
-                Tab(
-                    'Attendance',
-                    'attendance',
-                ),
-                Tab(
-                    'Agenda',
-                    'agenda',
-                ),
-                Tab(
-                    'Open Minutes',
-                    'minutes',
-                    slack_channel_msgs,
-                    'attachments'
-                ),
-                Tab(
-                    'Closed Minutes',
-                    'minutes_private',
-                    slack_channel_msgs,
-                    'attachments_private'
-                ),
-            ),
-            actions
-        )
-        self.fields['duration'].widget.attrs['placeholder'] = "e.g. 1 minute"
+#: The most meetings one "repeat" may make, so a wrong "until" date cannot fill a year.
+REPEAT_LIMIT = 30
+REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 weeks'))
 
-    duration = NaturalDurationField(
-        human_values=True, required=True,
-        help_text='<span class="small">This field accepts a quantifier followed by a unit of time. '
-                  '<a href="https://lnldb.readthedocs.io/en/latest/help/meetings/meeting-details.html">Learn more</a>'
-    )
-    attendance = AutoCompleteSelectMultipleField('Users', required=False)
-    datetime = SplitDateTimeField(required=True, initial=datetime.datetime.today())
+
+def meeting_defaults():
+    """
+    What a new meeting of each type usually looks like, from that type's most
+    recent meeting: start time, length in minutes and room. The form fills these
+    in when a type is picked, so a weekly GBM is two clicks, not six fields.
+    """
+    out = {}
+    for kind in MeetingType.objects.filter(archived=False):
+        last = Meeting.objects.filter(meeting_type=kind).order_by('-datetime').first()
+        if last is None:
+            continue
+        start = timezone.localtime(last.datetime)
+        out[str(kind.pk)] = {
+            'start': start.strftime('%H:%M'),
+            'minutes': max(int(last.duration.total_seconds() // 60), 15) if last.duration else 60,
+            'location': str(last.location_id or ''),
+        }
+    return out
+
+
+class MeetingAdditionForm(FieldAccessForm):
+    """
+    A meeting: when (a date, a start and an end, like a calendar), where, and
+    what it is about. ``datetime`` and ``duration`` are worked out from the
+    date and times and stored as before. On a new meeting the form can also
+    repeat it weekly or every two weeks until a date (#994).
+    """
+    date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}))
+    start = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'))
+    end = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                          help_text="Filled in from the usual length of this kind of meeting.")
+    repeat = forms.ChoiceField(choices=REPEAT_CHOICES, required=False, label="How often")
+    until = forms.DateField(required=False, label="Until", widget=forms.DateInput(attrs={'type': 'date'}))
+
+    attendance = AutoCompleteSelectMultipleField('Attendees', required=False,
+                                                 help_text="Type a first or last name.")
     location = forms.ModelChoiceField(queryset=Location.objects.filter(available_for_meetings=True), label="Location",
                                       required=False)
-    meeting_type = forms.ModelChoiceField(queryset=MeetingType.objects.filter(archived=False), required=True)
+    meeting_type = forms.ModelChoiceField(queryset=MeetingType.objects.filter(archived=False), required=True,
+                                          label="Type")
     attachments = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB
-                                 required=False)
+                                 required=False, label="Open attachments")
     attachments_private = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB
-                                         label="Closed Attachments",
+                                         label="Closed attachments",
                                          required=False)
-    minutes = forms.CharField(widget=EasyMDEEditor(),
-                              required=False)
-    agenda = forms.CharField(widget=EasyMDEEditor(),
-                             required=False)
-    minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed Minutes", required=False)
+    minutes = forms.CharField(widget=EasyMDEEditor(), required=False, label="Open minutes")
+    agenda = forms.CharField(widget=EasyMDEEditor(), required=False)
+    minutes_private = forms.CharField(widget=EasyMDEEditor(), label="Closed minutes", required=False)
 
     class Meta:
         model = Meeting
-        widgets = {
-            'datetime': NativeDateInput(),
-        }
-        fields = ('meeting_type', 'location', 'datetime', 'attendance', 'duration',
-                  'agenda', 'minutes', 'minutes_private')
+        fields = ('meeting_type', 'location', 'attendance', 'agenda', 'minutes', 'minutes_private')
 
     class FieldAccess:
         def __init__(self):
@@ -105,8 +84,8 @@ class MeetingAdditionForm(FieldAccessForm):
         hasperm = FieldAccessLevel(
             lambda user, instance: user.has_perm('meetings.edit_mtg', instance) or
                                    user.has_perm('meetings.create_mtg', instance),
-            enable=('meeting_type', 'location', 'datetime', 'attendance', 'duration', 'agenda', 'minutes',
-                    'attachments')
+            enable=('meeting_type', 'location', 'date', 'start', 'end', 'repeat', 'until', 'attendance', 'agenda',
+                    'minutes', 'attachments')
         )
         edit_closed = FieldAccessLevel(
             lambda user, instance: user.has_perm('meetings.view_mtg_closed', instance),
@@ -114,8 +93,85 @@ class MeetingAdditionForm(FieldAccessForm):
         )
         no_closed = FieldAccessLevel(
             lambda user, instance: not user.has_perm('meetings.view_mtg_closed', instance),
-            exclude=('minutes_private',)
+            exclude=('minutes_private', 'attachments_private')
         )
+
+    def __init__(self, *args, **kwargs):
+        super(MeetingAdditionForm, self).__init__(*args, **kwargs)
+        self.is_new = self.instance.pk is None
+        if self.is_new:
+            # Nothing to record yet on a meeting that hasn't happened.
+            for name in ('attendance', 'minutes', 'minutes_private', 'attachments', 'attachments_private'):
+                self.fields.pop(name, None)
+            self.fields['date'].initial = timezone.localdate()
+        else:
+            for name in ('repeat', 'until'):
+                self.fields.pop(name, None)
+            if 'end' in self.fields:
+                self.fields['end'].help_text = ''
+            start = timezone.localtime(self.instance.datetime)
+            self.initial.setdefault('date', start.date())
+            self.initial.setdefault('start', start.time().replace(second=0, microsecond=0))
+            self.initial.setdefault('end', timezone.localtime(self.instance.endtime).time().replace(second=0,
+                                                                                                microsecond=0))
+
+    def _times_editable(self):
+        return all(name in self.fields and not self.fields[name].disabled for name in ('date', 'start', 'end'))
+
+    def clean(self):
+        cleaned = super(MeetingAdditionForm, self).clean()
+        if not self._times_editable():
+            return cleaned
+        date, start, end = cleaned.get('date'), cleaned.get('start'), cleaned.get('end')
+        if date and start and end:
+            if end <= start:
+                self.add_error('end', "The end has to be after the start. (A meeting can't run past midnight.)")
+            else:
+                cleaned['datetime'] = timezone.make_aware(datetime.datetime.combine(date, start))
+                cleaned['duration'] = (datetime.datetime.combine(date, end) -
+                                       datetime.datetime.combine(date, start))
+        if cleaned.get('repeat'):
+            until = cleaned.get('until')
+            if not until:
+                self.add_error('until', "Say when the repeats stop.")
+            elif date and until <= date:
+                self.add_error('until', "Pick a date after the first meeting.")
+            elif date and len(self.repeat_dates(date, int(cleaned['repeat']), until)) > REPEAT_LIMIT:
+                self.add_error('until', "That would make more than %d meetings. Pick an earlier date." % REPEAT_LIMIT)
+        return cleaned
+
+    @staticmethod
+    def repeat_dates(first, weeks, until):
+        """ Every ``weeks`` weeks after ``first``, up to and including ``until`` (not ``first`` itself). """
+        out, day = [], first + datetime.timedelta(weeks=weeks)
+        while day <= until and len(out) <= REPEAT_LIMIT:
+            out.append(day)
+            day += datetime.timedelta(weeks=weeks)
+        return out
+
+    def extra_dates(self, data):
+        """
+        The other dates a repeat makes. The page lists them with a box to untick
+        each; when it did (``dates_listed``), only the ticked ones count.
+        """
+        cleaned = self.cleaned_data
+        if not cleaned.get('repeat') or not cleaned.get('until'):
+            return []
+        dates = self.repeat_dates(cleaned['date'], int(cleaned['repeat']), cleaned['until'])
+        if data.get('dates_listed'):
+            ticked = set(data.getlist('also_on'))
+            dates = [d for d in dates if d.isoformat() in ticked]
+        return dates
+
+    def save(self, commit=True):
+        meeting = super(MeetingAdditionForm, self).save(commit=False)
+        if 'datetime' in self.cleaned_data:
+            meeting.datetime = self.cleaned_data['datetime']
+            meeting.duration = self.cleaned_data['duration']
+        if commit:
+            meeting.save()
+            self.save_m2m()
+        return meeting
 
 
 class MtgAttachmentEditForm(forms.ModelForm):

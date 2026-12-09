@@ -1,3 +1,5 @@
+import datetime
+
 from django.test import TestCase
 from data.tests.util import ViewTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -197,10 +199,10 @@ class MeetingsViewTest(ViewTestCase):
         valid_data = {
             "meeting_type": str(self.meeting_type1.pk),
             "location": str(office.pk),
-            "datetime_0": timezone.now().date(),
-            "datetime_1": timezone.now().time(),
+            "date": timezone.localdate().isoformat(),
+            "start": "19:00",
+            "end": "20:00",
             "attendance": [str(self.user.pk)],
-            "duration": "1 hour",
             "agenda": "",
             "minutes": "",
             "minutes_private": "",
@@ -244,10 +246,9 @@ class MeetingsViewTest(ViewTestCase):
         valid_data = {
             "meeting_type": str(self.meeting_type1.pk),
             "location": str(office.pk),
-            "datetime_0": timezone.now().date(),
-            "datetime_1": timezone.now().time(),
-            "attendance": [str(user2.pk)],
-            "duration": "1 hour",
+            "date": timezone.localdate().isoformat(),
+            "start": "19:00",
+            "end": "20:00",
             "agenda": "This is an example of an agenda",
             "minutes": "",
             "minutes_private": "",
@@ -389,3 +390,100 @@ class SensitiveEventsInNoticesTest(ViewTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)  # drop the permission cache
         page = self.client.get(reverse("meetings:detail", args=[self.meeting.pk])).content.decode()
         self.assertIn("Secret Summit", page)
+
+
+
+class MeetingFormTest(ViewTestCase):
+    """ The meeting form: a date, a start and an end; repeats (#994); attendance counts (#1006) and names (#1007). """
+
+    def setUp(self):
+        super().setUp()
+        self.gbm = models.MeetingType.objects.create(name='GBM')
+        self.room = LocationFactory(name="AK 219", setup_only=False, available_for_meetings=True)
+        for codename in ('create_mtg', 'edit_mtg', 'view_mtg_attendance', 'list_mtgs'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+
+    def data(self, **extra):
+        d = {"meeting_type": str(self.gbm.pk), "location": str(self.room.pk), "date": "2027-01-13",
+             "start": "20:00", "end": "21:30", "agenda": ""}
+        d.update(extra)
+        return d
+
+    def test_start_and_end_become_datetime_and_duration(self):
+        self.client.post(reverse("meetings:new"), self.data())
+        m = models.Meeting.objects.get()
+        self.assertEqual(timezone.localtime(m.datetime).strftime('%Y-%m-%d %H:%M'), '2027-01-13 20:00')
+        self.assertEqual(m.duration, datetime.timedelta(minutes=90))
+
+    def test_end_before_start_is_refused_in_words(self):
+        response = self.client.post(reverse("meetings:new"), self.data(end="19:00"))
+        self.assertContains(response, "The end has to be after the start")
+        self.assertFalse(models.Meeting.objects.exists())
+
+    def test_repeat_weekly_until_a_date(self):
+        response = self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2027-02-03"))
+        self.assertRedirects(response, reverse("meetings:list"))
+        days = [timezone.localtime(m.datetime).strftime('%m-%d %H:%M') for m in models.Meeting.objects.order_by('datetime')]
+        self.assertEqual(days, ['01-13 20:00', '01-20 20:00', '01-27 20:00', '02-03 20:00'])
+
+    def test_repeat_skips_unticked_dates(self):
+        self.client.post(reverse("meetings:new"), self.data(repeat="2", until="2027-03-10", dates_listed="1",
+                                                             also_on=["2027-02-10", "2027-03-10"]))
+        days = [timezone.localtime(m.datetime).strftime('%m-%d') for m in models.Meeting.objects.order_by('datetime')]
+        self.assertEqual(days, ['01-13', '02-10', '03-10'])
+
+    def test_repeat_needs_an_end_and_a_limit(self):
+        self.assertContains(self.client.post(reverse("meetings:new"), self.data(repeat="1")), "Say when the repeats stop")
+        self.assertContains(self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2028-06-01")),
+                            "more than 30 meetings")
+        self.assertFalse(models.Meeting.objects.exists())
+
+    def test_new_meeting_asks_only_what_a_new_meeting_has(self):
+        response = self.client.get(reverse("meetings:new"))
+        self.assertContains(response, 'name="repeat"')
+        self.assertNotContains(response, 'name="minutes"')
+        self.assertNotContains(response, 'name="attendance"')
+
+    def test_type_defaults_come_from_its_last_meeting(self):
+        from meetings.forms import meeting_defaults
+        models.Meeting.objects.create(meeting_type=self.gbm, location=self.room, duration=datetime.timedelta(minutes=45),
+                                      datetime=timezone.make_aware(datetime.datetime(2026, 12, 2, 20, 0)))
+        self.assertEqual(meeting_defaults()[str(self.gbm.pk)],
+                         {'start': '20:00', 'minutes': 45, 'location': str(self.room.pk)})
+
+    def test_edit_shows_times_and_keeps_them(self):
+        m = models.Meeting.objects.create(meeting_type=self.gbm, duration=datetime.timedelta(hours=2),
+                                          datetime=timezone.make_aware(datetime.datetime(2027, 1, 13, 18, 30)))
+        response = self.client.get(reverse("meetings:edit", args=[m.pk]))
+        self.assertContains(response, 'value="18:30"')
+        self.assertContains(response, 'value="20:30"')
+        self.assertNotContains(response, 'name="repeat"')
+
+    def test_active_members_count(self):
+        from django.contrib.auth.models import Group
+        active = Group.objects.get_or_create(name='Active')[0]
+        m = models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now())
+        a, b, c = UserFactory(password='x'), UserFactory(password='x'), UserFactory(password='x')
+        for u in (a, b, c):
+            u.groups.add(active)
+        alum = UserFactory(password='x')
+        m.attendance.add(a, b, alum)
+        response = self.client.get(reverse("meetings:detail", args=[m.pk]))
+        self.assertEqual((response.context['active_present'], response.context['active_total']), (2, 3))
+        self.assertContains(response, "2 of 3 active members")
+
+    def test_attendance_search_matches_real_names_only(self):
+        """ #1007: typing Toby put Josh (nicknamed Toby) first. """
+        from accounts.lookups import AttendeeLookup
+        toby = UserFactory(password='x', first_name='Toby', last_name='Ng')
+        josh = UserFactory(password='x', first_name='Josh', last_name='Park', nickname='Toby')
+        found = list(AttendeeLookup().get_query('toby', None, search_ldap=False))
+        self.assertEqual(found, [toby])
+        # Nobody's real name matches: the wider search still finds by nickname.
+        found = list(AttendeeLookup().get_query('tob park', None, search_ldap=False))
+        self.assertEqual(found, [josh])
+
+    def test_attendee_display_is_escaped(self):
+        from accounts.lookups import AttendeeLookup
+        u = UserFactory(password='x', first_name='<b>Bo</b>', last_name='X')
+        self.assertNotIn('<b>Bo', AttendeeLookup().format_item_display(u))

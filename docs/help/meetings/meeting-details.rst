@@ -14,32 +14,34 @@ attendance records, and related files.
     your current roles do not grant you adequate permission.
 
 
-**To create a new meeting or edit an existing one:**
+**To create a new meeting:**
 
 #. In the navigation bar, select `Meetings`, then click `New meeting` on the right.
-#. Select the meeting type from the dropdown.
-#. Next, you’ll have the option to select the location where your meeting will take place. If the meeting will be
-   virtual, select `Zoom – Virtual Meeting`.
-#. In the `Datetime` field, be sure to select the date and time for when your meeting will begin. Dates must be in
-   ``yyyy-mm-dd`` format and times should be in ``hh:mm a`` format.
-#. For `Duration`, specify how long the meeting will last. This field accepts a quantifier followed by a unit of time,
-   such as:
+#. Choose the `Type`. The form fills in the usual start time, room and length from the last meeting of that type;
+   change any of them if this one is different.
+#. Pick the `Date`, then the `Start` and `End` times. Moving the start moves the end with it, so the meeting keeps its
+   length. The end has to be after the start on the same day.
+#. Choose the `Location`. If the meeting will be virtual, select `Zoom – Virtual Meeting`.
+#. To add the same meeting every week, or every two weeks, choose it under `Repeat` and pick the last date in
+   `Until`. The page lists every date it will add; untick any you want to skip (a holiday, a break). One repeat adds
+   up to 30 meetings.
+#. Add an agenda if you have one, then click `Add meeting` (or `Add 12 meetings`, and so on, when repeating).
 
-   a. ``30 seconds``
-   b. ``an hour``
-   c. ``3 days``
+Everyone subscribed to calendar invites for that type of meeting gets one invite per meeting.
 
-#. If you would like to add an agenda, update meeting minutes, or record attendance, begin by selecting the respective
-   tab from the tab bar. For more details on how to update the attendance, see
-   :ref:`Update Attendance <Update Attendance>`.
-#. Finally, click `Save Changes`
+**To edit a meeting, take attendance or add minutes:**
 
+#. Open the meeting from the `Meetings` page and click `Edit`.
+#. The page has a section each for when and where, attendance, the agenda, the minutes (open and closed) and files.
+   For attendance, see :ref:`Update Attendance <Update Attendance>`.
+#. Click `Save changes`. If you changed the date, the times or the room, attendees get an updated invite.
+
+The meeting page shows how many active members came, out of all active members (the Active group as it is today).
 
 **To delete a meeting:**
 
-#. Follow the process above as if you were to edit the meeting.
-#. Scroll down to the bottom of the page and click `Delete`.
-#. Finally, click `Yes!` to confirm the action.
+#. Open the meeting, click `More`, then `Delete meeting`.
+#. Confirm. Attendees get a cancellation for their calendars.
 
 
 .. _Update Attendance:
@@ -47,11 +49,11 @@ attendance records, and related files.
 Update Attendance
 ^^^^^^^^^^^^^^^^^
 
-To add someone to the meeting attendance list, simply type their name into the text box. As you type, the field will
-automatically search our database for that user. If a user matching your query does not yet exist in our database, it
-will search WPI’s LDAP system. Once you see the listing for the user you would like to add in the search results,
+To add someone to the meeting attendance list, type the start of their first or last name into the box. It matches
+real names only, not nicknames, so typing "Toby" finds Toby rather than someone nicknamed Toby. If no name matches, it
+looks wider (nicknames and usernames), and then in WPI's directory for someone not yet in the LNLDB. Once you see the listing for the user you would like to add in the search results,
 select the listing to add their name to the list.
 
 To remove someone from the attendance list, click the trash can icon next to their name.
 
-`Last Modified: September 9, 2021`
+`Last Modified: December 9, 2026`
