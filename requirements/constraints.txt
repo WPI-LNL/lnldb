@@ -66,7 +66,6 @@ Faker==33.1.0
 filetype==1.2.0
 flake8==7.3.0
 grafana-django-saml2-auth==3.18.1
-gunicorn==23.0.0
 html5lib==1.1
 icalendar==6.1.0
 idna==3.10
@@ -115,7 +114,6 @@ qrcode==8.0
 RapidFuzz==3.11.0
 raven==6.10.0
 rcssmin==1.1.2
-redis==5.2.1
 referencing==0.35.1
 reportlab==4.2.5
 requests==2.32.3

@@ -5,8 +5,3 @@
 
 # The MySQL (MariaDB) driver
 mysqlclient
-
-# Nothing in the repository uses these two. They stay until someone has checked that the
-# server's local_settings.py and start-up command do not either.
-gunicorn
-redis
