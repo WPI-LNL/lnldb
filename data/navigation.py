@@ -202,7 +202,6 @@ AREAS = [
         ], paths=('/db/projection/',), actions=[
             Link('Add projectionist', 'projection:new', 'projection.edit_pits', icon='person-plus')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw',)),
-        Tab('Messages', 'emails:dispatch', ('emails.send', 'events.edit_event_hours'), paths=('/email/',)),
         Tab('Slack reports', 'slack:moderate', 'slack.view_reportedmessage', paths=('/slack/moderate/',)),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership', names=('accounts:shame',)),
     ]),

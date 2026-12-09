@@ -4,10 +4,9 @@ from six import string_types
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
-from django.urls.base import reverse
 from django.utils import timezone
 
-from events.models import Event, Category, Service, ServiceInstance
+from events.models import Event
 
 EMAIL_KEY_START_END = settings.EMAIL_KEY_START_END
 EMAIL_TARGET_START_END = settings.EMAIL_TARGET_START_END
@@ -30,25 +29,6 @@ def send_survey_if_necessary(event):
     # set_revision_comment('Post-event survey sent.')
     event.survey_sent = True
     event.save()
-
-
-def generate_web_service_email(details):
-    """
-    Generate a generic email message with the Webmaster listed as the reply address
-
-    :param details: A dictionary - {'subject': <str>, 'message': <str>, 'email_to': <str>}
-    :returns: A generic LNL email object
-    """
-    subject = details["subject"]
-    body = details["message"]
-    from_email = settings.DEFAULT_FROM_ADDR
-    reply_to_email = [settings.EMAIL_TARGET_W]
-    to_email = details["email_to"]
-
-    email = GenericEmailGenerator(subject=subject, to_emails=to_email, bcc=reply_to_email, from_email=from_email,
-                                  reply_to=reply_to_email, body=body, context={'mrkdwn': True})
-
-    return email
 
 
 def generate_sms_email(data):
@@ -220,49 +200,6 @@ def generate_selfservice_notice_email(context):
 #     email.attach_alternative(cont_html, "text/html")
 #
 #     return email
-
-
-def generate_poke_cc_email_content(services, message):
-    """
-    Generate the body of a "Poke for CC" email notification
-
-    :param services: An array or queryset of services crew chiefs are needed for
-    :param message: Additional message to display above the event details (Optional, but highly recommended)
-    :returns: HTML formatted string
-    """
-    event_details = ""
-    events = []
-    for service in services:
-        service = ServiceInstance.objects.get(pk=service)
-        if service.event not in events:
-            events.append(service.event)
-    for event in events:
-        categories = Category.objects.filter(service__serviceinstance__in=services,
-                                             service__serviceinstance__event=event).distinct()
-        details = Service.objects.filter(serviceinstance__in=services, serviceinstance__event=event)
-        ccs_needed = []
-        service_details = []
-        for category in categories:
-            ccs_needed.append(category.name)
-        for service in details:
-            service_details.append(service.longname)
-        ccs_needed = ', '.join(ccs_needed)
-        service_details = ', '.join(service_details)
-        link = "http://" + settings.ALLOWED_HOSTS[0] + reverse("events:detail", args=[event.id])
-        start = timezone.localtime(event.datetime_start)
-        end = timezone.localtime(event.datetime_end)
-        if start.date() == end.date():
-            when = start.strftime("%A (%-m/%-d) %-I:%M %p - ") + end.strftime("%-I:%M %p")
-        else:
-            when = start.strftime("%A (%-m/%-d) %-I:%M %p to ") + end.strftime("%A (%-m/%-d) %-I:%M %p")
-        setup = timezone.localtime(event.datetime_setup_complete).strftime("%A (%-m/%-d) %-I:%M %p")
-        event_details += "<strong>CC's needed:</strong> %s\n<strong>Services:</strong> %s\n<strong>What:</strong> " \
-                         "<a href='%s'>%s</a>\n<strong>When:</strong> %s\n<strong>Setup by:</strong> %s\n" \
-                         "<strong>Where:</strong> %s\n<strong>Description:</strong> %s\n\n" % \
-                         (ccs_needed, service_details, link, event.event_name, when, setup, event.location.name,
-                          event.description)
-    body = message + "<hr>" + event_details
-    return body
 
 
 class DefaultLNLEmailGenerator(object):  # yay classes
