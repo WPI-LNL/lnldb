@@ -10,7 +10,6 @@ from django.http import FileResponse, HttpResponse, HttpResponseNotModified
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.datastructures import MultiValueDictKeyError
 from django.utils.dateparse import parse_datetime
 from django.utils.http import http_date
 from urllib.parse import quote_plus
@@ -19,7 +18,6 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.static import was_modified_since
 from fuzzywuzzy import fuzz, process
 import reversion
-from watson import search as watson
 
 from events import models as events_models
 from emails.generators import EventEmailGenerator
@@ -31,21 +29,78 @@ def maintenance(request):
     return render(request, 'maintenance.html', context)
 
 
+#: How many of each kind of result the search page lists.
+SEARCH_LIMIT = 25
+
+
+def _search_sections(user, q):
+    """
+    What one search finds, as ``[(title, kind, rows, more)]``, one section per
+    kind of record, each only for someone who could open that record's page:
+    the same check the page itself makes. ``more`` is how many matches were
+    left off.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+    from meetings.models import Meeting
+
+    sections = []
+    words = q.split()
+
+    def matching(qs, fields):
+        for word in words:
+            cond = Q()
+            for f in fields:
+                cond |= Q(**{f + '__icontains': word})
+            qs = qs.filter(cond)
+        return qs
+
+    if user.has_perm('events.view_events'):
+        events = matching(events_models.BaseEvent.objects.all(), ('event_name', 'description'))
+        if not user.has_perm('events.view_hidden_event'):
+            events = events.exclude(sensitive=True)
+        if not user.has_perm('events.view_test_event'):
+            events = events.exclude(test_event=True)
+        events = events.select_related('location').distinct().order_by('-datetime_start')
+        sections.append(('Events', 'event', list(events[:SEARCH_LIMIT]), max(events.count() - SEARCH_LIMIT, 0)))
+
+    if user.has_perm('accounts.view_member') or user.has_perm('accounts.view_user'):
+        people = matching(get_user_model().objects.all(),
+                          ('first_name', 'last_name', 'nickname', 'username', 'email'))
+        members = Q(groups__name__in=('Alumni', 'Active', 'Officer', 'Associate', 'Away', 'Inactive'))
+        if not user.has_perm('accounts.view_user'):
+            # Members may look each other up; anyone else's record needs View user.
+            people = people.filter(members)
+        elif not user.has_perm('accounts.view_member'):
+            people = people.exclude(members)
+        people = people.distinct().order_by('last_name', 'first_name')
+        sections.append(('People', 'person', list(people[:SEARCH_LIMIT]), max(people.count() - SEARCH_LIMIT, 0)))
+
+    if user.has_perm('events.view_org'):
+        orgs = matching(events_models.Organization.objects.filter(archived=False),
+                        ('name', 'shortname', 'exec_email')).order_by('name')
+        sections.append(('Clients', 'client', list(orgs[:SEARCH_LIMIT]), max(orgs.count() - SEARCH_LIMIT, 0)))
+
+    if user.has_perm('meetings.view_mtg_attendance'):
+        meetings = matching(Meeting.objects.all(), ('meeting_type__name', 'agenda', 'minutes'))             .select_related('meeting_type').order_by('-datetime')
+        sections.append(('Meetings', 'meeting', list(meetings[:SEARCH_LIMIT]),
+                         max(meetings.count() - SEARCH_LIMIT, 0)))
+    return sections
+
+
 @login_required
-# TODO: adjust for perm test
 def search(request):
-    """New search tool using Watson"""
-    context = {}
-    q = ""
-    try:
-        if request.POST:
-            q = request.POST['q']
-        else:
-            q = request.GET['q']
-    except MultiValueDictKeyError:
-        pass
-    context['query'] = q
-    context['search_entry_list'] = watson.search(q)
+    """
+    Search events, people, clients and meetings at once, from the box in the
+    top bar. Each kind of result is shown only to someone who could open it.
+    """
+    q = (request.GET.get('q') or request.POST.get('q') or '').strip()
+    context = {'query': q, 'q': q}
+    if len(q) >= 2:
+        context['sections'] = _search_sections(request.user, q)
+        context['found'] = sum(len(rows) + more for _, _, rows, more in context['sections'])
+    elif q:
+        context['msg'] = "Type at least two letters."
     return render(request, 'search.html', context)
 
 

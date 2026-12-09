@@ -1,13 +1,74 @@
 {% extends 'base_admin.html' %}
-{% load watson %}
-{% block title %}Results for {{ query }} | Lens and Lights at WPI{% endblock %}
+{% comment %}
+    Results from the search box in the top bar, one section per kind of record,
+    in the order people most often look for them. data.views.search decides
+    which sections this person may see.
+{% endcomment %}
+{% block title %}{% if query %}{{ query }} | {% endif %}Search | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <div class="row">
-        <div class="col-md-12">
-            <h2>Results for {{ query }}</h2>
-            {% if msg %}
-                <div class="alert alert-danger">{{ msg }}</div>{% endif %}
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">{% if query %}Results for &ldquo;{{ query }}&rdquo;{% else %}Search{% endif %}</h1>
+            {% if found %}
+                <div class="lnl-page-sub lnl-jumps">
+                    {% for title, kind, rows, more in sections %}{% if rows %}<a href="#search-{{ kind }}">{{ title }} {{ rows|length|add:more }}</a>{% endif %}{% endfor %}
+                </div>
+            {% endif %}
         </div>
     </div>
-    {% search_results search_entry_list %}
+
+    <form class="lnl-filters d-print-none" method="get" action="{% url 'search' %}" role="search">
+        <div class="lnl-filter">
+            <label for="search-q" class="visually-hidden">Search</label>
+            <input id="search-q" class="form-control form-control-sm lnl-find" type="search" name="q" value="{{ query }}"
+                   placeholder="Event, person, client or meeting" autofocus>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary" type="submit">Search</button>
+    </form>
+
+    {% if msg %}<p class="lnl-empty">{{ msg }}</p>{% endif %}
+
+    {% if sections %}
+        {% if not found %}
+            <p class="lnl-empty-state">Nothing matches &ldquo;{{ query }}&rdquo;. Try fewer words, or part of a name.</p>
+        {% endif %}
+        {% for title, kind, rows, more in sections %}
+            {% if rows %}
+                <section class="lnl-section" aria-labelledby="search-{{ kind }}">
+                    <h2 class="lnl-section-title" id="search-{{ kind }}">{{ title }} <span class="lnl-count">{{ rows|length|add:more }}</span></h2>
+                    <ul class="lnl-rows">
+                        {% for r in rows %}
+                            <li class="lnl-row">
+                                {% if kind == 'event' %}
+                                    <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.datetime_start|date:"M j" }}</span></div>
+                                    <div class="lnl-row-main">
+                                        <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}">{{ r.event_name }}</a>
+                                        <div class="lnl-row-meta">{{ r.location }}</div>
+                                    </div>
+                                    <div class="lnl-row-tag">{{ r.status }}</div>
+                                {% elif kind == 'person' %}
+                                    <div class="lnl-row-main">
+                                        <a class="lnl-row-title" href="{% url 'accounts:detail' r.pk %}">{{ r }}</a>
+                                        <div class="lnl-row-meta">{{ r.username }}{% if r.email %} · {{ r.email }}{% endif %}</div>
+                                    </div>
+                                    <div class="lnl-row-tag">{{ r.group_str }}</div>
+                                {% elif kind == 'client' %}
+                                    <div class="lnl-row-main">
+                                        <a class="lnl-row-title" href="{% url 'orgs:detail' r.pk %}">{{ r.name }}</a>
+                                        {% if r.exec_email %}<div class="lnl-row-meta">{{ r.exec_email }}</div>{% endif %}
+                                    </div>
+                                {% elif kind == 'meeting' %}
+                                    <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime|date:"Y" }}</span><span class="lnl-date">{{ r.datetime|date:"M j" }}</span></div>
+                                    <div class="lnl-row-main">
+                                        <a class="lnl-row-title" href="{% url 'meetings:detail' r.pk %}">{{ r.meeting_type }} meeting</a>
+                                    </div>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    {% if more %}<p class="lnl-empty">{{ more }} more not shown. Add a word to narrow it down.</p>{% endif %}
+                </section>
+            {% endif %}
+        {% endfor %}
+    {% endif %}
 {% endblock %}
