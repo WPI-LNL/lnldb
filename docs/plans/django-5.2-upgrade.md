@@ -1,0 +1,177 @@
+# Django 5.2 LTS and dependency upgrade
+
+Status: plan written 2026-12-09, waiting for review. Nothing built yet. A trial run (below) has already shown what breaks.
+
+## Goal
+
+Move the site from Django 4.2.13 to the Django 5.2 LTS series, bring every other dependency up to date, and leave the dependency list in a state where the next upgrade is one command.
+
+Django 4.2 stopped getting security fixes in April 2026. Django 5.2 is the current long-term release and gets them until April 2028.
+
+## What was asked
+
+Upgrade Django to 5.2 LTS, upgrade all other dependencies, and look at pull request 1029 ("Upgrade dependencies"), which did part of this against `master` in July 2026.
+
+## What the trial found (2026-12-09)
+
+Before writing this plan, the unmodified code on `ui-overhaul` was run in a scratch environment outside the repository: Python 3.12, Django 5.2.20, and the newest release of every package the code imports. Nothing in the repository was changed.
+
+- **Everything installs together.** 118 packages resolve with no conflicts, against 140 pins today.
+- **The site starts.** `manage.py check` reports no issues.
+- **No new migrations.** `makemigrations --check` finds nothing, and the migration plan is identical to today's. Neither Django 5.2 nor the newer packages (reversion, polymorphic, mptt, debug toolbar) add a migration. This is what makes rolling back simple.
+- **Every admin add and edit page crashes.** `site_tmpl/admin/includes/fieldset.html` uses the `length_is` filter, which Django 5.1 removed. See "Admin templates" below.
+- **The same set also resolves and starts on Python 3.14.** Only two packages change version (django-hijack 3.8.1, Sphinx 9.2.0). The suite was not run on 3.14.
+- **The full suite: 2,525 tests, 13 fail.** Seven are the ones that always fail on Windows (four `pdfs` tests that need real WeasyPrint, two `slack` date formats, one `accounts` path separator). Six are caused by the upgrade:
+  - Four `finance` admin tests (`test_admin`, `test_odd_data`): the `length_is` crash.
+  - `accounts.tests.AccountsTestCase.test_user_add_view`: `UserAddForm` calls `clean_password2`, which Django 5.1 removed.
+  - `finance.tests.test_frrf.PDFTests.test_the_breakdown_then_each_receipt_in_number_order`: the Funding Request Report Form paginates differently under the newer xhtml2pdf and ReportLab, so the page where the first receipt was expected still holds the breakdown. This is a real layout change, not a test quirk, and it belongs to Phase 3.
+- **Everything else passed unchanged**, including the code that leans on django-polymorphic, django-reversion, django-mptt, django-multiselectfield and the abandoned packages.
+- **What the trial could not see:** real WeasyPrint output (it is stubbed on the Windows development machine), MariaDB, anything that only shows in a browser (the admin's look, the log out links, the lookup boxes), and the outside services.
+
+## Decisions
+
+- **Django stays on the 5.2 series.** The hand-written list says `Django>=5.2,<5.3`, so a routine re-lock picks up 5.2 patch releases and never 6.x. Today that is 5.2.20. The next LTS is 6.2 (April 2027). Django 6.0 also needs MariaDB 10.6, and production runs 10.5, which is the oldest version Django 5.2 accepts.
+- **Python stays 3.12 for the Django upgrade, then moves to 3.14 as its own phase.** The server runs 3.12 and the club is open to moving. Changing Django and Python in one release would make a failure hard to attribute, and the trial shows nothing in this upgrade needs a newer Python. On 3.12 two packages sit one release behind their newest: Sphinx 9.1.1 (9.2 needs 3.13) and django-hijack 3.7.9 (3.8 needs 3.14).
+- **Pull request 1029 is ported, not merged.** It targets `master`, from before the Bootstrap 5 port and the Spotify removal, so it conflicts in `requirements.txt` and edits code that no longer exists. Four of its fixes are redone here and credited in the commit message: the optional-password form (`validate_passwords` replaces `clean_password2`), the `STORAGES` setting, the WeasyPrint URL fetcher class, and `cache.clear()` in the calendar feed test. Not ported: its Spotify edit (the code is gone), its logging edits (commented-out experiments), and its pins (older than today's). The developer closes 1029 as superseded once this lands.
+- **Pins become short hand-written lists plus a generated lock.** Today `requirements.txt` is one `pip freeze`: what the site needs, test tools, docs tools and leftovers, all at the same level. New layout:
+  - `requirements/base.in`: what the site imports. `requirements/server.in`: base plus `mysqlclient`. `requirements/dev.in`: base plus test tools, the debug toolbar, flake8 and docs tools.
+  - `uv pip compile` turns these into the fully pinned `requirements.txt` (from `dev.in`) and `requirements_server.txt` (from `server.in`). The file names stay, so the server's install step, CI, Read the Docs and the README keep working.
+  - The server stops installing Sphinx, test tools and the debug toolbar. For that, `settings.py` loads `debug_toolbar` only when it is installed and `DEBUG` is on.
+  - The lock is compiled with `--universal` so one file serves Linux (server, CI) and Windows (developers).
+- **Packages nothing imports are removed**, after checking the server's own settings for the four marked below.
+- **Small abandoned packages are replaced; larger ones are kept and recorded as debts.** The developer's choice. See the tables.
+- **No change to how the site looks or behaves is intended.** Where a newer package changes output (PDFs, admin pages, forms), the phase compares before and after.
+- **Work happens on a new branch off `ui-overhaul`**, since that is where the Bootstrap 5 port and the dead-code removals live. It goes to `dev` after them.
+
+## The packages
+
+Versions on the right are today's newest for Python 3.12. The lock decides the exact numbers when each phase is built.
+
+### Move together with Django (Phase 2)
+
+Most of these now require Django 5.2, so they cannot move earlier.
+
+| Package | Now | Target | Note |
+|---|---|---|---|
+| Django | 4.2.13 | 5.2.20 | |
+| django-polymorphic | 3.1.0 | 4.11.7 | Events are polymorphic and finance reads them. Highest risk. Supports 4.2 as well, so it is bumped alone first. |
+| django-reversion | 5.1.0 | 6.5.2 | No new migration. Check the history pages against versions saved before the upgrade. |
+| django-mptt | 0.16.0 | 0.22.0 | Finance's category trees. |
+| djangorestframework | 3.15.2 | 3.18.3 | |
+| drf-spectacular | 0.28.0 | 0.30.0 | |
+| django-crispy-forms / crispy-bootstrap5 | 2.3 / 2026.3 | 2.7 / 2026.9 | Nearly every form. Compare rendered forms. |
+| django-debug-toolbar | 4.4.6 | 9.0.0 | Developers only. Adds no table unless its database store is turned on. |
+| django-hijack | 3.7.1 | 3.7.9 | `HIJACK_ALLOW_GET_REQUESTS` and `SHOW_HIJACKUSER_IN_ADMIN` are no longer read by hijack 3; remove them. |
+| django-formtools | 2.5.1 | 2.7 | |
+| django-ical (+ django-recurrence) | 1.9.2 (1.11.1) | 1.10.0 (1.15.1) | |
+| django-extensions | 3.2.3 | 4.1 | |
+| django-environ | 0.11.2 | 0.14.0 | |
+| django-permission2 | 2.1.0 | 2.2.0 | |
+| django-multiselectfield | 0.1.13 | 1.0.1 | Named in four `accounts` migrations. |
+| django-storages | 1.14.4 | 1.14.6 | |
+| grafana-django-saml2-auth | 3.18.1 | django-saml2-auth-community 3.23.0 | The package was renamed and the old name is marked inactive. Same module, `django_saml2_auth`. Login is tested by hand, see Risks. |
+| django-ajax-selects | a commit on a personal fork (3.0.2) | 3.0.3 from PyPI | The fork's fix (a crash when `django.jQuery` is undefined) was merged upstream and released in 3.0.3. Check the lookup boxes in a browser after switching. |
+| model-bakery, factory_boy | 1.20.0, 3.3.1 | 1.25.0, 3.3.3 | Tests only. |
+| whitenoise, mysqlclient | 6.8.2, 2.2.6 | 6.12.0, 2.3.2 | |
+
+### Not tied to Django (Phase 3)
+
+| Package | Now | Target | Note |
+|---|---|---|---|
+| weasyprint | 52.5 | 70.0 | Eighteen major versions. Drops cairo; needs Pango 1.44 or newer on the server. Invoices, multi-bills and current-style quotes. |
+| xhtml2pdf | 0.2.16 | 0.2.29 | Every other PDF, including the Budget Report Form and the Funding Request Report Form. No longer pulls in pyHanko. |
+| reportlab | 4.2.5 | 5.1.3 | Major version. Used directly by `finance/frrf.py`. |
+| pypdf | 5.1.0 | 7.3.1 | Two major versions. |
+| pillow | 11.0.0 | 13.0.0 | |
+| icalendar | 6.1.0 | 7.3.3 | Major version. `events/cal.py` and the calendar feeds. |
+| msal, slack_sdk, requests, boto3 | 1.31.1, 3.34.0, 2.32.3, 1.35.90 | 1.40.0, 3.50.0, 2.34.2, 1.44.21 | They talk to outside services, so tests mock them. Checked by hand after deploy. |
+| RapidFuzz, openpyxl | 3.11.0, 3.1.5 | 3.14.7, 3.1.5 | |
+| Sphinx, sphinx-rtd-theme, sphinx-issues | 8.1.3, 3.0.2, 5.0.0 | 9.1.1, 3.1.0, 6.0.0 | Build the docs and read the warnings. |
+| coverage, coveralls, Faker | 7.6.10, 4.0.1, 33.1.0 | 7.18.0, 4.1.0, 40.69.0 | |
+
+### Replaced (Phase 1)
+
+| Package | Why | Replacement |
+|---|---|---|
+| raven | Sentry's old client, last released in 2018 | `sentry-sdk`, reading the same `SENTRY_DSN`. `raven.fetch_git_sha` (the build number in the footer and in asset URLs) becomes a few lines of our own. |
+| PyPDF2 | Deprecated in favour of pypdf | Nothing. Its only users, `pdfs/overlay.py` and `pdfs/utils.py`, have no callers and call names PyPDF2 3 already removed. Delete both files. |
+| six | Python 2 compatibility | Plain Python 3 in the twelve files that import it. |
+| django-test-without-migrations | Last released in 2017; only adds a `--nomigrations` flag nothing uses | Nothing. |
+
+### Removed: nothing imports them (Phase 1)
+
+`django-nose`, `nose`, `pep8`, `mechanize`, `Paste`, `docopt`, `line_profiler`, `dealer`, `django-compressor` (with `rcssmin`, `rjsmin`), `django-uuidfield`, `jsmin`, `app-version`, `Markdown`, `qrcode` (Spotify's), `pytz`, the `setuptools` pin, and the two git-fork installs `django-natural-duration` and `tolerance`. `django-lineage` is in `INSTALLED_APPS` but no template loads its tags; it leaves both.
+
+Many other pins (`pyHanko`, `oscrypto`, `uritools`, `python-bidi` and so on) were only ever dependencies of dependencies. They are not listed by hand any more; the lock includes them only if something still needs them.
+
+**Check the server first:** `redis` and `gunicorn` are not referenced anywhere in the repository, but the server's `local_settings.py` or start-up command might use them. `whitenoise`, `django-storages` and `boto3` are switched on by environment variables and stay.
+
+### Kept, though abandoned or slow-moving (debts)
+
+All of these load and pass on Django 5.2 today. Each has a way out if it stops working.
+
+| Package | Last release | Used for | Way out |
+|---|---|---|---|
+| django-jchart | 2017 | The four survey charts (`events/charts.py`) | Draw them with the site's own chart code, as finance does. |
+| django-multiupload | 2021 | Meeting attachments (`meetings/forms.py`) | A multiple-file field of our own; Django's docs give the pattern. |
+| ldap3 | 2021 | WPI directory lookups (`accounts/ldap.py`) | It already warns about a name `pyasn1` plans to remove. Watch for a release, or pin `pyasn1`. |
+| django-watson | 2023 | Nothing; it only re-indexes on save | Already scheduled to go in `dead-code-cleanup.md` Phase 4. |
+| django-markdown-deux, django-easymde | 2023, 2024 | Markdown rendering and the editor | Small and stable; replace only if they break. |
+
+## Admin templates
+
+`site_tmpl/admin/` holds 39 copies of Django's admin templates, taken from an older Django. On 5.2 they sit in front of the newer stock templates.
+
+- 14 are identical to Django 4.2's originals. They change nothing today and would hide 5.2's improvements. Delete them.
+- 15 were customised by LNL and have also changed upstream between 4.2 and 5.2. Each is rebuilt from the 5.2 original with LNL's changes re-applied. `includes/fieldset.html` (the crash), `base.html`, `edit_inline/*`, `app_list.html`, `change_list.html` and `auth/user/change_password.html` carry the most change.
+- 10 were customised by LNL and are unchanged upstream. They stay.
+
+`base.html` also logs out with a plain link. Django 5.0 only logs out on a POST, so that link would return "method not allowed". The same goes for the Log out links in `site_tmpl/admin.nav.html` and `site_tmpl/my.nav.html` whenever SAML login is off (local development; production logs out through SAML, which still accepts a link). All three become small POST forms styled as links.
+
+## Other code changes Django 5.x forces
+
+| Where | Change | Since |
+|---|---|---|
+| `lnldb/settings.py` | `DEFAULT_FILE_STORAGE` is ignored; use `STORAGES`. **Silent failure:** with the old setting, a server using S3 would quietly save uploads to local disk instead. | 5.1 |
+| `accounts/forms.py` | `UserAddForm.clean_password2` no longer exists upstream; override `validate_passwords`. | 5.1 |
+| `site_tmpl/admin/includes/fieldset.html` | `length_is` filter removed. | 5.1 |
+| Log out links (three templates) | Logging out needs a POST. | 5.0 |
+| `lnldb/settings.py` | `USE_L10N` is ignored; remove it, with the dead hijack settings and the duplicate context processor. | 5.0 |
+| `site_tmpl/workorder.html` | A bare `{{ formset }}` now renders as divs, not a table. Check the page, or delete the template if the wizard removal left it unused. | 5.0 |
+| `finance/models.py` | `CheckConstraint(check=...)` becomes `condition=...` (twelve places). A warning on 5.2, an error on 6.0. The committed migrations keep `check=`; that is a job for the 6.x upgrade. | 5.1 |
+| `accounts`, `api`, `events`, `meetings` `__init__.py` | `default_app_config` has been ignored since 4.1; remove the four lines. | tidy |
+| `pdfs/views.py` | WeasyPrint's function-style `url_fetcher` gives way to a `URLFetcher` class. | WeasyPrint 68 |
+
+The first, fourth, fifth and eighth also work on Django 4.2, so they go in Phase 1, before the version changes.
+
+## To check on the server before Phase 2
+
+None of this is in the repository, and each item changes what the plan must do.
+
+1. `.env`: is `AWS_ACCESS_KEY_ID` set (uploads on S3)? Is `SENTRY_DSN` set? `USE_WHITENOISE`? `SAML2_ENABLED`?
+2. `local_settings.py`, if there is one: any cache, session or storage settings, and anything that imports a package this plan removes.
+3. How the site is served. `passenger_wsgi.py` still points at a Python 3.6 path; correct it or delete it if it is unused.
+4. The Pango version (`pango-view --version`). WeasyPrint 70 needs 1.44 or newer.
+5. The MariaDB version, to confirm it is still 10.5 or newer.
+
+## Phases
+
+One phase at a time, then stop for review. Every phase ends with the full suite (`python manage.py test --parallel 16`) compared against a clean checkout, because seven tests always fail on Windows.
+
+1. **Clean the list, on Django 4.2, with no version changes.** New `requirements/` lists and the uv-generated locks, held to today's versions with a constraints file so only the removals show. Remove the unused packages. Replace raven, PyPDF2, six and django-test-without-migrations. Make the changes that already work on 4.2 (`STORAGES`, POST log out, settings tidy, `default_app_config`). Delete stale service files (`.travis.yml`, `.pyup.yml`, `.landscape.yml`, `bin/pre_compile`). Document the re-lock command in `docs/develop/contribute.rst`. Tests must match the baseline exactly.
+2. **Django 5.2 and the packages tied to it.** django-polymorphic first, alone, still on 4.2. Then Django and the rest of the first table. Port the remaining 1029 fixes. Rebuild the admin templates. Fix what the tests show. Run once with `-W error::DeprecationWarning` scoped to our own code and clear what it reports. Then rehearse on a MariaDB 10.5 copy of production: `migrate --plan` shows nothing to apply, and a click-through of events, finance, the admin, history pages, search, log in and log out.
+3. **Everything not tied to Django.** The PDF libraries first and separately: render each PDF the site makes (invoice, multi-bill, quote, Budget Report Form, Funding Request Report Form, the projection and event PDFs) from invented data before and after, on Linux, and compare page count, extracted text and a side-by-side image. Then icalendar (compare a feed before and after), the service clients, the docs build and the test tools.
+4. **CI, docs and deploy.** CI installs with uv from the lock, runs the suite in parallel, moves to current `actions/checkout` and `actions/setup-python`, and loses the dead `rt/api.py` omit. Turn on Dependabot for the three `.in` files if the developer wants it. Update `README.md`, `docs/develop/index.rst` (still says Django 2.2) and the reference pages for anything that changed. Write the deploy steps: install from `requirements_server.txt`, `collectstatic`, `migrate` (expected to do nothing), restart, the by-hand checks in Risks. Rolling back is the old lock and the old code.
+5. **Python 3.14**, after the Django release has been live without trouble. Re-lock for 3.14, run the suite on it, move CI, Read the Docs and the server together, update the README.
+
+## Risks
+
+- **Things tests cannot see.** SAML login, LDAP lookups, Microsoft Graph, Slack and S3 are all mocked or switched off in tests. After deploy, by hand: log in and out through Microsoft, add a user by directory lookup, send a meeting notice, post to Slack's testing channel, upload and open an attachment.
+- **PDFs change shape quietly.** WeasyPrint 52 to 70 and ReportLab 4 to 5 can move text without failing a test, and most tests mock WeasyPrint. Hence the before-and-after comparison in Phase 3. If invoices cannot be matched, WeasyPrint stays pinned and is recorded as a debt.
+- **Polymorphic events.** A change in how django-polymorphic builds queries would show up in event lists and in finance's event figures. Compare finance's report totals on the production copy before and after.
+- **History.** Versions saved by django-reversion 5 must still open under 6. A page that reads history already has to cope with `RevertError`; check a few old records anyway.
+- **The dead-code plan.** Its Phase 3 (delete the `spotify` shell) and Phase 4 (watson, `authtoken`) are independent of this one. django-watson passed the trial on 5.2, so neither plan has to wait for the other.
+
+## Progress
+
+- 2026-12-09: trial run and plan written. The developer chose: target Python 3.12 now and move Python afterwards, port pull request 1029's fixes instead of merging it, short lists with a generated lock, and replace only the small abandoned packages. Trial result: 6 tests fail because of the upgrade (listed above), and no migration is needed.
