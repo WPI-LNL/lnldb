@@ -1,10 +1,8 @@
-{% load tz %}
-Meeting Notice for {{ object.meeting.datetime|localtime|date:"F d, Y" }}
+{% load tz %}Meeting Notice for {{ object.meeting.datetime|localtime|date:"F d, Y" }}{% if object.meeting.location %} at {{ object.meeting.location }}{% endif %}
 
 {{ object.message }}
-
-Events
-
-{% for e in object.reverse_ordered_events %}
-    {{ e.datetime_start|localtime|date:"m-d D" }}\t {{ e.event_name }}\t {% for s in e.eventservices %}{{ s.shortname }}&nbsp;{% endfor %}\t {{ e.datetime_start|localtime|time:"TIME_FORMAT" }}- {{ e.datetime_end.time }}\t {{ e.location }}\t
-{% endfor %}
+{% with events=object.reverse_ordered_events %}{% if events %}
+Events this week
+{% for e in events %}
+- {{ e.datetime_start|localtime|date:"D M j" }}, {{ e.datetime_start|localtime|time:"g:i A" }} to {{ e.datetime_end|localtime|time:"g:i A" }}: {{ e.event_name }} at {{ e.location }}{% if e.eventservices %} ({% for s in e.eventservices %}{{ s.shortname }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}{% endfor %}
+{% endif %}{% endwith %}

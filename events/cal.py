@@ -356,7 +356,11 @@ def generate_ics(events, attendees, request=False, cancel=False):
     for event in events:
         vevent = icalendar.Event()
         vevent['summary'] = event.cal_name()
-        vevent['description'] = event.cal_desc()
+        # Most calendars hide the URL field, so the link to the page goes in the description too (#602).
+        description, link = event.cal_desc() or '', event.cal_link()
+        if link and link not in description:
+            description = (description.rstrip() + "\n\n" if description.strip() else "") + link
+        vevent['description'] = description
         vevent['uid'] = event.cal_guid()
         vevent.add('dtstart', event.cal_start())
         vevent.add('dtend', event.cal_end())

@@ -487,3 +487,84 @@ class MeetingFormTest(ViewTestCase):
         from accounts.lookups import AttendeeLookup
         u = UserFactory(password='x', first_name='<b>Bo</b>', last_name='X')
         self.assertNotIn('<b>Bo', AttendeeLookup().format_item_display(u))
+
+
+class MeetingEmailTest(ViewTestCase):
+    """ Invites (#598, #1001, #1010, #602) and how the notice email renders (#555, #605, #904, #995). """
+
+    def setUp(self):
+        super().setUp()
+        from django.core import mail
+        self.mail = mail
+        self.gbm = models.MeetingType.objects.create(name='GBM')
+        self.meeting = models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now(),
+                                                     agenda='Vote on the console')
+        self.ann, self.bob = UserFactory(password='x', email='ann@wpi.edu'), UserFactory(password='x', email='bob@wpi.edu')
+
+    def subscribe(self, *users):
+        for u in users:
+            prefs, _ = UserPreferences.objects.get_or_create(user=u)
+            prefs.meeting_invites = True
+            prefs.save()
+            prefs.meeting_invite_subscriptions.add(self.gbm)
+
+    def ics(self, message):
+        import base64
+        for part in message.attachments:
+            payload = part.get_payload() if hasattr(part, 'get_payload') else part[1]
+            return base64.b64decode(payload).decode() if isinstance(payload, str) else payload.decode()
+
+    def test_nobody_subscribed_sends_nothing(self):
+        """ #1001 """
+        from meetings.views import send_invite
+        self.assertEqual(send_invite(self.meeting), 0)
+        self.assertEqual(len(self.mail.outbox), 0)
+
+    def test_each_subscriber_gets_an_invite_naming_only_them(self):
+        """ #598: one invite listing everyone made Outlook show the whole list. """
+        from meetings.views import send_invite
+        self.subscribe(self.ann, self.bob)
+        self.meeting.attendance.add(UserFactory(password='x', email='carl@wpi.edu'))
+        self.assertEqual(send_invite(self.meeting), 2)
+        self.assertEqual(sorted(m.to[0] for m in self.mail.outbox), ['ann@wpi.edu', 'bob@wpi.edu'])
+        for message in self.mail.outbox:
+            ics = self.ics(message).replace('\r\n ', '')
+            self.assertEqual(ics.count('ATTENDEE'), 1)
+            self.assertIn(message.to[0].upper(), ics.upper())
+            self.assertNotIn('CARL@', ics.upper())
+            self.assertEqual(message.bcc, [])
+            # #602: the link to the meeting is in the description, which calendars show.
+            self.assertIn(reverse('meetings:detail', args=[self.meeting.pk]), ics.split('DESCRIPTION')[1])
+
+    def test_deleting_sends_the_cancellation(self):
+        """ #1010: the cancellation moved from delete() to form_valid(). """
+        import warnings
+        self.subscribe(self.ann)
+        for codename in ('edit_mtg', 'list_mtgs'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            self.client.post(reverse('meetings:delete', args=[self.meeting.pk]))
+        self.assertFalse(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
+        self.assertEqual([m.subject.split(':')[0] for m in self.mail.outbox], ['Canceled'])
+        self.assertFalse([w for w in caught if 'DeleteView' in str(w.message)])
+
+    def test_notice_email_renders(self):
+        """ #555: render the notice as it is sent, and check the parts people complained about. """
+        from emails.generators import generate_notice_email
+        from events.tests.generators import Event2019Factory
+        target = models.TargetEmailList.objects.create(name='All', email='lnl@wpi.edu')
+        notice = models.MeetingAnnounce.objects.create(meeting=self.meeting, subject='GBM tonight', message='Come!',
+                                                       email_to=target)
+        notice.events.add(Event2019Factory.create(event_name='Spring Fling', approved=True))
+        email = generate_notice_email(notice)
+        html = email.alternatives[0][0]
+        self.assertIn('Spring Fling', html)
+        self.assertIn('>When</th>', html)                                   # #904: a table with headings
+        self.assertNotIn('width="960"', html)                                # #605: no fixed 960px
+        self.assertIn('max-width:680px', html)
+        self.assertIn('https://lnl.wpi.edu/legal/opt-out"', html)            # #995: no trailing slash
+        self.assertNotIn('legal/opt-out/', html)
+        self.assertIn('Spring Fling', email.body)
+        self.assertNotIn('&nbsp;', email.body)
+        self.assertNotIn(r'\t', email.body)

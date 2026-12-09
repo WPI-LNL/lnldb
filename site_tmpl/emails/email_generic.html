@@ -6,15 +6,15 @@
 
 {% block unsub %}
     {% if UNSUB %}
-    <a href="https://lnl.wpi.edu/legal/opt-out/" class="cm-preferences" lang="en">Unsubscribe</a>&nbsp;&nbsp;|&nbsp;&nbsp;
+    <a href="https://lnl.wpi.edu/legal/opt-out" class="cm-preferences" lang="en">Unsubscribe</a>&nbsp;&nbsp;|&nbsp;&nbsp;
     {% endif %}
 {% endblock %}
 
 {% block content %}
-<table class="w960" width="960" cellpadding="10" cellspacing="0" border="0">
+<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
     <tbody>
         <tr>
-            <td class="w960" width="960">
+            <td class="w960" width="100%">
                 <p align="left" class="article-title">{{ subject }}</p>
                 <div align="left" class="article-content">
                     {% if CUSTOM_URL %}
@@ -26,7 +26,7 @@
             </td>
         </tr>
         <tr>
-            <td class="w960" width="960" height="10"></td>
+            <td class="w960" width="100%" height="10"></td>
         </tr>
         </tbody>
 </table>

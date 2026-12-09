@@ -31,7 +31,6 @@
         table[class=w470], td[class=w470], img[class=w470] { width:200px !important; }
         table[class=w580], td[class=w580], img[class=w580] { width:280px !important; }
         table[class=w640], td[class=w640], img[class=w640] { width:300px !important; }
-        table[class=w960], td[class=w960], img[class=w960] { width:450px !important; }
         table[class*=hide], td[class*=hide], img[class*=hide], p[class*=hide], span[class*=hide] { display:none !important; }
         table[class=h0], td[class=h0] { height: 0 !important; }
         p[class=footer-content-left] { text-align: center !important; }
@@ -197,13 +196,16 @@
             <tbody>
                 <tr>
                     <td align="center" bgcolor="#c7c7c7">
-                    <table class="w960" style="margin:0 10px;" width="960" cellpadding="0" cellspacing="0" border="0">
-                    <tbody><tr><td class="w960" width="960" height="20"></td></tr>
+                    <!-- #605: as wide as the window up to 680px, so a phone or a narrow reading pane
+                         shows it whole. Outlook for Windows ignores max-width, so it gets a fixed table. -->
+                    <!--[if mso]><table width="680" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->
+                    <table class="w960" style="width:100%; max-width:680px; margin:0 auto;" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tbody><tr><td class="w960" width="100%" height="20"></td></tr>
                     <!-- #HEADER
                             ================================================== -->
                     <tr>
-                            <td class="w960" width="960">
-                            <table id="top-bar" class="w960" width="960" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000">
+                            <td class="w960" width="100%">
+                            <table id="top-bar" class="w960" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000">
             <tbody><tr>
                 <td class="w15" width="15"></td>
                 <td valign="middle" align="left">
@@ -243,9 +245,9 @@
                             </td>
                         </tr>
                         <tr>
-                        <td id="header" class="w960" width="960" align="center" bgcolor="#000000">
+                        <td id="header" class="w960" width="100%" align="center" bgcolor="#000000">
             
-            <table class="w960" width="960" cellpadding="0" cellspacing="0" border="0">
+            <table class="w960" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tbody><tr><td class="w30" width="30"></td><td class="w580" width="580" height="30"></td><td class="w30" width="30"></td></tr>
                 <tr>
                     <td class="w30" width="30"></td>
@@ -266,13 +268,13 @@
         
                         <!-- #CONTENT
                                 ================================================== -->
-                        <tr><td class="w960" width="960" height="30" bgcolor="#ffffff"></td></tr>
+                        <tr><td class="w960" width="100%" height="30" bgcolor="#ffffff"></td></tr>
                         <tr id="simple-content-row">
-                        <td class="w960" width="960" bgcolor="#ffffff">
-            <table class="w960" width="960" cellpadding="0" cellspacing="0" border="0">
+                        <td class="w960" width="100%" bgcolor="#ffffff">
+            <table class="w960" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tbody><tr>
                     <td class="w30" width="30"></td>
-                    <td class="w960" width="960" id="content-column">
+                    <td class="w960" width="100%" id="content-column">
                         {% block content %}
                         <!-- #TEXT ONLY
                         ================================================== -->
@@ -450,19 +452,19 @@
                         </tr>
                         
         
-                        <tr><td class="w960" width="960" height="15" bgcolor="#ffffff"></td></tr>
+                        <tr><td class="w960" width="100%" height="15" bgcolor="#ffffff"></td></tr>
                         <!-- #FOOTER
                                         ================================================== -->
                         <tr>
-                        <td class="w960" width="960">
-            <table id="footer" class="w960" width="960" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000">
+                        <td class="w960" width="100%">
+            <table id="footer" class="w960" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000">
                 <tbody><tr><td class="w30" width="30"></td><td class="w580 h0" width="360" height="30"></td><td class="w0" width="60"></td><td class="w0" width="160"></td><td class="w30" width="30"></td></tr>
                 <tr>
                     <td class="w30" width="30"></td>
                     <td class="w580" width="360" valign="top">
                     <p align="left" class="footer-content-left">
                         {% block unsub %}
-                        <a href="https://lnl.wpi.edu/legal/opt-out/" class="cm-preferences" lang="en">Unsubscribe</a>
+                        <a href="https://lnl.wpi.edu/legal/opt-out" class="cm-preferences" lang="en">Unsubscribe</a>
                         &nbsp;&nbsp;|&nbsp;&nbsp;
                         {% endblock %}
                         <a href="mailto:lnl@wpi.edu" class="cm-preferences" lang="en">Contact Us</a>
@@ -478,8 +480,9 @@
             </tbody></table>
         </td>
                         </tr>
-                        <tr><td class="w960" width="960" height="60"></td></tr>
+                        <tr><td class="w960" width="100%" height="60"></td></tr>
                     </tbody></table>
+                    <!--[if mso]></td></tr></table><![endif]-->
                 </td>
                 </tr>
         </tbody>

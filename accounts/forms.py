@@ -193,7 +193,7 @@ def _pref_help(text):
     return HTML('<p class="form-text mt-0">%s</p>' % text)
 
 
-OPT_OUT = HTML('<a href="https://lnl.wpi.edu/legal/opt-out/" class="btn btn-outline-primary btn-sm">Opt out</a>')
+OPT_OUT = HTML('<a href="https://lnl.wpi.edu/legal/opt-out" class="btn btn-outline-primary btn-sm">Opt out</a>')
 
 
 class UserPreferencesForm(forms.ModelForm):

@@ -277,12 +277,11 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
     def get_success_url(self):
         return reverse("meetings:list")
 
-    def delete(self, request, *args, **kwargs):
-        self.object = self.get_object()
-        success_url = self.get_success_url()
+    def form_valid(self, form):
+        # DeleteView confirms through a form, so the cancellation goes out here, just
+        # before the meeting is deleted (#1010: delete() is no longer called).
         send_invite(self.object, is_cancellation=True)
-        self.object.delete()
-        return HttpResponseRedirect(success_url)
+        return super(DeleteMeeting, self).form_valid(form)
 
 
 @login_required
@@ -371,43 +370,34 @@ def download_invite(request, mtg_id):
 
 def send_invite(meeting, is_update=False, is_cancellation=False):
     """
-    Generate and send an interactive calendar invite for a meeting (separate from a meeting notice).
+    Send the calendar invite for a meeting (separate from a meeting notice) to
+    everyone subscribed to invites for its type.
+
+    Each subscriber gets their own message whose invite names only them (#598:
+    one invite listing every subscriber and everyone in the attendance as
+    attendees made Outlook show the whole list, so replies went to all). All
+    messages go over one connection. With nobody subscribed, nothing is sent
+    (#1001: it used to try to email nobody and fail).
 
     :param meeting: The meeting to include in the invite
     :param is_update: Set to True if the meeting details have just been updated
     :param is_cancellation: Set to True if the meeting has been cancelled
+    :returns: how many invites were sent
     """
+    from django.core.mail import get_connection
 
-    subscribers = []
-    recipients = []
+    subscribers = [record.user for record in
+                   UserPreferences.objects.filter(meeting_invite_subscriptions__in=[meeting.meeting_type],
+                                                  meeting_invites=True).select_related('user').distinct()
+                   if record.user.email]
+    if not subscribers:
+        return 0
+    attending = set(meeting.attendance.values_list('pk', flat=True))
 
-    user_prefs = UserPreferences.objects.filter(meeting_invite_subscriptions__in=[meeting.meeting_type])
-    for record in user_prefs:
-        if record.meeting_invites:
-            subscribers.append(record.user)
-            recipients.append(record.user.email)
-
-    attendees = []
-    for user in meeting.attendance.all():
-        attendees.append(EventAttendee(meeting, user))
-    for user in subscribers:
-        if user not in meeting.attendance.all():
-            attendees.append(EventAttendee(meeting, user, False))
-
-    agenda = "You're receiving this message because you signed up to receive calendar invites for certain LNL " \
-             "meetings. To opt-out, visit https://lnl.wpi.edu" + reverse("accounts:preferences")
+    body = ("You're receiving this message because you signed up to receive calendar invites for certain LNL "
+            "meetings. To opt out, visit https://lnl.wpi.edu" + reverse("accounts:preferences"))
     if meeting.agenda:
-        agenda = "# Agenda\n" + meeting.agenda
-
-    # Generate calendar invite
-    invite_filename = 'meeting.ics'
-    invite = MIMEBase('text', "calendar", method="REQUEST", name=invite_filename)
-    invite.set_payload(generate_ics([meeting], attendees, True, is_cancellation))
-    encode_base64(invite)
-    invite.add_header('Content-Description', 'Add to Calendar')
-    invite.add_header('Content-Class', "urn:content-classes:calendarmessage")
-    invite.add_header('Filename', invite_filename)
-    invite.add_header('Path', invite_filename)
+        body = "# Agenda\n" + meeting.agenda + "\n\n" + body
 
     subject = meeting.name
     if is_update:
@@ -415,7 +405,17 @@ def send_invite(meeting, is_update=False, is_cancellation=False):
     if is_cancellation:
         subject = "Canceled: " + meeting.name
 
-    email = DefaultLNLEmailGenerator(subject, to_emails=settings.EMAIL_FROM_NOREPLY, bcc=recipients,
-                                     from_email=settings.EMAIL_FROM_NOREPLY, template_basename="emails/email_basic",
-                                     body=agenda, attachments=[invite])
-    email.send()
+    messages_out = []
+    for user in subscribers:
+        invite = MIMEBase('text', "calendar", method="REQUEST", name='meeting.ics')
+        invite.set_payload(generate_ics([meeting], [EventAttendee(meeting, user, user.pk in attending)], True,
+                                        is_cancellation))
+        encode_base64(invite)
+        invite.add_header('Content-Description', 'Add to Calendar')
+        invite.add_header('Content-Class', "urn:content-classes:calendarmessage")
+        invite.add_header('Filename', 'meeting.ics')
+        invite.add_header('Path', 'meeting.ics')
+        email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
+                                         template_basename="emails/email_basic", body=body, attachments=[invite])
+        messages_out.append(email.email)
+    return get_connection().send_messages(messages_out) or 0

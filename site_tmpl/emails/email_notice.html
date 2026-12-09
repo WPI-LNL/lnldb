@@ -9,36 +9,43 @@
 {% endblock %}
 
 {% block content %}
-<table class="w960" width="960" cellpadding="10" cellspacing="0" border="0">
+<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
     <tbody>
         <tr>
-            <td class="w960" width="960">
+            <td class="w960" width="100%">
                 <p align="left" class="article-title">Meeting Notice for {{ object.meeting.datetime|localtime|date:"F d, Y" }}{% if object.meeting.location %} at {{ object.meeting.location }} {% endif %}</p>
                 <div align="left" class="article-content">
                     
                     <p>{{ object.message|markdown }}</p>
-                    {% if object.reverse_ordered_events.count %}
-                    <br>
-                    <hr>
-                    <p align="left" class="article-title">Events</p>
-                    <table class="w960" width="940" cellpadding="5">
-                    
-                    {% for e in object.reverse_ordered_events %}
-                    <tr>
-                        <td>{{ e.datetime_start|localtime|date:"m-d D" }}</td>
-                        <td><a href="{% get_base_url %}{% url 'events:detail' e.pk %}">{{ e.event_name }}</a></td>
-                        <td>{% for s in e.eventservices %}{{ s.shortname }}&nbsp;{% endfor %}</td>
-                        <td>{{ e.datetime_start|localtime|time:"TIME_FORMAT" }} - {{ e.datetime_end|localtime|time:"TIME_FORMAT" }}</td>
-                        <td>{{ e.location }}</td>
-                    </tr>
-                    {% endfor %}
+                    {% with events=object.reverse_ordered_events %}{% if events %}
+                    {# #904: a real table, a heading row and a line between events, styled inline because mail clients drop style sheets. #}
+                    <p align="left" class="article-title" style="margin-top:24px;">Events this week</p>
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
+                        <thead>
+                            <tr>
+                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333; white-space:nowrap;">When</th>
+                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333;">Event</th>
+                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333;">Where</th>
+                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333;">Services</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for e in events %}
+                            <tr>
+                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;"><strong>{{ e.datetime_start|localtime|date:"D M j" }}</strong><br>{{ e.datetime_start|localtime|time:"g:i A" }} – {{ e.datetime_end|localtime|time:"g:i A" }}</td>
+                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;"><a href="{% get_base_url %}{% url 'events:detail' e.pk %}">{{ e.event_name }}</a></td>
+                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;">{{ e.location }}</td>
+                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;">{% for s in e.eventservices %}{{ s.shortname }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
                     </table>
-                    {% endif %}
+                    {% endif %}{% endwith %}
                 </div>
             </td>
         </tr>
         <tr>
-            <td class="w960" width="960" height="10"></td>
+            <td class="w960" width="100%" height="10"></td>
         </tr>
         </tbody>
 </table>
