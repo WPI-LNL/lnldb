@@ -7,97 +7,82 @@
 
 {% block title %}{{event}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <div class="lnl-jumbotron">
-        <div class="clearfix">
-            <h1>
-                {% if event.icon %}
-                    <span class="bi bi-{{ event.icon }} jumboglyph" aria-hidden="true"></span>
-                {% endif %}
-                {{ event }}
+    {% comment %}
+        The header: what the event is, where it stands and what happens next,
+        then the one step that moves it on. The step is the same lifecycle
+        button as before (Approve, Review for billing, Create bill, Close),
+        shown to the same people; Edit sits beside it; everything done less
+        often (PDF, 25Live, Duplicate, Cancel, Reopen) is under More.
+    {% endcomment %}
+    <div class="lnl-page-head lnl-event-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">
+                {% if event.icon %}<span class="bi bi-{{ event.icon }} me-1" aria-hidden="true"></span>{% endif %}{{ event }}
+                <span class="lnl-status lnl-status-{{ next_step.0 }}">{{ event.status }}</span>
             </h1>
+            <div class="lnl-page-sub">
+                {{ event.datetime_start|date:"D M j, Y, g:i A" }} – {% if event.datetime_end|date:"Ymd" == event.datetime_start|date:"Ymd" %}{{ event.datetime_end|date:"g:i A" }}{% else %}{{ event.datetime_end|date:"D M j, g:i A" }}{% endif %}
+                · {{ event.location }}
+                · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
+            </div>
+            <p class="lnl-next-step"><span class="visually-hidden">Next: </span>{{ next_step.1 }}</p>
         </div>
-        <div class="actions float-end">
-            <h3>Status: <b>{{ event.status }}</b></h3>
-
-            <div class="btn-group">
-                {% permission request.user has 'events.view_event_reports' of event %}
-                    <a class="btn btn-info btn-lg" href="{% url "events:pdf" event.id %}">PDF</a>
-                {% endpermission %}
-                <!--{% if request.user.is_lnl %}
-                    <a class="btn btn-info btn-lg" target="_blank" href="https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q={{ event.event_name|urlencode }}">Photos</a>
-                {% endif %}-->
-                {% if event.reference_code %}
-                        <tr>
-                            <a class="btn btn-primary btn-lg" target="_blank" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details">25Live</a>
-                        </tr>
+        <div class="lnl-page-actions d-print-none">
+            {% if not event.closed and not event.cancelled %}
+                {% if not event.approved %}
+                    {% permission request.user has 'events.approve_event' of event %}
+                        <a class="btn btn-primary" href="{% url "events:approve" event.id %}">Approve</a>
+                        <a class="btn btn-outline-danger" href="{% url "events:deny" event.id %}">Deny</a>
+                    {% endpermission %}
+                {% elif not event.reviewed %}
+                    {% permission request.user has 'events.review_event' of event %}
+                        <a class="btn btn-primary" href="{% url "events:review" event.id %}">Review for billing</a>
+                    {% endpermission %}
+                {% elif not event.multibillings.exists %}
+                    {% comment %}
+                        The site-wide permission, which the bill pages check: a
+                        client's billing contacts hold it for their own events
+                        only. An event on a multi-bill is billed there.
+                    {% endcomment %}
+                    {% permission request.user has 'events.bill_event' %}
+                        <a class="btn btn-primary" href="{% url "finance:bill-new" event.id %}">Create bill</a>
+                    {% endpermission %}
                 {% endif %}
-                {% permission request.user has 'events.add_raw_event' %}
-                    <a class="btn btn-success btn-lg"
-                       href="{% url "events:duplicate" event.id %}">Duplicate</a>
+            {% endif %}
+            {% if not event.closed %}
+                {% if event.cancelled or event.approved and event.reviewed %}
+                    {% permission request.user has 'events.close_event' of event %}
+                        <a class="btn btn-outline-secondary" href="#closeModal" role="button" data-bs-toggle="modal">Close event</a>
+                    {% endpermission %}
+                {% endif %}
+                {% permission request.user has 'events.edit_event_text' of event or request.user has 'events.edit_event_times' of event %}
+                    <a class="btn btn-outline-secondary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
                 {% endpermission %}
-                {% if event.closed %}
-                    {% permission request.user has 'events.reopen_event' of event %}
-                        <a class="btn btn-outline-secondary btn-lg" href="#reopenModal" role="button"
-                           data-bs-toggle="modal">Reopen</a>
+            {% endif %}
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    {% permission request.user has 'events.view_event_reports' of event %}
+                        <li><a class="dropdown-item" href="{% url "events:pdf" event.id %}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
                     {% endpermission %}
-                {% else %}
-                    {% permission request.user has 'events.edit_event_text' of event or request.user has 'events.edit_event_times' of event %}
-                        <a class="btn btn-warning btn-lg"
-                           href="{% url "events:edit" event.id %}">Edit</a>
-                    {% endpermission %}
-                    {% if not event.cancelled %}
-                        {% if not event.reviewed %}
-                            {% permission request.user has 'events.cancel_event' of event %}
-                                <a class="btn btn-danger btn-lg" href="#cancelModal" role="button"
-                                   data-bs-toggle="modal">Cancel</a>
-                            {% endpermission %}
-                        {% endif %}
-                        {% if not event.approved %}
-                            {% permission request.user has 'events.approve_event' of event %}
-                                <a class="btn btn-success btn-lg"
-                                   href="{% url "events:approve" event.id %}">Approve</a>
-                                <a class="btn btn-danger btn-lg"
-                                   href="{% url "events:deny" event.id %}">Deny</a>
-                            {% endpermission %}
-                        {% elif not event.reviewed %}
-                            {% permission request.user has 'events.review_event' of event %}
-                                <a class="btn btn-success btn-lg"
-                                   href="{% url "events:review" event.id %}">Review For Billing	</a>
-                            {% endpermission %}
-                        {% elif not event.multibillings.exists %}
-                            {% comment %}
-                                The site-wide permission, which the bill pages check: a
-                                client's billing contacts hold it for their own events
-                                only. An event on a multi-bill is billed there.
-                            {% endcomment %}
-                            {% permission request.user has 'events.bill_event' %}
-                                <a class="btn btn-primary btn-lg"
-                                   href="{% url "finance:bill-new" event.id %}">Create Bill</a>
-                            {% endpermission %}
-                        {% endif %}
+                    {% if event.reference_code %}
+                        <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
                     {% endif %}
-                    {% if event.cancelled or event.approved and event.reviewed %}
-                        {% permission request.user has 'events.close_event' of event %}
-                            <a class="btn btn-success btn-lg" href="#closeModal" role="button"
-                               data-bs-toggle="modal">Close</a>
+                    {% permission request.user has 'events.add_raw_event' %}
+                        <li><a class="dropdown-item" href="{% url "events:duplicate" event.id %}"><i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate</a></li>
+                    {% endpermission %}
+                    {% if event.closed %}
+                        {% permission request.user has 'events.reopen_event' of event %}
+                            <li><a class="dropdown-item" href="#reopenModal" role="button" data-bs-toggle="modal"><i class="bi bi-unlock me-2" aria-hidden="true"></i>Reopen</a></li>
+                        {% endpermission %}
+                    {% elif not event.cancelled and not event.reviewed %}
+                        {% permission request.user has 'events.cancel_event' of event %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="#cancelModal" role="button" data-bs-toggle="modal"><i class="bi bi-x-circle me-2" aria-hidden="true"></i>Cancel event</a></li>
                         {% endpermission %}
                     {% endif %}
-                {% endif %}
+                </ul>
             </div>
-        </div>
-        <div class="jumbo-event-info">
-            <h3>Client{% if event.org.count > 1 %}s{% endif %}:
-                {% for org in event.org.all %}
-                    {% if org.delinquent %}
-                        <a href="{% url "orgs:detail" org.id %}">
-                            <span class="text-danger">{{ org.retname }}
-                                <span class="bi bi-exclamation-circle" title="Delinquent client"></span>
-                            </span>
-                        </a>&nbsp;
-                    {% else %}
-                        <a href="{% url "orgs:detail" org.id %}">{{ org.retname }}</a>&nbsp;
-                    {% endif %}
-                {% empty %}[None listed]{% endfor %}</h3>
         </div>
     </div>
     {% permission request.user has 'events.close_event' of event %}
@@ -182,7 +167,7 @@
 
     <div class="container-fluid">
         <div class="col-md-12">
-            <ul class="nav nav-tabs">
+            <ul class="nav nav-tabs lnl-scroll-tabs">
                 <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
                 <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
                 <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
@@ -397,7 +382,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.adjust_event_charges' of event %}
                             <div class="float-end">
-                                <a class="btn btn-lg btn-info" href="{% url "events:occurrences" event.id %}">Modify Occurrences</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:occurrences" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit schedule</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -444,7 +429,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.adjust_event_charges' of event %}
                             <div class="float-end">
-                                <a class="btn btn-lg btn-info" href="{% url "events:extras" event.id %}">Modify Extras</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -555,7 +540,7 @@
                 <div id="crew" class="tab-pane">
                     {% if not event.closed %}
                         {% permission request.user has 'events.edit_event_hours' of event %}
-                            <a class="btn btn-lg btn-info float-end" href="{% url "events:chiefs" event.id %}">Modify</a>
+                            <a class="btn btn-sm btn-outline-secondary float-end" href="{% url "events:chiefs" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew chiefs</a>
                         {% endpermission %}
                     {% endif %}
                     <h2> Crew Chief(s) </h2>
@@ -587,7 +572,7 @@
                     <h3 class="h5">Current Crew Count: {{ crew_count }}</h3>
                     {% endif %}
                     {% comment %}
-                    <a class="btn btn-lg btn-info float-end" href="{% url "events:add-crew" event.id %}">Modify</a>
+                    <a class="btn btn-sm btn-outline-secondary float-end" href="{% url "events:add-crew" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew</a>
                     <h2> Crew </h2>
                     <ul>
                         {% for c in event.crew.all %}
@@ -602,7 +587,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.add_event_report' of event %}
                             <div class="float-end">
-                                <a class="btn btn-primary btn-lg" href="{% url "events:reports:new" event.id%}">New</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:reports:new" event.id%}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add report</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -635,7 +620,7 @@
                     {% if event.crew_needing_reports %}
                         <h4> Crew Chiefs Needing Reports </h4>
                         {% permission request.user has 'events.review_event' %}
-                        <a class="btn btn-info btn-outline-secondary btn-sm" href="{% url 'events:remindall' id=event.id %}">Remind All</a>
+                        <a class="btn btn-outline-secondary btn-sm" href="{% url 'events:remindall' id=event.id %}">Remind All</a>
                         <br><br>
                         {% endpermission %}
                         <ul>
@@ -649,7 +634,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.edit_event_hours' of event %}
                             <div class="float-end">
-                                <a class="btn btn-primary btn-lg" href="{% url 'events:add-bulk-crew' event.id %}">Edit</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:add-bulk-crew' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit hours</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -695,11 +680,10 @@
                         {% permission request.user has 'events.adjust_event_charges' of event %}
                             <div class="float-end btn-group">
                                 {% if event.uses_new_discounts %}
-                                    <a class="btn btn-lg btn-warning" href="{% url "events:rentals" event.id %}">Modify Rentals</a>
+                                    <a class="btn btn-sm btn-outline-secondary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit rentals</a>
                                 {% endif %}
-                                <a class="btn btn-lg btn-primary" href="{% url "events:extras" event.id %}">Modify Extras</a>
-                                <a class="btn btn-lg btn-info" href="{% url "events:oneoffs" event.id %}">Add OneOff
-                                    Charges</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:oneoffs" event.id %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add one-off charges</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -1001,7 +985,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.event_attachments' of event %}
                             <div class="float-end">
-                                <a class="btn btn-warning" href="{% url "events:files" event.id %}">Edit</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:files" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit files</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -1182,11 +1166,11 @@
                                             <p>Song requests can no longer be submitted for this event. To view a list
                                                 of content played during the event, click the button below.</p>
                                             <br>
-                                            <a href="{% url 'spotify:list' event.session_set.first.pk %}" class="btn btn-success">View History</a>
+                                            <a href="{% url 'spotify:list' event.session_set.first.pk %}" class="btn btn-sm btn-outline-secondary">View history</a>
                                         {% endif %}
                                     {% else %}
                                         <p>Start a new session to begin collecting song requests.</p>
-                                        <a href="{% url 'spotify:event-session' event.pk %}" class="btn btn-success">New Session</a>
+                                        <a href="{% url 'spotify:event-session' event.pk %}" class="btn btn-sm btn-outline-secondary">New session</a>
                                     {% endif %}
                                 </div>
                             </div>

@@ -29,6 +29,7 @@ from events.forms import (
                           ServiceInstanceForm, WorkdayForm, CrewCheckinForm,
                           CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventOccurrenceForm
 )
+from events.progress import next_step
 from events.models import (BaseEvent, Category, CCReport, Event,
                            Event2019, EventArbitrary, EventAttachment, EventCCInstance, ExtraInstance, Hours,
                            ReportReminder, ServiceInstance, PostEventSurvey, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
@@ -996,6 +997,7 @@ def viewevent(request, id):
     send_survey_if_necessary(event)
 
     context['event'] = event
+    context['next_step'] = next_step(event)
     # do not use .get_unique() because it does not follow relations
     context['history'] = Version.objects.get_for_object(event)
     if isinstance(event, Event2019):
