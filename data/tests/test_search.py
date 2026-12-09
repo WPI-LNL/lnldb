@@ -7,8 +7,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data import search as engine
-from events.models import Category, EventCCInstance, ServiceInstance
-from events.tests.generators import (Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory)
+from events.models import Category, CCReport, EventCCInstance, ServiceInstance
+from events.tests.generators import (Event2019Factory, EventFactory, LocationFactory, OrgFactory, ServiceFactory,
+                                     UserFactory)
 from meetings.models import Meeting, MeetingType
 
 from .util import ViewTestCase
@@ -52,6 +53,17 @@ class MatchingTests(SimpleTestCase):
     def test_accents_and_case_do_not_matter(self):
         self.assertTrue(self.found('jose', 'José'))
         self.assertTrue(self.found('O’BRIEN'.lower(), "O'Brien"))
+
+    def test_excerpt_around_the_word_without_markup(self):
+        text = 'Intro words. ' * 20 + 'Then **the hazer** broke [see](http://x.test) and ' + 'more. ' * 60
+        pieces = engine.excerpt(text, ['hazer'])
+        self.assertEqual(pieces[0], ('…', False))             # starts partway in
+        self.assertEqual(pieces[-1], ('…', False))            # and stops before the end
+        self.assertIn(('hazer', True), pieces)
+        joined = ''.join(t for t, _ in pieces)
+        self.assertNotIn('**', joined)
+        self.assertIn('see and', joined)                      # a link keeps its words only
+        self.assertEqual(engine.excerpt('Short note.', ['x']), [('Short note.', False)])
 
     def test_every_word_must_be_found(self):
         tokens = engine.words_of('Spring Fling', 'Quad')
@@ -130,6 +142,77 @@ class SearchEngineTests(ViewTestCase):
         self.assertEqual(self.keys('console')['meetings'], [m.pk])
         self.assertNotIn('meetings', self.keys('gbm 2023'))
 
+    def meeting(self, **text):
+        gbm = MeetingType.objects.get_or_create(name='GBM')[0]
+        return Meeting.objects.create(meeting_type=gbm, datetime=timezone.now(), **text)
+
+    def test_open_minutes_are_searched_and_say_where(self):
+        perms(self.user, 'view_mtg_attendance')
+        m = self.meeting(minutes='We agreed to buy a **hazer** for the spring show.')
+        section = engine.run(self.user, 'hazer')[0]
+        self.assertEqual([h.pk for h in section.hits], [m.pk])
+        section.kind.load(section.hits)
+        hit = section.hits[0]
+        self.assertEqual((hit.where, hit.anchor), ('Minutes', '#minutes'))
+        self.assertIn(('hazer', True), hit.excerpt)
+
+    def test_closed_minutes_need_permission(self):
+        perms(self.user, 'view_mtg_attendance')
+        m = self.meeting(minutes_private='Discussed the fog machine budget in private.')
+        self.assertNotIn('meetings', self.keys('fog machine'))
+        perms(self.user, 'view_mtg_closed')
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        section = engine.run(self.user, 'fog machine')[0]
+        self.assertEqual([h.pk for h in section.hits], [m.pk])
+        section.kind.load(section.hits)
+        self.assertEqual((section.hits[0].where, section.hits[0].anchor), ('Closed minutes', '#closed'))
+
+    def test_meeting_attachments_by_name_and_closed_ones_need_permission(self):
+        from meetings.models import MtgAttachment
+        perms(self.user, 'view_mtg_attendance')
+        m = self.meeting()
+        MtgAttachment.objects.create(meeting=m, name='Stage plot', author=self.chief, file='x.pdf')
+        MtgAttachment.objects.create(meeting=m, name='Hiring shortlist', author=self.chief, file='y.pdf', private=True)
+        self.assertEqual(self.keys('stage plot')['meetings'], [m.pk])
+        self.assertNotIn('meetings', self.keys('shortlist'))
+
+    def test_cc_reports_need_permission_and_are_found_by_text_and_chief(self):
+        report = CCReport.objects.create(event=self.event, crew_chief=self.chief,
+                                         report='The left truss motor stalled during load-in.')
+        self.assertNotIn('reports', self.keys('truss motor'))
+        perms(self.user, 'view_event_reports')
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertEqual(self.keys('truss motor')['reports'], [report.pk])
+        self.assertEqual(self.keys('raman')['reports'], [report.pk])
+        section = next(s for s in engine.run(self.user, 'raman') if s.key == 'reports')
+        section.kind.load(section.hits)
+        self.assertEqual(section.hits[0].anchor, '#reports')     # an excerpt even when found by name
+        self.assertTrue(section.hits[0].excerpt)
+        # Not on events this person may not see.
+        CCReport.objects.create(event=self.secret, crew_chief=self.chief, report='Secret truss motor trouble here.')
+        self.assertEqual(self.keys('truss motor')['reports'], [report.pk])
+
+    def test_event_notes_and_old_requests(self):
+        self.event.internal_notes = 'Client still owes for the gobo order.'
+        self.event.save()
+        old = EventFactory.create(event_name='Old Show', lighting_reqs='Two followspots on the balcony.')
+        self.assertEqual(self.keys('followspots')['events'], [old.pk])
+        self.assertNotIn('events', self.keys('gobo order'))
+        perms(self.user, 'event_view_sensitive')
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertEqual(self.keys('gobo order')['events'], [self.event.pk])
+
+    def test_client_address_and_notes(self):
+        perms(self.user, 'view_org')
+        self.club.address = 'Box 42, Campus Center'
+        self.club.notes = 'Always pays late.'
+        self.club.save()
+        self.assertEqual(self.keys('campus center')['clients'], [self.club.pk])
+        self.assertNotIn('clients', self.keys('pays late'))
+        perms(self.user, 'view_org_notes')
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        self.assertEqual(self.keys('pays late')['clients'], [self.club.pk])
+
     def test_pages_follow_the_menus(self):
         self.assertNotIn('pages', self.keys('bills'))        # no billing permission
         perms(self.user, 'bill_event')
@@ -181,6 +264,24 @@ class SearchPageTests(ViewTestCase):
         self.assertOk(response)
         self.assertEqual(response.context['scope'], 'all')
 
+    def test_a_match_in_closed_minutes_shows_where_and_links_to_its_tab(self):
+        perms(self.user, 'view_mtg_attendance', 'view_mtg_closed')
+        m = Meeting.objects.create(meeting_type=MeetingType.objects.create(name='Officer'), datetime=timezone.now(),
+                                   minutes_private='We talked about the <b>hazer</b> purchase.')
+        response = self.client.get(reverse('search'), {'q': 'hazer'})
+        self.assertContains(response, reverse('meetings:detail', args=[m.pk]) + '#closed')
+        self.assertContains(response, '<span class="lnl-row-where">Closed minutes</span>')
+        self.assertContains(response, '<mark>hazer</mark>')
+        self.assertNotContains(response, '<b>hazer')                  # the record's own markup is not passed through
+
+    def test_cc_reports_are_listed(self):
+        perms(self.user, 'view_event_reports')
+        chief = UserFactory.create(password='x', first_name='Priya', last_name='Raman')
+        CCReport.objects.create(event=self.event, crew_chief=chief, report='Fling went fine, one dead cable.')
+        response = self.client.get(reverse('search'), {'q': 'dead cable', 'in': 'reports'})
+        self.assertContains(response, 'Report by Priya Raman')
+        self.assertContains(response, reverse('events:detail', args=[self.event.pk]) + '#reports')
+
     def test_nothing_found(self):
         response = self.client.get(reverse('search'), {'q': 'qwzx'})
         self.assertContains(response, 'Nothing matches')
@@ -197,6 +298,14 @@ class QuickSearchTests(ViewTestCase):
 
         data = json.loads(self.client.get(reverse('search-quick'), {'q': 'meetngs'}).content)
         self.assertIn(reverse('meetings:list'), [p['url'] for p in data['pages']])
+
+    def test_says_where_a_text_match_was_found(self):
+        perms(self.user, 'view_mtg_attendance')
+        m = Meeting.objects.create(meeting_type=MeetingType.objects.create(name='GBM'), datetime=timezone.now(),
+                                   agenda='Elect a new hazer steward')
+        data = json.loads(self.client.get(reverse('search-quick'), {'q': 'steward'}).content)
+        self.assertEqual(data['records'][0]['url'], reverse('meetings:detail', args=[m.pk]) + '#agenda')
+        self.assertTrue(data['records'][0]['meta'].endswith('in agenda'))
 
     def test_respects_permissions(self):
         Event2019Factory.create(event_name='Spring Fling')

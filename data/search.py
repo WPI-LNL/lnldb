@@ -1,5 +1,6 @@
 """
-Search across the database: events, people, clients, meetings and the app's own pages.
+Search across the database: events, people, clients, meetings (minutes too),
+crew chief reports and the app's own pages.
 
 How a match is decided
 ----------------------
@@ -18,12 +19,19 @@ matched exactly, as Typesense and Algolia do: someone who typed "alden" and has
 Alden Hall wants it, not every Allen.
 
 Names and titles (event name, location, client, crew chiefs; a person's names,
-username and email; a client's names; a meeting's type and date) are scored
-word by word with RapidFuzz in memory. LNL's tables are small (thousands of
-rows), so this takes milliseconds and works the same on SQLite and MySQL.
-Long text (an event's description, a meeting's agenda and open minutes) is
-matched exactly, by the database, since a typo-tolerant pass over paragraphs
-finds nonsense.
+username and email; a client's names; a meeting's type, date and attachment
+names; a report's crew chief and event) are scored word by word with RapidFuzz
+in memory. LNL's tables are small (thousands of rows), so this takes
+milliseconds and works the same on SQLite and MySQL.
+
+Long text is matched exactly, by the database, since a typo-tolerant pass over
+paragraphs finds nonsense. Each kind lists its long text in ``text_fields``,
+per person: an event's description and service requests (its internal notes
+and reason for cancelling too, for those allowed to see them); a meeting's
+agenda, minutes and emails (its closed minutes too, for those allowed); a crew
+chief report; a client's address (and internal notes, for those allowed). A
+record found in its long text shows the stretch of text it was found in and
+which part that was, and links to that tab of the record's page.
 
 How results are ordered
 -----------------------
@@ -184,6 +192,63 @@ def text_matches(qs, query_words, fields):
     return qs
 
 
+#: An excerpt starts about this many characters before the word it was found by, and is about this long.
+EXCERPT_BEFORE = 60
+EXCERPT_LENGTH = 200
+
+_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_MARKUP = re.compile(r"[*_`#>|~]+|<[^>]*>")
+_SPACE = re.compile(r"\s+")
+
+
+def plain_text(text):
+    """ Markdown and HTML reduced to plain words, on one line. """
+    return _SPACE.sub(' ', _MARKUP.sub(' ', _LINK.sub(r'\1', str(text)))).strip()
+
+
+def _word_pattern(words):
+    # Single letters would light up every "a" in a paragraph, so they are not marked.
+    words = sorted({w for w in words if len(w) > 1}, key=len, reverse=True)
+    return re.compile('|'.join(re.escape(w) for w in words), re.I) if words else None
+
+
+def excerpt(text, words):
+    """
+    A short stretch of ``text`` around the first typed word in it, as
+    ``(text, is_match)`` pieces so the page can mark the words. From the start
+    of the text when no word is in it.
+    """
+    plain = plain_text(text)
+    pattern = _word_pattern(words)
+    first = pattern.search(plain) if pattern else None
+    start = 0
+    if first and first.start() > EXCERPT_BEFORE:
+        start = plain.rfind(' ', 0, first.start() - EXCERPT_BEFORE) + 1
+    end = len(plain)
+    if end - start > EXCERPT_LENGTH:
+        end = plain.rfind(' ', start, start + EXCERPT_LENGTH)
+        if end <= start:
+            end = start + EXCERPT_LENGTH
+    piece = plain[start:end]
+    pieces = [('…', False)] if start else []
+    pos = 0
+    for m in (pattern.finditer(piece) if pattern else ()):
+        if m.start() > pos:
+            pieces.append((piece[pos:m.start()], False))
+        pieces.append((m.group(), True))
+        pos = m.end()
+    if pos < len(piece):
+        pieces.append((piece[pos:], False))
+    if end < len(plain):
+        pieces.append(('…', False))
+    return pieces
+
+
+def _words_in(text, words):
+    low = text.lower()
+    return sum(1 for w in set(words) if w in low)
+
+
 class Hit(object):
     """ One record found: the record (filled in later), how well it matched, and how to sort it. """
 
@@ -193,6 +258,19 @@ class Hit(object):
         self.when = when
         self.name = name
         self.obj = None
+        # Set by the kind: the typed words and the long text it searched.
+        self.words = ()
+        self.fields = ()
+        # Filled in with the record, for a record found in its long text: which
+        # part ("Closed minutes"), the tab it is on ("#closed") and the excerpt.
+        self.where = ''
+        self.anchor = ''
+        self.excerpt = None
+
+    @property
+    def text_only(self):
+        """ Found in its long text, not by its name. """
+        return TEXT_ONLY <= self.score < EXACT
 
     @property
     def close(self):
@@ -236,19 +314,66 @@ class Kind(object):
     key = ''
     title = ''
     noun = ''        # "event", for "3 events"
+    #: Show an excerpt for every hit, not only those found in their long text.
+    always_excerpt = False
 
     def allowed(self, user):
         raise NotImplementedError
+
+    def text_fields(self, user):
+        """ ``(lookup, label, tab)`` for each piece of long text this person may search, in the order to show them. """
+        return []
+
+    def model(self):
+        """ The model ``text_fields`` are looked up on. """
+        return None
 
     def search(self, user, query_words, filters):
         """ Hits, best first, without their records. """
         raise NotImplementedError
 
+    def text_ids(self, qs, user, query_words):
+        """ The records whose long text holds every typed word. """
+        lookups = [f[0] for f in self.text_fields(user)]
+        return set(text_matches(qs, query_words, lookups).values_list('pk', flat=True))
+
+    def ranked(self, user, query_words, rows, qs=None):
+        """ ``_rank`` the rows, with the records found in long text, and remember what was searched. """
+        fields = self.text_fields(user)
+        text_ids = self.text_ids(qs, user, query_words) if qs is not None and fields else ()
+        hits = _rank(query_words, rows, text_ids)
+        for h in hits:
+            h.words = query_words
+            h.fields = fields
+        return hits
+
     def load(self, hits):
-        """ Fill in ``hit.obj`` for the hits about to be shown. """
+        """ Fill in ``hit.obj`` for the hits about to be shown, and where each was found. """
         objs = self.objects([h.pk for h in hits])
         for h in hits:
             h.obj = objs.get(h.pk)
+        self.add_excerpts([h for h in hits if h.fields and (self.always_excerpt or h.text_only)])
+
+    def add_excerpts(self, hits):
+        """ For each hit, the piece of its long text holding the most typed words, and a stretch of it. """
+        if not hits:
+            return
+        texts = {h.pk: [] for h in hits}
+        for lookup, label, tab in hits[0].fields:
+            for pk, text in self.model().objects.filter(pk__in=list(texts)).values_list('pk', lookup):
+                if text and pk in texts:
+                    texts[pk].append((str(text), label, tab))
+        for h in hits:
+            best, best_n = None, 0
+            for text, label, tab in texts[h.pk]:
+                n = _words_in(text, h.words)
+                if n > best_n:
+                    best, best_n = (text, label, tab), n
+            if best is None and self.always_excerpt and texts[h.pk]:
+                best = texts[h.pk][0]
+            if best is not None:
+                h.excerpt = excerpt(best[0], h.words)
+                h.where, h.anchor = best[1], best[2]
 
     def objects(self, pks):
         raise NotImplementedError
@@ -277,6 +402,22 @@ class Events(Kind):
 
     def allowed(self, user):
         return user.has_perm('events.view_events')
+
+    def model(self):
+        from events.models import BaseEvent
+        return BaseEvent
+
+    def text_fields(self, user):
+        # The service requests are on events from before 2019 (events.Event) only.
+        fields = [('description', 'Description', ''),
+                  ('event__lighting_reqs', 'Lighting request', '#services'),
+                  ('event__sound_reqs', 'Sound request', '#services'),
+                  ('event__proj_reqs', 'Projection request', '#services'),
+                  ('event__otherservice_reqs', 'Other services request', '#services')]
+        if user.has_perm('events.event_view_sensitive'):
+            fields += [('internal_notes', 'Internal notes', ''),
+                       ('cancelled_reason', 'Reason for cancelling', '')]
+        return fields
 
     def visible(self, user):
         from events.models import BaseEvent
@@ -336,8 +477,7 @@ class Events(Kind):
         for pk, first, last, nick in chiefs:
             if pk in rows:
                 rows[pk][0].extend(words_of(first, last, nick))
-        text_ids = text_matches(qs, query_words, ('description',)).values_list('pk', flat=True)
-        return _rank(query_words, ((pk, r[0], r[1], r[2]) for pk, r in rows.items()), text_ids)
+        return self.ranked(user, query_words, [(pk, r[0], r[1], r[2]) for pk, r in rows.items()], qs)
 
     def objects(self, pks):
         from events.models import BaseEvent
@@ -410,15 +550,26 @@ class Clients(Kind):
     def allowed(self, user):
         return user.has_perm('events.view_org')
 
+    def model(self):
+        from events.models import Organization
+        return Organization
+
+    def text_fields(self, user):
+        fields = [('address', 'Address', '')]
+        if user.has_perm('events.view_org_notes'):
+            fields.append(('notes', 'Internal notes', ''))
+        return fields
+
     def search(self, user, query_words, filters):
         from events.models import Organization
+        qs = Organization.objects.all()
         rows = []
-        for pk, name, short, email, archived in Organization.objects.values_list(
+        for pk, name, short, email, archived in qs.values_list(
                 'pk', 'name', 'shortname', 'exec_email', 'archived'):
             # Archived clients still turn up, after the current ones.
             rows.append((pk, words_of(name, short, (email or '').split('@')[0]), None,
                          ('~' if archived else '') + (name or '')))
-        return _rank(query_words, rows)
+        return self.ranked(user, query_words, rows, qs)
 
     def objects(self, pks):
         from events.models import Organization
@@ -431,19 +582,74 @@ class Meetings(Kind):
     def allowed(self, user):
         return user.has_perm('meetings.view_mtg_attendance')
 
-    def search(self, user, query_words, filters):
+    def model(self):
         from meetings.models import Meeting
+        return Meeting
+
+    @staticmethod
+    def sees_closed(user):
+        return user.has_perm('meetings.view_mtg_closed')
+
+    def text_fields(self, user):
+        fields = [('agenda', 'Agenda', '#agenda'),
+                  ('minutes', 'Minutes', '#minutes')]
+        if self.sees_closed(user):
+            fields.append(('minutes_private', 'Closed minutes', '#closed'))
+        fields += [('meetingannounce__subject', 'Emails', '#emails'),
+                   ('meetingannounce__message', 'Emails', '#emails'),
+                   ('meetingccnotices__addtl_message', 'Emails', '#emails')]
+        return fields
+
+    def search(self, user, query_words, filters):
+        from meetings.models import Meeting, MtgAttachment
         qs = Meeting.objects.all()
-        rows = []
+        rows = {}
         for pk, kind, when, loc in qs.values_list('pk', 'meeting_type__name', 'datetime', 'location__name'):
-            rows.append((pk, words_of(kind, loc, 'meeting') + _years_and_months(when), when, kind or ''))
-        text_ids = text_matches(qs, query_words, ('agenda', 'minutes')).values_list('pk', flat=True)
-        return _rank(query_words, rows, text_ids)
+            rows[pk] = (pk, words_of(kind, loc, 'meeting') + _years_and_months(when), when, kind or '')
+        # Attachments by name; closed ones only for those who may open them.
+        files = MtgAttachment.objects.filter(meeting__isnull=False)
+        if not self.sees_closed(user):
+            files = files.filter(private=False)
+        for pk, name in files.values_list('meeting_id', 'name'):
+            if pk in rows:
+                rows[pk][1].extend(words_of(name))
+        return self.ranked(user, query_words, list(rows.values()), qs)
 
     def objects(self, pks):
         from meetings.models import Meeting
         qs = Meeting.objects.filter(pk__in=pks).select_related('meeting_type', 'location')
         return {m.pk: m for m in qs}
+
+
+class Reports(Kind):
+    """ Crew chief reports, found by their text, their crew chief or their event. """
+    key, title, noun = 'reports', 'CC reports', 'CC report'
+    always_excerpt = True
+
+    def allowed(self, user):
+        return user.has_perm('events.view_events') and user.has_perm('events.view_event_reports')
+
+    def model(self):
+        from events.models import CCReport
+        return CCReport
+
+    def text_fields(self, user):
+        return [('report', 'Report', '#reports')]
+
+    def search(self, user, query_words, filters):
+        from events.models import CCReport
+        qs = CCReport.objects.filter(event__in=Events().visible(user).values('pk'))
+        rows = []
+        for pk, event, start, first, last, nick in qs.values_list(
+                'pk', 'event__event_name', 'event__datetime_start',
+                'crew_chief__first_name', 'crew_chief__last_name', 'crew_chief__nickname'):
+            rows.append((pk, words_of(event, first, last, nick, 'report'), start, event or ''))
+        return self.ranked(user, query_words, rows, qs)
+
+    def objects(self, pks):
+        from events.models import CCReport
+        qs = CCReport.objects.filter(pk__in=pks).select_related('event', 'crew_chief')
+        return {r.pk: r for r in qs}
 
 
 class Pages(Kind):
@@ -466,7 +672,7 @@ class Pages(Kind):
         return {pk: self._found[pk] for pk in pks}
 
 
-KINDS = [Pages(), Events(), People(), Clients(), Meetings()]
+KINDS = [Pages(), Events(), People(), Clients(), Meetings(), Reports()]
 KINDS_BY_KEY = {k.key: k for k in KINDS}
 
 

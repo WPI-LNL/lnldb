@@ -26,7 +26,11 @@ Your name in the top right corner (3) opens a menu with your profile, your prefe
 .. note::
     LNL members can search from the box in the navigation bar, or press :kbd:`/` (or :kbd:`Ctrl` + :kbd:`K`) on any
     page to jump into it. As you type, it offers pages to go to ("billing", "new meeting", "preferences") and the best
-    matching events, people, clients and meetings; press :kbd:`Enter` to see every result. Spelling doesn't have to be
+    matching events, people, clients, meetings and crew chief reports; press :kbd:`Enter` to see every result. It
+    looks inside the text too: event descriptions and notes, meeting agendas, minutes (closed minutes if you may read
+    them) and emails, and what crew chiefs wrote in their reports. A result found in its text shows the lines it was
+    found in, and opens on that part of the page. Words in that text must be spelled right, but for names and titles
+    spelling doesn't have to be
     exact: "jhon" finds John and "harington" finds Harrington, and such close matches are marked. Words of three
     letters or fewer, and numbers such as years, must be typed exactly.
 

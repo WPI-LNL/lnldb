@@ -26,7 +26,7 @@
             <label for="search-q" class="visually-hidden">Search</label>
             <i class="bi bi-search" aria-hidden="true"></i>
             <input id="search-q" class="form-control" type="search" name="q" value="{{ query }}" autocomplete="off"
-                   placeholder="An event, a person, a client, a meeting or a page" {% if not query %}autofocus{% endif %}>
+                   placeholder="An event, a person, a client, minutes, a CC report or a page" {% if not query %}autofocus{% endif %}>
             <button class="btn btn-primary" type="submit">Search</button>
         </div>
 
@@ -121,7 +121,7 @@
                             {% if s.key == 'events' %}
                                 <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.datetime_start|date:"M j" }}</span></div>
                                 <div class="lnl-row-main">
-                                    <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}">{{ r.event_name }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}{{ h.anchor }}">{{ r.event_name }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
                                     <div class="lnl-row-meta">{{ r.location }}{% for o in r.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ o.name }}{% endfor %}</div>
                                 </div>
                                 <div class="lnl-row-tag">{{ r.status }}</div>
@@ -133,15 +133,24 @@
                                 <div class="lnl-row-tag">{{ r.group_str }}</div>
                             {% elif s.key == 'clients' %}
                                 <div class="lnl-row-main">
-                                    <a class="lnl-row-title" href="{% url 'orgs:detail' r.pk %}">{{ r.name }}</a>{% if r.archived %}<span class="lnl-tag">Archived</span>{% endif %}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <a class="lnl-row-title" href="{% url 'orgs:detail' r.pk %}{{ h.anchor }}">{{ r.name }}</a>{% if r.archived %}<span class="lnl-tag">Archived</span>{% endif %}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
                                     {% if r.exec_email %}<div class="lnl-row-meta">{{ r.exec_email }}</div>{% endif %}
                                 </div>
                             {% elif s.key == 'meetings' %}
                                 <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime|date:"Y" }}</span><span class="lnl-date">{{ r.datetime|date:"M j" }}</span></div>
                                 <div class="lnl-row-main">
-                                    <a class="lnl-row-title" href="{% url 'meetings:detail' r.pk %}">{{ r.meeting_type }} meeting</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <a class="lnl-row-title" href="{% url 'meetings:detail' r.pk %}{{ h.anchor }}">{{ r.meeting_type }} meeting</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
                                     {% if r.location %}<div class="lnl-row-meta">{{ r.location }}</div>{% endif %}
                                 </div>
+                            {% elif s.key == 'reports' %}
+                                <div class="lnl-row-when"><span class="lnl-day">{{ r.event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.event.datetime_start|date:"M j" }}</span></div>
+                                <div class="lnl-row-main">
+                                    <a class="lnl-row-title" href="{% url 'events:detail' r.event_id %}#reports">{{ r.event.event_name }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <div class="lnl-row-meta">Report by {{ r.crew_chief }}</div>
+                                </div>
+                            {% endif %}
+                            {% if h.excerpt %}
+                                <div class="lnl-row-excerpt">{% if h.where and s.key != 'reports' %}<span class="lnl-row-where">{{ h.where }}</span> {% endif %}{% for text, match in h.excerpt %}{% if match %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</div>
                             {% endif %}
                         </li>
                     {% endwith %}{% endfor %}

@@ -189,6 +189,13 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-row-meta { color: var(--bs-secondary-color); font-size: .929rem; }
 .lnl-row-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
 .lnl-row-tag { flex: 0 1 auto; max-width: 40%; color: var(--bs-secondary-color); font-size: .929rem; text-align: right; }
+/* Search: the stretch of long text a record was found in, on its own line under the title. */
+.lnl-row:has(> .lnl-row-excerpt) { flex-wrap: wrap; }
+.lnl-row-excerpt { flex: 0 0 100%; padding-left: 4.5rem; color: var(--bs-secondary-color); font-size: .929rem; overflow-wrap: anywhere; }
+.lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-excerpt { padding-left: 0; }
+.lnl-row-where { font-weight: 600; color: var(--bs-body-color); }
+.lnl-row-where::after { content: ":"; }
+.lnl-row-excerpt mark { padding: 0 .1em; color: var(--bs-body-color); background-color: var(--bs-warning-bg-subtle); }
 @media (max-width: 575.98px) {
     .lnl-row { flex-wrap: wrap; }
     .lnl-row-actions, .lnl-row-tag { flex-basis: 100%; max-width: none; justify-content: flex-start; text-align: left; padding-left: 4.5rem; }

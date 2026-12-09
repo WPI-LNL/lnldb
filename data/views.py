@@ -135,7 +135,13 @@ def search_quick(request):
         if mine:
             s.kind.load(mine)
     for s, h in hits:
-        out['records'].append(dict(_quick_row(s.key, h.obj), kind=s.kind.noun, close=h.close))
+        row = _quick_row(s.key, h.obj)
+        if h.anchor:
+            row['url'] += h.anchor
+        if h.where and s.key != 'reports':
+            # Found in its long text, not by name: say where ("in closed minutes").
+            row['meta'] = ' · '.join(x for x in (row['meta'], 'in ' + h.where.lower()) if x)
+        out['records'].append(dict(row, kind=s.kind.noun, close=h.close))
     return JsonResponse(out)
 
 
@@ -162,6 +168,9 @@ def _quick_row(key, obj):
         when = _short_date(obj.datetime)
         return {'label': '%s meeting' % obj.meeting_type, 'meta': when,
                 'url': reverse('meetings:detail', args=[obj.pk])}
+    if key == 'reports':
+        return {'label': obj.event.event_name, 'meta': 'Report by %s' % obj.crew_chief,
+                'url': reverse('events:detail', args=[obj.event_id])}
     return {'label': str(obj), 'meta': '', 'url': '#'}
 
 

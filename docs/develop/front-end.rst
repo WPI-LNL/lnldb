@@ -137,10 +137,16 @@ Search
 
 ``data/search.py`` is the search engine; ``data.views.search`` draws the results page (``/db/search?q=&in=``) and
 ``data.views.search_quick`` answers the top bar's drop-down as JSON. Each kind of record (pages, events, people,
-clients, meetings) is a ``Kind`` with its own permission check, the words it is found by, and its filters. Names and
-titles are matched word by word in memory with RapidFuzz, allowing one typo from four letters and two from seven
-(numbers and short words must be exact); long text (descriptions, agendas, minutes) is matched exactly by the
-database. Close matches are shown only for a kind with no exact match. The "Go to" pages come from
+clients, meetings, CC reports) is a ``Kind`` with its own permission check, the words it is found by, its long text
+and its filters. Names and titles are matched word by word in memory with RapidFuzz, allowing one typo from four
+letters and two from seven (numbers and short words must be exact). Long text is matched exactly by the database:
+each kind lists it in ``text_fields(user)`` as ``(lookup, label, tab)``, and leaves out what that person's page would
+hide (closed minutes need ``meetings.view_mtg_closed``, an event's internal notes and reason for cancelling need
+``events.event_view_sensitive``, a client's notes need ``events.view_org_notes``, CC reports need
+``events.view_event_reports``). A record found in its long text shows a short excerpt with the words marked, says
+which part it was found in, and links to that tab (``#closed``, ``#reports``). To make more text searchable, add it
+to the kind's ``text_fields`` with the same permission its page checks. Close matches are shown only for a kind with
+no exact match. The "Go to" pages come from
 ``data.navigation.destinations``, the same map and permissions as the menus; add other words people use for a page to
 ``data.navigation.SYNONYMS``.
 
