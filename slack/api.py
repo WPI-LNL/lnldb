@@ -3,7 +3,6 @@ import logging
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.shortcuts import reverse
-from django.db import connection
 from django.http import HttpResponse, HttpResponseNotFound, HttpResponseServerError, JsonResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
@@ -14,7 +13,7 @@ from slack_sdk.errors import SlackApiError
 from accounts.models import UserPreferences
 from data.decorators import process_in_thread
 from rt import api as rt_api
-from . import views, models
+from . import views
 
 
 logger = logging.getLogger(__name__)
@@ -208,54 +207,6 @@ def post_ephemeral(channel, text, user, username=None):
         return e.response
 
 
-def message_react(channel, message, reaction):
-    """
-    React to a Slack message
-
-    :param channel: The channel the message was posted to
-    :param message: The timestamp of the message
-    :param reaction: The name of the emoji to react to the message with
-    :return: Response object (Dictionary)
-    """
-
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN)
-
-    try:
-        response = client.reactions_add(channel=channel, timestamp=message, name=reaction)
-        assert response['ok'] is True
-        return response
-    except SlackApiError as e:
-        assert e.response['ok'] is False
-        return e.response
-
-
-def message_unreact(channel, message, reaction):
-    """
-    Remove a reaction from a Slack message
-
-    :param channel: The channel the message was posted to
-    :param message: The timestamp of the message
-    :param reaction: The name of the emoji to remove from the message
-    :return: Response object (Dictionary)
-    """
-
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN)
-
-    try:
-        response = client.reactions_remove(channel=channel, timestamp=message, name=reaction)
-        assert response['ok'] is True
-        return response
-    except SlackApiError as e:
-        assert e.response['ok'] is False
-        return e.response
-
-
 def retrieve_message(channel, message_id):
     """
     Retrieve a single message from Slack
@@ -309,29 +260,6 @@ def replace_message(channel, message_id, text=None, content=None):
             return e.response
     else:
         return {'ok': False, 'error': 'no_text'}
-
-
-def message_link(channel, message_id):
-    """
-    Get a permalink for a specific message in Slack.
-
-    :param channel: The channel the message was posted in
-    :param message_id: The timestamp of the message
-    :return: Permalink URL
-    """
-
-    if not settings.SLACK_TOKEN:
-        return None
-
-    client = WebClient(token=settings.SLACK_TOKEN)
-
-    try:
-        response = client.chat_getPermalink(channel=channel, message_ts=message_id)
-        assert response['ok'] is True
-        return response['permalink']
-    except SlackApiError as e:
-        assert e.response['ok'] is False
-        return None
 
 
 def user_add(channel, users):
@@ -553,23 +481,6 @@ def handle_interaction(request):
             if modal_id:
                 return HttpResponse()
             return HttpResponseServerError("Failed to open modal")
-    if interaction_type == "message_action":
-        callback_id = payload.get('callback_id', None)
-        if callback_id == "report":
-            channel = payload.get('channel', {'id': None})['id']
-            sender = payload['message'].get('user', None)
-            if not sender:
-                sender = payload['message']['username']
-            ts = payload['message']['ts']
-            text = payload['message']['text']
-            message, created = models.SlackMessage.objects.get_or_create(posted_to=channel, posted_by=sender, ts=ts,
-                                                                         content=text)
-            blocks = views.report_message_modal(message)
-            modal_id = open_modal(payload.get('trigger_id', None), blocks)
-            if modal_id:
-                return HttpResponse()
-            return HttpResponseServerError("Failed to open modal")
-
     # Handle modal view submission
     if interaction_type == "view_submission":
         values = payload['view']['state']['values']
@@ -618,12 +529,6 @@ def handle_interaction(request):
             user_id = payload['user']['id']
             token = __retrieve_rt_token(user_id)
             __post_ticket_comment(ticket_id, user_id, comments, token)
-            return HttpResponse()
-        elif callback_id == "report-modal":
-            message_id = payload['view']['blocks'][0]['block_id']
-            comments = values['report-comment']['comment-action']['value']
-            reporter = payload['user']['id']
-            __save_report(message_id, reporter, comments)
             return HttpResponse()
         return HttpResponseNotFound()
 
@@ -843,34 +748,3 @@ def __retrieve_rt_token(user_id):
     return None
 
 
-@process_in_thread
-def __save_report(message_id, reporter, comments):
-    """
-    Create a report when a user reports a problematic Slack message
-
-    :param message_id: The primary key value of the corresponding SlackMessage object
-    :param reporter: Slack user ID for the user that reported the message
-    :param comments: Optional comments for the report
-    """
-
-    message = models.SlackMessage.objects.get(pk=message_id)
-
-    # Ensure message was posted to public channel. For privacy reasons, we currently do not report private messages.
-    channel_details = channel_info(message.posted_to)
-    if channel_details['is_channel'] and not channel_details['is_private']:
-        report = models.ReportedMessage.objects.create(message=message, comments=comments, reported_by=reporter)
-
-        # Send Exec a notification
-        blocks = views.reported_message_notification(reporter, report)
-        slack_post(settings.SLACK_TARGET_EXEC, text="You have a new flagged message to review", content=blocks,
-                   username="Admin Console")
-
-        # Add red flag to message (to inform sender their message has been reported)
-        # message_react(message.posted_to, message.ts, 'triangular_flag_on_post')
-    else:
-        message.public = False
-        message.save()
-
-        post_ephemeral(message.posted_to, "This feature currently does not support reporting private messages. Please "
-                                          "contact a member of the executive board directly.", reporter)
-    connection.close()

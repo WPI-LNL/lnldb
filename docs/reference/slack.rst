@@ -2,15 +2,7 @@ Slack
 =====
 
 This module connects the LNLDB with our Slack workspace using the Slack API. This integration relies on our own custom
-app (a bot) which has already been installed into the workspace.
-
-Models
-------
-.. automodule:: slack.models
-    :members:
-    :undoc-members:
-
------
+app (a bot) which has already been installed into the workspace. It no longer handles message reports.
 
 API Methods
 -----------
