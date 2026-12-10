@@ -1,4 +1,5 @@
 from datetime import timedelta
+import csv
 import math
 
 from crispy_forms.helper import FormHelper
@@ -11,7 +12,7 @@ from django.contrib.auth.models import Group
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q, Count, Case, When, Sum
-from django.http import HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
@@ -317,6 +318,89 @@ def mdc_raw(request):
     response = render(request, 'users_mdc_raw.csv', context)
     response['Content-Disposition'] = 'attachment; filename="lnl_mdc.csv"'
     response['Content-Type'] = 'text/csv'
+    return response
+
+
+# Motorola CPS2's contact import for XPR radios: every column of its Contacts sheet, as (column key, column label).
+# CPS2 wants both header rows, and every column present even when empty.
+XPR_CONTACT_COLUMNS = (
+    ('ContactName', 'Contact Name'),
+    ('Delete_Contact', 'Delete_Contact'),
+    ('Rename_Contact', 'Rename_Contact'),
+    ('Comments', 'Comments'),
+    ('Delete_FiveToneCalls', 'Delete_FiveToneCalls'),
+    ('FiveToneCalls-S5CLDLL_5TTELEGRAM', 'Five Tone Calls - Telegram'),
+    ('FiveToneCalls-S5CLDLL_5TCALLADD', 'Five Tone Calls - Address'),
+    ('Delete_MDCCalls', 'Delete_MDCCalls'),
+    ('MDCCalls-AU_CALLLSTID', 'MDC Calls - Call ID (Hex)'),
+    ('MDCCalls-AU_MDCSYS', 'MDC Calls - MDC System'),
+    ('MDCCalls-AU_RVRTPERS_Zone', 'MDC Calls - Revert Channel Zone'),
+    ('MDCCalls-AU_RVRTPERS', 'MDC Calls - Revert Channel'),
+    ('MDCCalls-AU_SPTPLDPL', 'MDC Calls - Strip TPL/DPL'),
+    ('MDCCalls-AU_CALLTYPE', 'MDC Calls - Call Type'),
+    ('Delete_QuikCallIICalls', 'Delete_QuikCallIICalls'),
+    ('QuikCallIICalls-QU_QCIISYS', 'Quik CallII Calls - Quik-Call II System'),
+    ('QuikCallIICalls-QU_RVRTPERS_Zone', 'Quik CallII Calls - Revert Channel Zone'),
+    ('QuikCallIICalls-QU_RVRTPERS', 'Quik CallII Calls - Revert Channel'),
+    ('QuikCallIICalls-QU_CALLFORMAT', 'Quik CallII Calls - Call Format'),
+    ('QuikCallIICalls-QU_TONEATXFRE', 'Quik CallII Calls - Tone A Freq (Hz)'),
+    ('QuikCallIICalls-QU_CODEA', 'Quik CallII Calls - Tone A Code'),
+    ('QuikCallIICalls-QU_TONEBTXFRE', 'Quik CallII Calls - Tone B Freq (Hz)'),
+    ('QuikCallIICalls-QU_CODEB', 'Quik CallII Calls - Tone B Code'),
+    ('QuikCallIICalls-QU_STRIPPLDPL', 'Quik CallII Calls - Strip TPL/DPL'),
+    ('Delete_DigitalCalls', 'Delete_DigitalCalls'),
+    ('DigitalCalls-DU_CALLLSTID', 'Digital Calls - Call ID'),
+    ('DigitalCalls-DU_ROUTETYPE', 'Digital Calls - Route Type'),
+    ('DigitalCalls-DU_CALLPRCDTNEN', 'Digital Calls - Call Receive Tone'),
+    ('DigitalCalls-DU_RINGTYPE', 'Digital Calls - Ring Style'),
+    ('DigitalCalls-DU_TXTMSGALTTNTP', 'Digital Calls - Text Message Alert Tone'),
+    ('DigitalCalls-DU_CALLTYPE', 'Digital Calls - Call Type'),
+    ('DigitalCalls-DU_OVCMCALL', 'Digital Calls - DU_OVCMCALL'),
+    ('Delete_CapacityPlusCalls', 'Delete_CapacityPlusCalls'),
+    ('CapacityPlusCalls-CAPPLUSUCL_CALLLSTID', 'Capacity Plus Calls - Call ID'),
+    ('CapacityPlusCalls-CAPPLUSUCL_ROUTETYPE', 'Capacity Plus Calls - Route Type'),
+    ('CapacityPlusCalls-CAPPLUSUCL_CALLPRCDTNEN', 'Capacity Plus Calls - Call Receive Tone'),
+    ('CapacityPlusCalls-CAPPLUSUCL_RINGTYPE', 'Capacity Plus Calls - Ring Style'),
+    ('CapacityPlusCalls-CAPPLUSUCL_TXTMSGALTTNTP', 'Capacity Plus Calls - Text Message Alert Tone'),
+    ('CapacityPlusCalls-CAPPLUSUCL_CALLTYPE', 'Capacity Plus Calls - Call Type'),
+    ('Delete_PhoneCalls', 'Delete_PhoneCalls'),
+    ('PhoneCalls-PHNUCLELL_CALLID', 'Phone Calls - Number'),
+    ('PhoneCalls-PHNUCLELL_RINGTYPE', 'Phone Calls - Ring Type'),
+)
+XPR_CONTACT_NAME_LENGTH = 16  # the longest contact name CPS2 accepts
+XPR_MDC_SYSTEM = 'LNL MDC 1200'  # the MDC system's name in the XPR codeplug; contacts must name it exactly
+
+
+def xpr_contact_row(user):
+    """One member's row in the CPS2 contact import: an MDC private call to their radio ID"""
+    row = dict.fromkeys((key for key, _ in XPR_CONTACT_COLUMNS), '')
+    for key in ('Delete_Contact', 'Delete_FiveToneCalls', 'Delete_MDCCalls', 'MDCCalls-AU_SPTPLDPL',
+                'Delete_QuikCallIICalls', 'Delete_DigitalCalls', 'Delete_CapacityPlusCalls', 'Delete_PhoneCalls'):
+        row[key] = 'FALSE'
+    row.update({
+        'ContactName': user.name.strip()[:XPR_CONTACT_NAME_LENGTH],
+        'MDCCalls-AU_CALLLSTID': '0x' + user.mdc.strip()[:4],
+        'MDCCalls-AU_MDCSYS': XPR_MDC_SYSTEM,
+        'MDCCalls-AU_RVRTPERS_Zone': 'None',
+        'MDCCalls-AU_RVRTPERS': 'Selected',
+        'MDCCalls-AU_CALLTYPE': 'Private Call',
+    })
+    return [row[key] for key, _ in XPR_CONTACT_COLUMNS]
+
+
+@login_required
+@permission_required('accounts.view_member', raise_exception=True)
+def mdc_xpr_raw(request):
+    """Downloads a CSV file of LNL members' radio MDCs, for importing into Motorola CPS2 as XPR radio contacts"""
+    users = get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='').order_by('first_name', 'last_name')
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="lnl_xpr_mdc.csv"'
+    writer = csv.writer(response)
+    writer.writerow(key for key, _ in XPR_CONTACT_COLUMNS)
+    writer.writerow(label for _, label in XPR_CONTACT_COLUMNS)
+    for user in users:
+        writer.writerow(xpr_contact_row(user))
     return response
 
 

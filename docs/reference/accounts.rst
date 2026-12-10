@@ -21,6 +21,22 @@ Crew chief requests, LNL News and account notices are shown as fixed ticks: they
 no longer on the page (light and dark mode are the top bar's switch, kept in the browser); the column stays.
 Saving returns to the same page.
 
+MDC numbers
+-----------
+
+``/db/members/mdc/`` (``accounts.views.mdc``, template ``users_mdc.html``) lists every member's radio ID (MDC) and
+the name a radio shows for it. Its *Download for radios* menu has two files, both needing ``accounts.view_member``:
+
+- *Motorola XTS/APX call list* (``mdc_raw``, template ``users_mdc_raw.csv``): one call list named ``LNL``, each
+  entry the first four characters of the MDC and ``User.mdc_name`` (12 upper-case characters).
+- *Motorola XPR contacts for CPS2* (``mdc_xpr_raw``): CPS2's contact import, written with ``csv`` so a comma in a
+  name stays in its cell. Each member is an MDC private call: the full name cut to 16 characters, the call ID
+  ``0x`` plus the first four characters of the MDC, and the MDC system ``LNL MDC 1200`` (``XPR_MDC_SYSTEM``), which
+  must match the system's name in the XPR codeplug. CPS2 needs both header rows and every column, empty or not
+  (``XPR_CONTACT_COLUMNS``).
+
+Members without an MDC are left out of both.
+
 Models
 ------
 .. automodule:: accounts.models

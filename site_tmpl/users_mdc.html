@@ -12,7 +12,13 @@
         <div class="lnl-page-sub">The ID each member's radio sends (MDC) and the name a radio shows for it.</div>
     </div>
     <div class="lnl-page-actions d-print-none">
-        <a class="btn btn-outline-secondary" href="{% url "accounts:mdc_raw" %}"><i class="bi bi-download" aria-hidden="true"></i> List for Motorola XTS/APX</a>
+        <div class="dropdown">
+            <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i> Download for radios</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{% url "accounts:mdc_raw" %}">Motorola XTS/APX call list (.csv)</a></li>
+                <li><a class="dropdown-item" href="{% url "accounts:mdc_xpr_raw" %}">Motorola XPR contacts for CPS2 (.csv)</a></li>
+            </ul>
+        </div>
     </div>
 </div>
 <div class="row g-4">

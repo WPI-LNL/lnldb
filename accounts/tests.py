@@ -16,7 +16,7 @@ from events.models import EventCCInstance, Category, Service, Location, Building
 from helpers.challenges import is_officer
 from .templatetags import at_user_linking
 from . import ldap, models, lookups
-import os, logging
+import csv, os, logging
 
 
 logging.disable(logging.WARNING)
@@ -274,6 +274,34 @@ class AccountsTestCase(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         self.assertOk(self.client.get(reverse("accounts:mdc_raw")))
+
+    def test_mdc_xpr_raw(self):
+        self.setup()
+
+        # By default should not have permission
+        self.assertOk(self.client.get(reverse("accounts:mdc_xpr_raw")), 403)
+
+        permission = Permission.objects.get(codename="view_member")
+        self.user.user_permissions.add(permission)
+
+        # A comma in a name stays inside its cell, long names are cut to CPS2's 16 characters, and people without
+        # an MDC are left out
+        self.user.first_name, self.user.last_name, self.user.mdc = "Jo", "Example, Jr.", "1234"
+        self.user.save()
+        UserFactory.create(first_name="Alexandria", last_name="Longsurname", mdc="5678")
+        UserFactory.create(first_name="Aaron", last_name="Nomdc", mdc="")
+
+        response = self.client.get(reverse("accounts:mdc_xpr_raw"))
+        self.assertOk(response)
+        self.assertIn('lnl_xpr_mdc.csv', response['Content-Disposition'])
+        rows = list(csv.reader(StringIO(response.content.decode())))
+        self.assertEqual(rows[0][0], 'ContactName')
+        self.assertEqual(rows[1][0], 'Contact Name')
+        self.assertTrue(all(len(row) == len(rows[0]) for row in rows))
+        contacts = rows[2:]
+        self.assertEqual([row[0] for row in contacts], ["Alexandria Longs", "Jo Example, Jr."])
+        self.assertEqual(contacts[0][8:14], ['0x5678', 'LNL MDC 1200', 'None', 'Selected', 'FALSE', 'Private Call'])
+        self.assertEqual(contacts[1][8], '0x1234')
 
     def test_secretary_dashboard(self):
         self.setup()

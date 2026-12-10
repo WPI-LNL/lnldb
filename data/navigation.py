@@ -201,7 +201,7 @@ AREAS = [
             Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', group='do'),
         ], paths=('/db/projection/',), actions=[
             Link('Add projectionist', 'projection:new', 'projection.edit_pits', icon='person-plus')]),
-        Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw',)),
+        Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw')),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership', names=('accounts:shame',)),
     ]),
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[
