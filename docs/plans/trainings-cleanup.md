@@ -1,6 +1,6 @@
 # Trainings cleanup
 
-Branch: `trainings-cleanup` (worktree `.claude/worktrees/trainings-cleanup`, from `claudes-plan` at 0e4ef4e). Started 2026-12-09. Status: **phases 1 (f252d43) and 2 built; phase 2 waiting for review.**
+Branch: `trainings-cleanup` (worktree `.claude/worktrees/trainings-cleanup`, from `claudes-plan` at 0e4ef4e). Started 2026-12-09. Status: **done**, commits f252d43, 72d0e73 and the phase 3 commit.
 
 ## What was asked
 Trainings are "scuffed": clean them up. Two examples given: expiring one person's training must not expire everyone else trained in the same session, and records must be editable in the site itself instead of in the Django admin.
@@ -51,3 +51,10 @@ Projection (PIT) training is a separate system and is not touched. No change to 
   - `Training.__str__` uses the site's date format ("Lift Training on Sep 4, 2019"). The sessions list orders explicitly, because an aggregate query drops `Meta.ordering` (found in the screenshot check; test added).
   - Checked: members tests 19 pass, members + data + accounts only the known Windows failure; every new page 200 on the database copy in 6 to 12 queries; session page and edit form screenshotted light and dark.
   - Left for phase 3: the help page still describes the old flow (revoke "cannot be undone"); the profile page runs about 90 queries for someone with many trainings.
+- 2026-12-09: phase 2 committed as 72d0e73 at the user's request; phase 3 started.
+- 2026-12-09, phase 3 built, committed at the user's request:
+  - One list view (`training_list`, `traininglist.html`) with `?who=active` (default) or `?who=all`; the menu's "Active members" and "Everyone trained" are query views of it, and `/listall/` redirects. The two old templates are deleted. Each cell shows the standing tag, the person's own expiry ("to …" or "ended …") and links to the session; no record is a grey dash; the header counts the people. 8 queries for either view (a hover title briefly made it one query per cell; `select_related('training__training_type')` fixed it).
+  - Profile: the accounts view hands over the person's trainings ordered by type, newest first, with everything the cards read already loaded. The profile's remaining query count is the crew-chief report check in `accounts/views.py`, not trainings; left alone.
+  - `docs/help/training/training-records.rst` rewritten: how records work (per-person expiry, valid/expired/revoked, which record counts), the views, recording (Record anyway), changing a session, and one person's Edit, Expire now, Revoke and Restore with the permission each needs.
+  - Checked: members + data + accounts only the known Windows failure; the merged list screenshotted on the database copy.
+  - Not done, could be next: the CPD authorization page still runs about 70 queries (group look-ups per person in its template), and its wording is unchanged.

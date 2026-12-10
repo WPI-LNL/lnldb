@@ -5,6 +5,7 @@ from django.contrib.auth.models import Permission
 from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory
 from django.urls.base import reverse
+from django.utils.dateformat import format
 
 from . import models
 
@@ -107,6 +108,24 @@ class TrainingTests(ViewTestCase):
 
         # Check that POST requests are not permitted
         self.assertOk(self.client.post(reverse("members:training:list")), 405)
+
+        # Active members by default; ?who=all for everyone. Each cell shows the person's own expiry.
+        from django.contrib.auth.models import Group
+        self.trainee.expiration_date = date.today() + timedelta(days=200)
+        self.trainee.save()
+        url = reverse("members:training:list")
+        self.assertNotContains(self.client.get(url), str(self.user2))
+        self.user2.groups.add(Group.objects.get_or_create(name="Active")[0])
+        resp = self.client.get(url)
+        self.assertContains(resp, str(self.user2))
+        resp = self.client.get(url + '?who=all')
+        self.assertContains(resp, str(self.user2))
+        self.assertContains(resp, str(self.user))
+        self.assertContains(resp, reverse("members:training:session", args=[self.training.pk]))
+        self.assertContains(resp, 'to ' + format(self.trainee.expiration_date, 'M j, Y'))
+
+        # The old address of the everyone list still works
+        self.assertRedirects(self.client.get(reverse("members:training:listall")), url + '?who=all')
 
     def grant(self, *codenames):
         for codename in codenames:

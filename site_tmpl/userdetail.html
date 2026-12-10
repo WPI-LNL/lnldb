@@ -244,10 +244,10 @@
             {% endif %}
         </div>
         {% permission request.user has 'members.view_training' %}
-            {% if u.trainings.exists %}
+            {% if trainings %}
             <div class="col-md-4">
                 <h2 class="lnl-section-title">Trainings</h2>
-                {% for t in u.trainings.all %}
+                {% for t in trainings %}
                     <div class="card">
                         <div class="card-header">
                             <a href="{% url 'members:training:session' t.training.pk %}">{{ t.training }}</a>

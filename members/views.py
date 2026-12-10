@@ -16,32 +16,31 @@ from .forms import AddPeopleForm, ReasonForm, TraineeForm, TrainingEditForm, Tra
 from .models import TrainingType, Training, Trainee, current_standing
 
 
-def _training_table(users):
-    """ Rows of (person, [the record that counts for each training type, or None]) for the training lists """
-    training_types = list(TrainingType.objects.all())
-    users = list(users)
-    standing = current_standing(
-        Trainee.objects.filter(person__in=users).select_related('training'))
-    rows = [(user, [standing.get((user.pk, t.pk)) for t in training_types]) for user in users]
-    return {'training_types': training_types, 'training_data': rows}
-
-
 @login_required
 @permission_required('members.view_training', raise_exception=True)
+@require_GET
+def training_list(request):
+    """ Who holds which training: one row per person, one column per type, showing the record that counts.
+
+    ``?who=active`` (the default) lists active members only; ``?who=all`` everyone with a training on record.
+    """
+    everyone = request.GET.get('who') == 'all'
+    users = get_user_model().objects.filter(trainings__isnull=False)
+    if not everyone:
+        users = users.filter(groups__name="Active")
+    users = list(users.distinct())
+    training_types = list(TrainingType.objects.all())
+    standing = current_standing(
+        Trainee.objects.filter(person__in=users).select_related('training__training_type'))
+    rows = [(user, [standing.get((user.pk, t.pk)) for t in training_types]) for user in users]
+    return render(request, 'traininglist.html', {'training_types': training_types, 'training_data': rows,
+                                                 'everyone': everyone})
+
+
 @require_GET
 def training_list_all(request):
-    """ Everyone with a training on record, and where they stand on each type """
-    users = get_user_model().objects.filter(trainings__isnull=False).distinct()
-    return render(request, 'traininglist_all.html', _training_table(users))
-
-
-@login_required
-@permission_required('members.view_training', raise_exception=True)
-@require_GET
-def training_list_active_only(request):
-    """ Active members with a training on record, and where they stand on each type """
-    users = get_user_model().objects.filter(trainings__isnull=False, groups__name="Active").distinct()
-    return render(request, 'traininglist_activeonly.html', _training_table(users))
+    """ The old address of the everyone list """
+    return HttpResponseRedirect(reverse('members:training:list') + '?who=all')
 
 def _next_or(request, default):
     """ Where to go after an action: the page it was started from (``next``, if on this site), else ``default`` """
