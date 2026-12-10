@@ -11,7 +11,7 @@ you access to operate more of the equipment in the booth while running a project
 Requesting a PIT
 ----------------
 
-#. In the navigation bar select `People` > `Projectionists` > `Request training`.
+#. In the navigation bar select `Projection` > `PIT training` > `Request training`.
 #. Select the type of training you would like to schedule from the `PIT` dropdown.
 #. Optionally, you may request a specific date and time in the `Request Date / Time` field.
 
@@ -27,4 +27,4 @@ The Head Projectionist will be notified of your request and will reach out to co
 .. hint::
     If you have not completed any PITs and you are unsure of which level of training you should request, select PIT 1.
 
-`Last Modified: May 17, 2021`
+`Last Modified: December 10, 2026`

@@ -3,8 +3,9 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from django.contrib.auth.models import Permission
 from django.forms.formsets import formset_factory
-from events.tests.generators import CategoryFactory, LocationFactory, ServiceFactory, UserFactory
-from events.models import Organization, Event2019
+from events.tests.generators import (CategoryFactory, CCInstanceFactory, Event2019Factory, EventFactory, LocationFactory,
+                                     ServiceFactory, ServiceInstanceFactory, UserFactory)
+from events.models import Organization, Event2019, Projection
 from django.utils import timezone
 from . import models, forms, views
 import datetime
@@ -604,3 +605,76 @@ class ProjViewTest(ViewTestCase):
 
         self.assertFalse(models.PitRequest.objects.filter(pk=request.pk).exists())
         self.assertTrue(models.PitInstance.objects.filter(projectionist=projectionist).exists())
+
+
+class MoviesTests(ViewTestCase):
+    """ Projection > Movies: the events with projection, upcoming or past. """
+
+    def setUp(self):
+        super(MoviesTests, self).setUp()
+        self.film = ServiceFactory.create(category=CategoryFactory(name="Projection"))
+        self.sound = ServiceFactory.create(category=CategoryFactory(name="Sound"))
+        self.url = reverse("projection:movies")
+
+    def event(self, name, days, *services, **kwargs):
+        start = timezone.now() + datetime.timedelta(days=days)
+        event = Event2019Factory.create(event_name=name, datetime_start=start, **{
+            'approved': True, 'datetime_end': start + datetime.timedelta(hours=3), **kwargs})
+        for service in services:
+            ServiceInstanceFactory.create(event=event, service=service)
+        return event
+
+    def allow(self, *codenames):
+        for codename in codenames:
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+
+    def names(self, query=''):
+        return [e.event_name for e in self.client.get(self.url + query).context['events']]
+
+    def test_needs_permission_to_view_events(self):
+        self.assertOk(self.client.get(self.url), 403)
+        self.allow('view_events')
+        self.assertContains(self.client.get(self.url), 'No events with projection are coming up.')
+        self.assertContains(self.client.get(self.url + '?when=past'), 'No events with projection are over yet.')
+
+    def test_lists_every_event_with_projection_once(self):
+        self.allow('view_events')
+        self.event('Later Film', 9, self.film)
+        self.event('Gala With Film', 2, self.film, self.sound, self.film)
+        self.event('Concert', 3, self.sound)
+        self.event('On Now', 0, self.film)
+        self.event('Last Week', -7, self.film)
+        old = EventFactory.create(event_name='Old Film', approved=True,
+                                  datetime_start=timezone.now() - datetime.timedelta(days=900),
+                                  datetime_end=timezone.now() - datetime.timedelta(days=899))
+        old.projection = Projection.objects.create(shortname='D1', longname='Digital', base_cost=1, addtl_cost=1,
+                                                   category=self.film.category)
+        old.save()
+        old.crew_chief.add(self.user)
+        self.assertEqual(self.names(), ['On Now', 'Gala With Film', 'Later Film'])
+        self.assertEqual(self.names('?when=past'), ['Last Week', 'Old Film'])
+        self.assertContains(self.client.get(self.url + '?when=past'), str(self.user))
+
+    def test_leaves_out_what_the_event_list_leaves_out(self):
+        self.event('Hidden Film', 1, self.film, sensitive=True)
+        self.event('Test Film', 2, self.film, test_event=True)
+        self.event('Unapproved Film', 3, self.film, approved=False)
+        self.allow('view_events')
+        self.assertEqual(self.names(), [])
+        self.allow('view_hidden_event', 'view_test_event', 'approve_event')
+        self.assertEqual(self.names(), ['Hidden Film', 'Test Film', 'Unapproved Film'])
+        self.assertContains(self.client.get(self.url), 'Awaiting approval')
+
+    def test_does_not_change_the_event_lists_filter(self):
+        self.allow('view_events')
+        self.client.get(self.url)
+        self.assertNotIn('projection', self.client.cookies)
+
+    def test_names_the_crew_chief(self):
+        self.allow('view_events')
+        event = self.event('Film', 1, self.film)
+        self.assertContains(self.client.get(self.url), 'None yet')
+        CCInstanceFactory.create(event=event, crew_chief=self.user, service=self.film)
+        response = self.client.get(self.url)
+        self.assertContains(response, str(self.user))
+        self.assertNotContains(response, 'None yet')

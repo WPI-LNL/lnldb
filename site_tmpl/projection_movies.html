@@ -1,0 +1,53 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% load projection_marks %}
+{% comment %}
+    The events with projection. Every row here has the purple bar, because that is
+    what it means on every other list of events.
+{% endcomment %}
+{% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
+{% block content %}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <h1 class="lnl-page-title">{{ h2 }}</h1>
+        <div class="lnl-page-sub">{% if events %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }} with projection{% endif %}</div>
+    </div>
+</div>
+{% if not events %}
+    <p class="lnl-empty-state">
+        {% if past %}No events with projection are over yet.{% else %}No events with projection are coming up.{% if perms.projection.add_bulk_events %}
+        <a href="{% url 'projection:add-movies' %}">Add a term's movies</a>{% endif %}{% endif %}
+    </p>
+{% else %}
+<div class="lnl-table-wrap">
+    <table class="table lnl-table lnl-stack-table">
+        <thead>
+            <tr>
+                <th scope="col">Event</th>
+                <th scope="col">Showing</th>
+                <th scope="col">Location</th>
+                <th scope="col">Crew chief</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% projection_rows events as films %}
+        {% for event in events %}
+            <tr class="{{ event|projection_class:films }}">
+                <td data-col="event_name"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
+                    {% if event.cancelled %}<span class="lnl-tag lnl-tag-danger">Cancelled</span>
+                    {% elif not event.approved %}<span class="lnl-tag lnl-tag-warn">Awaiting approval</span>{% endif %}
+                    {% if event.test_event %}<span class="lnl-tag lnl-tag-info">Test event</span>{% endif %}</td>
+                <td data-label="Showing">{{ event.datetime_start|daterange:event.datetime_end }}</td>
+                <td data-label="Location">{{ event.location }} ({{ event.location.building.shortname }})</td>
+                <td data-label="Crew chief">
+                    {# Pre-2019 events keep their chiefs on the event itself. #}
+                    {% for chief in event.crew_chief.all %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' chief.pk %}">{{ chief }}</a>{% else %}{{ chief }}{% endif %}{% empty %}{% for cc in event.ccinstances.all %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' cc.crew_chief.pk %}">{{ cc.crew_chief }}</a>{% else %}{{ cc.crew_chief }}{% endif %}{% empty %}{% if past %}{{ None|or_dash }}{% else %}None yet{% endif %}{% endfor %}{% endfor %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% pager events %}
+{% endif %}
+{% endblock %}

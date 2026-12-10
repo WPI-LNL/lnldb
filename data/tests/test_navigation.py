@@ -137,10 +137,22 @@ class ShellTests(TestCase):
         shell = _shell_for(self.admin, reverse('finance:multibill-list'))
         self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Billing'])
 
-    def test_projection_is_under_people(self):
-        shell = _shell_for(self.admin, reverse('projection:pit-schedule'))
-        self.assertEqual(shell['area'].key, 'people')
-        self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Projectionists'])
+    def test_projection_has_its_own_area(self):
+        for name, tab in (('movies', 'Movies'), ('add-movies', 'Movies'), ('grid', 'Projectionists'),
+                          ('new', 'Projectionists'), ('bulk-edit', 'Projectionists'),
+                          ('pit-schedule', 'PIT training'), ('pit-request', 'PIT training')):
+            shell = _shell_for(self.admin, reverse('projection:' + name))
+            self.assertEqual(shell['area'].key, 'projection', name)
+            self.assertEqual([t.label for t in shell['tabs'] if t.active], [tab], name)
+        self.assertEqual([a.label for a in shell['areas']][-2:], ['Projection', 'Finance'])
+
+    def test_projection_opens_on_the_first_page_a_member_may_see(self):
+        # Inactive members may see PITs but not events: Projection still opens, on the projectionists.
+        self.crew.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        self.crew = get_user_model().objects.get(pk=self.crew.pk)  # drop the cached permissions
+        shell = _shell_for(self.crew, reverse('projection:pit-request'))
+        self.assertEqual([a.url for a in shell['areas'] if a.label == 'Projection'], [reverse('projection:grid')])
+        self.assertEqual([t.url for t in shell['tabs']], [reverse('projection:grid'), reverse('projection:pit-request')])
 
 
 def _perm_sets(perm):

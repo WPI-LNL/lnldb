@@ -114,8 +114,8 @@ defaults, so a new ``DateField`` or ``SplitDateTimeField`` needs nothing extra.
 The app shell
 =============
 
-Every members' page has the same frame: a bar of **areas** (Home, Events, People, Meetings, Equipment, Finance), the
-open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Incoming, Closed...). All of it comes from
+Every members' page has the same frame: a bar of **areas** (Home, Events, People, Meetings, Equipment, Projection,
+Finance), the open area's **tabs**, and, for a family of lists, a row of **views** (Upcoming, Incoming, Closed...). All of it comes from
 one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context processor and drawn by
 ``site_tmpl/admin.nav.html``. To add a page to the menus, add it to the map; nothing in a template decides who sees what.
 

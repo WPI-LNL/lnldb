@@ -2,11 +2,13 @@ Projection
 ==========
 
 This module tracks LNL's projectionists: their licence, the Projectionist in Training (PIT) levels they have passed,
-and their requests for the next level. It also adds a term's film showings at once.
+and their requests for the next level. It also lists the film showings and adds a term's worth of them at once.
 
 How it works
 ------------
 
+- **Movies** (``views.movies``) lists the events with projection, upcoming or past, on the same rule as the event
+  list's *Projection* choice. It needs ``events.view_events``. The events themselves belong to ``events``.
 - A **projectionist** (``Projectionist``) is a member with a licence number and expiry. A licence within
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring.
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``

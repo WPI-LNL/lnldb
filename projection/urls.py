@@ -8,6 +8,8 @@ from . import views
 app_name = 'projection'
 
 urlpatterns = [
+    re_path(r'^movies/$', views.movies, name="movies"),
+
     re_path(r'^list/$', views.plist_detail, name="grid"),
     re_path(r'^list/other/$', views.plist, name="list"),
     re_path(r'^list/detail/pdf/$', pdf_views.generate_projection_pdf,

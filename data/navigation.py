@@ -192,7 +192,7 @@ AREAS = [
     ], actions=[
         Link('Add event', 'events:new', 'events.add_raw_event', icon='plus-lg'),
     ]),
-    Area('people', 'People', paths=('/db/members/', '/email/', '/slack/moderate/', '/db/projection/'), tabs=[
+    Area('people', 'People', paths=('/db/members/', '/email/', '/slack/moderate/'), tabs=[
         Tab('Members', perm=PEOPLE_PERM, views=MEMBER_VIEWS, paths=('/db/members/',), actions=[
             Link('Add user', 'accounts:add', 'accounts.add_user', icon='person-plus')]),
         Tab('Training', 'members:training:list', 'members.view_training',
@@ -208,15 +208,6 @@ AREAS = [
                 # it is listed to everyone who sees this tab.
                 Link('Authorized for CPD', 'members:authorization', None, group='b'),
             ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
-        Tab('Projectionists', views=[
-            Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),
-            Link('Simple list', 'projection:list', 'projection.view_pits', group='list'),
-            Link('Request training', 'projection:pit-request', 'projection.view_pits', group='do'),
-            Link('Schedule PITs', 'projection:pit-schedule', 'projection.edit_pits', group='do'),
-            Link('Bulk update', 'projection:bulk-edit', 'projection.edit_pits', group='do'),
-            Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', group='do'),
-        ], paths=('/db/projection/',), actions=[
-            Link('Add projectionist', 'projection:new', 'projection.edit_pits', icon='person-plus')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw')),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership', names=('accounts:shame',)),
     ]),
@@ -227,6 +218,26 @@ AREAS = [
     ]),
     Area('equipment', 'Equipment', paths=('/db/laptops/',), tabs=[
         Tab('Laptops', 'laptops:list', 'devices.view_laptop', paths=('/db/laptops/',)),
+    ]),
+    # Projection has its own place in the top bar, as it always had: it is one of LNL's two sides, and its
+    # members look for it there. It opens on the movies, which are also on the event list like any event.
+    Area('projection', 'Projection', paths=('/db/projection/',), tabs=[
+        Tab('Movies', paths=('/db/projection/movies/', '/db/projection/bulkevents/'), views=[
+            Link('Upcoming', 'projection:movies', 'events.view_events', query={'when': 'upcoming'}),
+            Link('Past', 'projection:movies', 'events.view_events', query={'when': 'past'}),
+        ], actions=[
+            Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', icon='plus-lg')]),
+        Tab('Projectionists', views=[
+            Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),
+            Link('Simple list', 'projection:list', 'projection.view_pits', group='list'),
+            Link('Bulk update', 'projection:bulk-edit', 'projection.edit_pits', group='do'),
+        ], paths=('/db/projection/',), actions=[
+            Link('Add projectionist', 'projection:new', 'projection.edit_pits', icon='person-plus')]),
+        # Schedule first: the Head Projectionist lands on the requests waiting, everyone else on the form to ask.
+        Tab('PIT training', views=[
+            Link('Schedule PITs', 'projection:pit-schedule', 'projection.edit_pits'),
+            Link('Request training', 'projection:pit-request', 'projection.view_pits'),
+        ], paths=('/db/projection/training/',)),
     ]),
     Area('finance', 'Finance', paths=('/db/finance/',), tabs=[
         Tab('Dashboard', 'finance:dashboard', 'finance.view_subledger'),
@@ -419,7 +430,9 @@ SYNONYMS = {
     'Surveys': ('survey', 'feedback'),
     'Members': ('people', 'roster', 'crew', 'members'),
     'Training': ('trainings', 'certified', 'certifications'),
-    'Projectionists': ('projection', 'pit', 'pits', 'movies'),
+    'Movies': ('projection', 'films', 'showings', 'screenings'),
+    'Projectionists': ('projection', 'pit', 'pits'),
+    'PIT training': ('projection', 'pit', 'pits', 'projectionist training'),
     'MDC': ('radio', 'rid', 'radio ids'),
     'Secretary': ('membership', 'activate', 'deactivate', 'shame'),
     'Meetings': ('meeting', 'attendance', 'gbm', 'exec'),

@@ -10,7 +10,7 @@ at once.
     **Permission Required:** Create projection events in bulk
 
     To use this tool, you must have been assigned a role that allows you to add new movies to our event
-    schedule in bulk. If you do not see `Bulk add movies` under `People` > `Projectionists` in the navigation bar, your
+    schedule in bulk. If you do not see a `Bulk add movies` button under `Projection` > `Movies` in the navigation bar, your
     current role(s) do not grant you adequate permission.
 
 
@@ -22,7 +22,7 @@ Schedule Movies in Bulk
     individual projection events, or events taking place on weekdays, we recommend creating a new event as defined
     :doc:`here <event-details>`.
 
-To get started, go to `Projection` > `Bulk Add Movies`. Then follow the steps below.
+To get started, go to `Projection` > `Movies` and click `Bulk add movies`. Then follow the steps below.
 
 Step 1
 ^^^^^^
@@ -71,5 +71,8 @@ times. The possible showing times correspond to the following time frames:
 Once you have listed all of the movies you wish to add for the given time period, click `Submit`. You should then see a
 summary of all the movies that have been added to the database. Clicking on any of these links will take you directly to
 the corresponding event detail page.
+
+The movies then appear under `Projection` > `Movies`, along with every other event that has projection, and on the
+event list.
 
 `Last Modified: December 10, 2026`

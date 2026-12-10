@@ -12,13 +12,13 @@ Crew and crew chiefs, officers and the Treasurer, at a laptop doing routine club
 - Records stay exactly as they are: no change to how events, bills or money are stored or worded.
 
 ## Decisions (user, 2026-12-09)
-- Projection (projectionists, PIT training, bulk movies) goes under **People**.
+- Projection (projectionists, PIT training, bulk movies) goes under **People**. Reversed 2026-12-10: it is its own area again, after Equipment, where the old menu had it. The club's projectionists look for it in the top bar, and that matters more than saving one entry. It holds Movies (a new list of events with projection), Projectionists and PIT training.
 - Clients is a **tab under Events**, not its own area.
 - Claude decides everything else; the user asked for as few questions as possible.
 - Claude's calls: Home panels by permission (same rule as today's menus); the area/tab map lives in one Python module (`data/navigation.py`) read by a context processor, so menus, tab rows and Home share one source of truth and one permission rule.
 
 ## Top bar
-Home · Events · People · Meetings · Equipment · Finance; search, colour mode and an account menu (profile, preferences, office hours, admin, log out) on the right. An area shows only if the user can open at least one of its tabs.
+Home · Events · People · Meetings · Equipment · Projection · Finance; search, colour mode and an account menu (profile, preferences, office hours, admin, log out) on the right. An area shows only if the user can open at least one of its tabs.
 
 ## Phases (each reviewed before the next)
 1. App shell: top bar, tab row per area (with a "views" row for list families), shared page header partial, footer; every page mapped to an area; nothing unreachable.
@@ -37,7 +37,7 @@ New member with nothing to do; officer with dozens of items; empty filter result
 Full-width content; tables stay the main record view; filters in the URL; on phones the top bar becomes a menu button and tab rows scroll sideways.
 
 ## UX rules and why (every choice intentional; user asked 2026-12-09)
-- **Area order** Home · Events · People · Meetings · Equipment · Finance: by how often the most people need it. Everyone has events; fewer people run meetings or equipment; only a few touch money.
+- **Area order** Home · Events · People · Meetings · Equipment · Projection · Finance: by how often the most people need it. Everyone has events; fewer people run meetings or equipment; only a few touch money.
 - **An area appears only if you can open one of its tabs.** A crew member is not shown six doors they cannot open; the bar is short for the people who use the least.
 - **Clicking an area opens its first tab you may see**, and tabs are ordered so the first is the everyday one (Events → the Upcoming list; People → Active members). The landing page is the most common reason to come.
 - **Who owns what on a page:** the tab row owns moving between sibling pages and the area's main "make a new one" action; the page header owns actions on what's on the page (PDF select, Edit). A page never repeats a tab-row link as a button (the old "Calendar", "View All" buttons are removed).

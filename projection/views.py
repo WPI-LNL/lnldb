@@ -1,4 +1,4 @@
-"""Projection pages: the projectionist list and grid, adding and editing projectionists and their PITs, PIT
+"""Projection pages: the movies, the projectionist list and grid, adding and editing projectionists and their PITs, PIT
 requests, and adding a term's worth of film showings at once (``bulk_projection``)."""
 import datetime
 
@@ -13,12 +13,44 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.views.generic.edit import CreateView, DeleteView, FormView
 from django.urls.base import reverse
+from django.utils import timezone
 
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
 from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
 from emails.generators import GenericEmailGenerator
+from events.models import BaseEvent
+from events.views.list import paginate_helper, visible_events
+
+
+@login_required
+@permission_required('events.view_events', raise_exception=True)
+def movies(request):
+    """
+    The events with projection: those still to come, soonest first, or with ``?when=past`` those that are over,
+    newest first.
+
+    An event belongs here on the same rule as the event list's *Projection* choice: any projection service on it,
+    whatever else is booked. Hidden, test and unapproved events are left out for the same people as there.
+    """
+    past = request.GET.get('when') == 'past'
+    now = timezone.now()
+    events = visible_events(request.user, BaseEvent.objects.filter(
+        Q(serviceinstance__service__category__name='Projection') | Q(Event___projection__isnull=False)))
+    if not request.user.has_perm('events.approve_event'):
+        events = events.exclude(approved=False)
+    if past:
+        events = events.filter(datetime_end__lt=now).order_by('-datetime_start')
+    else:
+        events = events.filter(datetime_end__gte=now).order_by('datetime_start')
+    events = events.distinct().select_related('location__building').prefetch_related('ccinstances__crew_chief')
+
+    return render(request, 'projection_movies.html', {
+        'h2': "Past movies" if past else "Upcoming movies",
+        'past': past,
+        'events': paginate_helper(events, request.GET.get('page')),
+    })
 
 
 @login_required
