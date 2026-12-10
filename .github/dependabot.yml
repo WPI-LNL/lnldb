@@ -1,0 +1,9 @@
+# Dependabot watches only the GitHub Actions in .github/workflows. Python packages are upgraded on purpose, by
+# re-generating the locks with uv; see "Dependencies" in docs/develop/contribute.rst.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    target-branch: "dev"

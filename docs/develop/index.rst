@@ -12,7 +12,7 @@ this guide to learn more about the database and how you can get started working 
 Source Code
 ===========
 
-The source code for the LNL Database is open source and free to use. It runs on Python 3 and Django 2.2 or later.
+The source code for the LNL Database is open source and free to use. It runs on Python 3.12 and Django 5.2 LTS.
 Visit the GitHub repository for more information.
 
 .. seealso::

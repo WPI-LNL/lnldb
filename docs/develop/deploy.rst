@@ -1,0 +1,94 @@
+=========
+Deploying
+=========
+
+Production runs on Red Hat Enterprise Linux 8: Apache httpd serves the site through Passenger, which runs
+``passenger_wsgi.py`` with the Python of the site's virtual environment (Python 3.12). The database is MariaDB 10.5.
+Server settings, including ``DATABASE_URL``, come from the ``.env`` file in the site's folder, never from the
+repository.
+
+Only ``master`` is deployed, and ``master`` only receives ``dev``.
+
+
+What the server needs
+=====================
+
+These come from the operating system, not from ``pip``:
+
+- Python 3.12, with its headers (``python3.12-devel``), a C compiler, ``pkg-config`` and the MariaDB client headers
+  (``mariadb-connector-c-devel``). The MySQL driver, ``mysqlclient``, is built from source on every install; every
+  other package installs as a ready-made wheel.
+- Cairo and Pango, for WeasyPrint (the event invoices and the multi-bill invoice). RHEL 8 stops at Pango 1.42, which
+  is why WeasyPrint is held at 52.5 in ``requirements/constraints.txt``.
+- ``xmlsec1`` and ``xmlsec1-openssl``, for Microsoft (SAML) log in.
+
+
+A routine release
+=================
+
+From the site's folder, as the user that owns it, with the virtual environment's Python:
+
+.. code-block:: bash
+
+    git pull                                       # on master
+    pip install -r requirements_server.txt         # only if requirements_server.txt changed
+    python manage.py migrate --plan                # read what is about to run
+    python manage.py migrate
+    python manage.py collectstatic --noinput
+    touch tmp/restart.txt                          # Passenger restarts the site on its next request
+
+Back up the database before any release that has migrations. To roll back, check out the previous commit, install
+its ``requirements_server.txt`` if it differs, and restart. A migration does not undo itself: roll it back with
+``python manage.py migrate <app> <previous migration>`` while the newer code is still checked out, before you check
+out the older commit.
+
+
+A release that changes Python or replaces most packages
+=======================================================
+
+When the Python version changes, or when most packages move at once (the move to Django 5.2 was one), build a new
+virtual environment instead of installing over the old one. Packages the project has dropped stay behind in an old
+environment, and an install over it can leave a mix of versions no one has tested.
+
+1. Back up the database, and note the commit that is live now (``git rev-parse HEAD``).
+2. Check out the new release.
+3. Move the old environment aside, keeping it for a rollback, and build the new one at the same path, so Passenger's
+   ``PassengerPython`` setting does not change:
+
+   .. code-block:: bash
+
+       mv <venv> <venv>-previous
+       python3.12 -m venv <venv>
+       <venv>/bin/pip install --upgrade pip
+       <venv>/bin/pip install -r requirements_server.txt
+
+   The site keeps serving with the processes already running until the restart in step 5.
+4. Check it before switching over:
+
+   .. code-block:: bash
+
+       <venv>/bin/python manage.py check
+       <venv>/bin/python manage.py migrate --plan
+
+5. ``migrate``, ``collectstatic --noinput`` and ``touch tmp/restart.txt``, as in a routine release.
+6. Check by hand what the tests cannot (below).
+
+To roll back: check out the noted commit, move the new environment away, move ``<venv>-previous`` back to
+``<venv>``, and restart. Moving the environment back to its own path makes it work again as it was. Once the release
+has run without trouble for a while, delete ``<venv>-previous``.
+
+
+Checks after a release
+======================
+
+The tests mock everything that talks to an outside service, and real WeasyPrint only runs in CI, never against the
+server's own Pango. After a release that changes packages, check by hand:
+
+- Log out, and log in again through Microsoft.
+- Open a 2025-style event invoice and a multi-bill invoice (both are drawn by WeasyPrint), and a Funding Request
+  Report Form with a PDF receipt in it.
+- Add a user by directory lookup (LDAP).
+- Send a meeting notice, and post to Slack's testing channel.
+- Upload an attachment and open it.
+- Subscribe to a calendar feed.
+- Open the admin and an event's History page.

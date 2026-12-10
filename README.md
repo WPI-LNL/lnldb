@@ -5,23 +5,10 @@
 LNLDB runs on Python 3.12 and Django 5.2 LTS.
 
 ## To Install (Testing)
-##### Install required system packages
-You are going to need some basic Python/Git tools to run the code. The most important are Python3 and virtualenv (which allows you to install python libs without root). The rest are to compile the python binary libraries, namely MySQL and image manipulation.
+##### Install the tools
+You need Git, Python 3.12 and [uv](https://docs.astral.sh/uv/), which installs the Python packages at exactly the versions the project is tested with. On Linux and macOS, `curl -LsSf https://astral.sh/uv/install.sh | sh` installs uv; on Windows, `winget install astral-sh.uv`. uv can also install Python 3.12 for you (`uv python install 3.12`).
 
-###### Linux:
-```
-sudo apt-get install python3 python3-dev python-pip python-virtualenv git libtiff5-dev libjpeg8-dev zlib1g-dev libfreetype6-dev liblcms2-dev libwebp-dev libmysqlclient-dev
-```
-
-###### macOS:
-```
-curl https://bootstrap.pypa.io/get-pip.py -o get-pip.py
-python get-pip.py
-pip install virtualenv
-```
-
-It is certainly possible to run via Windows practically without changes, but figuring out that setup is left as an
-excercise for the user (hint: use pycharm).
+Invoices are drawn by WeasyPrint, which needs the Cairo and Pango libraries from your system (on Ubuntu, `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0`; most Linux desktops and macOS with Homebrew's `pango` already have them). The site loads WeasyPrint when it starts, so without them Django will not start at all. Most Windows machines don't have them.
 
 ##### Get the sources
 If you're reading this outside of Github, you can skip this.
@@ -32,14 +19,14 @@ cd lnldb
 ```
 
 ##### Install Python packages
-This uses a lot of library functionalities in the form of plugins. We will make a virtualenv to keep all of this away
-from the system Python installation (ie. don't need root), and install our packages directly to the `env` folder.
+This makes a virtual environment in the `.venv` folder, so nothing is installed into your system's Python, and installs exactly what `requirements.txt` lists.
 
 ```
-python3 -m venv env
-source env/bin/activate
-pip install -r requirements.txt
+uv venv --python 3.12
+uv pip sync requirements.txt
 ```
+
+Activate it with `source .venv/bin/activate` (Linux and macOS) or `.venv\Scripts\activate` (Windows), in every new terminal. Never edit `requirements.txt` by hand: see "Dependencies" in `docs/develop/contribute.rst` for how to add or upgrade a package.
 
 ##### Initialize the database
 The first line makes/loads the actual database schema, by walking through all of the previous schemas and making necessary
@@ -60,15 +47,15 @@ python manage.py createsuperuser
 ##### Run the tests
 
 This app includes a number of self-checks to sanity test new code. All new patches are expected to have
-tests included, and will be checked automatically when pushed to Github. Also try using the '-n' flag to speed it up.
+tests included, and will be checked automatically when pushed to Github. `--parallel` runs them on all your cores.
 
 ```
-python manage.py test
+python manage.py test --parallel
 ```
 
 ##### Run it!
 `python manage.py runserver` or `python manage.py shell_plus`
-Note that in future sessions, you must first call `source env/bin/activate` to set enter your Python virtual environment.
+Note that in future sessions, you must first activate the virtual environment (see above).
 
 ## Notes
 
@@ -76,6 +63,7 @@ Note that in future sessions, you must first call `source env/bin/activate` to s
     `lnldb/local_settings.py`, where those and any platform-specific options can be included.
 
 ## Server Notes
+- How to deploy, what the server needs, and what to check by hand afterwards: `docs/develop/deploy.rst`.
 - To update static files from the apps to the webserver directory, run `python manage.py collectstatic`
 -  django-saml2-auth requires the Linux packages `xmlsec1` and `xmlsec1-openssl` to be installed on the host
 

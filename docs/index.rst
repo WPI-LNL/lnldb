@@ -80,6 +80,7 @@ Table of Contents
    develop/dev-data
    api/overview
    develop/contribute
+   develop/deploy
 
 .. toctree::
    :maxdepth: 1

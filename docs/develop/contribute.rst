@@ -205,7 +205,7 @@ prefix or if the form will include formsets. If so, valid form data may look som
     }
 
 .. seealso::
-    For more details on formsets, check out the `Django Documentation <https://docs.djangoproject.com/en/3.1/topics/forms/formsets/>`_
+    For more details on formsets, check out the `Django Documentation <https://docs.djangoproject.com/en/5.2/topics/forms/formsets/>`_
 
 It may take a bit of practice to get used to at first, but writing tests for your code will save you time in the long
 run and significantly limit the number of bugs you introduce. If you're new to test driven development, now is a great
@@ -242,8 +242,9 @@ files again with `uv <https://docs.astral.sh/uv/>`_, from the top of the reposit
 
 Run as written, these keep every version that is already pinned and only add or remove what your change to the lists
 needs. To move packages to their newest versions, add ``--upgrade`` (everything) or ``--upgrade-package <name>``
-(one package) to both commands. Then install the result, run the tests, and commit the lists and the generated files
-together.
+(one package) to both commands. Then install the result (``uv pip sync requirements.txt``, which also removes
+anything the file no longer lists), run the tests, and commit the lists and the generated files together. CI installs
+the same way, so it tests exactly the versions in the file.
 
 A few rules:
 

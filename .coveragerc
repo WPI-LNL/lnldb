@@ -1,0 +1,13 @@
+# Coverage settings for `coverage run manage.py test --parallel`.
+#
+# The tests run in several worker processes, so each one writes its own data file (parallel) and
+# `coverage combine` merges them before a report. These settings have to be here, not on the
+# command line: the worker processes only read this file.
+
+[run]
+parallel = True
+concurrency = multiprocessing
+omit =
+    */migrations/*
+    slack/api.py
+    inventory/*
