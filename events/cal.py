@@ -15,7 +15,7 @@ import json
 import icalendar
 
 from django.conf import settings
-from django.db.models import Count, F, Q
+from django.db.models import Q
 from django.http import HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
@@ -131,10 +131,11 @@ class BaseCalJsonView(HasPermMixin, View):
     http_method_names = ['get']
 
     def get(self, request, queryset, *args, **kwargs):
-        if not request.user.has_perm('events.event_view_sensitive'):
-            queryset = queryset.exclude(sensitive=True)
-        if not request.user.has_perm('events.view_test_event'):
-            queryset = queryset.exclude(test_event=True)
+        # Imported here: events.views imports this module (flow uses generate_ics).
+        from events.views.list import visible_events
+        # Hidden events need view_hidden_event, as on the lists. This used to ask for
+        # event_view_sensitive, which is about internal notes, not about hidden events.
+        queryset = visible_events(request.user, queryset)
         projection = 'show'
         if request.GET.get('projection'):
             projection = request.GET.get('projection')
@@ -175,10 +176,8 @@ class FindChiefCalJsonView(BaseCalJsonView):
     """Open events with fewer crew chiefs than service categories."""
 
     def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(Q(approved=True) & Q(closed=False) & Q(cancelled=False)) \
-            .annotate(num_ccs=Count('ccinstances')) \
-            .filter(Q(Event___ccs_needed__gt=F('num_ccs'))
-                    | Q(num_ccs__lt=Count('serviceinstance__service__category', distinct=True))).distinct()
+        from events.views.list import needs_chief
+        queryset = needs_chief(BaseEvent.objects.filter(Q(approved=True) & Q(closed=False) & Q(cancelled=False)))
         return super(FindChiefCalJsonView, self).get(request, queryset)
 
 

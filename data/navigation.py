@@ -25,7 +25,10 @@ from django.utils.functional import SimpleLazyObject
 
 
 def _allowed(user, perm):
-    """ ``None``: anyone signed in. A string: that permission. A tuple: any of them. A callable: its verdict. """
+    """
+    ``None``: anyone signed in. A string: that permission. A tuple: any of them. A callable: its verdict
+    (:func:`all_of` for every one of several).
+    """
     if not user.is_authenticated:
         return False
     if perm is None:
@@ -35,6 +38,14 @@ def _allowed(user, perm):
     if isinstance(perm, (tuple, list)):
         return any(user.has_perm(p) for p in perm)
     return user.has_perm(perm)
+
+
+def all_of(*perms):
+    """ Every one of these permissions: for a link whose page checks one and whose use needs another. """
+    def allowed(user):
+        return all(user.has_perm(p) for p in perms)
+    allowed.perms = perms       # for the test that opens every link with exactly its permissions
+    return allowed
 
 
 class Link(object):
@@ -159,6 +170,9 @@ MEMBER_VIEWS = [
 
 PEOPLE_PERM = ('accounts.view_user', 'accounts.view_member')
 
+#: What the new-client page checks (events.views.orgs.addeditorgs): its form sets the client's owner and people.
+ADD_CLIENT = all_of('events.list_org_members', 'events.transfer_org_ownership')
+
 AREAS = [
     Area('home', 'Home', paths=('/my/',), icon='house', tabs=[
         Tab('My work', 'home', names=('home',)),
@@ -170,9 +184,9 @@ AREAS = [
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection', 'view'), modes='view',
             paths=('/db/events/view/', '/db/events/edit/')),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
-            Link('Add client', 'orgs:add', 'events.add_org', icon='plus-lg'),
+            Link('Add client', 'orgs:add', ADD_CLIENT, icon='plus-lg'),
             # Someone who may see clients but not add one asks for one, as before.
-            Link('Request a client', 'my:org-request', lambda u: not u.has_perm('events.add_org'), icon='plus-lg'),
+            Link('Request a client', 'my:org-request', lambda u: not ADD_CLIENT(u), icon='plus-lg'),
         ]),
         Tab('Surveys', 'survey-dashboard', 'events.view_posteventsurveyresults', actions=[]),
     ], actions=[
@@ -189,8 +203,10 @@ AREAS = [
                 Link('Everyone trained', 'members:training:list', 'members.view_training', query={'who': 'all'},
                      group='a'),
                 Link('Sessions', 'members:training:sessions', 'members.view_training', group='a'),
-                # The list Campus Police are given: who may call in and who may work a show.
-                Link('Authorized for CPD', 'members:authorization', 'members.add_training', group='b'),
+                # The list Campus Police are given: who may call in and who may work a show. The page is open
+                # to any signed-in account on purpose (campus staff sign in with their own WPI accounts), so
+                # it is listed to everyone who sees this tab.
+                Link('Authorized for CPD', 'members:authorization', None, group='b'),
             ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
         Tab('Projectionists', views=[
             Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),
@@ -216,7 +232,8 @@ AREAS = [
         Tab('Dashboard', 'finance:dashboard', 'finance.view_subledger'),
         Tab('Ledger', 'finance:ledger', 'finance.view_subledger',
             names=('finance:entry-*', 'finance:txn-*', 'finance:bulk-action')),
-        Tab('Queue', 'finance:queue', 'finance.edit_subledger',
+        # The queue page checks view_subledger; the tab is for those who settle lines there.
+        Tab('Queue', 'finance:queue', all_of('finance.view_subledger', 'finance.edit_subledger'),
             names=('finance:upload*', 'finance:po-review', 'finance:bulk-reconcile', 'finance:bulk-match-*',
                    'finance:reconcile', 'finance:unreconcile', 'finance:settle', 'finance:match-encumbrance',
                    'finance:suggestions')),
@@ -227,13 +244,15 @@ AREAS = [
             names=('finance:encumbrance-*', 'finance:checkpoint-*', 'finance:transfer-*',
                    'finance:opening-balances', 'finance:close-year', 'finance:reopen-year')),
         Tab('Projects', 'finance:projects', 'finance.view_subledger', names=('finance:project*',)),
-        Tab('SGA Funding', 'finance:fr-list', 'finance.view_subledger', names=('finance:fr-*',)),
+        Tab('SGA Funding', 'finance:fr-list', 'finance.view_fundingrequest', names=('finance:fr-*',)),
         Tab('Reports', 'finance:reports', 'finance.view_subledger',
             names=('finance:report', 'finance:budget-report-save')),
     ], actions=[
         # The Treasurer's weekly job, and the one way in for someone who may
-        # import but not settle (they cannot see the Queue tab).
-        Link('Import Workday export', 'finance:queue', 'finance.import_workdaytransaction', query={'import': '1'},
+        # import but not settle (they cannot see the Queue tab). The import box
+        # is on the queue page, which checks view_subledger.
+        Link('Import Workday export', 'finance:queue',
+             all_of('finance.import_workdaytransaction', 'finance.view_subledger'), query={'import': '1'},
              icon='upload'),
         Link('Add encumbrance', 'finance:encumbrance-new', 'finance.edit_subledger', icon='plus-lg'),
     ]),

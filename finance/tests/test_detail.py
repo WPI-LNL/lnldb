@@ -8,13 +8,17 @@ the parts of this app most likely to be reached only when something has already
 gone slightly wrong.
 """
 import datetime
+import shutil
+import tempfile
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.test import override_settings
 from django.urls import reverse
 from reversion.models import Version
 
-from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction
+from finance.models import Encumbrance, ParsedTransaction, TransactionStatus, WorkdayTransaction
 from finance.tests.test_views import FinanceViewTestCase
 from finance.tests.util import category, fund
 
@@ -743,3 +747,75 @@ class RefundRoutingTests(FinanceViewTestCase):
         self.purchase.refresh_from_db()
         self.assertEqual(self.purchase.amount, Decimal('-40.00'))
         self.assertEqual(self.txn.slices.count(), 2)
+
+
+class ReceiptPageTests(FinanceViewTestCase):
+    """
+    The receipt page sends a receipt only to those allowed to view receipts, and
+    every link to a receipt points at it, never at the file in the media folder.
+    """
+
+    def setUp(self):
+        super(ReceiptPageTests, self).setUp()
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, True)
+        storage = override_settings(MEDIA_ROOT=media)
+        storage.enable()
+        self.addCleanup(storage.disable)
+        txn = self.make_txn(op='OT-RC1', amount='-120.00')
+        self.entry = ParsedTransaction.objects.create(
+            parent_transaction=txn, amount=Decimal('-120.00'), effective_date=txn.accounting_date,
+            description='Gaff tape', fund_source=fund('legacy'), lnl_spend_category=category('consumables'))
+        self.entry.receipt_file.save('gaff.pdf', ContentFile(b'%PDF-1.4 receipt'), save=True)
+        self.url = reverse('finance:receipt', args=['entry', self.entry.pk])
+
+    def test_every_link_is_the_receipt_page(self):
+        self.assertEqual(self.entry.receipt_file.url, self.url)
+        self.assertNotIn('/media/', self.entry.receipt_file.url)
+
+    def test_signed_out_is_sent_to_log_in(self):
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('login', response['Location'])
+
+    def test_the_ledger_permission_is_not_enough(self):
+        self.grant('view_subledger', 'edit_subledger')
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_the_receipt_permission_opens_it_in_the_browser(self):
+        self.grant('view_subledger_receipts')
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response['Content-Disposition'].startswith('inline'))
+        self.assertEqual(b''.join(response.streaming_content), b'%PDF-1.4 receipt')
+
+    def test_a_file_that_is_not_a_document_or_picture_is_downloaded(self):
+        self.grant('view_subledger_receipts')
+        self.entry.receipt_file.save('receipt.html', ContentFile(b'<script>alert(1)</script>'), save=True)
+        response = self.client.get(self.url)
+        self.assertTrue(response['Content-Disposition'].startswith('attachment'))
+
+    def test_an_encumbrance_quote(self):
+        self.grant('view_subledger_receipts')
+        encumbrance = Encumbrance.objects.create(description='Truss order')
+        encumbrance.receipt_file.save('quote.pdf', ContentFile(b'%PDF-1.4 quote'), save=True)
+        url = reverse('finance:receipt', args=['encumbrance', encumbrance.pk])
+        self.assertEqual(encumbrance.receipt_file.url, url)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_nothing_attached_or_the_file_gone(self):
+        self.grant('view_subledger_receipts')
+        bare = ParsedTransaction.objects.create(
+            parent_transaction=self.entry.parent_transaction, amount=Decimal('-1.00'),
+            effective_date=self.entry.effective_date, fund_source=fund('legacy'),
+            lnl_spend_category=category('consumables'))
+        self.assertEqual(self.client.get(reverse('finance:receipt', args=['entry', bare.pk])).status_code, 404)
+        ParsedTransaction.objects.filter(pk=bare.pk).update(receipt_file='finance/receipts/gone.pdf')
+        self.assertEqual(self.client.get(reverse('finance:receipt', args=['entry', bare.pk])).status_code, 404)
+
+    def test_the_entry_page_links_to_it(self):
+        self.grant('view_subledger', 'view_subledger_receipts')
+        response = self.client.get(reverse('finance:entry-detail', args=[self.entry.pk]))
+        self.assertContains(response, 'href="%s"' % self.url)

@@ -458,17 +458,20 @@ class LedgerReceiptTests(FinanceViewTestCase):
             description='Gaff tape', fund_source=fund('legacy'),
             lnl_spend_category=category('consumables'))
         ParsedTransaction.objects.filter(pk=entry.pk).update(receipt_file='finance/receipts/gaff.pdf')
+        self.receipt_url = reverse('finance:receipt', args=['entry', entry.pk])
 
     def _ledger(self):
         return self.client.get(reverse('finance:ledger'), {'fy': 'all'})
 
     def test_the_receipt_is_not_in_the_page_without_the_permission(self):
         response = self._ledger()
-        self.assertNotContains(response, 'gaff.pdf')
+        self.assertNotContains(response, self.receipt_url)
         self.assertNotContains(response, 'data-col="receipt"')
 
     def test_the_receipt_is_linked_with_it(self):
         self.grant('view_subledger_receipts')
         response = self._ledger()
-        self.assertContains(response, 'gaff.pdf')
+        # The receipt page, which checks the permission, never the file in the media folder.
+        self.assertContains(response, 'href="%s"' % self.receipt_url)
+        self.assertNotContains(response, '/media/finance/receipts/')
         self.assertContains(response, 'data-col="receipt"')

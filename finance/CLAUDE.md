@@ -23,6 +23,7 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **No supplier-specific logic in code** ("if Barbizon, then this category"). Suggestions come from the memo, Workday's own columns, and the admin-editable suggestion rules.
 - **Projection (315-AG) is a starting position, not a lock.** Projection purchases on a funding request are often paid from 226-AG and paid back there. Counting money on the other side is the `partition-crossed` check, a tick and a reason, never a refusal.
 - **Import identity:** Workday's Operational Transaction names a document, not a line, and identical lines can be real. The ledger holds as many copies of a line as the fullest export ever showed (`importers._resolve_duplicates`). Imports read CSV and .xlsx alike.
+- **Receipts go through `finance:receipt`**, which checks `view_subledger_receipts`. `ReceiptFileField` makes every `.url` point there, so templates and forms need nothing special. Never link a receipt's media path. The server must also refuse `/media/finance/` itself (`docs/develop/deploy.rst`).
 - **Pre-fill sources that mislead:** Workday tags almost everything LNL buys "Audio Visual Equipment" (rentals, film rights, parts and real gear alike), so its spend category is a weak hint. The FY27 *Tracking* worktag is sometimes wrong too. Neither ever outranks the memo.
 
 ## Decided against (don't build these unless the maintainer asks)

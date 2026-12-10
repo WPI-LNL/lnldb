@@ -1132,9 +1132,9 @@ class MemoRequestBeatsWorkdayTests(TestCase):
     """
     A memo quoting a request lnldb holds, but naming no line of it.
 
-    Taken from real rows: ``Meyer foam, foam, (F.27.82)``, ``LED COLOR FORCE II
-    48" RGBA, Fixtures, (F.27.83)``, ``10 foot Tomcat Guardian+ Sticks, Truss,
-    F.27.105``. Workday called them "Supplies" or "Audio Visual Equipment", and
+    In the shapes of real rows (invented here): ``Acoustic foam, foam, (F.26.82)``,
+    ``LED batten 48" RGBA, Fixtures, (F.26.82)``, ``10 foot square truss sticks,
+    Truss, F.26.105``. Workday called them "Supplies" or "Audio Visual Equipment", and
     the queue used to believe it over the memo: filling Consumables in on a
     request awarded only for capital equipment, and leaving the request itself
     blank because the line could not be told.
@@ -1178,7 +1178,7 @@ class MemoRequestBeatsWorkdayTests(TestCase):
     def test_the_request_is_filled_when_the_line_cannot_be(self):
         """ The number is the Treasurer's answer, whatever the middle field says. """
         from finance.suggestions import MEMO
-        payload = self._payload('Meyer foam, foam, (F.26.82)', 'OT-MR1')
+        payload = self._payload('Acoustic foam, foam, (F.26.82)', 'OT-MR1')
         self.assertEqual(payload['fr_request'].value, self.speakers.pk)
         self.assertEqual(payload['fr_request'].source, MEMO)
         self.assertIn('pick one', payload['fr_request'].reason)
@@ -1187,13 +1187,13 @@ class MemoRequestBeatsWorkdayTests(TestCase):
     def test_the_requests_award_beats_workdays_category(self):
         """ Every line is capital equipment, so the foam is, whatever Workday says. """
         from finance.suggestions import AWARD
-        payload = self._payload('Meyer foam, foam, (F.26.82)', 'OT-MR2')
+        payload = self._payload('Acoustic foam, foam, (F.26.82)', 'OT-MR2')
         self.assertEqual(payload['spend_category'].value, category('equipment_capital').pk)
         self.assertEqual(payload['spend_category'].source, AWARD)
 
     def test_the_row_fills_the_request_and_category_in(self):
         form = ReconcileForm(parent_transaction=self._txn(
-            'LED COLOR FORCE II 48" RGBA, Fixtures, (F.26.82)', 'OT-MR3',
+            'LED batten 48" RGBA, Fixtures, (F.26.82)', 'OT-MR3',
             workday='Audio Visual Equipment'), prefix='t')
         self.assertEqual(form.initial['fr_request'], self.speakers.pk)
         self.assertEqual(form.initial['lnl_spend_category'], category('equipment_capital').pk)
@@ -1202,12 +1202,12 @@ class MemoRequestBeatsWorkdayTests(TestCase):
     def test_the_memos_wording_picks_the_line(self):
         """ "10 foot" and "10ft Truss" share the 10; the 5ft line does not. """
         from finance.suggestions import MEDIUM, MEMO
-        payload = self._payload('10 foot Tomcat Guardian+ Sticks, Truss, F.26.105', 'OT-MR4')
+        payload = self._payload('10 foot square truss sticks, Truss, F.26.105', 'OT-MR4')
         self.assertEqual(payload['fr_line_target'].value, self.ten_foot.pk)
         self.assertEqual(payload['fr_line_target'].source, MEMO)
         self.assertEqual(payload['fr_line_target'].confidence, MEDIUM)
         self.assertIn('check it', payload['fr_line_target'].reason)
-        payload = self._payload('5 foot Tomcat Guardian+ Sticks, Truss, F.26.105', 'OT-MR5')
+        payload = self._payload('5 foot square truss sticks, Truss, F.26.105', 'OT-MR5')
         self.assertEqual(payload['fr_line_target'].value, self.five_foot.pk)
 
     def test_a_tie_on_wording_names_no_line(self):
@@ -1384,7 +1384,7 @@ class InternalServiceDeliveryPayeeTests(TestCase):
 
     def test_an_employee_reimbursement_names_the_employee(self):
         txn = WorkdayTransaction.objects.create(
-            operational_transaction='Expense Report: 25061136-EXP',
+            operational_transaction='Expense Report: 25085678-EXP',
             accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('-36.71'),
             employee='Dillan Agarwalla', memo='Mic stand parts')
         self.assertEqual(txn.payee, 'Dillan Agarwalla')
@@ -1392,10 +1392,10 @@ class InternalServiceDeliveryPayeeTests(TestCase):
     def test_a_journal_entry_says_so(self):
         txn = WorkdayTransaction.objects.create(
             operational_transaction='', accounting_date=datetime.date(2025, 9, 15),
-            net_amount=Decimal('-176.26'), memo='306711: 11x17 posters for LNL',
-            worktags_json={'journal': '25090054-JE - Worcester Polytechnic Institute - WPI'})
+            net_amount=Decimal('-162.48'), memo='401234: 11x17 posters for LNL',
+            worktags_json={'journal': '25099012-JE - Worcester Polytechnic Institute - WPI'})
         self.assertEqual(txn.payee, 'Journal Entry')
-        self.assertEqual(txn.reference, '25090054-JE')
+        self.assertEqual(txn.reference, '25099012-JE')
 
     def test_the_description_falls_back_to_the_memo_when_nothing_is_named(self):
         txn = WorkdayTransaction.objects.create(

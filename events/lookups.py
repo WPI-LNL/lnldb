@@ -1,9 +1,20 @@
-"""Client pickers for ajax_select (registered in ``AJAX_LOOKUP_CHANNELS`` in settings)."""
+"""
+Client pickers for ajax_select (registered in ``AJAX_LOOKUP_CHANNELS`` in settings).
+
+Like every lookup channel, ``check_auth`` must raise to refuse, because
+``ajax_select`` throws away what it returns (see accounts/lookups.py).
+"""
 from ajax_select import LookupChannel
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.utils.html import escape
 
 from events.models import Organization
+
+
+def require_signed_in(request):
+    if not request.user.is_authenticated:
+        raise PermissionDenied
 
 
 class OrgLookup(LookupChannel):
@@ -11,7 +22,7 @@ class OrgLookup(LookupChannel):
     model = Organization
 
     def check_auth(self, request):
-        return request.user.is_authenticated
+        require_signed_in(request)
 
     def get_query(self, q, request):
         return Organization.objects.filter(Q(name__icontains=q) | Q(shortname__icontains=q)).filter(archived=False)\
@@ -33,7 +44,8 @@ class UserLimitedOrgLookup(LookupChannel):
     model = Organization
 
     def check_auth(self, request):
-        return True
+        # Each person sees only their own clients (and LNL), but they have to be someone.
+        require_signed_in(request)
 
     def get_query(self, q, request):
         user = request.user

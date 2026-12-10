@@ -1,6 +1,7 @@
 """Meetings: the list, the meeting page, new and edit (with repeats), attendance, attachments, meeting notices and
 crew lists, and calendar invites to subscribers. ``docs/reference/meetings.rst`` explains the rules."""
 import datetime
+import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -17,6 +18,7 @@ from django.http.response import Http404
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.conf import settings
 from email.mime.base import MIMEBase
 from email.encoders import encode_base64
@@ -33,6 +35,8 @@ from accounts.models import UserPreferences
 from .forms import (AnnounceCCSendForm, AnnounceSendForm, MeetingAdditionForm,
                     MtgAttachmentEditForm, meeting_defaults)
 from .models import AnnounceSend, Meeting, MtgAttachment
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -230,27 +234,42 @@ def newattendance(request):
     Create a meeting, or a run of them: with Repeat, one meeting per date from
     the first to "until", less any dates unticked on the page (#994). Each gets
     its own calendar invite.
+
+    Once the meetings are saved, the page always goes on to them: an invite
+    that can't be sent is a warning, not an error page that invites a second
+    submit. A meeting of the same type already at one of the times (a submit
+    sent twice) is refused, unless Add anyway is ticked.
     """
     context = {}
     if request.method == 'POST':
         form = MeetingAdditionForm(request.user, request.POST, request.FILES)
         if form.is_valid():
-            with transaction.atomic():
-                first = form.save()
-                made = [first]
-                start = timezone.localtime(first.datetime).time()
-                for day in form.extra_dates(request.POST):
-                    made.append(Meeting.objects.create(
-                        meeting_type=first.meeting_type, location=first.location, agenda=first.agenda,
-                        datetime=timezone.make_aware(datetime.datetime.combine(day, start)),
-                        duration=first.duration))
-            for mtg in made:
-                send_invite(mtg)
-            if len(made) > 1:
-                messages.success(request, "Added %d %s meetings, %s to %s." % (
-                    len(made), first.meeting_type, _day(made[0].datetime), _day(made[-1].datetime)))
-                return HttpResponseRedirect(reverse('meetings:list'))
-            return HttpResponseRedirect(reverse('meetings:detail', args=(first.id,)))
+            start = form.cleaned_data['start']
+            times = [timezone.make_aware(datetime.datetime.combine(day, start))
+                     for day in [form.cleaned_data['date']] + form.extra_dates(request.POST)]
+            clashes = list(Meeting.objects.filter(meeting_type=form.cleaned_data['meeting_type'],
+                                                  datetime__in=times).order_by('datetime'))
+            if clashes and not request.POST.get('add_anyway'):
+                form.add_error(None, _clash_message(form.cleaned_data['meeting_type'], clashes))
+                context['clashes'] = clashes
+            else:
+                with transaction.atomic():
+                    first = form.save()
+                    made = [first]
+                    for when in times[1:]:
+                        made.append(Meeting.objects.create(
+                            meeting_type=first.meeting_type, location=first.location, agenda=first.agenda,
+                            datetime=when, duration=first.duration))
+                failed = send_invites(made)
+                if failed:
+                    messages.warning(request, _invite_failure_message(made, failed))
+                if len(made) > 1:
+                    messages.success(request, "Added %d %s meetings, %s to %s." % (
+                        len(made), first.meeting_type, _day(made[0].datetime), _day(made[-1].datetime)))
+                    return HttpResponseRedirect(reverse('meetings:list'))
+                return HttpResponseRedirect(reverse('meetings:detail', args=(first.id,)))
+        # The dates the repeat listed and which of them were ticked, so the page can tick the same ones again.
+        context['repeat_ticked'] = request.POST.getlist('also_on') if request.POST.get('dates_listed') else None
     else:
         initial = {}
         if request.GET.get('type'):
@@ -266,6 +285,27 @@ def newattendance(request):
 def _day(dt):
     local = timezone.localtime(dt)
     return '%s %d' % (local.strftime('%b'), local.day)
+
+
+def _days(meetings):
+    """ "Jan 5", "Jan 5 and Jan 12", "Jan 5, Jan 12 and Jan 19". """
+    days = [_day(m.datetime) for m in meetings]
+    return days[0] if len(days) == 1 else '%s and %s' % (', '.join(days[:-1]), days[-1])
+
+
+def _clash_message(kind, clashes):
+    when = date_format(timezone.localtime(clashes[0].datetime), 'g:i A')
+    if len(clashes) == 1:
+        return ("There's already a %s meeting at %s on %s, so it may have been added already. Leave that date "
+                "out, or tick Add anyway." % (kind, when, _days(clashes)))
+    return ("There are already %s meetings at %s on %s, so they may have been added already. Leave those dates "
+            "out, or tick Add anyway." % (kind, when, _days(clashes)))
+
+
+def _invite_failure_message(made, failed):
+    saved = "The meeting is saved, so don't add it again." if len(made) == 1 else \
+        "All %d meetings are saved, so don't add them again." % len(made)
+    return "The calendar invites for %s could not be sent. %s" % (_days(failed), saved)
 
 
 class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteView):
@@ -370,7 +410,37 @@ def download_invite(request, mtg_id):
     return response
 
 
-def send_invite(meeting, is_update=False, is_cancellation=False):
+def send_invites(meetings):
+    """
+    Send each new meeting's invites, all over one mail connection, and return
+    the meetings whose invites could not be sent. A failure is logged and the
+    rest still go: by now the meetings are saved, and a mail problem must not
+    turn into an error page.
+    """
+    from django.core.mail import get_connection
+
+    connection = get_connection()
+    failed = []
+    for meeting in meetings:
+        try:
+            connection.open()        # does nothing while it is open; reopens after a failure
+            send_invite(meeting, connection=connection)
+        except Exception:
+            logger.exception("Calendar invites for meeting %s could not be sent", meeting.pk)
+            failed.append(meeting)
+            _close_quietly(connection)
+    _close_quietly(connection)
+    return failed
+
+
+def _close_quietly(connection):
+    try:
+        connection.close()
+    except Exception:
+        logger.exception("Closing the mail connection failed")
+
+
+def send_invite(meeting, is_update=False, is_cancellation=False, connection=None):
     """
     Send the calendar invite for a meeting (separate from a meeting notice) to
     everyone subscribed to invites for its type.
@@ -384,6 +454,7 @@ def send_invite(meeting, is_update=False, is_cancellation=False):
     :param meeting: The meeting to include in the invite
     :param is_update: Set to True if the meeting details have just been updated
     :param is_cancellation: Set to True if the meeting has been cancelled
+    :param connection: a mail connection to send over, so a run of meetings shares one (send_invites)
     :returns: how many invites were sent
     """
     from django.core.mail import get_connection
@@ -420,4 +491,4 @@ def send_invite(meeting, is_update=False, is_cancellation=False):
         email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
                                          template_basename="emails/email_basic", body=body, attachments=[invite])
         messages_out.append(email.email)
-    return get_connection().send_messages(messages_out) or 0
+    return (connection or get_connection()).send_messages(messages_out) or 0

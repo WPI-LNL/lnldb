@@ -1,6 +1,10 @@
+import hashlib
+import hmac
+import json
+import time
 import zoneinfo
 import logging
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from data.tests.util import ViewTestCase
 from django.utils import timezone
 from django.shortcuts import reverse
@@ -14,6 +18,19 @@ from .templatetags import slack
 logging.disable(logging.WARNING)
 
 
+SECRET = 'test-signing-secret'
+
+
+def signed_post(client, payload, secret=SECRET, timestamp=None):
+    """ POST ``payload`` to the event endpoint signed as Slack signs it (v0 HMAC-SHA256 of the timestamp and body). """
+    body = json.dumps(payload)
+    timestamp = str(int(time.time()) if timestamp is None else timestamp)
+    signature = 'v0=' + hmac.new(secret.encode(), ('v0:%s:%s' % (timestamp, body)).encode(), hashlib.sha256).hexdigest()
+    return client.post(reverse("slack:event-endpoint"), body, content_type="application/json",
+                       HTTP_X_SLACK_REQUEST_TIMESTAMP=timestamp, HTTP_X_SLACK_SIGNATURE=signature)
+
+
+@override_settings(SLACK_SIGNING_SECRET=SECRET)
 class SlackAPITests(ViewTestCase):
     def test_event_url_verification(self):
         # Slack may conduct a URL verification handshake to validate our server's identity
@@ -26,7 +43,7 @@ class SlackAPITests(ViewTestCase):
         # GET requests should not be permitted
         self.assertOk(self.client.get(reverse("slack:event-endpoint")), 405)
 
-        resp = self.client.post(reverse("slack:event-endpoint"), validation_info, content_type="application/json")
+        resp = signed_post(self.client, validation_info)
         self.assertOk(resp)
         self.assertJSONEqual(
             str(resp.content, 'utf-8'),
@@ -46,7 +63,21 @@ class SlackAPITests(ViewTestCase):
             }
         }
 
-        self.assertOk(self.client.post(reverse("slack:event-endpoint"), event_info, content_type="application/json"))
+        self.assertOk(signed_post(self.client, event_info))
+
+    def test_unsigned_or_wrongly_signed_requests_are_refused(self):
+        # Anyone can reach this address; only Slack has the secret.
+        event_info = {"type": "event_callback", "event": {"type": "team_join", "user": {"id": "UABCD1234"}}}
+        self.assertOk(self.client.post(reverse("slack:event-endpoint"), event_info, content_type="application/json"),
+                      403)
+        self.assertOk(signed_post(self.client, event_info, secret='not-the-secret'), 403)
+        # A signed request replayed later than Slack allows (five minutes)
+        self.assertOk(signed_post(self.client, event_info, timestamp=int(time.time()) - 600), 403)
+
+    @override_settings(SLACK_SIGNING_SECRET='')
+    def test_everything_is_refused_until_the_secret_is_set(self):
+        validation_info = {"type": "url_verification", "challenge": "abc"}
+        self.assertOk(signed_post(self.client, validation_info, secret='anything'), 403)
 
 
 class SlackTemplateTags(TestCase):

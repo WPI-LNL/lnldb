@@ -267,11 +267,15 @@ def restore_training(request, pk):
 
 
 @login_required
-# Open to anyone logged in: the permission check below is switched off.
-#@permission_required('members.view_authorization', raise_exception=True)
 @require_GET
 def authorization(request):
-    """ Authorized callers, and everyone with a valid training of a type that authorizes above-stage access """
+    """
+    Authorized callers, and everyone with a valid training of a type that authorizes above-stage access.
+
+    Open to any signed-in account on purpose: it is the list Campus Police and campus administrators are given, and
+    they sign in with their own WPI accounts, which hold no LNL permissions. The menu lists it under Training
+    (data/navigation.py).
+    """
     context = {}
     standing = current_standing(
         Trainee.objects.filter(training__training_type__authorizes_above_stage=True)

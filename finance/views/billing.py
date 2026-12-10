@@ -140,6 +140,8 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
     perms = 'events.bill_event'
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.has_perm(self.perms):
+            return super(BillingUpdate, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
         self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
         if self.event.closed:
             messages.add_message(request, messages.ERROR, 'Event is closed.')
@@ -225,6 +227,8 @@ class BillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, HasPermM
     perms = 'events.bill_event'
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.has_perm(self.perms):
+            return super(BillingDelete, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
         self.event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
         if self.event.closed:
             messages.add_message(request, messages.ERROR, 'Event is closed.')
@@ -269,8 +273,11 @@ class MultiBillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, Has
     def dispatch(self, request, *args, **kwargs):
         """
         Refuse, back on the bill's page, while a payment is linked to it:
-        deleting it would leave the money credited to no event.
+        deleting it would leave the money credited to no event. Only once the
+        permission is checked: the message names the bill.
         """
+        if not request.user.has_perm(self.perms):
+            return super(MultiBillingDelete, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
         bill = MultiBilling.objects.filter(pk=kwargs.get('pk')).first()
         if bill is not None and bill.subledger_entries.exists():
             messages.error(request, "%s has payments linked to it in the ledger, so it cannot be "
@@ -311,6 +318,8 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
     perms = 'events.bill_event'
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.has_perm(self.perms):
+            return super(BillingEmailCreate, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
         self.billing = get_object_or_404(Billing, pk=self.kwargs['billing'])
         return super(BillingEmailCreate, self).dispatch(request, *args, **kwargs)
 
@@ -357,6 +366,8 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         return reverse('finance:multibill-detail', args=(self.kwargs['multibilling'],))
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.has_perm(self.perms):
+            return super(MultiBillingEmailCreate, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
         self.multibilling = get_object_or_404(MultiBilling, pk=self.kwargs['multibilling'])
         return super(MultiBillingEmailCreate, self).dispatch(request, *args, **kwargs)
 

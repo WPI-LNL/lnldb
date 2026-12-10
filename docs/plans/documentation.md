@@ -42,10 +42,10 @@ Status: All five phases built 2026-12-10 on `claudes-plan`, uncommitted, waiting
   - `events.views.orgs.org_mkxfer` raises `NameError` when `SEND_EMAIL_ORG_TRANSFER` is off (`email` is never set).
   - `pdfs.views.generate_event_bill_pdf_multi` raises `NameError` for IDs that match no event (`Http404` isn't imported), and `generate_event_pdf_multi` has no `@login_required` and checks `events.view_event` rather than `events.view_events`.
   - `@123` event links (`events/templatetags/at_event_linking.py`) and the "events starting or ending now" email (`emails.generators.generate_event_start_end_emails`) read the 2012 `Event` model, so they never find a current event.
-  - `InternalEventForm2019.cancelled_reason` ends with a stray comma, so it is a tuple and the model's field is used instead.
+  - `InternalEventForm2019.cancelled_reason` ended with a stray comma, so it was a tuple and the model's field was used instead. Fixed by the review-fixes branch.
   - An SGA-funded event on the old discount system comes to its one-offs less the rental fee (`Event2019.cost_total`), because rentals were never in that total.
   - Bulk projection writes its place (Perreault Hall Upper) and service (Digital Projection, $50) into code (`projection/forms.py`), against the no-hardcoded-vocabularies rule; `inventory/api.py` writes the rental group's Snipe-IT ID (3).
-  - The CPD authorization page has its permission check commented out, so anyone logged in can open it. Possibly deliberate; not recorded anywhere.
+  - The CPD authorization page has no permission check, so anyone logged in can open it. Deliberate (Campus Police and campus administrators sign in with plain WPI accounts); recorded by the review-fixes branch in `members.views.authorization`, `members/CLAUDE.md` and `docs/reference/members.rst`.
   - `docs/help/clients/workorder-wizard.rst` describes the workorder wizard, whose back end was removed. Check whether the page still matches anything.
   - Committed code named a real member and their nickname (the attendance picker's docstring, from #1007); rewritten without the names.
 

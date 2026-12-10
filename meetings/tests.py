@@ -438,6 +438,44 @@ class MeetingFormTest(ViewTestCase):
                             "more than 30 meetings")
         self.assertFalse(models.Meeting.objects.exists())
 
+    def test_a_run_sent_twice_is_refused_unless_added_anyway(self):
+        data = self.data(repeat="1", until="2027-01-27")
+        self.client.post(reverse("meetings:new"), data)
+        self.assertEqual(models.Meeting.objects.count(), 3)
+        response = self.client.post(reverse("meetings:new"), data)
+        self.assertContains(response, "There are already GBM meetings at 8:00 PM on Jan 13, Jan 20 and Jan 27")
+        self.assertContains(response, 'name="add_anyway"')
+        self.assertEqual(models.Meeting.objects.count(), 3)
+        self.client.post(reverse("meetings:new"), dict(data, add_anyway="1"))
+        self.assertEqual(models.Meeting.objects.count(), 6)
+
+    def test_another_time_the_same_day_is_not_a_clash(self):
+        self.client.post(reverse("meetings:new"), self.data())
+        self.assertRedirects(self.client.post(reverse("meetings:new"), self.data(start="18:00", end="19:00")),
+                             reverse("meetings:detail", args=[models.Meeting.objects.latest('pk').pk]))
+
+    def test_unticked_dates_stay_unticked_after_an_error(self):
+        response = self.client.post(reverse("meetings:new"), self.data(
+            end="19:00", repeat="1", until="2027-02-03", dates_listed="1", also_on=["2027-01-20", "2027-02-03"]))
+        self.assertContains(response, "The end has to be after the start")
+        self.assertEqual(response.context['repeat_ticked'], ["2027-01-20", "2027-02-03"])
+        self.assertContains(response, '<script id="meeting-ticked" type="application/json">["2027-01-20", "2027-02-03"]')
+
+    def test_invites_that_fail_still_save_and_go_on_to_the_meetings(self):
+        from unittest import mock
+        prefs, _ = UserPreferences.objects.get_or_create(user=self.user)
+        prefs.meeting_invites = True
+        prefs.save()
+        prefs.meeting_invite_subscriptions.add(self.gbm)
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
+                        side_effect=OSError('mail server unreachable')):
+            response = self.client.post(reverse("meetings:new"), self.data(repeat="1", until="2027-01-27"),
+                                        follow=True)
+        self.assertRedirects(response, reverse("meetings:list"))
+        self.assertEqual(models.Meeting.objects.count(), 3)
+        self.assertContains(response, "The calendar invites for Jan 13, Jan 20 and Jan 27 could not be sent.")
+        self.assertContains(response, "All 3 meetings are saved, so don&#x27;t add them again.")
+
     def test_new_meeting_asks_only_what_a_new_meeting_has(self):
         response = self.client.get(reverse("meetings:new"))
         self.assertContains(response, 'name="repeat"')
@@ -519,6 +557,17 @@ class MeetingEmailTest(ViewTestCase):
         from meetings.views import send_invite
         self.assertEqual(send_invite(self.meeting), 0)
         self.assertEqual(len(self.mail.outbox), 0)
+
+    def test_a_run_of_meetings_shares_one_connection_and_reports_what_failed(self):
+        from unittest import mock
+        from meetings.views import send_invites
+        self.subscribe(self.ann)
+        second = models.Meeting.objects.create(meeting_type=self.gbm, datetime=timezone.now())
+        self.assertEqual(send_invites([self.meeting, second]), [])
+        self.assertEqual(len(self.mail.outbox), 2)
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
+                        side_effect=[OSError('refused'), 1]):
+            self.assertEqual(send_invites([self.meeting, second]), [self.meeting])
 
     def test_each_subscriber_gets_an_invite_naming_only_them(self):
         """ #598: one invite listing everyone made Outlook show the whole list. """

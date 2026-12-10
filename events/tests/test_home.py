@@ -11,7 +11,10 @@ from data.models import HomeSection
 from events import home
 from events.models import CCReport, CrewAttendanceRecord, Hours
 from meetings.models import Meeting, MeetingType
-from events.tests.generators import CCInstanceFactory, Event2019Factory, UserFactory
+from events.models import BaseEvent
+from events.progress import next_step
+from events.tests.generators import CCInstanceFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
+from events.views.list import needs_chief
 
 
 def _member(*perms):
@@ -205,3 +208,86 @@ class NewHomeSectionTests(TestCase):
         self.assertContains(response, 'Check out')
         self.assertContains(response, 'General meeting')
         self.assertContains(response, 'This term')
+
+
+def _section(user, key):
+    return [s for s in home.build(user) if s.key == key][0]
+
+
+class HiddenEventTests(TestCase):
+    """ Home shows hidden and test events only to those the event lists would show them to. """
+
+    def setUp(self):
+        self.now = timezone.now()
+        self.user = _member('approve_event', 'can_chief_event', 'view_events', 'review_event')
+
+    def _three(self, **fields):
+        """ A plain, a hidden and a test event, each with one service and no chief. """
+        for name, flags in (('Plain', {}), ('Hidden', {'sensitive': True}), ('Testing', {'test_event': True})):
+            event = Event2019Factory(event_name=name, **dict(fields, **flags))
+            ServiceInstanceFactory(event=event)
+
+    def _allow(self):
+        for codename in ('view_hidden_event', 'view_test_event'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+
+    def test_needs_a_chief_and_waiting_for_approval(self):
+        self._three(event_status='Confirmed', datetime_start=self.now + timedelta(days=2),
+                    datetime_end=self.now + timedelta(days=2, hours=3))
+        for key in ('chief', 'approve'):
+            with self.subTest(section=key):
+                section = _section(self.user, key)
+                self.assertEqual([e.event_name for e in section.rows], ['Plain'])
+                self.assertEqual(section.total, 1)
+        self._allow()
+        for key in ('chief', 'approve'):
+            with self.subTest(section=key, allowed=True):
+                self.assertEqual(_section(self.user, key).total, 3)
+
+    def test_happening_soon(self):
+        self._three(approved=True, datetime_start=self.now + timedelta(hours=2),
+                    datetime_end=self.now + timedelta(hours=4))
+        self.assertEqual([e.event_name for e in _section(self.user, 'soon').rows], ['Plain'])
+        self._allow()
+        self.assertEqual(len(_section(self.user, 'soon').rows), 3)
+
+    def test_waiting_for_billing_review(self):
+        self._three(approved=True, datetime_start=self.now - timedelta(days=3),
+                    datetime_end=self.now - timedelta(days=3) + timedelta(hours=2))
+        self.assertEqual(_section(self.user, 'money').counts[0][:2], ('Waiting for billing review', 1))
+        self._allow()
+        self.assertEqual(_section(self.user, 'money').counts[0][:2], ('Waiting for billing review', 3))
+
+
+class NeedsChiefTests(TestCase):
+    """ One crew chief per service category: an event with some but not all of its chiefs still needs one. """
+
+    def setUp(self):
+        self.now = timezone.now()
+        self.event = Event2019Factory(event_name='Half staffed', event_status='Confirmed', approved=True,
+                                      datetime_start=self.now + timedelta(days=3),
+                                      datetime_end=self.now + timedelta(days=3, hours=3))
+        ServiceInstanceFactory(event=self.event)
+        ServiceInstanceFactory(event=self.event)     # a second category
+
+    def test_chiefs_are_counted_once_each_whatever_the_services(self):
+        CCInstanceFactory(event=self.event, crew_chief=_member())
+        self.assertIn(self.event.pk, needs_chief(BaseEvent.objects.all()).values_list('pk', flat=True))
+        self.assertEqual(needs_chief(BaseEvent.objects.all()).get(pk=self.event.pk).num_ccs, 1)
+        user = _member('can_chief_event', 'view_events')
+        self.assertEqual([e.event_name for e in _section(user, 'chief').rows], ['Half staffed'])
+
+    def test_fully_staffed_drops_off(self):
+        CCInstanceFactory(event=self.event, crew_chief=_member())
+        CCInstanceFactory(event=self.event, crew_chief=_member())
+        self.assertNotIn(self.event.pk, needs_chief(BaseEvent.objects.all()).values_list('pk', flat=True))
+
+    def test_the_event_page_says_how_many_chiefs_are_missing(self):
+        tone, sentence = next_step(self.event, self.now)
+        self.assertEqual(tone, 'attention')
+        self.assertIn('Needs 2 more crew chiefs.', sentence)
+        CCInstanceFactory(event=self.event, crew_chief=_member())
+        self.assertIn('Needs 1 more crew chief.', next_step(self.event, self.now)[1])
+        CCInstanceFactory(event=self.event, crew_chief=_member())
+        self.assertEqual(next_step(self.event, self.now)[0], 'waiting')

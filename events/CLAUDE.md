@@ -18,7 +18,8 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - **Pricing properties are billing.** A change to `cost_total`, `cost_total_pre_sga`, `lnl_services_subtotal`, `rental_fee_total`, `get_discount_values` or `get_fee_values` changes what clients are charged. There are two discount systems; every event made since the switch has `uses_new_discounts`.
 - **Ask for object permissions.** Views check `request.user.has_perm('events.x', event)`, which is true for the global permission or for a person tied to the event (`perms.py`). Checking only `has_perm('events.x')` locks crew chiefs and clients out of their own events. A new menu entry in `data/navigation.py` gets the same permission the page checks.
 - **A closed event refuses every change** until it is reopened. New views that change an event check `event.closed` first.
-- **Sensitive and test events stay hidden.** Lists, calendars, feeds, meeting notices (`meetings.models.notice_events`), the API and warnings leave them out or count them without naming them. A new list must do the same.
+- **Sensitive and test events stay hidden.** Lists, calendars, Home, feeds, meeting notices (`meetings.models.notice_events`), the API and warnings leave them out or count them without naming them. A new list must do the same: `views.list.visible_events` applies `view_hidden_event` and `view_test_event`. `event_view_sensitive` is a different permission; it shows internal notes, not hidden events.
+- **Crew chiefs are counted distinct.** "Needs a chief" (`views.list.needs_chief`, used by the list, Home and the calendar) joins services and chiefs, so a plain `Count` multiplies them. A 2019 event needs one chief per service category (`progress.chiefs_needed`).
 - **Category names are looked up in code** (Lighting, Sound, Projection, Misc, Rigging, Power): the old discount, service icons, check-out hours. Renaming one in the admin changes prices and pages.
 - **Edits notify people.** Editing an event emails the VP list, the Head Projectionist for projection, the Treasurer once reviewed, and chiefs subscribed to the changed fields (`mkedrm.clear_to_send`, the person's Preferences). Test events notify nobody.
 - **Imports from finance go inside functions** (finance imports events at the top). `events/admin.py` is the one top-level exception.
@@ -33,7 +34,6 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `@123` event links only find 2012 events.
 - The "events starting or ending now" email (`emails.generators.generate_event_start_end_emails`) reads the 2012 model.
 - `org_mkxfer` raises `NameError` when `SEND_EMAIL_ORG_TRANSFER` is off.
-- `InternalEventForm2019.cancelled_reason` is a tuple (stray comma); the model's field is used instead.
 - Bulk projection writes its place and service into code (`projection/forms.py`).
 
 Fix these only as their own change, with a test.

@@ -29,7 +29,18 @@
     <form method="post" enctype="multipart/form-data" class="lnl-form-page lnl-meeting-form" novalidate
           data-defaults-id="meeting-defaults">
         {% csrf_token %}
-        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {{ form.non_field_errors }}
+                {% if clashes %}
+                    {# A meeting of this type is already at one of these times: most likely a submit sent twice. #}
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" name="add_anyway" value="1" id="add-anyway">
+                        <label class="form-check-label" for="add-anyway">Add anyway</label>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
 
         <section class="lnl-form-section" id="when" aria-labelledby="when-title">
             <h2 class="lnl-section-title" id="when-title">When and where</h2>
@@ -98,6 +109,7 @@
         </div>
     </form>
     {{ defaults|json_script:"meeting-defaults" }}
+    {{ repeat_ticked|json_script:"meeting-ticked" }}
 {% endblock %}
 
 {% block extras %}
@@ -107,13 +119,17 @@
    - Picking a type fills its usual start, room and length (from its last meeting),
      unless you already set them.
    - Moving the start moves the end with it, keeping the meeting's length.
-   - Repeat lists the dates it will make; untick any to skip them.
+   - Repeat lists the dates it will make; untick any to skip them. A date stays
+     unticked when the list is drawn again, and after a save the form sent back
+     with an error (meeting-ticked: the dates that were ticked then).
    This block sits in the page head, so it waits for the form to exist. */
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
     var form = document.querySelector('.lnl-meeting-form');
     if (!form) { return; }
     var defaults = JSON.parse(document.getElementById('meeting-defaults').textContent || '{}');
+    var ticked = JSON.parse(document.getElementById('meeting-ticked').textContent || 'null');
+    var skipped = {};
     var type = form.querySelector('[name=meeting_type]');
     var place = form.querySelector('[name=location]');
     var date = form.querySelector('[name=date]');
@@ -170,6 +186,10 @@ document.addEventListener('DOMContentLoaded', function () {
         var m = d.getMonth() + 1, dd = d.getDate();
         return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd;
     }
+    function toggled() {
+        if (this.checked) { delete skipped[this.value]; } else { skipped[this.value] = true; }
+        count();
+    }
     function count() {
         var n = 1 + box.querySelectorAll('input[name=also_on]:checked').length;
         submit.textContent = n > 1 ? 'Add ' + n + ' meetings' : submit.getAttribute('data-label-one');
@@ -201,8 +221,9 @@ document.addEventListener('DOMContentLoaded', function () {
             check.className = 'form-check-input';
             check.name = 'also_on';
             check.value = iso(d);
-            check.checked = true;
-            check.addEventListener('change', count);
+            check.checked = ticked ? ticked.indexOf(check.value) !== -1 : !skipped[check.value];
+            if (!check.checked) { skipped[check.value] = true; }
+            check.addEventListener('change', toggled);
             label.appendChild(check);
             label.appendChild(document.createTextNode(' ' + day(d)));
             li.appendChild(label);
@@ -210,6 +231,7 @@ document.addEventListener('DOMContentLoaded', function () {
             d.setDate(d.getDate() + 7 * weeks);
             n += 1;
         }
+        ticked = null;      // what was sent back applies to the first list only
         box.hidden = false;
         flag.disabled = false;
         flag.value = '1';

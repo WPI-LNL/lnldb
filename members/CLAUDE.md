@@ -9,4 +9,4 @@ Training types, sessions and each person's record. `docs/reference/members.rst` 
 - **The trainer check is overridable**, not a refusal: *Record anyway* for a new type's first session or a trainer whose record isn't in the database. Keep that way through.
 - **Revoke and restore** each need a reason, and restoring keeps both reasons in the person's notes.
 - **All three models are registered with django-reversion.**
-- **The CPD authorization page is open to anyone logged in**: its permission check is switched off in `views.authorization`.
+- **The CPD authorization page is open to any signed-in account on purpose.** Campus Police and campus administrators sign in with their own WPI accounts, which hold no LNL permissions. Don't add a permission check to `views.authorization`, and keep its menu entry without one too.

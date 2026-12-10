@@ -1,11 +1,36 @@
-"""People pickers for ajax_select, registered by name in ``AJAX_LOOKUP_CHANNELS`` in settings."""
+"""
+The people pickers behind the site's autocomplete boxes.
+
+The channels are registered and named in ``settings.AJAX_LOOKUP_CHANNELS`` and
+reached at ``/db/lookups/ajax_lookup/<channel>``, by anyone who knows the
+address. Each answer names people and their groups, and the Users channel can
+look someone up in WPI's directory and make them an account, so every channel
+refuses whoever may not search.
+
+``check_auth`` must **raise** ``PermissionDenied``. ``ajax_select`` calls it
+and throws away what it returns, so a check that returns ``False`` (or, as
+these did, ``True`` or nothing) protects nothing. ``finance/lookups.py`` has
+the longer story.
+"""
 from ajax_select import LookupChannel
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Count
 from django.utils.html import format_html
 
 from . import ldap
 from . import graph
+
+#: Members of these groups may look people up.
+LOOKUP_GROUPS = ('Alumni', 'Active', 'Officer')
+
+
+def require_member(request):
+    """ Refuse, by raising, anyone who is not signed in and in one of ``LOOKUP_GROUPS`` (or a superuser). """
+    user = request.user
+    if user.is_authenticated and (user.is_superuser or user.groups.filter(name__in=LOOKUP_GROUPS).exists()):
+        return
+    raise PermissionDenied
 
 
 class UserLookup(LookupChannel):
@@ -14,8 +39,15 @@ class UserLookup(LookupChannel):
     model = get_user_model()
 
     def check_auth(self, request):
-        if request.user.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer")).exists():
-            return True
+        """
+        Members, and whoever is in charge of a client: a client adds their own
+        organization's people on its edit page (events.views.orgs.orgedit).
+        """
+        from events.models import Organization
+        user = request.user
+        if user.is_authenticated and Organization.objects.filter(user_in_charge=user).exists():
+            return
+        require_member(request)
 
     def get_query(self, q, request, search_ldap=True):
         qs = Q()
@@ -52,6 +84,10 @@ class AttendeeLookup(UserLookup):
     someone new in the WPI directory.
     """
 
+    def check_auth(self, request):
+        """ Members only: attendance is taken by officers, never by a client. """
+        require_member(request)
+
     def get_query(self, q, request, search_ldap=True):
         terms = q.split()
         if not terms:
@@ -76,8 +112,7 @@ class OfficerLookup(LookupChannel):
     model = get_user_model()
 
     def check_auth(self, request):
-        if request.user.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer")).exists():
-            return True
+        require_member(request)
 
     def get_query(self, q, request):
         for term in q.split():
@@ -98,8 +133,7 @@ class MemberLookup(LookupChannel):
     model = get_user_model()
 
     def check_auth(self, request):
-        if request.user.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer")).exists():
-            return True
+        require_member(request)
 
     def get_query(self, q, request):
         for term in q.split():
@@ -120,8 +154,7 @@ class AssocMemberLookup(LookupChannel):
     model = get_user_model()
 
     def check_auth(self, request):
-        if request.user.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer")).exists():
-            return True
+        require_member(request)
 
     def get_query(self, q, request):
         for term in q.split():

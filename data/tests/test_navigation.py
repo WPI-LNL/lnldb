@@ -4,7 +4,7 @@ click from the shell, and permissions still decide who sees what.
 """
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import RequestFactory, TestCase
+from django.test import Client, RequestFactory, TestCase
 from django.urls import resolve, reverse
 from django.utils.http import urlencode
 from urllib.parse import parse_qsl
@@ -141,3 +141,55 @@ class ShellTests(TestCase):
         shell = _shell_for(self.admin, reverse('projection:pit-schedule'))
         self.assertEqual(shell['area'].key, 'people')
         self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Projectionists'])
+
+
+def _perm_sets(perm):
+    """ The permission sets that would show a link with this ``perm``: one per way of qualifying. None: anyone. """
+    if perm is None:
+        return [()]
+    if isinstance(perm, str):
+        return [(perm,)]
+    if isinstance(perm, (tuple, list)):
+        return [(p,) for p in perm]
+    if hasattr(perm, 'perms'):          # all_of
+        return [tuple(perm.perms)]
+    return []                           # some other rule (a lambda): not something a grant can test
+
+
+class LinkPermissionTests(TestCase):
+    """
+    A menu entry asks for the same permission its page checks (root CLAUDE.md), so
+    nobody is shown a link that then refuses them. Each link is opened by a user
+    holding only what that link (and its tab) asks for.
+    """
+
+    def _user_with(self, n, codenames):
+        user = get_user_model().objects.create_user('user%d' % n, 'user%d@example.com' % n, 'x', onboarded=True)
+        for codename in codenames:
+            app, name = codename.split('.')
+            user.user_permissions.add(Permission.objects.get(content_type__app_label=app, codename=name))
+        return user
+
+    def test_no_link_leads_to_a_page_that_refuses_it(self):
+        links = []
+        for area in AREAS:
+            for action in area.actions:
+                links.append((action, ()))
+            for tab in area.tabs:
+                tab_sets = _perm_sets(tab.perm)
+                tab_perms = tab_sets[0] if len(tab_sets) == 1 else ()
+                if tab.url_name:
+                    links.append((tab, ()))
+                for link in list(tab.views) + list(tab.actions or ()):
+                    links.append((link, tab_perms))
+        client = Client(raise_request_exception=False)
+        refused, n = [], 0
+        for link, extra in links:
+            if link.external or not link.url_name:
+                continue
+            for perms in _perm_sets(link.perm):
+                n += 1
+                client.force_login(self._user_with(n, set(perms) | set(extra)))
+                if client.get(link.url()).status_code == 403:
+                    refused.append('%s (%s)' % (link.label, ', '.join(sorted(set(perms) | set(extra)))))
+        self.assertEqual(refused, [], 'Links shown for a permission whose page refuses it')

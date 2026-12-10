@@ -344,7 +344,7 @@ def _line_words(text):
     The words in ``text`` worth matching a funding request line on.
 
     Digits are split off the letters they are written against, so "10ft Truss"
-    and "10 foot Tomcat sticks" share the 10. A number is kept whatever its
+    and "10 foot square truss sticks" share the 10. A number is kept whatever its
     length (it is usually a size, and sizes are what tell two lines of one
     request apart) and a word only from three letters up.
     """
@@ -374,8 +374,8 @@ def _line_by_wording(lines, fields):
 
     The line hint is matched as a whole first, by :func:`match_fr_line`; this
     is for the memo that names its request but not the line, the way nobody
-    writes "10ft Truss" twice in one sentence: ``10 foot Tomcat Guardian+
-    Sticks, Truss, F.27.105``. One line has to lead outright: two lines each
+    writes "10ft Truss" twice in one sentence: ``10 foot square truss
+    sticks, Truss, F.27.95``. One line has to lead outright: two lines each
     sharing a word is a question, the same as two lines matching the hint.
     """
     scored = sorted(((len(_shared_line_words(fields, line)), line) for line in lines),
@@ -1124,7 +1124,7 @@ def suggest_spend_category(txn, rules=None, fr_line=None, fields=None, funding_r
        Matching it back to the row is reading the Treasurer's own answer.
     3. **What the request the memo quotes was awarded for**, when the line is
        not known but every line of the request is awarded for the same
-       category: ``Meyer foam, foam, (F.27.82)`` on a request whose three lines
+       category: ``Acoustic foam, foam, (F.27.90)`` on a request whose three lines
        are all Equipment - Capital is Equipment - Capital, whichever line it is.
     4. **The rule table**, in priority order. The seeded rules put Workday's
        own spend category matched exactly first, then the ledger account
@@ -1359,8 +1359,8 @@ def event_name_from_transaction(txn):
        is read off any line that carries it.
 
     2. The event alone, ``"BRASA Carnival C26"``. There is nothing in the text
-       to distinguish that from any other short memo: "VOX Q225 Theatre
-       Software" is the same shape and is not an event, so it is only read
+       to distinguish that from any other short memo: "Q225 lighting console
+       software" is the same shape and is not an event, so it is only read
        off a document Workday calls an Internal Service Delivery, which is LNL
        invoicing somebody and is therefore about work LNL did.
 

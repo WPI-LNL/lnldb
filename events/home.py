@@ -3,7 +3,9 @@ What the Home page ("my work") shows each person.
 
 Home lists only what the person looking at it can act on, each with a link
 straight to the task. Who sees a section follows the same permissions as the
-page it links to, so Home never offers a door that then refuses you.
+page it links to, so Home never offers a door that then refuses you. Hidden
+and test events show only to those the event lists would show them to
+(events.views.list.visible_events).
 
 * Everyone in LNL: a check-in bar while an event is on, the events they are
   crewing or chiefing next, what they owe after an event they chiefed (a crew
@@ -24,13 +26,13 @@ groups. A section with no row there shows, in its default place.
 import datetime
 
 from django.conf import settings
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 
 from data.models import HOME_SECTIONS, HomeSection
 from events.models import BaseEvent, CCR_DELTA, CCReport
-from events.views.list import events_url
+from events.views.list import events_url, needs_chief, visible_events
 
 #: How many rows a section shows before it points to the full list.
 SHOW = 5
@@ -105,18 +107,15 @@ def _owed_after_events(user, now):
     return rows
 
 
-def _needs_chief(now):
+def _needs_chief(user, now):
     """ The Needs a chief list's own rule (events.views.list.findchief), limited to the next three weeks. """
-    return BaseEvent.objects.filter(LIVE, Q(event_status="Incoming") | Q(event_status="Confirmed"))\
-        .annotate(num_ccs=Count('ccinstances'))\
-        .filter(Q(Event___ccs_needed__gt=F('num_ccs')) |
-                Q(num_ccs__lt=Count('serviceinstance__service__category', distinct=True)))\
-        .filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)\
-        .select_related('location').distinct().order_by('datetime_start')
+    events = BaseEvent.objects.filter(LIVE, Q(event_status="Incoming") | Q(event_status="Confirmed"))\
+        .filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
+    return needs_chief(visible_events(user, events)).select_related('location').order_by('datetime_start')
 
 
-def _awaiting_approval(now):
-    return BaseEvent.objects.filter(LIVE, approved=False, datetime_end__gte=now)\
+def _awaiting_approval(user, now):
+    return visible_events(user, BaseEvent.objects.filter(LIVE, approved=False, datetime_end__gte=now))\
         .select_related('location').order_by('datetime_start')
 
 
@@ -172,14 +171,14 @@ def _this_term(user, now):
     ]
 
 
-def _soon(now):
+def _soon(user, now):
     """ What the club has on from today until the end of the day LANDING_TIMEDELTA hours from now. """
     hours = settings.LANDING_TIMEDELTA or 48
     today_min = timezone.make_aware(datetime.datetime.combine(timezone.localdate(now), datetime.time.min))
     end = timezone.localtime(now + datetime.timedelta(hours=hours))
     end_max = timezone.make_aware(datetime.datetime.combine(end.date(), datetime.time.max))
-    events = BaseEvent.objects.filter(
-        Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max)))\
+    events = visible_events(user, BaseEvent.objects.filter(
+        Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))))\
         .filter(approved=True).exclude(Q(closed=True) | Q(cancelled=True))\
         .select_related('location').prefetch_related('org', 'ccinstances__crew_chief').order_by('datetime_start')
     return events, max(round(hours / 24), 2)
@@ -247,20 +246,20 @@ def build(user, now=None):
             add(Section('term', 'This term', counts=counts,
                         note='%s term, since %s %d' % (term.code, term.first.strftime('%b'), term.first.day)))
         if allowed('soon'):
-            events, days = _soon(now)
+            events, days = _soon(user, now)
             calendar = events_url('upcoming', view='calendar') if user.has_perm('events.view_events') else None
             add(Section('soon', 'Happening in the next %d days' % days, events, more_url=calendar,
                         more_label='Calendar', empty='Nothing is on in the next %d days.' % days))
 
     if allowed('chief') and user.has_perm('events.can_chief_event') and user.has_perm('events.view_events'):
-        events = _needs_chief(now)
+        events = _needs_chief(user, now)
         add(Section('chief', 'Needs a chief in the next three weeks', events[:SHOW],
                     total=events.count(), more_url=events_url('needs-chief'),
                     more_label='Every event that needs a chief',
                     empty='Every event in the next three weeks has its chiefs.'))
 
     if allowed('approve') and user.has_perm('events.approve_event'):
-        events = _awaiting_approval(now)
+        events = _awaiting_approval(user, now)
         add(Section('approve', 'Waiting for approval', events[:SHOW], total=events.count(),
                     more_url=events_url('incoming'), more_label='Incoming events',
                     empty='Nothing is waiting for approval.'))
@@ -268,7 +267,8 @@ def build(user, now=None):
     if allowed('money'):
         counts = []
         if user.has_perm('events.review_event'):
-            n = BaseEvent.objects.filter(LIVE, approved=True, reviewed=False, datetime_end__lte=now).count()
+            n = visible_events(user, BaseEvent.objects.filter(LIVE, approved=True, reviewed=False,
+                                                              datetime_end__lte=now)).count()
             counts.append(('Waiting for billing review', n, events_url('pending-review')))
         if user.has_perm('events.bill_event'):
             from finance.billing import CREATE_ISD, READY, billing_items, by_stage

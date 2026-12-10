@@ -49,6 +49,7 @@ urlpatterns = [
     re_path(r'^transaction/(?P<pk>\d+)/$', views.transaction_detail, name="txn-detail"),
     re_path(r'^entry/(?P<pk>\d+)/$', views.entry_detail, name="entry-detail"),
     re_path(r'^entry/(?P<pk>\d+)/delete/$', views.entry_delete, name="entry-delete"),
+    re_path(r'^receipts/(?P<kind>entry|encumbrance)/(?P<pk>\d+)/$', views.receipt, name="receipt"),
     re_path(r'^transaction/(?P<pk>\d+)/remove/$', views.remove_line, name="txn-remove"),
 
     # Page 5: project tag explorer

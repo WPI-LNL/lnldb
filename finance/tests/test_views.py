@@ -140,12 +140,17 @@ class PermissionTests(FinanceViewTestCase):
         return tabs + actions
 
     def test_finance_menu_lists_the_tabs_for_a_member(self):
-        self.grant('view_subledger')
+        self.grant('view_subledger', 'view_fundingrequest')
         self.assertEqual(self.finance_menu(), [
             'Dashboard', 'Ledger', 'Events', 'Balances', 'Projects', 'SGA Funding', 'Reports'])
 
+    def test_sga_funding_asks_for_what_its_page_checks(self):
+        """ The funding request pages check view_fundingrequest, so the ledger permission alone doesn't show it. """
+        self.grant('view_subledger')
+        self.assertNotIn('SGA Funding', self.finance_menu())
+
     def test_finance_menu_adds_what_the_treasurer_can_do(self):
-        self.grant('view_subledger', 'edit_subledger', 'import_workdaytransaction')
+        self.grant('view_subledger', 'view_fundingrequest', 'edit_subledger', 'import_workdaytransaction')
         self.user.user_permissions.add(Permission.objects.get(
             codename='bill_event', content_type__app_label='events'))
         self.assertEqual(self.finance_menu(), [

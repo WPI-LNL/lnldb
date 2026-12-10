@@ -425,6 +425,13 @@ class TrainingTests(ViewTestCase):
         record(1, revoked=True)
         self.assertEqual(counts(), forever)
 
+    def test_authorization_is_open_to_any_signed_in_account(self):
+        # On purpose: Campus Police and campus administrators sign in with WPI accounts that hold no LNL permissions.
+        self.client.force_login(UserFactory(password='x', is_superuser=False))
+        self.assertOk(self.client.get(reverse("members:authorization")))
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("members:authorization")).status_code, 302)
+
     def test_authorization_uses_type_flag(self):
         # Only types flagged as authorizing above-stage access put people on the CPD page
         self.assertOk(self.client.get(reverse("members:authorization")))

@@ -495,7 +495,8 @@ class AccountsTestCase(ViewTestCase):
         request = self.request_factory.get("/", {'term': 'test'})
         request.user = self.user
         lookup = lookups.UserLookup()
-        self.assertTrue(lookup.check_auth(request))
+        # Allowed means "doesn't raise": ajax_select ignores what check_auth returns.
+        self.assertIsNone(lookup.check_auth(request))
 
         # Test get_query with bogus query
         self.assertEqual(list(lookup.get_query('1234', request, False)), [])
@@ -531,10 +532,10 @@ class AccountsTestCase(ViewTestCase):
         member_lookup = lookups.MemberLookup()
         assoc_lookup = lookups.AssocMemberLookup()
 
-        # Check auth
-        self.assertTrue(officer_lookup.check_auth(request))
-        self.assertTrue(member_lookup.check_auth(request))
-        self.assertTrue(assoc_lookup.check_auth(request))
+        # Check auth: allowed means "doesn't raise"
+        self.assertIsNone(officer_lookup.check_auth(request))
+        self.assertIsNone(member_lookup.check_auth(request))
+        self.assertIsNone(assoc_lookup.check_auth(request))
 
         # Test get_query
         self.assertIn(self.user, list(officer_lookup.get_query('test user', request)))
@@ -545,6 +546,56 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(officer_lookup.format_match(self.user), "&nbsp;<strong>[testuser]</strong>")
         self.assertEqual(member_lookup.format_match(self.user), "&nbsp;<strong>[testuser]</strong>")
         self.assertEqual(assoc_lookup.format_match(self.user), "&nbsp;<strong>[testuser]</strong>")
+
+
+class LookupEndpointPermissionTests(test.TestCase):
+    """
+    The people pickers over HTTP, the only way they are really called. ajax_select
+    discards what check_auth returns, so only a raise refuses; calling the method
+    directly can't show whether a refusal has any effect.
+    """
+    PEOPLE_CHANNELS = ('Users', 'Attendees', 'Officers', 'Members', 'AssocMembers')
+
+    def setUp(self):
+        self.officer = Group.objects.get_or_create(name='Officer')[0]
+        self.target = UserFactory.create(username='zelda', first_name='Zelda', last_name='Quist')
+        self.target.groups.add(self.officer)
+        self.client_account = UserFactory.create(username='client', password='x', is_superuser=False)
+        self.member = UserFactory.create(username='member', password='x', is_superuser=False)
+        self.member.groups.add(Group.objects.get_or_create(name='Active')[0])
+
+    def get(self, channel):
+        return self.client.get('/db/lookups/ajax_lookup/%s' % channel, {'term': 'Zelda'})
+
+    def test_anyone_signed_out_is_refused(self):
+        for channel in self.PEOPLE_CHANNELS:
+            with self.subTest(channel=channel):
+                response = self.get(channel)
+                self.assertEqual(response.status_code, 403)
+                self.assertNotIn(b'zelda', response.content.lower())
+
+    def test_an_account_outside_lnl_is_refused(self):
+        self.client.force_login(self.client_account)
+        for channel in self.PEOPLE_CHANNELS:
+            with self.subTest(channel=channel):
+                self.assertEqual(self.get(channel).status_code, 403)
+
+    def test_a_member_may_search(self):
+        self.client.force_login(self.member)
+        for channel in self.PEOPLE_CHANNELS:
+            with self.subTest(channel=channel):
+                response = self.get(channel)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b'zelda', response.content.lower())
+
+    def test_a_client_in_charge_of_an_organization_may_search_users_only(self):
+        # They add their own organization's people on its edit page (events.views.orgs.orgedit).
+        OrgFactory.create(name='Some Client', user_in_charge=self.client_account)
+        self.client.force_login(self.client_account)
+        self.assertEqual(self.get('Users').status_code, 200)
+        for channel in ('Attendees', 'Officers', 'Members', 'AssocMembers'):
+            with self.subTest(channel=channel):
+                self.assertEqual(self.get(channel).status_code, 403)
 
 
 class UserTestCase(test.TestCase):

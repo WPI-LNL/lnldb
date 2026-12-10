@@ -126,6 +126,29 @@ def build_redirect(request, **kwargs):
     return HttpResponseRedirect(request.path + '?' + urlencode(kwargs))
 
 
+def visible_events(user, events):
+    """ Leave out hidden events and test events for anyone not allowed to see them, as every event list does. """
+    if not user.has_perm('events.view_hidden_event'):
+        events = events.exclude(sensitive=True)
+    if not user.has_perm('events.view_test_event'):
+        events = events.exclude(test_event=True)
+    return events
+
+
+def needs_chief(events):
+    """
+    The Needs a chief rule: fewer crew chiefs than the event needs, which is
+    ``ccs_needed`` on a pre-2019 event and one per service category on any.
+
+    The chiefs are counted distinct because the same query joins the services:
+    without it, each chief counts once per service, and an event with two
+    services and one chief looks fully staffed.
+    """
+    return events.annotate(num_ccs=Count('ccinstances', distinct=True))\
+        .filter(Q(Event___ccs_needed__gt=F('num_ccs')) |
+                Q(num_ccs__lt=Count('serviceinstance__service__category', distinct=True))).distinct()
+
+
 def filter_events(request, context, events, start, end, prefetch_org=False, prefetch_cc=False, prefetch_billing=False,
                   hide_unapproved=False, event2019=False, sort='-datetime_start'):
     """
@@ -146,10 +169,7 @@ def filter_events(request, context, events, start, end, prefetch_org=False, pref
     :param sort: String - Default field to sort by (prepend "-" for reverse)
     :returns: Queryset of events and updated context dictionary
     """
-    if not request.user.has_perm('events.view_hidden_event'):
-        events = events.exclude(sensitive=True)
-    if not request.user.has_perm('events.view_test_event'):
-        events = events.exclude(test_event=True)
+    events = visible_events(request.user, events)
     if not request.user.has_perm('events.approve_event') and hide_unapproved:
         events = events.exclude(approved=False)
     if prefetch_billing or prefetch_cc:
@@ -500,10 +520,8 @@ def findchief(request, start=None, end=None):
             and request.COOKIES['projection'] != 'show'):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
-    events = BaseEvent.objects.filter(Q(event_status="Incoming") | Q(event_status="Confirmed")).exclude(Q(closed=True) | Q(cancelled=True))\
-        .annotate(num_ccs=Count('ccinstances'))\
-        .filter(Q(Event___ccs_needed__gt=F('num_ccs')) |
-                Q(num_ccs__lt=Count('serviceinstance__service__category', distinct=True))).distinct()
+    events = needs_chief(BaseEvent.objects.filter(Q(event_status="Incoming") | Q(event_status="Confirmed"))
+                         .exclude(Q(closed=True) | Q(cancelled=True)))
 
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')
 

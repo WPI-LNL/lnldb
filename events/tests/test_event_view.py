@@ -1586,6 +1586,31 @@ class EventBasicViewTest(ViewTestCase):
                              reverse("events:detail", args=[self.e.pk]))
         self.assertFalse(models.CCReport.objects.filter(event=self.e.pk, crew_chief=self.user).exists())
 
+    def _billed_for_worktag(self, **fields):
+        event = Event2019Factory.create(reviewed=True, **fields)
+        Billing.objects.create(event=event, date_billed=timezone.now().date(), amount=500.00)
+        return event
+
+    def test_worktag_form_prefills_from_its_own_client_only(self):
+        # The pre-fill used to be written into the class's shared initial dict, so it reached the next client's form.
+        for codename in ('view_events', 'edit_org_billing'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        first = OrgFactory.create(name='Client A', workday_fund=810, worktag='1111-AG')
+        second = OrgFactory.create(name='Client B', workday_fund=110, worktag='2222-CC')
+        blank = self._billed_for_worktag(event_name='No fund yet', billing_org=first)
+        own = self._billed_for_worktag(event_name='Has its own', billing_org=second, workday_fund=110,
+                                       worktag='3333-GF')
+        form = self.client.get(reverse("events:worktag-form", args=[blank.pk])).context['form']
+        self.assertEqual((form['workday_fund'].value(), form['worktag'].value()), (810, '1111-AG'))
+        form = self.client.get(reverse("events:worktag-form", args=[own.pk])).context['form']
+        self.assertEqual((form['workday_fund'].value(), form['worktag'].value()), (110, '3333-GF'))
+
+    def test_worktag_form_for_an_event_with_no_client(self):
+        for codename in ('view_events', 'edit_org_billing'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        event = self._billed_for_worktag(event_name='Nobody to bill')
+        self.assertOk(self.client.get(reverse("events:worktag-form", args=[event.pk])))
+
     def test_workday_entry(self):
         self.setup()
 
@@ -1807,9 +1832,9 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertIn('projection=only', resp.redirect_chain[-1][0])
 
     def base_cal_json(self, url):
-        # Reset permissions
-        permission = Permission.objects.get(codename="view_test_event")
-        self.user.user_permissions.remove(permission)
+        # Reset permissions (generic_list grants both)
+        for codename in ("view_test_event", "view_hidden_event"):
+            self.user.user_permissions.remove(Permission.objects.get(codename=codename))
 
         # Check that page loads ok (should not include either event)
         resp = self.client.get(reverse(url))
@@ -1837,8 +1862,13 @@ class EventListBasicViewTest(ViewTestCase):
         self.e.sensitive = True
         self.e.save()
 
-        # Add view_hidden_event permission
+        # event_view_sensitive is about internal notes, not hidden events: the calendar follows the lists
         permission = Permission.objects.get(codename="event_view_sensitive")
+        self.user.user_permissions.add(permission)
+        self.assertNotContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "Test Event")
+
+        # Add view_hidden_event permission
+        permission = Permission.objects.get(codename="view_hidden_event")
         self.user.user_permissions.add(permission)
 
         self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "Test Event")
@@ -2289,8 +2319,9 @@ class LookupTests(ViewTestCase):
         request.user = self.user
         lookup = lookups.OrgLookup()
         lookup_limited = lookups.UserLimitedOrgLookup()
-        self.assertTrue(lookup.check_auth(request))
-        self.assertTrue(lookup_limited.check_auth(request))
+        # Allowed means "doesn't raise": ajax_select ignores what check_auth returns.
+        self.assertIsNone(lookup.check_auth(request))
+        self.assertIsNone(lookup_limited.check_auth(request))
 
         # Test get_query with bogus query
         self.assertEqual(list(lookup.get_query('1234', request)), [])
@@ -2309,6 +2340,16 @@ class LookupTests(ViewTestCase):
         # Test format_match with default user
         self.assertEqual(lookup.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
         self.assertEqual(lookup_limited.format_match(org), "&nbsp;<strong>Lens &amp; Lights</strong>")
+
+    def test_client_lookups_refuse_anyone_signed_out(self):
+        # Over HTTP, because ajax_select discards check_auth's return value: only a raise refuses.
+        OrgFactory.create(name="Quokka Society", shortname="QS")
+        self.client.logout()
+        for channel in ('Orgs', 'UserLimitedOrgs'):
+            with self.subTest(channel=channel):
+                response = self.client.get('/db/lookups/ajax_lookup/%s' % channel, {'term': 'Quokka'})
+                self.assertEqual(response.status_code, 403)
+                self.assertNotIn(b'Quokka', response.content)
 
 
 class OneEventListTests(ViewTestCase):
@@ -2344,3 +2385,12 @@ class OneEventListTests(ViewTestCase):
 
     def test_a_status_not_yours_is_refused(self):
         self.assertOk(self.client.get(reverse('events:list') + '?status=pre-request'), 403)
+
+
+class EventFormFieldTests(TestCase):
+    def test_the_cancellation_reason_is_the_forms_own_field(self):
+        # A trailing comma made it a tuple, so the model's field (labelled "Cancelled reason") was used instead.
+        from events.forms import InternalEventForm2019
+        field = InternalEventForm2019.base_fields['cancelled_reason']
+        self.assertEqual(field.label, 'Reason for cancellation')
+        self.assertFalse(field.required)

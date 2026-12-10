@@ -119,9 +119,11 @@ read-only or hidden depending on these permissions, so one form serves a chief, 
 Sensitive and test events
 -------------------------
 
-- ``sensitive``: only people tied to the event, or with ``events.view_hidden_event``, see it. Lists, calendars,
+- ``sensitive``: only people tied to the event, or with ``events.view_hidden_event``, see it. Lists, calendars, Home,
   meeting notices and the approval warning leave it out or count it without its name.
 - ``test_event``: kept out of feeds, notices and edit emails; seen only with ``events.view_test_event``.
+- Lists, calendars and Home apply both rules through ``events.views.list.visible_events``.
+  ``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
 
 Pages
 -----

@@ -771,9 +771,7 @@ class InternalEventForm2019(FieldAccessForm):
     datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
     max_crew = forms.IntegerField(label="Maximum crew", help_text="Include this to enforce an occupancy limit",
                                   required=False)
-    # The comma at the end makes this a tuple, not a field, so the model's own field (with the TextInput widget from
-    # Meta) is used instead. Left as it is, because the page works.
-    cancelled_reason = forms.CharField(label="Reason for cancellation", required=False),
+    cancelled_reason = forms.CharField(label="Reason for cancellation", required=False)
     # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
     reference_code = forms.CharField(validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}")], required = False)
     applied_fees = ModelMultipleChoiceField(
