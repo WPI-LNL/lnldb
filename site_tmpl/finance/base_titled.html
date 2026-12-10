@@ -1,4 +1,4 @@
-{# A finance page with a header of its own: where it is, what it is, and what can be done from here. #}
+{# A finance page with the site's page header (lnl-page-head): where it is, what it is, and what can be done from here. #}
 {% extends 'finance/base_finance.html' %}
 
 {% comment %}
@@ -12,12 +12,12 @@
     fin_head_class to d-print-none, so a sheet does not carry the title twice.
 {% endcomment %}
 {% block fin_head %}
-    <div class="fin-page-head {% block fin_head_class %}{% endblock %}">
-        <div class="fin-page-heading">
+    <div class="lnl-page-head {% block fin_head_class %}{% endblock %}">
+        <div class="lnl-page-heading">
             {% block fin_back %}{% endblock %}
-            <h3 class="fin-page-title">{% block fin_title %}{{ h2 }}{% endblock %}</h3>
-            <div class="fin-page-sub">{% block fin_sub %}{% endblock %}</div>
+            <h1 class="lnl-page-title">{% block fin_title %}{{ h2 }}{% endblock %}</h1>
+            <div class="lnl-page-sub">{% block fin_sub %}{% endblock %}</div>
         </div>
-        <div class="fin-page-actions d-print-none">{% block fin_actions %}{% endblock %}</div>
+        <div class="lnl-page-actions d-print-none">{% block fin_actions %}{% endblock %}</div>
     </div>
 {% endblock %}

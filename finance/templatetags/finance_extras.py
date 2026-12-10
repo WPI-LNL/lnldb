@@ -315,13 +315,12 @@ def sort_indicator(context, column):
     return mark_safe('<span class="fin-sort-arrow">%s</span>' % arrow)
 
 
-# fin-tag on a finance page. The event page draws these badges too and does not
-# load finance.css, so Bootstrap's own classes stay as what it falls back on;
-# finance.css comes later and overrides them.
-BADGE_PLAIN = 'badge text-bg-secondary fin-tag'
-BADGE_OK = 'badge text-bg-success fin-tag is-ok'
-BADGE_WARN = 'badge text-bg-warning fin-tag is-warn'
-BADGE_INFO = 'badge text-bg-info fin-tag is-info'
+# The site's tag (lnl-theme.css), so the event page, which does not load
+# finance.css, draws the same mark; fin-tag and its is-* tone on a finance page.
+BADGE_PLAIN = 'lnl-tag fin-tag'
+BADGE_OK = 'lnl-tag lnl-tag-ok fin-tag is-ok'
+BADGE_WARN = 'lnl-tag lnl-tag-warn fin-tag is-warn'
+BADGE_INFO = 'lnl-tag lnl-tag-info fin-tag is-info'
 
 
 @register.filter

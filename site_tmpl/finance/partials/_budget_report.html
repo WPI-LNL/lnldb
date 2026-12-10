@@ -64,7 +64,7 @@
                         <div><dt>Date spent</dt><dd>{% if item.last_date %}{{ item.last_date|date:"M j, Y" }}{% if item.purchases|length > 1 %} <span class="fin-muted">(the last day)</span>{% endif %}{% else %}<span class="fin-na">&mdash;</span>{% endif %}</dd></div>
                         <div><dt><label for="undergraduates-{{ item.line.pk }}">Undergraduates</label></dt><dd>
                             {% if can_edit_lines %}
-                                <input type="number" min="0" step="1" class="form-control form-control-sm fin-brf-count"
+                                <input type="number" min="0" step="1" class="form-control fin-brf-count"
                                        id="undergraduates-{{ item.line.pk }}" name="undergraduates-{{ item.line.pk }}"
                                        value="{{ item.line.undergraduates|default_if_none:'' }}"
                                        title="How many undergraduates benefited, as SGA's form asks">

@@ -286,21 +286,20 @@ Page layout
 ~~~~~~~~~~~
 
 ``finance/base_finance.html`` draws the filter bar. Every page extends
-``finance/base_titled.html`` on top of it, which draws the one page header:
-``fin_back`` is the way back from a record or a form, ``fin_title`` the title
-(``h2`` unless the page says otherwise), and ``fin_actions`` the buttons on the
-right. ``fin_sub`` is a line under the title for facts about this period or
+``finance/base_titled.html`` on top of it, which draws the site's page header
+(``lnl-page-head``, the same as every other page's): ``fin_back`` is the way back
+from a record or a form (an ``lnl-page-back`` link), ``fin_title`` the title (an
+``h1``), and ``fin_actions`` the buttons on the right. ``fin_sub`` is a line under the title for facts about this period or
 record, such as its date and amount. It never says what the page is for: a tab
 has no ``fin_sub`` unless it has a fact to give. How a page works goes in the
 help pages, or, if it has to be on the page, folded away in a ``fin-howto``
 ``<details>`` so the page opens on its figures. A page with its own printed
 heading sets ``fin_head_class`` to ``d-print-none``.
 
-A button's size comes from where it sits, in ``finance.css``, not from a class:
-30px by default, and 22px in a table row, a card header or an alert. So
-``btn-sm`` has no place in these templates, with one exception:
-``partials/_billing_next_step.html`` also draws on the event page, which does
-not load ``finance.css``, and keeps its ``btn-sm``.
+A button's size comes from where it sits, in ``lnl-theme.css`` for the whole
+site, not from a class: 30px by default, and 22px in a table row, a card header
+or an alert. So ``btn-sm`` has no place in these templates, nor
+``form-control-sm``: a field is 30px like a standard button.
 
 Blue (``btn-primary``) is the one main action of a group, white (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
@@ -325,7 +324,7 @@ The colours are the site's tokens, set once for light mode and again under
 ``finance.css`` names them ``--fin-*`` and holds finance's type scale. A page's white
 surfaces are ``--fin-surface``, never a written ``#fff``. Any colour that
 carries words clears 4.5:1 against what it sits on, in both modes, and ``--fin-faint`` is for
-marks, never words. Status badges are ``fin-tag``. Spacing that a component does
+marks, never words. Status badges are ``fin-tag``; the badge filters also give them the site's ``lnl-tag``, so they look the same on the event page, which does not load ``finance.css``. Spacing that a component does
 not set itself uses the small ``fin-m*`` classes at the end of the file; inline
 styles are left only for table column widths and for what a script toggles or a
 value decides.

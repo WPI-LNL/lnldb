@@ -25,7 +25,7 @@
             <tbody>
             {% for event in events %}
                 <tr>
-                    <td>{{ event.event_name }}{% if event.test_event %}<span class="lnl-tag">Test</span>{% endif %}</td>
+                    <td>{{ event.event_name }}{% if event.test_event %} <span class="lnl-tag">Test</span>{% endif %}</td>
                     <td title="{{ event.datetime_end|when }}">{{ event.datetime_end|timesince }} ago</td>
                     <td>{{ event.location }}</td>
                     <td>{{ event.status }}</td>

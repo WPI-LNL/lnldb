@@ -71,4 +71,12 @@ No change to navigation, page structure or what anything does. No model or migra
   - Meetings: the page title is "Exec meeting" (the date is already under it), not "Exec Meeting on 2026-12-07".
   - Surveys: "at a glance" figures are stat tiles on the Surveys page and the event's Survey tab, coloured by class (`gpa_scale_class`) instead of inline `color: red`; "N/A" is the dash; charts in the site's chart colours. The unused `gpa_scale_emoji` filter removed.
   - Checked: all 25 pages in light mode at 1400px; full suite only the 7 known Windows failures.
+  - Committed as a04c649.
+- 2026-12-09, phase 5 built (finance onto the shared base):
+  - `finance/base_titled.html` draws the site's `lnl-page-head` (title an `h1`, was an `h3`); 27 back links are `lnl-page-back`; finance's own header rules removed from `finance.css`, keeping only a code or tag beside a title and the quiet note.
+  - `finance.css` no longer repeats the site theme: body, field and menu sizes, `code`, muted text, button sizing and the red link rule are the theme's; it keeps its small-capital labels, the compact button in a panel heading and the row X. Bootstrap's pale `text-warning` is the warning token site-wide (it made the dashboard's "Not settled" figure hard to read on white).
+  - The badge filters give `lnl-tag` plus `fin-tag`, so the event page draws the same tag without `finance.css`; Bootstrap badge classes gone from finance's Python.
+  - `btn-sm` and `form-control-sm` out of finance's templates (39), so `_billing_next_step.html`'s exception is gone and fields are 30px like buttons, as finance's rules say.
+  - Docs: `docs/reference/finance.rst` (page header, button and field sizes, tags).
+  - Checked: dashboard, ledger, queue, billing, balances, a funding request, an entry, a Workday line, Mark paid, a report, projects and the event's billing tab; full suite only the 7 known Windows failures.
   - Seen, left for their phases: finance's "Not settled" figure in `--fin-warn-strong` yellow is faint on white (phase 5); `events_cal.html` loads Tippy.js from unpkg, a CDN (phase 4: replace with Bootstrap's tooltip); row-label tables (`th` in `tbody` without `scope`) still bold (phase 3 facts list); client history table has no `thead` (phase 3).

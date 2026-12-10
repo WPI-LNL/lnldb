@@ -158,7 +158,7 @@ class BadgeTests(TestCase):
     def test_each_entry_type_gets_its_own_word_and_colour(self):
         expense = self._entry()
         self.assertIn('Expense', entry_badge(expense))
-        self.assertIn('text-bg-secondary fin-tag', entry_badge(expense))
+        self.assertIn('lnl-tag fin-tag', entry_badge(expense))
 
         encumbrance = self._entry(parent_transaction=None)
         self.assertIn('Encumbrance', entry_badge(encumbrance))

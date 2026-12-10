@@ -97,13 +97,13 @@
                 {% endif %}
 
                 <div class="mb-3">
-                    <input type="search" name="q" class="form-control form-control-sm" style="width:240px;"
+                    <input type="search" name="q" class="form-control" style="width:240px;"
                            placeholder="Search description, payee, memo, event…" value="{{ query }}">
                 </div>
 
                 {# The same words as the Type column, each matching exactly the rows that column labels with it. #}
                 <div class="mb-3">
-                    <select name="kind" class="form-select form-control-sm">
+                    <select name="kind" class="form-select">
                         <option value="">Any type</option>
                         {% for value, label in type_choices %}
                             <option value="{{ value }}" {% if active_filters.kind == value %}selected{% endif %}>{{ label }}</option>
@@ -112,7 +112,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="status" class="form-select form-control-sm">
+                    <select name="status" class="form-select">
                         <option value="">Any status</option>
                         {% for value, label in status_choices %}
                             <option value="{{ value }}" {% if active_filters.status == value %}selected{% endif %}>{{ label }}</option>
@@ -121,7 +121,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="category" class="form-select form-control-sm">
+                    <select name="category" class="form-select">
                         <option value="">Any category</option>
                         {% for value, label in category_choices %}
                             <option value="{{ value }}" {% if active_filters.category == value %}selected{% endif %}>{{ label }}</option>
@@ -130,7 +130,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="fund" class="form-select form-control-sm">
+                    <select name="fund" class="form-select">
                         <option value="">Any fund</option>
                         {% for value, label in fund_choices %}
                             <option value="{{ value }}" {% if active_filters.fund == value %}selected{% endif %}>{{ label }}</option>
@@ -139,7 +139,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <select name="project" class="form-select form-control-sm">
+                    <select name="project" class="form-select">
                         <option value="">Any project</option>
                         {# indented_label nests sub-projects; same source the form fields use #}
                         {% for tag in projects %}
@@ -306,7 +306,7 @@
                 <div class="fin-bulk-inner">
                     <span class="fin-bulk-count"><span id="fin-bulk-count">0</span> selected</span>
 
-                    <select name="action" class="form-select form-control-sm" id="fin-bulk-action">
+                    <select name="action" class="form-select" id="fin-bulk-action">
                         {% for value, label in bulk_form.fields.action.choices %}
                             <option value="{{ value }}">{{ label }}</option>
                         {% endfor %}

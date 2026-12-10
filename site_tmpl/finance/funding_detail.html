@@ -3,7 +3,7 @@
 {% load finance_extras %}
 {% load permissionif %}
 
-{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">&larr; SGA Funding</a>{% endblock %}
+{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}">&larr; SGA Funding</a>{% endblock %}
 {% block fin_title %}
     {{ fr.name }}
     {% if fr.reference %}<code>{{ fr.reference }}</code>{% endif %}

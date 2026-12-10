@@ -3,7 +3,7 @@
 {% load finance_extras %}
 
 {% block fin_head_class %}d-print-none{% endblock %}
-{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
+{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
 {% block fin_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}</span>{% endblock %}
 {% block fin_actions %}
     {% if pdf_url and can_view_receipts %}
@@ -48,15 +48,15 @@
                     <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
                     <div class="mb-3">
                         <label class="fin-regular" for="fin-report-from">From</label>
-                        <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control form-control-sm">
+                        <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control">
                     </div>
                     <div class="mb-3">
                         <label class="fin-regular" for="fin-report-to">to</label>
-                        <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control form-control-sm">
+                        <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control">
                     </div>
                     {% if fund_choices %}
                         <div class="mb-3">
-                            <select name="fund" class="form-select form-control-sm">
+                            <select name="fund" class="form-select">
                                 <option value="">Every fund</option>
                                 {% for choice in fund_choices %}
                                     <option value="{{ choice.slug }}" {% if fund and fund.pk == choice.pk %}selected{% endif %}>{{ choice.name }} only</option>
@@ -77,14 +77,14 @@
                     <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                     <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
                     <div class="mb-3">
-                        <select name="by" class="form-select form-control-sm" aria-label="Columns">
+                        <select name="by" class="form-select" aria-label="Columns">
                             {% for value, label in trend_groupings %}
                                 <option value="{{ value }}" {% if trend_by == value %}selected{% endif %}>{{ label }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-3">
-                        <select name="measure" class="form-select form-control-sm" aria-label="Count">
+                        <select name="measure" class="form-select" aria-label="Count">
                             {% for value, label in trend_measures %}
                                 <option value="{{ value }}" {% if trend_measure == value %}selected{% endif %}>{{ label }}</option>
                             {% endfor %}
@@ -101,7 +101,7 @@
                         <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                         <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
                         <div class="mb-3">
-                            <select name="request" class="form-select form-control-sm" aria-label="Funding request">
+                            <select name="request" class="form-select" aria-label="Funding request">
                                 {% for choice in fr_choices %}
                                     <option value="{{ choice.pk }}" {% if fr and fr.pk == choice.pk %}selected{% endif %}>{{ choice.picker_label }}</option>
                                 {% endfor %}
@@ -126,7 +126,7 @@
                         <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                         <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
                         <div class="mb-3">
-                            <select name="budget" class="form-select form-control-sm" aria-label="Budget">
+                            <select name="budget" class="form-select" aria-label="Budget">
                                 {% for choice in budget_choices %}
                                     <option value="{{ choice.pk }}" {% if budget and budget.pk == choice.pk %}selected{% endif %}>{{ choice.name }}</option>
                                 {% endfor %}

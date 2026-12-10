@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
+{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
 
 {% block fin_content %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}

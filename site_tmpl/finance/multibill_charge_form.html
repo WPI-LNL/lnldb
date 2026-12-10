@@ -3,7 +3,7 @@
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ bill.display_name }}</a>{% endblock %}
+{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; {{ bill.display_name }}</a>{% endblock %}
 
 {% block fin_content %}
     {% if bill.isd_number %}

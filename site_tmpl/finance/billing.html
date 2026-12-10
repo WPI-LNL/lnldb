@@ -429,7 +429,7 @@
                                         <input type="hidden" name="fund" value="{{ item.fund_number|default_if_none:'' }}">
                                         <input type="hidden" name="amount" value="{{ item.amount }}">
                                         <input type="hidden" name="entered_on" value="{% now 'Y-m-d' %}">
-                                        <input type="text" name="isd_number" class="form-control form-control-sm" placeholder="ISD number" aria-label="ISD number for {{ item.name }}" style="width:130px;" required>
+                                        <input type="text" name="isd_number" class="form-control" placeholder="ISD number" aria-label="ISD number for {{ item.name }}" style="width:130px;" required>
                                         <button type="submit" class="btn btn-primary">Record ISD</button>
                                     </form>
                                     <br>

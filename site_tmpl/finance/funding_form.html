@@ -4,7 +4,7 @@
 {% load finance_extras %}
 {% load static %}
 
-{% block fin_back %}<a class="fin-page-back d-print-none" href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}">&larr; {% if instance %}{{ instance.name }}{% else %}SGA Funding{% endif %}</a>{% endblock %}
+{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}">&larr; {% if instance %}{{ instance.name }}{% else %}SGA Funding{% endif %}</a>{% endblock %}
 
 {% block fin_content %}
     <div class="fin-panel">

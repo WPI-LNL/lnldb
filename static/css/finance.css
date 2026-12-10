@@ -46,24 +46,12 @@
 [data-bs-theme="dark"] { --fin-bar-bg: #3b4652; }
 
 /* ---- Type -----------------------------------------------------------------
-   One scale, so a size says what a thing is:
+   The site's scale (lnl-theme.css): 11 small capitals, 12 captions and buttons,
+   13 the body, 14 panel and row titles, 20 the page title, 19 and 22 a tile's
+   figure. The queue's 17px amount is finance's one exception, and the large
+   decorative icons of an empty state and the drop zone are not text.
 
-     11   small capitals: table heads, tile and field labels; tight captions
-     12   captions, notes and buttons
-     13   the body of the page: tables, forms, sentences
-     14   panel titles and row titles
-     20   the page title
-     19, 22   a tile's figure, inside a panel and on the page
-
-   The queue's 17px amount is the one exception, and the large decorative icons
-   of an empty state and the drop zone are not text. An icon takes the size of
-   the text beside it. */
-.fin-page { font-size: 13px; }
-.fin-page .form-control, .fin-page .form-select { font-size: 13px; }
-.fin-page .dropdown-menu,
-.fin-topbar .dropdown-menu { font-size: 13px; }
-.fin-page .form-text { font-size: 12px; color: var(--fin-muted); }
-
+   What finance draws in small capitals: */
 .fin-topbar-label,
 .fin-stat-label,
 .fin-jump-label,
@@ -81,48 +69,13 @@
     color: var(--fin-muted);
 }
 
-/* Bootstrap's own muted and warning text, brought into line with ours: both
-   are written out by templates and filters that cannot say fin-muted. */
-.fin-page .text-muted { color: var(--fin-muted); }
-.fin-page .text-warning { color: var(--fin-warn); }
-
-/* A reference number, an account code: quiet, and not Bootstrap's pink, which
-   reads as an error on a page where colour is meant to mean something. */
-.fin-page code {
-    padding: 1px 4px;
-    color: var(--fin-text-soft);
-    background: var(--fin-surface-tint);
-    border-radius: 3px;
-}
-
 /* ---- Buttons --------------------------------------------------------------
-   A button's size follows from where it sits, not from a class chosen button
-   by button, so a new page and a form library's own submit button come out
-   right without being told.
-
-     Standard, 30px: page actions, form footers, filter bars, banners. The same
-     height as the queue's fields, so a button and a box line up.
-     Compact, 22px: inside running content -- a table row, a panel heading, a
-     line of an alert -- where a taller button would push the line apart. */
-.fin-topbar .btn,
-.fin-page .btn {
-    padding: 5px 10px;
-    font-size: 12px;
-    line-height: 1.5;
-    border-radius: 3px;
+   Sized by where they sit, for the whole site (lnl-theme.css). A panel's
+   heading is finance's own place for a compact one. */
+.fin-panel-head .btn {
+    --bs-btn-padding-y: 1px;
+    --bs-btn-padding-x: 6px;
 }
-
-.fin-panel-head .btn,
-.fin-page .fin-table .btn,
-.fin-page .alert .btn {
-    padding: 1px 5px;
-}
-
-/* Bootstrap defines .btn-link after .text-danger, so without this every red
-   Remove and Delete link comes out the same blue as a safe one. */
-.btn-link.text-danger,
-.btn-link.text-danger:hover,
-.btn-link.text-danger:focus { color: var(--fin-alert); }
 
 /* The X that removes a row. One size in every table, and a target of 24px by
    22px, since a mark this small is otherwise hard to hit. Its column has no
@@ -331,33 +284,12 @@
 .fin-balance-table .fin-row-idle > td a { color: var(--fin-muted); }
 
 /* ---- Page header ----------------------------------------------------------
-   The top of every tab and record: where you came from, what this is, and what
-   can be done from here. See finance/base_titled.html. */
-.fin-page-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 8px 16px;
-    margin: 0 0 14px;
-    padding: 0 0 10px;
-    border-bottom: 1px solid var(--fin-border);
-}
-.fin-page-heading { flex: 1 1 320px; min-width: 0; }
-.fin-page-back { display: inline-block; margin-bottom: 2px; font-size: 12px; }
-.fin-page-title { margin: 0 0 2px; font-size: 20px; font-weight: 600; color: var(--fin-text); }
-.fin-page-title code { font-size: 12px; font-weight: 400; vertical-align: 3px; }
-.fin-page-title .fin-tag { vertical-align: 3px; }
+   The site's header (lnl-page-head in lnl-theme.css; see finance/base_titled.html).
+   What finance adds: a code or a tag beside a title, and a quiet note after it. */
+.lnl-page-title code { font-size: 12px; font-weight: 400; vertical-align: 3px; }
+.lnl-page-title .fin-tag { vertical-align: 3px; }
 .fin-page-note { font-size: 13px; font-weight: 400; color: var(--fin-muted); }
-.fin-page-sub { color: var(--fin-muted); }
-.fin-page-sub:empty { display: none; }
-.fin-page-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
-}
-.fin-page-actions .dropdown-menu { min-width: 170px; }
+.lnl-page-actions .dropdown-menu { min-width: 170px; }
 
 
 /* ---- Panels --------------------------------------------------------------- */

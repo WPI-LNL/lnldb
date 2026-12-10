@@ -175,7 +175,7 @@ small, .small { font-size: var(--lnl-fs-caption); }
 /* Headings inside a page's content follow the same scale. A page's own title is
    .lnl-page-title; a section's is .lnl-section-title. Bare h1 to h6 left over in older
    templates land on the nearest step rather than Bootstrap's 35px and 30px. :where()
-   keeps these at one class's weight, so any titled heading (.fin-page-title,
+   keeps these at one class's weight, so any titled heading (.lnl-page-title,
    .lnl-section-title, .card-title) still sets its own size. */
 .content :where(h1, .h1) { font-size: var(--lnl-fs-title); }
 .content :where(h2, .h2) { font-size: var(--lnl-fs-section); }
@@ -196,6 +196,10 @@ small, .small { font-size: var(--lnl-fs-caption); }
     letter-spacing: .4px;
     color: var(--bs-secondary-color);
 }
+
+/* Bootstrap's warning text is a yellow that fails 4.5:1 on white; the warning token's
+   brown-amber reads in both modes. */
+.text-warning { color: var(--lnl-warn) !important; }
 
 /* Figures line up in columns. */
 .table td, .table th, .lnl-num, .lnl-date { font-variant-numeric: tabular-nums; }
@@ -435,8 +439,8 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 
 /* ---- Page header: where you are, what this is, and what you can do from here ------
-   The same header on every page that has one (site_tmpl/base_page.html). Finance's
-   fin-page-head is the model. */
+   The same header on every page, finance's included (finance/base_titled.html draws it
+   from its own blocks). See docs/develop/front-end.rst, "Page headers". */
 .lnl-page-head {
     display: flex;
     flex-wrap: wrap;
@@ -627,6 +631,8 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
     white-space: nowrap;
 }
 .lnl-page-title .lnl-status { vertical-align: .3em; }
+/* Alone in a table cell (a status column) a tag lines up with the column. */
+.table td > .lnl-tag:only-child, .table td > .lnl-status:only-child { margin-left: 0; }
 .lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
 .lnl-status-waiting { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
 .lnl-status-done { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); }

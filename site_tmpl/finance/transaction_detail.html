@@ -6,9 +6,9 @@
 
 {% block fin_back %}
     {% if can_edit and not txn.is_reconciled %}
-        <a class="fin-page-back d-print-none" href="{% url 'finance:queue' %}?{{ filter_state.querystring }}">&larr; Queue</a>
+        <a class="lnl-page-back d-print-none" href="{% url 'finance:queue' %}?{{ filter_state.querystring }}">&larr; Queue</a>
     {% else %}
-        <a class="fin-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>
+        <a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>
     {% endif %}
 {% endblock %}
 {% block fin_title %}{{ txn.payee|default:"Workday line" }}{% endblock %}

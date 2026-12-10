@@ -48,7 +48,7 @@
                 <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                 <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
                 <div class="mb-3">
-                    <select name="flag" class="form-select form-control-sm" onchange="this.form.submit()">
+                    <select name="flag" class="form-select" onchange="this.form.submit()">
                         <option value="">Every event</option>
                         {% for key, label, count in flag_options %}
                             <option value="{{ key }}" {% if active_flag == key %}selected{% endif %}>{{ label }} ({{ count }})</option>

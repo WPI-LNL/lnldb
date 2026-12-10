@@ -3,7 +3,7 @@
 {% load finance_extras %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="fin-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
+{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
 {% block fin_title %}{{ entry.description|default:"(untitled)" }}{% endblock %}
 {% block fin_sub %}Entry &middot; {{ entry.effective_date|date:"M j, Y" }} &middot; {{ entry.amount|money }}{% endblock %}
 

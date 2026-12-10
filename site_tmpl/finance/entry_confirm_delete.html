@@ -2,7 +2,7 @@
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="fin-page-back d-print-none" href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}">&larr; Back</a>{% endblock %}
+{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% if txn %}{% url 'finance:txn-detail' txn.pk %}{% else %}{% url 'finance:ledger' %}{% endif %}">&larr; Back</a>{% endblock %}
 
 {% block fin_content %}
     <div class="row">
