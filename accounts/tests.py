@@ -302,6 +302,51 @@ class AccountsTestCase(ViewTestCase):
         self.active.user_set.add(active_user)
         self.assertContains(self.client.get(reverse("accounts:secretary_dashboard")), "<th scope=\"row\">Quorum</th><td class=\"text-end lnl-num\">3</td>", html=True)
 
+    def test_secretary_activation_requirements(self):
+        """Activation needs 5 different events, 3 meetings and PIT 1 or higher; without the PIT they wait on PIT 1"""
+        from events.models import Hours
+        from meetings.models import Meeting, MeetingType
+        from projection.models import PITLevel, PitInstance, Projectionist
+
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="change_membership"))
+        now = timezone.now()
+        events = [Event2019Factory.create(event_name="Event %d" % i, datetime_start=now - timezone.timedelta(days=i + 1),
+                                          datetime_end=now - timezone.timedelta(days=i)) for i in range(5)]
+        general = MeetingType.objects.create(name="General")
+        meetings = [Meeting.objects.create(datetime=now - timezone.timedelta(days=i + 1), meeting_type=general)
+                    for i in range(3)]
+        pit1 = PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=0)
+        pit2 = PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
+        service = Service.objects.create(shortname="L1", longname="Lighting", base_cost=1, addtl_cost=1,
+                                         category=Category.objects.create(name="Lighting"))
+        service2 = Service.objects.create(shortname="S1", longname="Sound", base_cost=1, addtl_cost=1,
+                                          category=Category.objects.create(name="Sound"))
+
+        def associate(name, n_events, pit=None, pit_valid=True):
+            user = UserFactory.create(first_name=name, last_name="Tester")
+            self.associate.user_set.add(user)
+            for event in events[:n_events]:
+                Hours.objects.create(event=event, user=user, service=service, hours=2)
+            for meeting in meetings:
+                meeting.attendance.add(user)
+            if pit:
+                PitInstance.objects.create(projectionist=Projectionist.objects.create(user=user), pit_level=pit,
+                                           valid=pit_valid, created_on=now.date())
+            return user
+
+        ready = associate("Ready", 5, pit1)
+        higher_pit = associate("Higher", 5, pit2)
+        no_pit = associate("Nopit", 5)
+        invalid_pit = associate("Invalid", 5, pit1, pit_valid=False)
+        # Five hour entries, but only on three events: not enough.
+        repeats = associate("Repeats", 3, pit1)
+        for event in events[:2]:
+            Hours.objects.create(event=event, user=repeats, service=service2, hours=1)
+
+        context = self.client.get(reverse("accounts:secretary_dashboard")).context
+        self.assertCountEqual(context['members_to_activate'], [ready, higher_pit])
+        self.assertCountEqual(context['members_waiting_on_pit1'], [no_pit, invalid_pit])
 
     def test_shame(self):
         self.setup()

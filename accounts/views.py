@@ -22,6 +22,7 @@ from data.forms import form_footer
 from emails.generators import DefaultLNLEmailGenerator
 from events.models import Event2019, OfficeHour, CCReport
 from helpers import mixins, challenges
+from projection.models import PITLevel, PitInstance
 from slack.api import lookup_user, user_profile, check_presence, user_add, user_kick
 
 from . import forms
@@ -322,6 +323,11 @@ def secretary_dashboard(request):
     """
     Dashboard for the secretary. Lists important member counts used in voting and suggests users to activate,
     deactivate, associate, or take off away status.
+
+    An associate is suggested for activation when, in the last 17 weeks, they have crewed at least 5 different
+    events (several hour entries on one event count once) and attended at least 3 meetings, and they have a valid
+    PIT 1 or any higher PIT. Associates who meet the events and meetings but have no PIT 1 are listed separately as
+    waiting on PIT 1.
     """
     semester_ago = timezone.now() - timedelta(weeks=17)
     term_ago = timezone.now() - timedelta(weeks=8)
@@ -330,12 +336,16 @@ def secretary_dashboard(request):
     num_active = get_user_model().objects.filter(groups__name='Active').count()
     simple_majority = int(math.floor(num_active / 2.0)) + 1
     two_thirds_majority = int(math.ceil(num_active * 2 / 3.0))
-    members_to_activate = get_user_model().objects.filter(groups__name='Associate') \
-        .annotate(hours_count=Count(Case(When(hours__event__datetime_start__gte=semester_ago, then=F('hours'))),
-                                    distinct=True)).filter(hours_count__gte=5) \
-        .annotate(
-        meeting_count=Count(Case(When(meeting__datetime__gte=semester_ago, then=F('meeting'))), distinct=True)).filter(
-        meeting_count__gte=3)
+    activation_candidates = get_user_model().objects.filter(groups__name='Associate').annotate(
+        event_count=Count('hours__event', filter=Q(hours__event__datetime_start__gte=semester_ago), distinct=True),
+        meeting_count=Count('meeting', filter=Q(meeting__datetime__gte=semester_ago), distinct=True),
+    ).filter(event_count__gte=5, meeting_count__gte=3)
+    # PIT 1 or anything above it, which implies PIT 1.
+    pit1 = PITLevel.objects.filter(name_short='P1').order_by('ordering').first()
+    pit1_holders = PitInstance.objects.filter(valid=True, pit_level__ordering__gte=pit1.ordering) \
+        .values('projectionist__user') if pit1 else PitInstance.objects.none().values('projectionist__user')
+    members_to_activate = activation_candidates.filter(pk__in=pit1_holders)
+    members_waiting_on_pit1 = activation_candidates.exclude(pk__in=pit1_holders)
     members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away') \
         .annotate(hours_count=Count(Case(When(hours__event__datetime_start__gte=term_ago, then=F('hours'))),
                                     distinct=True)).filter(hours_count__lt=4) \
@@ -350,6 +360,7 @@ def secretary_dashboard(request):
     context['simple_majority'] = simple_majority
     context['two_thirds_majority'] = two_thirds_majority
     context['members_to_activate'] = members_to_activate
+    context['members_waiting_on_pit1'] = members_waiting_on_pit1
     context['members_to_deactivate'] = members_to_deactivate
     context['members_to_associate'] = members_to_associate
     context['members_on_away'] = members_on_away
