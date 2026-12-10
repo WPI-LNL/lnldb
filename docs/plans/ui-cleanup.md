@@ -1,6 +1,6 @@
 # LNLDB UI cleanup: one look across the whole app, based on finance
 
-Branch: `claudes-plan` (from `django-5.2`, which already holds `finance`, `bootstrap-update`, `ui-overhaul` and `remove-workshops`). Mode: Operate (public pages: Read). Brief agreed 2026-12-09. Status: **phase 1 built, waiting for review**.
+Branch: `claudes-plan` (from `django-5.2`, which already holds `finance`, `bootstrap-update`, `ui-overhaul` and `remove-workshops`). Mode: Operate (public pages: Read). Brief agreed 2026-12-09. Status: **done**, commits 8cad6e4, ce539bf, 2e31b1e, a04c649, 0a0eece, f15682a and the phase 7 commit.
 
 ## What was asked
 Clean up the UI and UX of the whole app so every part looks and works the same: fonts, spacing, colours, and the higher-level patterns. A cleanup, not an overhaul: the layout and navigation from parts 1 and 2 of the overhaul stay. The user likes finance's look, so finance is the base: everything else moves towards it, without copying it wholesale.
@@ -87,4 +87,11 @@ No change to navigation, page structure or what anything does. No model or migra
   - App-side leftovers: welcome page buttons (blue, then outline; no green or red), the access-request screen, signed-out and access-denied cards, onboarding widths, the laptop password box, the client survey's rating scale (no amber buttons), the last "Save Changes" inputs, finance's next-step partial, the Markdown help.
   - `_vendor_assets.html` no longer writes a `<style>` for public pages' icon sizes (in `public.css`).
   - Checked: every page template renders; login, welcome, maintenance and preferences screenshotted; full suite only the 7 known Windows failures. Images under `/assets/` (the public site's logos) only load where the public site is served, not on a dev machine.
-  - Seen, left for their phases: finance's "Not settled" figure in `--fin-warn-strong` yellow is faint on white (phase 5); `events_cal.html` loads Tippy.js from unpkg, a CDN (phase 4: replace with Bootstrap's tooltip); row-label tables (`th` in `tbody` without `scope`) still bold (phase 3 facts list); client history table has no `thead` (phase 3).
+  - Committed as f15682a.
+- 2026-12-09, phase 7 built (rules enforced, final pass):
+  - `data/tests/test_front_end.py` `DesignRuleTests`: no size classes, no green or amber buttons (the public login and 403 keep LNL yellow), tags not Bootstrap badges, no `<style>` blocks in page templates (finance's no-script fallback and a database page's own styles excepted), no point sizes, no literal None/True/False/N/A in table cells. The CDN check now also catches jsdelivr, unpkg and cdnjs (how FullCalendar and Tippy got in), and the Bootstrap 3 row-class check catches `error`.
+  - The new test caught finance's Billing tab counts (Bootstrap pills): they are the shared `lnl-count`. The unused `.lnl-label` rule removed.
+  - `docs/develop/front-end.rst`: count pills and the rule tests.
+  - Checked: Home, the event list and page, a member, the finance dashboard and Billing, a meeting and a client in dark mode at 1400px; the event page and finance dashboard at phone size; full suite only the known Windows failures.
+- Done. Not changed on purpose: model `verbose_name`s still in Title Case (office hours' "Start Time", notification names in Preferences) since changing them makes migrations; emails and client PDFs keep their own formats; the public-site frame keeps its look; finance's queue rows keep their coloured left edge (finance's own design).
+  - Seen in phase 1, all handled in later phases: finance's "Not settled" figure in `--fin-warn-strong` yellow is faint on white (phase 5); `events_cal.html` loads Tippy.js from unpkg, a CDN (phase 4: replace with Bootstrap's tooltip); row-label tables (`th` in `tbody` without `scope`) still bold (phase 3 facts list); client history table has no `thead` (phase 3).

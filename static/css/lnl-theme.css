@@ -188,15 +188,6 @@ small, .small { font-size: var(--lnl-fs-caption); }
 }
 .content :where(h1, h2, h3, h4, h5, h6) small { font-size: .8em; font-weight: 400; color: var(--bs-secondary-color); }
 
-/* Small capitals: the label above a value, a table's column names. */
-.lnl-label {
-    font-size: var(--lnl-fs-label);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .4px;
-    color: var(--bs-secondary-color);
-}
-
 /* Bootstrap's warning text is a yellow that fails 4.5:1 on white; the warning token's
    brown-amber reads in both modes. */
 .text-warning { color: var(--lnl-warn) !important; }

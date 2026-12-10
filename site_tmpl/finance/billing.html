@@ -11,7 +11,7 @@
     <ul class="nav nav-tabs fin-subnav d-print-none">
         {% for tab in tabs %}
             <li class="nav-item">
-                <a class="nav-link{% if tab.stage == stage %} active{% endif %}" href="?stage={{ tab.stage }}">{{ tab.label }} <span class="badge rounded-pill text-bg-secondary">{{ tab.count }}</span></a>
+                <a class="nav-link{% if tab.stage == stage %} active{% endif %}" href="?stage={{ tab.stage }}">{{ tab.label }} <span class="lnl-count">{{ tab.count }}</span></a>
             </li>
         {% endfor %}
     </ul>

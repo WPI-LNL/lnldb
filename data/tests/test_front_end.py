@@ -39,7 +39,7 @@ OLD_CLASSES = re.compile(
 CLASS_ATTR = re.compile(r'\bclass="([^"]*)"')
 OLD_DATA = re.compile(r'\bdata-(?:toggle|dismiss|parent|ride|slide)=')
 CDN = re.compile(r'(?:bootstrapcdn|code\.jquery\.com|ajax\.googleapis\.com/ajax/libs/jquery|'
-                 r'use\.fontawesome\.com|semantic-ui)')
+                 r'use\.fontawesome\.com|semantic-ui|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)')
 
 
 def our_templates():
@@ -166,11 +166,94 @@ class FrontEndTests(SimpleTestCase):
     def test_table_rows_use_bootstrap_5_colours(self):
         """ <tr class="warning"> coloured a row in Bootstrap 3; Bootstrap 5 needs table-warning. """
         row = re.compile(r'''<(?:tr|td|th)\b[^>]*\bclass=["']([^"']*)["']''')
-        token = re.compile(r'(?<![\w-])(?:warning|info|success|danger|active)(?![\w-])')
+        token = re.compile(r'(?<![\w-])(?:warning|info|success|danger|active|error)(?![\w-])')
         found = []
         for path, rel in our_templates():
             with open(path, encoding='utf-8') as f:
                 for value in row.findall(f.read()):
                     if token.search(re.sub(r'\{[%{].*?[%}]\}', ' ', value)):
                         found.append('%s: %s' % (rel, value))
+        self.assertEqual(found, [])
+
+
+#: The pages framed like the public website (base_static.html, base_error.html), which keep the public site's look:
+#: LNL yellow buttons belong to it.
+PUBLIC_PAGES = {'registration/login.html', '403.html'}
+
+
+class DesignRuleTests(SimpleTestCase):
+    """ The site's design rules (docs/develop/front-end.rst, "Shared pieces"), as far as a scan can tell. """
+
+    def test_a_buttons_size_comes_from_where_it_sits(self):
+        size = re.compile(r'(?<![\w-])(?:btn-sm|btn-lg|btn-group-sm|btn-group-lg|form-control-sm|form-select-sm)(?![\w-])')
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+            for value in class_values(text):
+                if size.search(value):
+                    found.append('%s: %s' % (rel, value))
+        self.assertEqual(found, [], 'size classes: the theme sizes a button by where it sits')
+
+    def test_no_green_or_amber_buttons(self):
+        """ Blue is the one main action, outline any other, red only the last step of a delete. """
+        colour = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
+        found = []
+        for path, rel in our_templates():
+            if rel in PUBLIC_PAGES:
+                continue
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+            for value in class_values(text):
+                if colour.search(value):
+                    found.append('%s: %s' % (rel, value))
+        self.assertEqual(found, [])
+
+    def test_tags_not_bootstrap_badges(self):
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+            for value in class_values(text):
+                if re.search(r'(?<![\w-])text-bg-\w+', value) and re.search(r'(?<![\w-])badge(?![\w-])', value):
+                    found.append('%s: %s' % (rel, value))
+        self.assertEqual(found, [], 'use lnl-tag (lnl-tag-ok, -warn, -danger, -info)')
+
+    def test_no_style_blocks_in_page_templates(self):
+        """ Styles live in the stylesheets. The exceptions: finance's no-script fallback, and a public page's own
+        styles kept in the database ({{ styles }}). """
+        allowed = {'finance/base_finance.html'}
+        found = []
+        for path, rel in our_templates():
+            if rel in allowed or rel.endswith('_pdf.html') or rel == 'finance/multibill_invoice.html':
+                continue
+            with open(path, encoding='utf-8') as f:
+                for block in re.findall(r'<style[^>]*>(.*?)</style>', f.read(), re.S):
+                    if block.strip() != '{{ styles }}':
+                        found.append(rel)
+        self.assertEqual(found, [])
+
+    def test_no_point_sizes(self):
+        """ Type comes from the scale (--lnl-fs-*), not from pt sizes picked page by page. """
+        found = []
+        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'public.css'):
+            with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
+                if re.search(r'font-size:\s*[\d.]+pt', f.read()):
+                    found.append(name)
+        for path, rel in our_templates():
+            if rel.endswith('_pdf.html') or rel == 'finance/multibill_invoice.html':
+                continue
+            with open(path, encoding='utf-8') as f:
+                if re.search(r'font-size:\s*[\d.]+pt', f.read()):
+                    found.append(rel)
+        self.assertEqual(found, [])
+
+    def test_no_literal_none_or_true_in_cells(self):
+        """ Nothing there is the grey dash (lnldb_tags or_dash); a yes/no is |yesno:"Yes,No". """
+        literal = re.compile(r'<td[^>]*>\s*(?:None|True|False|N/A)\s*</td>')
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                if literal.search(f.read()):
+                    found.append(rel)
         self.assertEqual(found, [])
