@@ -145,3 +145,45 @@ class QuickLink(models.Model):
     @property
     def external(self):
         return not self.url.startswith('/')
+
+
+#: Every section Home can show: (key, name in the admin, where it sits, default order). Each is drawn by code in
+#: events/home.py, so this list is code too; HomeSection rows switch them on and off, order them and limit them.
+HOME_SECTIONS = (
+    ('checkin', 'Check in (while an event is on)', 'banner', 10),
+    ('owed', 'To do after your events', 'main', 10),
+    ('next', 'Your next events', 'main', 20),
+    ('meeting', 'Next meeting', 'main', 30),
+    ('chief', 'Needs a chief', 'main', 40),
+    ('approve', 'Waiting for approval', 'main', 50),
+    ('requests', 'Your upcoming requests (clients)', 'main', 60),
+    ('money', 'Billing and money', 'side', 10),
+    ('term', 'This term (your events, hours and meetings)', 'side', 20),
+    ('soon', 'Happening in the next few days', 'foot', 10),
+)
+HOME_SECTION_NAMES = {key: name for key, name, place, order in HOME_SECTIONS}
+HOME_SECTION_PLACES = {'banner': 'Top of the page', 'main': 'Main column', 'side': 'Side column',
+                       'foot': 'Foot of the page'}
+
+
+@reversion.register()
+class HomeSection(models.Model):
+    """ Whether a section of Home shows, where in its column, and to whom. Edited in the admin. """
+    key = models.CharField('section', max_length=20, unique=True,
+                           choices=[(key, name) for key, name, place, order in HOME_SECTIONS])
+    active = models.BooleanField('shown', default=True, help_text='Untick to take the section off Home for everyone.')
+    order = models.PositiveSmallIntegerField(default=0, help_text='Smaller numbers come first within the same column.')
+    groups = models.ManyToManyField(Group, blank=True, related_name='home_sections',
+                                    help_text='Only these groups see the section. Leave empty for everyone the '
+                                              'section is for. Either way, a section only shows to people allowed '
+                                              'to use the page it links to.')
+
+    class Meta:
+        ordering = ('order', 'key')
+
+    def __str__(self):
+        return HOME_SECTION_NAMES.get(self.key, self.key)
+
+    @property
+    def place(self):
+        return {key: place for key, name, place, order in HOME_SECTIONS}.get(self.key)

@@ -1,6 +1,6 @@
 # Home and preferences
 
-Status: Phase 1 built, waiting for review. Branch `home-quicklinks` (worktree `.claude/worktrees/home-quicklinks`), off `claudes-plan` at 0e4ef4e.
+Status: Phase 1 committed (409ba2a); Phase 2 built, waiting for review. Branch `home-quicklinks` (worktree `.claude/worktrees/home-quicklinks`), off `claudes-plan` at 0e4ef4e.
 
 ## What was asked
 
@@ -30,4 +30,7 @@ Status: Phase 1 built, waiting for review. Branch `home-quicklinks` (worktree `.
 ## Progress
 
 - 2026-12-09: plan written. Phase 1 built: `data.QuickLink`, migration `data/0011_quicklink.py` (model and seed in one, reverse removes both), admin with colour picker, tiles on Home, Edit link, tests in `data/tests/test_quick_links.py`, reference and help docs updated. Migration checked forward, back and forward on a SQLite copy of the dev database and on a fresh MariaDB 10.5 database (where no Officer group exists yet, so Exec SharePoint is seeded switched off, as intended).
+- 2026-12-09: Phase 1 committed as 409ba2a.
+- 2026-12-09: Phase 2 built: `data.HomeSection` and `HOME_SECTIONS` (migration `data/0012_homesection.py`, seeds one row per section; checked both ways on SQLite and MariaDB 10.5), admin list in page order with no add or delete, `events/home.py` builds every Home block as a section with a place (banner, main, side, foot) and consults the admin rows, `site_tmpl/partials/_home_section.html` draws a section of rows. New sections: check-in bar on every screen size (shares `events.views.flow.checkin_events` with the check-in page; offers Check out while checked in), next meeting, this term. The foot's heading now follows `LANDING_TIMEDELTA` (72 hours: "next 3 days") instead of saying two days. Tests in `events/tests/test_home.py`.
+- Decisions made while building Phase 2: a section with no admin row still shows (so a new section can't vanish for want of a migration); groups only narrow a section, never skip its permission; "next meeting" means the meeting types you attended in the last six months, else General; "this term" uses finance's WPI term dates and counts General meetings, the measure the Secretary's dashboard uses.
 - Follow-up: `docs/_static/img/home-annotated.png` still shows the links in the side column. Retake it with invented data when Home settles (after Phase 2).

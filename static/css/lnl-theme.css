@@ -602,20 +602,26 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-quicklinks-edit:hover { color: var(--bs-link-hover-color); }
 @media (prefers-reduced-motion: reduce) { .lnl-quicklink { transition: none; } }
 
-/* On a phone at the venue: check in first. */
+/* While an event is on: check in (or out) first, above everything else on Home. */
 .lnl-checkin {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .5rem;
+    gap: .5rem .75rem;
     margin-bottom: 1rem;
-    padding: .75rem 1rem;
-    border: 1px solid var(--bs-success-border-subtle);
+    padding: .6rem .6rem .6rem 1rem;
+    border: 1px solid var(--lnl-ok-border);
     border-radius: var(--bs-border-radius);
-    background-color: var(--bs-success-bg-subtle);
-    color: var(--bs-success-text-emphasis);
+    background-color: var(--lnl-ok-bg);
+    color: var(--bs-emphasis-color);
 }
-.lnl-checkin span { flex: 1 1 100%; font-weight: 600; }
+.lnl-checkin-icon { color: var(--lnl-ok); font-size: 1.1rem; }
+.lnl-checkin-text { flex: 1 1 0; min-width: 12rem; margin: 0; font-weight: 600; }
+.lnl-checkin-text a { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
+@media (max-width: 575.98px) {
+    .lnl-checkin .btn { flex: 1 1 100%; }
+}
+.lnl-section-note { margin: -.35rem 0 .5rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
 
 
 /* ---- List filters: one line of plain controls above a list -------------------- */

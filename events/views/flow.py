@@ -491,6 +491,21 @@ def crew_tracker(request):
     return render(request, 'crew_checkin.html', context)
 
 
+def checkin_events(now=None):
+    """
+    Events crew can check in to now: setup has begun, it ended less than five hours ago, and it isn't full.
+    The check-in page offers these, and Home shows its check-in bar while there are any.
+    """
+    now = now or timezone.now()
+    events = Event2019.objects.filter(
+        sensitive=False, closed=False, ccinstances__setup_start__lte=now,
+        datetime_end__gt=now + timezone.timedelta(hours=-5), cancelled=False).distinct()
+    for event in events:
+        if event.max_crew and event.crew_attendance.filter(active=True).count() == event.max_crew:
+            events = events.exclude(pk=event.pk)
+    return events
+
+
 @login_required
 def checkin(request):
     """ Event checkin page for crew members """
@@ -499,12 +514,7 @@ def checkin(request):
     if not request.user.is_lnl:
         raise PermissionDenied
 
-    events = Event2019.objects.filter(
-        sensitive=False, closed=False, ccinstances__setup_start__lte=timezone.now(),
-        datetime_end__gt=timezone.now() + timezone.timedelta(hours=-5), cancelled=False).distinct()
-    for event in events:
-        if event.max_crew and event.crew_attendance.filter(active=True).count() == event.max_crew:
-            events = events.exclude(pk=event.pk)
+    events = checkin_events()
     if events.count() == 0:
         context['page'] = {"title": "There are currently no events available for checkin",
                            "body": "<a href='" + reverse("events:crew-tracker") + "' class='btn btn-primary'>Back</a>"}

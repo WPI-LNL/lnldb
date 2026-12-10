@@ -1,13 +1,13 @@
 {% extends 'base_admin.html' %}
-{% load tz %}
-{% load permissionif %}
 {% comment %}
     Home ("my work"): what the person looking at it can act on, each with a link
-    straight to the task. events/home.py decides the sections and who sees them.
-    Under the greeting, the quick links (data.QuickLink, edited in the admin).
-    The main column is your own work; the side column is the club's tallies;
-    the full-width table at the foot is what's happening in the next two days,
-    for everyone in LNL.
+    straight to the task. events/home.py decides the sections and who sees them;
+    the admin's Home sections (data.HomeSection) switch them off, order them
+    within their place, or keep them to some groups.
+    Places: the banner (the check-in bar) above the greeting; the quick links
+    (data.QuickLink) under it; the main column is your own work; the side column
+    holds tallies; the foot is what the club has on in the next few days.
+    partials/_home_section.html draws one section of rows.
 {% endcomment %}
 {% block title %}Home | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -18,14 +18,23 @@
         </div>
     {% endif %}
 
-    {% if request.user.is_lnl and selfcrew_events.exists %}
-        {# At the venue you are on your phone: the one thing to do there comes first. #}
-        <div class="lnl-checkin d-sm-none">
-            <span>An event is on now.</span>
-            <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
-            <a class="btn btn-outline-secondary" href="{% url 'events:crew-checkout' %}">Check out</a>
-        </div>
-    {% endif %}
+    {% for s in banner %}
+        {% if s.key == 'checkin' %}
+            {# At the venue: the one thing to do there comes first. #}
+            {% with c=s.rows.0 %}
+                <div class="lnl-checkin" role="region" aria-label="Check in">
+                    <i class="bi bi-broadcast lnl-checkin-icon" aria-hidden="true"></i>
+                    {% if c.checked_in %}
+                        <p class="lnl-checkin-text">You're checked in to <a href="{% url 'events:detail' c.checked_in.pk %}">{{ c.checked_in.event_name }}</a>.</p>
+                        <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out</a>
+                    {% else %}
+                        <p class="lnl-checkin-text">On now: {% for event in c.events %}<a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+                        <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
+                    {% endif %}
+                </div>
+            {% endwith %}
+        {% endif %}
+    {% endfor %}
 
     <div class="lnl-page-head">
         <div class="lnl-page-heading">
@@ -51,154 +60,30 @@
     {% endif %}
 
     <div class="row g-4">
-        <div class="col-lg-8">
-            {% for s in sections %}
-                {% if not s.counts %}
-                    <section class="lnl-section" id="home-{{ s.key }}" aria-labelledby="home-{{ s.key }}-title">
-                        <div class="lnl-section-head">
-                            <h2 class="lnl-section-title" id="home-{{ s.key }}-title">
-                                {{ s.title }}
-                                {% if s.total %}<span class="lnl-count">{{ s.total }}</span>{% endif %}
-                            </h2>
-                            {% if s.more_url and s.total %}
-                                <a class="lnl-section-more" href="{{ s.more_url }}">{% if s.hidden %}{{ s.hidden }} more · {% endif %}{{ s.more_label }}</a>
-                            {% endif %}
-                        </div>
-                        {% if s.rows %}
-                            <ul class="lnl-rows">
-                                {% for row in s.rows %}
-                                    {% if s.key == 'owed' %}
-                                        <li class="lnl-row">
-                                            <div class="lnl-row-main">
-                                                <a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>
-                                                <div class="lnl-row-meta">Ended {{ row.event.datetime_end|timesince }} ago · can be written until {{ row.due|date:"M j" }}</div>
-                                            </div>
-                                            <div class="lnl-row-actions">
-                                                {% if row.report %}<a class="btn btn-primary" href="{% url 'my:report' row.event.pk %}">Write report</a>{% endif %}
-                                                {% if row.hours %}<a class="btn btn-outline-secondary" href="{% url 'my:hours-list' row.event.pk %}">Enter crew hours</a>{% endif %}
-                                            </div>
-                                        </li>
-                                    {% elif s.key == 'next' %}
-                                        <li class="lnl-row">
-                                            <div class="lnl-row-when" title="{{ row.event.datetime_start }}">
-                                                {% if row.on_now %}<span class="lnl-tag lnl-tag-ok">On now</span>
-                                                {% else %}<span class="lnl-day">{{ row.event.datetime_start|date:"D" }}</span>
-                                                    <span class="lnl-date">{{ row.event.datetime_start|date:"M j" }}</span>{% endif %}
-                                            </div>
-                                            <div class="lnl-row-main">
-                                                <a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>
-                                                <div class="lnl-row-meta">{{ row.event.datetime_start|date:"g:i A" }} · {{ row.event.location }}</div>
-                                            </div>
-                                            <div class="lnl-row-tag">{{ row.role }}</div>
-                                        </li>
-                                    {% else %}
-                                        {% with event=row %}
-                                            <li class="lnl-row">
-                                                <div class="lnl-row-when" title="{{ event.datetime_start }}">
-                                                    <span class="lnl-day">{{ event.datetime_start|date:"D" }}</span>
-                                                    <span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span>
-                                                </div>
-                                                <div class="lnl-row-main">
-                                                    <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
-                                                    <div class="lnl-row-meta">{{ event.datetime_start|date:"g:i A" }} · {{ event.location }}{% if s.key == 'approve' %} · {{ event.event_status }}{% endif %}</div>
-                                                </div>
-                                                <div class="lnl-row-actions">
-                                                    {% if s.key == 'chief' %}
-                                                        {% permission request.user has 'events.edit_event_hours' of event %}
-                                                            <a class="btn btn-outline-secondary" href="{% url 'events:chiefs' event.pk %}">Assign chief</a>
-                                                        {% endpermission %}
-                                                    {% elif s.key == 'approve' %}
-                                                        <a class="btn btn-outline-secondary" href="{% url 'events:approve' event.pk %}">Review</a>
-                                                    {% endif %}
-                                                </div>
-                                            </li>
-                                        {% endwith %}
-                                    {% endif %}
-                                {% endfor %}
-                            </ul>
-                        {% elif s.empty %}
-                            <p class="lnl-empty">
-                                {{ s.empty }}
-                                {% if s.key == 'next' and perms.events.view_events %}
-                                    <a href="{% url 'events:list' %}?status=upcoming">See what's coming up</a>{% if perms.events.can_chief_event %} or <a href="{% url 'events:list' %}?status=needs-chief">find an event to chief</a>{% endif %}.
-                                {% endif %}
-                            </p>
-                        {% endif %}
-                    </section>
-                {% endif %}
+        <div class="{% if side %}col-lg-8{% else %}col-12{% endif %}">
+            {% for s in main %}
+                {% include 'partials/_home_section.html' %}
             {% endfor %}
-
-            {% if not request.user.is_lnl %}
-                <section class="lnl-section" aria-labelledby="home-requests-title">
-                    <div class="lnl-section-head">
-                        <h2 class="lnl-section-title" id="home-requests-title">Your upcoming requests</h2>
-                        <a class="lnl-section-more" href="{% url 'my:workorders' %}">Request an event</a>
-                    </div>
-                    {% if my_requests %}
-                        <ul class="lnl-rows">
-                            {% for event in my_requests %}
-                                <li class="lnl-row">
-                                    <div class="lnl-row-when"><span class="lnl-day">{{ event.datetime_start|date:"D" }}</span>
-                                        <span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span></div>
-                                    <div class="lnl-row-main">
-                                        <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
-                                        <div class="lnl-row-meta">{{ event.location }}</div>
-                                    </div>
-                                    <div class="lnl-row-tag">{{ event.status }}</div>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% else %}
-                        <p class="lnl-empty">You have no upcoming events with LNL.</p>
-                    {% endif %}
-                </section>
-            {% endif %}
         </div>
 
-        <div class="col-lg-4">
-            {% for s in sections %}
-                {% if s.counts %}
+        {% if side %}
+            <div class="col-lg-4">
+                {% for s in side %}
                     <section class="lnl-section" aria-labelledby="home-{{ s.key }}-title">
                         <h2 class="lnl-section-title" id="home-{{ s.key }}-title">{{ s.title }}</h2>
+                        {% if s.note %}<p class="lnl-section-note">{{ s.note }}</p>{% endif %}
                         <ul class="lnl-tally">
                             {% for label, number, url in s.counts %}
-                                <li><a href="{{ url }}"><span>{{ label }}</span><span class="lnl-tally-n{% if not number %} is-zero{% endif %}">{{ number }}</span></a></li>
+                                <li><a href="{{ url }}"><span>{{ label }}</span><span class="lnl-tally-n{% if not number %} is-zero{% endif %}">{{ number|floatformat:"-2" }}</span></a></li>
                             {% endfor %}
                         </ul>
                     </section>
-                {% endif %}
-            {% endfor %}
-
-        </div>
+                {% endfor %}
+            </div>
+        {% endif %}
     </div>
 
-    {% if request.user.is_lnl %}
-        <section class="lnl-section mt-2" aria-labelledby="home-soon-title">
-            <div class="lnl-section-head">
-                <h2 class="lnl-section-title" id="home-soon-title">Happening in the next two days</h2>
-                {% if perms.events.view_events %}<a class="lnl-section-more" href="{% url 'events:list' %}?status=upcoming&amp;view=calendar">Calendar</a>{% endif %}
-            </div>
-            {% if events %}
-                <ul class="lnl-rows">
-                    {% for event in events %}
-                        <li class="lnl-row">
-                            <div class="lnl-row-when" title="{{ event.datetime_start }}">
-                                <span class="lnl-day">{{ event.datetime_start|date:"D" }}</span>
-                                <span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span>
-                            </div>
-                            <div class="lnl-row-main">
-                                <a class="lnl-row-title" href="{% url "events:detail" event.id %}">{{ event.event_name }}</a>
-                                <div class="lnl-row-meta">{{ event.datetime_start|date:"g:i A" }}–{{ event.datetime_end|date:"g:i A" }} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
-                            </div>
-                            <div class="lnl-row-tag">
-                                {% for cc in event.ccinstances.all %}{% if forloop.first %}Chief: {% endif %}<a href="{% url "accounts:detail" cc.crew_chief.id %}">{{ cc.crew_chief.get_full_name|default:cc.crew_chief }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}
-                            </div>
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="lnl-empty">Nothing is on in the next two days.</p>
-            {% endif %}
-        </section>
-    {% endif %}
+    {% for s in foot %}
+        {% include 'partials/_home_section.html' %}
+    {% endfor %}
 {% endblock %}
