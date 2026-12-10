@@ -9,13 +9,13 @@
                 <form method="post" action="" class="lnl-form-inline" enctype="multipart/form-data">
                 {% csrf_token %}
                 {{ formset.management_form }}
-                <table class="table table-striped" valign="top"> <tbody id="form_data">
-                    <tr>
+                <table class="table" valign="top"> <tbody id="form_data">
+                    <thead><tr>
                         <th>Name</th>
                         <th>Value </th>
                         <th>Quantity</th>
                         <th>Delete?</th>
-                    </tr>
+                    </tr></thead>
                 {% for form in formset %}
                     {% if form.errors %}
                     <tr class="table-warning">
@@ -36,14 +36,14 @@
                 </tbody></table>
                 
                 <div class="form-actions"><input name="save" value="Save Changes" class="btn btn-primary" id="submit-id-save" type="submit">
-                <input type="button" class="btn btn-success" value="Add Row" id="add_form"></div>
+                <input type="button" class="btn btn-outline-secondary" value="Add row" id="add_form"></div>
                 </form>
                 
         </div>
     </div>
     {% include "js_formset_add_row.tmpl" %}
     {% with formset.empty_form as form %}
-        <table style="display:none;"> <tbody id="empty_form">
+        <table class="table" style="display:none;"> <tbody id="empty_form">
                 <tr>
                     <td>{{ form.id }}{{ form.key_name }} </td>
                     <td>{{ form.key_value }} </td>

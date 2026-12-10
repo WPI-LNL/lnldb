@@ -1,15 +1,18 @@
 {% extends 'base_admin.html' %}
 {% load markdown_deux_tags %}
 {% load crispy_forms_tags %}
+{% load lnldb_tags %}
+{% load finance_extras %}
 
-{% block title %}Bill Payment Form | Lens and Lights at WPI{% endblock %}
+{% block title %}Bill payment form | Lens and Lights at WPI{% endblock %}
 {% block content %}
-    <row>
-        <col-md-12>
-            <h1>Bill payment form for <em>{{ object.event_name }}</em>. ${{ object.cost_total|floatformat:2 }} to be charged to {{ object.org_to_be_billed }}.</h1>
-        </col-md-12>
-    </row>
-    <div class="row">
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <h1 class="lnl-page-title">Bill payment form</h1>
+            <div class="lnl-page-sub">{{ object.event_name }} &middot; {{ object.cost_total|money }} to be charged to {{ object.org_to_be_billed|or_dash }}</div>
+        </div>
+    </div>
+    <div class="row g-4">
         <div class="col-md-6">
             <p>
                 After you submit this form, Lens and Lights will create an Internal Service Delivery in Workday.
@@ -18,72 +21,60 @@
                 at <a href="mailto:lnl-t@wpi.edu">lnl-t@wpi.edu</a>. Do not submit this form until all of the
                 information displayed is correct.
             </p>
-            <h2>Enter payment</h2>
+            <h2 class="lnl-section-title">Enter payment</h2>
             {% crispy form %}
-            <p>I, {{ request.user }}, represent {{ object.org_to_be_billed }} and agree for ${{ object.cost_total|floatformat:2 }} to be charged to the worktag I have entered. I will approve the Internal Service Delivery when I receive it through Workday.</p>
+            <p>I, {{ request.user }}, represent {{ object.org_to_be_billed }} and agree for {{ object.cost_total|money }} to be charged to the worktag I have entered. I will approve the Internal Service Delivery when I receive it through Workday.</p>
         </div>
         <div class="col-md-6">
-            <row>
-                <col-md-12>
-                    <h2>Event details</h2>
-                    <table class="table">
-                        <tr>
-                            <th>Event name</th>
-                            <td>{{ object.event_name }}</td>
-                        </tr>
-                        <tr>
-                            <th>Posted description</th>
-                            <td>{{ object.description|markdown }}</td>
-                        </tr>
-                        <tr>
-                            <th>Event contact name</th>
-                            <td>{% if object.contact %}
-                                <a href="{% url 'accounts:detail' object.contact.id %}">{{ object.contact.get_full_name }}</a>
-                                {% else %}{{ object.contact }} {% endif %}</td>
-                        </tr>
-                        <tr>
-                            <th>Event contact phone</th>
-                            <td>{{ object.contact.phone }}</td>
-                        </tr>
-                        <tr>
-                            <th>Event contact email</th>
-                            <td>{{ object.contact.email }}</td>
-                        </tr>
-                        <tr>
-                            <th>Location</th>
-                            <td>{{object.location}} <em>({{ object.location.building }})</em></td>
-                        </tr>
-                        <tr>
-                            <th>Setup completion</th>
-                            <td>{{object.datetime_setup_complete}}</td>
-                        </tr>
-                        <tr>
-                            <th>Start</th>
-                            <td>{{object.datetime_start }}</td>
-                        </tr>
-                        <tr>
-                            <th>End</th>
-                            <td>{{object.datetime_end}}</td>
-                        </tr>
-                        <tr>
-                            <th>Submitted by</th>
-                            <td>
-                                <a href="{% url 'accounts:detail' object.submitted_by.id %}">{{ object.submitted_by.get_full_name }}</a>
-                            </td>
-                        </tr>
-                        <tr>
-                            <th>Submitted on</th>
-                            <td>{{ object.submitted_on }} </td>
-                        </tr>
-                    </table>
-                </col-md-12>
-            </row>
-            <div class="row">
-                <div class="col-md-12">
-                    <h2>Price breakdown</h2>
-                    {% include "price_breakdown.html" with event=object condensed=True only %}
-                </div>
-            </div>
+            <h2 class="lnl-section-title">Event details</h2>
+            <table class="lnl-facts-table table">
+                <tr>
+                    <th>Event name</th>
+                    <td>{{ object.event_name }}</td>
+                </tr>
+                <tr>
+                    <th>Posted description</th>
+                    <td>{% if object.description %}{{ object.description|markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Event contact name</th>
+                    <td>{% if object.contact %}<a href="{% url 'accounts:detail' object.contact.id %}">{{ object.contact.get_full_name }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Event contact phone</th>
+                    <td>{{ object.contact.phone|or_dash }}</td>
+                </tr>
+                <tr>
+                    <th>Event contact email</th>
+                    <td>{{ object.contact.email|or_dash }}</td>
+                </tr>
+                <tr>
+                    <th>Location</th>
+                    <td>{{ object.location }}{% if object.location.building %} <span class="text-body-secondary">({{ object.location.building }})</span>{% endif %}</td>
+                </tr>
+                <tr>
+                    <th>Setup completion</th>
+                    <td>{{ object.datetime_setup_complete|when|or_dash }}</td>
+                </tr>
+                <tr>
+                    <th>Start</th>
+                    <td>{{ object.datetime_start|when }}</td>
+                </tr>
+                <tr>
+                    <th>End</th>
+                    <td>{{ object.datetime_end|when }}</td>
+                </tr>
+                <tr>
+                    <th>Submitted by</th>
+                    <td><a href="{% url 'accounts:detail' object.submitted_by.id %}">{{ object.submitted_by.get_full_name }}</a></td>
+                </tr>
+                <tr>
+                    <th>Submitted on</th>
+                    <td>{{ object.submitted_on|or_dash }}</td>
+                </tr>
+            </table>
+            <h2 class="lnl-section-title mt-4">Price breakdown</h2>
+            {% include "price_breakdown.html" with event=object condensed=True only %}
         </div>
     </div>
 {% endblock %}

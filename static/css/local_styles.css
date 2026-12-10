@@ -191,9 +191,18 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
     z-index: 1000 !important;
 }
 
-.tippy-content {
-    white-space: pre-wrap;
-}
 
 /* An event list's dates stay on one line: "Thu, Dec 10, 2026 · 8:00 AM". */
 .event-list td[data-col^="datetime"] { white-space: nowrap; }
+
+/* The event forms' date rows: the "cascade dates" button floats left of its field (events/forms.py). */
+.padleft { margin-left: 65px; }
+.pushdown { margin-top: 5px; }
+/* A Markdown box inside a table row (the event and approval forms' service rows) stays short. */
+td .wmd-input { height: 100px; }
+
+/* The event page's billing tab: what finance flags about the show, and its linked entries. */
+.event-finance-flags ul { margin: 0; padding: 0; list-style: none; }
+.event-finance-flags li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; }
+.event-finance-flags li .bi { margin-right: 6px; }
+.event-finance-entries td.num, .event-finance-entries th.num { text-align: right; white-space: nowrap; }

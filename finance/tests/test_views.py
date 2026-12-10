@@ -136,7 +136,7 @@ class PermissionTests(FinanceViewTestCase):
         """ The Finance tabs, then the Finance actions, in order, as this user sees them. """
         html = self.finance_bar_html()
         tabs = re.findall(r'<a class="nav-link[^"]*" href="[^"]*"[^>]*>([^<]+)</a>', html)
-        actions = re.findall(r'<a class="btn btn-sm [^"]*" href="[^"]*">\s*(?:<i [^>]*></i>)?\s*([^<]+?)\s*</a>', html)
+        actions = re.findall(r'<a class="btn [^"]*" href="[^"]*">\s*(?:<i [^>]*></i>)?\s*([^<]+?)\s*</a>', html)
         return tabs + actions
 
     def test_finance_menu_lists_the_tabs_for_a_member(self):

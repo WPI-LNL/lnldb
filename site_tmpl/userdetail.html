@@ -24,7 +24,7 @@
                         {% csrf_token %}
                         <input type="hidden" name="user_pk" value="{{ u.id }}">
                         <input type="hidden" name="next" value="{{ request.path }}">
-                        <button type="submit" class="btn btn-outline-danger">Impersonate</button>
+                        <button type="submit" class="btn btn-outline-secondary">Impersonate</button>
                     </form>
                 {% endif %}
             </div>
@@ -36,7 +36,7 @@
     <div class="row">
         <div class="col-md-4">
             <h2 class="lnl-section-title">Stats</h2>
-            <table class="table">
+            <table class="lnl-facts-table table">
                 {% if u.is_lnl %}
                 {% if hour_total.hours %}
                 <tr>
@@ -71,7 +71,7 @@
                 {% endif %}
             </table>
             <h2 class="lnl-section-title">Contact</h2>
-            <table class="table">
+            <table class="lnl-facts-table table">
                 <tr>
                     <th>Username</th>
                     <td>{{ u.username }}</td>
@@ -87,7 +87,7 @@
                     <th>Slack</th>
                     <td>
                         <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank" {% if slack_active %}style="color: green; text-decoration: none"{% endif %}>
-                            {{ slack_username }} {% if slack_active %}<i class="bi bi-bar-chart" style="color: green"></i>{% endif %}
+                            {{ slack_username }} {% if slack_active %}<i class="text-success-emphasis bi bi-bar-chart"></i>{% endif %}
                         </a>
                     </td>
                 </tr>
@@ -139,15 +139,15 @@
                         <tr>
                             <th>Office hours</th>
                             <td>{% for hour in office_hours %}
-                                {{ hour.0 }}&nbsp;&nbsp;&nbsp;&nbsp;<span style="text-align: right">{{ hour.1|date:"g:i A" }} - {{ hour.2|date:"g:i A" }}</span><br>
+                                {{ hour.0 }}&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-end">{{ hour.1|date:"g:i A" }} - {{ hour.2|date:"g:i A" }}</span><br>
                             {% endfor %}{% if request.user == u %}
-                                <br><div style="text-align: right"><a href="{% url "my:office-hours" %}">Edit Hours</a></div>
+                                <br><div class="text-end"><a href="{% url "my:office-hours" %}">Edit Hours</a></div>
                             {% endif %}</td>
                         </tr>
                     {% endif %}
                     {% permission request.user has 'accounts.change_user' of u %}
                         <tr>
-                            <th colspan="2"><a class="btn btn-sm btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></th>
+                            <th colspan="2"><a class="btn btn-outline-secondary" href="{% url "accounts:officer-photo" u.pk %}">Update officer photo</a></th>
                             <td>&nbsp;</td>
                         </tr>
                     {% endpermission %}
@@ -274,15 +274,15 @@
                             {% if t.notes %}Notes: {{ t.notes }}<br>{% endif %}
                             {% if t.is_valid %}
                                 {% permission request.user has 'members.revoke_training' %}
-                                    <form class="lnl-form-inline" action="{% url 'members:training:revoke' t.pk %}" method="post" style="display:inline;" onsubmit="return confirm('Revoke {{ t.training|escapejs }} for {{ u|escapejs }}?')">
+                                    <form class="d-inline lnl-form-inline" action="{% url 'members:training:revoke' t.pk %}" method="post" onsubmit="return confirm('Revoke {{ t.training|escapejs }} for {{ u|escapejs }}?')">
                                         {% csrf_token %}
-                                        <button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button>
+                                        <button class="btn btn-link text-danger" type="submit">Revoke</button>
                                     </form>
                                 {% endpermission %}
                             {% endif %}
                             {% if not t.training.is_expired %}
                                 {% permission request.user has 'members.edit_trainee_notes' %}
-                                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'members:training:traineenotes' t.pk %}">Edit notes</a>
+                                    <a class="btn btn-outline-secondary" href="{% url 'members:training:traineenotes' t.pk %}">Edit notes</a>
                                 {% endpermission %}
                             {% endif %}
                         </div>
@@ -301,10 +301,10 @@
                 </div>
                 <div class="modal-body">
                     <table class="table">
-                        <tr>
+                        <thead><tr>
                             <th>Changed from</th>
                             <th> Changed on </th>
-                        </tr>
+                        </tr></thead>
                         {% for sc in u.statuschange.all %}
                         <tr>
                             <td>

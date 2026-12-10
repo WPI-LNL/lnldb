@@ -27,11 +27,11 @@
         <form method="get" class="lnl-pager-jump">
             {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
             <label>Go to page
-                <input type="number" name="page" class="form-control form-control-sm"
+                <input type="number" name="page" class="form-control"
                        min="1" max="{{ page.paginator.num_pages }}" value="{{ page.number }}" required>
             </label>
             <span>of {{ page.paginator.num_pages }}</span>
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Go</button>
+            <button type="submit" class="btn btn-outline-secondary">Go</button>
         </form>
     </nav>
 {% endif %}

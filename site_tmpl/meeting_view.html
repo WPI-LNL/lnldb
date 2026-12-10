@@ -184,14 +184,14 @@
                 <div class="tab-pane" id="events">
                 <h2 class="lnl-section-title">Events this week</h2>
                     <table class="table">
-                        <tr>
+                        <thead><tr>
                             <th>Name</th>
                             <th>Services</th>
                             <th>Setup start</th>
                             <th>Setup completed by</th>
                             <th>CC's</th>
                             <th></th>
-                        </tr>
+                        </tr></thead>
                         {% for e in events %}
                             <tr data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
                                 <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a></td>
@@ -235,14 +235,14 @@
                     </table>
                     <h2 class="lnl-section-title">Events the week after</h2>
                     <table class="table">
-                        <tr>
+                        <thead><tr>
                             <th>Name</th>
                             <th>Services</th>
                             <th>Setup start</th>
                             <th>Setup completed by</th>
                             <th>CC's</th>
                             <th></th>
-                        </tr>
+                        </tr></thead>
                         {% for e in future %}
                             <tr data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
                                 <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a></td>

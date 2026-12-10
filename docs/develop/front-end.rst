@@ -18,6 +18,8 @@ Folder                         What it is for
 ``bootstrap-icons-1.13.2``     Every icon: ``<i class="bi bi-NAME" aria-hidden="true"></i>``.
 ``jquery-3.8.0``               The app's own scripts and django-ajax-selects are written for jQuery.
 ``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization).
+``fullcalendar-6.1.22``        The event calendars (the event list's Calendar view and the public calendar), loaded by
+                               those two pages only; an event's details show in Bootstrap's own tooltip.
 =============================  =====================================================================================
 
 ``site_tmpl/partials/_vendor_assets.html`` loads them, in that order, and every base template includes it:
@@ -117,9 +119,30 @@ Page headers
 ------------
 
 A page starts with the shared header: an optional way back, the title, one line of key facts and the actions on the
-right. Extend ``base_page.html`` and fill ``page_title``, ``page_sub``, ``page_actions`` and ``page_back``, or write
-the ``lnl-page-head`` markup directly. ``jumbotron.html`` and the ``form_crispy`` templates already draw it. Finance's
-``finance/base_titled.html`` is the same header in finance's own type scale.
+right. Write it as ``lnl-page-head`` markup: ``lnl-page-heading`` holding ``lnl-page-back`` (a link), an ``h1`` of
+class ``lnl-page-title`` and ``lnl-page-sub``, then ``lnl-page-actions``. The ``form_crispy`` templates already draw it,
+and so does finance's ``finance/base_titled.html``, from its own blocks.
+
+Shared pieces
+-------------
+
+Use these rather than a page's own version. A template never carries a ``<style>`` block or a ``style=""`` for
+something a class can say; the exceptions are a table column's width and what a script shows or hides.
+
+- **Tables:** ``table`` (add ``lnl-table`` for a list of records). Column names go in a ``<thead>``, which draws them in
+  small capitals on a quiet band; no stripes or cell borders. A table of labels and values (one ``th`` then ``td`` per
+  row) is ``table lnl-facts-table``: quiet labels in a steady column.
+- **Stat tiles:** ``lnl-stats`` holding ``lnl-stat``\ s, each an ``lnl-stat-label``, an ``lnl-stat-value`` and an
+  optional ``lnl-stat-sub`` (finance's tile; the event page's Billing tab uses it).
+- **Sections:** ``lnl-section-head`` with an ``h2.lnl-section-title`` and, at the right, a link or compact button.
+- **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
+- **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-secondary`` for any other,
+  ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, and solid ``btn-danger`` only on the last step of
+  a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
+  an outline button beside Save.
+- **Calendars:** ``{% include 'partials/_calendar.html' with feed=... %}`` in the extras block, a
+  ``<div id="fullcalendar" class="lnl-calendar">``, ``partials/_calendar_key.html`` for the colours and
+  ``partials/_calendar_subscribe.html`` in the modals block.
 
 Lists that can be long carry a find box: ``<input data-lnl-find="#table-id">`` hides the rows that don't match as you
 type (``static/js/lnl.js``). Without JavaScript every row stays on screen.

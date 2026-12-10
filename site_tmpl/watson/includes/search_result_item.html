@@ -1,9 +1,0 @@
-<div class="card card-body bg-body-tertiary p-2 result">
-    {% block search_result %}
-        <h2><span class="bi bi-{{ result.object.icon|default_if_none:'asterisk'  }}"
-                  aria-hidden="true"></span>
-            <a href="{{ result.url }}">{{ result.title }}</a>
-            <span class="result-subtitle">{{ result.content_type | capfirst }}</span></h2>
-        <p>{{ result.description }}&nbsp;</p>
-    {% endblock %}
-</div>

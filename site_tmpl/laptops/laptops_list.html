@@ -17,13 +17,13 @@
                     </div>
                     <div class="lnl-row-actions">
                         {% permission request.user has 'devices.retrieve_user_password' of laptop %}
-                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'laptops:user-password' laptop.pk %}">Password</a>
+                            <a class="btn btn-outline-secondary" href="{% url 'laptops:user-password' laptop.pk %}">Password</a>
                         {% endpermission %}
                         {% permission request.user has 'devices.retrieve_admin_password' of laptop %}
-                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'laptops:admin-password' laptop.pk %}">Admin password</a>
+                            <a class="btn btn-outline-secondary" href="{% url 'laptops:admin-password' laptop.pk %}">Admin password</a>
                         {% endpermission %}
                         {% permission request.user has 'devices.view_laptop_history' of laptop %}
-                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'laptops:history' laptop.pk %}">Who looked</a>
+                            <a class="btn btn-outline-secondary" href="{% url 'laptops:history' laptop.pk %}">Who looked</a>
                         {% endpermission %}
                     </div>
                 </li>

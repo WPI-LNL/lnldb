@@ -165,6 +165,9 @@ html { font-size: 87.5%; }
 }
 .form-control, .form-select, .input-group-text, .dropdown-menu, .popover, .tooltip, .list-group-item { font-size: var(--lnl-fs-body); }
 .dropdown-menu { --bs-dropdown-font-size: var(--lnl-fs-body); }
+/* A box is the height of a standard button (30px), so a field and its button line up. */
+.form-control, .form-select, .input-group-text { padding-top: 4px; padding-bottom: 4px; }
+.form-control-sm, .form-select-sm { padding-top: 1px; padding-bottom: 1px; font-size: var(--lnl-fs-caption); }
 .form-text, .invalid-feedback, .valid-feedback { font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 .invalid-feedback { color: var(--bs-form-invalid-color); }
 small, .small { font-size: var(--lnl-fs-caption); }
@@ -278,6 +281,16 @@ small, .small { font-size: var(--lnl-fs-caption); }
     color: var(--bs-secondary-color);
     font-weight: 500;
 }
+.lnl-facts-table > tbody > tr > th { width: 13rem; }
+
+/* ---- Stat tiles --------------------------------------------------------------------
+   Finance's tile: a figure with its label in small capitals and a line of context under it. */
+.lnl-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.lnl-stat { flex: 1 1 150px; padding: 10px 14px; border: 1px solid var(--lnl-border); border-radius: var(--bs-border-radius); background: var(--lnl-surface); }
+.lnl-stat:only-child { flex: 0 1 320px; }
+.lnl-stat-label { margin-bottom: 4px; font-size: var(--lnl-fs-label); font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--bs-secondary-color); }
+.lnl-stat-value { font-size: 1.5714rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.lnl-stat-sub { margin-top: 2px; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
 
 /* ---- Panels (cards) -----------------------------------------------------------
    Finance's panel: a thin border, a quiet heading, no shadow. */
@@ -420,7 +433,6 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 .lnl-page-heading { flex: 1 1 20rem; min-width: 0; }
 .lnl-page-back { display: inline-block; margin-bottom: .15rem; font-size: var(--lnl-fs-caption); }
-.lnl-breadcrumb { margin-bottom: .15rem; font-size: var(--lnl-fs-caption); }
 .lnl-page-title { margin: 0; font-size: var(--lnl-fs-title); font-weight: 600; line-height: 1.25; }
 .lnl-page-sub { margin-top: .15rem; color: var(--bs-secondary-color); }
 .lnl-page-sub:empty { display: none; }
@@ -572,7 +584,6 @@ nav.lnl-pager {
     padding: 0;
 }
 nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
-.lnl-pager-at { color: var(--bs-secondary-color); }
 .lnl-pager-jump { display: flex; align-items: center; gap: .4rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
 .lnl-pager-jump label { display: flex; align-items: center; gap: .4rem; margin: 0; }
 .lnl-pager-jump input[type=number] { width: 5rem; }
@@ -789,6 +800,44 @@ label, .form-label { font-weight: 700; }
     --fc-today-bg-color: rgba(255, 220, 40, .12);
     --fc-non-business-color: rgba(255, 255, 255, .05);
 }
+
+/* The event calendars (partials/_calendar.html): buttons like the app's outline buttons, and an event coloured by
+   where it stands. The status colours carry white words, so they are the same mid-dark shades in either mode. */
+:root, [data-bs-theme] {
+    --lnl-cal-approval: #b03737;    /* waiting for approval */
+    --lnl-cal-approved: #2f7d32;    /* confirmed */
+    --lnl-cal-review: #8a5a00;      /* waiting for billing review */
+    --lnl-cal-done: #5c6670;        /* billed, paid, cancelled or closed */
+    --lnl-cal-other: #0d6efd;
+}
+.fc {
+    --fc-border-color: var(--lnl-border);
+    --fc-button-text-color: var(--bs-body-color);
+    --fc-button-bg-color: var(--bs-body-bg);
+    --fc-button-border-color: var(--lnl-border-strong);
+    --fc-button-hover-bg-color: var(--lnl-surface-soft);
+    --fc-button-hover-border-color: var(--lnl-border-strong);
+    --fc-button-active-bg-color: var(--lnl-surface-tint);
+    --fc-button-active-border-color: var(--lnl-border-strong);
+    font-size: var(--lnl-fs-body);
+}
+.fc .fc-button { padding: 5px 10px; font-size: var(--lnl-fs-caption); border-radius: var(--bs-border-radius); }
+.fc .fc-toolbar-title { font-size: var(--lnl-fs-section); font-weight: 600; }
+.fc .fc-daygrid-block-event .fc-event-time, .fc .fc-daygrid-block-event .fc-event-title { padding-left: 5px; }
+.lnl-calendar .fc-view-harness.fc-view-harness-active { overflow: visible; height: 70vh !important; }
+/* FullCalendar paints the feed's colour inline, so a status has to outrank it. */
+.cal-status-awaiting-approval { background-color: var(--lnl-cal-approval) !important; border-color: var(--lnl-cal-approval) !important; }
+.cal-status-approved { background-color: var(--lnl-cal-approved) !important; border-color: var(--lnl-cal-approved) !important; }
+.cal-status-awaiting-review { background-color: var(--lnl-cal-review) !important; border-color: var(--lnl-cal-review) !important; }
+.cal-status-paid, .cal-status-cancelled, .cal-status-closed, .cal-status-awaiting-payment, .cal-status-to-be-billed {
+    background-color: var(--lnl-cal-done) !important;
+    border-color: var(--lnl-cal-done) !important;
+}
+.cal-status-other { background-color: var(--lnl-cal-other); border-color: var(--lnl-cal-other); }
+/* The key under a calendar: one chip per colour. */
+.lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }
+.lnl-cal-key .lnl-tag { margin: 0; border: 0; color: #fff; }
+.lnl-cal-tip .tooltip-inner { max-width: 22rem; text-align: left; white-space: pre-wrap; }
 
 /* Chart.js draws on a canvas; lnl.js gives it the mode's text and grid colours. */
 

@@ -46,8 +46,8 @@
                 <hr>
                 {% if SAML2_ENABLED %}
                 <div id="btns"{% if form.errors %} style="display: none"{% endif %}>
-                    <button class="btn btn-warning btn btn-lg w-100" onclick="local_login();">Local login</button>
-                    <a class="btn btn-lg w-100 btn-primary" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next | urlencode }}{% endif %}"
+                    <button class="btn btn-warning btn w-100" onclick="local_login();">Local login</button>
+                    <a class="btn w-100 btn-primary" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next | urlencode }}{% endif %}"
                            style="background: #2f2f2f url('/static/img/ms_signin_dark.png') no-repeat center;">&nbsp;</a>
                     <br>
                     <form>

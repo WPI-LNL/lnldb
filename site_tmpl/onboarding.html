@@ -33,7 +33,7 @@
             <div>
                 <h1>{{ page.title|safe }}</h1>
                 <h2 id="subtitle" class="h4 fw-normal">{{ page.subtitle }}</h2>
-                <button class="btn btn-lg {{ page.btn_color|default_if_none:'yellow'|lnl_button_class }} mt-5 px-4" tabindex="0" onclick="nextPage();" id="start">
+                <button class="btn {{ page.btn_color|default_if_none:'yellow'|lnl_button_class }} mt-5 px-4" tabindex="0" onclick="nextPage();" id="start">
                     {{ page.btn_txt|default_if_none:'Get Started' }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
                 </button>
                 {% if page.skip_btn %}

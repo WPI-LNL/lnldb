@@ -26,7 +26,7 @@ class ProjectionistUpdateForm(forms.ModelForm):
 
             # 'pit_level',
             'license_number',
-            HTML('<div class="float-end"><a id="resetdate" class="btn btn-lg btn-warning">Reset Date</a></div>'),
+            HTML('<div class="float-end"><a id="resetdate" class="btn btn-outline-secondary">Reset date</a></div>'),
             Field('license_expiry', css_class="datepick"),
         )
         super(ProjectionistUpdateForm, self).__init__(*args, **kwargs)

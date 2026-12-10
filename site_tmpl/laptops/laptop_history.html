@@ -7,7 +7,7 @@
     <ul class="list-group">
         {% for retrieval in retrievals %}
             <li class="list-group-item">
-                <span style="color: var(--bs-secondary-color)">{{ retrieval.timestamp }}</span>
+                <span class="text-body-secondary">{{ retrieval.timestamp }}</span>
                 {% if retrieval.admin %}Administrator{% else %}User{% endif %} password retrieved by {{ retrieval.user }}
             </li>
         {% empty %}

@@ -18,7 +18,7 @@ STATIC_JS = os.path.join(REPO, 'static', 'js')
 
 #: Not lnldb's pages: emails and PDFs carry their own inline styles, and admin/ overrides
 #: Django admin's templates.
-SKIP_DIRS = {'emails', 'email_tmpl', 'pdf_templates', 'admin'}
+SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
 #: Our own scripts; the vendored libraries in static/js are left alone.
 OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
           'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'row_remove.js', 'split.js')

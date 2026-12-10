@@ -1,167 +1,33 @@
 {% extends 'base_admin.html' %}
 {% load append_get %}
 
-{% block title %}{{ h2 }} Calendar | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ h2 }} calendar | Lens and Lights at WPI{% endblock %}
 
 {% block extras %}
-<script src='https://cdn.jsdelivr.net/npm/fullcalendar/index.global.js'></script>
-<script src="https://unpkg.com/@popperjs/core@2"></script>
-<script src="https://unpkg.com/tippy.js@6"></script>
-<link rel="stylesheet" href="https://unpkg.com/tippy.js@6/dist/tippy.css" />
-
-<style>
-  .fc-daygrid-block-event .fc-event-time, .fc-daygrid-block-event .fc-event-title {
-    padding-left: 5px !important;
-}
-
-.fc-view-harness.fc-view-harness-active {
-    overflow: visible;
-    height: 70vh !important;
-}
-
-.fc-header-toolbar .fc-subscribeButton-button  { background-color: green; }
-.fc-header-toolbar .fc-subscribeButton-button:hover  { background-color: darkgreen; }
-
-.fc-header-toolbar .fc-viewListButton-button  { background-color: darkblue; }
-
-.cal-status-awaiting-approval { background-color: #f04e4e !important; border-color:#b03737 !important}
-
-.cal-status-approved { background-color: #309f30!important; border-color:#1f6c1f !important}
-
-.cal-status-paid, .cal-status-cancelled, .cal-status-closed, .cal-status-awaiting-payment, .cal-status-to-be-billed { 
-  background-color: #545454!important; 
-  border-color:rgb(42, 42, 42) !important
-}
-
-.cal-status-awaiting-review { background-color: #e39c2b!important; border-color:#87572a !important}
-</style>
-
-<script>
-  var calendar;
-  document.addEventListener('DOMContentLoaded', function () {
-    const calendarEl = document.getElementById('fullcalendar');
-    calendar = new FullCalendar.Calendar(calendarEl, {
-      initialView: $(window).width() < 765 ? 'listMonth' : 'dayGridMonth',
-      eventSources: [
-        {
-          url: '{{ bootcal_endpoint }}',
-          color: 'blue',
-          textColor: 'white',
-        },
-      ],
-      aspectRatio: 3,
-      customButtons: {
-          viewListButton: {
-            text: 'View List',
-            click: function () {
-              window.location.href = "{{listurl}}"; // Redirect to list view
-            },
-          },
-          subscribeButton: {
-            text: 'Subscribe',
-            click: function () {
-              $('#calInfoModal').modal("show"); // Redirect to list view
-            },
-          },
-        },
-      headerToolbar: {
-        left: 'prev,next today',
-        center: 'title',
-        right: 'dayGridYear,dayGridMonth,timeGridWeek subscribeButton',
-      },
-      eventDisplay: 'block',
-      firstDay: 1,
-      timeZone: 'America/New_York',
-      businessHours: {
-        daysOfWeek: [1, 2, 3, 4, 5], // Monday - Friday
-        startTime: '00:00',
-        endTime: '24:00',
-      },
-      views: {
-        dayGrid: { displayEventTime: false },
-      },
-      eventDidMount: function (info) {
-        // Use Tippy.js to create a tooltip
-        tippy(info.el, {
-          content: info.event.extendedProps.description, // Set the tooltip content to the event calendar description
-          theme: 'light',
-          placement: 'top',
-          arrow: true,
-          animation: 'shift-away',
-        });
-      },
-    });
-    calendar.render();
-  });
-</script>
-
+{% include 'partials/_calendar.html' with feed=bootcal_endpoint %}
 {% endblock %}
 
 {% block modals %}
-    <!-- calInfoModal -->
-        <div id="calInfoModal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="calInfoModalLabel"
-             aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h3 class="modal-title fs-5" id="calInfoModalLabel">How to subscribe</h3>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p>Get instant access to event information with your existing calendar! Simply copy the url from
-                            the box below and put it into Outlook, Google Calendar, your phone, or any ICS-compatible
-                            program (look for 'Add by URL' or 'Internet Calendar').</p>
-                        <div class="input-group">
-                            <input class="form-control" id="cal_url" type="text" readonly onclick="$(this).select();"
-                                   value="{{ request.scheme }}://{{ request.get_host }}{% url 'cal:feed' %}" >
-                                <button class="btn btn-outline-secondary" type="button"
-                                        onclick="$('#cal_url').select();document.execCommand('copy');">
-                                    Copy</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+{% include 'partials/_calendar_subscribe.html' %}
 {% endblock %}
 
 {% block content %}
-<div class="row">
-    <div class="col-md-12">
-        <h2>{{h2}}</h2>
+{# The views row above picks the list and the List/Calendar switch; this page only draws the calendar. #}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <h1 class="lnl-page-title">{{ h2 }}</h1>
     </div>
 </div>
-<div class="card">
-    <div id="fullcalendar" class="card-body"></div>
-    <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">
-      <span class="fw-bold me-2">View This Range as</span>
-      <div class="btn-group">
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'prerequest-cal' %}active{% endif %}" href="{% url "events:prerequest-cal" %}">Pre-Requests</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'prospective-cal' %}active{% endif %}" href="{% url "events:prospective-cal" %}">Prospective</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'incoming-cal' %}active{% endif %}" href="{% url "events:incoming-cal" %}">Incoming</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'confirmed-cal' %}active{% endif %}" href="{% url "events:confirmed-cal" %}">Confirmed</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'open-cal' %}active{% endif %}" href="{% url "events:open-cal" %}">Open</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'unreviewed-cal' %}active{% endif %}" href="{% url "events:unreviewed-cal" %}">Unreviewed</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'closed-cal' %}active{% endif %}" href="{% url "events:closed-cal" %}">Closed</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'all-cal' %}active{% endif %}" href="{% url "events:all-cal" %}">All</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'all-future-cal' %}active{% endif %}" href="{% url "events:all-future-cal" %}">All future</a>
-      </div>
-  </h4>
-    <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">
-      <span class="fw-bold me-2">Filter Projection Events</span>
-      <div class="btn-group" role="group" aria-label="Projection filter">
-        <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide'%} active{% endif %}" href="{% append_to_get projection='hide' %}">Hide Projection</a>
-        <a class="btn btn-outline-secondary{% if request.GET.projection == 'show' or not request.GET.projection %} active{% endif %}" href="{% append_to_get projection='show' %}">Show Projection</a>
-        <a class="btn btn-outline-secondary{% if request.GET.projection == 'only'%} active{% endif %}" href="{% append_to_get projection='only' %}">Show only Projection</a>
+<div class="lnl-filters d-print-none">
+    <div class="lnl-filter">
+        <span class="lnl-filter-label" id="f-proj">Projection</span>
+        <div class="btn-group" role="group" aria-labelledby="f-proj">
+            <a class="btn btn-outline-secondary{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get projection='show' %}">Include</a>
+            <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get projection='hide' %}">Leave out</a>
+            <a class="btn btn-outline-secondary{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get projection='only' %}">Only</a>
+        </div>
     </div>
-  </h4>
-  <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">
-    <span class="fw-bold me-2">Event Color Key</span>
-    <span class="badge cal-status-awaiting-approval">Awaiting Approval</span>
-    <span class="badge cal-status-approved">Confirmed</span>
-    <span class="badge cal-status-awaiting-review">Awaiting Billing Review</span>
-    <span class="badge cal-status-paid">To be billed, Awaiting payment, Paid, Cancelled, or Closed</span> <!-- .cal-status-paid, .cal-status-cancelled, .cal-status-closed, .cal-status-awaiting-payment, .cal-status-to-be-billed -->
-    <span class="badge" style="background-color: blue;">Other/Unknown</span>
-  </h4>
 </div>
-
+<div id="fullcalendar" class="lnl-calendar"></div>
+{% include 'partials/_calendar_key.html' %}
 {% endblock %}

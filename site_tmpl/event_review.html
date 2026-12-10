@@ -69,7 +69,7 @@
         
         <tr>
             <td>{{ crew.crew_chief.get_full_name }}</td>
-            <td><a class="btn btn-warning btn-outline-secondary btn-sm"
+            <td><a class="btn btn-outline-secondary"
                    href="{% url 'events:remind' id=event.id uid=crew.crew_chief.id %}">Remind</a></td>
         </tr>
         {% endfor %}
@@ -78,10 +78,10 @@
     <div class="col-md-6">
         <h2> Hours </h2>
         <table class="table">
-            <tr>
+            <thead><tr>
                 <th>Member</th>
                 <th>Hours</th>
-            </tr>
+            </tr></thead>
             {% for hour in event.hours.all %}
                 <tr>
                     <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user.get_full_name }}</a></td>

@@ -165,13 +165,6 @@
     gap: 8px;
 }
 
-.fin-topbar-nav { margin-left: auto; }
-.fin-topbar-nav .nav-pills .nav-link {
-    padding: 4px 12px;
-    font-size: 13px;
-    border-radius: 3px;
-}
-
 
 .fin-partition .btn.active.fin-partition-projection {
     background: var(--fin-projection);
@@ -916,8 +909,6 @@ input.hidden-file-input { display: none; }
 .fin-fields-more.is-folded { display: none; }
 
 .fin-field { margin-bottom: 0; }
-.fin-field-sm { flex: 0 0 130px; }
-.fin-field-md { flex: 0 0 190px; }
 .fin-field-lg { flex: 0 0 260px; }
 .fin-field-check { flex: 0 0 auto; }
 

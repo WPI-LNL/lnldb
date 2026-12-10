@@ -30,20 +30,20 @@
     {% if request.GET.projection %}<input type="hidden" name="projection" value="{{ request.GET.projection }}">{% endif %}
     <div class="lnl-filter">
         <label for="f-from">From</label>
-        <input id="f-from" class="form-control form-control-sm" type="date" name="from" value="{{ request.GET.from }}">
+        <input id="f-from" class="form-control" type="date" name="from" value="{{ request.GET.from }}">
     </div>
     <div class="lnl-filter">
         <label for="f-to">To</label>
-        <input id="f-to" class="form-control form-control-sm" type="date" name="to" value="{{ request.GET.to }}">
+        <input id="f-to" class="form-control" type="date" name="to" value="{{ request.GET.to }}">
     </div>
-    <button class="btn btn-sm btn-outline-secondary" type="submit">Show</button>
+    <button class="btn btn-outline-secondary" type="submit">Show</button>
     {% if request.GET.from or request.GET.to %}
-        <a class="btn btn-sm btn-link" href="{% append_to_get from=None to=None page=None %}">Clear dates</a>
+        <a class="btn btn-link" href="{% append_to_get from=None to=None page=None %}">Clear dates</a>
     {% endif %}
     {% if takes_param_projection %}
         <div class="lnl-filter ms-md-auto">
             <span class="lnl-filter-label" id="f-proj">Projection</span>
-            <div class="btn-group btn-group-sm" role="group" aria-labelledby="f-proj">
+            <div class="btn-group" role="group" aria-labelledby="f-proj">
                 <a class="btn btn-outline-secondary{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get page=None projection='show' %}">Include</a>
                 <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get page=None projection='hide' %}">Leave out</a>
                 <a class="btn btn-outline-secondary{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get page=None projection='only' %}">Only</a>
@@ -53,7 +53,7 @@
     {# Which columns to show, remembered per list in this browser (#804). Drawn by lnl.js. #}
     <div class="dropdown lnl-filter{% if not takes_param_projection %} ms-md-auto{% endif %}" data-lnl-columns="#event-table"
          data-lnl-columns-key="events:{{ request.GET.status|default:'default' }}" data-lnl-columns-hidden="{{ hidden_cols|join:',' }}" hidden>
-        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
                 data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns</button>
         <div class="dropdown-menu dropdown-menu-end lnl-columns-menu"></div>
     </div>

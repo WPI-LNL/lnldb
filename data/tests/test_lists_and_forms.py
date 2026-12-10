@@ -88,7 +88,7 @@ class FormCancelTests(ViewTestCase):
         perms(self.user, *[p.codename for p in Permission.objects.filter(content_type__app_label='events',
                                                                           codename__startswith='edit_event')])
         response = self.client.get(reverse('events:edit', args=[event.pk]))
-        self.assertContains(response, 'class="btn btn-link lnl-form-cancel" href="%s"'
+        self.assertContains(response, 'class="btn btn-outline-secondary lnl-form-cancel" href="%s"'
                             % reverse('events:detail', args=[event.pk]))
 
     def test_form_back_prefers_what_the_view_says(self):

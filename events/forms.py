@@ -759,9 +759,9 @@ class EventReviewForm(forms.ModelForm):
             Field('internal_notes', css_class="col-md-6", size="15"),
             FormActions(
                 HTML('<h4> Does this look good to you?</h4>'),
-                Submit('save', 'Yes!', css_class='btn btn-lg btn-success'),
+                Submit('save', 'Yes!', css_class='btn btn-primary'),
                 HTML(
-                    '<a class="btn btn-lg btn-danger" href="{%% url "events:detail" %s %%}"> Cancel </a>'
+                    '<a class="btn btn-outline-secondary" href="{%% url "events:detail" %s %%}">Cancel</a>'
                     % event.id),
             ),
         )

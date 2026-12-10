@@ -1,0 +1,42 @@
+{% load static %}{% comment %}
+    An event calendar (FullCalendar, self-hosted). Include it in a page's extras block with:
+      feed   the address of the calendar's JSON feed
+      list   (optional) where a "List" button goes; "#event-list" jumps down the page
+    The page puts <div id="fullcalendar" class="lnl-calendar"></div> where the calendar goes and, if it wants
+    the Subscribe button to work, the #calInfoModal dialog. An event's details show in Bootstrap's tooltip.
+{% endcomment %}
+<script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var el = document.getElementById('fullcalendar');
+        var calendar = new FullCalendar.Calendar(el, {
+            initialView: window.innerWidth < 765 ? 'listMonth' : 'dayGridMonth',
+            eventSources: [{url: '{{ feed|escapejs }}', color: window.lnlCssVar('--lnl-cal-other'), textColor: '#fff'}],
+            aspectRatio: 3,
+            customButtons: {
+                listButton: {text: 'List', click: function () { window.location.href = '{{ list|default:""|escapejs }}'; }},
+                subscribeButton: {text: 'Subscribe', click: function () {
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('calInfoModal')).show();
+                }}
+            },
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridYear,dayGridMonth,timeGridWeek {% if list %}listButton,{% endif %}subscribeButton'
+            },
+            eventDisplay: 'block',
+            firstDay: 1,
+            timeZone: 'America/New_York',
+            businessHours: {daysOfWeek: [1, 2, 3, 4, 5], startTime: '00:00', endTime: '24:00'},
+            views: {dayGrid: {displayEventTime: false}},
+            eventDidMount: function (info) {
+                var text = info.event.extendedProps.description;
+                if (text) {
+                    new bootstrap.Tooltip(info.el, {title: text, placement: 'top', container: 'body',
+                                                    customClass: 'lnl-cal-tip'});
+                }
+            }
+        });
+        calendar.render();
+    });
+</script>

@@ -183,7 +183,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
                                      onClick='window.location.href="{}"'
                                      .format(reverse('meetings:att-rm',
                                                      args=(self.instance.meeting.pk, self.instance.pk))),
-                                     css_class='btn-danger'))
+                                     css_class='btn-link text-danger'))
 
     class Meta:
         model = MtgAttachment

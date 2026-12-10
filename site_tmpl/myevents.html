@@ -23,14 +23,14 @@
                         <div class="lnl-row-actions">
                             {% if event.approved and event.datetime_end < now and event.reports_editable %}
                                 {% if instance in did_cc_report %}
-                                    <a class="btn btn-sm btn-outline-secondary" href="{% url "my:report" event.id %}">Edit report</a>
+                                    <a class="btn btn-outline-secondary" href="{% url "my:report" event.id %}">Edit report</a>
                                 {% else %}
-                                    <a class="btn btn-sm btn-primary" href="{% url "my:report" event.id %}">Write report</a>
+                                    <a class="btn btn-primary" href="{% url "my:report" event.id %}">Write report</a>
                                 {% endif %}
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url "my:hours-list" event.id %}">Enter crew hours</a>
+                                <a class="btn btn-outline-secondary" href="{% url "my:hours-list" event.id %}">Enter crew hours</a>
                             {% endif %}
                             <div class="dropdown">
-                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for {{ event.event_name }}</span></button>
+                                <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for {{ event.event_name }}</span></button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     {% if event.approved %}
                                         <li><a class="dropdown-item" href="{% url "my:report" event.id %}">{% if instance in did_cc_report %}Crew chief report{% else %}Write report{% endif %}</a></li>

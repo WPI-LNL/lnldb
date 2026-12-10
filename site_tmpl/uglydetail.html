@@ -127,11 +127,11 @@
                         setups/rentals were done.</p>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-outline-secondary" style="float:left" data-bs-dismiss="modal" aria-hidden="true">Go back</button>
+                    <button class="float-start btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Go back</button>
                     <form class="lnl-form-inline" action="{% url 'events:cancel' event.id %}" method="post">
                         {% csrf_token %}
                         <input type="checkbox" name="notify" id="notify" /> <label for="notify">Notify event contact via email</label>
-                        <button class="btn btn-danger" type="submit" style="margin-left: 12px;">Cancel event</button>
+                        <button class="btn btn-danger ms-2" type="submit">Cancel event</button>
                     </form>
                 </div>
             </div>
@@ -188,7 +188,7 @@
 
             <div class="tab-content">
                 <div id="home" class="tab-pane active">
-                    <table class="table">
+                    <table class="lnl-facts-table table">
                         <tr>
                             <th>Status</th>
                             <td>{{event.event_status}}</td>
@@ -379,12 +379,12 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.adjust_event_charges' of event %}
                             <div class="float-end">
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:occurrences" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit schedule</a>
+                                <a class="btn btn-outline-secondary" href="{% url "events:occurrences" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit schedule</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
 
-                    <table class="table">
+                    <table class="lnl-facts-table table">
                         {% for occurrence in event.occurrences.all %}
                         <tr>
                             <th>{{ occurrence.name }}</th>
@@ -402,23 +402,23 @@
                         <tr>
                             <th>Setup For {% if cc.service %}{{ cc.service }}{% else %}{{ cc.category }}{% endif %}</th>
                             <td>{{cc.setup_start|date:"D, M j, Y · "}}<strong>{{cc.setup_start|date:"g:i A"}}</strong>
-                                {% if cc.setup_start|date:"U" >= now__unix_time %} <i style="float:inline-end">({{cc.setup_start|timeuntil}})</i></td> {% endif %}
+                                {% if cc.setup_start|date:"U" >= now__unix_time %} <i class="float-end">({{cc.setup_start|timeuntil}})</i></td> {% endif %}
                         </tr>
                         {% endfor %}
                         <tr>
                             <th>Setup completion</th>
                             <td>{{event.datetime_setup_complete|date:"D, M j, Y · "}}<strong>{{event.datetime_setup_complete|date:"g:i A"}}</strong>
-                                {% if event.datetime_setup_complete|date:"U" >= now__unix_time %} <i style="float:inline-end">({{event.datetime_setup_complete|timeuntil}})</i></td> {% endif %}
+                                {% if event.datetime_setup_complete|date:"U" >= now__unix_time %} <i class="float-end">({{event.datetime_setup_complete|timeuntil}})</i></td> {% endif %}
                         </tr>
                         <tr>
                             <th>Start</th>
                             <td>{{event.datetime_start|date:"D, M j, Y · "}}<strong>{{event.datetime_start|date:"g:i A"}}</strong>
-                                {% if event.datetime_start|date:"U" >= now__unix_time %} <i style="float:inline-end">({{event.datetime_start|timeuntil}})</i></td> {% endif %}
+                                {% if event.datetime_start|date:"U" >= now__unix_time %} <i class="float-end">({{event.datetime_start|timeuntil}})</i></td> {% endif %}
                         </tr>
                         <tr>
                             <th>End</th>
                             <td>{{event.datetime_end|date:"D, M j, Y · "}}<strong>{{event.datetime_end|date:"g:i A"}}</strong>
-                                {% if event.datetime_end|date:"U" >= now__unix_time %} <i style="float:inline-end">({{event.datetime_end|timeuntil}})</i></td> {% endif %}
+                                {% if event.datetime_end|date:"U" >= now__unix_time %} <i class="float-end">({{event.datetime_end|timeuntil}})</i></td> {% endif %}
                         </tr>
                     </table>
                 </div>
@@ -426,7 +426,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.adjust_event_charges' of event %}
                             <div class="float-end">
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
+                                <a class="btn btn-outline-secondary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -502,7 +502,7 @@
                     {% if categorized_services_and_extras %}
                         {% for category_name, services_and_extras in categorized_services_and_extras.items %}
                             <h3>{{ category_name }}</h3>
-                            <table class="table table-striped">
+                            <table class="table">
                                 <thead>
                                     <tr>
                                         <th>Service</th>
@@ -537,17 +537,17 @@
                 <div id="crew" class="tab-pane">
                     {% if not event.closed %}
                         {% permission request.user has 'events.edit_event_hours' of event %}
-                            <a class="btn btn-sm btn-outline-secondary float-end" href="{% url "events:chiefs" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew chiefs</a>
+                            <a class="btn btn-outline-secondary float-end" href="{% url "events:chiefs" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew chiefs</a>
                         {% endpermission %}
                     {% endif %}
                     <h2> Crew chief(s) </h2>
                     <table class="table">
-                        <tr>
+                        <thead><tr>
                             <th>Name</th>
                             <th>Setup location</th>
                             <th>Setup time</th>
                             <th>Category</th>
-                        </tr>
+                        </tr></thead>
                         {% for cc in event.ccinstances.all %}
                         <tr>
                             <td>
@@ -569,7 +569,7 @@
                     <h3 class="h5">Current Crew Count: {{ crew_count }}</h3>
                     {% endif %}
                     {% comment %}
-                    <a class="btn btn-sm btn-outline-secondary float-end" href="{% url "events:add-crew" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew</a>
+                    <a class="btn btn-outline-secondary float-end" href="{% url "events:add-crew" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew</a>
                     <h2> Crew </h2>
                     <ul>
                         {% for c in event.crew.all %}
@@ -584,7 +584,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.add_event_report' of event %}
                             <div class="float-end">
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:reports:new" event.id%}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add report</a>
+                                <a class="btn btn-outline-secondary" href="{% url "events:reports:new" event.id%}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add report</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -617,7 +617,7 @@
                     {% if event.crew_needing_reports %}
                         <h4> Crew chiefs needing reports </h4>
                         {% permission request.user has 'events.review_event' %}
-                        <a class="btn btn-outline-secondary btn-sm" href="{% url 'events:remindall' id=event.id %}">Remind all</a>
+                        <a class="btn btn-outline-secondary" href="{% url 'events:remindall' id=event.id %}">Remind all</a>
                         <br><br>
                         {% endpermission %}
                         <ul>
@@ -631,7 +631,7 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.edit_event_hours' of event %}
                             <div class="float-end">
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:add-bulk-crew' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit hours</a>
+                                <a class="btn btn-outline-secondary" href="{% url 'events:add-bulk-crew' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit hours</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -677,10 +677,10 @@
                         {% permission request.user has 'events.adjust_event_charges' of event %}
                             <div class="float-end btn-group">
                                 {% if event.uses_new_discounts %}
-                                    <a class="btn btn-sm btn-outline-secondary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit rentals</a>
+                                    <a class="btn btn-outline-secondary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit rentals</a>
                                 {% endif %}
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:oneoffs" event.id %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add one-off charges</a>
+                                <a class="btn btn-outline-secondary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
+                                <a class="btn btn-outline-secondary" href="{% url "events:oneoffs" event.id %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add one-off charges</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
@@ -697,7 +697,7 @@
                         </div>
                     {% endif %}
                     {% if not event.approved %}
-                        <p style="color: var(--bs-danger-text-emphasis)">
+                        <p class="text-danger-emphasis">
                             This is NOT a quote. Until you have received an email saying that the event is approved (which you haven't),
                             the information on this page reflects the information entered into the website by the client and has not been reviewed by Lens and Lights for accuracy.
                         </p>
@@ -706,7 +706,7 @@
                     {% include "price_breakdown.html" with event=event only %}
 
                     {% if not event.approved %}
-                        <p style="color: var(--bs-danger-text-emphasis)">
+                        <p class="text-danger-emphasis">
                             This is NOT a quote. Until you have received an email saying that the event is approved (which you haven't),
                             the information on this page reflects the information entered into the website by the client and has not been reviewed by Lens and Lights for accuracy.
                         </p>
@@ -833,64 +833,46 @@
                         them, are finance.calculators.event_financials.
                     {% endcomment %}
                     {% if finance %}
-                        <style>
-                            .event-finance-stats { display: flex; flex-wrap: wrap; margin: 0 -6px 12px; }
-                            .event-finance-stat { flex: 1 1 150px; margin: 0 6px 12px; padding: 10px 14px;
-                                                  border: 1px solid var(--bs-border-color); border-radius: 4px; background: var(--bs-tertiary-bg); }
-                            .event-finance-stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color); }
-                            .event-finance-stat-value { font-size: 20px; font-weight: 600; margin: 2px 0; }
-                            .event-finance-stat small { display: block; color: var(--bs-secondary-color); line-height: 1.4; }
-                            .event-finance-flags { padding: 10px 14px; }
-                            .event-finance-flags ul { margin: 0; padding: 0; list-style: none; }
-                            .event-finance-flags li { display: flex; align-items: center; justify-content: space-between;
-                                                      flex-wrap: wrap; padding: 3px 0; }
-                            .event-finance-flags li .bi { margin-right: 6px; }
-                            .event-finance-entries td.num, .event-finance-entries th.num { text-align: right; white-space: nowrap; }
-                        </style>
-                        <h2>
-                            Finance
-                            {% if finance_entries %}
-                                <small class="float-end" style="padding-top:12px;">
-                                    <a href="{% url 'finance:ledger' %}?event={{ event.pk }}">Open in the subledger &rsaquo;</a>
-                                </small>
-                            {% endif %}
-                        </h2>
+                        <div class="lnl-section-head">
+                            <h2 class="lnl-section-title">Finance</h2>
+                            {% if finance_entries %}<a href="{% url 'finance:ledger' %}?event={{ event.pk }}">Open in the subledger &rsaquo;</a>{% endif %}
+                        </div>
 
-                        <div class="event-finance-stats">
-                            <div class="event-finance-stat">
-                                <div class="event-finance-stat-label">Billed</div>
+                        <div class="lnl-stats">
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">Billed</div>
                                 {% if finance.billed is not None %}
-                                    <div class="event-finance-stat-value">{{ finance.billed|money }}</div>
-                                    {% if finance.billed_source == 'multibill' %}<small>Share of a multi-bill</small>{% endif %}
+                                    <div class="lnl-stat-value">{{ finance.billed|money }}</div>
+                                    {% if finance.billed_source == 'multibill' %}<div class="lnl-stat-sub">Share of a multi-bill</div>{% endif %}
                                 {% else %}
-                                    <div class="event-finance-stat-value text-muted">—</div>
-                                    <small>Not billed</small>
+                                    <div class="lnl-stat-value"><span class="lnl-na" title="None">&mdash;</span></div>
+                                    <div class="lnl-stat-sub">Not billed</div>
                                 {% endif %}
                             </div>
-                            <div class="event-finance-stat">
-                                <div class="event-finance-stat-label">Received</div>
-                                <div class="event-finance-stat-value">{{ finance.received|money }}</div>
-                                <small>{{ finance.payment_state_label }}</small>
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">Received</div>
+                                <div class="lnl-stat-value">{{ finance.received|money }}</div>
+                                <div class="lnl-stat-sub">{{ finance.payment_state_label }}</div>
                                 {% if finance.owed %}
-                                    <small>{{ finance.owed|money }} owed{% if finance.days_owed is not None %}, {{ finance.days_owed }} day{{ finance.days_owed|pluralize }}{% endif %}</small>
+                                    <div class="lnl-stat-sub">{{ finance.owed|money }} owed{% if finance.days_owed is not None %}, {{ finance.days_owed }} day{{ finance.days_owed|pluralize }}{% endif %}</div>
                                 {% endif %}
                             </div>
-                            <div class="event-finance-stat">
-                                <div class="event-finance-stat-label">Direct costs</div>
-                                <div class="event-finance-stat-value">{{ finance.costs|money }}</div>
-                                {% if finance.sga_funded %}<small title="Charged to a funding request or the SGA budget, so SGA pays for it and it does not count against the margin">{{ finance.sga_funded|money }} paid by SGA</small>{% endif %}
-                                {% if finance.reserved %}<small>+ {{ finance.reserved|money }} encumbered, not yet charged</small>{% endif %}
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">Direct costs</div>
+                                <div class="lnl-stat-value">{{ finance.costs|money }}</div>
+                                {% if finance.sga_funded %}<div class="lnl-stat-sub" title="Charged to a funding request or the SGA budget, so SGA pays for it and it does not count against the margin">{{ finance.sga_funded|money }} paid by SGA</div>{% endif %}
+                                {% if finance.reserved %}<div class="lnl-stat-sub">+ {{ finance.reserved|money }} encumbered, not yet charged</div>{% endif %}
                             </div>
-                            <div class="event-finance-stat">
-                                <div class="event-finance-stat-label">Margin</div>
-                                <div class="event-finance-stat-value {% if finance.margin < 0 %}text-danger{% elif finance.margin > 0 %}text-success{% endif %}">{{ finance.margin|money }}</div>
-                                {% if finance.margin_percent is not None %}<small>{{ finance.margin_percent }}% of what was received</small>{% endif %}
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">Margin</div>
+                                <div class="lnl-stat-value {% if finance.margin < 0 %}text-danger{% elif finance.margin > 0 %}text-success{% endif %}">{{ finance.margin|money }}</div>
+                                {% if finance.margin_percent is not None %}<div class="lnl-stat-sub">{{ finance.margin_percent }}% of what was received</div>{% endif %}
                             </div>
                             {% if finance.rentals_billed or finance.passthrough_cost %}
-                                <div class="event-finance-stat">
-                                    <div class="event-finance-stat-label">Rentals</div>
-                                    <div class="event-finance-stat-value">{{ finance.rentals_recovered|money }}</div>
-                                    <small>billed, against {{ finance.passthrough_cost|money }} cost</small>
+                                <div class="lnl-stat">
+                                    <div class="lnl-stat-label">Rentals</div>
+                                    <div class="lnl-stat-value">{{ finance.rentals_recovered|money }}</div>
+                                    <div class="lnl-stat-sub">billed, against {{ finance.passthrough_cost|money }} cost</div>
                                 </div>
                             {% endif %}
                         </div>
@@ -913,7 +895,7 @@
                                             {% if key == 'not_marked_paid' and finance.can_mark_paid %}
                                                 {% permission request.user has 'events.bill_event' %}
                                                     <a href="{% if finance.billed_source == 'multibill' %}{% url 'finance:multibill-paid' finance.bill.pk %}{% else %}{% url 'finance:bill-paid' event.pk finance.bill.pk %}{% endif %}?next={{ request.get_full_path|urlencode }}%23billing"
-                                                       class="btn btn-sm btn-outline-secondary"
+                                                       class="btn btn-outline-secondary"
                                                        title="Mark the bill paid on the day the last of its payment reached Workday">Mark paid…</a>
                                                 {% endpermission %}
                                             {% endif %}
@@ -926,7 +908,7 @@
                         <h3>Linked subledger entries</h3>
                         {% if finance_entries %}
                             <div class="table-responsive">
-                                <table class="table table-sm table-hover event-finance-entries">
+                                <table class="table event-finance-entries">
                                     <thead>
                                     <tr>
                                         <th>Date</th>
@@ -940,7 +922,7 @@
                                     <tbody>
                                     {% for entry, share in finance_entries %}
                                         <tr>
-                                            <td style="white-space:nowrap;">{{ entry.effective_date|date:"M j, Y" }}</td>
+                                            <td class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                                             <td>
                                                 <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
                                                 {% if share is not None %}
@@ -981,19 +963,19 @@
                     {% if not event.closed %}
                         {% permission request.user has 'events.event_attachments' of event %}
                             <div class="float-end">
-                                <a class="btn btn-sm btn-outline-secondary" href="{% url "events:files" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit files</a>
+                                <a class="btn btn-outline-secondary" href="{% url "events:files" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit files</a>
                             </div>
                         {% endpermission %}
                     {% endif %}
                     <h2>Files</h2>
                     <table class="table">
-                        <tr>
+                        <thead><tr>
                             <th>Service</th>
                             <th>Notes</th>
                             <th>File name</th>
                             <th>Uploaded by the client</th>
                             <th></th>
-                        </tr>
+                        </tr></thead>
                         {% for a in event.attachments.all %}
                         <tr>
                             <td>
@@ -1125,11 +1107,11 @@
                 <div id="history" class="tab-pane">
                     <h2> History </h2>
                     <table class="table">
-                        <tr>
+                        <thead><tr>
                             <th>Date</th>
                             <th>User</th>
                             <th>Comment</th>
-                        </tr>
+                        </tr></thead>
                         {% for version in history %}
                             <tr>
                                 <td>

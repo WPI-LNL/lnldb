@@ -25,7 +25,7 @@
                     <form class="lnl-search my-2 my-lg-0 me-lg-2" action="{% url "search" %}" method="GET" role="search"
                           data-lnl-quick="{% url "search-quick" %}">
                         <i class="bi bi-search" aria-hidden="true"></i>
-                        <input type="search" class="form-control form-control-sm" name="q" placeholder="Search or go to"
+                        <input type="search" class="form-control" name="q" placeholder="Search or go to"
                                aria-label="Search events, people, clients, meetings, minutes, CC reports and pages" autocomplete="off"
                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lnl-quick"{% if q %} value="{{ q }}"{% endif %}>
                         <kbd aria-hidden="true">/</kbd>
@@ -80,7 +80,7 @@
                 {% if shell.actions %}
                     <div class="lnl-area-actions">
                         {% for act in shell.actions %}
-                            <a class="btn btn-sm {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}">
+                            <a class="btn {% if forloop.first %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ act.url }}">
                                 {% if act.icon %}<i class="bi bi-{{ act.icon }}" aria-hidden="true"></i> {% endif %}{{ act.label }}
                             </a>
                         {% endfor %}
@@ -100,7 +100,7 @@
                         </ul>
                     </nav>
                     {% if shell.calendar %}
-                        <div class="btn-group btn-group-sm lnl-viewmode" role="group" aria-label="Show as">
+                        <div class="btn-group lnl-viewmode" role="group" aria-label="Show as">
                             <a class="btn btn-outline-secondary{% if not shell.in_calendar %} active{% endif %}" href="{{ shell.calendar.list_url }}" aria-label="List"
                                {% if not shell.in_calendar %}aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i> <span class="lnl-viewmode-label">List</span></a>
                             <a class="btn btn-outline-secondary{% if shell.in_calendar %} active{% endif %}" href="{{ shell.calendar.calendar_url }}" aria-label="Calendar"

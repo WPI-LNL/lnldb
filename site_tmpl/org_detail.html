@@ -37,7 +37,7 @@
     <div class="row">
         <div class="col-md-3">
             <h2 class="lnl-section-title">Contact</h2>
-            <table class="table">
+            <table class="lnl-facts-table table">
                 <tr>
                     <th>Address</th>
                     <td>{{org.address}}</td>
@@ -161,11 +161,11 @@
         <div class="col-md-12">
             <h2 class="lnl-section-title">Change history</h2>
             <table class="table">
-                <tr>
+                <thead><tr>
                     <th>Date</th>
                     <th>User</th>
                     <th>Comment</th>
-                </tr>
+                </tr></thead>
                 {% for version in history %}
                     <tr>
                         <td>

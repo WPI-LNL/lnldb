@@ -90,7 +90,7 @@
         {% for discount_percent, value in event.discount_values.items %}
             <tr class="table-active">
                 <td>{{ discount_percent.0.name }} ({{ discount_percent.1|floatformat }}% of {{ discount_percent.0.categories.all|join:", " }})</td>
-                <td style="color: var(--bs-danger-text-emphasis)" class="tdra">-${{ value|floatformat:2}}</td>
+                <td class="text-danger-emphasis tdra">-${{ value|floatformat:2}}</td>
             </tr>
         {% endfor %}
 
@@ -108,7 +108,7 @@
     </tr>
     <tr class="table-warning">
         <td>Lighting/Sound Combo Discount Applied</td>
-        <td style="color: var(--bs-danger-text-emphasis)" class="tdra">-${{ event.discount_value|floatformat:2}}</td>
+        <td class="text-danger-emphasis tdra">-${{ event.discount_value|floatformat:2}}</td>
     </tr>
     {% endif %}
 
@@ -146,7 +146,7 @@
     {% for oo in event.oneoffs %}
     <tr>
         <td>{{ oo.key_name }} ({{ oo.key_value }}) <strong>x{{ oo.key_quantity }}</strong></td>
-        <td {% if oo.negative %} style="color: var(--bs-danger-text-emphasis)" {% endif %} class="tdra">
+        <td {% if oo.negative %} {% endif %} class="text-danger-emphasis tdra">
             {% if oo.negative %}-{% endif %}${{ oo.abs_cost }}
         </td>
     </tr>
@@ -160,12 +160,12 @@
 
         <tr>
             <td>SGA-funded LNL services</td>
-            <td style="color: var(--bs-danger-text-emphasis)" class="tdra">-${{ event.lnl_services_subtotal|floatformat:2 }}</td>
+            <td class="text-danger-emphasis tdra">-${{ event.lnl_services_subtotal|floatformat:2 }}</td>
         </tr>
 
         <tr>
             <td>SGA-funded rental fee</td>
-            <td style="color: var(--bs-danger-text-emphasis)" class="tdra">-${{ event.rental_fee_total|floatformat:2 }}</td>
+            <td class="text-danger-emphasis tdra">-${{ event.rental_fee_total|floatformat:2 }}</td>
         </tr>
     {% endif %}
     

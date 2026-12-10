@@ -58,13 +58,13 @@
                             <tr>
                                 <th><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></th>
                                 <td>{{ event.datetime_start|date:"M j, Y" }}</td>
-                                <td style="font-weight: bold">
+                                <td class="fw-semibold">
                                     {{ composites.vp|gpa_scale_clean }}</td>
-                                <td style="font-weight: bold">
+                                <td class="fw-semibold">
                                     {{ composites.crew|gpa_scale_clean }}</td>
-                                <td style="font-weight: bold">
+                                <td class="fw-semibold">
                                     {{ composites.pricelist|gpa_scale_clean }}</td>
-                                <td style="font-weight: bold">
+                                <td class="fw-semibold">
                                     {{ composites.overall|gpa_scale_clean }}</td>
                             </tr>
                         {% endfor %}

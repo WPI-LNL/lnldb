@@ -9,12 +9,12 @@
                 <h3 class="card-title">Worst active members at doing CC reports</h3>
             </div>
             <table class="table">
-                <tr>
+                <thead><tr>
                     <th>Name</th>
                     <th>Events CCd</th>
                     <th>Failed to do CC report</th>
                     <th>Fail rate</th>
-                </tr>
+                </tr></thead>
                 {% for member in worst_cc_report_forgetters %}
                     <tr>
                         <td>{{ member }}</td>

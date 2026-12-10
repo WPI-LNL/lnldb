@@ -46,7 +46,7 @@
             <div class="lnl-filters">
                 <div class="lnl-filter">
                     <label for="f-when">When</label>
-                    <select id="f-when" name="when" class="form-select form-select-sm">
+                    <select id="f-when" name="when" class="form-select">
                         <option value="">Any time</option>
                         <option value="upcoming"{% if filters.when == 'upcoming' %} selected{% endif %}>Not over yet</option>
                         <option value="past"{% if filters.when == 'past' %} selected{% endif %}>Already over</option>
@@ -54,25 +54,25 @@
                 </div>
                 <div class="lnl-filter">
                     <label for="f-from">From</label>
-                    <input id="f-from" type="date" name="from" class="form-control form-control-sm" value="{{ filters.from|date:'Y-m-d' }}">
+                    <input id="f-from" type="date" name="from" class="form-control" value="{{ filters.from|date:'Y-m-d' }}">
                     <label for="f-to">to</label>
-                    <input id="f-to" type="date" name="to" class="form-control form-control-sm" value="{{ filters.to|date:'Y-m-d' }}">
+                    <input id="f-to" type="date" name="to" class="form-control" value="{{ filters.to|date:'Y-m-d' }}">
                 </div>
                 <div class="lnl-filter">
                     <label for="f-service">Service</label>
-                    <select id="f-service" name="service" class="form-select form-select-sm">
+                    <select id="f-service" name="service" class="form-select">
                         <option value="">Any</option>
                         {% for name in filter_choices %}<option{% if filters.service == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
                     </select>
                 </div>
-                <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
-                {% if filter_params %}<a class="btn btn-sm btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=events">Clear filters</a>{% endif %}
+                <button class="btn btn-outline-secondary" type="submit">Apply</button>
+                {% if filter_params %}<a class="btn btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=events">Clear filters</a>{% endif %}
             </div>
         {% elif kind.key == 'people' %}
             <div class="lnl-filters">
                 <div class="lnl-filter">
                     <label for="f-group">Group</label>
-                    <select id="f-group" name="group" class="form-select form-select-sm">
+                    <select id="f-group" name="group" class="form-select">
                         <option value="">Anyone</option>
                         {% for name in filter_choices %}<option{% if filters.group == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
                         <option value="none"{% if filters.group == 'none' %} selected{% endif %}>Not a member</option>
@@ -82,8 +82,8 @@
                     <input class="form-check-input" type="checkbox" id="f-student" name="student" value="1"{% if filters.student %} checked{% endif %}>
                     <label class="form-check-label" for="f-student">Still a student</label>
                 </div>
-                <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
-                {% if filter_params %}<a class="btn btn-sm btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=people">Clear filters</a>{% endif %}
+                <button class="btn btn-outline-secondary" type="submit">Apply</button>
+                {% if filter_params %}<a class="btn btn-link" href="{% url 'search' %}?q={{ query|urlencode }}&amp;in=people">Clear filters</a>{% endif %}
             </div>
         {% endif %}
     </form>

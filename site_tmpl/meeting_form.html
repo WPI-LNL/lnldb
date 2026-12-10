@@ -94,7 +94,7 @@
 
         <div class="lnl-form-actions">
             <button type="submit" class="btn btn-primary" data-label-one="{% if meeting %}Save changes{% else %}Add meeting{% endif %}">{% if meeting %}Save changes{% else %}Add meeting{% endif %}</button>
-            <a class="btn btn-link" href="{{ back_url }}">Cancel</a>
+            <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
         </div>
     </form>
     {{ defaults|json_script:"meeting-defaults" }}

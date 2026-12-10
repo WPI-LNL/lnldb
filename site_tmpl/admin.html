@@ -21,8 +21,8 @@
         {# At the venue you are on your phone: the one thing to do there comes first. #}
         <div class="lnl-checkin d-sm-none">
             <span>An event is on now.</span>
-            <a class="btn btn-primary btn-sm" href="{% url 'events:crew-checkin' %}">Check in</a>
-            <a class="btn btn-outline-secondary btn-sm" href="{% url 'events:crew-checkout' %}">Check out</a>
+            <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
+            <a class="btn btn-outline-secondary" href="{% url 'events:crew-checkout' %}">Check out</a>
         </div>
     {% endif %}
 
@@ -57,8 +57,8 @@
                                                 <div class="lnl-row-meta">Ended {{ row.event.datetime_end|timesince }} ago · can be written until {{ row.due|date:"M j" }}</div>
                                             </div>
                                             <div class="lnl-row-actions">
-                                                {% if row.report %}<a class="btn btn-sm btn-primary" href="{% url 'my:report' row.event.pk %}">Write report</a>{% endif %}
-                                                {% if row.hours %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'my:hours-list' row.event.pk %}">Enter crew hours</a>{% endif %}
+                                                {% if row.report %}<a class="btn btn-primary" href="{% url 'my:report' row.event.pk %}">Write report</a>{% endif %}
+                                                {% if row.hours %}<a class="btn btn-outline-secondary" href="{% url 'my:hours-list' row.event.pk %}">Enter crew hours</a>{% endif %}
                                             </div>
                                         </li>
                                     {% elif s.key == 'next' %}
@@ -88,10 +88,10 @@
                                                 <div class="lnl-row-actions">
                                                     {% if s.key == 'chief' %}
                                                         {% permission request.user has 'events.edit_event_hours' of event %}
-                                                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:chiefs' event.pk %}">Assign chief</a>
+                                                            <a class="btn btn-outline-secondary" href="{% url 'events:chiefs' event.pk %}">Assign chief</a>
                                                         {% endpermission %}
                                                     {% elif s.key == 'approve' %}
-                                                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'events:approve' event.pk %}">Review</a>
+                                                        <a class="btn btn-outline-secondary" href="{% url 'events:approve' event.pk %}">Review</a>
                                                     {% endif %}
                                                 </div>
                                             </li>

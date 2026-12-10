@@ -189,7 +189,7 @@ def _pref_help(text):
     return HTML('<p class="form-text mt-0">%s</p>' % text)
 
 
-OPT_OUT = HTML('<a href="https://lnl.wpi.edu/legal/opt-out" class="btn btn-outline-primary btn-sm">Opt out</a>')
+OPT_OUT = HTML('<a href="https://lnl.wpi.edu/legal/opt-out" class="btn btn-outline-secondary">Opt out</a>')
 
 
 class UserPreferencesForm(forms.ModelForm):
@@ -350,7 +350,7 @@ class OfficerPhotoForm(forms.ModelForm):
             Fieldset('Officer photo - {{ officer.get_full_name }}', 'img'),
             FormActions(
                 Submit('save', 'Save changes'),
-                HTML('<input type="submit" name="save" value="Remove" class="btn btn-danger"></input>'))
+                HTML('<input type="submit" name="save" value="Remove" class="btn btn-link text-danger">'))
         )
         super(OfficerPhotoForm, self).__init__(*args, **kwargs)
 

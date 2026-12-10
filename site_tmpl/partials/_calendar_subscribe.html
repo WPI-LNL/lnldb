@@ -1,0 +1,30 @@
+<div id="calInfoModal" class="modal fade" tabindex="-1" aria-labelledby="calInfoModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title fs-5" id="calInfoModalLabel">How to subscribe</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Get instant access to event information with your existing calendar! Simply copy the url from
+                    the box below and put it into Outlook, Google Calendar, your phone, or any ICS-compatible
+                    program (look for 'Add by URL' or 'Internet Calendar').</p>
+                <div class="input-group">
+                    <input class="form-control" id="cal_url" type="text" readonly aria-label="Calendar address"
+                           value="{{ request.scheme }}://{{ request.get_host }}{% url 'cal:feed' %}">
+                    <button class="btn btn-outline-secondary" type="button" id="cal_url_copy">Copy</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    document.getElementById('cal_url').addEventListener('click', function () { this.select(); });
+    document.getElementById('cal_url_copy').addEventListener('click', function () {
+        var box = document.getElementById('cal_url'), button = this;
+        box.select();
+        (navigator.clipboard ? navigator.clipboard.writeText(box.value) : Promise.reject()).catch(function () {
+            document.execCommand('copy');
+        }).then(function () { button.textContent = 'Copied'; });
+    });
+</script>
