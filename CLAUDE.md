@@ -1,6 +1,6 @@
 # LNLDB
 
-The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 5.2 LTS, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 on Linux.
+The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 5.2 LTS, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 (what the server runs) and 3.14 on Linux.
 
 `PRODUCT.md` says who uses it and the product principles. Read it before any UI or UX work.
 

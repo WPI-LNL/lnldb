@@ -181,7 +181,7 @@ def approved(item):
     *Denied*. A total adds up the lines SGA has decided and says how many are
     still pending; it is ``?`` only when every line is.
     """
-    pending = format_html('<span class="fin-approval is-waiting">Pending SGA Approval</span>')
+    pending = mark_safe('<span class="fin-approval is-waiting">Pending SGA Approval</span>')
     if hasattr(item, 'line_count'):
         if not item.approved_known:
             return format_html('<span class="fin-unknown" title="{}">?</span> {}',

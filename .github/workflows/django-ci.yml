@@ -11,8 +11,9 @@ jobs:
 
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false  # one version failing should not hide the other's result
       matrix:
-        python-version: ["3.12"]
+        python-version: ["3.12", "3.14"]  # 3.12 is what the server runs
 
     steps:
     - uses: actions/checkout@v7

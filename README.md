@@ -2,7 +2,7 @@
 [![Django CI](https://github.com/WPI-LNL/lnldb/actions/workflows/django-ci.yml/badge.svg)](https://github.com/WPI-LNL/lnldb/actions/workflows/django-ci.yml) [![Coverage Status](https://coveralls.io/repos/WPI-LNL/lnldb/badge.svg?branch=master&service=github)](https://coveralls.io/github/WPI-LNL/lnldb?branch=master) [![Documentation](https://readthedocs.org/projects/lnldb/badge/?version=latest&style=flat)](https://lnldb.readthedocs.io/en/latest/)
 
 ## Intro
-LNLDB runs on Python 3.12 and Django 5.2 LTS.
+LNLDB runs on Python 3.12 and Django 5.2 LTS, and is also tested on Python 3.14.
 
 ## To Install (Testing)
 ##### Install the tools
