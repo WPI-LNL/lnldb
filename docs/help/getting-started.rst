@@ -18,7 +18,8 @@ row of tabs, and its main action (such as `Add event`) on the right. On a phone,
 
 `Home` shows your own work: the events you are crewing next, the crew chief reports and hours you still owe, and, for
 officers, what is waiting on them. LNL members also find *Quick links* to our other services, such as the Wiki and
-Slack, on the right of `Home` (2). To come back to `Home`, click `LNLDB` in the top left corner.
+Slack, in a row of buttons at the top of `Home` (2). Officers choose these links, and who sees each one, in the admin
+site under *Quick links*. To come back to `Home`, click `LNLDB` in the top left corner.
 
 Your name in the top right corner (3) opens a menu with your profile, your preferences and `Log out`.
 

@@ -4,9 +4,10 @@
 {% comment %}
     Home ("my work"): what the person looking at it can act on, each with a link
     straight to the task. events/home.py decides the sections and who sees them.
-    The main column is your own work; the side column is the club's tallies and
-    the outside links; the full-width table at the foot is what's happening in
-    the next two days, for everyone in LNL.
+    Under the greeting, the quick links (data.QuickLink, edited in the admin).
+    The main column is your own work; the side column is the club's tallies;
+    the full-width table at the foot is what's happening in the next two days,
+    for everyone in LNL.
 {% endcomment %}
 {% block title %}Home | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -32,6 +33,22 @@
             <div class="lnl-page-sub">{% now "l, F j" %}</div>
         </div>
     </div>
+
+    {% if quick_links or perms.data.change_quicklink and request.user.is_lnl %}
+        {# The links people open most, first. Edited in the admin (data.QuickLink); each shows to its groups. #}
+        <nav class="lnl-quicklinks" aria-label="Quick links">
+            {% for link in quick_links %}
+                <a class="lnl-quicklink" href="{{ link.url }}" style="--lnl-link: {{ link.colour }}"{% if link.external %} target="_blank" rel="noopener"{% endif %}>
+                    <span class="lnl-quicklink-icon"><i class="bi bi-{{ link.icon }}" aria-hidden="true"></i></span>
+                    <span class="lnl-quicklink-name">{{ link.name }}</span>
+                    {% if link.external %}<i class="bi bi-arrow-up-right lnl-quicklink-out" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span>{% endif %}
+                </a>
+            {% endfor %}
+            {% if perms.data.change_quicklink %}
+                <a class="lnl-quicklinks-edit" href="{% url 'admin:data_quicklink_changelist' %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% if quick_links %}Edit links{% else %}Add quick links{% endif %}</a>
+            {% endif %}
+        </nav>
+    {% endif %}
 
     <div class="row g-4">
         <div class="col-lg-8">
@@ -152,20 +169,6 @@
                 {% endif %}
             {% endfor %}
 
-            {% if request.user.is_lnl %}
-                <section class="lnl-section" aria-labelledby="home-links-title">
-                    <h2 class="lnl-section-title" id="home-links-title">Quick links</h2>
-                    <ul class="lnl-links">
-                        <li><a href="https://wiki.lnl.wpi.edu/" target="_blank" rel="noopener">Wiki <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
-                        <li><a href="https://wpi0.sharepoint.com/sites/gr-lnl/" target="_blank" rel="noopener">SharePoint <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
-                        {% if request.user.group_str == 'Officer' %}
-                            <li><a href="https://wpi0.sharepoint.com/sites/gr-lnl-exec/" target="_blank" rel="noopener">Exec SharePoint <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
-                        {% endif %}
-                        <li><a href="https://wpilnl.slack.com/" target="_blank" rel="noopener">Slack <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
-                        <li><a href="https://lnl-rt.wpi.edu/" target="_blank" rel="noopener">Snipe-IT <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></li>
-                    </ul>
-                </section>
-            {% endif %}
         </div>
     </div>
 

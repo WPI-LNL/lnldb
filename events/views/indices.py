@@ -9,6 +9,7 @@ from django.shortcuts import render, reverse
 from django.utils import timezone
 
 from events.charts import SurveyVpChart, SurveyCrewChart, SurveyPricelistChart, SurveyLnlChart
+from data.models import QuickLink
 from events import home
 from events.models import BaseEvent
 from helpers.challenges import is_officer
@@ -82,6 +83,7 @@ def admin(request, msg=None):
 
     # What this person can act on: see events/home.py for who sees what, and why.
     context['sections'] = home.build(request.user, now)
+    context['quick_links'] = QuickLink.objects.visible_to(request.user)
     if not request.user.is_lnl:
         context['my_requests'] = request.user.submitter.filter(datetime_end__gte=now)            .exclude(cancelled=True).select_related('location').order_by('datetime_start')[:10]
 

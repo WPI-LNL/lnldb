@@ -1,7 +1,10 @@
 from django.conf import settings
 from django.db import models
 
+import reversion
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.contrib.sites.models import Site
 from django.utils.translation import gettext_lazy as _
 
@@ -89,3 +92,56 @@ class Notification(models.Model):
 
     class Meta:
         unique_together = ("format", "target")
+
+
+HEX_COLOUR = RegexValidator(r'^#[0-9a-fA-F]{6}$', 'Give a colour as # and six hex digits, like #31708f.')
+ICON_NAME = RegexValidator(r'^[a-z0-9-]+$', 'Give the icon name only, in small letters, like book or box-seam.')
+
+
+def link_address(value):
+    if not (value.startswith('https://') or value.startswith('http://') or value.startswith('/')):
+        raise ValidationError('Give a full address starting with https:// or a page on the LNLDB starting with /.')
+
+
+class QuickLinkQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """ The links Home shows this person: switched on, and for no group in particular or for one of theirs. """
+        if not user.is_authenticated or not user.is_lnl:
+            return self.none()
+        mine = user.groups.all()
+        return self.filter(active=True).filter(models.Q(groups__isnull=True) | models.Q(groups__in=mine))\
+            .distinct().order_by('order', 'name')
+
+
+@reversion.register()
+class QuickLink(models.Model):
+    """ A link in the row of quick links on Home, edited in the admin. """
+    name = models.CharField(max_length=40)
+    url = models.CharField('address', max_length=300, validators=[link_address],
+                           help_text='A full address (https://...) opens in a new tab; a page on the LNLDB '
+                                     '(/db/...) opens in place.')
+    icon = models.CharField(max_length=40, default='link-45deg', validators=[ICON_NAME],
+                            help_text='A Bootstrap Icons name, without "bi-": see icons.getbootstrap.com.')
+    colour = models.CharField(max_length=7, default='#31708f', validators=[HEX_COLOUR],
+                              help_text="The colour of the link's icon.")
+    order = models.PositiveSmallIntegerField(default=0, help_text='Smaller numbers come first.')
+    active = models.BooleanField('shown', default=True, help_text='Untick to hide the link without deleting it.')
+    groups = models.ManyToManyField(Group, blank=True, related_name='quick_links',
+                                    help_text='Who sees the link. Leave empty for every LNL member.')
+
+    objects = QuickLinkQuerySet.as_manager()
+
+    class Meta:
+        ordering = ('order', 'name')
+
+    def __str__(self):
+        return self.name
+
+    def clean_fields(self, exclude=None):
+        # People paste the class name from the icon site: keep only the icon's name.
+        self.icon = (self.icon or '').strip().removeprefix('bi ').removeprefix('bi-')
+        super().clean_fields(exclude)
+
+    @property
+    def external(self):
+        return not self.url.startswith('/')
