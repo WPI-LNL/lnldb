@@ -1252,12 +1252,20 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         return request.user.has_perm(self.perms, obj.org_to_be_billed) or request.GET.get('verification') == obj.workday_form_hash
 
     def get_initial(self):
-        initial = self.initial
-        obj = self.get_object()
-        org = obj.org_to_be_billed
-        if obj.workday_fund is None:
+        """
+        The client's fund and worktag on file, for an event that has none of its own yet.
+
+        Built on a copy (``super().get_initial()``): ``self.initial`` is the class's own dict, shared by every
+        request the worker serves, so writing into it showed one client's fund and worktag on the next client's
+        form, over that event's own.
+        """
+        initial = super(WorkdayEntry, self).get_initial()
+        org = self.object.org_to_be_billed
+        if org is None:
+            return initial
+        if self.object.workday_fund is None:
             initial['workday_fund'] = org.workday_fund
-        if obj.worktag is None:
+        if self.object.worktag is None:
             initial['worktag'] = org.worktag
         return initial
 

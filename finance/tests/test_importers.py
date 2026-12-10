@@ -24,28 +24,29 @@ PROJECTION_ROW = ('09/25/2025,850.00,0.00,"(850.00)",OT-1003,Christie Digital,,J
                   'Projector lamp,,110-FD,CC-1234,74100:Repairs & Maintenance,Repair,,,'
                   '315-AG Projection,Film')
 
-# Verbatim shapes from a real 226-AG export. See ImportIdentityTests.
+# The shapes a real 226-AG export has, with invented names, numbers and amounts.
+# See ImportIdentityTests.
 #
 # One supplier invoice, several lines -- the Operational Transaction repeats
 # and only the amount and memo tell the lines apart.
-INVOICE_LINE_1 = ('7/1/2025,17.91,0.00,(17.91),Supplier Invoice: 25070087-SINV,'
-                  '"Amazon Capital Services, Inc.",,Operational Journal: WPI - 07/01/2025,'
+INVOICE_LINE_1 = ('7/1/2025,12.34,0.00,(12.34),Supplier Invoice: 25071234-SINV,'
+                  '"Acme Stage Supply, Inc.",,Operational Journal: WPI - 07/01/2025,'
                   'Gaff tape,,810-FD Agency,1125-CC Student Clubs,71100:Supplies,Supplies,,,'
                   '226-AG Lens & Light Club,920 Agencies')
-INVOICE_LINE_2 = INVOICE_LINE_1.replace('17.91', '20.99').replace('Gaff tape', 'Spike tape')
+INVOICE_LINE_2 = INVOICE_LINE_1.replace('12.34', '23.45').replace('Gaff tape', 'Spike tape')
 
 # The same subscription billed twice in one month: every exported field agrees,
 # and both charges are real.
-SPOTIFY_ROW = ('8/8/2025,19.99,0.00,(19.99),Expense Report: 25080207-EXP,,Hannah Poirier,'
-               'Operational Journal: WPI - 08/08/2025,Spotify Monthly Subscription,'
-               'LNL Pcard Transactions,810-FD Agency,1125-CC Student Clubs,'
-               '72000:Subscriptions & Memberships,Subscriptions & Memberships,,,'
-               '226-AG Lens & Light Club,920 Agencies')
+SUBSCRIPTION_ROW = ('8/8/2025,14.99,0.00,(14.99),Expense Report: 25085678-EXP,,Jordan Rivera,'
+                    'Operational Journal: WPI - 08/08/2025,Streaming Service Monthly Subscription,'
+                    'LNL Pcard Transactions,810-FD Agency,1125-CC Student Clubs,'
+                    '72000:Subscriptions & Memberships,Subscriptions & Memberships,,,'
+                    '226-AG Lens & Light Club,920 Agencies')
 
 # A journal entry: no Operational Transaction at all.
-JOURNAL_ENTRY_ROW = ('8/31/2025,176.26,0.00,(176.26),,,,'
-                     '25090054-JE - Worcester Polytechnic Institute - WPI - 08/31/2025,'
-                     '306711: 11x17 posters for LNL,,810-FD Agency,1125-CC Student Clubs,'
+JOURNAL_ENTRY_ROW = ('8/31/2025,162.48,0.00,(162.48),,,,'
+                     '25099012-JE - Worcester Polytechnic Institute - WPI - 08/31/2025,'
+                     '401234: 11x17 posters for LNL,,810-FD Agency,1125-CC Student Clubs,'
                      '71100:Supplies,Printing,,,226-AG Lens & Light Club,920 Agencies')
 
 
@@ -196,9 +197,9 @@ class ImportTests(TestCase):
         self.assertEqual(result.error_count, 0)
         self.assertEqual(result.created_count, 1)
         txn = WorkdayTransaction.objects.get(operational_transaction='')
-        self.assertEqual(txn.net_amount, Decimal('-176.26'))
+        self.assertEqual(txn.net_amount, Decimal('-162.48'))
         # ...and it is still nameable on screen.
-        self.assertEqual(txn.reference, '25090054-JE')
+        self.assertEqual(txn.reference, '25099012-JE')
 
     def test_an_escaped_quote_in_a_memo_survives(self):
         """
@@ -253,11 +254,11 @@ class ImportIdentityTests(TestCase):
         self.assertEqual(result.created_count, 2)
         self.assertEqual(
             WorkdayTransaction.objects.filter(
-                operational_transaction='Supplier Invoice: 25070087-SINV').count(), 2)
+                operational_transaction='Supplier Invoice: 25071234-SINV').count(), 2)
 
     def test_identical_lines_in_one_file_are_two_charges(self):
         """ Two identical subscription charges in a month really are two charges. """
-        result = import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         self.assertEqual(result.created_count, 2)
         self.assertEqual(result.duplicate_count, 0)
         stored = WorkdayTransaction.objects.all()
@@ -265,8 +266,8 @@ class ImportIdentityTests(TestCase):
         self.assertEqual(sorted(t.fingerprint_ordinal for t in stored), [1, 2])
 
     def test_identical_lines_in_a_second_file_are_a_re_upload(self):
-        import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
-        result = import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
+        result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         self.assertEqual(result.created_count, 0)
         self.assertEqual(result.duplicate_count, 2)
         self.assertEqual(WorkdayTransaction.objects.count(), 2)
@@ -276,8 +277,8 @@ class ImportIdentityTests(TestCase):
         The rule is "hold as many copies as the fullest export has shown", so a
         third charge in a wider export imports exactly once.
         """
-        import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
-        result = import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW, SPOTIFY_ROW))
+        import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
+        result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         self.assertEqual(result.created_count, 1)
         self.assertEqual(result.duplicate_count, 2)
         self.assertEqual(
@@ -285,22 +286,22 @@ class ImportIdentityTests(TestCase):
             [1, 2, 3])
 
     def test_order_within_the_file_does_not_matter(self):
-        import_workday_export(upload(SPOTIFY_ROW))
-        result = import_workday_export(upload(INVOICE_LINE_1, SPOTIFY_ROW, SPOTIFY_ROW))
-        self.assertEqual(result.created_count, 2)   # the invoice line, and the second Spotify
+        import_workday_export(upload(SUBSCRIPTION_ROW))
+        result = import_workday_export(upload(INVOICE_LINE_1, SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
+        self.assertEqual(result.created_count, 2)   # the invoice line, and the second subscription charge
         self.assertEqual(result.duplicate_count, 1)
 
     def test_a_differing_field_makes_a_different_line(self):
         """ Identity is the whole row, so one changed cell is a new transaction. """
-        import_workday_export(upload(SPOTIFY_ROW))
-        result = import_workday_export(upload(SPOTIFY_ROW.replace('19.99', '21.99')))
+        import_workday_export(upload(SUBSCRIPTION_ROW))
+        result = import_workday_export(upload(SUBSCRIPTION_ROW.replace('14.99', '16.99')))
         self.assertEqual(result.created_count, 1)
         self.assertEqual(WorkdayTransaction.objects.count(), 2)
 
     def test_whitespace_and_case_do_not_split_a_line(self):
-        import_workday_export(upload(SPOTIFY_ROW))
-        noisy = SPOTIFY_ROW.replace('Spotify Monthly Subscription',
-                                    'spotify  monthly   subscription ')
+        import_workday_export(upload(SUBSCRIPTION_ROW))
+        noisy = SUBSCRIPTION_ROW.replace('Streaming Service Monthly Subscription',
+                                         'streaming  service monthly   subscription ')
         result = import_workday_export(upload(noisy))
         self.assertEqual(result.created_count, 0)
         self.assertEqual(result.duplicate_count, 1)
@@ -312,20 +313,20 @@ class ImportIdentityTests(TestCase):
         self.assertEqual(WorkdayTransaction.objects.count(), 1)
 
     def test_two_different_journal_entries_both_import(self):
-        other = JOURNAL_ENTRY_ROW.replace('306711: 11x17 posters for LNL',
-                                          '306786: Posters V for Vendetta')
+        other = JOURNAL_ENTRY_ROW.replace('401234: 11x17 posters for LNL',
+                                          '401299: Posters for the film series')
         result = import_workday_export(upload(JOURNAL_ENTRY_ROW, other))
         self.assertEqual(result.created_count, 2)
 
     def test_duplicate_message_says_how_many_are_held(self):
-        import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
-        result = import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
+        result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         self.assertIn('the ledger holds 2 identical lines',
                       [r.message for r in result.rows if r.status == 'duplicate'][-1])
 
     def test_dry_run_does_not_consume_occurrences(self):
-        import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW), dry_run=True)
-        result = import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW), dry_run=True)
+        result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         self.assertEqual(result.created_count, 2)
 
 
@@ -542,16 +543,16 @@ class XlsxImportTests(TestCase):
 
     def test_a_float_amount_does_not_pick_up_binary_noise(self):
         row = list(TYPED_EXPENSE)
-        row[3] = -17.91                      # 17.91 has no exact float representation
+        row[3] = -12.34                      # 12.34 has no exact float representation
         import_workday_export(workbook([HEADER_CELLS, row]))
-        self.assertEqual(WorkdayTransaction.objects.get().net_amount, Decimal('-17.91'))
+        self.assertEqual(WorkdayTransaction.objects.get().net_amount, Decimal('-12.34'))
 
     def test_a_numeric_reference_does_not_gain_a_decimal_point(self):
-        """ Excel stores every number as a float, so 25070087 must not become '25070087.0'. """
+        """ Excel stores every number as a float, so 25071234 must not become '25071234.0'. """
         row = list(TYPED_EXPENSE)
-        row[4] = 25070087.0
+        row[4] = 25071234.0
         import_workday_export(workbook([HEADER_CELLS, row]))
-        self.assertEqual(WorkdayTransaction.objects.get().operational_transaction, '25070087')
+        self.assertEqual(WorkdayTransaction.objects.get().operational_transaction, '25071234')
 
     def test_the_partition_default_applies_the_same(self):
         row = list(TYPED_EXPENSE)
@@ -637,7 +638,7 @@ class TypedCellTests(TestCase):
 
     def test_native_numbers(self):
         self.assertEqual(parse_decimal(1200), Decimal('1200.00'))
-        self.assertEqual(parse_decimal(-17.91), Decimal('-17.91'))
+        self.assertEqual(parse_decimal(-12.34), Decimal('-12.34'))
         self.assertEqual(parse_decimal(Decimal('3.5')), Decimal('3.50'))
 
     def test_a_boolean_is_not_a_number(self):
@@ -667,8 +668,8 @@ class MisalignedRowTests(TestCase):
     """
 
     #: The same line, quoted the way the old dialect left it: two cells too wide.
-    MISALIGNED = ('7/1/2025,17.91,0.00,(17.91),Supplier Invoice: 25070087-SINV,'
-                  '"Amazon Capital Services, Inc.",,Operational Journal: WPI - 07/01/2025,'
+    MISALIGNED = ('7/1/2025,12.34,0.00,(12.34),Supplier Invoice: 25071234-SINV,'
+                  '"Acme Stage Supply, Inc.",,Operational Journal: WPI - 07/01/2025,'
                   'Stereo 1/4" cables for PCDI kits, Maintenance and Repair, (A.27.16)",,'
                   '810-FD Agency,1125-CC Student Clubs,71100:Supplies,Supplies,,,'
                   '226-AG Lens & Light Club,920 Agencies')
@@ -692,8 +693,8 @@ class MisalignedRowTests(TestCase):
 
     def test_a_quoted_memo_with_commas_and_quotes_still_imports(self):
         """ The guard must not catch the well-formed version of the same line. """
-        good = ('7/1/2025,17.91,0.00,(17.91),Supplier Invoice: 25070087-SINV,'
-                '"Amazon Capital Services, Inc.",,Operational Journal: WPI - 07/01/2025,'
+        good = ('7/1/2025,12.34,0.00,(12.34),Supplier Invoice: 25071234-SINV,'
+                '"Acme Stage Supply, Inc.",,Operational Journal: WPI - 07/01/2025,'
                 '"Stereo 1/4"" cables for PCDI kits, Maintenance and Repair, (A.27.16)",,'
                 '810-FD Agency,1125-CC Student Clubs,71100:Supplies,Supplies,,,'
                 '226-AG Lens & Light Club,920 Agencies')
@@ -744,8 +745,8 @@ class NearDuplicateTests(TestCase):
         self.assertEqual(result.suspects, [])
 
     def test_a_deliberate_second_identical_charge_is_not_flagged(self):
-        """ Two Spotify charges share a fingerprint, so they are not a near miss. """
-        result = import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        """ Two subscription charges share a fingerprint, so they are not a near miss. """
+        result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         self.assertEqual(result.created_count, 2)
         self.assertEqual(result.suspects, [])
 
@@ -761,8 +762,8 @@ class NearDuplicateTests(TestCase):
         holds four separate $100 projector rentals. Matching on that would cry
         wolf on every one of them.
         """
-        other = JOURNAL_ENTRY_ROW.replace('306711: 11x17 posters for LNL',
-                                          '306786: Posters V for Vendetta')
+        other = JOURNAL_ENTRY_ROW.replace('401234: 11x17 posters for LNL',
+                                          '401299: Posters for the film series')
         result = import_workday_export(upload(JOURNAL_ENTRY_ROW, other))
         self.assertEqual(result.created_count, 2)
         self.assertEqual(result.suspects, [])
@@ -785,10 +786,10 @@ class OrdinalNumberingTests(TestCase):
     """
 
     def test_re_import_after_deleting_the_first_occurrence(self):
-        import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         WorkdayTransaction.objects.filter(fingerprint_ordinal=1).hard_delete()
 
-        result = import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
 
         self.assertEqual(result.created_count, 1)
         self.assertEqual(result.duplicate_count, 1)
@@ -797,7 +798,7 @@ class OrdinalNumberingTests(TestCase):
             [2, 3])
 
     def test_a_one_off_insert_takes_the_next_free_occurrence(self):
-        import_workday_export(upload(SPOTIFY_ROW, SPOTIFY_ROW))
+        import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         WorkdayTransaction.objects.filter(fingerprint_ordinal=1).hard_delete()
         held = WorkdayTransaction.objects.get()
 

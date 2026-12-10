@@ -23,6 +23,31 @@ These come from the operating system, not from ``pip``:
 - ``xmlsec1`` and ``xmlsec1-openssl``, for Microsoft (SAML) log in.
 
 
+Receipt files
+-------------
+
+Finance receipts are uploaded to ``finance/receipts/`` in the media folder, and the site sends them itself, to those
+allowed to view receipts (``/db/finance/receipts/...``). Apache must not serve that folder directly, or anyone with a
+file's address can download it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/``
+folder), add to the site's config:
+
+.. code-block:: apache
+
+    <Location "/media/finance/">
+        Require all denied
+    </Location>
+
+Check afterwards that a receipt's ``/media/finance/receipts/...`` address answers 403, and that *View receipt* on an
+entry's page still opens it.
+
+Slack's signing secret
+----------------------
+
+Slack's event endpoint (``/slack/events/``) only answers requests signed with the Slack app's signing secret, so
+``SLACK_SIGNING_SECRET`` must be in ``.env`` (Slack's app settings, *Basic Information*, *App Credentials*). Without
+it every request from Slack is refused, and new members get no welcome message.
+
+
 A routine release
 =================
 

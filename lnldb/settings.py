@@ -106,6 +106,10 @@ GRAPH_API_ENDPOINT = env.str('GRAPH_API_ENDPOINT', '')
 
 SLACK_TOKEN = env.str('SLACK_BOT_TOKEN', None)
 
+# Slack signs each request it sends to /slack/events/ with the app's signing secret. Requests that don't verify are
+# refused, and so is every request while this is not set (slack.api.handle_event).
+SLACK_SIGNING_SECRET = env.str('SLACK_SIGNING_SECRET', '')
+
 # If True, the bot will automatically attempt to join new channels when they are created in Slack
 SLACK_AUTO_JOIN = env.bool('SLACK_AUTO_JOIN', default=False)
 

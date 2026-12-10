@@ -223,6 +223,20 @@ class SearchEngineTests(ViewTestCase):
         self.assertEqual(pages.hits[0].obj.label, 'Billing')
         self.assertEqual(pages.hits[0].obj.url, reverse('finance:billing'))
 
+    def test_two_searches_at_once_keep_their_own_pages(self):
+        """
+        The kinds are shared by every request. Another person's search between
+        this one and its load (two requests at once on a threaded server) must
+        not change which pages this one shows.
+        """
+        other = UserFactory.create(username='other', password='x', is_superuser=False)
+        mine = engine.run(self.user, 'profile')[0]
+        theirs = engine.run(other, 'profile')[0]
+        mine.kind.load(mine.hits)
+        theirs.kind.load(theirs.hits)
+        self.assertEqual(mine.hits[0].obj.url, reverse('accounts:detail', args=[self.user.pk]))
+        self.assertEqual(theirs.hits[0].obj.url, reverse('accounts:detail', args=[other.pk]))
+
 
 class SearchPageTests(ViewTestCase):
     def setUp(self):

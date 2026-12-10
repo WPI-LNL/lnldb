@@ -771,8 +771,8 @@ is a common mistake. Four things only spreadsheets do are handled there:
 * a workbook may carry several sheets — a summary tab, last term's export left
   behind — so the sheets are searched for the one holding a journal;
 * cells arrive already typed, so a date needs no parsing, and a number must not
-  be stringified on the way past or an Operational Transaction of ``25070087``
-  becomes ``25070087.0``;
+  be stringified on the way past or an Operational Transaction of ``25071234``
+  becomes ``25071234.0``;
 * a sheet is read at the width of the cells it actually contains, not the width
   it claims — see below.
 
@@ -850,7 +850,7 @@ well as the importer.
 
 Because a line may have no Operational Transaction at all,
 :attr:`~finance.models.WorkdayTransaction.reference` is what the UI shows: the Operational
-Transaction if there is one, else the journal number (``25090054-JE``).
+Transaction if there is one, else the journal number (``25099012-JE``).
 
 Naming the counterparty needs the same care. An Internal Service Delivery is
 WPI billing WPI — LNL invoicing a department, campus shipping, Chartwells
@@ -995,7 +995,7 @@ comes before anything Workday says:
    arrives as "Supplies" or "Audio Visual Equipment" whatever it was for.
 3. **What the quoted request was awarded for**, when the line is not known
    but every line of the request is awarded for the same category.
-   ``Meyer foam, foam, (F.27.82)`` on a request whose lines are all
+   ``Acoustic foam, foam, (F.27.90)`` on a request whose lines are all
    Equipment - Capital is Equipment - Capital, whichever line it is.
 4. **Workday's own Spend Category, matched exactly.** The finest code in the
    export. "Printing", "Supplies - Office" and "Supplies - Medical" all sit
@@ -3273,6 +3273,16 @@ Permissions
     Request Report Form's PDF, which has the receipts in it. Separate from
     ``view_subledger`` because a receipt is a scan of somebody's purchase,
     which is a narrower thing to hand out than a ledger row.
+
+    The check is on the file, not only on the link. Every link to a receipt,
+    the upload box's *Currently* link included, goes to the receipt page
+    (``finance:receipt``, ``/db/finance/receipts/<entry|encumbrance>/<pk>/``),
+    which checks this permission and then sends the file: the receipt fields
+    are ``models.ReceiptFileField``, whose ``url`` is that page. PDFs and
+    pictures open in the browser; any other file type downloads. The files
+    themselves stay in ``finance/receipts/`` under the media folder, so the web
+    server must not serve that folder itself (see *Receipt files* in
+    ``docs/develop/deploy.rst``).
 ``edit_subledger``
     Create and edit entries, run bulk actions and log encumbrances. Marking a bill
     paid as its payment is settled also needs the events app's ``bill_event``,

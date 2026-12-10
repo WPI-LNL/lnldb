@@ -14,7 +14,7 @@ from finance.views.billing import (BillingCreate, BillingDelete, BillingEmailCre
                                    no_bill_needed_undo)
 from finance.views.corrections import move_to_other_side, remove_line
 from finance.views.dashboard import dashboard
-from finance.views.detail import entry_delete, entry_detail, transaction_detail
+from finance.views.detail import entry_delete, entry_detail, receipt, transaction_detail
 from finance.views.events import event_pnl
 from finance.views.ingest import (bulk_match_encumbrance, bulk_match_purchase_orders, bulk_reconcile, encumbrance,
                                  encumbrance_delete, match_encumbrance, po_review, queue, reconcile,

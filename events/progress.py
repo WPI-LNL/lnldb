@@ -5,12 +5,24 @@ The event page used to say only "Status: Awaiting Review" and leave the reader
 to know what that asked of whom. This says what happens next and who it is
 waiting on, using the same words the lists and the Billing page use.
 """
+from django.db.models import Count
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
 
 def _plural(n, word):
     return '%d %s%s' % (n, word, '' if n == 1 else 's')
+
+
+def chiefs_needed(event):
+    """
+    How many crew chiefs the event needs, by the Needs a chief list's rule
+    (events.views.list.needs_chief): ``ccs_needed`` on a pre-2019 event, and one
+    per service category on any event. Only the pre-2019 model has
+    ``ccs_needed``, so reading it alone said every event since 2019 needed none.
+    """
+    categories = event.serviceinstance_set.aggregate(n=Count('service__category', distinct=True))['n'] or 0
+    return max(getattr(event, 'ccs_needed', 0) or 0, categories)
 
 
 def next_step(event, now=None):
@@ -25,7 +37,7 @@ def next_step(event, now=None):
     if event.datetime_end > now:
         sentence = ('Approved. On now.' if event.datetime_start <= now
                     else 'Approved. Starts in %s.' % timeuntil(event.datetime_start, now))
-        needed = getattr(event, 'ccs_needed', 0) or 0
+        needed = chiefs_needed(event)
         have = event.ccinstances.count()
         if needed > have:
             sentence += ' Needs %s.' % _plural(needed - have, 'more crew chief')

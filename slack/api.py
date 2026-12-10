@@ -1,11 +1,12 @@
 import json
 import logging
 from django.conf import settings
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
+from slack_sdk.signature import SignatureVerifier
 
 from . import views
 
@@ -297,7 +298,16 @@ def check_presence(user):
 def handle_event(request):
     """
     Event endpoint for the Slack API. Slack will send POST requests here whenever certain events have been triggered.
+
+    Only requests signed with the Slack app's signing secret (``SLACK_SIGNING_SECRET``) are acted on, as Slack's
+    "Verifying requests from Slack" asks: the address is public and CSRF-exempt, so anyone could otherwise make the
+    bot message people or join channels. While the secret is not set, every request is refused.
     """
+    if not settings.SLACK_SIGNING_SECRET:
+        logger.error("A Slack event was refused because SLACK_SIGNING_SECRET is not set")
+        return HttpResponseForbidden()
+    if not SignatureVerifier(settings.SLACK_SIGNING_SECRET).is_valid_request(request.body, request.headers):
+        return HttpResponseForbidden()
 
     payload = json.loads(request.body)
     if payload['type'] == "url_verification":

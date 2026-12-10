@@ -17,6 +17,7 @@ A payment for a multi-bill, linked to the bill rather than split by hand.
 import datetime
 from decimal import Decimal
 
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -28,7 +29,8 @@ from finance.billing import mark_paid_from_payments
 from finance.calculators import (bill_payments, event_financials, event_pnl_rows,
                                  multibill_income, received_by_event, revenue_by_source)
 from finance.forms import ReconcileForm
-from finance.models import MultiBilling, ParsedTransaction, TransactionStatus
+from events.tests.generators import UserFactory
+from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
 from finance.suggestions import EXPORT, GUESS, MEMO, suggest_all
 from finance.tests.test_bill_payments import payment
 from finance.tests.test_billing_page import show
@@ -280,3 +282,46 @@ class PageTests(MultibillFixture, CacheResetMixin, FinanceViewTestCase):
         self.assertRedirects(response, reverse('finance:multibill-detail', args=[self.bill.pk]),
                              fetch_redirect_response=False)
         self.assertTrue(MultiBilling.objects.filter(pk=self.bill.pk).exists())
+
+
+class RefusedBeforeAnythingIsSaidTests(MultibillFixture, CacheResetMixin, TestCase):
+    """
+    The bill pages check Bill event before they say anything about the bill or
+    its event. A message queued for someone they then refuse still reaches them
+    (the messages cookie is signed, not encrypted), and would name the bill.
+    """
+
+    def setUp(self):
+        super(RefusedBeforeAnythingIsSaidTests, self).setUp()
+        self.build()
+        self.linked()       # the multi-bill can't be deleted, which its page says by name
+        closed = self.films[0]
+        bill = Billing.objects.create(event=closed, date_billed=datetime.date(2025, 9, 20), amount=Decimal('150.00'))
+        closed.closed = True
+        closed.save()
+        self.urls = [
+            reverse('finance:multibill-delete', args=[self.bill.pk]),
+            reverse('finance:multibill-email', args=[self.bill.pk]),
+            reverse('finance:bill-edit', args=[closed.pk, bill.pk]),
+            reverse('finance:bill-delete', args=[closed.pk, bill.pk]),
+            reverse('finance:bill-email', args=[closed.pk, bill.pk]),
+        ]
+
+    def assert_says_nothing(self, response):
+        self.assertEqual([str(m) for m in get_messages(response.wsgi_request)], [])
+
+    def test_signed_out(self):
+        for url in self.urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn('login', response['Location'])
+                self.assert_says_nothing(response)
+
+    def test_signed_in_without_bill_event(self):
+        self.client.force_login(UserFactory.create(password='x', is_superuser=False))
+        for url in self.urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 403)
+                self.assert_says_nothing(response)

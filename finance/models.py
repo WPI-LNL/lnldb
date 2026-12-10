@@ -2812,7 +2812,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         What kind of Workday document this line came off.
 
         The Operational Transaction reads "Internal Service Delivery:
-        25090179-ISD" or "Expense Report: 25061136-EXP", so the part before the
+        25090179-ISD" or "Expense Report: 25085678-EXP", so the part before the
         colon names the document. Journal entry lines have no Operational
         Transaction at all and are identified by having a journal instead.
         """
@@ -2856,9 +2856,9 @@ class WorkdayTransaction(AccountLine, models.Model):
     @property
     def journal_reference(self):
         """
-        The journal's own number, e.g. ``25090054-JE``.
+        The journal's own number, e.g. ``25099012-JE``.
 
-        Workday exports the journal as a sentence -- "25090054-JE - Worcester
+        Workday exports the journal as a sentence -- "25099012-JE - Worcester
         Polytechnic Institute - WPI - 08/31/2025" -- and only the first field
         identifies anything.
         """
@@ -3143,6 +3143,36 @@ class PurchaseOrderLine(AccountLine, models.Model):
 
 
 # ---------------------------------------------------------------------------
+# Receipts
+# ---------------------------------------------------------------------------
+
+class ReceiptFieldFile(models.fields.files.FieldFile):
+    """
+    A receipt's address is the receipt page (``finance:receipt``), which checks
+    View uploaded receipts, never the file's own place in the media folder,
+    which the web server would hand to anyone who has it. Every link to a
+    receipt, the upload box's "Currently" link included, goes through ``url``.
+    """
+
+    @property
+    def url(self):
+        self._require_file()
+        if self.instance.pk is None:
+            return ''
+        return reverse('finance:receipt', args=[self.instance.receipt_kind, self.instance.pk])
+
+
+class ReceiptFileField(models.FileField):
+    """ A file field whose links go to the receipt page; see :class:`ReceiptFieldFile`. """
+    attr_class = ReceiptFieldFile
+
+    def deconstruct(self):
+        # Migrations see a plain FileField: what is stored, and where, is unchanged.
+        name, path, args, kwargs = super(ReceiptFileField, self).deconstruct()
+        return name, 'django.db.models.FileField', args, kwargs
+
+
+# ---------------------------------------------------------------------------
 # Encumbrances
 # ---------------------------------------------------------------------------
 
@@ -3169,9 +3199,11 @@ class Encumbrance(models.Model):
     (:func:`finance.purchase_orders.encumbrance_date`).
     """
     icon = 'bookmark'
+    #: Names the model in the receipt page's address (finance:receipt).
+    receipt_kind = 'encumbrance'
 
     description = models.CharField(max_length=255, help_text="What the purchase is.")
-    receipt_file = models.FileField(upload_to='finance/receipts/%Y/%m/', null=True, blank=True,
+    receipt_file = ReceiptFileField(upload_to='finance/receipts/%Y/%m/', null=True, blank=True,
                                     verbose_name="Receipt or quote")
 
     created_on = models.DateTimeField(auto_now_add=True)
@@ -3279,6 +3311,8 @@ class ParsedTransaction(models.Model):
       matched to it.
     """
     icon = 'card-list'
+    #: Names the model in the receipt page's address (finance:receipt).
+    receipt_kind = 'entry'
 
     parent_transaction = models.ForeignKey(
         WorkdayTransaction, on_delete=models.CASCADE, null=True, blank=True, related_name='slices',
@@ -3302,7 +3336,7 @@ class ParsedTransaction(models.Model):
     description = models.CharField(max_length=255, blank=True)
     audit_explanation = models.TextField(
         blank=True, help_text="Why this money moved. Shown to auditors.")
-    receipt_file = models.FileField(upload_to='finance/receipts/%Y/%m/', null=True, blank=True,
+    receipt_file = ReceiptFileField(upload_to='finance/receipts/%Y/%m/', null=True, blank=True,
                                     verbose_name="Receipt")
 
     # -- Revenue routing (mutually exclusive with expense routing) ----------

@@ -123,8 +123,8 @@ class MemoFormatTests(TestCase):
         self.assertEqual(fields.line_hint, 'consumables')
 
     def test_a_memo_ignoring_the_format_is_all_description(self):
-        fields = parse_memo('306711: 11x17 posters for LNL')
-        self.assertEqual(fields.description, '306711: 11x17 posters for LNL')
+        fields = parse_memo('401234: 11x17 posters for LNL')
+        self.assertEqual(fields.description, '401234: 11x17 posters for LNL')
         self.assertEqual(fields.line_hint, '')
         self.assertEqual(fields.reference, '')
 
@@ -162,9 +162,10 @@ class EventNameFromMemoTests(TestCase):
     """
     Pulling the event name out of an ISD memo.
 
-    Every string here is copied verbatim from a real Workday export, because
-    the point of this parser is that it survives how people actually write
-    rather than how the format is described.
+    Every memo here has the shape of a real ISD memo, because the point of
+    this parser is that it survives how people actually write rather than
+    how the format is described. The event names are public ones, as the
+    site's public API lists them; anything else is invented.
     """
 
     def test_the_house_format(self):
@@ -220,7 +221,7 @@ class EventNameFromMemoTests(TestCase):
         self.assertEqual(event_name_from_memo('F.26.86 Film Posters and Concessions'), '')
 
     def test_arbitrary_prose_yields_nothing(self):
-        self.assertEqual(event_name_from_memo('VOX Q225 Theatre Software'), '')
+        self.assertEqual(event_name_from_memo('Q225 lighting console software'), '')
 
     def test_an_empty_memo_yields_nothing(self):
         self.assertEqual(event_name_from_memo(''), '')
@@ -263,7 +264,7 @@ class EventNameFromTransactionTests(TestCase):
 
     def test_a_bare_name_on_a_supplier_invoice_is_not_read(self):
         txn = WorkdayTransaction(
-            operational_transaction='Supplier Invoice: 25061136-SI',
+            operational_transaction='Supplier Invoice: 25061299-SI',
             accounting_date=SEP, net_amount=Decimal('500.00'), memo='Drag Show C26')
         self.assertEqual(event_name_from_transaction(txn), '')
 
@@ -484,13 +485,13 @@ class SuggestRefundTargetsTests(TestCase):
         """ A P-card line names an employee where an invoice names a supplier. """
         expense = WorkdayTransaction.objects.create(
             operational_transaction='OT-P4', accounting_date=SEP,
-            net_amount=Decimal('-60.00'), supplier='', employee='Hannah Poirier')
+            net_amount=Decimal('-60.00'), supplier='', employee='Jordan Rivera')
         entry = ParsedTransaction.objects.create(
             parent_transaction=expense, amount=Decimal('-60.00'), effective_date=SEP,
             fund_source=fund('sga_budget'), lnl_spend_category=category('consumables'))
         credit = WorkdayTransaction.objects.create(
             operational_transaction='OT-C7', accounting_date=SEP + datetime.timedelta(days=3),
-            net_amount=Decimal('60.00'), supplier='', employee='Hannah Poirier')
+            net_amount=Decimal('60.00'), supplier='', employee='Jordan Rivera')
         self.assertIn(entry.pk, [e.pk for e in suggest_refund_targets(credit)])
 
     def test_the_newest_purchases_come_first(self):

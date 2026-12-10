@@ -11,13 +11,16 @@ entry's page: django-reversion stores each save as an opaque field snapshot,
 so the helpers here diff consecutive versions and translate database column
 names back into the labels a Treasurer actually recognises.
 """
+import mimetypes
+import os
+
 import reversion
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.serializers.base import DeserializationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpResponseRedirect
+from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils.formats import date_format
@@ -31,11 +34,41 @@ from finance.checks import (TICKED_RULES, OverrideForm, acknowledge, note_overri
                             overrides_for, record_overrides, take_checks, take_formset_checks,
                             unique_checks)
 from finance.forms import AllocationForm, SplitFormSet
-from finance.models import (ZERO, MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction,
-                            dollars, money, own_fund_for_account)
+from finance.models import (ZERO, Encumbrance, MultiBilling, ParsedTransaction, TransactionStatus,
+                            WorkdayTransaction, dollars, money, own_fund_for_account)
 from finance.suggestions import suggest_all
 from finance.purchase_orders import give_back_to_encumbrance, take_back_from_encumbrance
 from finance.views.ingest import _guarding_match, _name_a_few, _put_back_on_encumbrance
+
+
+#: The models that hold a receipt, by the name the receipt page's address gives them (their ``receipt_kind``).
+RECEIPT_HOLDERS = {model.receipt_kind: model for model in (ParsedTransaction, Encumbrance)}
+#: Shown in the browser tab; anything else is downloaded, so an uploaded web page never runs on the site.
+SHOWN_INLINE = ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp')
+
+
+@login_required
+@permission_required('finance.view_subledger_receipts', raise_exception=True)
+def receipt(request, kind, pk):
+    """
+    An entry's or an encumbrance's receipt, for whoever may view uploaded
+    receipts. Every link to a receipt comes here (models.ReceiptFieldFile), so
+    the permission is checked on the file and not only on the link to it.
+    """
+    model = RECEIPT_HOLDERS.get(kind)
+    if model is None:
+        raise Http404
+    holder = get_object_or_404(model, pk=pk)
+    if not holder.receipt_file:
+        raise Http404('No receipt is attached.')
+    try:
+        handle = holder.receipt_file.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404('The receipt file is missing.')
+    name = os.path.basename(holder.receipt_file.name)
+    content_type = mimetypes.guess_type(name)[0] or 'application/octet-stream'
+    return FileResponse(handle, filename=name, content_type=content_type,
+                        as_attachment=content_type not in SHOWN_INLINE)
 
 
 def _snapshot(version):

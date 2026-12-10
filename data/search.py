@@ -653,7 +653,13 @@ class Reports(Kind):
 
 
 class Pages(Kind):
-    """ The app's own pages, from the menus (data/navigation.py), so "bills" goes to Billing. """
+    """
+    The app's own pages, from the menus (data/navigation.py), so "bills" goes to Billing.
+
+    Each hit carries its page from the start. The kinds are shared by every
+    request (``KINDS``), so nothing found for one search may be kept on the
+    kind itself: two searches at once would read each other's pages.
+    """
     key, title, noun = 'pages', 'Pages', 'page'
 
     def allowed(self, user):
@@ -661,15 +667,15 @@ class Pages(Kind):
 
     def search(self, user, query_words, filters):
         from data.navigation import destinations
-        self._found = {}
-        rows = []
-        for i, d in enumerate(destinations(user)):
-            self._found[i] = d
-            rows.append((i, words_of(d.label, d.area, *d.synonyms), None, '%03d' % i))
-        return _rank(query_words, rows)
+        found = destinations(user)
+        rows = [(i, words_of(d.label, d.area, *d.synonyms), None, '%03d' % i) for i, d in enumerate(found)]
+        hits = _rank(query_words, rows)
+        for h in hits:
+            h.obj = found[h.pk]
+        return hits
 
-    def objects(self, pks):
-        return {pk: self._found[pk] for pk in pks}
+    def load(self, hits):
+        """ Nothing to load: :meth:`search` filled each hit in. """
 
 
 KINDS = [Pages(), Events(), People(), Clients(), Meetings(), Reports()]

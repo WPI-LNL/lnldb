@@ -104,7 +104,7 @@ def _text(value):
     if isinstance(value, datetime.date):
         return value.isoformat()
     if isinstance(value, float) and value.is_integer():
-        # Excel stores every number as a float, so an id would read '25070087.0'.
+        # Excel stores every number as a float, so an id would read '25071234.0'.
         return str(int(value))
     return str(value).strip()
 

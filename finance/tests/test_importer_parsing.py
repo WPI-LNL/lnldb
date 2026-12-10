@@ -45,10 +45,10 @@ class TextCoercionTests(TestCase):
     def test_a_whole_float_loses_its_decimal_point(self):
         """
         Excel stores every number as a float, so an Operational Transaction of
-        25070087 arrives as 25070087.0 -- and an id with a ``.0`` on the end
+        25071234 arrives as 25071234.0 -- and an id with a ``.0`` on the end
         matches nothing and silently splits a line's identity in two.
         """
-        self.assertEqual(_text(25070087.0), '25070087')
+        self.assertEqual(_text(25071234.0), '25071234')
 
     def test_a_fractional_float_keeps_its_value(self):
         self.assertEqual(_text(17.91), '17.91')
