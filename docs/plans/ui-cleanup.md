@@ -1,0 +1,47 @@
+# LNLDB UI cleanup: one look across the whole app, based on finance
+
+Branch: `claudes-plan` (from `django-5.2`, which already holds `finance`, `bootstrap-update`, `ui-overhaul` and `remove-workshops`). Mode: Operate (public pages: Read). Brief agreed 2026-12-09. Status: **phase 1 built, waiting for review**.
+
+## What was asked
+Clean up the UI and UX of the whole app so every part looks and works the same: fonts, spacing, colours, and the higher-level patterns. A cleanup, not an overhaul: the layout and navigation from parts 1 and 2 of the overhaul stay. The user likes finance's look, so finance is the base: everything else moves towards it, without copying it wholesale.
+
+## Decisions (user, 2026-12-09)
+- **Finance is the reference look.** Its tokens, type scale, button rules, panels and table heads become the site's. Finance keeps what only finance needs (parentheses for money out, its filter bar, its wording rules, the `fin-x` row remover, burndown bars).
+- **One date and time format:** `Sun, Jun 9, 2019 · 1:00 PM`. Weekday where the day matters (events, meetings, schedules); left out for record timestamps (submitted, updated, history), which read `Jun 9, 2019 · 11:24 AM`.
+- **Scope:** every logged-in page, plus login and error pages, public pages and client pages (workorders, bills). Emails and PDFs are out, except where a shared date format reaches them.
+- **Branch:** `claudes-plan`. Every branch the user named (and `master`, `dillan-fixes`, `dillan-fucking-around`) was already contained in `django-5.2`; nothing to merge. `print-in-colour` (one commit, df8d8a0) was built on Bootstrap 3's stylesheet, which the port deleted, so it can't merge; its intent (print in colour, at desktop layout) is rebuilt on Bootstrap 5 in phase 1.
+- **Type size:** finance's 13px body everywhere in the logged-in app.
+
+## Claude's calls (change any at review)
+- **Type scale (finance's, plus one step):** 11 small capitals (table heads, field labels, tile labels), 12 captions, help text and buttons, 13 body text, tables and forms, 14 panel titles, 16 a section's title on the page (finance has no sections outside panels; Home and record pages do), 20 page titles, 19/22 figures in tiles. Public and client pages keep a 15px reading size with the same fonts and colours.
+- **Colours:** finance's tokens become the site's (`--lnl-text`, `--lnl-muted`, `--lnl-faint`, surfaces, borders, accent, ok, warn, alert, projection), light and dark. The `--fin-*` names stay as aliases, so finance's 57 KB stylesheet keeps working untouched until phase 5. Text clears 4.5:1 in both modes. The navbar keeps LNL yellow.
+- **Buttons by position:** 30px standard, 22px inside table rows, panel heads and alerts; no `btn-sm` chosen button by button. Blue for the one main action of a group, outline for others, link for quiet ones, red link for removing, solid red only on a final delete. One icon per meaning (finance's dictionary, extended: `person-plus` add a person, `box-arrow-up-right` external).
+- **Empty values:** a grey dash for "nothing here" (today: "None", blank, a lone "(", empty headings). A section with nothing in it shows one plain line ("No events yet") or is left out, never a bare heading.
+- **Labels:** sentence case everywhere ("Internal notes", "Name and location", "LNL contact", "Start date"). Model `verbose_name`s are not touched (that would make migrations); labels are fixed in forms and templates.
+- **Cancel** is an outline button next to Save on every form, never an underlined link.
+
+## Inventory (2026-12-09, measured)
+165 templates. 145 inline `style=` attributes, 19 `<style>` blocks, font sizes in pt (8pt to 20pt) and em. Tables: 39 `fin-table`, 13 `lnl-table`, 25 plain `table`, 27 striped or bordered. Headings: 73 h1, 101 h2, 41 h3, 21 h4 used for the same roles. Dates in five formats. Survey charts drawn in colours that disappear on the dark background. Event detail tables indented differently from member and client ones. Event edit form full width, meeting form 64rem.
+
+## Phases (one at a time, stop for review after each)
+1. **Foundations, CSS only.** Site tokens and type scale in `lnl-theme.css`, built from finance's; `--fin-*` aliased to them; buttons by position; flat alerts; table heads in small capitals; one tag/status style; panels (`lnl-panel`, the shared version of `fin-panel`). Checked on every area's pages, light and dark, desktop and phone.
+2. **Shared formats.** Dates and times through `lnldb/formats/en` and two template filters; empty values as a grey dash; Yes/No; sentence-case labels in forms and templates.
+3. **Shared components.** One page-header partial (finance's `base_titled` draws it too); a facts list for key/value details (replacing the event detail table, member and client contact tables); stat tiles; all tables onto `lnl-table`; empty states; form width, form footer and Cancel; inline styles and `<style>` blocks moved into the stylesheet (except column widths and script-toggled values, finance's own rule).
+4. **Area by area.** Home, Events (list, event page and its tabs, edit form, workorders, surveys), People (members, training, projectionists, MDC, Secretary), Meetings, Equipment, Search. Each page checked against the rules above.
+5. **Finance onto the shared base.** Finance's header, panels, tables and buttons come from the shared classes; `finance.css` keeps only what is finance's own. `finance/tests/test_ui_rules.py` still passes.
+6. **Login, error, public and client pages.** Same tokens, reading size, no `<style>` blocks.
+7. **Rules written down and enforced.** `docs/develop/front-end.rst` gets the design rules (tokens, scale, buttons, icons, empty values, dates); `data/tests/test_front_end.py` checks the ones a test can (no `btn-sm` outside the known exception, no pt font sizes, no `<style>` in templates, no "None" printed for empty values in shared partials). Final pass: every known page, light and dark, desktop and phone.
+
+## Boundaries
+No change to navigation, page structure or what anything does. No model or migration changes. Finance's wording and figure rules unchanged. No real data in screenshots or docs.
+
+## Progress
+- 2026-12-09: survey done (scripted counts plus screenshots of 20 pages on a copy of the database); plan written; branch `claudes-plan` created.
+- 2026-12-09, phase 1 built (CSS and docs only, no template changes):
+  - `lnl-theme.css`: finance's colour tokens as `--lnl-*` (light and dark) plus chart colours; Bootstrap's body, muted, border and quiet-background variables pointed at them; type tokens `--lnl-fs-*` and 13px body; bare h1 to h6 inside `.content` on the scale (through `:where()`, so a titled heading such as `.fin-page-title` still wins); `.lnl-label` small capitals; tabular figures in tables; selection and `accent-color` from the palette.
+  - Buttons sized by position: 30px, or 22px in table rows, list rows, card heads, section heads and alerts; `btn-sm`/`btn-lg` folded in. Flat alerts in the token tints (moved out of `finance.css`). Every `.table`: 5px 8px cells, column names in small capitals on a quiet band. Cards as finance's panels (3px corners, quiet head, no cap background). Corners 3px site-wide. Status labels, tags and Bootstrap badges in finance's tag shape. Page header gets finance's rule underneath. Font sizes in the theme moved onto the tokens.
+  - `finance.css`: its colour blocks replaced by `--fin-*` aliases of the site tokens (same values, so finance looks the same); its alert rules removed (now site-wide).
+  - `local_styles.css`: print in colour at desktop width scaled to 75%, bars, buttons and footer left off the paper (the intent of `print-in-colour`); dead rules removed (old search results with pt sizes, calendar widget colours, nav pair, jumbotron extras, flexfix, page-nav); unused coloured-card variants removed from the theme.
+  - Docs: `docs/develop/front-end.rst` (what the theme holds, where colours live), `docs/reference/finance.rst` (where finance's colours now come from).
+  - Checked: Home, event page, event edit, client, meeting form, surveys, finance dashboard in light and dark at 1400px, and phone width; finance unchanged. `data.tests.test_front_end` and `finance.tests.test_ui_rules` pass.
+  - Seen, left for their phases: finance's "Not settled" figure in `--fin-warn-strong` yellow is faint on white (phase 5); `events_cal.html` loads Tippy.js from unpkg, a CDN (phase 4: replace with Bootstrap's tooltip); row-label tables (`th` in `tbody` without `scope`) still bold (phase 3 facts list); client history table has no `thead` (phase 3).

@@ -320,8 +320,9 @@ A bar on the page takes its colours from the charts. A burndown uses those of
 for what is left, and the darker ``--fin-alert`` when it is overspent. Every bar
 is ``--fin-bar-height`` tall.
 
-The top of ``finance.css`` holds the colours and the type scale, once for light
-mode and again under ``[data-bs-theme="dark"]`` for dark mode; a page's white
+The colours are the site's tokens, set once for light mode and again under
+``[data-bs-theme="dark"]`` at the top of ``lnl-theme.css``; the top of
+``finance.css`` names them ``--fin-*`` and holds finance's type scale. A page's white
 surfaces are ``--fin-surface``, never a written ``#fff``. Any colour that
 carries words clears 4.5:1 against what it sits on, in both modes, and ``--fin-faint`` is for
 marks, never words. Status badges are ``fin-tag``. Spacing that a component does

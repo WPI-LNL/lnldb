@@ -18,36 +18,7 @@ ul.ui-autocomplete {
 	text-decoration: line-through;
 }
 
-#cal-slide-content .cal-status-cancelled,
-.events-list .cal-status-cancelled {
-	background-color: yellow;
-}
-
-#cal-slide-content .cal-status-awaiting-approval,
-.events-list .cal-status-awaiting-approval {
-	background-color: blue;
-}
-
-.flexfix {
-    display: flex;
-}
-
-.inlineflexfix {
-    display: inline-flex;
-}
-
 /* ---- Navbar ------------------------------------------------------------------ */
-/* A menu item with a calendar link beside it: the name fills the row. */
-.lnl-nav-pair {
-    display: flex;
-}
-.lnl-nav-pair > .dropdown-item:first-child {
-    flex: 1;
-}
-.lnl-nav-pair > .dropdown-item + .dropdown-item {
-    width: auto;
-    padding-left: .5rem;
-}
 /* The colour-mode switch reads as a nav link inside the dark navbar. */
 .lnl-theme-switch .dropdown-toggle {
     color: var(--bs-navbar-color);
@@ -73,59 +44,23 @@ ul.ui-autocomplete {
     padding-bottom: 40px;
 }
 
-/* ---- Search -------------------------------------------------------------------- */
-.search-results > li {
-    display: block;
-}
-
-.search-results h2 {
-    margin-bottom: 0;
-    margin-top: 0.2em;
-    font-size: 18pt;
-    font-weight: bold;
-}
-
-.search-results h2 a {
-    color: var(--bs-emphasis-color);
-}
-
-.result h2 .bi {
-    float: left;
-    font-size: 30pt;
-    margin-right: 15px;
-    margin-bottom: 5px;
-}
-
-.search-results h3 {
-    font-size: 14pt;
-    font-weight: bold;
-    margin-top: 0.2em;
-    margin-bottom: .3em;
-    margin-left: 1.5em;
-    padding: 0;
-}
-
-span.result-subtitle {
-    font-size: 16pt;
-    font-weight: bold;
-    margin: 5px;
-    float: right;
-}
-
-.search-results p {
-    margin: 0;
-}
-
+/* Printing: colours and backgrounds print as on screen (no "Background graphics" box
+   to tick), and the page is laid out about as wide as a desktop screen, then scaled to
+   the paper, so the desktop layout and wide tables print as they look. The app's own
+   bars and buttons stay off the paper. */
 @media print {
-    h2:first-of-type:before {
-        content: "LNLDB: ";
+    html {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        zoom: .75;
     }
-    a[href]:after {
-        content: none;
+    canvas {
+        max-width: 100% !important;
+        height: auto !important;
     }
-    a[href] {
-        text-decoration: underline;
-    }
+    .lnl-navbar, .lnl-areabar, .lnl-viewbar, .lnl-page-actions, .lnl-footer,
+    .lnl-row-actions, .btn { display: none !important; }
+    .content { overflow: visible; min-height: 0; padding: 0; }
 }
 
 footer {
@@ -142,9 +77,9 @@ footer {
 
 @media (min-width: 768px) {
     .lnl-jumbotron { padding: 3rem 4rem; }
-    .lnl-jumbotron h1, .lnl-jumbotron .h1 { font-size: 4.5rem; }
+    .lnl-jumbotron h1, .lnl-jumbotron .h1 { font-size: 2.5rem; }
 }
-.lnl-jumbotron p { font-size: 1.5rem; font-weight: 200; }
+.lnl-jumbotron p { font-size: var(--lnl-fs-section); }
 
 .lnl-jumbotron .actions {
     margin-top: -1rem;
@@ -153,21 +88,6 @@ footer {
 /* Bootstrap 3's button groups wrapped on a narrow screen; Bootstrap 5's don't. */
 .lnl-jumbotron .actions .btn-group {
     flex-wrap: wrap;
-}
-
-.jumboglyph {
-    margin: 0.3em;
-    vertical-align: middle;
-    margin-top: 0.1em;
-}
-
-.jumbo-event-info .event-description {
-    font-style: italic;
-    font-size: smaller;
-}
-
-.jumbotron-delinquent-org {
-	background-color: var(--lnl-warning-row-bg);
 }
 
 input[type="file"] {
@@ -186,11 +106,6 @@ input[type="file"] {
 }
 
 /* Markdown Widget */
-@media all {
-    .wmd-button-row {
-        overflow: hidden;
-    }
-}
 .wmd-input {
     background-color: var(--bs-body-bg) !important;
     color: var(--bs-body-color);
@@ -204,10 +119,6 @@ input[type="file"] {
     padding: 5px;
 }
 
-nav.page-nav {
-    text-align: center;
-}
-
 .table > tbody > tr > th.checkbox {
     border: none;
     padding: 0;
@@ -216,10 +127,6 @@ nav.page-nav {
 
 .controls > input.checkboxinput[type=checkbox] {
     margin-left: 4px;
-}
-
-h3 {
-    font-weight: bold;
 }
 
 /* highlights row when linked to, regardless of striping */

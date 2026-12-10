@@ -1,13 +1,300 @@
 /* LNL's adjustments to Bootstrap 5, loaded straight after bootstrap.min.css.
-   Keep this to things that apply to every page: density, links, brand colours, and
-   colour-mode tokens. Page-specific styles go in local_styles.css or a page's own CSS. */
+   Keep this to things that apply to every page: tokens, type, buttons, links, brand
+   colours. Page-specific styles go in local_styles.css or a page's own CSS.
 
-/* ---- Density --------------------------------------------------------------
-   lnldb was laid out on Bootstrap 3's 14px text. 87.5% of the browser's default
-   makes 1rem = 14px for most people while still honouring a larger default font,
-   so text, controls and rem-based spacing all keep Bootstrap 3's proportions. */
+   The look is finance's (finance.css), made the site's: one set of colour tokens, one
+   type scale, button size by position. finance.css names its tokens --fin-*; they are
+   the same values, aliased to the --lnl-* ones below. */
+
+/* ---- Colour -----------------------------------------------------------------
+   Every colour that carries words clears 4.5:1 against the surfaces it sits on, in
+   both modes. --lnl-faint is for marks that say nothing on their own (a caret, a
+   separator, the grey dash), never for words. Use these or Bootstrap's own variables,
+   never a written hex value, so dark mode works. */
+:root, [data-bs-theme="light"] {
+    --lnl-text: #323f4b;
+    --lnl-text-soft: #52606d;
+    --lnl-muted: #616e7c;
+    --lnl-faint: #9aa5b1;
+    --lnl-emphasis: #1f2933;
+
+    --lnl-surface: #fff;
+    --lnl-surface-faint: #fafbfc;
+    --lnl-surface-soft: #f5f7fa;
+    --lnl-surface-tint: #eef1f4;
+
+    --lnl-border-soft: #eceff1;
+    --lnl-border: #dfe3e8;
+    --lnl-border-strong: #cbd2d9;
+
+    --lnl-accent: #31708f;
+    --lnl-accent-dark: #23527c;
+    --lnl-accent-soft: #e8f2f8;
+    --lnl-accent-border: #d7e5ee;
+
+    --lnl-ok: #3c763d;
+    --lnl-ok-bg: #e9f5e9;
+    --lnl-ok-border: #cfe8cf;
+
+    --lnl-warn: #7d6330;
+    --lnl-warn-bg: #fcf3d9;
+    --lnl-warn-border: #f0e0b8;
+
+    --lnl-alert: #a94442;
+    --lnl-alert-bg: #fdeceb;
+    --lnl-alert-border: #f5cfcd;
+
+    --lnl-projection: #6f42c1;
+    --lnl-projection-bg: #f3effa;
+    --lnl-projection-border: #e3d9f5;
+
+    /* Chart colours: the same in both modes, so a chart means the same in either.
+       Money in / good is green, money out / bad is red (finance's dashboard). */
+    --lnl-chart-1: #4e79a7;
+    --lnl-chart-2: #f28e2b;
+    --lnl-chart-3: #59a14f;
+    --lnl-chart-4: #e15759;
+    --lnl-chart-5: #b07aa1;
+    --lnl-chart-6: #edc948;
+    --lnl-chart-7: #76b7b2;
+    --lnl-chart-8: #9c755f;
+    --lnl-ok-strong: #59a14f;
+    --lnl-alert-strong: #e15759;
+    --lnl-warn-strong: #d9a441;
+
+    --lnl-highlight-bg: #fff3b0;      /* a row linked to with #id, a found search term */
+    --lnl-warning-row-bg: #f2dede;    /* e.g. a delinquent client */
+    --lnl-strike-color: #6c757d;
+}
+[data-bs-theme="dark"] {
+    --lnl-text: #dde3e9;
+    --lnl-text-soft: #c0c8d1;
+    --lnl-muted: #a3adb8;
+    --lnl-faint: #66717d;
+    --lnl-emphasis: #f5f7fa;
+
+    --lnl-surface: var(--bs-body-bg);
+    --lnl-surface-faint: #262a2f;
+    --lnl-surface-soft: #2a2f35;
+    --lnl-surface-tint: #30363d;
+
+    --lnl-border-soft: #30363d;
+    --lnl-border: #3a414a;
+    --lnl-border-strong: #4b545e;
+
+    --lnl-accent: #7cbbe0;
+    --lnl-accent-dark: #a6d1ea;
+    --lnl-accent-soft: #1d3240;
+    --lnl-accent-border: #2c4a5e;
+
+    --lnl-ok: #86cf88;
+    --lnl-ok-bg: #1c3320;
+    --lnl-ok-border: #2d4f31;
+
+    --lnl-warn: #e8c77f;
+    --lnl-warn-bg: #362d12;
+    --lnl-warn-border: #55471d;
+
+    --lnl-alert: #f29b99;
+    --lnl-alert-bg: #3d1f20;
+    --lnl-alert-border: #5e2f30;
+
+    --lnl-projection: #c3aef0;
+    --lnl-projection-bg: #2c2540;
+    --lnl-projection-border: #44385f;
+
+    --lnl-highlight-bg: #5c4f12;
+    --lnl-warning-row-bg: #4a2427;
+    --lnl-strike-color: #8f979e;
+}
+
+/* Bootstrap's own variables, pointed at the tokens, so every component Bootstrap draws
+   (text, borders, quiet backgrounds, tables, inputs) is in the same palette. */
+:root, [data-bs-theme="light"] {
+    --bs-body-color: var(--lnl-text);
+    --bs-body-color-rgb: 50, 63, 75;
+    --bs-emphasis-color: var(--lnl-emphasis);
+    --bs-emphasis-color-rgb: 31, 41, 51;
+    --bs-secondary-color: var(--lnl-muted);
+    --bs-tertiary-color: var(--lnl-faint);
+    --bs-secondary-bg: var(--lnl-surface-tint);
+    --bs-tertiary-bg: var(--lnl-surface-soft);
+    --bs-border-color: var(--lnl-border);
+    --bs-heading-color: var(--lnl-emphasis);
+}
+[data-bs-theme="dark"] {
+    --bs-body-color: var(--lnl-text);
+    --bs-body-color-rgb: 221, 227, 233;
+    --bs-emphasis-color: var(--lnl-emphasis);
+    --bs-emphasis-color-rgb: 245, 247, 250;
+    --bs-secondary-color: var(--lnl-muted);
+    --bs-tertiary-color: var(--lnl-faint);
+    --bs-secondary-bg: var(--lnl-surface-tint);
+    --bs-tertiary-bg: var(--lnl-surface-soft);
+    --bs-border-color: var(--lnl-border);
+    --bs-heading-color: var(--lnl-emphasis);
+}
+
+/* ---- Type -------------------------------------------------------------------
+   One scale, so a size says what a thing is. 1rem is 14px (html is 87.5% of the
+   browser's default, which still honours a larger default font).
+
+     11   small capitals: table heads, field and tile labels      --lnl-fs-label
+     12   captions, help text, notes and buttons                   --lnl-fs-caption
+     13   the body: sentences, tables, forms, menus                --lnl-fs-body
+     14   a panel's title, a heading inside a section              --lnl-fs-panel
+     16   a section's title on the page                            --lnl-fs-section
+     20   the page title                                           --lnl-fs-title
+     19, 22  a tile's figure, inside a panel and on the page
+
+   An icon takes the size of the text beside it. */
 html { font-size: 87.5%; }
-:root, [data-bs-theme] { --bs-body-line-height: 1.42857; }
+:root, [data-bs-theme] {
+    --lnl-fs-label: .7857rem;
+    --lnl-fs-caption: .8571rem;
+    --lnl-fs-body: .9286rem;
+    --lnl-fs-panel: 1rem;
+    --lnl-fs-section: 1.1429rem;
+    --lnl-fs-title: 1.4286rem;
+    --bs-body-font-size: var(--lnl-fs-body);
+    --bs-body-line-height: 1.5;
+    --bs-border-radius: 3px;
+    --bs-border-radius-sm: 2px;
+    --bs-border-radius-lg: 4px;
+    --bs-border-radius-xl: 6px;
+}
+.form-control, .form-select, .input-group-text, .dropdown-menu, .popover, .tooltip, .list-group-item { font-size: var(--lnl-fs-body); }
+.dropdown-menu { --bs-dropdown-font-size: var(--lnl-fs-body); }
+.form-text, .invalid-feedback, .valid-feedback { font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
+.invalid-feedback { color: var(--bs-form-invalid-color); }
+small, .small { font-size: var(--lnl-fs-caption); }
+
+/* Headings inside a page's content follow the same scale. A page's own title is
+   .lnl-page-title; a section's is .lnl-section-title. Bare h1 to h6 left over in older
+   templates land on the nearest step rather than Bootstrap's 35px and 30px. :where()
+   keeps these at one class's weight, so any titled heading (.fin-page-title,
+   .lnl-section-title, .card-title) still sets its own size. */
+.content :where(h1, .h1) { font-size: var(--lnl-fs-title); }
+.content :where(h2, .h2) { font-size: var(--lnl-fs-section); }
+.content :where(h3, .h3, h4, .h4) { font-size: var(--lnl-fs-panel); }
+.content :where(h5, .h5, h6, .h6) { font-size: var(--lnl-fs-body); }
+.content :where(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6) {
+    font-weight: 600;
+    line-height: 1.3;
+    margin-bottom: .5rem;
+}
+.content :where(h1, h2, h3, h4, h5, h6) small { font-size: .8em; font-weight: 400; color: var(--bs-secondary-color); }
+
+/* Small capitals: the label above a value, a table's column names. */
+.lnl-label {
+    font-size: var(--lnl-fs-label);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    color: var(--bs-secondary-color);
+}
+
+/* Figures line up in columns. */
+.table td, .table th, .lnl-num, .lnl-date { font-variant-numeric: tabular-nums; }
+
+/* The parts of the page the browser draws, in the same palette. */
+::selection { background-color: var(--lnl-highlight-bg); color: var(--bs-emphasis-color); }
+:root { accent-color: var(--bs-primary); }
+
+/* ---- Buttons ----------------------------------------------------------------
+   A button's size follows from where it sits, not from a class chosen button by
+   button, so a new page and a form library's own submit button come out right.
+
+     Standard, 30px: page actions, form footers, filter bars, banners.
+     Compact, 22px: inside running content (a table row, a row of a list, a card's
+     heading, an alert), where a taller button would push the line apart.
+
+   btn-sm and btn-lg are folded into these two, so a stray one can't make a size of
+   its own. The navbar keeps its own buttons. */
+.btn, .btn-lg, .btn-group-lg > .btn {
+    --bs-btn-padding-y: 5px;
+    --bs-btn-padding-x: 10px;
+    --bs-btn-font-size: var(--lnl-fs-caption);
+    --bs-btn-line-height: 1.5;
+    --bs-btn-border-radius: var(--bs-border-radius);
+}
+.btn-sm, .btn-group-sm > .btn,
+.table .btn, .lnl-row .btn, .lnl-rows .btn, .card-header .btn, .alert .btn,
+.lnl-section-head .btn {
+    --bs-btn-padding-y: 1px;
+    --bs-btn-padding-x: 6px;
+    --bs-btn-font-size: var(--lnl-fs-caption);
+    --bs-btn-border-radius: var(--bs-border-radius);
+}
+.btn-close { --bs-btn-close-opacity: .6; }
+
+/* Bootstrap defines .btn-link after .text-danger, so without this every red Remove
+   and Delete link comes out the same blue as a safe one. */
+.btn-link.text-danger, .btn-link.text-danger:hover, .btn-link.text-danger:focus { color: var(--lnl-alert); }
+
+/* ---- Alerts and messages -----------------------------------------------------
+   Flat, in the tokens' tints, so a message reads as part of the page. */
+.alert {
+    --bs-alert-padding-y: 10px;
+    --bs-alert-padding-x: 14px;
+    --bs-alert-margin-bottom: 14px;
+    --bs-alert-border-radius: var(--bs-border-radius);
+    font-size: var(--lnl-fs-body);
+}
+.alert-success { --bs-alert-color: var(--lnl-ok); --bs-alert-bg: var(--lnl-ok-bg); --bs-alert-border-color: var(--lnl-ok-border); --bs-alert-link-color: var(--lnl-ok); }
+.alert-info { --bs-alert-color: var(--lnl-accent); --bs-alert-bg: var(--lnl-accent-soft); --bs-alert-border-color: var(--lnl-accent-border); --bs-alert-link-color: var(--lnl-accent-dark); }
+.alert-warning { --bs-alert-color: var(--lnl-warn); --bs-alert-bg: var(--lnl-warn-bg); --bs-alert-border-color: var(--lnl-warn-border); --bs-alert-link-color: var(--lnl-warn); }
+.alert-danger { --bs-alert-color: var(--lnl-alert); --bs-alert-bg: var(--lnl-alert-bg); --bs-alert-border-color: var(--lnl-alert-border); --bs-alert-link-color: var(--lnl-alert); }
+.alert .alert-link, .alert a:not(.btn) { font-weight: 600; }
+
+/* ---- Tables -------------------------------------------------------------------
+   Finance's dense table, for every table: tight rows, column names in small capitals
+   on a quiet band. */
+.table {
+    --bs-table-color: var(--bs-body-color);
+    --bs-table-border-color: var(--lnl-border-soft);
+    --bs-table-striped-bg: var(--lnl-surface-faint);
+    --bs-table-hover-bg: var(--lnl-surface-faint);
+    font-size: var(--lnl-fs-body);
+}
+.table > :not(caption) > * > * { padding: 5px 8px; }
+.table-sm > :not(caption) > * > * { padding: 3px 6px; }
+.table > thead > tr > th,
+.table > thead > tr > td {
+    background-color: var(--lnl-surface-soft);
+    border-bottom: 2px solid var(--lnl-border);
+    color: var(--lnl-text-soft);
+    font-size: var(--lnl-fs-label);
+    font-weight: 600;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+    vertical-align: bottom;
+}
+.table > tbody > tr > td { vertical-align: middle; }
+.table > thead th a { color: inherit; }
+.table > thead th a:hover { color: var(--bs-emphasis-color); }
+/* A key/value table (label in the row's th): the label quiet, the value the reading line. */
+.table > tbody > tr > th[scope="row"], .lnl-facts-table > tbody > tr > th {
+    color: var(--bs-secondary-color);
+    font-weight: 500;
+}
+
+/* ---- Panels (cards) -----------------------------------------------------------
+   Finance's panel: a thin border, a quiet heading, no shadow. */
+.card {
+    --bs-card-border-color: var(--lnl-border);
+    --bs-card-border-radius: var(--bs-border-radius);
+    --bs-card-inner-border-radius: calc(var(--bs-border-radius) - 1px);
+    --bs-card-cap-bg: transparent;
+    --bs-card-cap-padding-y: 10px;
+    --bs-card-cap-padding-x: 14px;
+    --bs-card-spacer-y: 14px;
+    --bs-card-spacer-x: 14px;
+    --bs-card-bg: var(--lnl-surface);
+}
+.card-header { border-bottom-color: var(--lnl-border-soft); font-size: var(--lnl-fs-panel); font-weight: 600; }
+.card-header .card-title { font-size: var(--lnl-fs-panel); font-weight: 600; }
+.card-footer { background: var(--lnl-surface-soft); }
 
 /* ---- Links ----------------------------------------------------------------
    As before: no underline until hovered. */
@@ -128,11 +415,13 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     justify-content: space-between;
     gap: .5rem 1rem;
     margin: 0 0 1rem;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--lnl-border);
 }
 .lnl-page-heading { flex: 1 1 20rem; min-width: 0; }
-.lnl-page-back { display: inline-block; margin-bottom: .15rem; font-size: .875rem; }
-.lnl-breadcrumb { margin-bottom: .15rem; font-size: .875rem; }
-.lnl-page-title { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
+.lnl-page-back { display: inline-block; margin-bottom: .15rem; font-size: var(--lnl-fs-caption); }
+.lnl-breadcrumb { margin-bottom: .15rem; font-size: var(--lnl-fs-caption); }
+.lnl-page-title { margin: 0; font-size: var(--lnl-fs-title); font-weight: 600; line-height: 1.25; }
 .lnl-page-sub { margin-top: .15rem; color: var(--bs-secondary-color); }
 .lnl-page-sub:empty { display: none; }
 .lnl-page-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
@@ -151,7 +440,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 .lnl-section-title {
     margin: 0 0 .5rem;
-    font-size: 1.143rem;
+    font-size: var(--lnl-fs-section);
     font-weight: 600;
 }
 .lnl-section-head .lnl-section-title { margin-bottom: 0; }
@@ -168,7 +457,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     text-align: center;
     vertical-align: .1em;
 }
-.lnl-section-more { font-size: .929rem; }
+.lnl-section-more { font-size: var(--lnl-fs-body); }
 .lnl-rows {
     list-style: none;
     margin: 0;
@@ -190,19 +479,19 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-day {
     display: block;
     color: var(--bs-secondary-color);
-    font-size: .786rem;
+    font-size: var(--lnl-fs-label);
     text-transform: uppercase;
     letter-spacing: .04em;
 }
 .lnl-date { display: block; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lnl-row-main { flex: 1 1 0; min-width: 0; }
 .lnl-row-title { font-weight: 600; }
-.lnl-row-meta { color: var(--bs-secondary-color); font-size: .929rem; }
+.lnl-row-meta { color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
 .lnl-row-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
-.lnl-row-tag { flex: 0 1 auto; max-width: 40%; color: var(--bs-secondary-color); font-size: .929rem; text-align: right; }
+.lnl-row-tag { flex: 0 1 auto; max-width: 40%; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); text-align: right; }
 /* Search: the stretch of long text a record was found in, on its own line under the title. */
 .lnl-row:has(> .lnl-row-excerpt) { flex-wrap: wrap; }
-.lnl-row-excerpt { flex: 0 0 100%; padding-left: 4.5rem; color: var(--bs-secondary-color); font-size: .929rem; overflow-wrap: anywhere; }
+.lnl-row-excerpt { flex: 0 0 100%; padding-left: 4.5rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); overflow-wrap: anywhere; }
 .lnl-row:not(:has(> .lnl-row-when)) > .lnl-row-excerpt { padding-left: 0; }
 .lnl-row-where { font-weight: 600; color: var(--bs-body-color); }
 .lnl-row-where::after { content: ":"; }
@@ -247,13 +536,6 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 .lnl-checkin span { flex: 1 1 100%; font-weight: 600; }
 
-/* A plain data table: rules between rows, a quiet header. */
-.lnl-table > thead th {
-    color: var(--bs-secondary-color);
-    font-size: .857rem;
-    font-weight: 600;
-    border-bottom-color: var(--bs-border-color);
-}
 
 /* ---- List filters: one line of plain controls above a list -------------------- */
 .lnl-filters {
@@ -268,7 +550,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     background-color: var(--bs-tertiary-bg);
 }
 .lnl-filter { display: flex; align-items: center; gap: .4rem; }
-.lnl-filter > label, .lnl-filter-label { margin: 0; font-weight: 600; font-size: .929rem; }
+.lnl-filter > label, .lnl-filter-label { margin: 0; font-weight: 600; font-size: var(--lnl-fs-body); }
 .lnl-filter .form-control { width: auto; }
 .lnl-empty-state {
     padding: 2rem 1rem;
@@ -291,27 +573,36 @@ nav.lnl-pager {
 }
 nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-pager-at { color: var(--bs-secondary-color); }
-.lnl-pager-jump { display: flex; align-items: center; gap: .4rem; color: var(--bs-secondary-color); font-size: .929rem; }
+.lnl-pager-jump { display: flex; align-items: center; gap: .4rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
 .lnl-pager-jump label { display: flex; align-items: center; gap: .4rem; margin: 0; }
 .lnl-pager-jump input[type=number] { width: 5rem; }
 
 /* ---- Status labels and the "next step" line (the event page header) -----------
    Three tones, by what the status asks of the club: attention (someone here has to
    act), waiting (on the calendar or on someone else), done. */
-.lnl-status {
-    display: inline-block;
+/* Status labels and tags are one shape, finance's tag: small capitals' size, a square
+   corner, a tint by meaning. */
+.lnl-status, .lnl-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     margin-left: .35rem;
-    padding: .15em .6em;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    font-size: .5em;
+    padding: 1px 7px;
+    border: 1px solid var(--lnl-border);
+    border-radius: var(--bs-border-radius);
+    background: var(--lnl-surface-tint);
+    color: var(--lnl-text-soft);
+    font-size: var(--lnl-fs-label);
     font-weight: 600;
-    vertical-align: .35em;
+    letter-spacing: .2px;
+    line-height: 1.45;
+    vertical-align: .15em;
     white-space: nowrap;
 }
-.lnl-status-attention { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); border-color: var(--bs-warning-border-subtle); }
-.lnl-status-waiting { background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); border-color: var(--bs-info-border-subtle); }
-.lnl-status-done { background: var(--bs-secondary-bg); color: var(--bs-secondary-color); border-color: var(--bs-border-color); }
+.lnl-page-title .lnl-status { vertical-align: .3em; }
+.lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
+.lnl-status-waiting { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
+.lnl-status-done { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); }
 .lnl-next-step { margin: .4rem 0 0; max-width: 70ch; }
 .lnl-event-head { align-items: flex-start; padding-bottom: 1rem; border-bottom: 1px solid var(--bs-border-color); }
 .lnl-event-head .lnl-page-actions { padding-top: .25rem; }
@@ -320,18 +611,20 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-scroll-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; }
 
 /* A small word next to a name: Personal, Delinquent, Test. */
-.lnl-tag {
-    display: inline-block;
-    margin-left: .35rem;
-    padding: 0 .45em;
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius-sm);
-    color: var(--bs-secondary-color);
-    font-size: .786rem;
-    line-height: 1.5;
-    vertical-align: .1em;
+/* (Shape shared with .lnl-status, above.) */
+.lnl-tag-danger { border-color: var(--lnl-alert-border); background: var(--lnl-alert-bg); color: var(--lnl-alert); }
+.lnl-tag-warn { border-color: var(--lnl-warn-border); background: var(--lnl-warn-bg); color: var(--lnl-warn); }
+.lnl-tag-ok { border-color: var(--lnl-ok-border); background: var(--lnl-ok-bg); color: var(--lnl-ok); }
+.lnl-tag-info { border-color: var(--lnl-accent-border); background: var(--lnl-accent-soft); color: var(--lnl-accent); }
+/* Bootstrap badges written by older templates and filters take the same shape. */
+.badge {
+    --bs-badge-font-size: var(--lnl-fs-label);
+    --bs-badge-font-weight: 600;
+    --bs-badge-padding-y: 2px;
+    --bs-badge-padding-x: 7px;
+    --bs-badge-border-radius: var(--bs-border-radius);
+    letter-spacing: .2px;
 }
-.lnl-tag-danger { border-color: var(--bs-danger-border-subtle); background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
 .lnl-num { font-variant-numeric: tabular-nums; }
 .lnl-filter .lnl-find { width: 100%; max-width: 28rem; }
 .lnl-filter:has(> .lnl-find) { flex: 0 1 28rem; }
@@ -353,7 +646,7 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
     padding: 1rem calc(var(--bs-gutter-x, 1.5rem) * .5);
     border-top: 1px solid var(--bs-border-color-translucent);
     color: var(--bs-secondary-color);
-    font-size: .857rem;
+    font-size: var(--lnl-fs-caption);
 }
 .lnl-footer p { margin: 0; }
 
@@ -394,24 +687,11 @@ label, .form-label { font-weight: 700; }
 /* ---- Cards (Bootstrap 3's panels) -----------------------------------------------
    A card-body or card-header used on its own, outside a .card (panel-body could be),
    still gets its padding: Bootstrap 5 defines those spacings on .card only. */
-.card-body { padding: var(--bs-card-spacer-y, 1rem) var(--bs-card-spacer-x, 1rem); }
-.card-header { padding: var(--bs-card-cap-padding-y, .5rem) var(--bs-card-cap-padding-x, 1rem); }
-/* A title in a card header keeps the 16px of a panel title. A coloured card colours its
-   header the way a coloured panel did: primary is solid, the others are soft. */
-.card-header .card-title { font-size: 1.143rem; margin-bottom: 0; }
+.card-body { padding: var(--bs-card-spacer-y, 14px) var(--bs-card-spacer-x, 14px); }
+.card-header { padding: var(--bs-card-cap-padding-y, 10px) var(--bs-card-cap-padding-x, 14px); }
+.card-header .card-title { margin-bottom: 0; }
 .card > .table, .card > .table-responsive > .table, .card > .list-group { margin-bottom: 0; }
 .card > .table > :not(caption) > tr:first-child > * { border-top-width: 0; }
-.lnl-card-primary { border-color: var(--bs-primary); }
-.lnl-card-primary > .card-header { background-color: var(--bs-primary); color: #fff; border-color: var(--bs-primary); }
-.lnl-card-primary > .card-header a { color: #fff; }
-.lnl-card-success { border-color: var(--bs-success-border-subtle); }
-.lnl-card-success > .card-header { background-color: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); border-color: var(--bs-success-border-subtle); }
-.lnl-card-info { border-color: var(--bs-info-border-subtle); }
-.lnl-card-info > .card-header { background-color: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); border-color: var(--bs-info-border-subtle); }
-.lnl-card-warning { border-color: var(--bs-warning-border-subtle); }
-.lnl-card-warning > .card-header { background-color: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); border-color: var(--bs-warning-border-subtle); }
-.lnl-card-danger { border-color: var(--bs-danger-border-subtle); }
-.lnl-card-danger > .card-header { background-color: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); border-color: var(--bs-danger-border-subtle); }
 /* Panels had a 20px gap below them; cards keep it. */
 .card { margin-bottom: 1.43rem; }
 .card .card:last-child, .modal .card:last-child { margin-bottom: 0; }
@@ -512,18 +792,6 @@ label, .form-label { font-weight: 700; }
 
 /* Chart.js draws on a canvas; lnl.js gives it the mode's text and grid colours. */
 
-/* ---- Colour-mode tokens for LNL's own styles -----------------------------------
-   Use these (not hex values) in local_styles.css and page CSS so dark mode works. */
-:root, [data-bs-theme="light"] {
-    --lnl-highlight-bg: #fff3b0;      /* a row linked to with #id, a found search term */
-    --lnl-warning-row-bg: #f2dede;    /* e.g. a delinquent client */
-    --lnl-strike-color: #6c757d;
-}
-[data-bs-theme="dark"] {
-    --lnl-highlight-bg: #5c4f12;
-    --lnl-warning-row-bg: #4a2427;
-    --lnl-strike-color: #8f979e;
-}
 
 /* ---- Search ---------------------------------------------------------------------
    The results page: one big box, the scopes as a row of views with what each found,
@@ -559,13 +827,13 @@ label, .form-label { font-weight: 700; }
 .lnl-goto a:hover, .lnl-goto a:focus-visible { background-color: var(--bs-tertiary-bg); text-decoration: none; }
 .lnl-goto a > span:first-of-type { font-weight: 600; }
 .lnl-goto .bi { color: var(--bs-secondary-color); }
-.lnl-goto-where { margin-left: auto; color: var(--bs-secondary-color); font-size: .857rem; white-space: nowrap; }
+.lnl-goto-where { margin-left: auto; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); white-space: nowrap; }
 
 /* The top bar's box: a drop-down of pages and records while you type. */
 .lnl-search kbd {
     position: absolute; right: .5rem; top: 50%; transform: translateY(-50%);
     padding: 0 .35rem; border: 1px solid rgba(255, 255, 255, .35); border-radius: .25rem;
-    background: transparent; color: rgba(255, 255, 255, .7); font-size: .75rem; line-height: 1.4;
+    background: transparent; color: rgba(255, 255, 255, .7); font-size: var(--lnl-fs-label); line-height: 1.4;
     pointer-events: none;
 }
 .lnl-search .form-control:focus ~ kbd, .lnl-search .form-control:not(:placeholder-shown) ~ kbd { display: none; }
@@ -588,7 +856,7 @@ label, .form-label { font-weight: 700; }
 .lnl-quick-head {
     padding: .4rem .9rem .2rem;
     color: var(--bs-secondary-color);
-    font-size: .786rem;
+    font-size: var(--lnl-fs-label);
     font-weight: 600;
 }
 .lnl-quick-item {
@@ -603,7 +871,7 @@ label, .form-label { font-weight: 700; }
 .lnl-quick-item.is-active { background-color: var(--bs-secondary-bg); color: var(--bs-emphasis-color); text-decoration: none; }
 .lnl-quick-item .bi { flex: 0 0 auto; color: var(--bs-secondary-color); }
 .lnl-quick-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.lnl-quick-meta { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-size: .857rem; }
+.lnl-quick-meta { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
 .lnl-quick-all { border-top: 1px solid var(--bs-border-color); margin-top: .25rem; padding-top: .55rem; font-weight: 600; }
 .lnl-quick-none { padding: .5rem .9rem; color: var(--bs-secondary-color); }
 
@@ -643,9 +911,9 @@ label, .form-label { font-weight: 700; }
         top: .2rem;
         width: 7.5rem;
         color: var(--bs-secondary-color);
-        font-size: .857rem;
+        font-size: var(--lnl-fs-caption);
     }
-    .lnl-stack-table > tbody > tr > td[data-col="event_name"] { font-size: 1.0714rem; padding-left: 0; padding-bottom: .2rem; }
+    .lnl-stack-table > tbody > tr > td[data-col="event_name"] { font-size: var(--lnl-fs-panel); padding-left: 0; padding-bottom: .2rem; }
     .lnl-stack-table > tbody > tr > td[data-col="event_name"]::before { display: none; }
     .lnl-stack-table > tbody > tr > td.d-none { display: none; }
     .lnl-table-wrap { overflow-x: visible; }
@@ -693,7 +961,7 @@ label, .form-label { font-weight: 700; }
     --bs-btn-active-border-color: var(--bs-secondary-color);
 }
 /* A heading inside a section (one client's events under "Your organizations' events"). */
-.lnl-subsection-title { margin: 1rem 0 .4rem; font-size: 1rem; font-weight: 600; }
+.lnl-subsection-title { margin: 1rem 0 .4rem; font-size: var(--lnl-fs-panel); font-weight: 600; }
 /* "All 120 meetings": the rest of a long list, folded away until asked for. */
 .lnl-more > summary { margin: .25rem 0; color: var(--bs-link-color); cursor: pointer; }
 .lnl-more[open] > summary { margin-bottom: .4rem; }

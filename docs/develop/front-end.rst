@@ -35,10 +35,14 @@ Our own styles and scripts
 ==========================
 
 ``static/css/lnl-theme.css``
-    Adjusts Bootstrap through its CSS variables rather than a Sass build. It keeps the app's 14px text, LNL's navbar
-    colours, and small classes Bootstrap 5 no longer has: ``lnl-form-inline``, ``lnl-check``, ``lnl-has-error``,
-    ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``. It also gives third-party widgets (jQuery UI, the Markdown
-    editor, the calendar) their dark-mode colours.
+    Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look, taken from
+    finance: the colour tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
+    scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20),
+    buttons sized by where they sit (30px, or 22px in a table row, a list row, a card heading or an alert, so
+    ``btn-sm`` and ``btn-lg`` change nothing), flat alerts, dense tables with column names in small capitals, and quiet
+    panels. Then LNL's navbar colours, the app shell, and small classes Bootstrap 5 no longer has:
+    ``lnl-form-inline``, ``lnl-check``, ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
+    It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colours.
 
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``
     Page styles for the app, for finance and for ``base_centered.html``.
@@ -59,7 +63,8 @@ To keep a page working in both modes:
 
 - Use Bootstrap's variables and utilities (``var(--bs-body-bg)``, ``text-body-secondary``, ``bg-body-tertiary``) instead
   of written colours such as ``#fff`` or ``#333``.
-- Finance's colours are ``--fin-*`` variables at the top of ``finance.css``, defined once for each mode.
+- Our own colours are the ``--lnl-*`` tokens at the top of ``lnl-theme.css``, defined once for each mode. Finance's
+  ``--fin-*`` variables are the same tokens under finance's names.
 - A canvas or plugin that can't read CSS can listen for the ``lnl:theme`` event, which ``lnl.js`` sends on ``document``
   whenever the mode changes.
 - The public pages pass ``public=True`` to ``_vendor_assets.html`` and always stay light.

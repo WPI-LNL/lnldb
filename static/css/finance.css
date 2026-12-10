@@ -1,103 +1,49 @@
 /* ---------------------------------------------------------------------------
    LNL Financial Subledger
-   Layered on top of Bootstrap 3.3.4. Optimised for data density: the Treasurer
+   Layered on top of Bootstrap 5 and lnl-theme.css. Optimised for data density: the Treasurer
    is scanning dozens of rows at a time, so type is small, rows are tight, and
    colour is reserved for things that need a decision.
    --------------------------------------------------------------------------- */
 
 /* ---- Colour ---------------------------------------------------------------
-   Every colour in the module comes from here, and every one that carries text
-   clears 4.5:1 against the backgrounds it sits on. --fin-faint is the exception
-   and is for marks that say nothing on their own -- a caret, a separator, the
-   grey dash -- never for words. */
-:root {
-    --fin-text: #323f4b;
-    --fin-text-soft: #52606d;
-    --fin-muted: #616e7c;
-    --fin-faint: #9aa5b1;
-
-    --fin-surface-faint: #fafbfc;
-    --fin-surface-soft: #f5f7fa;
-    --fin-surface-tint: #eef1f4;
-
-    --fin-border-soft: #eceff1;
-    --fin-border: #dfe3e8;
-    --fin-border-strong: #cbd2d9;
-
-    --fin-accent: #31708f;
-    --fin-accent-dark: #23527c;
-    --fin-accent-soft: #e8f2f8;
-    --fin-accent-border: #d7e5ee;
-
-    --fin-ok: #3c763d;
-    --fin-ok-strong: #59a14f;  /* The charts' money in. */
-    --fin-ok-bg: #e9f5e9;
-    --fin-ok-border: #cfe8cf;
-
-    --fin-warn: #7d6330;
-    --fin-warn-strong: #d9a441;
-    --fin-warn-bg: #fcf3d9;
-    --fin-warn-border: #f0e0b8;
-
-    --fin-alert: #a94442;
-    --fin-alert-strong: #e15759;  /* The charts' money out. */
-    --fin-alert-bg: #fdeceb;
-    --fin-alert-border: #f5cfcd;
-
-    --fin-projection: #6f42c1;
-    --fin-projection-bg: #f3effa;
-    --fin-projection-border: #e3d9f5;
-
-    /* Every bar is one height, tall enough for the 11px words on an overspent
-       burndown. */
-    --fin-surface: #fff;
-    --fin-bar-bg: #323f4b;
-
+   The site's tokens (lnl-theme.css), under finance's own names. The values and
+   their dark-mode pairs live there, once for the whole site. */
+:root, [data-bs-theme] {
+    --fin-accent: var(--lnl-accent);
+    --fin-accent-border: var(--lnl-accent-border);
+    --fin-accent-dark: var(--lnl-accent-dark);
+    --fin-accent-soft: var(--lnl-accent-soft);
+    --fin-alert: var(--lnl-alert);
+    --fin-alert-bg: var(--lnl-alert-bg);
+    --fin-alert-border: var(--lnl-alert-border);
+    --fin-alert-strong: var(--lnl-alert-strong);
     --fin-bar-height: 14px;
+    --fin-border: var(--lnl-border);
+    --fin-border-soft: var(--lnl-border-soft);
+    --fin-border-strong: var(--lnl-border-strong);
+    --fin-faint: var(--lnl-faint);
+    --fin-muted: var(--lnl-muted);
+    --fin-ok: var(--lnl-ok);
+    --fin-ok-bg: var(--lnl-ok-bg);
+    --fin-ok-border: var(--lnl-ok-border);
+    --fin-ok-strong: var(--lnl-ok-strong);
+    --fin-projection: var(--lnl-projection);
+    --fin-projection-bg: var(--lnl-projection-bg);
+    --fin-projection-border: var(--lnl-projection-border);
+    --fin-surface: var(--lnl-surface);
+    --fin-surface-faint: var(--lnl-surface-faint);
+    --fin-surface-soft: var(--lnl-surface-soft);
+    --fin-surface-tint: var(--lnl-surface-tint);
+    --fin-text: var(--lnl-text);
+    --fin-text-soft: var(--lnl-text-soft);
+    --fin-warn: var(--lnl-warn);
+    --fin-warn-bg: var(--lnl-warn-bg);
+    --fin-warn-border: var(--lnl-warn-border);
+    --fin-warn-strong: var(--lnl-warn-strong);
 }
-
-/* ---- Colour, dark mode ------------------------------------------------------
-   The same roles on a dark page. Text tokens still clear 4.5:1 against the
-   surfaces they sit on; --fin-faint is still for marks only. The chart colours
-   (--fin-*-strong) stay as they are, so a chart means the same in either mode. */
-[data-bs-theme="dark"] {
-    --fin-text: #dde3e9;
-    --fin-text-soft: #c0c8d1;
-    --fin-muted: #a3adb8;
-    --fin-faint: #66717d;
-
-    --fin-surface: var(--bs-body-bg);
-    --fin-surface-faint: #262a2f;
-    --fin-surface-soft: #2a2f35;
-    --fin-surface-tint: #30363d;
-
-    --fin-border-soft: #30363d;
-    --fin-border: #3a414a;
-    --fin-border-strong: #4b545e;
-
-    --fin-accent: #7cbbe0;
-    --fin-accent-dark: #a6d1ea;
-    --fin-accent-soft: #1d3240;
-    --fin-accent-border: #2c4a5e;
-
-    --fin-ok: #86cf88;
-    --fin-ok-bg: #1c3320;
-    --fin-ok-border: #2d4f31;
-
-    --fin-warn: #e8c77f;
-    --fin-warn-bg: #362d12;
-    --fin-warn-border: #55471d;
-
-    --fin-alert: #f29b99;
-    --fin-alert-bg: #3d1f20;
-    --fin-alert-border: #5e2f30;
-
-    --fin-projection: #c3aef0;
-    --fin-projection-bg: #2c2540;
-    --fin-projection-border: #44385f;
-
-    --fin-bar-bg: #3b4652;
-}
+/* Every bar is one height, tall enough for the 11px words on an overspent burndown. */
+:root, [data-bs-theme="light"] { --fin-bar-bg: #323f4b; }
+[data-bs-theme="dark"] { --fin-bar-bg: #3b4652; }
 
 /* ---- Type -----------------------------------------------------------------
    One scale, so a size says what a thing is:
@@ -193,31 +139,6 @@
 .fin-page .btn.fin-x:focus { background: var(--fin-alert-bg); text-decoration: none; }
 .fin-page .btn.fin-x .bi { font-size: 12px; }
 .fin-x-col { width: 40px; }
-
-/* ---- Alerts ---------------------------------------------------------------
-   Bootstrap's theme gives each alert a gradient and an inner shadow. Flat here,
-   to match the panels around it. Not scoped to the page: Django's messages sit
-   above it, and this stylesheet is loaded on finance pages only. */
-.alert {
-    padding: 10px 14px;
-    margin-bottom: 14px;
-    font-size: 13px;
-    border-radius: 3px;
-}
-
-.alert-success,
-.alert-info,
-.alert-warning,
-.alert-danger {
-    background-image: none;
-    box-shadow: none;
-    text-shadow: none;
-}
-
-.alert-success { color: var(--fin-ok); background-color: var(--fin-ok-bg); border-color: var(--fin-ok-border); }
-.alert-info { color: var(--fin-accent); background-color: var(--fin-accent-soft); border-color: var(--fin-accent-border); }
-.alert-warning { color: var(--fin-warn); background-color: var(--fin-warn-bg); border-color: var(--fin-warn-border); }
-.alert-danger { color: var(--fin-alert); background-color: var(--fin-alert-bg); border-color: var(--fin-alert-border); }
 
 /* ---- Persistent top bar --------------------------------------------------- */
 .fin-topbar {
