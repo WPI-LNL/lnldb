@@ -130,7 +130,7 @@ class AccountsTestCase(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("accounts:update", args=[2]), new_user),
                              reverse("accounts:detail", args=[2]))
 
-        # Class year should be required if request user and user being edited are LNL members
+        # Class year is checked but not required when both users are LNL members
         self.associate.user_set.add(self.user)
         self.associate.user_set.add(self.user2)
 
@@ -153,8 +153,11 @@ class AccountsTestCase(ViewTestCase):
         }
 
         self.assertOk(self.client.get(reverse("accounts:update", args=[2])))
-        # Should not redirect as class year is required
-        self.assertOk(self.client.post(reverse("accounts:update", args=[2]), member_data))
+        # Class year is optional, even for LNL members
+        self.assertRedirects(self.client.post(reverse("accounts:update", args=[2]), member_data),
+                             reverse("accounts:detail", args=[2]))
+        self.user2.refresh_from_db()
+        self.assertIsNone(self.user2.class_year)
 
         member_data['class_year'] = timezone.localdate().year + 7
         

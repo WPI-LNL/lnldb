@@ -50,8 +50,6 @@ class UserEditForm(FieldAccessForm):
         )
         self.helper.layout = Layout(*layout)
         super(UserEditForm, self).__init__(*args, **kwargs)
-        if request_user.is_lnl and instance_user.is_lnl:
-            self.fields['class_year'].required = True
 
         self.fields['title'].queryset = Officer.objects.filter(Q(user__isnull=True) | Q(user=instance_user))
         self.fields['title'].initial = Officer.objects.filter(user=instance_user).first()

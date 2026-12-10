@@ -128,6 +128,11 @@ class OnboardingTestCase(ViewTestCase):
         self.assertTrue(user_info.is_valid())
         self.assertTrue(contact_form.is_valid())
 
+        # Class year is optional
+        no_year = forms.OnboardingUserInfoForm(data=dict(valid_user_info, class_year=''), instance=self.user)
+        self.assertTrue(no_year.is_valid())
+        self.assertIsNone(no_year.cleaned_data['class_year'])
+
         verification = forms.SMSVerificationForm(data=phone_verification, user=self.user)
         self.assertTrue(verification.is_valid())
 
