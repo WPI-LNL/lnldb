@@ -47,14 +47,17 @@ class TrainingForm(forms.Form):
 
     def clean_trainees(self):
         if 'trainer' in self.cleaned_data and self.cleaned_data['trainer'] in get_user_model().objects.filter(id__in=self.cleaned_data['trainees']):
-            raise ValidationError('Self-training is not allowed. ' + str(self.cleaned_data['trainer']) + ' may not train his/herself.')
+            raise ValidationError('{} is the trainer, so they cannot also be trained in this session.'.format(
+                self.cleaned_data['trainer']))
         return self.cleaned_data['trainees']
 
     training_type = forms.ModelChoiceField(queryset=TrainingType.objects.all())
     date = forms.DateField()
     trainer = AutoCompleteSelectField('Users', required=False)
     trainees = AutoCompleteSelectMultipleField('Users')
-    expiration_date = forms.DateField(required=False)
+    expiration_date = forms.DateField(
+        required=False, label='Expiry',
+        help_text='Given to everyone recorded here. One person\'s expiry can be changed later on its own.')
     notes = forms.CharField(widget=forms.Textarea(), required=False)
 
 

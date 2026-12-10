@@ -22,33 +22,42 @@ class TrainingTests(ViewTestCase):
         )
         self.trainee = models.Trainee.objects.create(training=self.training, person=self.user2)
 
-    def test_training_is_expired(self):
-        # A training with no expiration
-        self.assertFalse(self.training.is_expired())
+    def test_trainee_is_expired(self):
+        # No expiry
+        self.assertFalse(self.trainee.is_expired())
 
-        # A training with an expiration in the future (includes today)
-        self.training.expiration_date = date.today() + timedelta(days=1)
+        # Expiry in the future, and expiry today, still count
+        self.trainee.expiration_date = date.today() + timedelta(days=1)
+        self.assertFalse(self.trainee.is_expired())
+        self.trainee.expiration_date = date.today()
+        self.assertFalse(self.trainee.is_expired())
+
+        # Expiry in the past
+        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.assertTrue(self.trainee.is_expired())
+
+    def test_expiry_is_per_person(self):
+        # Expiring one person leaves the others in the same session valid, and the session's default is ignored
+        other = models.Trainee.objects.create(training=self.training, person=self.user)
+        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.trainee.save()
+        self.training.expiration_date = date.today() + timedelta(days=-30)
         self.training.save()
-
-        self.assertFalse(self.training.is_expired())
-
-        # A training with an expiration in the past
-        self.training.expiration_date = date.today() + timedelta(days=-1)
-        self.training.save()
-
-        self.assertTrue(self.training.is_expired())
+        self.assertFalse(self.trainee.is_valid())
+        other.refresh_from_db()
+        self.assertTrue(other.is_valid())
 
     def test_trainee_is_valid(self):
         # Training should be valid if it hasn't been revoked and has not expired
         self.assertTrue(self.trainee.is_valid())
 
-        self.training.expiration_date = date.today() + timedelta(days=-1)
-        self.training.save()
+        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.trainee.save()
 
         self.assertFalse(self.trainee.is_valid())
 
-        self.training.expiration_date = date.today()
-        self.training.save()
+        self.trainee.expiration_date = date.today()
+        self.trainee.save()
         self.trainee.revoked = True
         self.trainee.save()
 
@@ -62,8 +71,8 @@ class TrainingTests(ViewTestCase):
         self.assertFalse(self.trainee.was_valid_on(days_past_2))
 
         # Try date before expiration
-        self.training.expiration_date = days_future_2
-        self.training.save()
+        self.trainee.expiration_date = days_future_2
+        self.trainee.save()
 
         self.assertTrue(self.trainee.was_valid_on(date.today()))
 
@@ -169,6 +178,11 @@ class TrainingTests(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("members:training:entry"), valid_data),
                              reverse("members:training:list"))
 
+        # The session's expiry is copied onto each person recorded in it
+        recorded = models.Trainee.objects.filter(person=self.user2).latest('pk')
+        self.assertEqual(recorded.expiration_date, date.today() + timedelta(days=365))
+        self.assertEqual(recorded.training.expiration_date, recorded.expiration_date)
+
         # Users cannot train themselves
         self.assertOk(self.client.post(reverse("members:training:entry"), self_training))
 
@@ -192,14 +206,14 @@ class TrainingTests(ViewTestCase):
         self.assertOk(self.client.get(reverse("members:training:traineenotes", args=[self.trainee.pk + 1])), 404)
 
         # Redirect back to user profile if training has expired (can't update notes)
-        self.training.expiration_date = date.today() + timedelta(days=-1)
-        self.training.save()
+        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.trainee.save()
 
         self.assertRedirects(self.client.get(reverse("members:training:traineenotes", args=[self.trainee.pk])),
                              reverse("accounts:detail", args=[self.user2.pk]))
 
-        self.training.expiration_date = date.today() + timedelta(days=365)
-        self.training.save()
+        self.trainee.expiration_date = date.today() + timedelta(days=365)
+        self.trainee.save()
 
         valid_data = {
             'notes': 'The dingus crashed the skyjack into a wall',
@@ -226,8 +240,8 @@ class TrainingTests(ViewTestCase):
         self.assertOk(self.client.get(reverse("members:training:revoke", args=[self.trainee.pk])), 405)
 
         # Check that we cannot revoke a training that is already invalid or has already been revoked
-        self.training.expiration_date = date.today() + timedelta(days=-1)
-        self.training.save()
+        self.trainee.expiration_date = date.today() + timedelta(days=-1)
+        self.trainee.save()
 
         resp = self.client.post(reverse("members:training:revoke", args=[self.trainee.pk]))
         self.assertRedirects(resp, reverse("accounts:detail", args=[self.user2.pk]))
@@ -235,8 +249,8 @@ class TrainingTests(ViewTestCase):
         resp = self.client.post(reverse("members:training:revoke", args=[self.trainee.pk]), follow=True)
         self.assertContains(resp, "not currently valid")
 
-        self.training.expiration_date = date.today() + timedelta(days=365)
-        self.training.save()
+        self.trainee.expiration_date = date.today() + timedelta(days=365)
+        self.trainee.save()
         self.trainee.revoked = True
         self.trainee.save()
 
@@ -254,3 +268,57 @@ class TrainingTests(ViewTestCase):
                              reverse("accounts:detail", args=[self.user2.pk]))
         self.trainee.refresh_from_db()
         self.assertFalse(self.trainee.is_valid())
+
+    def test_current_standing(self):
+        # Which of a person's records of one type counts
+        old_type = self.training_type
+        def record(days_ago, expires_in=None, revoked=False):
+            session = models.Training.objects.create(
+                training_type=old_type, date=date.today() - timedelta(days=days_ago), recorded_by=self.user)
+            return models.Trainee.objects.create(
+                training=session, person=self.user, revoked=revoked,
+                expiration_date=None if expires_in is None else date.today() + timedelta(days=expires_in))
+
+        def counts():
+            standing = models.current_standing(
+                models.Trainee.objects.filter(person=self.user).select_related('training'))
+            return standing[(self.user.pk, old_type.pk)]
+
+        lapsed_old = record(400, expires_in=-35)
+        self.assertEqual(counts(), lapsed_old)
+        # The most recent of several invalid records
+        lapsed_new = record(300, expires_in=-1)
+        self.assertEqual(counts(), lapsed_new)
+        # Any valid record beats invalid ones, even older sessions
+        valid_soon = record(500, expires_in=10)
+        self.assertEqual(counts(), valid_soon)
+        # A later expiry beats an earlier one
+        valid_later = record(600, expires_in=100)
+        self.assertEqual(counts(), valid_later)
+        # No expiry beats any expiry; a revoked record never counts over a valid one
+        forever = record(700)
+        record(1, revoked=True)
+        self.assertEqual(counts(), forever)
+
+    def test_authorization_uses_type_flag(self):
+        # Only types flagged as authorizing above-stage access put people on the CPD page
+        self.assertOk(self.client.get(reverse("members:authorization")))
+        resp = self.client.get(reverse("members:authorization"))
+        self.assertNotContains(resp, self.user2.email)
+
+        self.training_type.authorizes_above_stage = True
+        self.training_type.save()
+        resp = self.client.get(reverse("members:authorization"))
+        self.assertContains(resp, self.user2.email)
+
+        # Listed once even with two valid records
+        second = models.Training.objects.create(
+            training_type=self.training_type, date=date.today(), recorded_by=self.user)
+        models.Trainee.objects.create(training=second, person=self.user2)
+        resp = self.client.get(reverse("members:authorization"))
+        self.assertContains(resp, self.user2.email, count=1)
+
+        # Not once their own record has expired
+        models.Trainee.objects.filter(person=self.user2).update(expiration_date=date.today() - timedelta(days=1))
+        resp = self.client.get(reverse("members:authorization"))
+        self.assertNotContains(resp, self.user2.email)

@@ -254,7 +254,7 @@
                             {% if t.revoked %}
                                 <span class="lnl-tag lnl-tag-danger">Revoked</span>
                             {% endif %}
-                            {% if t.training.is_expired %}
+                            {% if t.is_expired %}
                                 <span class="lnl-tag lnl-tag-warn">Expired</span>
                             {% endif %}
                             {% if t.is_valid %}
@@ -263,10 +263,11 @@
                         </div>
                         <div class="card-body">
                             Trainer: {{ t.training.trainer }}<br>
-                            Expiration date: {{ t.training.expiration_date }}<br>
+                            Expiry: {{ t.expiration_date|or_dash }}<br>
                             {% if t.revoked %}
                                 Revoked by: {{ t.revoked_by }}<br>
                                 Revoked on: {{ t.revoked_on }}<br>
+                                {% if t.revoked_reason %}Reason: {{ t.revoked_reason }}<br>{% endif %}
                             {% endif %}
                             {% if t.training.notes %}Training notes: {{ t.training.notes }}<br>{% endif %}
                             {% if t.notes %}Notes: {{ t.notes }}<br>{% endif %}
@@ -278,7 +279,7 @@
                                     </form>
                                 {% endpermission %}
                             {% endif %}
-                            {% if not t.training.is_expired %}
+                            {% if not t.is_expired %}
                                 {% permission request.user has 'members.edit_trainee_notes' %}
                                     <a class="btn btn-outline-secondary" href="{% url 'members:training:traineenotes' t.pk %}">Edit notes</a>
                                 {% endpermission %}

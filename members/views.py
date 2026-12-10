@@ -6,77 +6,38 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
-from django.db.models import Q, Value, Case, When
+from django.db.models import Q
 
 from .forms import TrainingForm, TraineeNotesForm
-from .models import TrainingType, Training, Trainee
+from .models import TrainingType, Training, Trainee, current_standing
+
+
+def _training_table(users):
+    """ Rows of (person, [the record that counts for each training type, or None]) for the training lists """
+    training_types = list(TrainingType.objects.all())
+    users = list(users)
+    standing = current_standing(
+        Trainee.objects.filter(person__in=users).select_related('training'))
+    rows = [(user, [standing.get((user.pk, t.pk)) for t in training_types]) for user in users]
+    return {'training_types': training_types, 'training_data': rows}
 
 
 @login_required
 @permission_required('members.view_training', raise_exception=True)
 @require_GET
 def training_list_all(request):
-    """ List all members with valid training """
-    context = {}
-    training_types = TrainingType.objects.all()
-    context['training_types'] = training_types
+    """ Everyone with a training on record, and where they stand on each type """
     users = get_user_model().objects.filter(trainings__isnull=False).distinct()
-    training_data = []
-    for user in users:
-        data = []
-        for training_type in training_types:
-            training_of_reference = None
-            for training in user.trainings.filter(training__training_type=training_type).order_by('training__date'):
-                if training_of_reference is None:
-                    training_of_reference = training
-                else:
-                    if training.is_valid():
-                        if not training_of_reference.is_valid() or \
-                                training.training.expiration_date is None or \
-                                (training_of_reference.training.expiration_date is not None and \
-                                training.training.expiration_date >= training_of_reference.training.expiration_date):
-                            training_of_reference = training
-                    else:
-                        if not training_of_reference.is_valid():
-                            training_of_reference = training
-            data.append(training_of_reference)
-        training_data.append((user, data))
-    context['training_data'] = training_data
+    return render(request, 'traininglist_all.html', _training_table(users))
 
-    return render(request, 'traininglist_all.html', context)
 
 @login_required
 @permission_required('members.view_training', raise_exception=True)
 @require_GET
 def training_list_active_only(request):
-    """ List all members with valid training """
-    context = {}
-    training_types = TrainingType.objects.all()
-    context['training_types'] = training_types
+    """ Active members with a training on record, and where they stand on each type """
     users = get_user_model().objects.filter(trainings__isnull=False, groups__name="Active").distinct()
-    training_data = []
-    for user in users:
-        data = []
-        for training_type in training_types:
-            training_of_reference = None
-            for training in user.trainings.filter(training__training_type=training_type).order_by('training__date'):
-                if training_of_reference is None:
-                    training_of_reference = training
-                else:
-                    if training.is_valid():
-                        if not training_of_reference.is_valid() or \
-                                training.training.expiration_date is None or \
-                                (training_of_reference.training.expiration_date is not None and \
-                                training.training.expiration_date >= training_of_reference.training.expiration_date):
-                            training_of_reference = training
-                    else:
-                        if not training_of_reference.is_valid():
-                            training_of_reference = training
-            data.append(training_of_reference)
-        training_data.append((user, data))
-    context['training_data'] = training_data
-
-    return render(request, 'traininglist_activeonly.html', context)
+    return render(request, 'traininglist_activeonly.html', _training_table(users))
 
 @login_required
 @permission_required('members.add_training', raise_exception=True)
@@ -93,8 +54,9 @@ def enter_training(request):
                 notes=form.cleaned_data['notes'],
                 recorded_by=request.user
             )
-            for uid in form.cleaned_data['trainees']:
-                Trainee.objects.create(training=training, person=get_user_model().objects.get(pk=uid))
+            for person in get_user_model().objects.filter(pk__in=form.cleaned_data['trainees']):
+                Trainee.objects.create(training=training, person=person,
+                                       expiration_date=training.expiration_date)
             return HttpResponseRedirect(reverse('members:training:list'))
     else:
         form = TrainingForm()
@@ -106,7 +68,7 @@ def enter_training(request):
 def trainee_notes(request, pk):
     """ Update trainee records for a particular individual (must not be expired) """
     trainee = get_object_or_404(Trainee, pk=pk)
-    if trainee.training.is_expired():
+    if trainee.is_expired():
         messages.add_message(request, messages.ERROR, 'Cannot add notes to an expired training.')
         return HttpResponseRedirect(reverse('accounts:detail', args=(trainee.person.pk,)))
 
@@ -142,11 +104,18 @@ def revoke_training(request, pk):
 #@permission_required('members.view_authorization', raise_exception=True)
 @require_GET
 def authorization(request):
-    """ List all members with officer permissions and all members with valid batten training """
+    """ Authorized callers, and everyone with a valid training of a type that authorizes above-stage access """
     context = {}
-    trainees = Trainee.objects.get_queryset().filter(training__training_type__name__contains="Batten")
-    trainees_ids = [trainee.id for trainee in trainees if trainee.is_valid()]
-    context['batten_users'] = Trainee.objects.get_queryset().filter(id__in=trainees_ids)
+    standing = current_standing(
+        Trainee.objects.filter(training__training_type__authorizes_above_stage=True)
+        .select_related('training', 'person'))
+    # One row per person: if several types authorize, the first valid one found is shown
+    authorized = {}
+    for trainee in standing.values():
+        if trainee.is_valid():
+            authorized.setdefault(trainee.person_id, trainee)
+    context['batten_users'] = sorted(authorized.values(),
+                                     key=lambda t: (t.person.last_name.lower(), t.person.first_name.lower()))
     context['callers'] = get_user_model().objects.filter(Q(is_active=True, groups__name="Officer") | 
                                                          Q(is_active=True, groups__name__contains="Facilities Liaison") |
                                                          Q(is_active=True, groups__name__contains="Authorized Caller")

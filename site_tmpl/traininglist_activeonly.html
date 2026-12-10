@@ -34,7 +34,7 @@
                     {% if t.revoked %}
                         <span class="lnl-tag lnl-tag-danger">Revoked</span>
                     {% endif %}
-                    {% if t.training.is_expired %}
+                    {% if t.is_expired %}
                         <span class="lnl-tag lnl-tag-warn">Expired</span>
                     {% endif %}
                     {% if t.is_valid %}

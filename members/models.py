@@ -1,13 +1,19 @@
 from datetime import date
 
+import reversion
 from django.conf import settings
 from django.db import models
 
 
+@reversion.register()
 class TrainingType(models.Model):
     name = models.CharField(max_length=64, unique=True)
     external = models.BooleanField(default=False)
     description = models.TextField()
+    authorizes_above_stage = models.BooleanField(
+        default=False, verbose_name='Authorizes above-stage access',
+        help_text='People with a valid training of this type are listed on the CPD authorization page as allowed '
+                  'above the Alden stage.')
 
     class Meta:
         ordering = ['name']
@@ -16,14 +22,17 @@ class TrainingType(models.Model):
         return self.name
 
 
+@reversion.register(follow=['trainees'])
 class Training(models.Model):
-    """ A training event """
+    """ A training session: one type, one date, one trainer, and the people trained in it """
     training_type = models.ForeignKey(TrainingType, on_delete=models.PROTECT, related_name='trainings')
     date = models.DateField()
     trainer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='trainings_run')
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False, related_name='trainings_entered')
     recorded_on = models.DateTimeField(auto_now_add=True)
-    expiration_date = models.DateField(null=True, blank=True)
+    expiration_date = models.DateField(
+        null=True, blank=True, verbose_name='Default expiry',
+        help_text='Filled in for each person recorded in this session. Each person\'s own expiry is the one that counts.')
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -32,17 +41,17 @@ class Training(models.Model):
     def __str__(self):
         return str(self.training_type) + ' on ' + str(self.date)
 
-    def is_expired(self):
-        return self.expiration_date is not None and date.today() > self.expiration_date
 
-
+@reversion.register()
 class Trainee(models.Model):
-    """ Record of an individual's completion or revocation of training """
+    """ One person's record in a training session: their own expiry, and whether it was revoked """
     training = models.ForeignKey(Training, on_delete=models.CASCADE, related_name='trainees')
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='trainings')
+    expiration_date = models.DateField(null=True, blank=True, verbose_name='Expiry')
     revoked = models.BooleanField(default=False)
     revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='trainings_revoked')
     revoked_on = models.DateTimeField(null=True, blank=True)
+    revoked_reason = models.TextField(blank=True)
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -55,10 +64,48 @@ class Trainee(models.Model):
     def __str__(self):
         return str(self.person) + ' for ' + str(self.training)
 
-    def is_valid(self):
-        return not self.revoked and not self.training.is_expired()
+    def is_expired(self):
+        """ Past this person's own expiry (the day of expiry itself still counts as valid) """
+        return self.expiration_date is not None and date.today() > self.expiration_date
 
-    def was_valid_on(self, date):
-        return date >= self.training.date \
-            and (self.training.expiration_date is None or date <= self.training.expiration_date) \
-            and (not self.revoked or date < self.revoked_on.date())
+    def is_valid(self):
+        return not self.revoked and not self.is_expired()
+
+    def was_valid_on(self, day):
+        if day < self.training.date:
+            return False
+        if self.expiration_date is not None and day > self.expiration_date:
+            return False
+        if self.revoked and (self.revoked_on is None or day >= self.revoked_on.date()):
+            return False
+        return True
+
+
+def standing_key(trainee):
+    """ Sort key for 'which of a person's records of one type counts': the largest key wins.
+
+    A valid record beats an invalid one. Among valid records, one with no expiry beats any with one, then the latest
+    expiry wins. Among invalid records, the most recent session wins. Ties go to the later session.
+    """
+    valid = trainee.is_valid()
+    return (
+        valid,
+        valid and trainee.expiration_date is None,
+        trainee.expiration_date if valid and trainee.expiration_date else date.min,
+        trainee.training.date,
+        trainee.pk,
+    )
+
+
+def current_standing(trainees):
+    """ The record that counts for each (person, training type) among the given Trainee rows.
+
+    Returns a dict keyed by ``(person_id, training_type_id)``. Pass a queryset with ``select_related('training')``
+    to keep it to one query.
+    """
+    best = {}
+    for trainee in trainees:
+        key = (trainee.person_id, trainee.training.training_type_id)
+        if key not in best or standing_key(trainee) > standing_key(best[key]):
+            best[key] = trainee
+    return best
