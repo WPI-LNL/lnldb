@@ -20,8 +20,8 @@ STATIC_JS = os.path.join(REPO, 'static', 'js')
 #: Django admin's templates.
 SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
 #: Our own scripts; the vendored libraries in static/js are left alone.
-OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
-          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'row_remove.js', 'split.js')
+OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'formset_rows.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
+          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js')
 
 #: Bootstrap 3 and 4 class names with no meaning in Bootstrap 5.
 OLD_CLASSES = re.compile(
@@ -36,6 +36,10 @@ OLD_CLASSES = re.compile(
     r'pager|page-header|media(?:-[\w]+)?|thumbnail|nav-stacked|nav-justified|dl-horizontal|btn-group-justified|'
     r'checkbox-inline|radio-inline|help-inline|center-block|img-rounded|'
     r'fa[srb]?|fa-[\w-]+|jumbotron|caret|ui)(?![\w-])')
+#: A button or link whose text is an X, however it is written: the entity, the
+#: character, its number, or a letter X on its own, perhaps inside a span.
+AN_X = re.compile(r'<(?:button|a)\b[^>]*>\s*(?:<span\b[^>]*>\s*)*'
+                  r'(?:&times;|&#0*215;|&#x0*d7;|×|x(?=\s*<))', re.IGNORECASE)
 CLASS_ATTR = re.compile(r'\bclass="([^"]*)"')
 OLD_DATA = re.compile(r'\bdata-(?:toggle|dismiss|parent|ride|slide)=')
 CDN = re.compile(r'(?:bootstrapcdn|code\.jquery\.com|ajax\.googleapis\.com/ajax/libs/jquery|'
@@ -257,3 +261,36 @@ class DesignRuleTests(SimpleTestCase):
                 if literal.search(f.read()):
                     found.append(rel)
         self.assertEqual(found, [])
+
+
+class RemovingARowTests(SimpleTestCase):
+    """ Everything that removes a row is an X, never a box to tick. """
+
+    @staticmethod
+    def templates():
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                yield rel, f.read()
+
+    def test_no_delete_box_is_drawn_outside_the_x(self):
+        allowed = {'partials/_row_remove.html', 'finance/partials/_budget_category_row.html'}
+        drawn = {rel for rel, text in self.templates() if re.search(r'\.DELETE\b', text)}
+        self.assertEqual(drawn - allowed, set(), 'use {% formset_table %} or partials/_row_remove.html')
+
+    def test_no_column_is_headed_delete(self):
+        for rel, text in self.templates():
+            self.assertNotRegex(text, r'<th[^>]*>\s*Del(?:ete)?\??\s*</th>', rel)
+
+    def test_every_x_in_a_table_is_the_same_x(self):
+        for rel, text in self.templates():
+            for button in AN_X.findall(text):
+                self.assertIn('lnl-x', button, rel)
+
+    def test_the_x_rule_sees_every_way_of_writing_an_x(self):
+        for text in ('<button class="btn btn-link text-danger">&times;</button>',
+                     '<button class="btn btn-link">×</button>',
+                     '<a href="#" class="text-danger">&#215;</a>',
+                     '<button class="close"><span aria-hidden="true">&times;</span></button>',
+                     '<button type="button">X</button>'):
+            self.assertTrue(AN_X.search(text), text)
+        self.assertIsNone(AN_X.search('<a href="#">xlsx</a>'))

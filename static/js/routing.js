@@ -404,24 +404,8 @@
         });
     }
 
-    /* A row copied from another copies the line picker as it stands on
-       screen, which is only one request's lines if that row's picker was
-       narrowed (rule 6): clone() takes the <option>s showing, not the whole
-       list kept aside. So the copy takes the whole list back from the row it
-       was copied from before it is wired up. */
-    function restoreLines(root, source) {
-        var $line = $(root).find('select[name$="fr_line_target"]').first();
-        var $from = $(source).find('select[name$="fr_line_target"]').first();
-        if (!$line.length || !$from.data('fin-all-lines')) { return; }
-        $line.empty().append(allLines($from).clone()).val('');
-    }
-
     $(function () { bind(document); });
 
-    // The split modal and the queue both add rows after load; a row copied
-    // from another says which as `source`.
-    $(document).on('fin:rows-added', function (event, root, source) {
-        if (root && source) { restoreLines(root, source); }
-        bind(root || document);
-    });
+    // A split's entry or an encumbrance's line added on the page (formset_rows.js).
+    document.addEventListener('formset:row-added', function (event) { bind(event.detail.row); });
 })(jQuery);

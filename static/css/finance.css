@@ -77,22 +77,6 @@
     --bs-btn-padding-x: 6px;
 }
 
-/* The X that removes a row. One size in every table, and a target of 24px by
-   22px, since a mark this small is otherwise hard to hit. Its column has no
-   heading: the mark says what it does, and the title says it in words. */
-.fin-page .btn.fin-x {
-    min-width: 24px;
-    padding: 2px 6px;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1;
-    text-decoration: none;
-}
-.fin-page .btn.fin-x:hover,
-.fin-page .btn.fin-x:focus { background: var(--fin-alert-bg); text-decoration: none; }
-.fin-page .btn.fin-x .bi { font-size: 12px; }
-.fin-x-col { width: 40px; }
-
 /* ---- Persistent top bar --------------------------------------------------- */
 .fin-topbar {
     background: var(--fin-surface-soft);
@@ -504,22 +488,6 @@
 .fin-sga-return[open] > summary { margin-bottom: 4px; }
 
 /* ---- Funding request line editor ------------------------------------------ */
-/* ---- Removing a row of a line table ----------------------------------------
-   See js/row_remove.js. A saved row stays, struck through, until the form is
-   saved, and its X becomes an undo. */
-.fin-row-flag { display: none; }
-.fin-row-remove { text-align: right; }
-.fin-row-removed > td { opacity: 0.45; }
-.fin-row-removed > td:not(.fin-row-remove) { text-decoration: line-through; }
-/* The cell's line stops at its boxes, which draw their own text, so each box is
-   struck through itself. */
-.fin-row-removed input,
-.fin-row-removed select,
-.fin-row-removed textarea { text-decoration: line-through; }
-.fin-row-removed > td.fin-row-remove { opacity: 1; }
-.fin-page .fin-row-removed .btn.fin-x,
-.fin-page .fin-row-removed .btn.fin-x:hover { color: var(--fin-accent); background: var(--fin-accent-soft); }
-
 /* ---- Dense data table ----------------------------------------------------- */
 .fin-table { font-size: 13px; margin-bottom: 0; }
 .fin-table > thead > tr > th {
@@ -1286,7 +1254,7 @@ input.hidden-file-input { display: none; }
 }
 /* Room under each box for the tag that hangs below Approved. */
 #fin-fr-lines > tbody > tr.fin-fr-row > td { padding-bottom: 20px; vertical-align: top; }
-#fin-fr-lines > tbody > tr.fin-fr-row > td.fin-row-remove { padding-top: 9px; }
+#fin-fr-lines > tbody > tr.fin-fr-row > td.lnl-row-remove { padding-top: 9px; }
 #fin-fr-lines input[name$="-number"] { width: 64px; }
 /* Requested and Approved are dollar boxes: a $ in front, so an empty one reads
    as somewhere to type an amount. Approved's meaning sits under it. */

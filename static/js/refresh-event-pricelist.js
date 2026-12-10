@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', function () {
     const pricelistSelect = document.getElementById('id_pricelist');
-    const servicesContainer = document.getElementById('form_data');
+    const servicesContainer = document.querySelector('#services tbody');
     const feesContainer = document.getElementById('div_id_applied_fees');
     const discountsContainer = document.getElementById('div_id_applied_discounts');
     const loadPricelistUrl = document.getElementById('services').dataset.loadPricelistUrl;

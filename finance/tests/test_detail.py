@@ -193,7 +193,7 @@ class TransactionDetailTests(FinanceViewTestCase):
         page = self.client.get(self._url()).content.decode('utf-8')
         self.assertIn('name="slices-0-DELETE"', page)
         self.assertIn('name="slices-1-DELETE"', page)
-        self.assertEqual(page.count('fin-row-drop'), page.count('fin-split-row'))
+        self.assertEqual(page.count('lnl-row-drop'), page.count('fin-split-row'))
         self.assertNotIn('data-saved', page)
         self._split('1000.00', '250.00', **{'slices-1-DELETE': 'on'})
         self.assertEqual(list(self.txn.slices.values_list('amount', flat=True)),

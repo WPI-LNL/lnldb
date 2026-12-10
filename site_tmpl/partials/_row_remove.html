@@ -1,0 +1,10 @@
+{% comment %}
+    What removes a row of a table of lines: an X, in a cell of class
+    lnl-row-remove. Django needs the form's DELETE box ticked to remove a row, so
+    the box is here, hidden, and js/formset_rows.js drives it. The row says
+    whether it is saved, with data-saved, and any line of errors under it carries
+    lnl-row-errors.
+{% endcomment %}
+<span class="lnl-row-flag">{{ form.DELETE }}</span>
+<button type="button" class="btn btn-link text-danger lnl-x lnl-row-drop"
+        title="Remove this line" aria-label="Remove this line">&times;</button>

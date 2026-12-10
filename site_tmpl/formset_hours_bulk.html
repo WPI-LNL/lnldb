@@ -1,80 +1,10 @@
-{% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% extends 'formset_event.html' %}
+{% load lnldb_tags %}
 
-{% block title %}{{msg}} for "{{event}}" | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="row">
-        <div class="col-md-12">
-                <div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ msg }}</h1></div></div>
-                <form method="post" action="" class="lnl-form-inline" enctype="multipart/form-data">
-                {% csrf_token %}
-                {{ formset.management_form }}
-                <table class="table" valign="top"> <tbody id="form_data">
-                    <thead><tr>
-                        <th>User </th>
-                        <th>Hours </th>
-                        {% if oldevent %}
-                            <th>Service</th>
-                        {% else %}
-                            <th>Category</th>
-                        {% endif %}
-                        <th>Delete?</th>
-                    </tr></thead>
-                {% for form in formset %}
-                    {% if form.errors %}
-                    <tr class="table-warning">
-                        <td>{% for e in form.non_field_errors %}
-                        {{ e }}
-                        {% endfor %}
-                        {% for e in form.user.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-                        <td>{% for e in form.hours.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-                        {% if oldevent %}
-                            <td>{% for e in form.service.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-                        {% else %}
-                            <td>{% for e in form.category.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-                        {% endif %}
-                        <td>{% for e in form.DELETE.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-                    </tr>
-                    {% endif %}
-                    <tr>
-                        <td>{{ form.id }}{{ form.user }}</td>
-                        <td>{{ form.hours }} </td>
-                        {% if oldevent %}
-                            <td>{{ form.service }}</td>
-                        {% else %}
-                            <td>{{ form.category }}</td>
-                        {% endif %}
-                        <td>{{ form.DELETE }} </td>
-                    </tr>
-                {% endfor %}
-                </tbody></table>
-                <div class="form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit">
-                <input type="button" class="btn btn-outline-secondary" value="Add row" id="add_form"></div>
-                </form>
-                
-        </div>
-    </div>
-    {% include "js_formset_add_row.tmpl" %}
-    {% with formset.empty_form as form %}
-        <table class="table" style="display:none;"> <tbody id="empty_form">
-            <tr>
-                <td>{{ form.id }}{{ form.user }}</td>
-                <td>{{ form.hours }} </td>
-                {% if oldevent %}
-                    <td>{{ form.service }}</td>
-                {% else %}
-                    <td>{{ form.category }}</td>
-                {% endif %}
-                <td>{{ form.DELETE }} </td>
-            </tr>
-        </tbody> </table>
-    {% endwith %}
-{% endblock %}
-
-{% block extras %}
-{{ formset.media }}
-{% endblock %}
-
-{% block finalsay %}
-
+{% block list_table %}
+    {% if oldevent %}
+        {% formset_table formset add_label="Add a person" user="User" hours="Hours" service="Service" %}
+    {% else %}
+        {% formset_table formset add_label="Add a person" user="User" hours="Hours" category="Category" %}
+    {% endif %}
 {% endblock %}

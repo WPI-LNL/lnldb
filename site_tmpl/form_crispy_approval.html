@@ -1,5 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags %}
+{% load lnldb_tags %}
 
 {% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -15,33 +16,7 @@
                     {% crispy form %}
                     {% if is_event2019 %}
                         <div id="services" class="tab-pane">
-                            {{ services_formset.management_form }}
-                            <table class="table">
-                                <thead>
-                                    <tr>
-                                        <th class="col-3">Service</th>
-                                        <th class="col-8">Detail </th>
-                                        <th class="col-1">Delete</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="form_data">
-                                    {% for form in services_formset %}
-                                        {% if form.errors %}
-                                            <tr class="table-warning">
-                                                <td>{% for e in form.service.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-                                                <td>{% for e in form.detail.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-                                                <td></td>
-                                            </tr>
-                                        {% endif %}
-                                        <tr>
-                                            <td>{{ form.id }}{{ form.service }} </td>
-                                            <td>{{ form.detail }} </td>
-                                            <td>{{ form.DELETE }} </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                            <input type="button" class="btn btn-outline-secondary" value="Add row" id="add_form">
+                            {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
                         </div>
                     {% endif %}
                 </div>
@@ -52,17 +27,6 @@
             </form>
         </div>
     </div>
-    {% include "js_formset_add_row.tmpl" with formset=services_formset%}
-    {% with services_formset.empty_form as form %}
-        <table class="table" style="display:none;"> <tbody id="empty_form">
-                <tr>
-                    <td>{{ form.id }}{{ form.service }} </td>
-                    <td>{{ form.detail }} </td>
-                    <td>{{ form.DELETE }} </td>
-                </tr>
-            </tbody>
-        </table>
-    {% endwith %}
 {% endblock %}
 
 {% block extras %}

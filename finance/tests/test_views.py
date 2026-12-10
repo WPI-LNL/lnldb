@@ -1075,10 +1075,10 @@ class FundingRequestViewTests(FinanceViewTestCase):
         content = response.content.decode()
         # One X per row: the saved line plus the three blank ones, and the
         # empty row the Add buttons clone.
-        self.assertEqual(content.count('fin-row-drop'), 5)
+        self.assertEqual(content.count('lnl-row-drop'), 5)
         # ...and every row carries the DELETE flag the X drives, hidden, with
         # the saved one marked so that its X stages the removal.
-        self.assertEqual(content.count('fin-row-flag'), 5)
+        self.assertEqual(content.count('lnl-row-flag'), 5)
         self.assertIn('line_items-0-DELETE', content)
         self.assertEqual(content.count('data-saved'), 1)
 

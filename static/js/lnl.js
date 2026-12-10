@@ -338,9 +338,8 @@
     /* ---- Markdown boxes (EasyMDE) -----------------------------------------------
        #1034. An editor drawn inside a hidden tab measures itself at nothing and
        shows blank until clicked: redraw the editors of a tab when it is shown.
-       And a formset row added on the page is a copy of a hidden template row
-       whose editor was already built, so its copy is dead: take the copy apart
-       and build a real editor on the row's own textarea. */
+       And a formset row added on the page arrives with a plain textarea, because
+       easymde.init.js only looks once, on load: build its editor. */
     function refreshEditors(root) {
         if (!root || !root.querySelectorAll) { return; }
         root.querySelectorAll('.CodeMirror').forEach(function (el) {
@@ -352,25 +351,16 @@
     });
     document.addEventListener('shown.bs.collapse', function (e) { refreshEditors(e.target); });
 
-    function rebuildEditors(row) {
-        if (typeof window.EasyMDE === 'undefined' || !row) { return; }
-        row.querySelectorAll('.EasyMDEContainer').forEach(function (box) {
-            var area = box.querySelector('textarea.easymde-box');
-            if (!area) { return; }
-            box.parentNode.insertBefore(area, box);
-            box.parentNode.removeChild(box);
-            area.style.display = '';
+    // Rows are added by formset_rows.js, which says so with formset:row-added.
+    document.addEventListener('formset:row-added', function (e) {
+        if (typeof window.EasyMDE === 'undefined') { return; }
+        e.detail.row.querySelectorAll('textarea.easymde-box').forEach(function (area) {
             var options;
             try { options = JSON.parse(area.getAttribute('data-easymde-options') || '{}'); } catch (err) { options = {}; }
             options.element = area;
             area.EasyMDE = new window.EasyMDE(options);
         });
-    }
-    // Rows are added by js_formset_add_row.tmpl, which says so with formset:row-added.
-    document.addEventListener('formset:row-added', function (e) {
-        var rows = e.target.children;
-        rebuildEditors(rows[rows.length - 1]);
-    }, true);
+    });
 
     /* ---- Cancel beside Save -----------------------------------------------------
        A form page's Cancel link (partials/_form_cancel.html) is drawn after the

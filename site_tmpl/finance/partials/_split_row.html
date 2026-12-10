@@ -1,0 +1,63 @@
+{# One entry of a split, and the template "Add an entry" copies. #}
+<tr class="fin-split-row"{% if form.instance.pk %} data-saved{% endif %}>
+    {{ form.id }}
+    <td>{{ form.amount }}</td>
+    <td>{{ form.description }}</td>
+    {% if txn.net_amount > 0 %}
+        <td>
+            {{ form.linked_event }}
+            <div class="mb-3 fin-cell-group" title="{{ form.linked_multibill.help_text }}">{{ form.linked_multibill }}</div>
+            {{ form.non_event_revenue_type }}
+        </td>
+        <td>
+            {{ form.fund_source }}
+            <div class="mb-3 fin-cell-group">{{ form.funding_request }}</div>
+        </td>
+    {% else %}
+        <td>{{ form.fund_source }}</td>
+        <td>{{ form.lnl_spend_category }}</td>
+        <td>
+            {% comment %}
+                The request box narrows the line
+                picker under it, as on a queue row;
+                the line is what is saved.
+            {% endcomment %}
+            <div class="mb-3 fin-cell-group">{{ form.fr_request }}</div>
+            <div class="mb-3 fin-cell-group">{{ form.fr_line_target }}</div>
+            <div class="mb-3 fin-cell-group" title="{{ form.allow_cross_year_fr.help_text }}">
+                <label class="fin-inline-check">{{ form.allow_cross_year_fr }} Charge another year</label>
+            </div>
+            {% comment %}
+                Spending names the line. The request
+                SGA took money back for is only for
+                money SGA took back, which has no
+                line, so it is folded away rather than
+                sitting under the line picker looking
+                like a third copy of it. Still
+                rendered, so a re-save keeps what it
+                holds.
+            {% endcomment %}
+            <div class="mb-3 fin-cell-group">
+                <details class="fin-sga-return"{% if form.funding_request.value %} open{% endif %}>
+                    <summary>SGA took money back?</summary>
+                    {{ form.funding_request }}
+                </details>
+            </div>
+        </td>
+        <td>{{ form.linked_event }}</td>
+    {% endif %}
+    <td>{{ form.project_tag }}</td>
+    <td>{{ form.audit_explanation }}</td>
+    <td class="lnl-row-remove">{% include 'partials/_row_remove.html' with form=form %}</td>
+</tr>
+{% if form.errors %}
+    <tr class="lnl-row-errors"><td colspan="9">
+        <div class="text-danger fin-small">
+            {% for field, errors in form.errors.items %}
+                {% for error in errors %}
+                    <div>{{ field }}: {{ error }}</div>
+                {% endfor %}
+            {% endfor %}
+        </div>
+    </td></tr>
+{% endif %}

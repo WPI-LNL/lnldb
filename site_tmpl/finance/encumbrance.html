@@ -49,7 +49,7 @@
                                         <th>Incurred for event</th>
                                         <th>Project</th>
                                         <th title="Projection spending rather than Event Production">Projection</th>
-                                        <th class="fin-x-col"></th>
+                                        <th class="lnl-x-col"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -65,9 +65,7 @@
                         </template>
 
                         <div class="fin-form-row">
-                            <button type="button" class="btn btn-outline-secondary" id="fin-add-line">
-                                <span class="bi bi-plus-lg"></span> Add a line
-                            </button>
+                            {% include 'partials/_row_add.html' with rows='#fin-encumbrance-lines tbody' empty='#fin-encumbrance-empty' label='Add a line' %}
                             <span class="fin-muted">Total <strong id="fin-encumbrance-total">$0.00</strong></span>
                         </div>
 
@@ -160,5 +158,4 @@
 {% block finalsay %}
 {{ block.super }}
 <script src="{% asset 'js/encumbrance.js' %}"></script>
-<script src="{% asset 'js/row_remove.js' %}"></script>
 {% endblock %}

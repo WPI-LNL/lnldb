@@ -1,0 +1,9 @@
+{% comment %}
+    The button that adds a row to a table of lines; js/formset_rows.js does it.
+    formset: the formset. rows: a selector for the <tbody> the row goes in.
+    empty: a selector for the <template> holding the formset's empty row. label:
+    what the button says. It goes under the table, not among the form's buttons.
+{% endcomment %}
+<button type="button" class="btn btn-outline-secondary" data-add-row="{{ formset.prefix }}" data-rows="{{ rows }}" data-empty="{{ empty }}">
+    <span class="bi bi-plus-lg" aria-hidden="true"></span> {{ label }}
+</button>

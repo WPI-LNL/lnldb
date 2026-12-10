@@ -33,13 +33,13 @@
     <td class="fin-budget-only">
         <select class="fin-line-move" aria-label="Move this line to a category" title="Move this line to another category"></select>
     </td>
-    <td class="fin-row-remove">
+    <td class="lnl-row-remove">
         {{ f.id }}{{ f.category_key }}
-        {% include 'finance/partials/_row_remove.html' with form=f %}
+        {% include 'partials/_row_remove.html' with form=f %}
     </td>
 </tr>
 {% if f.errors %}
-    <tr class="fin-fr-errors fin-row-errors"><td colspan="10" class="text-danger fin-small">
+    <tr class="fin-fr-errors lnl-row-errors"><td colspan="10" class="text-danger fin-small">
         {% for field, errors in f.errors.items %}
             {% for error in errors %}<div>{{ field }}: {{ error }}</div>{% endfor %}
         {% endfor %}

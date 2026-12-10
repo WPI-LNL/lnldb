@@ -178,7 +178,7 @@
                                     <form class="fin-inline" method="post" action="{% url 'finance:multibill-charge-delete' bill.pk charge.pk %}"
                                           onsubmit="return confirm('Remove this charge from the bill?');">
                                         {% csrf_token %}
-                                        <button type="submit" class="btn btn-link text-danger fin-x" title="Remove this charge" aria-label="Remove this charge">&times;</button>
+                                        <button type="submit" class="btn btn-link text-danger lnl-x" title="Remove this charge" aria-label="Remove this charge">&times;</button>
                                     </form>
                                 {% endif %}
                             </td>

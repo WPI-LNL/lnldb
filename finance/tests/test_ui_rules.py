@@ -13,11 +13,6 @@ from django.test import SimpleTestCase
 
 TEMPLATES = os.path.join(str(settings.TEMPLATES[0]['DIRS'][0]), 'finance')
 
-#: A button or link whose text is an X, however it is written: the entity, the
-#: character, its number, or a letter X on its own, perhaps inside a span.
-AN_X = re.compile(r'<(?:button|a)\b[^>]*>\s*(?:<span\b[^>]*>\s*)*'
-                  r'(?:&times;|&#0*215;|&#x0*d7;|×|x(?=\s*<))', re.IGNORECASE)
-
 #: A tag coloured as Projection, whatever else is in its class, and its words.
 A_PROJECTION_TAG = re.compile(
     r'class="[^"]*\bfin-tag\b[^"]*\bis-projection\b[^"]*"[^>]*>([^<]*)<')
@@ -38,33 +33,6 @@ def templates():
                     found.append((os.path.relpath(path, TEMPLATES).replace(os.sep, '/'),
                                   source.read()))
     return tuple(found)
-
-
-class RemovingARowTests(SimpleTestCase):
-    """ Everything that removes a row is an X, never a box to tick. """
-
-    def test_no_delete_box_is_drawn_outside_the_x(self):
-        allowed = {'partials/_row_remove.html', 'partials/_budget_category_row.html'}
-        drawn = {path for path, text in templates() if re.search(r'\.DELETE\s*}}', text)}
-        self.assertEqual(drawn - allowed, set())
-
-    def test_no_column_is_headed_del(self):
-        for path, text in templates():
-            self.assertNotIn('>Del<', text, path)
-
-    def test_every_x_in_a_table_is_the_same_x(self):
-        for path, text in templates():
-            for button in AN_X.findall(text):
-                self.assertIn('fin-x', button, path)
-
-    def test_the_x_rule_sees_every_way_of_writing_an_x(self):
-        for text in ('<button class="btn btn-link text-danger">&times;</button>',
-                     '<button class="btn btn-link">×</button>',
-                     '<a href="#" class="text-danger">&#215;</a>',
-                     '<button class="close"><span aria-hidden="true">&times;</span></button>',
-                     '<button type="button">X</button>'):
-            self.assertTrue(AN_X.search(text), text)
-        self.assertIsNone(AN_X.search('<a href="#">xlsx</a>'))
 
 
 class HeaderTests(SimpleTestCase):

@@ -1,4 +1,5 @@
-/* The encumbrance page: "Add a line", and the running total of the lines. */
+/* The encumbrance page: the running total of the lines. Adding and removing a
+   line is formset_rows.js. */
 (function ($) {
     'use strict';
 
@@ -27,23 +28,6 @@
     }
 
     $form.on('input change', '.fin-line-amount, input[name$="-DELETE"]', recalc);
-
-    /* A new line is the formset's empty form with __prefix__ replaced by the
-       next index: every id and name, so the event picker's own <span> and
-       <div> belong to the new row and not to a copy of another. */
-    $('#fin-add-line').on('click', function () {
-        var $count = $form.find('input[name$="-TOTAL_FORMS"]').first();
-        var index = parseInt($count.val(), 10);
-        var html = $('#fin-encumbrance-empty').html().replace(/__prefix__/g, index);
-        var $row = $(html).filter('tr.fin-encumbrance-line');
-        $row.appendTo('#fin-encumbrance-lines tbody');
-        $count.val(index + 1);
-        // ajax_select.js wires each picker up once, on load or on this event.
-        $(window).trigger('init-autocomplete');
-        // routing.js: hide the FR pickers until a fund needs them, and the rest.
-        $(document).trigger('fin:rows-added', [$row]);
-        recalc();
-    });
 
     recalc();
 })(jQuery);

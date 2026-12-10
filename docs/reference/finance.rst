@@ -303,12 +303,11 @@ or an alert. So ``btn-sm`` has no place in these templates, nor
 
 Blue (``btn-primary``) is the one main action of a group, white (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
-delete. A row of a table is removed with an X, class ``fin-x``, in a column with
-no heading. On a form's table of lines, that is ``partials/_row_remove.html``
-with ``js/row_remove.js``: Django needs a row's ``DELETE`` box ticked to remove
-it, so the box is there, hidden, and the X drives it. A saved row stays on screen,
-struck through, until the form is saved, and its X becomes an undo. A row that was
-never saved goes at once. Icons come from Bootstrap Icons (``<i class="bi
+delete. A row of a table is removed with an X, class ``lnl-x``, in a column with
+no heading. A form's table of lines uses the site's X and *Add* button
+(``partials/_row_remove.html``, ``partials/_row_add.html`` and
+``js/formset_rows.js``; see "Tables of lines" in ``docs/develop/front-end.rst``).
+Icons come from Bootstrap Icons (``<i class="bi
 bi-NAME">``), and each meaning has one: ``plus-lg`` to add, ``pencil`` to edit,
 ``download`` to download, ``file-earmark`` for a PDF or form, ``bookmark`` for an
 encumbrance, ``scissors`` to split, and ``lock`` for anything locked, closed or
