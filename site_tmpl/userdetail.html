@@ -244,45 +244,25 @@
             {% endif %}
         </div>
         {% permission request.user has 'members.view_training' %}
-            {% if u.trainings.exists %}
+            {% if trainings %}
             <div class="col-md-4">
                 <h2 class="lnl-section-title">Trainings</h2>
-                {% for t in u.trainings.all %}
+                {% for t in trainings %}
                     <div class="card">
                         <div class="card-header">
-                            {{ t.training }}
-                            {% if t.revoked %}
-                                <span class="lnl-tag lnl-tag-danger">Revoked</span>
-                            {% endif %}
-                            {% if t.training.is_expired %}
-                                <span class="lnl-tag lnl-tag-warn">Expired</span>
-                            {% endif %}
-                            {% if t.is_valid %}
-                                <span class="lnl-tag lnl-tag-ok">Valid</span>
-                            {% endif %}
+                            <a href="{% url 'members:training:session' t.training.pk %}">{{ t.training }}</a>
+                            {% include 'partials/_training_standing.html' %}
                         </div>
                         <div class="card-body">
-                            Trainer: {{ t.training.trainer }}<br>
-                            Expiration date: {{ t.training.expiration_date }}<br>
+                            Trainer: {{ t.training.trainer|or_dash }}<br>
+                            Expiry: {{ t.expiration_date|or_dash }}<br>
                             {% if t.revoked %}
-                                Revoked by: {{ t.revoked_by }}<br>
-                                Revoked on: {{ t.revoked_on }}<br>
+                                Revoked: {{ t.revoked_on|date:"M j, Y" }} by {{ t.revoked_by|or_dash }}<br>
+                                {% if t.revoked_reason %}Reason: {{ t.revoked_reason }}<br>{% endif %}
                             {% endif %}
-                            {% if t.training.notes %}Training notes: {{ t.training.notes }}<br>{% endif %}
-                            {% if t.notes %}Notes: {{ t.notes }}<br>{% endif %}
-                            {% if t.is_valid %}
-                                {% permission request.user has 'members.revoke_training' %}
-                                    <form class="d-inline lnl-form-inline" action="{% url 'members:training:revoke' t.pk %}" method="post" onsubmit="return confirm('Revoke {{ t.training|escapejs }} for {{ u|escapejs }}?')">
-                                        {% csrf_token %}
-                                        <button class="btn btn-link text-danger" type="submit">Revoke</button>
-                                    </form>
-                                {% endpermission %}
-                            {% endif %}
-                            {% if not t.training.is_expired %}
-                                {% permission request.user has 'members.edit_trainee_notes' %}
-                                    <a class="btn btn-outline-secondary" href="{% url 'members:training:traineenotes' t.pk %}">Edit notes</a>
-                                {% endpermission %}
-                            {% endif %}
+                            {% if t.training.notes %}Session notes: {{ t.training.notes }}<br>{% endif %}
+                            {% if t.notes %}Notes: {{ t.notes|linebreaksbr }}<br>{% endif %}
+                            <div class="d-print-none">{% include 'partials/_trainee_actions.html' with back=request.path %}</div>
                         </div>
                     </div>
                 {% endfor %}

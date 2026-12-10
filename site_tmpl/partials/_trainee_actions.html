@@ -1,0 +1,22 @@
+{% load permissionif %}
+{# The actions on one person's training record. Takes t (a Trainee) and back (where to return afterwards). #}
+{% permission request.user has 'members.change_trainee' or request.user has 'members.edit_trainee_notes' %}
+    <a class="btn btn-outline-secondary" href="{% url 'members:training:trainee-edit' t.pk %}?next={{ back|urlencode }}">Edit</a>
+{% endpermission %}
+{% if not t.revoked and not t.is_expired %}
+    {% permission request.user has 'members.change_trainee' %}
+        <form class="d-inline lnl-form-inline" action="{% url 'members:training:trainee-expire' t.pk %}" method="post"
+              onsubmit="return confirm('Expire {{ t.training.training_type|escapejs }} for {{ t.person|escapejs }} now? Nobody else in the session is affected.')">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ back }}">
+            <button class="btn btn-outline-secondary" type="submit">Expire now</button>
+        </form>
+    {% endpermission %}
+    {% permission request.user has 'members.revoke_training' %}
+        <a class="btn btn-link text-danger" href="{% url 'members:training:revoke' t.pk %}?next={{ back|urlencode }}">Revoke</a>
+    {% endpermission %}
+{% elif t.revoked %}
+    {% permission request.user has 'members.revoke_training' %}
+        <a class="btn btn-outline-secondary" href="{% url 'members:training:restore' t.pk %}?next={{ back|urlencode }}">Restore</a>
+    {% endpermission %}
+{% endif %}

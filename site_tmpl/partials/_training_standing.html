@@ -1,0 +1,2 @@
+{# Where one person's training record stands. Takes t, a Trainee. #}
+{% if t.revoked %}<span class="lnl-tag lnl-tag-danger">Revoked</span>{% elif t.is_expired %}<span class="lnl-tag lnl-tag-warn">Expired</span>{% else %}<span class="lnl-tag lnl-tag-ok">Valid</span>{% endif %}

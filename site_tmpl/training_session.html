@@ -1,0 +1,78 @@
+{% extends 'base_admin.html' %}
+{% load permissionif %}
+{% load lnldb_tags %}
+{% block title %}{{ training }} | Lens and Lights at WPI{% endblock %}
+{% block content %}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <a class="lnl-page-back" href="{% url 'members:training:sessions' %}">&larr; Training sessions</a>
+        <h1 class="lnl-page-title">{{ training.training_type }}</h1>
+        <div class="lnl-page-sub">{{ training.date }}{% if training.trainer %} · trained by {{ training.trainer }}{% elif training.training_type.external %} · external{% endif %}</div>
+    </div>
+    <div class="lnl-page-actions d-print-none">
+        {% permission request.user has 'members.change_training' %}
+            <a class="btn btn-primary" href="{% url 'members:training:session-add' training.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> Add people</a>
+            <a class="btn btn-outline-secondary" href="{% url 'members:training:session-edit' training.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        {% endpermission %}
+        {% permission request.user has 'members.delete_training' %}
+            <a class="btn btn-link text-danger" href="{% url 'members:training:session-delete' training.pk %}">Delete</a>
+        {% endpermission %}
+    </div>
+</div>
+<div class="row">
+    <div class="col-lg-4">
+        <h2 class="lnl-section-title">Session</h2>
+        <table class="table lnl-facts-table">
+            <tr><th>Type</th><td>{{ training.training_type }}</td></tr>
+            <tr><th>Date</th><td>{{ training.date }}</td></tr>
+            <tr><th>Trainer</th><td>{% if training.trainer %}<a href="{% url 'accounts:detail' training.trainer.pk %}">{{ training.trainer }}</a>{% else %}{{ training.trainer|or_dash }}{% endif %}</td></tr>
+            <tr><th>Default expiry</th><td>{{ training.expiration_date|or_dash }}</td></tr>
+            <tr><th>Recorded</th><td>{{ training.recorded_on }} by {{ training.recorded_by }}</td></tr>
+            <tr><th>Notes</th><td>{{ training.notes|or_dash|linebreaksbr }}</td></tr>
+        </table>
+    </div>
+    <div class="col-lg-8">
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title">People trained <span class="lnl-count">{{ trainees|length }}</span></h2>
+        </div>
+        {% if trainees %}
+        <div class="table-responsive">
+        <table class="table lnl-table align-middle">
+            <thead><tr>
+                <th>Name</th>
+                <th>Standing</th>
+                <th>Expiry</th>
+                <th>Notes</th>
+                <th class="d-print-none"><span class="visually-hidden">Actions</span></th>
+            </tr></thead>
+            <tbody>
+            {% for t in trainees %}
+                <tr>
+                    <td><a href="{% url 'accounts:detail' t.person.pk %}">{{ t.person }}</a></td>
+                    <td>
+                        {% include 'partials/_training_standing.html' %}
+                        {% if t.revoked %}<div class="text-body-secondary">{{ t.revoked_on|date:"M j, Y" }} by {{ t.revoked_by|or_dash }}{% if t.revoked_reason %}: {{ t.revoked_reason }}{% endif %}</div>{% endif %}
+                    </td>
+                    <td>{{ t.expiration_date|or_dash }}</td>
+                    <td>{{ t.notes|or_dash|linebreaksbr }}</td>
+                    <td class="text-end text-nowrap d-print-none">
+                        {% include 'partials/_trainee_actions.html' with back=request.path %}
+                        {% permission request.user has 'members.change_training' %}
+                            <form class="d-inline lnl-form-inline" action="{% url 'members:training:trainee-remove' t.pk %}" method="post"
+                                  onsubmit="return confirm('Take {{ t.person|escapejs }} out of this session? Only do this if they were recorded by mistake; to end a training, use Expire now or Revoke.')">
+                                {% csrf_token %}
+                                <button class="btn btn-link text-danger" type="submit" title="Recorded by mistake">Remove</button>
+                            </form>
+                        {% endpermission %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+            <p class="text-body-secondary">No one is recorded in this session.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

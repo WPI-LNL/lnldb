@@ -516,6 +516,21 @@
         "training"
       ],
       [
+        "change_training",
+        "members",
+        "training"
+      ],
+      [
+        "delete_training",
+        "members",
+        "training"
+      ],
+      [
+        "change_trainee",
+        "members",
+        "trainee"
+      ],
+      [
         "view_training",
         "members",
         "training"

@@ -128,6 +128,9 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         context['hour_total'] = u.hours.aggregate(hours=Sum('hours'))
         context['ccs'] = u.ccinstances.select_related('event').order_by('-event__datetime_start')
         context['meetings'] = u.meeting_set.select_related('meeting_type').order_by('-datetime')
+        context['trainings'] = u.trainings.select_related(
+            'person', 'revoked_by', 'training__training_type', 'training__trainer').order_by(
+            'training__training_type__name', '-training__date')
         # Their highest valid PIT, as the projectionist lists show it (#724).
         if self.request.user.has_perm('projection.view_pits'):
             from projection.models import Projectionist

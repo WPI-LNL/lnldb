@@ -1,0 +1,49 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% block title %}Training | Lens and Lights at WPI{% endblock %}
+{% block content %}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <h1 class="lnl-page-title">Training</h1>
+        <div class="lnl-page-sub">{% if everyone %}Everyone with a training on record{% else %}Active members with a training on record{% endif %} · {{ training_data|length }} {% if training_data|length == 1 %}person{% else %}people{% endif %}</div>
+    </div>
+</div>
+<div class="lnl-filters d-print-none">
+    <div class="lnl-filter flex-grow-1">
+        <label for="training-table-find" class="visually-hidden">Find a member</label>
+        <input id="training-table-find" class="form-control lnl-find" type="search" placeholder="Find a member"
+               data-lnl-find="#training-table" autocomplete="off">
+    </div>
+</div>
+{% if training_data %}
+<div class="table-responsive">
+<table class="table table-hover align-middle lnl-table" id="training-table">
+    <thead><tr>
+        <th>Name</th>
+        {% for training_type in training_types %}
+            <th>{{ training_type }}</th>
+        {% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for person, records in training_data %}
+        <tr>
+            <td><a href="{% url 'accounts:detail' person.pk %}">{{ person }}</a></td>
+            {% for t in records %}
+                <td>
+                    {% if t %}
+                        <a href="{% url 'members:training:session' t.training_id %}" class="text-decoration-none" title="{{ t.training }}">{% include 'partials/_training_standing.html' %}</a>
+                        {% if t.expiration_date %}<div class="text-body-secondary text-nowrap">{% if t.is_expired %}ended{% else %}to{% endif %} {{ t.expiration_date }}</div>{% endif %}
+                    {% else %}
+                        <span class="lnl-na" title="No training of this type">&mdash;</span>
+                    {% endif %}
+                </td>
+            {% endfor %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+    <p class="text-body-secondary">No one{% if not everyone %} active{% endif %} has a training on record.</p>
+{% endif %}
+{% endblock %}

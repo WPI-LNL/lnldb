@@ -184,8 +184,11 @@ AREAS = [
         Tab('Training', 'members:training:list', 'members.view_training',
             names=('members:training:*',), paths=('/db/members/training/',),
             views=[
-                Link('Active members', 'members:training:list', 'members.view_training', group='a'),
-                Link('Everyone trained', 'members:training:listall', 'members.view_training', group='a'),
+                Link('Active members', 'members:training:list', 'members.view_training', query={'who': 'active'},
+                     group='a'),
+                Link('Everyone trained', 'members:training:list', 'members.view_training', query={'who': 'all'},
+                     group='a'),
+                Link('Sessions', 'members:training:sessions', 'members.view_training', group='a'),
                 # The list Campus Police are given: who may call in and who may work a show.
                 Link('Authorized for CPD', 'members:authorization', 'members.add_training', group='b'),
             ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
