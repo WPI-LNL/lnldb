@@ -3,12 +3,12 @@
 {% load permissionif %}
 {% load lnldb_tags %}
 {% load slack %}
-{% block title %}{{m.name}} | Lens and Lights at WPI{% endblock %}
+{% block title %}{{ m.meeting_type.name }} meeting, {{ m.datetime|day }} | Lens and Lights at WPI{% endblock %}
 {% block content %}
     <div class="lnl-page-head">
         <div class="lnl-page-heading">
             <a class="lnl-page-back" href="{% url 'meetings:list' %}">&larr; Meetings</a>
-            <h1 class="lnl-page-title">{{ m.name }}</h1>
+            <h1 class="lnl-page-title">{{ m.meeting_type.name }} meeting</h1>
             <div class="lnl-page-sub">{{ m.datetime | daterange:m.endtime }}{% if m.location %} · {{ m.location }}{% endif %}</div>
         </div>
         <div class="lnl-page-actions d-print-none">
@@ -165,7 +165,7 @@
                                             {% endfor %}
                                         {% endif %}{% endwith %}
 
-                                    <a href="{% url "emails:post-meeting" announce.uuid %}" class="cm-webversion">View Online</a>
+                                    <a href="{% url "emails:post-meeting" announce.uuid %}" class="cm-webversion">View online</a>
                                     </div>
                                 </div>
                             </div>

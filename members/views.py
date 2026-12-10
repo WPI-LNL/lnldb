@@ -98,7 +98,7 @@ def enter_training(request):
             return HttpResponseRedirect(reverse('members:training:list'))
     else:
         form = TrainingForm()
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Record a Training"})
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Record a training"})
 
 
 @login_required
@@ -117,7 +117,7 @@ def trainee_notes(request, pk):
             return HttpResponseRedirect(reverse('accounts:detail', args=(trainee.person.pk,)))
     else:
         form = TraineeNotesForm(instance=trainee)
-    return render(request, 'form_crispy.html', {'form': form, 'msg':"Edit Training Notes"})
+    return render(request, 'form_crispy.html', {'form': form, 'msg':"Edit training notes"})
 
 
 @login_required

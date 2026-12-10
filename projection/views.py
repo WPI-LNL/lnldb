@@ -62,7 +62,7 @@ def plist_detail(request):
 def projection_update(request, id):
     """ Update a projectionist's license and / or PIT records """
     projectionist = get_object_or_404(Projectionist, pk=id)
-    context = {'msg': "Updating Projectionist %s" % projectionist}
+    context = {'msg': "Updating projectionist %s" % projectionist}
 
     if request.method == "POST":
         form = ProjectionistUpdateForm(request.POST, instance=projectionist, prefix="main")
@@ -187,14 +187,14 @@ def bulk_projection(request):
     if not request.GET:  # Step 1: get contact info and date range
         return render(request, "form_crispy.html", {
             'form': BulkCreateForm(user=request.user),
-            'msg': "Bulk Movie Addition"
+            'msg': "Bulk movie addition"
         })
 
     basicinfoform = BulkCreateForm(request.GET, user=request.user)
     if not basicinfoform.is_valid():  # Bad user! Give me the contact/basics!!!
         return render(request, "form_crispy.html", {
             'form': basicinfoform,
-            'msg': "Bulk Movie Addition (Errors)"
+            'msg': "Bulk movie addition (errors)"
         })
 
     # Past this point, we have enough info for the full form
@@ -230,7 +230,7 @@ def bulk_projection(request):
             return render(request, "form_crispy.html", context)
     else:
         # pass back the empty form
-        context['msg'] = "Bulk Movie Addition - Choose Movie Details"
+        context['msg'] = "Bulk movie addition - choose movie details"
         context['form'] = formset(initial=weeks)
         context['helper'] = DateEntryFormSetBase().helper
         context['helper'].add_input(Submit('submit', 'Submit'))
@@ -342,7 +342,7 @@ def pit_request_update(request, id):
     """ Edit a PIT request (accessible by trainee) """
     pit_request = get_object_or_404(PitRequest, pk=id)
 
-    context = {'title': "Update PIT Request"}
+    context = {'title': "Update PIT request"}
 
     if request.method == "POST":
         form = PITRequestForm(request.POST, instance=pit_request, prefix="main")
@@ -369,7 +369,7 @@ def manage_pit_request(request, id):
     """ Edit or approve a PIT request (not accessible by trainee) """
     pit_request = get_object_or_404(PitRequest, pk=id)
 
-    context = {'title': "Manage PIT Request"}
+    context = {'title': "Manage PIT request"}
 
     if request.method == "POST":
         form = PITRequestAdminForm(request.POST, instance=pit_request, prefix="main")

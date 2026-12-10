@@ -1,39 +1,46 @@
 {% extends 'base_admin.html' %}
+{% load lnldb_tags %}
 
-{% block title %}My Previous Work Orders | Lens and Lights at WPI{% endblock %}
-{% block content %}    
-<div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">My workorders</h1></div></div>
-<p class="lead">Here you can see all your associated orgs' previous events</p>
-<table class="table">
-    <thead>
-    <tr> 
-        <th>Name </th>
-        <th>Date </th>
-        <th>Location </th>
-        <th>Status</th>
-        <th>Actions</th>
-    </tr>
-    </thead>
-    {% for org,events in events.items %} 
-        <thead><tr ><th colspan="5">{{ org }}</th></tr></thead>
-        {% for event in events %}
-            <tr class="table-info">
-                <td>{{event.event_name}}
-                    {% if event.test_event %}<span class="badge text-bg-info">Test Event</span>{% endif %}
-                </td>
-                <td title="{{event.datetime_end}}">{{event.datetime_end|timesince}} ago</td>
-                <td>{{event.location}}</td>
-                <td>{{ event.status }}</td>
-                <td> 
-                    {% if not event.closed and not event.cancelled and not event.over %}
-                    <a class="btn btn-primary" href="{% url "my:event-attach" event.id %}">Attachments</a>
-                    {% endif %}
-                    <a class="btn btn-outline-secondary"  href="{% url 'events:pdf' event.id %}">Workorder PDF </a>
-                    {# <a class="btn btn-outline-secondary">Repeat </a> #}
-                </td>
+{% block title %}My workorders | Lens and Lights at WPI{% endblock %}
+{% block content %}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <h1 class="lnl-page-title">My workorders</h1>
+        <div class="lnl-page-sub">Events of the clients you belong to</div>
+    </div>
+</div>
+{% for org, events in events.items %}
+    <h2 class="lnl-section-title{% if not forloop.first %} mt-4{% endif %}">{{ org }}</h2>
+    <div class="lnl-table-wrap">
+        <table class="table lnl-table">
+            <thead>
+            <tr>
+                <th scope="col">Event</th>
+                <th scope="col">Ended</th>
+                <th scope="col">Location</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
-        {% endfor %}
-    {% endfor %}
-</table>
-
+            </thead>
+            <tbody>
+            {% for event in events %}
+                <tr>
+                    <td>{{ event.event_name }}{% if event.test_event %}<span class="lnl-tag">Test</span>{% endif %}</td>
+                    <td title="{{ event.datetime_end|when }}">{{ event.datetime_end|timesince }} ago</td>
+                    <td>{{ event.location }}</td>
+                    <td>{{ event.status }}</td>
+                    <td class="text-end text-nowrap">
+                        {% if not event.closed and not event.cancelled and not event.over %}
+                            <a class="btn btn-outline-secondary" href="{% url "my:event-attach" event.id %}"><i class="bi bi-paperclip" aria-hidden="true"></i> Attachments</a>
+                        {% endif %}
+                        <a class="btn btn-outline-secondary" href="{% url 'events:pdf' event.id %}"><i class="bi bi-file-earmark" aria-hidden="true"></i> Workorder PDF</a>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% empty %}
+    <p class="lnl-empty-state">No workorders yet. Events show here once a client you belong to has one.</p>
+{% endfor %}
 {% endblock %}

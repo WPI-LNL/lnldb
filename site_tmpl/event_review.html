@@ -1,91 +1,66 @@
 {% extends 'base_admin.html' %}
 {% load markdown_deux_tags %}
 {% load crispy_forms_tags %}
+{% load lnldb_tags %}
 
 {% block title %}{{ h2 }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
 
 {% block content %}
-<div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ h2 }}</h1><div class="lnl-page-sub">{{ event.location }} · {{ event.datetime_start|date:"D, M j, Y · g:i A" }} – {{ event.datetime_end|date:"g:i A" }}</div></div></div>
+<div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ h2 }}</h1><div class="lnl-page-sub">{{ event.location }} · {{ event.datetime_start|daterange:event.datetime_end }}</div></div></div>
 
-<div class="row">
-    <div class="col-md-6">
-        <h2>
-            Contact: {% if event.contact %}
-            <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>
-            {% else %}No Contact Set {% endif %}
-        </h2>
-    </div>
-    <div class="col-md-6">
-        <h2>
-            <div class="card">
-                <div class="card-header">Client(s)</div>
-                <ul class="list-group">
-                    {% for org in event.org.all %}
-                        <li class="list-group-item">
-                            {% if org.delinquent %}
-                                <a href="{% url "orgs:detail" org.id %}">
-                                    <span class="text-danger-emphasis">{{ org.retname }}
-                                        <span class="bi bi-exclamation-circle" title="Delinquent client"></span>
-                                    </span>
-                                </a><br />
-                            {% else %}
-                                <a href="{% url "orgs:detail" org.id %}">{{ org.retname }}</a><br />
-                            {% endif %}
-                            <span class="text-muted small">
-                            {% if org.notes %}
-                                Notes: {{ org.notes }}
-                            {% endif %}
-                            </span>
-                        </li>
-                    {% empty %}
-                        <li class="list-group-item list-group-item-secondary">None set</li>
-                    {% endfor %}
-                </ul>
-            </div>
-        </h2>
-    </div>
-</div>
+<table class="table lnl-facts-table lnl-form-page">
+    <tr>
+        <th>Contact</th>
+        <td>{% if event.contact %}<a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+    </tr>
+    <tr>
+        <th>{{ event.org.count|pluralize:"Client,Clients" }}</th>
+        <td>
+            {% for org in event.org.all %}
+                <div>
+                    <a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis"{% endif %}>{{ org.retname }}</a>{% if org.delinquent %} <span class="lnl-tag lnl-tag-danger">Delinquent</span>{% endif %}
+                    {% if org.notes %}<div class="small text-body-secondary">Notes: {{ org.notes }}</div>{% endif %}
+                </div>
+            {% empty %}
+                <span class="lnl-na" title="None">&mdash;</span>
+            {% endfor %}
+        </td>
+    </tr>
+</table>
 <hr>
-<div class="row">
+<div class="row mt-4">
     <div class="col-md-6">
-        <h2> Reports </h2> 
+        <h2 class="lnl-section-title">Reports</h2> 
         {% for report in event.ccreport_set.all %}
-            <h4>Report by {{report.crew_chief }}</h4> 
-            <em class="text-muted float-end">
-                Posted on {{ report.created_on }} <br />
-                {% if report.created_on != report.updated_on %}
-                    Last Updated: {{ report.updated_on }}
-                {% endif %}
-            </em>
-            
-            <blockquote>
-                {{ report.report|markdown }}
-                {% comment %} <small>For {{ report.pretty_cat_list }}</small>{% endcomment %}
-            </blockquote> 
+            <h3 class="lnl-subsection-title">Report by {{ report.crew_chief }}</h3>
+            <div class="small text-body-secondary">Posted {{ report.created_on }}{% if report.created_on != report.updated_on %} &middot; updated {{ report.updated_on }}{% endif %}</div>
+            <blockquote class="mt-2">{{ report.report|markdown }}</blockquote>
+        {% empty %}
+            <p class="lnl-empty">No reports yet.</p>
         {% endfor %}
-        <table class="table table-sm">
-        {% for crew in event.crew_needing_reports %}
-        {% if forloop.first %}<h4> Crew needing reports </h4> {% endif %}
-        
-        <tr>
-            <td>{{ crew.crew_chief.get_full_name }}</td>
-            <td><a class="btn btn-outline-secondary"
-                   href="{% url 'events:remind' id=event.id uid=crew.crew_chief.id %}">Remind</a></td>
-        </tr>
-        {% endfor %}
-        </table>
+        {% if event.crew_needing_reports %}
+            <h3 class="lnl-subsection-title">Crew needing reports</h3>
+            <table class="table">
+            {% for crew in event.crew_needing_reports %}
+                <tr>
+                    <td>{{ crew.crew_chief.get_full_name }}</td>
+                    <td class="text-end"><a class="btn btn-outline-secondary" href="{% url 'events:remind' id=event.id uid=crew.crew_chief.id %}">Remind</a></td>
+                </tr>
+            {% endfor %}
+            </table>
+        {% endif %}
     </div>
     <div class="col-md-6">
-        <h2> Hours </h2>
+        <h2 class="lnl-section-title">Hours</h2>
         <table class="table">
             <thead><tr>
-                <th>Member</th>
-                <th>Hours</th>
+                <th scope="col">Member</th>
+                <th scope="col" class="text-end">Hours</th>
             </tr></thead>
             {% for hour in event.hours.all %}
                 <tr>
                     <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user.get_full_name }}</a></td>
-                    <td>
+                    <td class="text-end lnl-num">
                         {% if hour.hours is None %}
                             Pending
                             <span class="bi bi-question-circle"
@@ -95,14 +70,15 @@
                         {% endif %}
                     </td>
                 </tr>
+            {% empty %}
+                <tr><td colspan="2" class="text-body-secondary">No hours entered.</td></tr>
             {% endfor %}
         </table>
     </div>
 </div>
-<hr>
-<div class="row">
+<div class="row mt-4">
     <div class="col-md-12">
-        <h2>Price breakdown</h2>
+        <h2 class="lnl-section-title">Price breakdown</h2>
         {% include "price_breakdown.html" with event=event condensed=True only %}
     </div>
 </div>

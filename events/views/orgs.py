@@ -215,7 +215,7 @@ def org_acceptxfer(request, idstr):
         transfer.completed_on = datetime.datetime.now(datetime.timezone.utc)
         transfer.completed = True
         transfer.save()
-        context['msg'] = 'Transfer Complete: %s is the new user in charge!' % transfer.new_user_in_charge
+        context['msg'] = 'Transfer complete: %s is the new user in charge!' % transfer.new_user_in_charge
         context['status'] = 'Success'
         context['msgclass'] = 'alert-success'
 

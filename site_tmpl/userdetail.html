@@ -86,19 +86,17 @@
                 <tr>
                     <th>Slack</th>
                     <td>
-                        <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank" {% if slack_active %}style="color: green; text-decoration: none"{% endif %}>
-                            {{ slack_username }} {% if slack_active %}<i class="text-success-emphasis bi bi-bar-chart"></i>{% endif %}
-                        </a>
+                        <a href="https://slack.com/app_redirect?channel={{ slack_id }}" target="_blank">{{ slack_username }}</a>{% if slack_active %} <span class="lnl-tag lnl-tag-ok">Active</span>{% endif %}
                     </td>
                 </tr>
                 {% endif %}
                 <tr>
                     <th>Email</th>
-                    <td><a href="mailto:{{ u.email }}">{{ u.email }}</a></td>
+                    <td>{% if u.email %}<a href="mailto:{{ u.email }}">{{ u.email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                 </tr>
                 <tr>
                     <th>Phone</th>
-                    <td>{% if u.phone is not None %} <a href="tel:{{ u.phone }}">{{ u.phone }}</a> {% else %} None {% endif %}</td>
+                    <td>{% if u.phone %}<a href="tel:{{ u.phone }}">{{ u.phone }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                 </tr>
                 {% if u.addr %}
                 <tr>
@@ -108,18 +106,18 @@
                 {% endif %}
                 <tr>
                     <th>WPI Box</th>
-                    <td>{{ u.wpibox }}</td>
+                    <td>{{ u.wpibox|or_dash }}</td>
                 </tr>
                 {% if u.is_lnl or u.mdc %}
                     <tr>
                         <th>MDC</th>
-                        <td>{{ u.mdc }}</td>
+                        <td>{{ u.mdc|or_dash }}</td>
                     </tr>
                 {% endif %}
                 {% if projectionist %}
                     <tr>
                         <th>Projectionist</th>
-                        <td>{% with top=projectionist.level %}{% if top %}{{ top.pit_level }}{% else %}No valid PITs{% endif %}{% endwith %}{% if projectionist.license_number %} · license {{ projectionist.license_number }}{% if projectionist.expired %} <span class="lnl-tag lnl-tag-danger">expired</span>{% elif projectionist.expiring %} <span class="lnl-tag">expires {{ projectionist.license_expiry|date:"M j, Y" }}</span>{% endif %}{% endif %}</td>
+                        <td>{% with top=projectionist.level %}{% if top %}{{ top.pit_level }}{% else %}No valid PITs{% endif %}{% endwith %}{% if projectionist.license_number %} · license {{ projectionist.license_number }}{% if projectionist.expired %} <span class="lnl-tag lnl-tag-danger">Expired</span>{% elif projectionist.expiring %} <span class="lnl-tag lnl-tag-warn">Expires {{ projectionist.license_expiry|date:"M j, Y" }}</span>{% endif %}{% endif %}</td>
                     </tr>
                 {% endif %}
                 {% permission request.user has 'accounts.change_user' of u %}
@@ -141,7 +139,7 @@
                             <td>{% for hour in office_hours %}
                                 {{ hour.0 }}&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-end">{{ hour.1|date:"g:i A" }} - {{ hour.2|date:"g:i A" }}</span><br>
                             {% endfor %}{% if request.user == u %}
-                                <br><div class="text-end"><a href="{% url "my:office-hours" %}">Edit Hours</a></div>
+                                <br><div class="text-end"><a href="{% url "my:office-hours" %}">Edit hours</a></div>
                             {% endif %}</td>
                         </tr>
                     {% endif %}
@@ -254,13 +252,13 @@
                         <div class="card-header">
                             {{ t.training }}
                             {% if t.revoked %}
-                                <span class="badge text-bg-danger">Revoked</span>
+                                <span class="lnl-tag lnl-tag-danger">Revoked</span>
                             {% endif %}
                             {% if t.training.is_expired %}
-                                <span class="badge text-bg-warning">Expired</span>
+                                <span class="lnl-tag lnl-tag-warn">Expired</span>
                             {% endif %}
                             {% if t.is_valid %}
-                                <span class="badge text-bg-success">Valid</span>
+                                <span class="lnl-tag lnl-tag-ok">Valid</span>
                             {% endif %}
                         </div>
                         <div class="card-body">

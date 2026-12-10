@@ -25,9 +25,9 @@
     <tbody>
     {% for user in users %}
         {% if user.expired %}
-            <tr class="error" title="Expired"> 
+            <tr class="table-danger" title="Expired">
         {% elif user.expiring %}
-            <tr class="table-warning" title="Expiring Soon">
+            <tr class="table-warning" title="Expiring soon">
         {% else %}
             <tr>
         {% endif %}

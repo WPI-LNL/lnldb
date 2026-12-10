@@ -30,7 +30,7 @@ class SurveyVpChart(Chart):
                 data_communication_responsiveness.append({'x': event.datetime_start.isoformat(), 'y': data['communication_responsiveness__avg']})
         options = {'type': 'line', 'fill': False, 'lineTension': 0}
         return [
-            DataSet(label='Communication responsiveness', data=data_communication_responsiveness, color=(193, 37, 82), **options),
+            DataSet(label='Communication responsiveness', data=data_communication_responsiveness, color=(78, 121, 167), **options),
         ]
 
 
@@ -75,10 +75,10 @@ class SurveyCrewChart(Chart):
             # data_crew_knowledgeability.append({'x': event.datetime_start.isoformat(), 'y': data['crew_knowledgeability__avg']})
         options = {'type': 'line', 'fill': False, 'lineTension': 0}
         return [
-            DataSet(label='Lighting quality', data=data_lighting_quality, color=(193, 37, 82), **options),
-            DataSet(label='Sound quality', data=data_sound_quality, color=(255, 102, 0), **options),
-            DataSet(label='Setup on time', data=data_setup_on_time, color=(245, 199, 0), **options),
-            DataSet(label='Crew was helpful', data=data_crew_respectfulness, color=(106, 150, 31), **options),
+            DataSet(label='Lighting quality', data=data_lighting_quality, color=(78, 121, 167), **options),
+            DataSet(label='Sound quality', data=data_sound_quality, color=(242, 142, 43), **options),
+            DataSet(label='Setup on time', data=data_setup_on_time, color=(89, 161, 79), **options),
+            DataSet(label='Crew was helpful', data=data_crew_respectfulness, color=(225, 87, 89), **options),
             # DataSet(label='Crew preparedness', data=data_crew_preparedness, color=(0, 133, 53), **options),
             # DataSet(label='Crew knowledgeability', data=data_crew_knowledgeability, color=(110, 45, 214), **options),
         ]
@@ -114,9 +114,9 @@ class SurveyPricelistChart(Chart):
                 data_price_appropriate.append({'x': event.datetime_start.isoformat(), 'y': data['price_appropriate__avg']})
         options = {'type': 'line', 'fill': False, 'lineTension': 0}
         return [
-            DataSet(label='Pricelist UX', data=data_pricelist_ux, color=(193, 37, 82), **options),
+            DataSet(label='Pricelist UX', data=data_pricelist_ux, color=(78, 121, 167), **options),
             # DataSet(label='Quote as expected', data=data_quote_as_expected, color=(245, 199, 0), **options),
-            DataSet(label='Price appropriate', data=data_price_appropriate, color=(0, 133, 53), **options),
+            DataSet(label='Price appropriate', data=data_price_appropriate, color=(242, 142, 43), **options),
         ]
 
 
@@ -147,6 +147,6 @@ class SurveyLnlChart(Chart):
                 data_customer_would_return.append({'x': event.datetime_start.isoformat(), 'y': data['customer_would_return__avg']})
         options = {'type': 'line', 'fill': False, 'lineTension': 0}
         return [
-            DataSet(label='Services quality', data=data_services_quality, color=(193, 37, 82), **options),
-            DataSet(label='Customer would return', data=data_customer_would_return, color=(106, 150, 31), **options),
+            DataSet(label='Services quality', data=data_services_quality, color=(78, 121, 167), **options),
+            DataSet(label='Customer would return', data=data_customer_would_return, color=(242, 142, 43), **options),
         ]

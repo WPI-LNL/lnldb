@@ -63,6 +63,12 @@ def daterange(datetime_start, datetime_end):
 
 
 @register.filter()
+def phone(value):
+    """ A phone number, or the dash when it has no digits: an old input mask saved a lone "(" for some clients. """
+    return value if value and any(c.isdigit() for c in str(value)) else or_dash(None)
+
+
+@register.filter()
 def or_dash(value):
     """ The value, or the grey dash for nothing here (None or an empty string; 0 is a value). """
     if value is None or value == '':

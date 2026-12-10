@@ -1,59 +1,59 @@
-<table class="table {% if condensed %}table-sm{% endif %}">
+<table class="table lnl-price{% if condensed %} table-sm{% endif %}">
     <thead>
         <tr>
-            <th>Item</th>
-            <th>Cost</th>
+            <th scope="col">Item</th>
+            <th scope="col" class="text-end">Cost</th>
         </tr>
     </thead>
     {% if event.lighting %}
-    <tr class="table-success">
+    <tr class="lnl-price-service">
         <td>{{event.lighting}}</td>
-        <td class="tdra">${{ event.lighting.base_cost }}</td>
+        <td class="text-end lnl-num">${{ event.lighting.base_cost }}</td>
     </tr>
     {% endif %}
     {% if event.extras_lighting.exists %}
     {% for extra in event.extras_lighting %}
     <tr>
         <td>{{ extra }} <strong>x{{extra.quant}} </strong></td>
-        <td class="tdra">${{ extra.totalcost }}</td>
+        <td class="text-end lnl-num">${{ extra.totalcost }}</td>
     </tr>
     {% endfor %}
     {% endif %}
     
     {% if event.sound %}
-    <tr class="table-success">
+    <tr class="lnl-price-service">
         <td>{{event.sound}}</td>
-        <td class="tdra">${{ event.sound.base_cost }}</td>
+        <td class="text-end lnl-num">${{ event.sound.base_cost }}</td>
     </tr>
     {% endif %}
     {% if event.extras_sound.exists %}
     {% for extra in event.extras_sound %}
     <tr>
         <td>{{ extra }} <strong>x{{extra.quant}} </strong></td>
-        <td class="tdra">${{ extra.totalcost }}</td>
+        <td class="text-end lnl-num">${{ extra.totalcost }}</td>
     </tr>
     {% endfor %}
     {% endif %}
     
     {% if event.projection %}
-    <tr class="table-success">
+    <tr class="lnl-price-service">
         <td>{{event.projection}}</td>
-        <td class="tdra">${{ event.projection.base_cost }}</td>
+        <td class="text-end lnl-num">${{ event.projection.base_cost }}</td>
     </tr>
     {% endif %}
 
     {% for extra in event.extras_projection %}
     <tr>
         <td>{{ extra }} <strong>x{{extra.quant}} </strong></td>
-        <td class="tdra">${{ extra.totalcost }}</td>
+        <td class="text-end lnl-num">${{ extra.totalcost }}</td>
     </tr>
     {% endfor %}
 
     {% if event.otherservices.exists %}
         {% for service in event.otherservices.all %}
-            <tr class="table-success">
+            <tr class="lnl-price-service">
                 <td>{{ service }}</td>
-                <td class="tdra">${{ service.base_cost }}</td>
+                <td class="text-end lnl-num">${{ service.base_cost }}</td>
             </tr>
         {% endfor %}
     {% endif %}
@@ -61,7 +61,7 @@
     {% for e in event.extras_other %}
     <tr>
         <td>{{ e }} <strong>x{{ e.quant }}</strong></td>
-        <td class="tdra">${{ e.totalcost }}</td>
+        <td class="text-end lnl-num">${{ e.totalcost }}</td>
     </tr>
     {% endfor %}
     
@@ -69,46 +69,46 @@
         {% for service_instance in event.serviceinstance_set.all %}
             <tr>
                 <td>{{ service_instance.service }}</td>
-                <td class="tdra">${{ service_instance.cost }}</td>
+                <td class="text-end lnl-num">${{ service_instance.cost }}</td>
             </tr>
         {% endfor %}
         {% for extra_instance in event.extrainstance_set.all %}
             <tr>
                 <td>{{ extra_instance }} <strong>x{{ extra_instance.quant }}</strong></td>
-                <td class="tdra">${{ extra_instance.totalcost }}</td>
+                <td class="text-end lnl-num">${{ extra_instance.totalcost }}</td>
             </tr>
         {% endfor %}
     {% endif %}
 
     {% if event.uses_new_discounts %}
         {% for fee_percent, value in event.fee_values.items %}
-            <tr class="table-active">
+            <tr>
                 <td>{{ fee_percent.0.name }} ({{ fee_percent.1|floatformat }}% of {{ fee_percent.0.categories.all|join:", " }})</td>
-                <td class="tdra">${{ value|floatformat:2}}</td>
+                <td class="text-end lnl-num">${{ value|floatformat:2}}</td>
             </tr>
         {% endfor %}
         {% for discount_percent, value in event.discount_values.items %}
-            <tr class="table-active">
+            <tr>
                 <td>{{ discount_percent.0.name }} ({{ discount_percent.1|floatformat }}% of {{ discount_percent.0.categories.all|join:", " }})</td>
-                <td class="text-danger-emphasis tdra">-${{ value|floatformat:2}}</td>
+                <td class="text-end lnl-num text-danger-emphasis">-${{ value|floatformat:2}}</td>
             </tr>
         {% endfor %}
 
-        <tr class="table-warning">
-            <td> LNL Services Subtotal </td>
-            <td class="tdra">${{ event.lnl_services_subtotal }} </td>
+        <tr class="lnl-price-sub">
+            <td>LNL services subtotal</td>
+            <td class="text-end lnl-num">${{ event.lnl_services_subtotal }}</td>
         </tr>
     {% endif %}
 
 
     {% if event.discount_applied %}
-    <tr class="table-warning">
-        <td> Pre Discount Total </td>
-        <td class="tdra">${{ event.cost_total_pre_discount }} </td>
+    <tr class="lnl-price-sub">
+        <td>Total before discount</td>
+        <td class="text-end lnl-num">${{ event.cost_total_pre_discount }}</td>
     </tr>
-    <tr class="table-warning">
-        <td>Lighting/Sound Combo Discount Applied</td>
-        <td class="text-danger-emphasis tdra">-${{ event.discount_value|floatformat:2}}</td>
+    <tr class="lnl-price-sub">
+        <td>Lighting and sound combo discount</td>
+        <td class="text-end lnl-num text-danger-emphasis">-${{ event.discount_value|floatformat:2}}</td>
     </tr>
     {% endif %}
 
@@ -119,26 +119,26 @@
                     {% if rental.rental_fee_applied %}
                         <tr>
                             <td>{{ rental.name }} ({{ rental.cost }}) <strong>x{{ rental.quantity }}</strong></td>
-                            <td class="tdra">${{ rental.totalcost }}</td>
+                            <td class="text-end lnl-num">${{ rental.totalcost }}</td>
                         </tr>
                     {% endif %}
                 {% endfor %}
-                <tr class="table-active">
-                    <td>LNL Rental Fee ({{ event.pricelist.rental_fee_percentage|floatformat }}%)</td>
-                    <td class="tdra">${{ event.rental_fee_total|floatformat:2}}</td>
+                <tr>
+                    <td>LNL rental fee ({{ event.pricelist.rental_fee_percentage|floatformat }}%)</td>
+                    <td class="text-end lnl-num">${{ event.rental_fee_total|floatformat:2}}</td>
                 </tr>
             {% endif %}
             {% for rental in event.rentals.all %}
                 {% if not rental.rental_fee_applied %}
                     <tr>
                         <td>{{ rental.name }} ({{ rental.cost }}) <strong>x{{ rental.quantity }}</strong></td>
-                        <td class="tdra">${{ rental.totalcost }}</td>
+                        <td class="text-end lnl-num">${{ rental.totalcost }}</td>
                     </tr>
                 {% endif %}
             {% endfor %}
-            <tr class="table-warning">
-                <td> Rental Subtotal </td>
-                <td class="tdra">${{ event.rentals_total }} </td>
+            <tr class="lnl-price-sub">
+                <td>Rentals subtotal</td>
+                <td class="text-end lnl-num">${{ event.rentals_total }}</td>
             </tr>
         {% endif %}
     {% endif %}
@@ -146,31 +146,31 @@
     {% for oo in event.oneoffs %}
     <tr>
         <td>{{ oo.key_name }} ({{ oo.key_value }}) <strong>x{{ oo.key_quantity }}</strong></td>
-        <td {% if oo.negative %} {% endif %} class="text-danger-emphasis tdra">
+        <td class="text-end lnl-num text-danger-emphasis">
             {% if oo.negative %}-{% endif %}${{ oo.abs_cost }}
         </td>
     </tr>
     {% endfor %}
 
     {% if event.is_sga_funded %}
-        <tr class="table-info">
-            <td>Pre-SGA Total</td>
-            <td>${{ event.cost_total_pre_sga|floatformat:2 }}</td>
+        <tr class="lnl-price-total">
+            <td>Pre-SGA total</td>
+            <td class="text-end lnl-num">${{ event.cost_total_pre_sga|floatformat:2 }}</td>
         </tr>
 
         <tr>
             <td>SGA-funded LNL services</td>
-            <td class="text-danger-emphasis tdra">-${{ event.lnl_services_subtotal|floatformat:2 }}</td>
+            <td class="text-end lnl-num text-danger-emphasis">-${{ event.lnl_services_subtotal|floatformat:2 }}</td>
         </tr>
 
         <tr>
             <td>SGA-funded rental fee</td>
-            <td class="text-danger-emphasis tdra">-${{ event.rental_fee_total|floatformat:2 }}</td>
+            <td class="text-end lnl-num text-danger-emphasis">-${{ event.rental_fee_total|floatformat:2 }}</td>
         </tr>
     {% endif %}
     
-    <tr class="table-info">
+    <tr class="lnl-price-total">
         <td>Total</td>
-        <td>${{ event.cost_total|floatformat:2 }}</td>
+        <td class="text-end lnl-num">${{ event.cost_total|floatformat:2 }}</td>
     </tr>
 </table>

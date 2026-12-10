@@ -64,7 +64,7 @@
                                     {% elif s.key == 'next' %}
                                         <li class="lnl-row">
                                             <div class="lnl-row-when" title="{{ row.event.datetime_start }}">
-                                                {% if row.on_now %}<span class="badge text-bg-success">On now</span>
+                                                {% if row.on_now %}<span class="lnl-tag lnl-tag-ok">On now</span>
                                                 {% else %}<span class="lnl-day">{{ row.event.datetime_start|date:"D" }}</span>
                                                     <span class="lnl-date">{{ row.event.datetime_start|date:"M j" }}</span>{% endif %}
                                             </div>

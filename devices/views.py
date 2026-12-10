@@ -63,7 +63,7 @@ def laptop_admin_password(request, id):
         raise PermissionDenied
     LaptopPasswordRetrieval.objects.create(laptop=laptop, user=request.user, admin=True)
     context = {
-        'title': 'Admin Password for {}'.format(laptop.name),
+        'title': 'Admin password for {}'.format(laptop.name),
         'password': laptop.admin_password,
         'now': timezone.now()
     }

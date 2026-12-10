@@ -206,3 +206,8 @@ td .wmd-input { height: 100px; }
 .event-finance-flags li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; }
 .event-finance-flags li .bi { margin-right: 6px; }
 .event-finance-entries td.num, .event-finance-entries th.num { text-align: right; white-space: nowrap; }
+
+/* A price breakdown (price_breakdown.html): a service line, a subtotal and the total, in weight and rules rather than coloured bands. */
+.lnl-price .lnl-price-service > td { font-weight: 600; }
+.lnl-price .lnl-price-sub > td { font-weight: 600; border-top: 1px solid var(--lnl-border-strong); }
+.lnl-price .lnl-price-total > td { font-weight: 700; border-top: 2px solid var(--lnl-border-strong); background: var(--lnl-surface-soft); }

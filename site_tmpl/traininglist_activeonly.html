@@ -32,13 +32,13 @@
             {% for t in data.1 %}
                 <td>
                     {% if t.revoked %}
-                        <span class="badge text-bg-danger">Revoked</span>
+                        <span class="lnl-tag lnl-tag-danger">Revoked</span>
                     {% endif %}
                     {% if t.training.is_expired %}
-                        <span class="badge text-bg-warning">Expired</span>
+                        <span class="lnl-tag lnl-tag-warn">Expired</span>
                     {% endif %}
                     {% if t.is_valid %}
-                        <span class="badge text-bg-success">Valid</span>
+                        <span class="lnl-tag lnl-tag-ok">Valid</span>
                     {% endif %}
                 </td>
             {% endfor %}

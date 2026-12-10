@@ -45,7 +45,7 @@ from ..cal import generate_ics
 @permission_required('events.approve_event', raise_exception=True)
 def approval(request, id):
     """ Approve an event (agree to provide services for the event) """
-    context = {'msg': "Approve Event"}
+    context = {'msg': "Approve event"}
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm('events.approve_event', event):
         raise PermissionDenied
@@ -128,7 +128,7 @@ def approval(request, id):
 @login_required
 def denial(request, id):
     """ Deny an prospective event (LNL will not provide services for the event) """
-    context = {'msg': "Deny Event"}
+    context = {'msg': "Deny event"}
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm('events.decline_event', event):
         raise PermissionDenied
@@ -173,7 +173,7 @@ def denial(request, id):
 @login_required
 def review(request, id):
     """ Review an event for billing """
-    context = {'h2': "Review Event for Billing"}
+    context = {'h2': "Review event for billing"}
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm('events.review_event', event):
         raise PermissionDenied
@@ -432,7 +432,7 @@ def assigncrew(request, id):
 @login_required
 def hours_bulk_admin(request, id):
     """ Update crew member hours in bulk """
-    context = {'msg': "Bulk Hours Entry"}
+    context = {'msg': "Bulk hours entry"}
 
     event = get_object_or_404(BaseEvent, pk=id)
     if not (request.user.has_perm('events.edit_event_hours') or
@@ -893,7 +893,7 @@ def extras(request, id):
 @login_required
 def oneoff(request, id):
     """ This form is for adding oneoff fees to an event """
-    context = {'msg': "One-Off Charges"}
+    context = {'msg': "One-off charges"}
 
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event

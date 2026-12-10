@@ -23,49 +23,33 @@
         {% if num_events > 0 %}
             <div class="col-md-6">
                 <h2 class="lnl-section-title">At a glance <span class="text-body-secondary fw-normal">(out of 4)</span></h2>
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>VP</th>
-                            <th>Crew</th>
-                            <th>Pricelist</th>
-                            <th>LNL</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr style="font-size:3em">
-                            <td style="color: {{ wma.vp|gpa_scale_color }}">{{ wma.vp|gpa_scale_clean }}</td>
-                            <td style="color: {{ wma.crew|gpa_scale_color }}">{{ wma.crew|gpa_scale_clean }}</td>
-                            <td style="color: {{ wma.pricelist|gpa_scale_color }}">{{ wma.pricelist|gpa_scale_clean }}</td>
-                            <td style="color: {{ wma.overall|gpa_scale_color }}">{{ wma.overall|gpa_scale_clean }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="lnl-stats">
+                    <div class="lnl-stat"><div class="lnl-stat-label">VP</div><div class="lnl-stat-value {{ wma.vp|gpa_scale_class }}">{{ wma.vp|gpa_scale_clean }}</div></div>
+                    <div class="lnl-stat"><div class="lnl-stat-label">Crew</div><div class="lnl-stat-value {{ wma.crew|gpa_scale_class }}">{{ wma.crew|gpa_scale_clean }}</div></div>
+                    <div class="lnl-stat"><div class="lnl-stat-label">Pricelist</div><div class="lnl-stat-value {{ wma.pricelist|gpa_scale_class }}">{{ wma.pricelist|gpa_scale_clean }}</div></div>
+                    <div class="lnl-stat"><div class="lnl-stat-label">LNL</div><div class="lnl-stat-value {{ wma.overall|gpa_scale_class }}">{{ wma.overall|gpa_scale_clean }}</div></div>
+                </div>
                 <h2 class="lnl-section-title">Events in the past year</h2>
-                <table class="table">
+                <table class="table lnl-table">
                     <thead>
                         <tr>
-                            <th>Event</th>
-                            <th>Start date</th>
-                            <th>VP</th>
-                            <th>Crew</th>
-                            <th>Pricelist</th>
-                            <th>LNL</th>
+                            <th scope="col">Event</th>
+                            <th scope="col">Start</th>
+                            <th scope="col" class="text-end">VP</th>
+                            <th scope="col" class="text-end">Crew</th>
+                            <th scope="col" class="text-end">Pricelist</th>
+                            <th scope="col" class="text-end">LNL</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for event, composites in survey_composites %}
                             <tr>
-                                <th><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></th>
-                                <td>{{ event.datetime_start|date:"M j, Y" }}</td>
-                                <td class="fw-semibold">
-                                    {{ composites.vp|gpa_scale_clean }}</td>
-                                <td class="fw-semibold">
-                                    {{ composites.crew|gpa_scale_clean }}</td>
-                                <td class="fw-semibold">
-                                    {{ composites.pricelist|gpa_scale_clean }}</td>
-                                <td class="fw-semibold">
-                                    {{ composites.overall|gpa_scale_clean }}</td>
+                                <td><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></td>
+                                <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
+                                <td class="text-end lnl-num">{{ composites.vp|gpa_scale_clean }}</td>
+                                <td class="text-end lnl-num">{{ composites.crew|gpa_scale_clean }}</td>
+                                <td class="text-end lnl-num">{{ composites.pricelist|gpa_scale_clean }}</td>
+                                <td class="text-end lnl-num">{{ composites.overall|gpa_scale_clean }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

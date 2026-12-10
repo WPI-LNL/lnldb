@@ -64,7 +64,7 @@ def myorgs(request):
 @login_required
 def myorgform(request):
     """ Organization Creation Request Form"""
-    context = {'msg': "Client Request",
+    context = {'msg': "Client request",
                'extra_text': 'Note: The information being requested here is not your personal information.'
                              ' This information should relate to the client account that is being requested '
                              'and should only mirror your personal information if you are requesting that a '
@@ -240,7 +240,7 @@ def hours_bulk(request, eventid):
         return HttpResponse("You must not have cc'd this event, or it's closed")
 
     event = uevent[0].event
-    context['msg'] = "Bulk Hours Entry"
+    context['msg'] = "Bulk hours entry"
 
     context['event'] = event
 
@@ -346,7 +346,7 @@ def office_hours(request):
     context = {}
     user = request.user
 
-    context['msg'] = "Office Hours"
+    context['msg'] = "Office hours"
 
     hours = OfficeHour.objects.filter(officer=user)
 

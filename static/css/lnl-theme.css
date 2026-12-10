@@ -200,6 +200,22 @@ small, .small { font-size: var(--lnl-fs-caption); }
 /* Figures line up in columns. */
 .table td, .table th, .lnl-num, .lnl-date { font-variant-numeric: tabular-nums; }
 
+/* A code, a number from another system, a radio name: quiet, as in finance, not Bootstrap's pink, which reads as an
+   error on a page where colour is meant to mean something. */
+code {
+    padding: 1px 4px;
+    border-radius: var(--bs-border-radius);
+    background: var(--lnl-surface-tint);
+    color: var(--lnl-text-soft);
+    font-size: .875em;
+}
+
+/* Pills (a record's sections, a list's views): the open one is a dark pill, as in the views row, not blue. */
+.nav-pills {
+    --bs-nav-pills-link-active-bg: var(--bs-emphasis-color);
+    --bs-nav-pills-link-active-color: var(--bs-body-bg);
+}
+
 /* The parts of the page the browser draws, in the same palette. */
 ::selection { background-color: var(--lnl-highlight-bg); color: var(--bs-emphasis-color); }
 :root { accent-color: var(--bs-primary); }

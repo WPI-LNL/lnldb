@@ -2264,59 +2264,20 @@ class EventTemplateTags(TestCase):
 
         self.assertEqual(at_event_linking.mdeventlink(test_without_link), test_without_link)
 
-    def test_gpa_scale_emoji(self):
-        value = None
-        self.assertEqual(gpa_scale_emoji.gpa_scale_emoji(value), u'\U00002753')
-
-        value = 0.5
-        self.assertEqual(gpa_scale_emoji.gpa_scale_emoji(value), u'\U00002620')
-
-        value = 1.5
-        self.assertEqual(gpa_scale_emoji.gpa_scale_emoji(value), u'\U0001f621')
-
-        value = 2.5
-        self.assertEqual(gpa_scale_emoji.gpa_scale_emoji(value), u'\U0001f641')
-
-        value = 3.5
-        self.assertEqual(gpa_scale_emoji.gpa_scale_emoji(value), u'\U0001f610')
-
-        value = 4.0
-        self.assertEqual(gpa_scale_emoji.gpa_scale_emoji(value), u'\U0001f600')
-
-        value = 5.0
-        self.assertEqual(gpa_scale_emoji.gpa_scale_emoji(value), 'ERROR')
-
     def test_gpa_scale_clean(self):
-        value = None
-        self.assertEqual(gpa_scale_emoji.gpa_scale_clean(value), 'N/A')
+        dash = '<span class="lnl-na" title="None">&mdash;</span>'
+        self.assertEqual(gpa_scale_emoji.gpa_scale_clean(None), dash)
+        self.assertEqual(gpa_scale_emoji.gpa_scale_clean(-1), dash)
+        self.assertEqual(gpa_scale_emoji.gpa_scale_clean(2.56), '2.6')
 
-        value = -1
-        self.assertEqual(gpa_scale_emoji.gpa_scale_clean(value), 'N/A')
-
-        value = 2.56
-        self.assertEqual(gpa_scale_emoji.gpa_scale_clean(value), '2.6')
-
-    def test_gpa_scale_color(self):
-        value = None
-        self.assertEqual(gpa_scale_emoji.gpa_scale_color(value), 'gray')
-
-        value = -1
-        self.assertEqual(gpa_scale_emoji.gpa_scale_color(value), 'gray')
-
-        value = 0
-        self.assertEqual(gpa_scale_emoji.gpa_scale_color(value), 'red')
-
-        value = 1
-        self.assertEqual(gpa_scale_emoji.gpa_scale_color(value), 'red')
-
-        value = 2
-        self.assertEqual(gpa_scale_emoji.gpa_scale_color(value), 'orange')
-
-        value = 3
-        self.assertEqual(gpa_scale_emoji.gpa_scale_color(value), 'gray')
-
-        value = 4
-        self.assertEqual(gpa_scale_emoji.gpa_scale_color(value), 'green')
+    def test_gpa_scale_class(self):
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(None), '')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(-1), '')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(0), 'text-danger-emphasis')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(1), 'text-danger-emphasis')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(2), 'text-warning-emphasis')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(3), '')
+        self.assertEqual(gpa_scale_emoji.gpa_scale_class(4), 'text-success-emphasis')
 
 
 class LookupTests(ViewTestCase):

@@ -27,9 +27,9 @@
     <tbody>
     {% for user in current_users %}
         {% if user.expired %}
-            <tr class="error" title="Expired"> 
+            <tr class="table-danger" title="Expired">
         {% elif user.expiring %}
-            <tr class="table-warning" title="Expiring Soon">
+            <tr class="table-warning" title="Expiring soon">
         {% else %}
             <tr>
         {% endif %}
@@ -38,21 +38,18 @@
                     {% permission request.user has 'projection.edit_pits' %}
                         <a href="{% url "projection:edit" user.id %}">{{ user }}</a>
                         {% if user in licensed_users %}
-                        <span class="badge text-bg-info">Licensed</span>
+                        <span class="lnl-tag lnl-tag-info">Licensed</span>
                         {% endif %}
                     {% else %}
                         <a href="{% url "accounts:detail" user.user.id %}">{{ user }} </a>
                         {% if user in licensed_users %}
-                        <span class="badge text-bg-info">Licensed</span>
+                        <span class="lnl-tag lnl-tag-info">Licensed</span>
                         {% endif %}
                     {% endpermission %}
                 </td>
                 {% for level in levels %}
-                    <td class="text-center" align="center" >
-                        {% if level.name_short in user.validlevels %}
-                    <strong>X</strong>
-                    {% else %}
-                    {% endif %}
+                    <td class="text-center">
+                        {% if level.name_short in user.validlevels %}<i class="bi bi-check-lg" aria-hidden="true"></i><span class="visually-hidden">Has {{ level.name_short }}</span>{% endif %}
                     </td>
                 {% endfor %}
             </tr>
@@ -74,11 +71,10 @@
         {% endpermission %}
 
         {% if user.expired %}
-            <span class="badge rounded-pill text-bg-secondary badge-important" title="Expired">Expired</span>
+            <span class="lnl-tag lnl-tag-danger">Expired</span>
         {% elif user.expiring %}
-            <span class="badge rounded-pill text-bg-warning" title="Expiring Soon">Expiring Soon</span>
+            <span class="lnl-tag lnl-tag-warn">Expiring soon</span>
         {% else %}
-            <span></span>
         {% endif %}
 
     

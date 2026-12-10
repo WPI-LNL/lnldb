@@ -1,12 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load markdown_deux_tags %}
 {% load permissionif %}
-{% block extrajs %}
-    $(document).ready(function () {
-        $('.collapse').collapse('hide');
-    });
-{% endblock %}
-
+{% load lnldb_tags %}
 {% block title %}{{org}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
     {% if org.delinquent %}
@@ -40,23 +35,23 @@
             <table class="lnl-facts-table table">
                 <tr>
                     <th>Address</th>
-                    <td>{{org.address}}</td>
+                    <td>{{ org.address|or_dash }}</td>
                 </tr>
                 <tr>
                     <th>Phone</th>
-                    <td>{{ org.phone }}</td>
+                    <td>{{ org.phone|phone }}</td>
                 </tr>
                 <tr>
                     <th>Email</th>
-                    <td><a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a></td>
+                    <td>{% if org.exec_email %}<a href="mailto:{{ org.exec_email }}">{{ org.exec_email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                 </tr>
                 <tr>
                     <th>User in charge</th>
-                    <td> {{ org.user_in_charge }} </td>
+                    <td>{{ org.user_in_charge|or_dash }}</td>
                 </tr>
                 <tr>
                     <th>Info last updated</th>
-                    <td>{{ history.first.revision.date_created }}</td>
+                    <td>{{ history.first.revision.date_created|or_dash }}</td>
                 </tr>
             </table>
         </div>
@@ -67,7 +62,7 @@
                     {% permission request.user has 'accounts.view_member' %}
                         <a href="{% url 'accounts:detail' org.user_in_charge.pk %}">
                     {% endpermission %}
-                    {{ org.user_in_charge }} [Owner]
+                    {{ org.user_in_charge }} <span class="lnl-tag">Owner</span>
                     {% permission request.user has 'accounts.view_member' %}
                         </a>
                     {% endpermission %}
@@ -101,7 +96,7 @@
         <div class="row">
             <div class="col-md-12">
                 <h2 class="lnl-section-title">Internal notes</h2>
-                {{ org.notes | markdown }}
+                {% if org.notes %}{{ org.notes|markdown }}{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
             </div>
         </div>
         <hr>
@@ -110,7 +105,7 @@
         <div class="row">
             <div class="col-md-12">
                 <h2 class="lnl-section-title">Events</h2>
-                <table class="table table-compact">
+                <table class="table lnl-table">
                     <thead>
                     <tr>
                         <th>
@@ -136,16 +131,12 @@
                         <td>
                             <a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>
                         </td>
-                        <td>
-                            {{ e.datetime_end }}
-                        </td>
+                        <td class="text-nowrap">{{ e.datetime_end|when }}</td>
                         <td>
                             {{ e.location }}
                         </td>
                         <td>
-                            {% for s in e.allservices %}
-                            <i class="{{ s.i }}" title="{{s.title}}"></i>
-                            {% endfor %}
+                            {% for s in e.allservices %}<i class="{{ s.i }} me-1" title="{{ s.title }}" aria-label="{{ s.title }}"></i>{% endfor %}
                         </td>
                         <td>
                             {{ e.status }}
@@ -175,7 +166,7 @@
                             {% if version.revision.user %}
                                 {{ version.revision.user }}
                             {% else %}
-                                <span class="text-body-secondary">None</span>
+                                <span class="lnl-na" title="None">&mdash;</span>
                             {% endif %}
                         </td>
                         <td>{{ version.revision.comment }}</td>

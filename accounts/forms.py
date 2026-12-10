@@ -260,10 +260,10 @@ class UserPreferencesForm(forms.ModelForm):
                                            'changed.'),
                                 'event_edited_notification_methods',
                                 HTML('<hr><p class="form-text">Notify me of changes to any of the following fields:'
-                                     '</p><p><span class="badge text-bg-secondary me-1">Location</span>'
-                                     '<span class="badge text-bg-secondary me-1">Event Setup Time</span>'
-                                     '<span class="badge text-bg-secondary me-1">Event Start</span>'
-                                     '<span class="badge text-bg-secondary">Event End</span></p>'),
+                                     '</p><p><span class="lnl-tag me-1">Location</span>'
+                                     '<span class="lnl-tag me-1">Event setup time</span>'
+                                     '<span class="lnl-tag me-1">Event start</span>'
+                                     '<span class="lnl-tag">Event end</span></p>'),
                                 InlineCheckboxes('event_edited_field_subscriptions')),
                     _pref_panel('pref-comms', 'services', 'Web Service Notifications',
                                 _pref_help('General account and system-wide notices. You may not unsubscribe from '

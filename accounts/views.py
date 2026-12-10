@@ -423,7 +423,7 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
 @login_required
 def user_preferences(request):
     """Update a user's account preferences (only visible to the user)"""
-    context = {'title': 'My Preferences', 'submit_btn': {'text': 'Save'}}
+    context = {'title': 'My preferences', 'submit_btn': {'text': 'Save'}}
     user = request.user
 
     context['user'] = user
@@ -451,7 +451,7 @@ def user_preferences(request):
 def officer_photos(request, pk=None):
     """Update officer headshot (displayed on the main LNL website about page)"""
     context = {}
-    context['msg'] = "Update Officer Photo"
+    context['msg'] = "Update officer photo"
     if pk is None:
         pk = request.user.pk
     officer = get_object_or_404(get_user_model(), pk=pk)

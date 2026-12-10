@@ -81,7 +81,7 @@ def modify_att(request, mtg_id, att_id):
     context = {}
     mtg_perms = ('meetings.edit_mtg',)
     att_perms = []
-    context['msg'] = "Update Attachment"
+    context['msg'] = "Update attachment"
     mtg = get_object_or_404(Meeting, pk=mtg_id)
     att = get_object_or_404(MtgAttachment, pk=att_id)
     if not (request.user.has_perms(mtg_perms, mtg) and
@@ -321,7 +321,7 @@ def mknotice(request, mtg_id):
     else:
         form = AnnounceSendForm(meeting)
     context['form'] = form
-    context['msg'] = "New Meeting Notice"
+    context['msg'] = "New meeting notice"
     return render(request, 'form_crispy_meetings.html', context)
 
 
@@ -353,7 +353,7 @@ def mkccnotice(request, mtg_id):
     else:
         form = AnnounceCCSendForm(meeting)
     context['form'] = form
-    context['msg'] = "CC Meeting Notice"
+    context['msg'] = "CC meeting notice"
     return render(request, 'form_crispy_meetings.html', context)
 
 

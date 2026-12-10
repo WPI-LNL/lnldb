@@ -557,15 +557,16 @@
                                 {{ cc.setup_location }}
                             </td>
                             <td>
-                                {{ cc.setup_start }}
+                                {{ cc.setup_start|when }}
                             </td>
                             <td>
                                 {{ cc.category }}
                             </td>
+                        </tr>
                         {% endfor %}
                     </table>
                     {% if event.max_crew %}
-                    <h3 class="h5">Maximum Crew Limit: {{ event.max_crew }}</h3>
+                    <p class="mt-2"><span class="text-body-secondary">Maximum crew:</span> {{ event.max_crew }}</p>
                     <h3 class="h5">Current Crew Count: {{ crew_count }}</h3>
                     {% endif %}
                     {% comment %}
@@ -590,41 +591,32 @@
                     {% endif %}
                     <h2>Reports</h2>
                     {% for report in event.ccreport_set.all %}
-                        <h4>Report by {{report.crew_chief }}</h4> 
-                        <em class="text-muted float-end">
-                            Posted on {{ report.created_on }} <br />
-                            {% if report.created_on != report.updated_on %}
-                                Last Updated: {{ report.updated_on }}
-                            {% endif %}
+                        <h3 class="lnl-subsection-title">Report by {{ report.crew_chief }}</h3>
+                        <div class="small text-body-secondary">
+                            Posted {{ report.created_on }}{% if report.created_on != report.updated_on %} &middot; updated {{ report.updated_on }}{% endif %}
                             {% if not event.closed %}
                                 {% permission request.user has 'events.change_ccreport' of report %}
-                                    [<a href="{% url "events:reports:edit" event.id report.id %}">Edit</a>]
+                                    &middot; <a href="{% url "events:reports:edit" event.id report.id %}">Edit</a>
                                 {% endpermission %}
                                 {% permission request.user has 'events.delete_ccreport' of report %}
-                                    [<a href="{% url "events:reports:remove" event.id report.id %}">Delete</a>]
+                                    &middot; <a class="text-danger" href="{% url "events:reports:remove" event.id report.id %}">Delete</a>
                                 {% endpermission %}
                             {% endif %}
-                        </em>
-                        
-                        <blockquote>
-                            {{ report.report|markdown }}
-                            {% comment %} <small>For {{ report.pretty_cat_list }}</small>{% endcomment %}
-                        </blockquote> 
-                        
+                        </div>
+                        <blockquote class="mt-2">{{ report.report|markdown }}</blockquote>
                     {% empty %}
-                        <h3>No reports submitted </h3>
+                        <p class="lnl-empty">No reports yet.</p>
                     {% endfor %}
                     {% if event.crew_needing_reports %}
-                        <h4> Crew chiefs needing reports </h4>
-                        {% permission request.user has 'events.review_event' %}
-                        <a class="btn btn-outline-secondary" href="{% url 'events:remindall' id=event.id %}">Remind all</a>
-                        <br><br>
-                        {% endpermission %}
+                        <div class="lnl-section-head mt-3">
+                            <h3 class="lnl-subsection-title m-0">Crew chiefs needing reports</h3>
+                            {% permission request.user has 'events.review_event' %}
+                                <a class="btn btn-outline-secondary" href="{% url 'events:remindall' id=event.id %}">Remind all</a>
+                            {% endpermission %}
+                        </div>
                         <ul>
                         {% for crew in event.crew_needing_reports %}
-                            <li>
-                                <a href="{% url "accounts:detail" crew.crew_chief.id %}">{{ crew.crew_chief }}</a>
-                            </li>
+                            <li><a href="{% url "accounts:detail" crew.crew_chief.id %}">{{ crew.crew_chief }}</a></li>
                         {% endfor %}
                         </ul>
                     {% endif %}
@@ -635,7 +627,7 @@
                             </div>
                         {% endpermission %}
                     {% endif %}
-                    <h2> Hours </h2>
+                    <h2>Hours</h2>
                     <table class="table">
                         <thead>
                         <tr>
@@ -936,7 +928,7 @@
                                                 {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|default:"—" }}
                                                 {% else %}<span class="text-muted">encumbrance</span>{% endif %}
                                             </td>
-                                            <td>{{ entry|entry_badge }}{% if entry.is_projection %} <span class="badge text-bg-secondary" title="Filed in the Projection partition">Projection</span>{% endif %}</td>
+                                            <td>{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag" title="Filed in the Projection partition">Projection</span>{% endif %}</td>
                                             <td>{{ entry|status_badge }}</td>
                                             {% if share is not None %}
                                                 <td class="num {{ share|money_class }}">{{ share|money }}</td>
@@ -1001,36 +993,18 @@
                     <h2>Survey results</h2>
                     {% if survey_results %}
                         <h4>Composite results</h4>
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>VP</th>
-                                    <th>Crew</th>
-                                    <!--<th>Pricelist</th>-->
-                                    <th>LNL</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr style="font-size: 3em">
-                                    <td style="color: {{ survey_composites.vp|gpa_scale_color }}">
-                                        {{ survey_composites.vp|gpa_scale_clean }}</td>
-                                    <td style="color: {{ survey_composites.crew|gpa_scale_color }}">
-                                        {{ survey_composites.crew|gpa_scale_clean }}</td>
-                                    <!--<td style="color: {{ survey_composites.pricelist|gpa_scale_color }}">
-                                        {{ survey_composites.pricelist|gpa_scale_clean }}</td>-->
-                                    <td style="color: {{ survey_composites.overall|gpa_scale_color }}">
-                                        {{ survey_composites.overall|gpa_scale_clean }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <h4>People who have taken the survey</h4>
+                        <div class="lnl-stats">
+                            <div class="lnl-stat"><div class="lnl-stat-label">VP</div><div class="lnl-stat-value {{ survey_composites.vp|gpa_scale_class }}">{{ survey_composites.vp|gpa_scale_clean }}</div></div>
+                            <div class="lnl-stat"><div class="lnl-stat-label">Crew</div><div class="lnl-stat-value {{ survey_composites.crew|gpa_scale_class }}">{{ survey_composites.crew|gpa_scale_clean }}</div></div>
+                            <div class="lnl-stat"><div class="lnl-stat-label">LNL</div><div class="lnl-stat-value {{ survey_composites.overall|gpa_scale_class }}">{{ survey_composites.overall|gpa_scale_clean }}</div></div>
+                        </div>
+                        <h3 class="lnl-subsection-title">People who have taken the survey</h3>
                         <p>{% for person in survey_takers %}<a href="{% url 'accounts:detail' person.id %}">{{ person }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
-                        <h4>How did you submit the workorder?</h4>
+                        <h3 class="lnl-subsection-title">How did you submit the workorder?</h3>
                         <p>{% for method in survey_workorder_methods %}{{ method }}{% if not forloop.last %}, {% endif %}{% empty %}Nobody answered this question.{% endfor %}</p>
-                        <h4>Workorder comments</h4>
-                        {% for c in survey_workorder_comments %}<p>{{ c }}</p>{% empty %}Nobody answered this question{% endfor %}
-                        <br><br>
-                        <h4>Rating questions</h4>
+                        <h3 class="lnl-subsection-title">Workorder comments</h3>
+                        {% for c in survey_workorder_comments %}<p>{{ c }}</p>{% empty %}<p>Nobody answered this question.</p>{% endfor %}
+                        <h3 class="lnl-subsection-title">Rating questions</h3>
                         <table class="table">
                             <thead>
                                 <tr>
