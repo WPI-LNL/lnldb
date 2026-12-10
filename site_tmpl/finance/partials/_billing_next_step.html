@@ -44,7 +44,7 @@
         {% elif item.received %}
             <p>{{ item.received|money }} of the {{ item.amount|money }} billed has been received so far.</p>
         {% endif %}
-        <div style="margin-top:8px;">
+        <div class="mt-2">
             {% if item.covered %}
                 <a href="{{ item.paid_url }}?next={{ request.get_full_path|urlencode }}%23billing" class="btn btn-primary">Mark paid…</a>
             {% endif %}
@@ -71,7 +71,7 @@
                     {% endif %}
                 {% endif %}
             {% elif item.stage == 'no-bill-needed' %}
-                <form method="post" action="{% url 'finance:no-bill-needed-undo' event.pk %}" style="display:inline;">
+                <form method="post" action="{% url 'finance:no-bill-needed-undo' event.pk %}" class="d-inline">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.get_full_path }}#billing">
                     <button type="submit" class="btn btn-outline-secondary">Undo: bill it after all</button>
@@ -88,7 +88,7 @@
             {% elif item.stage == 'waiting-on-approval' %}
                 <a href="{{ item.isd_url }}?next={{ request.get_full_path|urlencode }}" class="btn btn-link">{% if item.bill.isd_number %}Change ISD{% else %}Record ISD{% endif %}</a>
             {% elif item.stage == 'paid' %}
-                <form method="post" action="{% url 'finance:bill-unpaid' event.pk item.bill.pk %}" style="display:inline;">
+                <form method="post" action="{% url 'finance:bill-unpaid' event.pk item.bill.pk %}" class="d-inline">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.get_full_path }}#billing">
                     <button type="submit" class="btn btn-link">Mark unpaid</button>

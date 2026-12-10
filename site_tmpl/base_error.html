@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
     <head>
 		<meta charset="utf-8">
@@ -12,7 +12,8 @@
         <base href="/">
         {% include 'partials/_vendor_assets.html' with public=True %}
         <link rel="stylesheet" href="assets/css/main.css">
-        <style>{% if styles %}{{ styles }}{% endif %}</style>
+        <link rel="stylesheet" href="{% static 'css/public.css' %}">
+        {% if styles %}<style>{{ styles }}</style>{% endif %}
 		<!-- Fav and touch icons -->
 		<link rel="shortcut icon" href="assets/ico/favicon.ico">
 		<link rel="apple-touch-icon-precomposed" sizes="144x144" href="assets/ico/apple-touch-icon-144-precomposed.png">
@@ -24,12 +25,12 @@
 		<header>
 			<div id="system-alert"></div>
 			<nav id="main-nav" class="navbar mb-4 justify-content-between">
-				<h1 style="color: white; padding-top: 5px" class="h3"><img id="brand" src="assets/ico/LNL-logo-transparent.png" onclick="window.location.href='/';" alt="LNL Logo"/></h1>
-                <h2 style="color: yellow" class="h6">WPI Lens and Lights</h2>
+				<h1 class="h3 lnl-public-brand"><img id="brand" src="assets/ico/LNL-logo-transparent.png" onclick="window.location.href='/';" alt="LNL Logo"/></h1>
+                <h2 class="h6 lnl-public-tagline">WPI Lens and Lights</h2>
 			</nav>
 			<div class="pt-5 pb-4"></div>
 		</header>
-        <section class="bg-dark" style="height: 100vh">
+        <section class="bg-dark lnl-public-error">
             <div id="system-spacer"></div>
             <div class="pt-5 pb-4"></div>
             <br>

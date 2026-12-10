@@ -16,29 +16,9 @@
         <base href="/">
         {% include 'partials/_vendor_assets.html' with public=True %}
         <link rel="stylesheet" href="assets/css/main.css">
+        <link rel="stylesheet" href="{% static 'css/public.css' %}">
         <link href='{% static 'ajax_select/css/ajax_select.css' %}' rel="stylesheet" type="text/css">
-        <style>{% if LIGHT_THEME %}
-            html {
-                background-color: black;
-            }
-            body {
-                background-color: white;
-            }
-            #main {
-                background-color: white !important;
-                height: 100%;
-            }
-            footer {
-                background-color: black !important;
-            }
-            .text-white {
-                color: black !important;
-            }
-            .asteriskField {
-                color: red;
-            }
-        {% endif %}{% if styles %}{{ styles }}{% endif %}
-        </style>
+        {% if styles %}<style>{{ styles }}</style>{% endif %}
 		<script>
 			(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
 				(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
@@ -58,12 +38,12 @@
         {% block extras %}
         {% endblock %}
 	</head>
-	<body>
+	<body class="{% if LIGHT_THEME %}lnl-public-light{% endif %}{% block body_class %}{% endblock %}">
         {% block body %}
 		<header>
 			<div id="system-alert"></div>
 			<nav id="main-nav" class="navbar mb-4 justify-content-between">
-				<h1 style="color: white; padding-top: 5px" class="h3"><img id="brand" src="assets/ico/LNL-logo-transparent.png" onclick="window.location.href='/';" alt="LNL Logo"/></h1>
+				<h1 class="h3 lnl-public-brand"><img id="brand" src="assets/ico/LNL-logo-transparent.png" onclick="window.location.href='/';" alt="LNL Logo"/></h1>
 				{% if not NO_NAV %}
                 <i class="bi bi-list lnl-icon-2x" id="menu" onclick="toggleMenu();"></i>
 				<i class="bi bi-list" id="menu-sm" onclick="toggleMenu();"></i>
@@ -127,8 +107,8 @@
 				<div class="row">
 					<div class="col-12 col-md">
 						<img class="fluid" id="long" src="assets/ico/LNL-logo-long.png" alt="LNL Logo - Long"/>
-						<small class="d-block mb-3" style="color: #bbb;">&nbsp;Worcester&nbsp;Polytechnic&nbsp;Institute<br>&nbsp;&copy; 2019 - <span id="year">2020</span></small>
-						<p style="font-size: 1.2em" class="ps-2"><a href="https://instagram.com/wpilnl" target="_blank" title="Follow us on Instagram"><i class="bi bi-instagram text-light"></i></a>&nbsp;&nbsp;
+						<small class="d-block mb-3 lnl-public-fineprint">&nbsp;Worcester&nbsp;Polytechnic&nbsp;Institute<br>&nbsp;&copy; 2019 - <span id="year">2020</span></small>
+						<p class="ps-2 fs-5"><a href="https://instagram.com/wpilnl" target="_blank" title="Follow us on Instagram"><i class="bi bi-instagram text-light"></i></a>&nbsp;&nbsp;
 							<a href="https://facebook.com/wpilnl" target="_blank" title="Like us on Facebook"><i class="bi bi-facebook text-light"></i></a>&nbsp;&nbsp;
 							<a href="https://www.youtube.com/channel/UC5sap_N-wodpAtQGdrhhfIg" target="_blank" title="Check us out on YouTube"><i class="bi bi-youtube text-light"></i></a>&nbsp;&nbsp;
                             <a href="mailto:lnl@wpi.edu" title="Email Us"><i class="bi bi-envelope-fill text-light"></i></a></p>

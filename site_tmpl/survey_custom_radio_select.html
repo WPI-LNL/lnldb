@@ -1,7 +1,7 @@
-<div style="display:flex;justify-content:space-evenly;padding-bottom:2%;border-bottom: 2px solid gray" class="line">
+<div class="line lnl-survey-scale">
 {% for group, options, index in widget.optgroups %}
     {% for option in options %}
-        <div class="form-check" style="text-align:center;flex: 1 1 0;">
+        <div class="form-check lnl-survey-option">
             <input class="form-check-input" type="radio" name="{{ option.name }}"
                 id="{{ option.attrs.id }}"
                 value={{option.value}} {% if widget.value.0 == option.value or option.value == widget.initial %} checked="checked"{% endif %} />

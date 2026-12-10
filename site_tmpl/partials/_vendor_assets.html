@@ -21,8 +21,7 @@
 <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.9/css/bootstrap.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons-1.13.2/bootstrap-icons.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/jquery-ui-1.14.2/jquery-ui.min.css' %}">
-{% if public %}<style>.lnl-icon-2x { font-size: 2em; } .lnl-icon-3x { font-size: 3em; } .lnl-icon-4x { font-size: 4em; } .lnl-icon-5x { font-size: 5em; }</style>
-{% else %}<link rel="stylesheet" href="{% static 'css/lnl-theme.css' %}">{% endif %}
+{% if not public %}<link rel="stylesheet" href="{% static 'css/lnl-theme.css' %}">{% endif %}
 <script src="{% static 'vendor/jquery-3.8.0/jquery.min.js' %}"></script>
 <script>
     {# django-ajax-selects expects Django admin's jQuery alias; give it the page's own jQuery. #}

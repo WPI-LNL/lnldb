@@ -94,3 +94,7 @@
         font-size: 1.2em;
     }
 }
+
+/* The onboarding column, and an app's icon on the access request screen. */
+.lnl-centered .lnl-onboard-page { max-width: 700px; }
+.lnl-centered .lnl-scope-icon { max-width: 35%; border-radius: 5px; }

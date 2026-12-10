@@ -156,7 +156,7 @@ class FrontEndTests(SimpleTestCase):
         """ A comment that closes without opening turns the text before it into a selector, and the browser drops
         the rule that follows it without a word. """
         found = []
-        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css'):
+        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'public.css'):
             with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
                 body = re.sub(r'/\*.*?\*/', ' ', f.read(), flags=re.S)
             if '*/' in body or '/*' in body:

@@ -5,7 +5,7 @@
 
 {% block content %}
     {% if wizard %}
-    <div class="container py-4" style="max-width: 700px">
+    <div class="container py-4 lnl-onboard-page">
         <form action="" method="POST" id="form">
             {% csrf_token %}
             {{ wizard.management_form }}
@@ -43,7 +43,7 @@
                 {% endif %}
             </div>
         {% else %}
-            <div class="lnl-centered-content w-100" style="max-width: 650px;">
+            <div class="lnl-centered-content w-100 lnl-measure">
                 {% block page_content %}
                 {{ page.icon|default_if_none:''|safe }}
                 <h2 class="h3 pt-4">{{ page.title }}</h2>

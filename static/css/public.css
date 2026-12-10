@@ -1,0 +1,62 @@
+/* LNLDB's pages inside the public website's frame (base_static.html and base_error.html): the login page, the
+   crew check-in kiosk, the error pages, the public pages kept in the database. They load the public site's own
+   main.css for its look, and this file for what LNLDB adds, so no template needs a <style> block. */
+
+/* The header's brand and tagline. */
+.lnl-public-brand { color: #fff; padding-top: 5px; }
+.lnl-public-tagline { color: #ffe303; }
+
+/* A page that asked for the light frame (LIGHT_THEME). */
+html:has(> body.lnl-public-light) { background-color: #000; }
+body.lnl-public-light { background-color: #fff; }
+.lnl-public-light #main { background-color: #fff !important; height: 100%; }
+.lnl-public-light footer { background-color: #000 !important; }
+.lnl-public-light .text-white { color: #000 !important; }
+.lnl-public-light .asteriskField { color: #b02a37; }
+
+/* A database page's picture strip, and its body in a box. */
+.lnl-public-slides { background-color: #777; border-bottom: 2px solid #ffe303; }
+.lnl-public-box { color: #212529; }
+
+/* Error pages: the message on a light card in the dark section. */
+.lnl-public-error { min-height: 100vh; }
+.lnl-error-card { color: #212529; background-color: #eee; }
+
+/* The crew check-in kiosk. */
+.lnl-kiosk { max-width: 330px; margin: 0 auto; color: #000; }
+.lnl-kiosk-title { color: #000; }
+.lnl-kiosk .btn + .btn { margin-top: .5rem; }
+
+/* The login page: a card over the background picture, the footer links quiet. */
+body.lnl-login-page { background-color: #343a40; }
+.lnl-login {
+    display: flex;
+    align-items: center;
+    min-height: 95vh;
+    background-position: top;
+    background-size: cover;
+    background-repeat: no-repeat;
+}
+.lnl-login-card { border-radius: 5px; }
+.lnl-login-logo { max-width: 20%; border-radius: 5px; }
+.lnl-login .asteriskField { display: none; }
+.lnl-login-sso { background: #2f2f2f url('../img/ms_signin_dark.png') no-repeat center; }
+.lnl-login-back { background-color: transparent; }
+.lnl-login-foot a { color: #bbb; }
+
+/* Large icons (lnl-theme.css has these for the app; the public pages load only this file). */
+.lnl-icon-2x { font-size: 2em; }
+.lnl-icon-3x { font-size: 3em; }
+.lnl-icon-4x { font-size: 4em; }
+.lnl-icon-5x { font-size: 5em; }
+
+/* The maintenance page: two gears turning slowly, the small one the other way. Still for anyone who asks for less motion. */
+.lnl-maintenance { display: flex; align-items: center; justify-content: center; min-height: 50vh; }
+.lnl-maintenance-icons { display: flex; justify-content: center; align-items: flex-end; }
+.lnl-spin { display: inline-block; animation: lnl-spin 10s linear infinite; }
+.lnl-spin-back { animation-duration: 6s; animation-direction: reverse; }
+@keyframes lnl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lnl-spin { animation: none; } }
+
+/* The footer's small print. */
+.lnl-public-fineprint { color: #bbb; }

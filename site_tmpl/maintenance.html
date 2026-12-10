@@ -1,46 +1,15 @@
 {% extends 'base_static.html' %}
-{% block extras %}
-    <style>
-        #wrapper {
-            height: 50vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        #maintenance-message {
-            text-align: center;
-        }
-        
-        #iconWrapper {
-            flex: 0;
-            display: flex;
-            justify-content: center;
-            align-items: flex-end;
-        }
-        
-        #big-icon {
-            animation: fa-spin 10s infinite linear;
-        }
-
-        #small-icon {
-            animation: fa-spin 6s infinite linear reverse;
-        }
-    </style>
-{% endblock %}
 {% block content %}
-    <div id="wrapper">
+    <div class="lnl-maintenance">
         <div>
-            <h2 class="h5 text-center">Maintenance in progress</h2>
-            <p><br></p>
-            <div id="iconWrapper">
-                <span id="big-icon" class="bi bi-gear-fill lnl-icon-4x"></span>
-                <span id="small-icon" class="bi bi-gear-fill lnl-icon-2x"></span>
+            <h2 class="h5 text-center mb-4">Maintenance in progress</h2>
+            <div class="lnl-maintenance-icons" aria-hidden="true">
+                <span class="bi bi-gear-fill lnl-icon-4x lnl-spin"></span>
+                <span class="bi bi-gear-fill lnl-icon-2x lnl-spin lnl-spin-back"></span>
             </div>
-            <div id="maintenance-message">
-                <br>
+            <div class="text-center mt-4">
                 <p>We apologize for the inconvenience.<br>We hope to be back up and rolling again soon!</p>
-                <p>Need assistance? Contact us at <a href="mailto:lnl-w@wpi.edu" class="text-warning">lnl-w@wpi.edu</a>.</p>
+                <p>Need assistance? Contact us at <a href="mailto:lnl-w@wpi.edu" class="link-warning">lnl-w@wpi.edu</a>.</p>
             </div>
         </div>
     </div>

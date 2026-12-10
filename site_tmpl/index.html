@@ -8,22 +8,22 @@
             <p>Your next great experience starts here!</p>
         </div>
 
-        <div class="row text-center" style="margin: auto">
+        <div class="row text-center mx-auto">
             <div {% if request.user.is_lnl %}class="col-md-4" {% else %}class="col-md-6"{% endif %}>
                 <h2>Workorders</h2>
 
-                <p><a class="btn btn-primary" href="/workorder">Submit a workorder &raquo;</a><br><br></p>
+                <p><a class="btn btn-primary" href="/workorder">Submit a workorder</a></p>
             </div><!--/span-->
 
             <div {% if request.user.is_lnl %}class="col-md-4" {% else %}class="col-md-6"{% endif %}>
                 <h2>Your account</h2>
-                <p><a class="btn btn-success" href="{% url "accounts:me" %}">View profile &raquo;</a><br><br></p>
+                <p><a class="btn btn-outline-secondary" href="{% url "accounts:me" %}">View profile</a></p>
             </div><!--/span-->
 
             {% if request.user.is_lnl %}
             <div class="col-md-4">
                 <h2>Dashboard</h2>
-                <p><a class="btn btn-danger" href="{% url "home" %}">Let's go! &raquo;</a></p>
+                <p><a class="btn btn-outline-secondary" href="{% url "home" %}">Open my work</a></p>
             </div><!--/span-->
             {% endif %}
         </div><!--/row-->

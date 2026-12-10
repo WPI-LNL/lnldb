@@ -2,7 +2,7 @@
 
 {% block carousel %}
     {% if page.imgs.all %}
-    <section class="pb-0" style="background-color: #777; border-bottom: 2px solid yellow">
+    <section class="pb-0 lnl-public-slides">
         <div id="slides" class="carousel slide" data-bs-ride="carousel">
             <div class="carousel-inner">
                 {% for img in page.imgs.all %}
@@ -28,7 +28,7 @@
 {% block content %}
     <div class="container{% if page.imgs.all %} py-5{% endif %}">
     {% if page.body_in_jumbo %}
-        <div class="p-5 mb-4 rounded-3" style="color: black">
+        <div class="p-5 mb-4 rounded-3 lnl-public-box">
             {{ page.body|safe }}
         </div>
     {% else %}

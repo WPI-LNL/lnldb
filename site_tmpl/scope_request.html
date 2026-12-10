@@ -2,7 +2,7 @@
 
 {% block page_content %}
     {% if icon %}
-        <img src="{{ icon }}" draggable="false" alt="" style="max-width: 35%; border-radius: 5px">
+        <img src="{{ icon }}" draggable="false" alt="" class="lnl-scope-icon">
     {% endif %}
     <h2 class="h3 pt-4">{{ app }} is requesting access to {{ resource }}</h2>
     <div class="card text-start my-4">
@@ -15,6 +15,6 @@
             </ul>
         </div>
     </div>
-    <a href="{% url "home" %}" class="btn btn-secondary">Cancel</a>
-    <a href="{{ callback_uri }}" class="btn btn-success">Accept</a>
+    <a href="{% url "home" %}" class="btn btn-outline-secondary">Cancel</a>
+    <a href="{{ callback_uri }}" class="btn btn-primary">Accept</a>
 {% endblock %}

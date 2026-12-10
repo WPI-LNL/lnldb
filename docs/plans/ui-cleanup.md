@@ -79,4 +79,12 @@ No change to navigation, page structure or what anything does. No model or migra
   - `btn-sm` and `form-control-sm` out of finance's templates (39), so `_billing_next_step.html`'s exception is gone and fields are 30px like buttons, as finance's rules say.
   - Docs: `docs/reference/finance.rst` (page header, button and field sizes, tags).
   - Checked: dashboard, ledger, queue, billing, balances, a funding request, an entry, a Workday line, Mark paid, a report, projects and the event's billing tab; full suite only the 7 known Windows failures.
+  - Committed as 0a0eece.
+- 2026-12-09, phase 6 built (login, error, public and client pages):
+  - Decided while building: the pages framed like the public website (`base_static.html`, `base_error.html`) keep the public site's look from its own `assets/css/main.css`; what LNLDB adds moved into a new `static/css/public.css`, so none of them has a `<style>` block (only a database page's own `styles`). The 15px reading size from the plan was not needed: those pages already take the public site's type.
+  - Login: style block and 15 inline styles gone, hidden parts use `hidden`, the SSO button has a label, the "remember" box's label points at it, "Forgot password?". Error pages, the check-in kiosk ("Check in", "Check out", "Open bulk check-in"), public database pages and the footer use classes.
+  - The maintenance page's gears turn again (they asked for Font Awesome's `fa-spin`, gone since the Bootstrap 5 port), and stay still for reduced motion.
+  - App-side leftovers: welcome page buttons (blue, then outline; no green or red), the access-request screen, signed-out and access-denied cards, onboarding widths, the laptop password box, the client survey's rating scale (no amber buttons), the last "Save Changes" inputs, finance's next-step partial, the Markdown help.
+  - `_vendor_assets.html` no longer writes a `<style>` for public pages' icon sizes (in `public.css`).
+  - Checked: every page template renders; login, welcome, maintenance and preferences screenshotted; full suite only the 7 known Windows failures. Images under `/assets/` (the public site's logos) only load where the public site is served, not on a dev machine.
   - Seen, left for their phases: finance's "Not settled" figure in `--fin-warn-strong` yellow is faint on white (phase 5); `events_cal.html` loads Tippy.js from unpkg, a CDN (phase 4: replace with Bootstrap's tooltip); row-label tables (`th` in `tbody` without `scope`) still bold (phase 3 facts list); client history table has no `thead` (phase 3).

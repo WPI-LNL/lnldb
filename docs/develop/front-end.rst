@@ -49,6 +49,11 @@ Our own styles and scripts
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``
     Page styles for the app, for finance and for ``base_centered.html``.
 
+``static/css/public.css``
+    What LNLDB adds to the pages framed like the public website (``base_static.html`` and ``base_error.html``: the
+    login page, the check-in kiosk, error pages, public pages kept in the database). Those pages take their look from
+    the public site's own ``assets/css/main.css`` and do not load ``lnl-theme.css``.
+
 ``static/js/lnl.js``
     The colour-mode switch, keeping the open tab in the URL, tooltips and popovers, and ``lnlThemeCharts()``, which
     gives Chart.js the mode's colours.

@@ -1055,3 +1055,6 @@ label, .form-label { font-weight: 700; }
 
 /* Nothing here: the grey dash (lnldb_tags or_dash; finance's .fin-na is the same mark). */
 .lnl-na, .fin-na { color: var(--lnl-faint); }
+
+/* A readable column for a page that is a short message (signed out, access denied, onboarding). */
+.lnl-measure { max-width: 650px; margin-left: auto; margin-right: auto; }

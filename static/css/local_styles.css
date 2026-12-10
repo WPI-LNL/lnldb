@@ -211,3 +211,10 @@ td .wmd-input { height: 100px; }
 .lnl-price .lnl-price-service > td { font-weight: 600; }
 .lnl-price .lnl-price-sub > td { font-weight: 600; border-top: 1px solid var(--lnl-border-strong); }
 .lnl-price .lnl-price-total > td { font-weight: 700; border-top: 2px solid var(--lnl-border-strong); background: var(--lnl-surface-soft); }
+
+/* A password shown once (laptops): large and in a fixed-width face, so 0 and O, 1 and l can be told apart. */
+.lnl-secret { display: inline-block; max-width: 100%; font-family: Consolas, "Courier New", monospace; font-size: 1.75rem; }
+
+/* The client survey's rating scale: the choices spread across one line, a rule under each question. */
+.lnl-survey-scale { display: flex; justify-content: space-evenly; padding-bottom: 1rem; border-bottom: 1px solid var(--lnl-border-strong); }
+.lnl-survey-option { flex: 1 1 0; text-align: center; }
