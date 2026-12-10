@@ -1,0 +1,13 @@
+{% load append_get %}{% comment %}
+    The event list's and calendar's partition switch: the same three choices, words and colours as finance's filter bar
+    (finance/base_finance.html). The address keeps its old values: ?projection=show, hide or only.
+    Event Production leaves out events whose only service is projection; Projection shows every event that has it.
+{% endcomment %}
+<span class="lnl-filter-label" id="f-partition">Partition</span>
+{% with chosen=request.GET.projection|default:'show' %}
+<div class="btn-group lnl-partition" role="group" aria-labelledby="f-partition">
+    <a class="btn btn-outline-secondary{% if chosen != 'hide' and chosen != 'only' %} active" aria-current="true{% endif %}" href="{% append_to_get page=None projection='show' %}">All</a>
+    <a class="btn btn-outline-secondary{% if chosen == 'hide' %} active is-event" aria-current="true{% endif %}" href="{% append_to_get page=None projection='hide' %}" title="Leaves out events that are only projection">Event Production</a>
+    <a class="btn btn-outline-secondary{% if chosen == 'only' %} active is-projection" aria-current="true{% endif %}" href="{% append_to_get page=None projection='only' %}" title="Every event with projection">Projection</a>
+</div>
+{% endwith %}

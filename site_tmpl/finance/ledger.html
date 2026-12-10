@@ -184,7 +184,7 @@
                 </thead>
                 <tbody>
                     {% for entry in page_obj %}
-                        <tr class="{% if entry.is_projection %}fin-row-projection{% endif %}" data-pk="{{ entry.pk }}">
+                        <tr class="{% if entry.is_projection %}lnl-row-projection{% endif %}" data-pk="{{ entry.pk }}">
                             {% if can_edit %}
                                 <td><input type="checkbox" class="fin-row-check" value="{{ entry.pk }}"></td>
                             {% endif %}
@@ -192,7 +192,7 @@
                             <td data-col="description">
                                 <a href="{% url 'finance:entry-detail' entry.pk %}">
                                     {{ entry.description|default:"(untitled)" }}
-                                </a>
+                                </a>{% if entry.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
                             </td>
                             <td data-col="payee">
                                 {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}

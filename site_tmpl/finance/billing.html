@@ -1,6 +1,7 @@
 {# The Billing page: every bill by the stage it is at, longest-waiting first, with the next thing to do about it. #}
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
+{% load projection_marks %}
 
 {% block fin_title %}Billing{% endblock %}
 {% block fin_actions %}
@@ -58,10 +59,11 @@
                             </tr>
                             </thead>
                             <tbody>
+                            {% projection_rows ready.not_sent as films %}
                             {% for item in ready.not_sent %}
-                                <tr>
+                                <tr class="{{ item|projection_class:films }}">
                                     <td>
-                                        <a href="{{ item.url }}">{{ item.name }}</a>
+                                        <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         <span class="fin-tag is-warn">Not sent</span>
                                         {% if item.is_multibill %}<span class="fin-tag">Multi-bill</span>{% endif %}
                                     </td>
@@ -109,11 +111,12 @@
                             </tr>
                             </thead>
                             <tbody>
+                            {% projection_rows ready.alone as films %}
                             {% for item in ready.alone %}
-                                <tr>
+                                <tr class="{{ item|projection_class:films }}">
                                     <td><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
                                     <td>
-                                        <a href="{{ item.url }}">{{ item.name }}</a>
+                                        <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         {% if item.suggest_no_bill %}
                                             <span class="fin-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                         {% endif %}
@@ -170,11 +173,12 @@
                                            class="btn btn-primary">Make a multi-bill of these</a>
                                     </td>
                                 </tr>
+                                {% projection_rows group.items as films %}
                                 {% for item in group.items %}
-                                    <tr>
+                                    <tr class="{{ item|projection_class:films }}">
                                         <td><input type="checkbox" name="events" value="{{ item.event.pk }}" aria-label="Add {{ item.name }} to a multi-bill"></td>
                                         <td>
-                                            <a href="{{ item.url }}">{{ item.name }}</a>
+                                            <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                             {% if item.suggest_no_bill %}
                                                 <span class="fin-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                             {% endif %}
@@ -221,10 +225,11 @@
                     </tr>
                     </thead>
                     <tbody>
+                    {% projection_rows rows as films %}
                     {% for item in rows %}
-                        <tr>
+                        <tr class="{{ item|projection_class:films }}">
                             {% if can_close %}<td><input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}"></td>{% endif %}
-                            <td><a href="{{ item.url }}">{{ item.name }}</a></td>
+                            <td><a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}</td>
                             <td>{{ item.client.retname|or_dash }}</td>
                             <td class="fin-nowrap">{{ item.date|date:"M j, Y" }}</td>
                             <td>
@@ -290,8 +295,9 @@
                     </tr>
                     </thead>
                     <tbody>
+                    {% projection_rows rows as films %}
                     {% for item in rows %}
-                        <tr>
+                        <tr class="{{ item|projection_class:films }}">
                             {% if can_close %}
                                 <td>
                                     {% if item.close_refusal %}
@@ -302,7 +308,7 @@
                                 </td>
                             {% endif %}
                             <td>
-                                <a href="{{ item.url }}">{{ item.name }}</a>
+                                <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                 {% if item.is_multibill %}
                                     <span class="fin-tag">Multi-bill</span>
                                     <br><small class="fin-muted">{% for event in item.events %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>

@@ -33,7 +33,7 @@
             </div>
             {% for item in tree %}
                 <a href="{% url 'finance:projects-detail' item.node.pk %}?{{ filter_state.querystring }}"
-                   class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.is_ancestor %}is-ancestor{% endif %} {% if item.node.is_projection %}fin-row-projection{% endif %}"
+                   class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.is_ancestor %}is-ancestor{% endif %} {% if item.node.is_projection %}lnl-row-projection{% endif %}"
                    style="padding-left:{{ item.depth|indent_px|add:10 }}px;">
                     <span>
                         {% if item.node.is_leaf_node %}
@@ -62,7 +62,7 @@
                     <summary>Archived ({{ archived|length }})</summary>
                     {% for item in archived %}
                         <a href="{% url 'finance:projects-detail' item.node.pk %}?{{ filter_state.querystring }}"
-                           class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.node.is_projection %}fin-row-projection{% endif %}">
+                           class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.node.is_projection %}lnl-row-projection{% endif %}">
                             <span>
                                 <span class="bi bi-tag fin-muted"></span>
                                 {{ item.node.name }}
@@ -156,9 +156,9 @@
                                 <thead><tr><th>Project</th><th class="fin-num">Fully-loaded cost</th></tr></thead>
                                 <tbody>
                                     {% for child in children %}
-                                        <tr class="{% if child.node.is_projection %}fin-row-projection{% endif %}">
+                                        <tr class="{% if child.node.is_projection %}lnl-row-projection{% endif %}">
                                             <td><a href="{% url 'finance:projects-detail' child.node.pk %}?{{ filter_state.querystring }}">
-                                                {{ child.node.name }}</a></td>
+                                                {{ child.node.name }}</a>{% if child.node.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}</td>
                                             <td class="fin-num">{{ child.cost|money }}</td>
                                         </tr>
                                     {% endfor %}

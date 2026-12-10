@@ -1,5 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
+{% load projection_marks %}
 
 {% block title %}Ongoing and future events | Lens and Lights at WPI{% endblock %}
 
@@ -36,9 +37,10 @@
             </tr>
         </thead>
         <tbody>
+        {% projection_rows events as films %}
         {% for event in events %}
-            <tr id="{{ event.id }}">
-                <td data-col="event_name"><a href="{% url "events:detail" event.pk %}">{{ event.event_name }}</a>{% if event.short_services %} <span class="text-body-secondary">&middot; {{ event.short_services }}</span>{% endif %}</td>
+            <tr id="{{ event.id }}" class="{{ event|projection_class:films }}">
+                <td data-col="event_name"><a href="{% url "events:detail" event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}{% if event.short_services %} <span class="text-body-secondary">&middot; {{ event.short_services }}</span>{% endif %}</td>
                 <td data-label="Location">{{ event.location }}{% if event.location.building %} ({{ event.location.building }}){% endif %}</td>
                 <td data-label="Setup locations">
                     {% for cc in event.ccinstances.all|dictsort:"setup_start" %}

@@ -979,7 +979,7 @@ class ProjectExplorerTests(FinanceViewTestCase):
     def test_a_projection_project_has_the_projection_bar(self):
         ProjectTag.objects.filter(pk=self.parent.pk).update(is_projection=True)
         response = self.client.get(reverse('finance:projects'))
-        self.assertContains(response, 'fin-row-projection')
+        self.assertContains(response, 'lnl-row-projection')
 
     def test_create_project(self):
         response = self.client.post(reverse('finance:project-new'), {
@@ -1018,7 +1018,7 @@ class FundingRequestViewTests(FinanceViewTestCase):
     def test_a_projection_request_has_the_projection_bar(self):
         FundingRequest.objects.filter(pk=self.fr.pk).update(is_projection=True)
         response = self.client.get(reverse('finance:fr-list') + '?fy=2026')
-        self.assertContains(response, 'class="fin-row-projection"')
+        self.assertContains(response, 'class="lnl-row-projection"')
 
     def test_detail_renders_burndown(self):
         response = self.client.get(reverse('finance:fr-detail', args=[self.fr.pk]))

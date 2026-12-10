@@ -4,7 +4,7 @@
     Expects ``fr``, from FundingRequest.objects.with_totals().
 {% endcomment %}
 {% load finance_extras %}
-<tr class="{% if fr.is_projection %}fin-row-projection{% endif %}">
+<tr class="{% if fr.is_projection %}lnl-row-projection{% endif %}">
     <td>
         <a href="{% url 'finance:fr-detail' fr.pk %}">{{ fr.name }}</a>
         {% if fr.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}

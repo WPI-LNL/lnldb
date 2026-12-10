@@ -1,5 +1,4 @@
 {% extends 'base_admin.html' %}
-{% load append_get %}
 
 {% block title %}{{ h2 }} calendar | Lens and Lights at WPI{% endblock %}
 
@@ -20,12 +19,7 @@
 </div>
 <div class="lnl-filters d-print-none">
     <div class="lnl-filter">
-        <span class="lnl-filter-label" id="f-proj">Projection</span>
-        <div class="btn-group" role="group" aria-labelledby="f-proj">
-            <a class="btn btn-outline-secondary{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get projection='show' %}">Include</a>
-            <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get projection='hide' %}">Leave out</a>
-            <a class="btn btn-outline-secondary{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get projection='only' %}">Only</a>
-        </div>
+        {% include 'partials/_projection_filter.html' %}
     </div>
 </div>
 <div id="fullcalendar" class="lnl-calendar"></div>

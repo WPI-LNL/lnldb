@@ -80,9 +80,9 @@
                     </thead>
                     <tbody>
                         {% for row in receivables.rows %}
-                            <tr class="{% if row.request.is_projection %}fin-row-projection{% endif %}">
+                            <tr class="{% if row.request.is_projection %}lnl-row-projection{% endif %}">
                                 <td>
-                                    <a href="{% url 'finance:fr-detail' row.request.pk %}">{{ row.request.name }}</a>
+                                    <a href="{% url 'finance:fr-detail' row.request.pk %}">{{ row.request.name }}</a>{% if row.request.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
                                     {% if row.request.reference %}<code class="fin-muted">{{ row.request.reference }}</code>{% endif %}
                                     {% if row.request.closed %}<span class="fin-tag">Closed</span>{% endif %}
                                 </td>

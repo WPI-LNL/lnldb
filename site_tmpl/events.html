@@ -3,6 +3,7 @@
 {% load lnldb_tags %}
 {% load append_get %}
 {% load permissionif %}
+{% load projection_marks %}
 {% block extras %}
 {% include 'js_event_checkboxes.tmpl' %}
 {% endblock %}
@@ -42,12 +43,7 @@
     {% endif %}
     {% if takes_param_projection %}
         <div class="lnl-filter ms-md-auto">
-            <span class="lnl-filter-label" id="f-proj">Projection</span>
-            <div class="btn-group" role="group" aria-labelledby="f-proj">
-                <a class="btn btn-outline-secondary{% if not request.GET.projection or request.GET.projection == 'show' %} active{% endif %}" href="{% append_to_get page=None projection='show' %}">Include</a>
-                <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide' %} active{% endif %}" href="{% append_to_get page=None projection='hide' %}">Leave out</a>
-                <a class="btn btn-outline-secondary{% if request.GET.projection == 'only' %} active{% endif %}" href="{% append_to_get page=None projection='only' %}">Only</a>
-            </div>
+            {% include 'partials/_projection_filter.html' %}
         </div>
     {% endif %}
     {# Which columns to show, remembered per list in this browser (#804). Drawn by lnl.js. #}
@@ -83,8 +79,9 @@
             </tr>
             </thead>
             <tbody>
+            {% projection_rows events as films %}
             {% for event in events %}
-                <tr class="event-status-{{ event.status | slugify }}">
+                <tr class="event-status-{{ event.status | slugify }} {{ event|projection_class:films }}">
                         <td class="d-none eventselect" data-col="select">
                             <input type="checkbox" class="d-none eventselect" title="Select {{ event.event_name }}"
                                    value="{{ event.id }}">
@@ -93,7 +90,7 @@
                         {% if field.name == 'event_name' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-name"><a
                                     href="{% url "events:detail" event.id %}">{{ event.event_name }}
-                                {% if event.test_event %} <span class="lnl-tag lnl-tag-info">Test Event</span> {% endif %}</a>
+                                {% if event.test_event %} <span class="lnl-tag lnl-tag-info">Test Event</span> {% endif %}</a>{{ event|projection_word:films }}
                             </td>
 
                         {% elif field.name == 'org' %}

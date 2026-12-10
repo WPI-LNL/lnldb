@@ -1,5 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
+{% load projection_marks %}
 {% comment %}
     Search results. One box, then a row of scopes (Everything, or one kind of
     record), each with how many it found, so you can see where the matches are
@@ -115,13 +116,14 @@
                     {% endfor %}
                 </ul>
             {% else %}
+                {% projection_rows s.shown as films %}
                 <ul class="lnl-rows">
                     {% for h in s.shown %}{% with r=h.obj %}
-                        <li class="lnl-row">
+                        <li class="lnl-row {{ h|projection_class:films }}">
                             {% if s.key == 'events' %}
                                 <div class="lnl-row-when"><span class="lnl-day">{{ r.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.datetime_start|date:"M j" }}</span></div>
                                 <div class="lnl-row-main">
-                                    <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}{{ h.anchor }}">{{ r.event_name }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <a class="lnl-row-title" href="{% url 'events:detail' r.pk %}{{ h.anchor }}">{{ r.event_name }}</a>{{ h|projection_word:films }}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
                                     <div class="lnl-row-meta">{{ r.location }}{% for o in r.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ o.name }}{% endfor %}</div>
                                 </div>
                                 <div class="lnl-row-tag">{{ r.status }}</div>
@@ -145,7 +147,7 @@
                             {% elif s.key == 'reports' %}
                                 <div class="lnl-row-when"><span class="lnl-day">{{ r.event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.event.datetime_start|date:"M j" }}</span></div>
                                 <div class="lnl-row-main">
-                                    <a class="lnl-row-title" href="{% url 'events:detail' r.event_id %}#reports">{{ r.event.event_name }}</a>{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <a class="lnl-row-title" href="{% url 'events:detail' r.event_id %}#reports">{{ r.event.event_name }}</a>{{ h|projection_word:films }}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
                                     <div class="lnl-row-meta">Report by {{ r.crew_chief }}</div>
                                 </div>
                             {% endif %}

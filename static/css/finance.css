@@ -103,18 +103,6 @@
 }
 
 
-.fin-partition .btn.active.fin-partition-projection {
-    background: var(--fin-projection);
-    border-color: var(--fin-projection);
-    color: #fff;
-}
-
-.fin-partition .btn.active.fin-partition-event {
-    background: var(--fin-accent);
-    border-color: var(--fin-accent);
-    color: #fff;
-}
-
 .fin-firewall-note {
     font-size: 12px;
     color: var(--fin-projection);
@@ -506,13 +494,8 @@
 .fin-sort-arrow { margin-left: 3px; color: var(--fin-faint); }
 .fin-table-wrap { overflow-x: auto; }
 .fin-table > tbody > tr.fin-row-selected:not(.lnl-row-apart) > * { --bs-table-bg-state: var(--fin-accent-soft); }
-/* A Projection (315-AG) row is tinted purple. Bootstrap paints each table cell
-   from --bs-table-bg, so a table row sets that and a tree node its background. */
-tr.fin-row-projection { --bs-table-bg: var(--fin-projection-bg); }
 /* Quiet text one step darker where two tints meet, so it stays readable. */
-tr.fin-row-projection .fin-muted,
 .fin-balance-table .fin-row-idle > td.fin-col-key { color: var(--fin-text-soft); }
-.fin-tree-node.fin-row-projection { background: var(--fin-projection-bg); }
 
 /*
  * An entry filed on the opposite side from the account that paid for it. Not

@@ -450,7 +450,7 @@
                     Collapsed by default: only the request's combined
                     burndown shows until the row is expanded.
                 {% endcomment %}
-                <div class="fin-fr">
+                <div class="fin-fr{% if fr.obj.is_projection %} lnl-row-projection{% endif %}">
                     <div class="fin-fr-head collapsed" role="button" tabindex="0"
                          data-bs-toggle="collapse" data-bs-target="#fr-lines-{{ fr.obj.pk }}"
                          aria-expanded="false" aria-controls="fr-lines-{{ fr.obj.pk }}">

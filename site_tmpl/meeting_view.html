@@ -2,6 +2,7 @@
 {% load markdown_deux_tags %}
 {% load permissionif %}
 {% load lnldb_tags %}
+{% load projection_marks %}
 {% load slack %}
 {% block title %}{{ m.meeting_type.name }} meeting, {{ m.datetime|day }} | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -192,9 +193,10 @@
                             <th>CC's</th>
                             <th></th>
                         </tr></thead>
+                        {% projection_rows events as films %}
                         {% for e in events %}
-                            <tr data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
-                                <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a></td>
+                            <tr class="{{ e|projection_class:films }}" data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
+                                <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}</td>
                                 <td>
                                     {% if e.lighting %} {{ e.lighting.shortname }} {% endif %}
                                     {% if e.sound %} {{ e.sound.shortname }} {% endif %}
@@ -224,7 +226,7 @@
                                     {% endpermission %}
                                 </td>
                             </tr>
-                            <tr class="lnl-row-detail">
+                            <tr class="lnl-row-detail {{ e|projection_class:films }}">
                                 <td colspan="6">
                                     <div class="collapse" id="entry{{e.id}}">
                                     {{ e.description|markdown }}
@@ -243,9 +245,10 @@
                             <th>CC's</th>
                             <th></th>
                         </tr></thead>
+                        {% projection_rows future as films %}
                         {% for e in future %}
-                            <tr data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
-                                <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a></td>
+                            <tr class="{{ e|projection_class:films }}" data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
+                                <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}</td>
                                 <td>
                                     {% if e.lighting %} {{ e.lighting.shortname }} {% endif %}
                                     {% if e.sound %} {{ e.sound.shortname }} {% endif %}
@@ -268,7 +271,7 @@
                                     <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup time &amp; crew chiefs</a>
                                 </td>
                             </tr>
-                            <tr class="lnl-row-detail">
+                            <tr class="lnl-row-detail {{ e|projection_class:films }}">
                                 <td colspan="6">
                                     <div class="collapse" id="entry{{e.id}}">
                                     {{ e.description|markdown }}

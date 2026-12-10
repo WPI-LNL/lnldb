@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load projection_marks %}
 {% comment %}
     Everything you have done with LNL events: what you chiefed, the hours you
     worked, what you asked for, and your organizations' events. A chiefed event
@@ -13,11 +14,12 @@
         <section class="lnl-section" aria-labelledby="chiefed">
             <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ ccinstances|length }}</span></h2>
             <ul class="lnl-rows">
+                {% projection_rows ccinstances as films %}
                 {% for instance in ccinstances %}{% with event=instance.event %}
-                    <li class="lnl-row">
+                    <li class="lnl-row {{ instance|projection_class:films }}">
                         <div class="lnl-row-when"><span class="lnl-day">{{ event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span></div>
                         <div class="lnl-row-main">
-                            <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
+                            <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ instance|projection_word:films }}
                             <div class="lnl-row-meta">{{ event.location }}{% if instance.service %} · {{ instance.service }}{% endif %}</div>
                         </div>
                         <div class="lnl-row-actions">
@@ -55,9 +57,10 @@
                 <table class="table table-sm table-hover align-middle lnl-table">
                     <thead><tr><th>Event</th><th>Date</th><th>Location</th><th class="text-end">Hours</th></tr></thead>
                     <tbody>
+                        {% projection_rows hours as films %}
                         {% for instance in hours %}
-                            <tr>
-                                <td><a href="{% url 'events:detail' instance.event.pk %}">{{ instance.event.event_name }}</a></td>
+                            <tr class="{{ instance|projection_class:films }}">
+                                <td><a href="{% url 'events:detail' instance.event.pk %}">{{ instance.event.event_name }}</a>{{ instance|projection_word:films }}</td>
                                 <td class="text-nowrap">{{ instance.event.datetime_start|date:"M j, Y" }}</td>
                                 <td>{{ instance.event.location }}</td>
                                 <td class="text-end lnl-num">{{ instance.hours|default_if_none:"—" }}</td>
@@ -77,9 +80,10 @@
                 <table class="table table-sm table-hover align-middle lnl-table">
                     <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
                     <tbody>
+                        {% projection_rows submitted_events as films %}
                         {% for event in submitted_events %}
-                            <tr>
-                                <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></td>
+                            <tr class="{{ event|projection_class:films }}">
+                                <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
                                 <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
                                 <td>{{ event.location }}</td>
                                 <td>{{ event.status }}</td>
@@ -104,9 +108,10 @@
                             <table class="table table-sm table-hover align-middle lnl-table">
                                 <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
                                 <tbody>
+                                    {% projection_rows events as films %}
                                     {% for event in events %}
-                                        <tr>
-                                            <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></td>
+                                        <tr class="{{ event|projection_class:films }}">
+                                            <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
                                             <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
                                             <td>{{ event.location }}</td>
                                             <td>{{ event.status }}</td>

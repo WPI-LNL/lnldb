@@ -28,7 +28,7 @@ from django.views.decorators.cache import cache_page
 from django_ical.views import ICalFeed
 
 
-from events.models import BaseEvent, Category, EventOccurrence
+from events.models import BaseEvent, Category, EventOccurrence, events_with_projection
 from meetings.models import Meeting
 from helpers.mixins import HasPermMixin
 
@@ -237,6 +237,11 @@ class AllFutureCalJsonView(BaseCalJsonView):
         return super(AllFutureCalJsonView, self).get(request, queryset)
 
 
+def _cal_classes(event, films):
+    """The CSS classes that colour a calendar event: its status, and the purple bar if its id is in ``films``."""
+    return 'cal-status-' + slugify(event.status) + (' cal-projection' if event.pk in films else '')
+
+
 def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None):
         """Calendar JSON for the public calendar: names and descriptions escaped, no occurrences. A range starts 30
         days early so events already under way show."""
@@ -255,12 +260,13 @@ def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None):
             queryset = queryset.filter(
                 datetime_end__lte=timestamp_to_datetime(to_date)
             )
+        films = events_with_projection([event.pk for event in queryset])
         objects_body = []
         for event in queryset:
             field = {
                 "title": conditional_escape(event.cal_name()),
                 "url": reverse('events:detail', args=[event.id]),
-                "className": 'cal-status-' + slugify(event.status),
+                "className": _cal_classes(event, films),
                 "start": timezone.make_naive(event.cal_start()).isoformat(),
                 "end": timezone.make_naive(event.cal_end()).isoformat(),
                 "description": event.location.name + " (" + event.location.building.shortname + "). " + conditional_escape(event.cal_desc()),
@@ -288,13 +294,14 @@ def generate_cal_json(queryset, from_date=None, to_date=None):
             queryset = queryset.filter(
                 datetime_end__lte=timestamp_to_datetime(to_date)
             )
+        films = events_with_projection([event.pk for event in queryset])
         objects_body = []
         for event in queryset:
             field = {
                 "id": event.cal_guid(),
                 "title": event.cal_name(),
                 "url": reverse('events:detail', args=[event.id]),
-                "className": 'cal-status-' + slugify(event.status),
+                "className": _cal_classes(event, films),
                 "start": timezone.make_naive(event.cal_start()).isoformat(),
                 "end": timezone.make_naive(event.cal_end()).isoformat(),
                 "description": event.location.name + " (" + event.location.building.shortname + "). " + event.cal_desc(),
@@ -307,7 +314,7 @@ def generate_cal_json(queryset, from_date=None, to_date=None):
                         "id": occurrence.cal_guid(),
                         "title": occurrence.cal_name(),
                         "url": reverse('events:detail', args=[occurrence.event.id]),
-                        "className": 'cal-status-' + slugify(occurrence.event.status),
+                        "className": _cal_classes(event, films),
                         "start": timezone.make_naive(occurrence.cal_start()).isoformat(),
                         "end": timezone.make_naive(occurrence.cal_end()).isoformat(),
                         "description": occurrence.cal_desc(),

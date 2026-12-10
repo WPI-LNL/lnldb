@@ -1,6 +1,7 @@
 {# What each event made or lost: billed, received, direct costs and margin. #}
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
+{% load projection_marks %}
 
 {% block fin_title %}Events{% endblock %}
 
@@ -81,10 +82,11 @@
                     </tr>
                 </thead>
                 <tbody>
+                    {% projection_rows rows as films %}
                     {% for row in rows %}
-                        <tr>
+                        <tr class="{{ row|projection_class:films }}">
                             <td>
-                                <a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>
+                                <a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}
                                 <div class="fin-muted">{{ row.event.datetime_start|date:"M j, Y" }}</div>
                             </td>
                             <td>

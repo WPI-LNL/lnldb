@@ -137,6 +137,8 @@ Pages
    * - ``/db/events/``
      - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``) and a calendar view
        (``?view=calendar``). Old per-status addresses redirect here.
+       ``?projection=`` picks a side: ``hide`` (Event Production) leaves out events that are only projection,
+       ``only`` (Projection) shows every event with a projection service, and the choice is remembered in a cookie.
      - ``views/list.py``
    * - ``/db/events/view/<id>/``
      - The event page (template ``uglydetail.html``)
@@ -156,6 +158,9 @@ Pages
    * - ``/db/``
      - Home: what the person can act on, built from sections
      - ``views/indices.py``, ``home.py``
+
+Every list marks an event that has a projection service with a purple bar at its left
+(``models.events_with_projection``), and so do the calendars.
 
 Who may open each list status is set by ``EVENT_VIEWS`` in ``data/navigation.py``, which also draws the tab row.
 

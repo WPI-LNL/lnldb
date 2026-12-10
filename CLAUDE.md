@@ -2,7 +2,7 @@
 
 The internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club: event requests from intake to billing, crew, meetings, equipment, members, and the club's books. Django 5.2 LTS, server-rendered templates, Bootstrap 5.3.9 with Bootstrap Icons. MySQL (MariaDB 10.5) in production, SQLite locally. CI runs Python 3.12 (what the server runs) and 3.14 on Linux.
 
-`PRODUCT.md` says who uses it and the product principles. Read it before any UI or UX work.
+`PRODUCT.md` says who uses it and the product principles, and `DESIGN.md` what the site looks like and why: what each colour means, the type scale, the shared pieces. Read both before any UI or UX work, and update `DESIGN.md` in the same change when a design rule changes.
 
 ## Where things are
 
@@ -27,6 +27,7 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 - **Every migration must work on MySQL and roll back.** Test it both ways on a copy before calling it done.
 - **Menus come only from `data/navigation.py`.** Give a new page's menu entry the same permission the page itself checks. The rule: the tab row owns navigation, and the page header owns the actions on that page.
 - **Bootstrap 5 only.** `data/tests/test_front_end.py` fails if Bootstrap 3 or 4 markup or a CDN link comes back. Every page has to work in both light and dark mode; see `docs/develop/front-end.rst`.
+- **Event Production is blue and Projection is purple, everywhere.** One switch (`lnl-partition`), one mark for a Projection row (`lnl-row-projection`, a thin purple bar at its left, never a filled row) and one tag. Every list of events or money carries the bar. Purple means nothing else. The bar is the maintainer's choice, so don't remove it because a design checker flags side bars. The rules are in `DESIGN.md`, "The two sides"; the classes and the `projection_marks` tags are in `docs/develop/front-end.rst`.
 - **`requirements.txt` and `requirements_server.txt` are generated.** Never edit them by hand. Change the lists in `requirements/` and regenerate both with `uv pip compile`; the commands and the rules are under "Dependencies" in `docs/develop/contribute.rst`. Only a package our own code imports goes in the lists.
 - **Don't copy Django's admin templates into `site_tmpl/admin/`.** Copies stop following Django upgrades; 39 stale ones crashed the admin on Django 5.2. The only override is `site_tmpl/admin/base_site.html` (LNL's name and colours); change the admin through `ModelAdmin` options or that file.
 - **No real data in anything public.** Screenshots, fixtures, PR text and docs use invented names and figures. The repository is public.

@@ -2,6 +2,7 @@
 {% load markdown_deux_tags %}
 {% load permissionif %}
 {% load lnldb_tags %}
+{% load projection_marks %}
 {% block title %}{{org}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
     {% if org.delinquent %}
@@ -125,11 +126,12 @@
                         </th>
                     </tr>
                     </thead>
+                    {% projection_rows events as films %}
                     {% for e in events %}
                         {% permission user has 'events.view_events' of e %}
-                    <tr>
+                    <tr class="{{ e|projection_class:films }}">
                         <td>
-                            <a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>
+                            <a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}
                         </td>
                         <td class="text-nowrap">{{ e.datetime_end|when }}</td>
                         <td>

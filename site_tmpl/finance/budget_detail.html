@@ -210,7 +210,7 @@
                                 <td></td>
                             </tr>
                             {% for line in group.lines %}
-                                <tr class="fin-budget-line" data-line="{{ line.pk }}" tabindex="0" aria-expanded="false">
+                                <tr class="fin-budget-line{% if line.is_projection %} lnl-row-projection{% endif %}" data-line="{{ line.pk }}" tabindex="0" aria-expanded="false">
                                     <td class="fin-line-indent">{% if line.number %}<code>{{ line.number }}</code>{% else %}<span class="fin-unknown" title="No Request ID yet">?</span>{% endif %}</td>
                                     <td>
                                         <span class="fin-line-caret" aria-hidden="true">&#9656;</span>{{ line.name }}

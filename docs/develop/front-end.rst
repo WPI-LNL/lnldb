@@ -33,6 +33,14 @@ loads only ``bootstrap.min.css``.
 Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for the finance dashboard.
 
 
+Design rules
+============
+
+``DESIGN.md`` at the top of the repository says what a page should look like and why: what each colour means, the type
+scale, and what not to do. Read it before changing a page. This document says which class, tag or partial draws each
+piece.
+
+
 Our own styles and scripts
 ==========================
 
@@ -147,6 +155,22 @@ something a class can say; the exceptions are a table column's width and what a 
   optional ``lnl-stat-sub`` (finance's tile; the event page's Billing tab uses it).
 - **Sections:** ``lnl-section-head`` with an ``h2.lnl-section-title`` and, at the right, a link or compact button.
 - **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
+- **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two
+  sides"). The switch is a ``btn-group lnl-partition`` whose chosen button has ``active is-event`` or
+  ``active is-projection``; the event list and its calendar include ``partials/_projection_filter.html``. A Projection
+  row has the class ``lnl-row-projection``, on a ``tr``, an ``lnl-row`` or a block, which draws a thin purple bar at its
+  left. A lone tag is ``lnl-tag lnl-tag-projection``. For a list of events, ``{% load projection_marks %}`` finds the
+  ones with projection in one query::
+
+      {% projection_rows events as films %}
+      {% for event in events %}
+          <tr class="{{ event|projection_class:films }}">
+              <td>{{ event.event_name }}{{ event|projection_word:films }}</td>
+
+  ``projection_word`` adds the word *Projection* for screen readers. Rows can also be crew chief records, hours,
+  reports, dicts with an ``event``, or finance's billing items. Colours: ``--lnl-production``, ``--lnl-projection``
+  (each with ``-bg`` and ``-border``) and ``--lnl-on-partition`` for words on the solid colour. A calendar event gets
+  ``cal-projection`` from ``events/cal.py``.
 - **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-secondary`` for any other,
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, and solid ``btn-danger`` only on the last step of
   a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
@@ -165,8 +189,8 @@ something a class can say; the exceptions are a table column's width and what a 
   ``partials/_calendar_subscribe.html`` in the modals block.
 
 ``data/tests/test_front_end.py`` (``DesignRuleTests``) fails on what a scan can catch: a size class (``btn-sm``,
-``form-control-sm``), a green or amber button outside the public pages, a Bootstrap badge instead of a tag, a
-``<style>`` block in a page template, a font size in points, a literal ``None``, ``True``, ``False`` or ``N/A`` in a
+``form-control-sm``), a green or amber button outside the public pages, a Bootstrap badge instead of a tag,
+Projection's purple written anywhere but ``lnl-theme.css``, a Projection row filled with colour, a ``<style>`` block in a page template, a font size in points, a literal ``None``, ``True``, ``False`` or ``N/A`` in a
 table cell, and a library loaded from a CDN. ``RemovingARowTests`` there fails on a ``DELETE`` box drawn outside the
 shared X.
 
@@ -178,8 +202,8 @@ The event list
 
 ``/db/events/`` is the one event list. ``?status=`` picks the list (``upcoming``, ``needs-chief``, ``pre-request``,
 ``prospective``, ``incoming``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``all``), ``?from=`` and
-``?to=`` narrow the dates, ``?view=calendar`` draws it as a calendar, and ``?projection=`` and ``?sort=`` work as
-before. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
+``?to=`` narrow the dates, ``?view=calendar`` draws it as a calendar, ``?projection=`` picks a side
+(``show`` for All, ``hide`` for Event Production, ``only`` for Projection), and ``?sort=`` sorts. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
 link with ``events.views.list.events_url(status, **filters)``. With no dates chosen a list shows every event it
 holds, back to 2001.
 

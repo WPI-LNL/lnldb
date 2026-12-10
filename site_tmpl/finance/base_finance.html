@@ -98,10 +98,10 @@
 
             <div class="fin-topbar-group">
                 <span class="fin-topbar-label">Partition</span>
-                <div class="btn-group fin-partition" role="group">
+                <div class="btn-group lnl-partition" role="group" aria-label="Partition">
                     {% for value, label in partition_options %}
                         <a href="{% filter_url partition=value %}"
-                           class="btn btn-outline-secondary {% if filter_state.partition == value %}active fin-partition-{{ value }}{% endif %}">
+                           class="btn btn-outline-secondary {% if filter_state.partition == value %}active is-{{ value }}" aria-current="true{% endif %}">
                             {{ label }}
                         </a>
                     {% endfor %}

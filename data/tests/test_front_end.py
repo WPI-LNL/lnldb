@@ -233,6 +233,54 @@ class DesignRuleTests(SimpleTestCase):
                     found.append('%s: %s' % (rel, value))
         self.assertEqual(found, [], 'use lnl-tag (lnl-tag-ok, -warn, -danger, -info)')
 
+    def test_projections_purple_is_written_once(self):
+        """ Purple means Projection (DESIGN.md, "The two sides"), and comes from --lnl-projection. """
+        purple = re.compile(r'#(?:6f42c1|c3aef0)\b', re.IGNORECASE)
+        found = []
+        for name in ('local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'public.css'):
+            with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
+                if purple.search(f.read()):
+                    found.append(name)
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                if purple.search(f.read()):
+                    found.append(rel)
+        self.assertEqual(found, [], 'use var(--lnl-projection)')
+
+    def test_a_projection_row_has_a_bar_and_no_fill(self):
+        """ The maintainer chose the thin purple bar over a tinted row, and it is the same rule on every page. """
+        rules = []
+        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css'):
+            with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
+                css = re.sub(r'/\*.*?\*/', ' ', f.read(), flags=re.S)
+            rules += [(name, body) for selector, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css)
+                      if 'row-projection' in selector]
+        self.assertEqual({name for name, body in rules}, {'lnl-theme.css'})
+        self.assertTrue(any('border-left: 3px solid var(--lnl-projection)' in body for name, body in rules))
+        for name, body in rules:
+            self.assertNotIn('background', body)
+            self.assertNotIn('--bs-table-bg', body)
+
+    def test_words_on_the_partition_switch_are_readable(self):
+        """ 4.5:1 on the solid blue and purple, in light and dark mode. """
+        def luminance(colour):
+            if len(colour) == 4:
+                colour = '#' + ''.join(c * 2 for c in colour[1:])
+            parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            parts = [p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+            return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+        with open(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
+            css = f.read()
+        values = {token: re.findall(r'--lnl-%s:\s*(#[0-9a-fA-F]+)' % token, css)
+                  for token in ('accent', 'projection', 'on-partition')}
+        for mode in (0, 1):
+            words = luminance(values['on-partition'][mode])
+            for side in ('accent', 'projection'):
+                fill = luminance(values[side][mode])
+                ratio = (max(words, fill) + 0.05) / (min(words, fill) + 0.05)
+                self.assertGreaterEqual(ratio, 4.5, '%s in %s mode' % (side, ('light', 'dark')[mode]))
+
     def test_no_style_blocks_in_page_templates(self):
         """ Styles live in the stylesheets. The exceptions: finance's no-script fallback, and a public page's own
         styles kept in the database ({{ styles }}). """

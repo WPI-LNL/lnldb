@@ -1,5 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
+{% load projection_marks %}
 
 {% block title %}My workorders | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -23,9 +24,10 @@
             </tr>
             </thead>
             <tbody>
+            {% projection_rows events as films %}
             {% for event in events %}
-                <tr>
-                    <td>{{ event.event_name }}{% if event.test_event %} <span class="lnl-tag">Test</span>{% endif %}</td>
+                <tr class="{{ event|projection_class:films }}">
+                    <td>{{ event.event_name }}{{ event|projection_word:films }}{% if event.test_event %} <span class="lnl-tag">Test</span>{% endif %}</td>
                     <td title="{{ event.datetime_end|when }}">{{ event.datetime_end|timesince }} ago</td>
                     <td>{{ event.location }}</td>
                     <td>{{ event.status }}</td>

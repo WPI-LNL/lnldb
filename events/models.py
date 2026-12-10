@@ -24,7 +24,7 @@ from django import forms
 from django.conf import settings
 from django.core.validators import MinLengthValidator
 from django.db import models, transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -518,6 +518,16 @@ class BaseEvent(PolymorphicModel):
             ("reopen_event", "Reopen a closed, declined, or cancelled event"),
         )
         ordering = ['-datetime_start']
+
+
+def events_with_projection(event_ids):
+    """Of these events, the ids of those with a projection service, whatever else is booked on them. One query for a
+    whole list, where ``has_projection`` asks about one event at a time."""
+    if not event_ids:
+        return set()
+    return set(BaseEvent.objects.filter(pk__in=event_ids).filter(
+        Q(serviceinstance__service__category__name='Projection') | Q(Event___projection__isnull=False)
+    ).values_list('pk', flat=True))
 
 
 # do not use ignore_duplicates=True because it does not follow relations

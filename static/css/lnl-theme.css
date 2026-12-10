@@ -52,6 +52,7 @@
     --lnl-projection: #6f42c1;
     --lnl-projection-bg: #f3effa;
     --lnl-projection-border: #e3d9f5;
+    --lnl-on-partition: #fff;         /* words on solid purple or blue */
 
     /* Chart colours: the same in both modes, so a chart means the same in either.
        Money in / good is green, money out / bad is red (finance's dashboard). */
@@ -110,10 +111,19 @@
     --lnl-projection: #c3aef0;
     --lnl-projection-bg: #2c2540;
     --lnl-projection-border: #44385f;
+    --lnl-on-partition: #1c1c1c;
 
     --lnl-highlight-bg: #5c4f12;
     --lnl-warning-row-bg: #4a2427;
     --lnl-strike-color: #8f979e;
+}
+
+/* The two sides of the club's work, everywhere on the site: Event Production is blue, Projection is purple. Event
+   Production's blue is the site's accent under its own name, so use this name when the colour means the side. */
+:root, [data-bs-theme] {
+    --lnl-production: var(--lnl-accent);
+    --lnl-production-bg: var(--lnl-accent-soft);
+    --lnl-production-border: var(--lnl-accent-border);
 }
 
 /* Bootstrap's own variables, pointed at the tokens, so every component Bootstrap draws
@@ -303,7 +313,7 @@ code {
 
 /* Every second row is tinted, in every table, with no class to remember. Bootstrap lays
    --bs-table-bg-type over the cell's own background, so a row that already has a colour
-   (expired, Projection) keeps it, and a row under the pointer or linked to with #id still
+   (expired, delinquent) keeps it, and a row under the pointer or linked to with #id still
    stands out.
      Only rows that show are counted, so the pattern holds while a find box hides some.
      lnl-row-apart: a heading, a total or a divider. It has its own background and is not counted.
@@ -723,7 +733,7 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
     vertical-align: .15em;
     white-space: nowrap;
 }
-.lnl-page-title .lnl-status { vertical-align: .3em; }
+.lnl-page-title .lnl-status, .lnl-page-title .lnl-tag { vertical-align: .3em; }
 /* Alone in a table cell (a status column) a tag lines up with the column. */
 .table td > .lnl-tag:only-child, .table td > .lnl-status:only-child { margin-left: 0; }
 .lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
@@ -742,6 +752,39 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-tag-warn { border-color: var(--lnl-warn-border); background: var(--lnl-warn-bg); color: var(--lnl-warn); }
 .lnl-tag-ok { border-color: var(--lnl-ok-border); background: var(--lnl-ok-bg); color: var(--lnl-ok); }
 .lnl-tag-info { border-color: var(--lnl-accent-border); background: var(--lnl-accent-soft); color: var(--lnl-accent); }
+.lnl-tag-projection { border-color: var(--lnl-projection-border); background: var(--lnl-projection-bg); color: var(--lnl-projection); }
+/* ---- Event Production and Projection --------------------------------------------
+   One set of marks for the whole site. DESIGN.md, "The two sides", has the rules.
+
+   The switch that picks a side: the chosen side is solid in its colour, All is grey. */
+.lnl-partition .btn.is-event {
+    --bs-btn-active-bg: var(--lnl-production);
+    --bs-btn-active-border-color: var(--lnl-production);
+    --bs-btn-active-color: var(--lnl-on-partition);
+}
+.lnl-partition .btn.is-projection {
+    --bs-btn-active-bg: var(--lnl-projection);
+    --bs-btn-active-border-color: var(--lnl-projection);
+    --bs-btn-active-color: var(--lnl-on-partition);
+}
+/* A Projection row: a thin purple bar down its left edge, and no fill, so the row keeps its stripe. It works on a
+   table row, a list row or a block. The bar is laid over the row, so nothing shifts. A table row can't draw it itself
+   (the browser makes an extra cell of it, and every column moves), so each cell draws the same bar at the row's edge,
+   and it stays when the first columns are hidden. The maintainer chose this bar over a tinted row; a design checker
+   that objects to side bars is wrong about this one. */
+.lnl-row-projection { position: relative; }
+.lnl-row-projection:not(tr)::before,
+tr.lnl-row-projection > *::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-left: 3px solid var(--lnl-projection);
+    pointer-events: none;
+}
+
 /* Bootstrap badges written by older templates and filters take the same shape. */
 .badge {
     --bs-badge-font-size: var(--lnl-fs-label);
@@ -952,6 +995,23 @@ label, .form-label { font-weight: 700; }
 /* The key under a calendar: one chip per colour. */
 .lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }
 .lnl-cal-key .lnl-tag { margin: 0; border: 0; color: #fff; }
+/* A calendar event's fill is its status, so projection is the same purple bar at its left, with a hairline of the
+   page's background between the two colours. */
+.fc .cal-projection {
+    border-left: 4px solid var(--lnl-projection) !important;
+    box-shadow: inset 1px 0 0 var(--bs-body-bg);
+}
+/* On a narrow screen the calendar is a list, a table whose outer borders FullCalendar hides, so the first cell draws
+   the bar inside itself. */
+.fc .fc-list-event.cal-projection { box-shadow: none; }
+.fc-list-event.cal-projection > td:first-child { box-shadow: inset 4px 0 0 var(--lnl-projection), inset 5px 0 0 var(--bs-body-bg); }
+.lnl-cal-key-projection {
+    padding-left: 6px;
+    border-left: 4px solid var(--lnl-projection);
+    font-size: var(--lnl-fs-label);
+    font-weight: 600;
+    line-height: 1.45;
+}
 .lnl-cal-tip .tooltip-inner { max-width: 22rem; text-align: left; white-space: pre-wrap; }
 
 /* Chart.js draws on a canvas; lnl.js gives it the mode's text and grid colours. */
@@ -1082,6 +1142,16 @@ label, .form-label { font-weight: 700; }
     .lnl-stack-table > tbody > tr > td[data-col="event_name"] { font-size: var(--lnl-fs-panel); padding-left: 0; padding-bottom: .2rem; }
     .lnl-stack-table > tbody > tr > td[data-col="event_name"]::before { display: none; }
     .lnl-stack-table > tbody > tr > td.d-none { display: none; }
+    /* Here a row is a block and its cells are positioned, so the row draws its own Projection bar. */
+    .lnl-stack-table tr.lnl-row-projection > *::after { content: none; }
+    .lnl-stack-table tr.lnl-row-projection::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        border-left: 3px solid var(--lnl-projection);
+    }
     .lnl-table-wrap { overflow-x: visible; }
 }
 

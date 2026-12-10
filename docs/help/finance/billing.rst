@@ -75,7 +75,7 @@ the books start shows a **?**, because its payments were never imported, so what
 **Fiscal year.** The fiscal year in the top bar shows only events that started in that year. Each tab says how many
 more are in other years, because a show in June is often billed in July. Click the link to see them.
 
-**Partition.** *Projection* shows film showings: events whose only services are Projection. A multi-bill counts as
+**Partition.** A purple bar at the left of a row means an event on it has projection. *Projection* shows film showings: events whose only services are Projection. A multi-bill counts as
 Projection when every event on it does. *Event Production* shows everything else.
 
 

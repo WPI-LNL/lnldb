@@ -323,7 +323,9 @@ The colours are the site's tokens, set once for light mode and again under
 ``finance.css`` names them ``--fin-*`` and holds finance's type scale. A page's white
 surfaces are ``--fin-surface``, never a written ``#fff``. Any colour that
 carries words clears 4.5:1 against what it sits on, in both modes, and ``--fin-faint`` is for
-marks, never words. Status badges are ``fin-tag``; the badge filters also give them the site's ``lnl-tag``, so they look the same on the event page, which does not load ``finance.css``. Spacing that a component does
+marks, never words. A Projection row has the class ``lnl-row-projection``, the
+site's thin purple bar, and the partition switch is the site's ``lnl-partition`` (``DESIGN.md``, "The two sides").
+Status badges are ``fin-tag``; the badge filters also give them the site's ``lnl-tag``, so they look the same on the event page, which does not load ``finance.css``. Spacing that a component does
 not set itself uses the small ``fin-m*`` classes at the end of the file; inline
 styles are left only for table column widths and for what a script toggles or a
 value decides.

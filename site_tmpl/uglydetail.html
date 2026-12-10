@@ -20,6 +20,7 @@
             <h1 class="lnl-page-title">
                 {% if event.icon %}<span class="bi bi-{{ event.icon }} me-1" aria-hidden="true"></span>{% endif %}{{ event }}
                 <span class="lnl-status lnl-status-{{ next_step.0 }}">{{ event.status }}</span>
+                {% if event.has_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
             </h1>
             <div class="lnl-page-sub">
                 {{ event.datetime_start|daterange:event.datetime_end }}
@@ -913,7 +914,7 @@
                                     </thead>
                                     <tbody>
                                     {% for entry, share in finance_entries %}
-                                        <tr>
+                                        <tr{% if entry.is_projection %} class="lnl-row-projection"{% endif %}>
                                             <td class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                                             <td>
                                                 <a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:"(untitled)" }}</a>
@@ -928,7 +929,7 @@
                                                 {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|default:"—" }}
                                                 {% else %}<span class="text-muted">encumbrance</span>{% endif %}
                                             </td>
-                                            <td>{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag" title="Filed in the Projection partition">Projection</span>{% endif %}</td>
+                                            <td>{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag lnl-tag-projection" title="Filed in the Projection partition">Projection</span>{% endif %}</td>
                                             <td>{{ entry|status_badge }}</td>
                                             {% if share is not None %}
                                                 <td class="num {{ share|money_class }}">{{ share|money }}</td>
