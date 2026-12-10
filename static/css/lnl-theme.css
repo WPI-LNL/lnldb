@@ -544,20 +544,84 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-links li { padding: .45rem .25rem; border-bottom: 1px solid var(--bs-border-color); }
 .lnl-links .bi { font-size: .75em; color: var(--bs-secondary-color); }
 
-/* On a phone at the venue: check in first. */
-.lnl-checkin {
+/* Home's quick links: a row of tiles, each icon on a chip in the link's own colour
+   (--lnl-link, set per link in the admin). The icon is mixed toward the mode's
+   strongest text colour, so a dark colour still reads in dark mode and a pale one
+   in light mode. */
+.lnl-quicklinks {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
-    margin-bottom: 1rem;
-    padding: .75rem 1rem;
-    border: 1px solid var(--bs-success-border-subtle);
-    border-radius: var(--bs-border-radius);
-    background-color: var(--bs-success-bg-subtle);
-    color: var(--bs-success-text-emphasis);
+    margin: -.25rem 0 1.75rem;
 }
-.lnl-checkin span { flex: 1 1 100%; font-weight: 600; }
+.lnl-quicklink {
+    --lnl-link: var(--lnl-accent);
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 2.75rem;
+    padding: .35rem .85rem .35rem .35rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .5rem;
+    background-color: var(--lnl-surface);
+    color: var(--bs-emphasis-color);
+    font-size: var(--lnl-fs-panel);
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color .15s ease-out, background-color .15s ease-out;
+}
+.lnl-quicklink:hover {
+    border-color: color-mix(in srgb, var(--lnl-link) 55%, var(--bs-border-color));
+    background-color: color-mix(in srgb, var(--lnl-link) 6%, var(--lnl-surface));
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+}
+.lnl-quicklink:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--lnl-link) 70%, var(--bs-emphasis-color));
+    outline-offset: 2px;
+}
+.lnl-quicklink-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: .375rem;
+    background-color: color-mix(in srgb, var(--lnl-link) 18%, transparent);
+    color: color-mix(in srgb, var(--lnl-link) 80%, var(--bs-emphasis-color));
+    font-size: 1rem;
+}
+[data-bs-theme="dark"] .lnl-quicklink-icon {
+    background-color: color-mix(in srgb, var(--lnl-link) 28%, transparent);
+    color: color-mix(in srgb, var(--lnl-link) 55%, var(--bs-emphasis-color));
+}
+.lnl-quicklink-out { margin-left: -.25rem; color: var(--bs-secondary-color); font-size: .75em; }
+.lnl-quicklinks-edit { margin-left: auto; color: var(--bs-secondary-color); font-size: var(--lnl-fs-body); }
+.lnl-quicklinks-edit:hover { color: var(--bs-link-hover-color); }
+@media (prefers-reduced-motion: reduce) { .lnl-quicklink { transition: none; } }
+
+/* While an event is on: check in (or out) first, above everything else on Home. */
+.lnl-checkin {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    margin-bottom: 1rem;
+    padding: .6rem .6rem .6rem 1rem;
+    border: 1px solid var(--lnl-ok-border);
+    border-radius: var(--bs-border-radius);
+    background-color: var(--lnl-ok-bg);
+    color: var(--bs-emphasis-color);
+}
+.lnl-checkin-icon { color: var(--lnl-ok); font-size: 1.1rem; }
+.lnl-checkin-text { flex: 1 1 0; min-width: 12rem; margin: 0; font-weight: 600; }
+.lnl-checkin-text a { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
+@media (max-width: 575.98px) {
+    .lnl-checkin .btn { flex: 1 1 100%; }
+}
+.lnl-section-note { margin: -.35rem 0 .5rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
 
 
 /* ---- List filters: one line of plain controls above a list -------------------- */

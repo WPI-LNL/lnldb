@@ -7,8 +7,10 @@ from django.contrib.auth.models import Group, Permission
 from django.test import TestCase
 from django.utils import timezone
 
+from data.models import HomeSection
 from events import home
-from events.models import CCReport, Hours
+from events.models import CCReport, CrewAttendanceRecord, Hours
+from meetings.models import Meeting, MeetingType
 from events.tests.generators import CCInstanceFactory, Event2019Factory, UserFactory
 
 
@@ -28,16 +30,17 @@ class HomeTests(TestCase):
     def setUp(self):
         self.now = timezone.now()
 
-    def test_new_member_sees_only_their_empty_next_events(self):
+    def test_new_member_sees_their_empty_next_events_term_and_whats_on(self):
         user = _member()
-        sections = home.build(user)
-        self.assertEqual([s.key for s in sections], ['next'])
-        self.assertEqual(sections[0].rows, [])
-        self.assertTrue(sections[0].empty)
+        sections = {s.key: s for s in home.build(user)}
+        self.assertEqual(set(sections), {'next', 'term', 'soon'})
+        self.assertEqual(sections['next'].rows, [])
+        self.assertTrue(sections['next'].empty)
+        self.assertEqual([n for label, n, url in sections['term'].counts], [0, 0.0, 0])
 
-    def test_client_sees_no_member_sections(self):
+    def test_client_sees_only_their_requests(self):
         client = UserFactory.create(password='x', is_superuser=False)
-        self.assertEqual(_keys(client), [])
+        self.assertEqual(_keys(client), ['requests'])
 
     def test_next_events_shows_chief_and_crew_roles(self):
         user = _member()
@@ -100,3 +103,105 @@ class HomeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Your next events')
         self.assertContains(response, 'Waiting for approval')
+
+
+class HomeSectionAdminTests(TestCase):
+    """ The admin's Home sections (data.HomeSection) switch sections off, order them, and keep them to groups. """
+
+    def test_every_section_is_seeded(self):
+        self.assertEqual(HomeSection.objects.count(), 10)
+
+    def test_switched_off_section_is_not_built(self):
+        HomeSection.objects.filter(key='term').update(active=False)
+        self.assertNotIn('term', _keys(_member()))
+
+    def test_section_kept_to_a_group(self):
+        officers = Group.objects.get_or_create(name='Officer')[0]
+        HomeSection.objects.get(key='term').groups.add(officers)
+        self.assertNotIn('term', _keys(_member()))
+        officer = _member()
+        officer.groups.add(officers)
+        self.assertIn('term', _keys(officer))
+
+    def test_groups_never_skip_the_permission(self):
+        HomeSection.objects.get(key='approve').groups.add(Group.objects.get_or_create(name='Active')[0])
+        self.assertNotIn('approve', _keys(_member()))
+
+    def test_order_and_place(self):
+        HomeSection.objects.filter(key='next').update(order=99)
+        main = [s.key for s in home.build(_member('can_chief_event', 'view_events')) if s.place == 'main']
+        self.assertEqual(main, ['chief', 'next'])
+
+    def test_admin_lists_open(self):
+        self.client.force_login(UserFactory.create(password='x', is_superuser=True, is_staff=True))
+        for url in ('/admin/data/homesection/', '/admin/data/homesection/?o=3', '/admin/data/quicklink/'):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_section_without_a_row_still_shows(self):
+        HomeSection.objects.filter(key='term').delete()
+        self.assertIn('term', _keys(_member()))
+
+
+class NewHomeSectionTests(TestCase):
+    def setUp(self):
+        self.now = timezone.now()
+        self.general = MeetingType.objects.get_or_create(name='General')[0]
+        self.exec_board = MeetingType.objects.get_or_create(name='Exec')[0]
+
+    def test_next_meeting_defaults_to_general(self):
+        Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=3))
+        Meeting.objects.create(meeting_type=self.exec_board, datetime=self.now + timedelta(days=2))
+        Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=30))
+        rows = [s for s in home.build(_member()) if s.key == 'meeting'][0].rows
+        self.assertEqual([r['meeting'].meeting_type for r in rows], [self.general])
+
+    def test_next_meeting_follows_the_kinds_you_attend(self):
+        user = _member()
+        past = Meeting.objects.create(meeting_type=self.exec_board, datetime=self.now - timedelta(days=7))
+        past.attendance.add(user)
+        Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=3))
+        Meeting.objects.create(meeting_type=self.exec_board, datetime=self.now + timedelta(days=2))
+        rows = [s for s in home.build(user) if s.key == 'meeting'][0].rows
+        self.assertEqual([r['meeting'].meeting_type for r in rows], [self.exec_board])
+
+    def test_no_meeting_section_without_a_meeting(self):
+        self.assertNotIn('meeting', _keys(_member()))
+
+    def test_this_term_counts_events_hours_and_general_meetings(self):
+        user = _member()
+        event = Event2019Factory(approved=True, datetime_start=self.now - timedelta(hours=5),
+                                 datetime_end=self.now - timedelta(hours=2))
+        Hours.objects.create(event=event, user=user, hours=2.5)
+        meeting = Meeting.objects.create(meeting_type=self.general, datetime=self.now - timedelta(hours=1))
+        meeting.attendance.add(user)
+        term = [s for s in home.build(user) if s.key == 'term'][0]
+        self.assertEqual([n for label, n, url in term.counts], [1, 2.5, 1])
+
+    def test_check_in_bar_while_an_event_is_on(self):
+        user = _member()
+        self.assertNotIn('checkin', _keys(user))
+        event = Event2019Factory(approved=True, datetime_start=self.now - timedelta(hours=1),
+                                 datetime_end=self.now + timedelta(hours=2))
+        CCInstanceFactory(event=event, crew_chief=_member(), setup_start=self.now - timedelta(hours=2))
+        bar = [s for s in home.build(user) if s.key == 'checkin'][0]
+        self.assertEqual(bar.place, 'banner')
+        self.assertEqual(bar.rows[0]['events'], [event])
+
+    def test_check_out_once_checked_in(self):
+        user = _member()
+        event = Event2019Factory(approved=True)
+        CrewAttendanceRecord.objects.create(user=user, event=event)
+        bar = [s for s in home.build(user) if s.key == 'checkin'][0]
+        self.assertEqual(bar.rows[0], {'checked_in': event})
+
+    def test_home_page_draws_the_new_sections(self):
+        user = _member()
+        user.onboarded = True
+        user.save()
+        CrewAttendanceRecord.objects.create(user=user, event=Event2019Factory(event_name='Gig', approved=True))
+        Meeting.objects.create(meeting_type=self.general, datetime=self.now + timedelta(days=3))
+        self.client.force_login(user)
+        response = self.client.get('/db/')
+        self.assertContains(response, 'Check out')
+        self.assertContains(response, 'General meeting')
+        self.assertContains(response, 'This term')

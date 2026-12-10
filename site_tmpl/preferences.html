@@ -1,0 +1,124 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Preferences (accounts.views.user_preferences, accounts.forms.UserPreferencesForm):
+    how LNLDB reaches you. One table of notifications with an Email and a Slack
+    column; then which changes to an event you hear about, and which meetings
+    send you a calendar invite. The light or dark mode lives in the top bar's
+    switch, not here.
+{% endcomment %}
+{% block title %}Preferences | Lens and Lights at WPI{% endblock %}
+{% block content %}
+    <div class="lnl-page-head">
+        <div class="lnl-page-heading">
+            <a class="lnl-page-back" href="{% url 'accounts:detail' request.user.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Your profile</a>
+            <h1 class="lnl-page-title">Preferences</h1>
+            <div class="lnl-page-sub">How LNLDB reaches you. Slack messages go to the Slack account with your email address, {{ request.user.email|default:"once you add one to your profile" }}.</div>
+        </div>
+    </div>
+
+    <form method="post" class="lnl-prefs" novalidate>
+        {% csrf_token %}
+        {% if form.errors %}
+            <div class="alert alert-danger" role="alert">Nothing was saved. {% for field in form %}{% for error in field.errors %}{{ error }} {% endfor %}{% endfor %}{{ form.non_field_errors|join:" " }}</div>
+        {% endif %}
+
+        <section class="lnl-section" aria-labelledby="prefs-notify-title">
+            <h2 class="lnl-section-title" id="prefs-notify-title">Notifications</h2>
+            <table class="table lnl-pref-table">
+                <thead>
+                    <tr><th scope="col">When</th><th scope="col" class="lnl-pref-channel">Email</th><th scope="col" class="lnl-pref-channel">Slack</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <span class="lnl-pref-name">You're made crew chief</span>
+                            <span class="lnl-pref-help">The email carries the workorder and a calendar invite.</span>
+                        </th>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.cc_add_email what="You're made crew chief, by email" %}</td>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.cc_add_slack what="You're made crew chief, on Slack" %}</td>
+                    </tr>
+                    <tr{% if form.cc_report_email.errors %} class="lnl-pref-error"{% endif %}>
+                        <th scope="row">
+                            <span class="lnl-pref-name">Crew chief report reminders</span>
+                            <span class="lnl-pref-help">While a report for an event you chiefed is missing. Email, Slack or both.</span>
+                        </th>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.cc_report_email what="Report reminders, by email" %}</td>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.cc_report_slack what="Report reminders, on Slack" %}</td>
+                    </tr>
+                    <tr{% if form.event_edit_email.errors %} class="lnl-pref-error"{% endif %}>
+                        <th scope="row">
+                            <span class="lnl-pref-name">An event you chief changes</span>
+                            <span class="lnl-pref-help">For the details chosen <a href="#prefs-fields-title">below</a>. Email, Slack or both.</span>
+                        </th>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.event_edit_email what="Event changes, by email" %}</td>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with field=form.event_edit_slack what="Event changes, on Slack" %}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <span class="lnl-pref-name">Crew chiefs needed</span>
+                            {% if cc_needed_optional %}
+                                <span class="lnl-pref-help">Sent to the gr-lnl-needcc and lnl-active mailing lists. Leave them in Outlook, or <a href="https://lnl.wpi.edu/legal/opt-out" target="_blank" rel="noopener">opt out</a>.</span>
+                            {% else %}
+                                <span class="lnl-pref-help">An alert whenever the VP needs crew chiefs for an event.</span>
+                            {% endif %}
+                        </th>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="Crew chiefs needed, by email: always on" %}</td>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="Crew chiefs needed, on Slack: always on" %}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <span class="lnl-pref-name">LNL News</span>
+                            <span class="lnl-pref-help">Club news and meeting notices from lnl-news@wpi.edu. Leave it in Outlook, or <a href="https://lnl.wpi.edu/legal/opt-out" target="_blank" rel="noopener">opt out</a>.</span>
+                        </th>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="LNL News, by email: managed in Outlook" %}</td>
+                        <td class="lnl-pref-channel"><span class="lnl-na" title="Not sent on Slack">–</span></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <span class="lnl-pref-name">Account and system notices</span>
+                            <span class="lnl-pref-help">General notices about your account and LNLDB. These can't be turned off.</span>
+                        </th>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="Account notices, by email: always on" %}</td>
+                        <td class="lnl-pref-channel">{% include 'partials/_pref_box.html' with fixed=True what="Account notices, on Slack: always on" %}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" name="{{ form.ignore_user_action.html_name }}" id="{{ form.ignore_user_action.id_for_label }}"{% if form.ignore_user_action.value %} checked{% endif %}>
+                <label class="form-check-label" for="{{ form.ignore_user_action.id_for_label }}">Don't notify me about changes I make myself</label>
+            </div>
+        </section>
+
+        <section class="lnl-section" aria-labelledby="prefs-fields-title">
+            <h2 class="lnl-section-title" id="prefs-fields-title">Event changes you hear about</h2>
+            <p class="lnl-pref-lead">When one of these changes on an event you chief:</p>
+            <ul class="lnl-pref-grid">
+                {% for label in form.always_fields %}
+                    <li><label class="form-check"><input class="form-check-input" type="checkbox" checked disabled> <span class="form-check-label">{{ label }}</span> <span class="lnl-pref-always">always</span></label></li>
+                {% endfor %}
+                {% for box in form.event_edited_field_subscriptions %}
+                    <li><label class="form-check" for="{{ box.id_for_label }}"><input class="form-check-input" type="checkbox" name="{{ box.data.name }}" value="{{ box.data.value }}" id="{{ box.id_for_label }}"{% if box.data.selected %} checked{% endif %}> <span class="form-check-label">{{ box.choice_label }}</span></label></li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="lnl-section" aria-labelledby="prefs-invites-title">
+            <h2 class="lnl-section-title" id="prefs-invites-title">Calendar invites</h2>
+            <p class="lnl-pref-lead">Send me a calendar invite for these meetings, apart from the meeting notice:</p>
+            {% if form.meeting_invite_subscriptions.field.queryset.exists %}
+                <ul class="lnl-pref-grid">
+                    {% for box in form.meeting_invite_subscriptions %}
+                        <li><label class="form-check" for="{{ box.id_for_label }}"><input class="form-check-input" type="checkbox" name="{{ box.data.name }}" value="{{ box.data.value }}" id="{{ box.id_for_label }}"{% if box.data.selected %} checked{% endif %}> <span class="form-check-label">{{ box.choice_label }}</span></label></li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="lnl-empty">No kinds of meeting yet.</p>
+            {% endif %}
+        </section>
+
+        <div class="lnl-pref-actions">
+            <button type="submit" class="btn btn-primary">Save preferences</button>
+            <a class="btn btn-outline-secondary" href="{% url 'accounts:detail' request.user.pk %}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% comment %}
+    One tick box of the preferences table (preferences.html): a form field, or
+    with fixed=True a ticked box that can't be changed. `what` names it for
+    screen readers, since the column heading alone doesn't say which row.
+{% endcomment %}{% if fixed %}<input class="form-check-input" type="checkbox" checked disabled aria-label="{{ what }}">{% else %}<input class="form-check-input" type="checkbox" name="{{ field.html_name }}" id="{{ field.id_for_label }}" aria-label="{{ what }}"{% if field.value %} checked{% endif %}{% if field.errors %} aria-invalid="true"{% endif %}>{% endif %}

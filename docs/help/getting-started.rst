@@ -16,9 +16,11 @@ The bar across the top of every page (1) lists the parts of the LNLDB you can us
 `Meetings`, `Equipment` and `Finance`, each shown only if you have access to it. Under it, the part you are in has a
 row of tabs, and its main action (such as `Add event`) on the right. On a phone, the parts are behind the menu button.
 
-`Home` shows your own work: the events you are crewing next, the crew chief reports and hours you still owe, and, for
-officers, what is waiting on them. LNL members also find *Quick links* to our other services, such as the Wiki and
-Slack, on the right of `Home` (2). To come back to `Home`, click `LNLDB` in the top left corner.
+`Home` shows your own work: the events you are crewing next, the crew chief reports and hours you still owe, your
+next meeting, how many events, hours and General meetings you have this term, and, for officers, what is waiting on
+them. While an event is on, a green bar at the top lets you check in, and check out again when you leave. LNL members also find *Quick links* to our other services, such as the Wiki and
+Slack, in a row of buttons at the top of `Home` (2). Officers choose these links, and who sees each one, in the admin
+site under *Quick links*, and can switch parts of `Home` off or keep them to some groups under *Home sections*. To come back to `Home`, click `LNLDB` in the top left corner.
 
 Your name in the top right corner (3) opens a menu with your profile, your preferences and `Log out`.
 

@@ -1,7 +1,6 @@
 import datetime
 import os
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Avg, Count, Q
 from django.http import HttpResponse, HttpResponseRedirect
@@ -9,6 +8,7 @@ from django.shortcuts import render, reverse
 from django.utils import timezone
 
 from events.charts import SurveyVpChart, SurveyCrewChart, SurveyPricelistChart, SurveyLnlChart
+from data.models import QuickLink
 from events import home
 from events.models import BaseEvent
 from helpers.challenges import is_officer
@@ -29,11 +29,6 @@ def index(request):
 def admin(request, msg=None):
     """ Member landing page """
     context = {'msg': msg}
-
-    if settings.LANDING_TIMEDELTA:
-        delta = settings.LANDING_TIMEDELTA
-    else:
-        delta = 48
 
     # Check for onboarding pages (if coming from an onboarding page, mark as viewed)
     referer = request.META.get('HTTP_REFERER', '')
@@ -59,31 +54,12 @@ def admin(request, msg=None):
     if next_screen:
         return HttpResponseRedirect(reverse('pages:onboarding-screen', args=[next_screen.slug]))
 
-    # fuzzy delta
-    now = timezone.now()
-    today_min = timezone.make_aware(datetime.datetime.combine(now.date(), datetime.time.min))
-
-    end = now + datetime.timedelta(hours=delta)
-    end_max = timezone.make_aware(datetime.datetime.combine(end.date(), datetime.time.max))
-
-    # get upcoming and ongoing events
-    events = BaseEvent.objects.filter(
-        Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))).order_by(
-        'datetime_start').filter(approved=True).exclude(Q(closed=True) | Q(cancelled=True))
-    context['events'] = events
-
-    context['tznow'] = now
-
-    # get ongoing events for self-crew feature
-    selfcrew_events = BaseEvent.objects.filter(
-        Q(closed=False) & Q(cancelled=False), ccinstances__setup_start__lte=now,
-        datetime_end__gte=(now - datetime.timedelta(hours=3))).distinct()
-    context['selfcrew_events'] = selfcrew_events
-
-    # What this person can act on: see events/home.py for who sees what, and why.
-    context['sections'] = home.build(request.user, now)
-    if not request.user.is_lnl:
-        context['my_requests'] = request.user.submitter.filter(datetime_end__gte=now)            .exclude(cancelled=True).select_related('location').order_by('datetime_start')[:10]
+    # What this person can act on: see events/home.py for who sees what, and why,
+    # and the admin's Home sections (data.HomeSection) for what is switched off or limited.
+    sections = home.build(request.user, timezone.now())
+    for place in ('banner', 'main', 'side', 'foot'):
+        context[place] = [s for s in sections if s.place == place]
+    context['quick_links'] = QuickLink.objects.visible_to(request.user)
 
     return render(request, 'admin.html', context)
 

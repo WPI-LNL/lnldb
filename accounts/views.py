@@ -436,28 +436,20 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
 
 @login_required
 def user_preferences(request):
-    """Update a user's account preferences (only visible to the user)"""
-    context = {'title': 'My preferences', 'submit_btn': {'text': 'Save'}}
-    user = request.user
-
-    context['user'] = user
+    """ How LNLDB reaches this person (only they see it). Saving stays on the page. """
     prefs, created = UserPreferences.objects.get_or_create(user=request.user)
-    form = forms.UserPreferencesForm(instance=prefs)
-    if request.POST:
-        form = forms.UserPreferencesForm(request.POST, instance=prefs)
-        if form.is_valid():
-            obj = form.save(commit=False)
-            obj.event_edited_field_subscriptions += ['location', 'datetime_setup_complete', 'datetime_start', 'datetime_end']
-            obj.save()
-            form.save_m2m()
-            messages.success(request, "Your preferences have been updated successfully!")
-            return HttpResponseRedirect(reverse("accounts:detail", args=[user.pk]))
-        else:
-            form_data = form.cleaned_data
-            form_data['srv'] = ['email', 'slack', 'sms']
-            form.data = form_data
-    context['form'] = form
-    return render(request, 'form_centered.html', context)
+    form = forms.UserPreferencesForm(request.POST or None, instance=prefs)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Preferences saved.')
+        return HttpResponseRedirect(reverse('accounts:preferences'))
+    groups = request.user.group_str
+    context = {
+        'form': form,
+        # Crew chief requests go to every member through a mailing list: only someone not active can leave it.
+        'cc_needed_optional': 'Inactive' in groups or 'Unclassified' in groups,
+    }
+    return render(request, 'preferences.html', context)
 
 
 @login_required

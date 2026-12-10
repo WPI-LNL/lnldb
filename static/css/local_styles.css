@@ -218,3 +218,21 @@ td .wmd-input { height: 100px; }
 /* The client survey's rating scale: the choices spread across one line, a rule under each question. */
 .lnl-survey-scale { display: flex; justify-content: space-evenly; padding-bottom: 1rem; border-bottom: 1px solid var(--lnl-border-strong); }
 .lnl-survey-option { flex: 1 1 0; text-align: center; }
+
+/* Preferences (preferences.html): one table of notifications with an Email and a Slack column, then grids of tick boxes. */
+.lnl-prefs { max-width: 52rem; }
+.lnl-pref-table { margin-bottom: 1rem; }
+.lnl-pref-table tbody th { font-weight: normal; padding-top: .6rem; padding-bottom: .6rem; }
+.lnl-pref-table td { vertical-align: middle; }
+.lnl-pref-channel { width: 5.5rem; text-align: center; }
+.lnl-pref-channel .form-check-input { width: 1.15em; height: 1.15em; margin: 0; float: none; }
+.lnl-pref-channel .form-check-input:disabled { opacity: .45; }
+.lnl-pref-name { display: block; font-weight: 600; color: var(--bs-emphasis-color); }
+.lnl-pref-help { display: block; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); }
+.lnl-pref-error > * { background-color: var(--lnl-alert-bg); }
+.lnl-pref-lead { margin-bottom: .5rem; color: var(--bs-secondary-color); }
+.lnl-pref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .15rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.lnl-pref-grid .form-check { margin: 0; padding-top: .3rem; padding-bottom: .3rem; cursor: pointer; }
+.lnl-pref-grid .form-check-input:disabled ~ .form-check-label { opacity: 1; color: var(--bs-secondary-color); }
+.lnl-pref-always { color: var(--lnl-faint); font-size: var(--lnl-fs-caption); }
+.lnl-pref-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }

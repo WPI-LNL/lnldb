@@ -396,23 +396,20 @@ class AccountsTestCase(ViewTestCase):
         # Check that user preferences object exists (if it didn't already)
         self.assertTrue(models.UserPreferences.objects.filter(user=self.user).exists())
 
-        # Check form submissions (including required subscriptions)
+        # Report reminders need email, Slack or both: nothing ticked is refused, and nothing is saved.
         invalid_user_data = {
-            'theme': '',
-            'cc_add_subscriptions': ['email', 'slack'],
-            'cc_report_reminders': 'slack',
-            'event_edited_notification_methods': 'email',
+            'cc_add_email': 'on', 'cc_add_slack': 'on',
+            'event_edit_email': 'on',
             'event_edited_field_subscriptions': [],
-            'ignore_user_action': 'on'
+            'ignore_user_action': 'on',
         }
 
         valid_user_data = {
-            'theme': 'default',
-            'cc_add_subscriptions': ['email', 'slack'],
-            'cc_report_reminders': 'slack',
-            'event_edited_notification_methods': 'all',
+            'cc_add_slack': 'on',
+            'cc_report_slack': 'on',
+            'event_edit_email': 'on', 'event_edit_slack': 'on',
             'event_edited_field_subscriptions': ['event_name'],
-            'ignore_user_action': 'on'
+            'ignore_user_action': 'on',
         }
 
         prefs = models.UserPreferences.objects.get(user=self.user)
@@ -420,18 +417,46 @@ class AccountsTestCase(ViewTestCase):
         self.associate.user_set.add(self.user)
 
         # Invalid submission
-        self.assertOk(self.client.post(reverse("accounts:preferences"), invalid_user_data))
-
-        # Active user valid submission
-        self.assertRedirects(self.client.post(reverse("accounts:preferences"), valid_user_data),
-                             reverse("accounts:detail", args=[self.user.pk]))
-
-        # Check that all required event edit fields are included
+        response = self.client.post(reverse("accounts:preferences"), invalid_user_data)
+        self.assertContains(response, 'Report reminders need email, Slack or both.')
         prefs.refresh_from_db()
+        self.assertEqual(prefs.cc_report_reminders, 'email')
+
+        # Valid submission: saved, and back on the same page
+        self.assertRedirects(self.client.post(reverse("accounts:preferences"), valid_user_data),
+                             reverse("accounts:preferences"))
+
+        prefs.refresh_from_db()
+        self.assertEqual(list(prefs.cc_add_subscriptions), ['slack'])
+        self.assertEqual(prefs.cc_report_reminders, 'slack')
+        self.assertEqual(prefs.event_edited_notification_methods, 'all')
+        self.assertTrue(prefs.ignore_user_action)
+        # Check that all required event edit fields are included
         self.assertEqual(
             prefs.event_edited_field_subscriptions,
             ['event_name', 'location', 'datetime_setup_complete', 'datetime_start', 'datetime_end']
         )
+
+        # The page shows what was saved, and no theme setting
+        response = self.client.get(reverse("accounts:preferences"))
+        self.assertNotContains(response, 'name="theme"')
+        self.assertContains(response, 'name="cc_report_slack" id="id_cc_report_slack" aria-label="Report reminders, on Slack" checked')
+        self.assertNotContains(response, 'name="cc_report_email" id="id_cc_report_email" aria-label="Report reminders, by email" checked')
+
+    def test_calendar_invites_follow_the_ticked_meetings(self):
+        from meetings.models import MeetingType
+        self.setup()
+        general = MeetingType.objects.get_or_create(name='General')[0]
+        data = {'cc_report_email': 'on', 'event_edit_email': 'on', 'meeting_invite_subscriptions': [general.pk]}
+        self.client.post(reverse("accounts:preferences"), data)
+        prefs = models.UserPreferences.objects.get(user=self.user)
+        self.assertTrue(prefs.meeting_invites)
+        self.assertEqual(list(prefs.meeting_invite_subscriptions.all()), [general])
+        del data['meeting_invite_subscriptions']
+        self.client.post(reverse("accounts:preferences"), data)
+        prefs.refresh_from_db()
+        self.assertFalse(prefs.meeting_invites)
+        self.assertEqual(prefs.meeting_invite_subscriptions.count(), 0)
 
     def test_user_lookup(self):
         self.setup()
