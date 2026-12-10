@@ -197,7 +197,7 @@
                     </thead>
                     <tbody>
                         {% for group in groups %}
-                            <tr class="fin-budget-group">
+                            <tr class="fin-budget-group lnl-row-apart">
                                 <td colspan="2">
                                     <span class="fin-muted" aria-hidden="true">&#9662;</span>
                                     {% if group.category %}{{ group.category.name }}{% else %}<span class="fin-muted">No category</span>{% endif %}
@@ -223,7 +223,7 @@
                                     <td class="fin-num {% if line.is_overspent %}text-danger{% endif %}">{{ line.remaining|figure }}</td>
                                     <td>{% if line.amount_awarded %}{% burndown_bar line.spent line.amount_awarded %}{% endif %}</td>
                                 </tr>
-                                <tr class="fin-budget-entries is-folded" data-line="{{ line.pk }}">
+                                <tr class="fin-budget-entries lnl-row-apart is-folded" data-line="{{ line.pk }}">
                                     <td colspan="7">
                                         {% if line.entries %}
                                             <table class="table fin-table">

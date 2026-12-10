@@ -499,16 +499,19 @@
 }
 
 .fin-table > tbody > tr > td { padding: 5px 8px; vertical-align: middle; }
-.fin-table > tbody > tr:hover { background: var(--fin-surface-faint); }
+.fin-table > tbody > tr:not(.lnl-row-apart):hover > * { --bs-table-bg-state: var(--lnl-row-hover); }
 .fin-table .fin-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-table th a { color: inherit; text-decoration: none; }
 .fin-table th a:hover { color: var(--fin-accent-dark); }
 .fin-sort-arrow { margin-left: 3px; color: var(--fin-faint); }
 .fin-table-wrap { overflow-x: auto; }
-.fin-row-selected { background: var(--fin-accent-soft) !important; }
+.fin-table > tbody > tr.fin-row-selected:not(.lnl-row-apart) > * { --bs-table-bg-state: var(--fin-accent-soft); }
 /* A Projection (315-AG) row is tinted purple. Bootstrap paints each table cell
    from --bs-table-bg, so a table row sets that and a tree node its background. */
 tr.fin-row-projection { --bs-table-bg: var(--fin-projection-bg); }
+/* Quiet text one step darker where two tints meet, so it stays readable. */
+tr.fin-row-projection .fin-muted,
+.fin-balance-table .fin-row-idle > td.fin-col-key { color: var(--fin-text-soft); }
 .fin-tree-node.fin-row-projection { background: var(--fin-projection-bg); }
 
 /*
@@ -1309,7 +1312,6 @@ input.hidden-file-input { display: none; }
 }
 .fin-budget-line { cursor: pointer; }
 .fin-budget-line td.fin-line-indent { position: relative; padding-left: 30px !important; white-space: nowrap; }
-.fin-budget-line:hover > td { background: var(--fin-surface-faint); }
 .fin-budget-line .fin-line-caret { display: inline-block; font-size: 11px; color: var(--fin-faint); margin-right: 5px; transition: transform .15s; }
 .fin-budget-line.is-open .fin-line-caret { transform: rotate(90deg); }
 .fin-budget-entries.is-folded { display: none; }

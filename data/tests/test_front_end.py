@@ -199,6 +199,16 @@ class DesignRuleTests(SimpleTestCase):
                     found.append('%s: %s' % (rel, value))
         self.assertEqual(found, [], 'size classes: the theme sizes a button by where it sits')
 
+    def test_row_stripes_come_from_the_theme(self):
+        """ The theme tints every second row; Bootstrap's class tints the other ones too, so no row would stand out. """
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                for value in class_values(f.read()):
+                    if 'table-striped' in value:
+                        found.append('%s: %s' % (rel, value))
+        self.assertEqual(found, [], 'lnl-theme.css stripes every .table already')
+
     def test_no_green_or_amber_buttons(self):
         """ Blue is the one main action, outline any other, red only the last step of a delete. """
         colour = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')

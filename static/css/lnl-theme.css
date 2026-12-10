@@ -23,6 +23,11 @@
     --lnl-surface-soft: #f5f7fa;
     --lnl-surface-tint: #eef1f4;
 
+    /* Laid over whatever a row already is, so they are see-through: every second row,
+       and the row under the pointer. */
+    --lnl-row-alt: rgba(49, 112, 143, .06);
+    --lnl-row-hover: rgba(49, 112, 143, .13);
+
     --lnl-border-soft: #eceff1;
     --lnl-border: #dfe3e8;
     --lnl-border-strong: #cbd2d9;
@@ -77,6 +82,9 @@
     --lnl-surface-faint: #262a2f;
     --lnl-surface-soft: #2a2f35;
     --lnl-surface-tint: #30363d;
+
+    --lnl-row-alt: rgba(166, 209, 234, .055);
+    --lnl-row-hover: rgba(166, 209, 234, .12);
 
     --lnl-border-soft: #30363d;
     --lnl-border: #3a414a;
@@ -263,12 +271,11 @@ code {
 
 /* ---- Tables -------------------------------------------------------------------
    Finance's dense table, for every table: tight rows, column names in small capitals
-   on a quiet band. */
+   on a quiet band, every second row lightly tinted. */
 .table {
     --bs-table-color: var(--bs-body-color);
     --bs-table-border-color: var(--lnl-border-soft);
-    --bs-table-striped-bg: var(--lnl-surface-faint);
-    --bs-table-hover-bg: var(--lnl-surface-faint);
+    --bs-table-hover-bg: var(--lnl-row-hover);
     font-size: var(--lnl-fs-body);
 }
 .table > :not(caption) > * > * { padding: 5px 8px; }
@@ -293,6 +300,35 @@ code {
     font-weight: 500;
 }
 .lnl-facts-table > tbody > tr > th { width: 13rem; }
+
+/* Every second row is tinted, in every table, with no class to remember. Bootstrap lays
+   --bs-table-bg-type over the cell's own background, so a row that already has a colour
+   (expired, Projection) keeps it, and a row under the pointer or linked to with #id still
+   stands out.
+     Only rows that show are counted, so the pattern holds while a find box hides some.
+     lnl-row-apart: a heading, a total or a divider. It has its own background and is not counted.
+     lnl-row-detail, lnl-row-errors: more about the row above, so it takes that row's tint. */
+.table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) > *,
+.table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) + :is(.lnl-row-detail, .lnl-row-errors) > * {
+    --bs-table-bg-type: var(--lnl-row-alt);
+}
+
+/* Bootstrap's link blue, red and green only just clear 4.5:1 on white, and fall under it on a
+   tinted row. In a table or a row list they are Bootstrap's next shade, on every row alike. */
+.table, .lnl-rows, .lnl-links {
+    --lnl-row-red: #b02a37;
+    --lnl-row-green: #146c43;
+    --bs-link-color-rgb: 11, 94, 215;
+    --bs-link-hover-color-rgb: 10, 88, 202;
+}
+[data-bs-theme="dark"] :is(.table, .lnl-rows, .lnl-links) {
+    --lnl-row-red: #ea868f;
+    --lnl-row-green: #75b798;
+    --bs-link-color-rgb: 110, 168, 254;
+    --bs-link-hover-color-rgb: 139, 185, 254;
+}
+:is(.table, .lnl-rows, .lnl-links) .text-danger { color: var(--lnl-row-red) !important; }
+:is(.table, .lnl-rows, .lnl-links) .text-success { color: var(--lnl-row-green) !important; }
 
 /* ---- Stat tiles --------------------------------------------------------------------
    Finance's tile: a figure with its label in small capitals and a line of context under it. */
@@ -491,9 +527,11 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     display: flex;
     align-items: center;
     gap: .25rem 1rem;
-    padding: .6rem 0;
+    padding: .6rem 8px;
     border-bottom: 1px solid var(--bs-border-color);
 }
+/* The same tint as a table's every second row. */
+.lnl-row:nth-child(even), .lnl-tally li:nth-child(even), .lnl-links li:nth-child(even), .list-group-item:nth-child(even) { background-color: var(--lnl-row-alt); }
 .lnl-row-when {
     flex: 0 0 3.5rem;
     line-height: 1.2;
@@ -534,14 +572,14 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    padding: .55rem .25rem;
+    padding: .55rem 8px;
     border-bottom: 1px solid var(--bs-border-color);
     color: var(--bs-body-color);
 }
-.lnl-tally a:hover { background-color: var(--bs-tertiary-bg); text-decoration: none; }
+.lnl-tally a:hover { background-color: var(--lnl-row-hover); text-decoration: none; }
 .lnl-tally-n { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--bs-emphasis-color); }
 .lnl-tally-n.is-zero { color: var(--bs-secondary-color); font-weight: 400; }
-.lnl-links li { padding: .45rem .25rem; border-bottom: 1px solid var(--bs-border-color); }
+.lnl-links li { padding: .45rem 8px; border-bottom: 1px solid var(--bs-border-color); }
 .lnl-links .bi { font-size: .75em; color: var(--bs-secondary-color); }
 
 /* Home's quick links: a row of tiles, each icon on a chip in the link's own colour
@@ -1018,7 +1056,9 @@ label, .form-label { font-weight: 700; }
 @media (max-width: 767.98px) {
     .lnl-stack-table > thead { display: none; }
     .lnl-stack-table, .lnl-stack-table > tbody, .lnl-stack-table > tbody > tr { display: block; }
-    .lnl-stack-table > tbody > tr { padding: .6rem 0; border-bottom: 1px solid var(--bs-border-color); }
+    .lnl-stack-table > tbody > tr { padding: .6rem 8px; border-bottom: 1px solid var(--bs-border-color); }
+    /* The lines of one event share its tint, so it goes on the row rather than on each cell. */
+    .lnl-stack-table > tbody > tr:nth-child(even of :not([hidden])) { background-color: var(--lnl-row-alt); }
     /* The label hangs in a fixed gutter so the value (links, commas, several
        names) flows as ordinary text beside it. */
     .lnl-stack-table > tbody > tr > td {

@@ -217,7 +217,7 @@
                     </tbody>
                     {% if section.total_cells %}
                         <tfoot>
-                            <tr class="fin-report-total">
+                            <tr class="fin-report-total lnl-row-apart">
                                 {% for column, value in section.total_cells %}
                                     <td class="{% if column.is_numeric %}fin-num{% endif %} {% if column.coloured and value %}{{ value|money_class }}{% endif %}">
                                         {% if column.is_numeric or value is not None and value != '' %}{% include 'finance/_report_cell.html' %}{% endif %}

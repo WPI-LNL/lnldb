@@ -135,8 +135,14 @@ Use these rather than a page's own version. A template never carries a ``<style>
 something a class can say; the exceptions are a table column's width and what a script shows or hides.
 
 - **Tables:** ``table`` (add ``lnl-table`` for a list of records). Column names go in a ``<thead>``, which draws them in
-  small capitals on a quiet band; no stripes or cell borders. A table of labels and values (one ``th`` then ``td`` per
-  row) is ``table lnl-facts-table``: quiet labels in a steady column.
+  small capitals on a quiet band; no cell borders. A table of labels and values (one ``th`` then ``td`` per row) is
+  ``table lnl-facts-table``: quiet labels in a steady column.
+- **Striped rows:** every second row of every ``table`` is lightly tinted, and so are the row lists (``lnl-rows``,
+  ``lnl-tally``, ``lnl-links``, ``list-group``). It needs no class, so don't add Bootstrap's ``table-striped``. The
+  tint is ``--lnl-row-alt`` in ``lnl-theme.css``, and ``--lnl-row-hover`` is the row under the pointer. Both are
+  see-through, so a row with a colour of its own keeps it. Give a heading, total or divider row in a ``tbody``
+  ``lnl-row-apart``, so it is not counted, and a second row about the same record ``lnl-row-detail``, so the two share
+  a tint.
 - **Stat tiles:** ``lnl-stats`` holding ``lnl-stat``\ s, each an ``lnl-stat-label``, an ``lnl-stat-value`` and an
   optional ``lnl-stat-sub`` (finance's tile; the event page's Billing tab uses it).
 - **Sections:** ``lnl-section-head`` with an ``h2.lnl-section-title`` and, at the right, a link or compact button.

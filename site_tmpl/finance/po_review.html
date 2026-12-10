@@ -85,7 +85,7 @@
                             </thead>
                             {% for group in groups %}
                                 <tbody class="fin-po-group{% if not group.ticked %} is-off{% endif %}" id="fin-po-{{ group.key }}"{% if group.keeps_in_step %} data-change{% endif %}>
-                                    <tr class="fin-po-head">
+                                    <tr class="fin-po-head lnl-row-apart">
                                         <td colspan="{{ group.columns }}">
                                             <label class="fin-po-tick">
                                                 <input type="checkbox" name="{{ group.tick_name }}" value="1"

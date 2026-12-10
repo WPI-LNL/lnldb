@@ -224,7 +224,7 @@
                                     {% endpermission %}
                                 </td>
                             </tr>
-                            <tr>
+                            <tr class="lnl-row-detail">
                                 <td colspan="6">
                                     <div class="collapse" id="entry{{e.id}}">
                                     {{ e.description|markdown }}
@@ -268,7 +268,7 @@
                                     <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup time &amp; crew chiefs</a>
                                 </td>
                             </tr>
-                            <tr>
+                            <tr class="lnl-row-detail">
                                 <td colspan="6">
                                     <div class="collapse" id="entry{{e.id}}">
                                     {{ e.description|markdown }}
