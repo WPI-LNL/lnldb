@@ -11,8 +11,8 @@ from django.contrib.auth import get_user_model
 from django.forms.models import inlineformset_factory
 from django.utils import timezone
 
-from events.models import Service
-from events.models import Building, Category, Event2019, Location
+from events.fields import GroupedModelChoiceField
+from events.models import Event2019, Location, Service
 from projection.models import PitInstance, PITLevel, Projectionist, PitRequest
 
 
@@ -120,8 +120,8 @@ PITFormset = inlineformset_factory(Projectionist, PitInstance, extra=1, form=Ins
 
 
 class BulkCreateForm(forms.Form):
-    """Step one of adding a term's showings: contact, client to bill, date range, and (for people who approve
-    events) whether to approve them."""
+    """Step one of adding a term's showings: contact, client to bill, place, service, date range, and (for people
+    who approve events) whether to approve them. The place and service start as the last bulk showing's."""
 
     def __init__(self, *args, user=None, **kwargs):
         self.helper = FormHelper()
@@ -132,6 +132,8 @@ class BulkCreateForm(forms.Form):
                 HTML('<div class="alert alert-info">Create movies for all weekends containing Saturdays in the specified range.</div>'),
                 Field('contact'),
                 Field('billing'),
+                Field('location'),
+                Field('service'),
                 Field('date_first', css_class="datepick", ),
                 Field('date_second', css_class="datepick", ),
                 Field('auto_approve'),
@@ -144,6 +146,8 @@ class BulkCreateForm(forms.Form):
                 HTML('<div class="alert alert-info">Create movies for all weekends containing Saturdays in the specified range.</div>'),
                 Field('contact'),
                 Field('billing'),
+                Field('location'),
+                Field('service'),
                 Field('date_first', css_class="datepick", ),
                 Field('date_second', css_class="datepick", ),
                 FormActions(
@@ -152,10 +156,24 @@ class BulkCreateForm(forms.Form):
             )
         super(BulkCreateForm, self).__init__(*args, **kwargs)
 
+        last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
+            .order_by('-datetime_start').first()
+        if last is not None:
+            self.fields['location'].initial = last.location_id
+            self.fields['service'].initial = last.serviceinstance_set.filter(
+                service__in=self.fields['service'].queryset).first().service_id
+
     contact = AutoCompleteSelectField('Users', required=True, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
     billing = AutoCompleteSelectField('Orgs', required=True, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
+    location = GroupedModelChoiceField(
+        queryset=Location.objects.filter(show_in_wo_form=True),
+        group_by_field="building",
+        group_label=lambda group: group.name,
+    )
+    service = forms.ModelChoiceField(
+        queryset=Service.objects.filter(category__name="Projection", enabled_event2019=True).order_by('longname'))
     date_first = forms.DateField(label="Date of first movie")
     date_second = forms.DateField(label="Date of last movie")
     auto_approve = forms.BooleanField(label="Auto-approve events", initial=True, required=False)
@@ -193,24 +211,21 @@ class DateEntryFormSetBase(forms.Form):
     saturday = forms.BooleanField(required=False, initial=True)
     sunday = forms.BooleanField(required=False, initial=True)
 
-    def save_objects(self, user, contact, org, ip=None, approve=False):
-        """Make a 2019 event for each ticked showing: in Perreault Hall Upper, billed in bulk to ``org``, with one
-        Digital Projection service, and approved if asked and allowed. The place and service are written here, not
-        chosen. A week with no film name makes nothing."""
+    def save_objects(self, user, contact, org, location, service, ip=None, approve=False):
+        """Make a 2019 event for each ticked showing: at ``location``, billed in bulk to ``org``, with ``service``
+        booked, and approved if asked and allowed. A week with no film name makes nothing."""
         out = []
         tz = timezone.get_current_timezone()
         if not self.is_valid():
             return out
         if not self.cleaned_data['name']:
             return out
-        building, _ = Building.objects.get_or_create(name="Fuller Labs", shortname="FL")
-        cat, _ = Category.objects.get_or_create(name="Projection")
         kwargs = {
             'event_name': self.cleaned_data['name'],
             'contact': contact,
             'submitted_by': user,
             'submitted_ip': ip,
-            'location': Location.objects.get_or_create(name="Perreault Hall Upper", defaults={'building': building})[0],
+            'location': location,
             'billed_in_bulk': True,
             'billing_org': org,
             'send_survey': False
@@ -240,10 +255,7 @@ class DateEntryFormSetBase(forms.Form):
 
             e = Event2019.objects.create(**kwargs)
             e.org.add(org)
-            e.serviceinstance_set.create(service=Service.objects.get_or_create(
-                longname="Digital Projection", shortname='DP',
-                defaults={'base_cost': 50, 'addtl_cost': 0, 'category': cat}
-            )[0], )
+            e.serviceinstance_set.create(service=service)
             out.append(e)
         return out
 

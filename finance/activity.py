@@ -243,9 +243,9 @@ def event_price(event, book):
 
     It follows the model step for step, quirks included, because a multi-bill
     is shared out by it and the share has to be what the model would give: a
-    2019 show on the original discount leaves its hired gear out, and an
-    SGA-funded one of those comes to its one-off charges less its rental fee;
-    a 2012 show's discount is not rounded. ``finance.tests.test_activity``
+    2019 show on the original discount leaves its hired gear out, fee and all,
+    so an SGA-funded one of those comes to its one-off charges alone; a 2012
+    show's discount is not rounded. ``finance.tests.test_activity``
     holds it to the model.
     """
     from events.models import Event, Event2019
@@ -254,7 +254,8 @@ def event_price(event, book):
     if isinstance(event, Event2019):
         services = sum((line.net for line in _lines_2019(event, book)), ZERO)
         rentals = list(event.rentals.all())
-        rental_fee = _rental_fee(event, rentals)
+        # The original discount never charged for hired gear, so there is no fee to take back off.
+        rental_fee = _rental_fee(event, rentals) if event.uses_new_discounts else ZERO
         if event.uses_new_discounts:
             before_sga = (services + oneoffs + sum((rental.totalcost for rental in rentals), ZERO)
                           + rental_fee)

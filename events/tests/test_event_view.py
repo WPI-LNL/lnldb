@@ -545,6 +545,24 @@ class EventBasicViewTest(ViewTestCase):
         page = self.client.get(reverse("events:approve", args=[self.e3.pk])).content.decode()
         self.assertIn("Other Test Event", page)
 
+    def test_approve_warns_about_2019_events_with_unpaid_bills(self):
+        import datetime
+        from finance.models import Billing
+        self.setup()
+        unpaid = Event2019Factory.create(event_name="Unpaid 2019 Show")
+        paid = Event2019Factory.create(event_name="Settled 2019 Show")
+        for event in (self.e3, unpaid, paid):
+            event.org.add(self.org)
+        Billing.objects.create(event=unpaid, date_billed=datetime.date.today(), amount=10)
+        Billing.objects.create(event=paid, date_billed=datetime.date.today(), date_paid=datetime.date.today(),
+                               amount=10)
+        for codename in ('approve_event', 'view_events'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+
+        page = self.client.get(reverse("events:approve", args=[self.e3.pk]))
+        self.assertContains(page, "Unpaid 2019 Show")
+        self.assertNotContains(page, "Settled 2019 Show")
+
     def test_approve(self):
         self.setup()
         # By default, should not have permission to approve events
@@ -2274,6 +2292,22 @@ class EventTemplateTags(TestCase):
         )
 
         self.assertEqual(at_event_linking.eventlink(test_without_link), test_without_link)
+
+    def test_event_links_find_2019_events(self):
+        event = Event2019Factory.create(event_name="Rock & Roll")
+        url = reverse("events:detail", args=[event.pk])
+        text = "See @%d" % event.pk
+        self.assertEqual(at_event_linking.eventlink(text), 'See <a href="%s">@Rock &amp; Roll</a>' % url)
+        self.assertEqual(at_event_linking.mdeventlink(text), 'See [@Rock & Roll](%s)' % url)
+
+        # An ID that starts with this one's is a different event.
+        longer = "See @%d99999" % event.pk
+        self.assertEqual(at_event_linking.eventlink(longer), longer)
+
+        # A hidden event isn't named.
+        event.sensitive = True
+        event.save()
+        self.assertEqual(at_event_linking.eventlink(text), text)
 
     def test_mdeventlink(self):
         event = EventFactory.create(event_name="Test Event")

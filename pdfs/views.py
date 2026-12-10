@@ -13,7 +13,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -162,12 +162,34 @@ def generate_projection_pdf(request):
     return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
 
 
+def check_can_view_workorder(user, event):
+    """Refuse (403) anyone who may not see this event's workorder."""
+    if not user.has_perm('events.view_event_reports', event):
+        raise PermissionDenied
+
+
+def check_can_view_bill(user, event):
+    """Refuse (403) anyone who may not see this event's bill. Before approval that takes ``events.bill_event`` too."""
+    if not user.has_perm('events.view_event_billing', event):
+        raise PermissionDenied
+    if not event.approved and not user.has_perm('events.bill_event', event):
+        raise PermissionDenied
+
+
+def get_events_or_404(ids):
+    """The events in a comma-separated list of IDs, by start time. IDs that match nothing are skipped; if none
+    match, 404."""
+    events = list(BaseEvent.objects.filter(pk__in=ids.split(',')).order_by('datetime_start'))
+    if not events:
+        raise Http404("Could not find any matching events.")
+    return events
+
+
 @login_required
 def generate_event_pdf(request, id):
     """An event's workorder as a PDF: details, services and requests, for the crew."""
     event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.view_event_reports', event):
-        raise PermissionDenied
+    check_can_view_workorder(request.user, event)
     data = {}
     event_data = get_category_data(event)
     data['events_data'] = [event_data]
@@ -189,10 +211,7 @@ def generate_event_bill_pdf(request, event):
     kept, and show it. Events on the new discount system use the 2025 template and WeasyPrint; older ones the old
     template and xhtml2pdf."""
     event = get_object_or_404(BaseEvent, pk=event)
-    if not request.user.has_perm('events.view_event_billing', event):
-        raise PermissionDenied
-    if not event.approved and not request.user.has_perm('events.bill_event', event):
-        raise PermissionDenied
+    check_can_view_bill(request.user, event)
     data = get_quote_data(event)
 
     if isinstance(event, Event2019) and event.uses_new_discounts:
@@ -320,23 +339,22 @@ def generate_pdfs_standalone(ids=None):
     return pdf_file.getvalue()
 
 
+@login_required
 def generate_event_pdf_multi(request, ids=None):
     """Workorders for several events in one PDF (``ids`` is a comma-separated list).
 
-    Has no ``@login_required``, and checks Django's built-in ``events.view_event`` rather than the
-    ``events.view_events`` the rest of the site uses.
+    Each event needs the permission its own workorder needs, and one refusal refuses them all.
     """
-    if not request.user.has_perm('events.view_event'):
-        raise PermissionDenied
     # Draw times in local time, not UTC.
     timezone.activate(timezone.get_current_timezone())
 
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
-    idlist = ids.split(',')
-    data = {}
-    events = BaseEvent.objects.filter(pk__in=idlist).order_by("datetime_start")
-    data['events_data'] = []
+    events = get_events_or_404(ids)
+    for event in events:
+        check_can_view_workorder(request.user, event)
+
+    data = {'events_data': []}
     for event in events:
         event_data = get_category_data(event)
         data['events_data'].append(event_data)
@@ -350,16 +368,13 @@ def generate_event_pdf_multi(request, ids=None):
 def generate_event_bill_pdf_multi(request, ids=None):
     """Bills for several events in one PDF, each saved as its own ``Quote``.
 
-    ``Http404`` isn't imported in this module, so asking for IDs that match no event raises ``NameError``.
+    Each event needs the permission its own bill needs. One refusal refuses them all, before any quote is saved.
     """
-    if not request.user.has_perm('events.view_event_billing'):
-        raise PermissionDenied
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
-    idlist = ids.split(',')
-    events = BaseEvent.objects.filter(pk__in=idlist).order_by("datetime_start")
-    if not events:
-        raise Http404("Could not find any matching events.")
+    events = get_events_or_404(ids)
+    for event in events:
+        check_can_view_bill(request.user, event)
 
     writer = PdfWriter()
     for event in events:

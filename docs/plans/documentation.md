@@ -1,6 +1,6 @@
 # Documentation
 
-Status: All five phases built 2026-12-10 on `claudes-plan`, uncommitted, waiting for review.
+Status: All five phases built 2026-12-10 on `claudes-plan` and committed as 5b7f9c9. The bugs found on the way were fixed the same day, in their own change.
 
 ## What was asked
 
@@ -38,15 +38,15 @@ Status: All five phases built 2026-12-10 on `claudes-plan`, uncommitted, waiting
 - **Names that don't say what they are:** `Event2019` is the current event model (the 2019 rewrite), and `Event` is the old one kept for old records; `mkedrm.py` is "make, edit, remove"; `flow.py` holds the approval steps, crew, hours, reports and check-in; `uglydetail.html` is the printable event page; `indices.py` holds Home and the public pages. None of this is written down.
 - **Two kinds of permission check** sit side by side (`user.has_perm('events.x')` and `user.has_perm('events.x', event)`), and which one applies is decided in `events/perms.py` and `accounts/perms.py`. Nothing explains the difference.
 - **Dashes in comments.** About 920 dashes join clauses in comments and docs (78 em dashes and about 840 ` -- ` stand-ins), mostly in finance. They make long comments harder to read and go against the maintainer's style.
-- **Bugs and oddities found while documenting** (documented where they are, not fixed; each needs its own change and test):
-  - `events.views.orgs.org_mkxfer` raises `NameError` when `SEND_EMAIL_ORG_TRANSFER` is off (`email` is never set).
-  - `pdfs.views.generate_event_bill_pdf_multi` raises `NameError` for IDs that match no event (`Http404` isn't imported), and `generate_event_pdf_multi` has no `@login_required` and checks `events.view_event` rather than `events.view_events`.
-  - `@123` event links (`events/templatetags/at_event_linking.py`) and the "events starting or ending now" email (`emails.generators.generate_event_start_end_emails`) read the 2012 `Event` model, so they never find a current event.
+- **Bugs and oddities found while documenting** (documented in this pass, then fixed on 2026-12-10 with tests, except where noted):
+  - `events.views.orgs.org_mkxfer` raises `NameError` when `SEND_EMAIL_ORG_TRANSFER` is off (`email` is never set). Fixed, along with the form disappearing from the page after a refused submit.
+  - `pdfs.views.generate_event_bill_pdf_multi` raises `NameError` for IDs that match no event (`Http404` isn't imported), and `generate_event_pdf_multi` has no `@login_required` and checks `events.view_event` rather than `events.view_events`. Fixed: both now ask for each event what its own PDF asks.
+  - `@123` event links (`events/templatetags/at_event_linking.py`) and the "events starting or ending now" email (`emails.generators.generate_event_start_end_emails`) read the 2012 `Event` model, so they never find a current event. Fixed; the email now also obeys `SEND_START_END_EMAILS`, which is off. The approval page's unpaid-bills warning (`events/views/flow.py`) had the same bug and the same fix.
   - `InternalEventForm2019.cancelled_reason` ended with a stray comma, so it was a tuple and the model's field was used instead. Fixed by the review-fixes branch.
-  - An SGA-funded event on the old discount system comes to its one-offs less the rental fee (`Event2019.cost_total`), because rentals were never in that total.
-  - Bulk projection writes its place (Perreault Hall Upper) and service (Digital Projection, $50) into code (`projection/forms.py`), against the no-hardcoded-vocabularies rule; `inventory/api.py` writes the rental group's Snipe-IT ID (3).
+  - An SGA-funded event on the old discount system comes to its one-offs less the rental fee (`Event2019.cost_total`), because rentals were never in that total. Fixed in the model and in finance's copy of the rules (`finance/activity.py`).
+  - Bulk projection writes its place (Perreault Hall Upper) and service (Digital Projection, $50) into code (`projection/forms.py`), against the no-hardcoded-vocabularies rule. Fixed: both are picked on the form. `inventory/api.py` writes the rental group's Snipe-IT ID (3); left, because nothing calls it until checkout is rebuilt.
   - The CPD authorization page has no permission check, so anyone logged in can open it. Deliberate (Campus Police and campus administrators sign in with plain WPI accounts); recorded by the review-fixes branch in `members.views.authorization`, `members/CLAUDE.md` and `docs/reference/members.rst`.
-  - `docs/help/clients/workorder-wizard.rst` describes the workorder wizard, whose back end was removed. Check whether the page still matches anything.
+  - `docs/help/clients/workorder-wizard.rst` describes the workorder wizard, whose back end was removed. Left: `docs/plans/dead-code-cleanup.md` keeps the page until the rebuild replaces it.
   - Committed code named a real member and their nickname (the attendance picker's docstring, from #1007); rewritten without the names.
 
 ### How to give agents more context

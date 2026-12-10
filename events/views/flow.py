@@ -110,7 +110,7 @@ def approval(request, id):
                 context['services_formset'] = services_formset
     else:
         # Warn about the client's other events that were billed and never paid (and aren't closed or cancelled).
-        unbilled_events = Event.objects.filter(org__in=event.org.all())\
+        unbilled_events = BaseEvent.objects.filter(org__in=event.org.all())\
                                        .exclude(billings__date_paid__isnull=False)\
                                        .filter(billings__date_billed__isnull=False)\
                                        .filter(closed=False)\

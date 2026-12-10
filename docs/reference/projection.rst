@@ -12,10 +12,11 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it.
-- **Bulk showings** (``views.bulk_projection``): pick a contact, client and date range; then, for each week (by its
-  Saturday), a film name and the showings (Friday, Saturday matinee, Saturday, Sunday). Each ticked showing becomes a
-  2019 event in Perreault Hall Upper with one Digital Projection service, billed in bulk to the client, and approved
-  if asked and allowed. The place and service are written into ``DateEntryFormSetBase.save_objects``, not chosen.
+- **Bulk showings** (``views.bulk_projection``): pick a contact, client, place, service and date range; then, for
+  each week (by its Saturday), a film name and the showings (Friday, Saturday matinee, Saturday, Sunday). Each ticked
+  showing becomes a 2019 event at that place with that service, billed in bulk to the client, and approved if asked
+  and allowed. The place and service start as the last bulk showing's. The choices are the event locations and the
+  Projection services in the admin.
 
 Models
 ------

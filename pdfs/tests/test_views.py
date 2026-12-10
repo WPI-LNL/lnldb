@@ -1,5 +1,6 @@
 import datetime
 
+from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.test import TestCase
 from django.utils import timezone
@@ -206,6 +207,50 @@ class PdfViewTest(TestCase):
         self.assertTrue("First 2019 Test Event" in text)
         self.assertTrue("Another 2019 Test Event" in text)
         self.assertTrue("New Discounts Test" in text)
+
+    def log_in_with(self, *codenames):
+        """ Someone with only these permissions, rather than setUp's superuser. """
+        user = UserFactory.create(password='123', is_superuser=False)
+        user.user_permissions.set(Permission.objects.filter(codename__in=codenames))
+        self.client.login(username=user.username, password='123')
+        return user
+
+    def test_multi_pdfs_need_a_login(self):
+        self.client.logout()
+        for name in ('events:pdf-multi', 'events:bill-pdf-multi'):
+            url = reverse(name, args=[str(self.e.pk)])
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+            self.assertIn('login', response.url)
+
+    def test_multi_pdfs_with_no_such_event(self):
+        for name in ('events:pdf-multi', 'events:bill-pdf-multi'):
+            self.assertEqual(self.client.get(reverse(name, args=['999998,999999'])).status_code, 404)
+
+    def test_pdf_multi_asks_what_each_workorder_asks(self):
+        url = reverse('events:pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)])
+        self.log_in_with('view_event')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.log_in_with('view_event_reports')
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_bill_pdf_multi_asks_what_each_bill_asks(self):
+        """ An event that isn't approved takes bill_event too, and a refusal saves no quotes. """
+        self.e3.approved = True
+        self.e3.save()
+        url = reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)])
+        self.log_in_with('view_event_billing')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertFalse(Quote.objects.exists())
+        self.e4.approved = True
+        self.e4.save()
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(Quote.objects.count(), 2)
+
+        # One of e4's client's people gets e4's bill, but not a PDF with someone else's event in it.
+        self.organization.associated_users.add(self.log_in_with())
+        self.assertEqual(self.client.get(reverse('events:bill-pdf-multi', args=[str(self.e4.pk)])).status_code, 200)
+        self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_quote_logging(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))

@@ -132,9 +132,8 @@ def orgedit(request, id):
 
 @login_required
 def org_mkxfer(request, id):
-    """Start a transfer of ownership. The new owner gets a link that works for 7 days.
-
-    If ``SEND_EMAIL_ORG_TRANSFER`` is off, ``email`` is never set and the success message raises ``NameError``.
+    """Start a transfer of ownership. The current owner and the client's exec address are emailed a link that works
+    for 7 days. If ``SEND_EMAIL_ORG_TRANSFER`` is off, nothing is sent and the message says so.
     """
     context = {}
     org = get_object_or_404(Organization, pk=id)
@@ -155,26 +154,26 @@ def org_mkxfer(request, id):
             if settings.SEND_EMAIL_ORG_TRANSFER:
                 email = generate_transfer_email(f)
                 email.send()
-            if email:
                 messages.add_message(request, messages.SUCCESS, 'Created transfer request. To complete \
                 the transfer, you must use the link that was just emailed to ' + ', '.join(email.to))
             else:
-                messages.add_message(request, messages.SUCCESS, 'Created transfer request. To complete \
-                the transfer, you must use the link that was just emailed.')
+                messages.add_message(request, messages.WARNING, 'Created transfer request, but email is turned off, \
+                so the link that completes it was not sent to anyone.')
             return HttpResponseRedirect(reverse("orgs:detail", args=(org.id,)))
 
     else:
         form = OrgXFerForm(org, user)
-        context['formset'] = form
 
+    context['formset'] = form
     return render(request, 'mycrispy.html', context)
 
 
 def org_acceptxfer(request, idstr):
     """Finish a transfer from its emailed link.
 
-    The current owner can accept at once. Anyone else, including the person who started it, has to wait 24 hours,
-    so a transfer can't be pushed through behind the owner's back.
+    The person who started it has to wait 24 hours, unless they are the current owner, so they can't push it through
+    behind the owner's back. Anyone else with the link can accept at once; it is only emailed to the current owner,
+    the client's exec address and the VP.
     """
     context = {}
     transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)

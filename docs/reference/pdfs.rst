@@ -17,8 +17,8 @@ How it works
   from the internet.
 - **For emails**, ``generate_pdfs_standalone`` returns a workorder PDF as bytes to attach.
 
-Known oddities: ``generate_event_bill_pdf_multi`` raises ``NameError`` when no event matches (``Http404`` isn't
-imported), and ``generate_event_pdf_multi`` has no ``@login_required``.
+- **Several events at once** (``generate_event_pdf_multi``, ``generate_event_bill_pdf_multi``) ask for the same
+  permission on every event as its own PDF does. One refusal refuses the whole PDF.
 
 Views
 -----

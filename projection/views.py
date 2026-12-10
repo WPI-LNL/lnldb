@@ -176,8 +176,9 @@ def bulk_projection(request):
     """
     Add a term's film showings at once.
 
-    Step one (GET, no query) asks for the contact, client and date range. Step two shows one row per week (by its
-    Saturday) with a box for each showing time; saving makes an event for each ticked showing, approved if asked.
+    Step one (GET, no query) asks for the contact, client, place, service and dates. Step two shows one row
+    per week (by its Saturday) with a box for each showing time; saving makes an event for each ticked showing,
+    approved if asked.
     """
     context = {}
 
@@ -210,6 +211,8 @@ def bulk_projection(request):
                     user=request.user,
                     contact=basicinfoform.cleaned_data.get('contact'),
                     org=basicinfoform.cleaned_data.get('billing'),
+                    location=basicinfoform.cleaned_data.get('location'),
+                    service=basicinfoform.cleaned_data.get('service'),
                     ip=request.META['REMOTE_ADDR'],
                     approve=basicinfoform.cleaned_data.get('auto_approve')
                 ))

@@ -324,3 +324,13 @@ class Event2019PropertyTests(TestCase):
         self.assertEqual(self.event.rentals_total, Decimal("287"))
 
         self.assertEqual(self.event.cost_total, Decimal("287"))
+
+        # SGA-funded: the gear at cost, without the fee.
+        self.event.is_sga_funded = True
+        self.assertEqual(self.event.cost_total, Decimal("244"))
+
+        # The old discount system never charged for rentals, so there is no fee to take off.
+        self.event.uses_new_discounts = False
+        self.assertEqual(self.event.cost_total, 0)
+        models.EventArbitrary.objects.create(event=self.event, key_name="Gels", key_value=20, key_quantity=3)
+        self.assertEqual(self.event.cost_total, Decimal("60"))

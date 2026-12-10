@@ -16,8 +16,9 @@ How it works
   linked from the emails.
 - **The post-event survey** is sent by ``send_survey_if_necessary`` when an event's page is opened after it ends: once,
   within 30 days, if the event was approved, not cancelled, has a contact and ``send_survey`` is on.
-- ``manage.py send_start_end``, run each minute from cron, emails a list about events starting or ending. It reads
-  the 2012 event model, so it finds no current event.
+- ``manage.py send_start_end``, run each minute from cron, emails a list about events starting or ending. It sends
+  nothing unless ``SEND_START_END_EMAILS`` is on (it is off), and leaves out cancelled, sensitive and test events.
+  Check ``EMAIL_TARGET_START_END`` before turning it on.
 
 Email layout
 ------------

@@ -3,7 +3,7 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from django.contrib.auth.models import Permission
 from django.forms.formsets import formset_factory
-from events.tests.generators import UserFactory
+from events.tests.generators import CategoryFactory, LocationFactory, ServiceFactory, UserFactory
 from events.models import Organization, Event2019
 from django.utils import timezone
 from . import models, forms, views
@@ -288,9 +288,22 @@ class ProjViewTest(ViewTestCase):
         org.associated_users.add(self.user)
         org.save()
 
+        projection = CategoryFactory(name="Projection")
+        screen = ServiceFactory(shortname='DP', longname="Film Projection", category=projection)
+        sound = ServiceFactory(shortname='S1', longname="Basic Sound", category=CategoryFactory(name="Sound"))
+        room = LocationFactory(name="Test Auditorium")
+        picks = "location=%s&service=%s&" % (room.pk, screen.pk)
+
+        # Nothing to start from yet, and only projection services are offered.
+        first_form = forms.BulkCreateForm()
+        self.assertIsNone(first_form.fields['location'].initial)
+        self.assertNotIn(sound, first_form.fields['service'].queryset)
+
         valid_details = {
             'contact': str(self.user.pk),
             'billing': str(org.pk),
+            'location': str(room.pk),
+            'service': str(screen.pk),
             'date_first': timezone.datetime.today().date(),
             'date_second': timezone.datetime.today().date() + timezone.timedelta(days=14),
             'submit': 'Save Changes'
@@ -356,7 +369,8 @@ class ProjViewTest(ViewTestCase):
         }
         empty_formset = formset(data=empty_data)
         for form in empty_formset:
-            output = form.save_objects(user=self.user, contact=self.user, org=org, ip=None)
+            output = form.save_objects(user=self.user, contact=self.user, org=org, location=room, service=screen,
+                                       ip=None)
             self.assertEqual(output, [])
 
         # Give permissions to approve event
@@ -364,12 +378,12 @@ class ProjViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Test posting of data (invalid and valid)
-        resp = self.client.post("%s?contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue" %
+        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
                                 (reverse("projection:add-movies"), self.user.pk), invalid_data)
         self.assertNotContains(resp, "Events Added")
         self.assertOk(resp)
 
-        resp = self.client.post("%s?contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue" %
+        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
                                 (reverse("projection:add-movies"), self.user.pk), valid_data)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
@@ -380,6 +394,13 @@ class ProjViewTest(ViewTestCase):
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertTrue(movie.approved)
+        self.assertEqual(movie.location, room)
+        self.assertEqual([s.service for s in movie.serviceinstance_set.all()], [screen])
+
+        # The form now starts from that showing's place and service.
+        first_form = forms.BulkCreateForm()
+        self.assertEqual(first_form.fields['location'].initial, room.pk)
+        self.assertEqual(first_form.fields['service'].initial, screen.pk)
         self.assertEqual(movie.event_status, "Confirmed")
 
         # Check for both saturday and sunday events in output
@@ -390,7 +411,7 @@ class ProjViewTest(ViewTestCase):
 
         # test that events don't automatically get approved if we tell them not to
         valid_data['form-0-name'] = "Test Movie 3"
-        resp = self.client.post("%s?contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=False&save=Continue" %
+        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=False&save=Continue") %
                                 (reverse("projection:add-movies"), self.user.pk), valid_data)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
@@ -404,7 +425,7 @@ class ProjViewTest(ViewTestCase):
         # test that events don't automatically get approved without the correct permissions
         self.user.user_permissions.remove(permission)
         valid_data['form-0-name'] = "Test Movie 2"
-        resp = self.client.post("%s?contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue" %
+        resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
                                 (reverse("projection:add-movies"), self.user.pk), valid_data)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)

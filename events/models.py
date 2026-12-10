@@ -1066,13 +1066,15 @@ class Event2019(BaseEvent):
     def cost_total(self):
         """What the client is charged.
 
-        An SGA-funded event on the new discount system pays only for rentals (without the fee) and one-offs. On the
-        old system rentals were never in the total, so the same subtraction leaves the one-offs less the rental fee.
+        An SGA-funded event pays only for rentals (without the fee) and one-offs. On the old discount system rentals
+        and their fee were never in the total, so it pays only for one-offs.
         """
-        if self.is_sga_funded:
-            return self.cost_total_pre_sga - self.lnl_services_subtotal - self.rental_fee_total
-        else:
+        if not self.is_sga_funded:
             return self.cost_total_pre_sga
+        total = self.cost_total_pre_sga - self.lnl_services_subtotal
+        if self.uses_new_discounts:
+            total -= self.rental_fee_total
+        return total
 
     @property
     def workday_form_hash(self):

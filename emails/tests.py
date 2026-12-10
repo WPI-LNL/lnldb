@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
 from data.tests.util import ViewTestCase
+from django.core import mail
 from django.core.management import call_command
+from django.test import override_settings
 from django.utils import timezone
 from . import generators
 from events.models import Category, Service, ServiceInstance
 from events.tests.generators import Event2019Factory
 import logging
+from unittest import mock
 
 
 logging.disable(logging.WARNING)
@@ -54,18 +57,45 @@ class EmailTestCase(ViewTestCase):
         # Check that it returns nothing if survey already sent
         self.assertIsNone(generators.send_survey_if_necessary(self.event1))
 
-    def test_event_start_end_emails(self):
+    def start_one_end_one(self):
+        """ event1 starts this minute and event2 ends this minute. """
         self.setup()
-
-        self.event1.datetime_start = timezone.now()
+        now = timezone.now()
+        # Hold the clock, so the minute can't turn over between saving the events and looking for them.
+        clock = mock.patch('emails.generators.timezone.now', return_value=now)
+        clock.start()
+        self.addCleanup(clock.stop)
+        self.event1.approved = True
+        self.event1.datetime_start = now
         self.event1.save()
+        self.event2.datetime_start = now - timezone.timedelta(hours=2)
+        self.event2.datetime_end = now
+        self.event2.save()
 
-        # Try with start email (should return nothing)
-        self.assertIsNone(generators.generate_event_start_end_emails())
+    @override_settings(SEND_START_END_EMAILS=True, EMAIL_TARGET_START_END='crew@example.com')
+    def test_event_start_end_emails(self):
+        """ Current events are found, and a start and an end in the same minute both get their email. """
+        self.start_one_end_one()
+        generators.generate_event_start_end_emails()
+        self.assertEqual([(m.subject, m.to) for m in mail.outbox],
+                         [("Events Starting Now", ['crew@example.com']), ("Events Ending Now", ['crew@example.com'])])
+        self.assertIn("All set", mail.outbox[0].body)
+        self.assertNotIn("Need Chiefs", mail.outbox[0].body)
+        self.assertIn("Need Chiefs", mail.outbox[1].body)
 
-        self.event1.datetime_start = timezone.now() + timezone.timedelta(hours=-1)
-        self.event1.datetime_end = timezone.now()
-        self.event1.save()
+    @override_settings(SEND_START_END_EMAILS=True)
+    def test_event_start_end_emails_leave_events_out(self):
+        self.start_one_end_one()
+        for field, value in (('approved', False), ('cancelled', True), ('sensitive', True), ('test_event', True)):
+            for event in (self.event1, self.event2):
+                type(event).objects.filter(pk=event.pk).update(
+                    **dict({'approved': True, 'cancelled': False, 'sensitive': False, 'test_event': False},
+                           **{field: value}))
+            generators.generate_event_start_end_emails()
+            self.assertEqual(mail.outbox, [], field)
 
-        # Try with strike email
-        self.assertIsNone(generators.generate_event_start_end_emails())
+    @override_settings(SEND_START_END_EMAILS=False)
+    def test_event_start_end_emails_off(self):
+        self.start_one_end_one()
+        generators.generate_event_start_end_emails()
+        self.assertEqual(mail.outbox, [])

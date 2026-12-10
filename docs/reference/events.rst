@@ -181,10 +181,9 @@ These stay until the events overhaul replaces them; nothing live calls them:
 Known oddities
 --------------
 
-- ``@123`` links in text (``at_event_linking``) look up the 2012 model, so they only link 2012 events.
-- An SGA-funded event on the old discount system comes to its one-offs less the rental fee, because rentals were
-  never in that total.
-- ``org_mkxfer`` raises ``NameError`` if ``SEND_EMAIL_ORG_TRANSFER`` is off.
+- Rentals are not in the price of an event on the old discount system, so an SGA-funded one pays only for its
+  one-offs.
+- No template uses the ``@123`` link filters (``at_event_linking``).
 
 Models
 ------

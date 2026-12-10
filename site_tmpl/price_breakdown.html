@@ -163,10 +163,12 @@
             <td class="text-end lnl-num text-danger-emphasis">-${{ event.lnl_services_subtotal|floatformat:2 }}</td>
         </tr>
 
+        {% if event.uses_new_discounts %}
         <tr>
             <td>SGA-funded rental fee</td>
             <td class="text-end lnl-num text-danger-emphasis">-${{ event.rental_fee_total|floatformat:2 }}</td>
         </tr>
+        {% endif %}
     {% endif %}
     
     <tr class="lnl-price-total">

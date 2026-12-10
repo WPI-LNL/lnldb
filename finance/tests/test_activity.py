@@ -293,9 +293,9 @@ class EventPriceTests(Catalogue, TestCase):
                 events.append(event)
         events.append(self.book(show('No price list', when(2026, 9, 1)), self.s2, haze=1))
         prices = self.assertPricedLikeTheModel(*events)
-        # The original discount leaves hired gear out, so an SGA-funded show
-        # on it comes to its one-offs less the rental fee: 60 - 10% of 600.
-        self.assertEqual(prices[events[1].pk], Decimal('0.00'))
+        # The original discount leaves hired gear out, fee and all, so an
+        # SGA-funded show on it comes to its one-offs: 3 at $20.
+        self.assertEqual(prices[events[1].pk], Decimal('60.00'))
 
     def test_a_2012_event(self):
         legacy_l = Lighting.objects.create(shortname='L2', longname='L2', base_cost=Decimal('200.03'),

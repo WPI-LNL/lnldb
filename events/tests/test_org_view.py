@@ -1,3 +1,5 @@
+from django.test import override_settings
+from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Permission
@@ -169,6 +171,26 @@ class OrgViewTest(ViewTestCase):
 
         self.assertRedirects(self.client.post(reverse("orgs:verify", args=[self.o1.pk]), valid_data),
                              reverse("orgs:detail", args=[self.o1.pk]))
+
+    def start_transfer(self, **data):
+        self.user.user_permissions.add(Permission.objects.get(codename="transfer_org_ownership"))
+        self.user.user_permissions.add(Permission.objects.get(codename="view_org"))
+        self.o1.associated_users.add(self.user)
+        return self.client.post(reverse("my:org-transfer", args=[self.o1.pk]), data, follow=True)
+
+    @override_settings(SEND_EMAIL_ORG_TRANSFER=False)
+    def test_org_mkxfer_with_email_off(self):
+        """ The transfer is still made, and the message doesn't claim a link was emailed. """
+        response = self.start_transfer(new_user_in_charge=self.user.pk)
+        self.assertContains(response, "email is turned off")
+        self.assertNotContains(response, "just emailed")
+        self.assertTrue(models.OrganizationTransfer.objects.filter(org=self.o1).exists())
+        self.assertEqual(mail.outbox, [])
+
+    def test_org_mkxfer_refused_shows_the_form_again(self):
+        response = self.start_transfer(new_user_in_charge="")
+        self.assertContains(response, "This field is required")
+        self.assertFalse(models.OrganizationTransfer.objects.exists())
 
     def test_org_mkxfer(self):
         # By default, should not have permission

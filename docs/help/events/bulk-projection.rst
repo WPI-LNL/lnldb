@@ -36,6 +36,8 @@ add.
 - **Billing:** Enter the name of the organization that will be billed for these events (AKA the client). Like the
   `Contact` field, this field will search our database for a matching organization as you type. Select an option from
   the results to continue.
+- **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
+- **Service:** The projection service each movie will be billed for. It also starts as the one used last time.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
 - **Date of last movie:** Enter the planned date for the final movie in the series. You may either use the included
@@ -70,4 +72,4 @@ Once you have listed all of the movies you wish to add for the given time period
 summary of all the movies that have been added to the database. Clicking on any of these links will take you directly to
 the corresponding event detail page.
 
-`Last Modified: May 6, 2021`
+`Last Modified: December 10, 2026`

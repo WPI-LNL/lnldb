@@ -7,10 +7,8 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from events.models import Event
+from events.models import BaseEvent
 
-EMAIL_KEY_START_END = settings.EMAIL_KEY_START_END
-EMAIL_TARGET_START_END = settings.EMAIL_TARGET_START_END
 DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
 
 
@@ -123,44 +121,34 @@ def generate_event_start_end_emails():
     """Email a list about approved events starting or ending this minute, for a cron job run every minute
     (``manage.py send_start_end``).
 
-    It looks up the 2012 ``Event`` model, so it never finds an event made since 2019. When events start and others
-    end in the same minute, only the starting email goes.
+    Sends nothing unless ``SEND_START_END_EMAILS`` is on. Cancelled, sensitive and test events are left out, because
+    the email names each event and its place to a whole list.
     """
-    subj_start = "Events Starting Now"
-    subj_end = "Events Ending Now"
-    unstripped = datetime.datetime.now(datetime.timezone.utc)
-    now = unstripped.replace(second=0, microsecond=0)  # to the minute
+    if not settings.SEND_START_END_EMAILS:
+        return
+
+    this_minute = timezone.now().replace(second=0, microsecond=0)
+    next_minute = this_minute + datetime.timedelta(minutes=1)
+    events = BaseEvent.objects.filter(approved=True, cancelled=False, sensitive=False, test_event=False)
 
     # The list is a Majordomo list; this header approves the post.
-    if EMAIL_KEY_START_END:
-        headers = {'Approved': EMAIL_KEY_START_END}
+    if settings.EMAIL_KEY_START_END:
+        headers = {'Approved': settings.EMAIL_KEY_START_END}
     else:
         headers = None
 
-    starting = Event.objects.filter(approved=True, datetime_start=now)
-    ending = Event.objects.filter(approved=True, datetime_end=now)
+    starting = events.filter(datetime_start__gte=this_minute, datetime_start__lt=next_minute)
+    ending = events.filter(datetime_end__gte=this_minute, datetime_end__lt=next_minute)
 
-    from_email = settings.DEFAULT_FROM_ADDR
-
-    if starting:
-        context_start = {'events': starting, 'string': "Events Starting Now", 'stringtwo': ""}
-
-        content_start_txt = render_to_string('emails/email_start_end.txt', context_start)
-        content_start_html = render_to_string('emails/email_start_end.html', context_start)
-
-        email = EmailMultiAlternatives(subj_start, content_start_txt, from_email, [EMAIL_TARGET_START_END],
+    for subject, found, note in (("Events Starting Now", starting, ""),
+                                 ("Events Ending Now", ending, "Please help Strike!")):
+        if not found:
+            continue
+        context = {'events': found, 'string': subject, 'stringtwo': note}
+        email = EmailMultiAlternatives(subject, render_to_string('emails/email_start_end.txt', context),
+                                       settings.DEFAULT_FROM_ADDR, [settings.EMAIL_TARGET_START_END],
                                        headers=headers)
-        email.attach_alternative(content_start_html, "text/html")
-        email.send()
-
-    elif ending:
-        context_end = {'events': ending, 'string': "Events Ending Now", 'stringtwo': "Please help Strike!"}
-
-        content_end_txt = render_to_string('emails/email_start_end.txt', context_end)
-        content_end_html = render_to_string('emails/email_start_end.html', context_end)
-
-        email = EmailMultiAlternatives(subj_end, content_end_txt, from_email, [EMAIL_TARGET_START_END], headers=headers)
-        email.attach_alternative(content_end_html, "text/html")
+        email.attach_alternative(render_to_string('emails/email_start_end.html', context), "text/html")
         email.send()
 
 

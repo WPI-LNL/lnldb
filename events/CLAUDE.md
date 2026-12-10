@@ -31,9 +31,6 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 
 ## Known oddities (see "Known oddities" in the reference page)
 
-- `@123` event links only find 2012 events.
-- The "events starting or ending now" email (`emails.generators.generate_event_start_end_emails`) reads the 2012 model.
-- `org_mkxfer` raises `NameError` when `SEND_EMAIL_ORG_TRANSFER` is off.
-- Bulk projection writes its place and service into code (`projection/forms.py`).
-
-Fix these only as their own change, with a test.
+- Rentals are not in the price of an event on the old discount system.
+- No template uses the `@123` link filters (`templatetags/at_event_linking.py`).
+- The "events starting or ending now" email is off (`SEND_START_END_EMAILS`), and its address is not an LNL one. Check `EMAIL_TARGET_START_END` before turning it on.
