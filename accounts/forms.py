@@ -1,5 +1,4 @@
-from crispy_bootstrap5.bootstrap5 import Switch
-from crispy_forms.bootstrap import FormActions, InlineCheckboxes
+from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Fieldset, Layout, Row, Submit
 from django.contrib.auth import get_user_model
@@ -172,172 +171,86 @@ class UserAddForm(UserCreationForm):
         return user
 
 
-def _pref_panel(parent, key, title, *content):
-    """One fold of the preferences page's accordions."""
-    target = 'pref-%s' % key
-    return Div(
-        HTML('<h3 class="accordion-header"><button class="accordion-button collapsed" type="button" '
-             'data-bs-toggle="collapse" data-bs-target="#%s" aria-expanded="false" aria-controls="%s">%s</button>'
-             '</h3>' % (target, target, title)),
-        Div(Div(*content, css_class='accordion-body'), css_class='accordion-collapse collapse', css_id=target,
-            data_bs_parent='#' + parent),
-        css_class='accordion-item',
-    )
-
-
-def _pref_help(text):
-    return HTML('<p class="form-text mt-0">%s</p>' % text)
-
-
-OPT_OUT = HTML('<a href="https://lnl.wpi.edu/legal/opt-out" class="btn btn-outline-secondary">Opt out</a>')
+#: Changes to these always notify the chiefs of an event; the rest are each person's choice.
+EVENT_FIELDS_ALWAYS = ['location', 'datetime_setup_complete', 'datetime_start', 'datetime_end']
+#: How the preferences page names each event field.
+EVENT_FIELD_LABELS = {
+    'event_name': 'Name', 'event_status': 'Status', 'description': 'Description', 'location': 'Location',
+    'contact': 'Client contact', 'lnl_contact': 'LNL contact', 'billing_org': 'Billing organization',
+    'datetime_setup_complete': 'Setup time', 'datetime_start': 'Start time', 'datetime_end': 'End time',
+    'internal_notes': 'Internal notes', 'billed_in_bulk': 'Billed in bulk', 'org': 'Client',
+}
 
 
 class UserPreferencesForm(forms.ModelForm):
-    def __init__(self, *args, **kwargs):
-        super(UserPreferencesForm, self).__init__(*args, **kwargs)
+    """
+    How LNLDB reaches someone: by email, Slack or both, for each kind of notification; which changes to an event
+    they hear about; and which meetings send them a calendar invite. Drawn by preferences.html as one table.
 
-        # Fields that show no label: the fold's title names them.
-        for name in ('cc_add_subscriptions', 'cc_report_reminders', 'cc_needed_subscriptions',
-                     'event_edited_notification_methods', 'event_edited_field_subscriptions',
-                     'meeting_invite_subscriptions', 'srv'):
-            self.fields[name].label = ''
-
-        if 'Inactive' in self.instance.user.group_str or 'Unclassified' in self.instance.user.group_str:
-            cc_needed = (
-                _pref_help('Receive an alert whenever the VP needs crew chiefs to run an event. These messages may be '
-                           'sent to either <em>gr-lnl-needcc@wpi.edu</em> or <em>lnl-active@wpi.edu</em>. You may '
-                           'unsubscribe from these messages at any time through Outlook.'),
-                OPT_OUT,
-            )
-        else:
-            cc_needed = (
-                _pref_help('Receive an alert whenever the VP needs crew chiefs to run an event.'),
-                'cc_needed_subscriptions',
-            )
-            self.fields['cc_needed_subscriptions'].initial = ['email', 'slack']
-
-        event_fields_required = [
-            ('location', 'Location'),
-            ('datetime_setup_complete', 'Datetime setup complete'),
-            ('datetime_start', 'Datetime start'),
-            ('datetime_end', 'Datetime end')
-        ]
-
-        event_fields_optional = []
-        for field in event_fields:
-            if field not in event_fields_required:
-                event_fields_optional.append(field)
-        self.fields['event_edited_field_subscriptions'].choices = event_fields_optional
-
-        self.helper = FormHelper()
-        self.helper.form_tag = False
-        self.helper.disable_csrf = True
-        self.helper.layout = Layout(
-            Div(
-                HTML('<h2 class="h5 border-bottom pb-1 mb-3">Appearance</h2>'),
-                'theme',
-                css_class='card card-body bg-body-tertiary mb-3',
-            ),
-            Div(
-                HTML('<h2 class="h5 border-bottom pb-1 mb-3">Communications</h2>'),
-                Div(
-                    _pref_panel('pref-comms', 'news', 'LNL News',
-                                _pref_help('General club information, advertisements and meeting notices. This '
-                                           'content will typically be sent to the <em>lnl-news@wpi.edu</em> email '
-                                           'alias. You may opt out of receiving these messages at any time through '
-                                           'Outlook.'),
-                                OPT_OUT),
-                    _pref_panel('pref-comms', 'cc-add', 'Crew Chief Add Notifications',
-                                _pref_help('Receive a notification whenever you are added as a Crew Chief for a new '
-                                           'event.'),
-                                'cc_add_subscriptions'),
-                    _pref_panel('pref-comms', 'cc-reports', 'Crew Chief Report Reminders',
-                                _pref_help('Receive reminders for missing crew chief reports.'),
-                                'cc_report_reminders'),
-                    _pref_panel('pref-comms', 'cc-needed', 'Crew Chief Needed Notifications', *cc_needed),
-                    _pref_panel('pref-comms', 'event-edits', 'Event Edit Notifications',
-                                _pref_help('Receive alerts whenever details for an event you are involved with have '
-                                           'changed.'),
-                                'event_edited_notification_methods',
-                                HTML('<hr><p class="form-text">Notify me of changes to any of the following fields:'
-                                     '</p><p><span class="lnl-tag me-1">Location</span>'
-                                     '<span class="lnl-tag me-1">Event setup time</span>'
-                                     '<span class="lnl-tag me-1">Event start</span>'
-                                     '<span class="lnl-tag">Event end</span></p>'),
-                                InlineCheckboxes('event_edited_field_subscriptions')),
-                    _pref_panel('pref-comms', 'services', 'Web Service Notifications',
-                                _pref_help('General account and system-wide notices. You may not unsubscribe from '
-                                           'these messages.'),
-                                'srv'),
-                    css_class='accordion mb-3', css_id='pref-comms',
-                ),
-                Div(
-                    _pref_panel('pref-calendar', 'meetings', 'Calendar Invites - Meetings',
-                                Switch('meeting_invites'),
-                                HTML('<hr><p class="form-text">Automatically send me invites for the following types '
-                                     'of meetings:</p>'),
-                                InlineCheckboxes('meeting_invite_subscriptions')),
-                    css_class='accordion mb-3', css_id='pref-calendar',
-                ),
-                Div(Switch('ignore_user_action'), css_class='card card-body'),
-                css_class='card card-body bg-body-tertiary mb-3',
-            ),
-        )
-
-    cc_add_subscriptions = forms.MultipleChoiceField(
-        choices=(('email', 'Email'), ('slack', 'Slack Notification')),
-        required=False,
-        widget=forms.CheckboxSelectMultiple
-    )
-
-    cc_report_reminders = forms.ChoiceField(
-        choices=(('email', 'Email'), ('slack', 'Slack Notification'), ('all', 'Both')),
-        widget=forms.RadioSelect
-    )
-
-    cc_needed_subscriptions = forms.MultipleChoiceField(
-        choices=(('email', 'Email'), ('slack', 'Slack Notification')),
-        required=False,
-        widget=forms.CheckboxSelectMultiple(attrs={'disabled': True})
-    )
-
-    event_edited_notification_methods = forms.ChoiceField(
-        choices=(('email', 'Email'), ('slack', 'Slack Notification'), ('all', 'Both')),
-        widget=forms.RadioSelect
-    )
-
+    Report reminders and event changes are stored as one value (email, slack or all), so at least one of their two
+    boxes must be ticked. Calendar invites are on while any meeting type is ticked.
+    """
+    cc_add_email = forms.BooleanField(required=False)
+    cc_add_slack = forms.BooleanField(required=False)
+    cc_report_email = forms.BooleanField(required=False)
+    cc_report_slack = forms.BooleanField(required=False)
+    event_edit_email = forms.BooleanField(required=False)
+    event_edit_slack = forms.BooleanField(required=False)
     event_edited_field_subscriptions = forms.MultipleChoiceField(
-        choices=event_fields,
-        required=False,
-        widget=forms.CheckboxSelectMultiple
-    )
-
-    meeting_invites = forms.BooleanField(
-        label="Receive calendar invites for meetings", required=False,
-        help_text="Opt-in to receiving calendar invites for meetings (separate from meeting notices)"
-    )
-
+        choices=[(key, EVENT_FIELD_LABELS.get(key, label)) for key, label in event_fields
+                 if key not in EVENT_FIELDS_ALWAYS],
+        required=False, widget=forms.CheckboxSelectMultiple)
     meeting_invite_subscriptions = forms.ModelMultipleChoiceField(
-        queryset=MeetingType.objects.all(),
-        required=False,
-        widget=forms.CheckboxSelectMultiple
-    )
-
-    ignore_user_action = forms.BooleanField(label="Ignore my actions", required=False,
-                                            help_text="Avoid sending me notifications for actions that I initiate")
-
-    srv = forms.MultipleChoiceField(
-        choices=(('email', 'Email'), ('slack', 'Slack Notification'), ('sms', 'SMS (Text Message)')),
-        initial=['email', 'slack', 'sms'],
-        required=False,
-        widget=forms.CheckboxSelectMultiple(attrs={'disabled': True})
-    )
+        queryset=MeetingType.objects.filter(archived=False).order_by('name'), required=False,
+        widget=forms.CheckboxSelectMultiple)
+    ignore_user_action = forms.BooleanField(required=False)
 
     class Meta:
         model = UserPreferences
-        fields = ('theme', 'cc_add_subscriptions', 'cc_report_reminders', 'event_edited_notification_methods',
-                  'event_edited_field_subscriptions', 'ignore_user_action', 'meeting_invites',
-                  'meeting_invite_subscriptions')
+        fields = ('event_edited_field_subscriptions', 'meeting_invite_subscriptions', 'ignore_user_action')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        prefs = self.instance
+        added = list(prefs.cc_add_subscriptions or [])
+        self.initial.update({
+            'cc_add_email': 'email' in added, 'cc_add_slack': 'slack' in added,
+            'cc_report_email': prefs.cc_report_reminders in ('email', 'all'),
+            'cc_report_slack': prefs.cc_report_reminders in ('slack', 'all'),
+            'event_edit_email': prefs.event_edited_notification_methods in ('email', 'all'),
+            'event_edit_slack': prefs.event_edited_notification_methods in ('slack', 'all'),
+            'event_edited_field_subscriptions': [f for f in (prefs.event_edited_field_subscriptions or [])
+                                                 if f not in EVENT_FIELDS_ALWAYS],
+        })
+        if prefs.pk and not prefs.meeting_invites:
+            self.initial['meeting_invite_subscriptions'] = []
+
+    def clean(self):
+        data = super().clean()
+        for key, what in (('cc_report', 'Report reminders'), ('event_edit', 'Event changes')):
+            if not data.get(key + '_email') and not data.get(key + '_slack'):
+                self.add_error(key + '_email', '%s need email, Slack or both.' % what)
+        return data
+
+    @staticmethod
+    def _method(email, slack):
+        return 'all' if email and slack else 'email' if email else 'slack'
+
+    def save(self, commit=True):
+        prefs = super().save(commit=False)
+        data = self.cleaned_data
+        prefs.cc_add_subscriptions = [c for c in ('email', 'slack') if data['cc_add_' + c]]
+        prefs.cc_report_reminders = self._method(data['cc_report_email'], data['cc_report_slack'])
+        prefs.event_edited_notification_methods = self._method(data['event_edit_email'], data['event_edit_slack'])
+        prefs.event_edited_field_subscriptions = list(data['event_edited_field_subscriptions']) + EVENT_FIELDS_ALWAYS
+        prefs.meeting_invites = bool(data['meeting_invite_subscriptions'])
+        if commit:
+            prefs.save()
+            self.save_m2m()
+        return prefs
+
+    def always_fields(self):
+        return [EVENT_FIELD_LABELS[key] for key in EVENT_FIELDS_ALWAYS]
 
 
 class OfficerPhotoForm(forms.ModelForm):

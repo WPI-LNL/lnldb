@@ -6,7 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
-| [home-and-preferences.md](home-and-preferences.md): quick links edited in the admin and shown by group, Home sections chosen in the admin, new Home sections, a rebuilt Preferences page | Phase 1 committed, Phase 2 built, waiting for review |
+| [home-and-preferences.md](home-and-preferences.md): quick links edited in the admin and shown by group, Home sections chosen in the admin, new Home sections, a rebuilt Preferences page | Phases 1 and 2 committed, Phase 3 built, waiting for review |
 | [ui-cleanup.md](ui-cleanup.md): one look across the whole app, based on finance's (tokens, type, buttons, dates, empty values, shared components) | Done (8cad6e4..phase 7), on `claudes-plan` |
 | [django-5.2-upgrade.md](django-5.2-upgrade.md): Django 4.2 to 5.2 LTS, every other dependency brought up to date, short dependency lists with a generated lock, then Python 3.14 | Phases 1 to 4 built (4 waits on the first CI run and the deploy); 5a built (code on 3.14, CI on 3.12 and 3.14); 5b waits on RHEL 9 |
 | [dead-code-cleanup.md](dead-code-cleanup.md): remove Spotify, the API token flow, `acct`, the workorder wizard back end, the old event search and the Heroku files; later watson | Phases 1 and 2 built |

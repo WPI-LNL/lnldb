@@ -1,6 +1,6 @@
 # Home and preferences
 
-Status: Phase 1 committed (409ba2a); Phase 2 built, waiting for review. Branch `home-quicklinks` (worktree `.claude/worktrees/home-quicklinks`), off `claudes-plan` at 0e4ef4e.
+Status: Phases 1 (409ba2a) and 2 (0e1f983) committed; Phase 3 built, waiting for review. Branch `home-quicklinks` (worktree `.claude/worktrees/home-quicklinks`), off `claudes-plan` at 0e4ef4e.
 
 ## What was asked
 
@@ -33,4 +33,8 @@ Status: Phase 1 committed (409ba2a); Phase 2 built, waiting for review. Branch `
 - 2026-12-09: Phase 1 committed as 409ba2a.
 - 2026-12-09: Phase 2 built: `data.HomeSection` and `HOME_SECTIONS` (migration `data/0012_homesection.py`, seeds one row per section; checked both ways on SQLite and MariaDB 10.5), admin list in page order with no add or delete, `events/home.py` builds every Home block as a section with a place (banner, main, side, foot) and consults the admin rows, `site_tmpl/partials/_home_section.html` draws a section of rows. New sections: check-in bar on every screen size (shares `events.views.flow.checkin_events` with the check-in page; offers Check out while checked in), next meeting, this term. The foot's heading now follows `LANDING_TIMEDELTA` (72 hours: "next 3 days") instead of saying two days. Tests in `events/tests/test_home.py`.
 - Decisions made while building Phase 2: a section with no admin row still shows (so a new section can't vanish for want of a migration); groups only narrow a section, never skip its permission; "next meeting" means the meeting types you attended in the last six months, else General; "this term" uses finance's WPI term dates and counts General meetings, the measure the Secretary's dashboard uses.
+- 2026-12-09: Phase 2 committed as 0e1f983.
+- 2026-12-09: Phase 3 built: Preferences on the app layout (`site_tmpl/preferences.html`, `partials/_pref_box.html`, styles in `local_styles.css`), `UserPreferencesForm` rewritten (tick boxes mapped onto the stored values), save stays on the page with "Preferences saved.", help page and accounts reference rewritten. No migration: the `theme` column stays (`accounts.views.application_scope_request` still reads it).
+- Decisions made while building Phase 3: the meeting-invites switch is dropped, because invites need a ticked type anyway (`meetings.views.send_invite`); `meeting_invites` is set from whether any type is ticked. Report reminders and event changes refuse to save with neither box ticked, since the stored value has no "off". The four always-sent event fields show as fixed ticks among the optional ones. "Event changes" says "an event you chief", because only an event's chiefs get them (`events.views.mkedrm`). SMS dropped from account notices (the SMS feature was removed). Archived meeting types are not offered.
+- Merging: `claudes-plan` now has the trainings cleanup (efe6695); the only conflict with this branch is the plans table in `docs/plans/README.md` (both add a row).
 - Follow-up: `docs/_static/img/home-annotated.png` still shows the links in the side column. Retake it with invented data when Home settles (after Phase 2).
