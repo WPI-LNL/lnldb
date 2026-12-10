@@ -67,4 +67,4 @@ Follow "Page layout" in the reference doc: every page extends `finance/base_titl
 
 ## PDFs
 
-Invoices and multi-bills use WeasyPrint (mocked in local tests). The FR and Budget Report Forms use xhtml2pdf, ReportLab and pypdf. In xhtml2pdf, horizontal padding on table cells collapses narrow columns, so use vertical padding instead (see `site_tmpl/finance/frrf_pdf.html`).
+Invoices and multi-bills use WeasyPrint (mocked in local tests). The FR and Budget Report Forms use xhtml2pdf, ReportLab and pypdf. In xhtml2pdf, horizontal padding on table cells collapses narrow columns, so use vertical padding instead (see `site_tmpl/finance/frrf_pdf.html`). pypdf 7 only lets a page be changed (rotated, or drawn onto another page) when it belongs to a `PdfWriter`, so `finance/frrf.py` copies receipts into one with `PdfWriter(clone_from=...)`; a page taken straight from a `PdfReader` fails, and `receipt_pages` turns the failure into a quiet "could not be included" page.

@@ -28,6 +28,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+from reportlab.pdfgen import canvas
 
 from finance.frrf import gather, report_form_pdf
 from finance.models import (Encumbrance, FRLineItem, FundingRequest, ParsedTransaction,
@@ -379,6 +380,40 @@ class PDFTests(FormMixin, CacheResetMixin, TestCase):
         self.assertIn('IMG_1234.HEIC', texts[0])
         self.assertIn('protected by a password', texts[1])
         self.assertIn('the file could not be read', texts[2])
+
+    def test_a_pdf_receipts_own_pages_are_drawn_in(self):
+        # Not a page saying it could not be included: pypdf 7 refused to draw a
+        # receipt onto a page that came from a reader, and every PDF receipt
+        # silently became that page.
+        buffer = io.BytesIO()
+        sheet = canvas.Canvas(buffer, pagesize=(612, 792))
+        for words in ('Sample Supply Co. invoice 4417', 'Sample Supply Co. page two'):
+            sheet.drawString(72, 700, words)
+            sheet.showPage()
+        sheet.save()
+        self.buy(self.food, '45.00', 1, receipt=('invoice.pdf', buffer.getvalue()))
+        texts = [page.extract_text() for page in self.pages()[-2:]]
+        self.assertIn('Sample Supply Co. invoice 4417', texts[0])
+        self.assertIn('Sample Supply Co. page two', texts[1])
+        for text in texts:
+            self.assertNotIn('could not be included', text)
+
+    def test_a_pdf_receipt_saved_sideways_is_drawn_in(self):
+        # A scanner's rotation flag is turned into the page's own content first,
+        # which changes the receipt's page: pypdf 7 allows that only on a writer's.
+        buffer = io.BytesIO()
+        sheet = canvas.Canvas(buffer, pagesize=(612, 792))
+        sheet.drawString(72, 700, 'Sample Supply Co. scanned sideways')
+        sheet.showPage()
+        sheet.save()
+        writer = PdfWriter(clone_from=io.BytesIO(buffer.getvalue()))
+        writer.pages[0].rotate(90)
+        turned = io.BytesIO()
+        writer.write(turned)
+        self.buy(self.food, '45.00', 1, receipt=('scan.pdf', turned.getvalue()))
+        text = self.pages()[-1].extract_text()
+        self.assertIn('Sample Supply Co. scanned sideways', text)
+        self.assertNotIn('could not be included', text)
 
     def test_a_request_with_no_receipts_is_the_breakdown_alone(self):
         self.buy(self.posters, '120.00', 10)

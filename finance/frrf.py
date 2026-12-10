@@ -309,7 +309,9 @@ def _captioned_pages(receipt, count, pages, draw=None):
             draw(sheet)
         sheet.showPage()
     sheet.save()
-    return list(PdfReader(buffer).pages)
+    # From a writer, not a reader: pypdf 7 only lets a PDF receipt be drawn onto
+    # a page (merge_transformed_page) when the page belongs to a writer.
+    return list(PdfWriter(clone_from=buffer).pages)
 
 
 def _read(file):
@@ -326,7 +328,9 @@ def _pdf_pages(receipt, count, data):
     reader = PdfReader(BytesIO(data))
     if reader.is_encrypted and not reader.decrypt(''):
         raise Unreadable("it is protected by a password")
-    sources = list(reader.pages)
+    # Copied into a writer: pypdf 7 only lets a page be changed (turned the right
+    # way up, below) when it belongs to one.
+    sources = list(PdfWriter(clone_from=reader).pages)
     if not sources:
         raise Unreadable("it has no pages")
     pages = _captioned_pages(receipt, count, len(sources))

@@ -73,7 +73,7 @@ release = u''
 #
 # This is also used if you do content translation via gettext catalogs.
 # Usually you set "language" from the command line for these cases.
-language = None
+language = 'en'
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
@@ -92,7 +92,6 @@ todo_include_todos = True
 # a list of builtin themes.
 #
 html_theme = 'sphinx_rtd_theme'
-html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
@@ -240,8 +239,9 @@ def process_model(app, what, name, obj, options, lines):
     from django.db import models
     from django.db.models.fields.related import RelatedField
 
-    # Only look at objects that inherit from Django's base model class
-    if inspect.isclass(obj) and issubclass(obj, models.Model):
+    # Only look at objects that inherit from Django's base model class. Sphinx 9 also hands
+    # over Model itself, which has no _meta.
+    if inspect.isclass(obj) and issubclass(obj, models.Model) and hasattr(obj, '_meta'):
         # Grab the field list from the meta class
         fields = obj._meta.get_fields()
 
