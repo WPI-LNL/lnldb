@@ -48,7 +48,7 @@ class ProjectionistForm(forms.ModelForm):
             'license_number',
             Field('license_expiry', css_class="datepick"),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(ProjectionistForm, self).__init__(*args, **kwargs)
@@ -89,7 +89,7 @@ class BulkUpdateForm(forms.Form):
             Field('date', css_class="datepick"),
             Field('pit_level'),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(BulkUpdateForm, self).__init__(*args, **kwargs)
@@ -249,13 +249,13 @@ class PITRequestForm(forms.ModelForm):
             HTML('</div><br><br>'),
             Hidden('approved', False),
             FormActions(
-                Submit('save', 'Submit Request'),
+                Submit('save', 'Submit request'),
             )
         )
         super(PITRequestForm, self).__init__(*args, **kwargs)
 
     level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None, label="PIT")
-    scheduled_for = forms.SplitDateTimeField(label="Request Date / Time", required=False)
+    scheduled_for = forms.SplitDateTimeField(label="Request date / time", required=False)
 
     class Meta:
         model = PitRequest
@@ -276,6 +276,6 @@ class PITRequestAdminForm(PITRequestForm):
             )
         )
 
-    scheduled_for = forms.SplitDateTimeField(label="Date / Time", required=True)
+    scheduled_for = forms.SplitDateTimeField(label="Date / time", required=True)
     approved = forms.BooleanField(label="Approve", required=False, help_text="Select this to approve the request "
                                                                              "and schedule this PIT")

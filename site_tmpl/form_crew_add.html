@@ -6,7 +6,7 @@
     <div class="row">
         <div class="col-md-12">
                 <div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ msg }}</h1></div></div>
-                <h4>Current Crew </h4>
+                <h4>Current crew </h4>
                 <table class="table">
                     {% for crew in event.crew.all %}
                     
@@ -19,7 +19,7 @@
                     <tr class="table-warning"><td> No Crew Set </td></tr>
                     {% endfor %}
                 </table>
-                <h4>Add More</h4>
+                <h4>Add more</h4>
                 {% crispy formset %}
         </div>
     </div>

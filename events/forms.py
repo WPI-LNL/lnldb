@@ -123,7 +123,7 @@ class CrewAssign(forms.ModelForm):
         self.helper.layout = Layout(
             Field('crew'),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(CrewAssign, self).__init__(*args, **kwargs)
@@ -188,7 +188,7 @@ class IOrgForm(FieldAccessForm):
         self.helper.layout = Layout(
             TabHolder(*tabs),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(IOrgForm, self).__init__(request_user, *args, **kwargs)
@@ -211,7 +211,7 @@ class IOrgForm(FieldAccessForm):
     associated_orgs = AutoCompleteSelectMultipleField('Orgs', required=False)
     associated_users = AutoCompleteSelectMultipleField('Users', required=False)
     worktag = forms.CharField(required=False, help_text='Ends in -AG, -CC, -GF, -GR, or -DE')
-    notes = forms.CharField(widget=EasyMDEEditor(), label="Internal Notes", required=False)
+    notes = forms.CharField(widget=EasyMDEEditor(), label="Internal notes", required=False)
 
     class FieldAccess:
         def __init__(self):
@@ -294,17 +294,17 @@ class EventApprovalForm(forms.ModelForm):
         super(EventApprovalForm, self).__init__(*args, **kwargs)
         tabs = (
             Tab(
-                "Standard Fields",
+                "Standard fields",
                 Field('description', label="Description (optional)", css_class="col-md-6"),
-                Field('internal_notes', label="Internal Notes", css_class="col-md-6"),
+                Field('internal_notes', label="Internal notes", css_class="col-md-6"),
                 markdown_at_msgs,
-                Field('datetime_setup_complete', label="Setup Finish", css_class="dtp"),
-                Field('datetime_start', label="Event Start", css_class="dtp"),
-                Field('datetime_end', label="Event End", css_class="dtp"),
+                Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
+                Field('datetime_start', label="Event start", css_class="dtp"),
+                Field('datetime_end', label="Event end", css_class="dtp"),
                 'org',
                 'billing_org',
                 'billed_in_bulk',
-                # Field('datetime_setup_start',label="Setup Start",css_class="dtp"),
+                # Field('datetime_setup_start',label="Setup start",css_class="dtp"),
                 active=True
             ),
         )
@@ -344,10 +344,10 @@ class EventApprovalForm(forms.ModelForm):
 
     org = AutoCompleteSelectMultipleField('Orgs', required=False, label='Client(s)')
     billing_org = AutoCompleteSelectField('Orgs', required=False, label='Client to bill')
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event Start")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event End")
+    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
+    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
     # datetime_setup_start =  forms.SplitDateTimeField(initial=timezone.now)
-    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup Completed")
+    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup completed")
 
 
 class EventDenialForm(forms.ModelForm):
@@ -355,16 +355,16 @@ class EventDenialForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
-            Field('cancelled_reason', label="Reason For Cancellation (optional)", css_class="col-md-6"),
+            Field('cancelled_reason', label="Reason for cancellation (optional)", css_class="col-md-6"),
             Field('send_email', css_class=""),
             HTML('Please note that the reason will be included in the cancellation email to the event contact. <p />'),
             FormActions(
-                Submit('save', 'Deny Event'),
+                Submit('save', 'Deny event'),
             ),
         )
         super(EventDenialForm, self).__init__(*args, **kwargs)
 
-    send_email = forms.BooleanField(required=False, label="Send Cancellation Email to Event Contact")
+    send_email = forms.BooleanField(required=False, label="Send cancellation email to event contact")
 
     class Meta:
         model = BaseEvent
@@ -379,12 +379,12 @@ class EventMeetingForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
-            Field('datetime_setup_start', label="Setup Start", css_class="dtp"),
-            Field('datetime_setup_complete', label="Setup Finish", css_class="dtp"),
-            Field('crew_chief', label="Crew Chief"),
+            Field('datetime_setup_start', label="Setup start", css_class="dtp"),
+            Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
+            Field('crew_chief', label="Crew chief"),
             Field('crew', label="Crew"),
             FormActions(
-                Submit('save', 'Update Event and Return'),
+                Submit('save', 'Update event and return'),
             )
         )
         super(EventMeetingForm, self).__init__(*args, **kwargs)
@@ -404,7 +404,7 @@ class InternalEventForm(FieldAccessForm):
         super(InternalEventForm, self).__init__(request_user, *args, **kwargs)
         tabs = (
             Tab(
-                'Name And Location',
+                'Name and location',
                 'event_name',
                 'event_status',
                 'location',
@@ -461,7 +461,7 @@ class InternalEventForm(FieldAccessForm):
                 'proj_reqs'
             ),
             Tab(
-                'Other Services',
+                'Other services',
                 'otherservices',
                 'otherservice_reqs'
             ),
@@ -555,9 +555,9 @@ class InternalEventForm(FieldAccessForm):
     lnl_contact = AutoCompleteSelectField('Members', required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Client to bill")
-    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup Completed")
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event Start")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event End")
+    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup completed")
+    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
+    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
     otherservices = ModelMultipleChoiceField(queryset=Service.objects.filter(enabled_event2012=True), required=False)
 
 
@@ -566,7 +566,7 @@ class InternalEventForm2019(FieldAccessForm):
         super(InternalEventForm2019, self).__init__(request_user, *args, **kwargs)
         tabs = (
             Tab(
-                'Name And Location',
+                'Name and location',
                 'event_name',
                 'event_status',
                 'location',
@@ -725,15 +725,15 @@ class InternalEventForm2019(FieldAccessForm):
         group_label=lambda group: group.name,
     )
     contact = AutoCompleteSelectField('Users', required=False)
-    lnl_contact = AutoCompleteSelectField('Members', label="LNL Contact", required=False)
+    lnl_contact = AutoCompleteSelectField('Members', label="LNL contact", required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Client to bill")
-    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup Completed")
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event Start")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event End")
-    max_crew = forms.IntegerField(label="Maximum Crew", help_text="Include this to enforce an occupancy limit",
+    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup completed")
+    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
+    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
+    max_crew = forms.IntegerField(label="Maximum crew", help_text="Include this to enforce an occupancy limit",
                                   required=False)
-    cancelled_reason = forms.CharField(label="Reason for Cancellation", required=False),
+    cancelled_reason = forms.CharField(label="Reason for cancellation", required=False),
     # Regex will match valid 25Live reservation codes in the format
     # `2022-ABNXQQ`
     reference_code = forms.CharField(validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}")], required = False)
@@ -798,8 +798,8 @@ class InternalReportForm(FieldAccessForm):
             Field('report', css_class="col-md-10"),
             markdown_at_msgs,
             FormActions(
-                Submit('save', 'Save Changes'),
-                # Reset('reset','Reset Form'),
+                Submit('save', 'Save changes'),
+                # Reset('reset','Reset form'),
             )
         )
         super(InternalReportForm, self).__init__(*args, **kwargs)
@@ -857,7 +857,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
             'workday_fund',
             Field('worktag', placeholder='e.g. 1234-CC'),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(ExternalOrgUpdateForm, self).__init__(*args, **kwargs)
@@ -894,7 +894,7 @@ class OrgXFerForm(forms.ModelForm):
                 'with the Organization. A confirmation E-Mail will be sent with a link to confirm the '
                 'transfer.</p>'),
             FormActions(
-                Submit('save', 'Submit Transfer'),
+                Submit('save', 'Submit transfer'),
             )
         )
         super(OrgXFerForm, self).__init__(*args, **kwargs)
@@ -933,12 +933,12 @@ class SelfServiceOrgRequestForm(forms.Form):
             'address',
             Field('phone', css_class="bfh-phone", data_format="(ddd) ddd dddd"),
             FormActions(
-                Submit('save', 'Submit Request'),
+                Submit('save', 'Submit request'),
             )
         )
         super(SelfServiceOrgRequestForm, self).__init__(*args, **kwargs)
 
-    client_name = forms.CharField(max_length=128, label="Client Name", help_text="EX: Lens & Lights")
+    client_name = forms.CharField(max_length=128, label="Client name", help_text="EX: Lens & Lights")
     email = forms.EmailField(help_text="EX: lnl@wpi.edu (This should be your exec board alias)")
     address = forms.CharField(widget=forms.Textarea, help_text="EX: Campus Center 339")
     phone = forms.CharField(max_length=15, help_text="EX: (508) - 867 - 5309")
@@ -989,8 +989,8 @@ class MKHoursForm(forms.ModelForm):
             Field('hours'),
             Field('service'),
             FormActions(
-                Submit('save', 'Save Changes'),
-                # Reset('reset','Reset Form'),
+                Submit('save', 'Save changes'),
+                # Reset('reset','Reset form'),
             )
         )
         super(MKHoursForm, self).__init__(*args, **kwargs)
@@ -1038,7 +1038,7 @@ class EditHoursForm(forms.ModelForm):
         self.helper.layout = Layout(
             Field('hours'),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(EditHoursForm, self).__init__(*args, **kwargs)
@@ -1233,11 +1233,11 @@ class WorkorderRepeatForm(forms.ModelForm):
             Field('event_name'),
             TabHolder(
                 Tab(
-                    "Main Information",
+                    "Main information",
                     Field('description', label="Description (optional)", css_class="col-md-6"),
-                    Field('datetime_setup_complete', label="Setup Finish", css_class="dtp"),
-                    Field('datetime_start', label="Event Start", css_class="dtp"),
-                    Field('datetime_end', label="Event End", css_class="dtp"),
+                    Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
+                    Field('datetime_start', label="Event start", css_class="dtp"),
+                    Field('datetime_end', label="Event end", css_class="dtp"),
                 ),
                 Tab(
                     "Lighting",
@@ -1255,20 +1255,20 @@ class WorkorderRepeatForm(forms.ModelForm):
                     Field('proj_reqs', css_class="col-md-8"),
                 ),
                 Tab(
-                    "Additional Information",
+                    "Additional information",
                     InlineCheckboxes('otherservices'),
                     Field('otherservice_reqs', css_class="col-md-8")
                 ),
             ),
             FormActions(
-                Submit('save', 'Repeat Event'),
+                Submit('save', 'Repeat event'),
             ),
         )
         super(WorkorderRepeatForm, self).__init__(*args, **kwargs)
 
-    datetime_setup_complete = forms.SplitDateTimeField(label="Setup Completed By", required=True)
-    datetime_start = forms.SplitDateTimeField(label="Event Starts")
-    datetime_end = forms.SplitDateTimeField(label="Event Ends")
+    datetime_setup_complete = forms.SplitDateTimeField(label="Setup completed by", required=True)
+    datetime_start = forms.SplitDateTimeField(label="Event starts")
+    datetime_end = forms.SplitDateTimeField(label="Event ends")
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True),
         group_by_field="building",
@@ -1501,7 +1501,7 @@ class OfficeHoursForm(forms.ModelForm):
             Field('hour_start'),
             Field('hour_end'),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(OfficeHoursForm, self).__init__(*args, **kwargs)
@@ -1539,12 +1539,12 @@ class CrewCheckinForm(forms.Form):
             else:
                 options.append((event.pk, " %s" % event.event_name))
 
-        self.fields['event'] = forms.ChoiceField(choices=options, label="Select Event", widget=forms.RadioSelect)
+        self.fields['event'] = forms.ChoiceField(choices=options, label="Select event", widget=forms.RadioSelect)
 
 
 class CrewCheckoutForm(forms.Form):
-    checkin = forms.SplitDateTimeField(required=True, label="Verify Checkin Time")
-    checkout = forms.SplitDateTimeField(required=True, label="Confirm Checkout Time")
+    checkin = forms.SplitDateTimeField(required=True, label="Verify checkin time")
+    checkout = forms.SplitDateTimeField(required=True, label="Confirm checkout time")
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
@@ -1616,7 +1616,7 @@ class CheckoutHoursForm(forms.Form):
 
 class BulkCheckinForm(forms.Form):
     secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus'})
-    id = forms.IntegerField(required=True, label="Scan / Swipe Student ID", widget=secure_widget)
+    id = forms.IntegerField(required=True, label="Scan / swipe student ID", widget=secure_widget)
 
     def __init__(self, *args, **kwargs):
         event = kwargs.pop('event')

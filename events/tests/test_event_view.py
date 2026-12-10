@@ -1127,7 +1127,7 @@ class EventBasicViewTest(ViewTestCase):
         self.e3.approved = True
         self.e3.save()
 
-        self.assertContains(self.client.get(reverse("events:crew-bulk")), "Select Event")
+        self.assertContains(self.client.get(reverse("events:crew-bulk")), "Select event")
 
         # Select an event and reload the page with its id
         data = {

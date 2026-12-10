@@ -19,8 +19,8 @@
 					{{ formset.management_form }}
 					<table class="table table-striped" valign="top"><tbody id="form_data">
 						<tr>
-							<th>PIT Level</th>
-							<th>Created On </th>
+							<th>PIT level</th>
+							<th>Created on </th>
 							<th>Valid</th>
 							<th>Delete?</th>
 						</tr>
@@ -47,7 +47,7 @@
 					<div class="form-actions">
 						<input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"> 
 						<input type="button" class="btn btn-success" value="Add Row" id="add_form">
-						{% if pk %}<a class="btn btn-danger" href="{% url "projection:remove" pk %}">Delete This User</a> {% endif %}
+						{% if pk %}<a class="btn btn-danger" href="{% url "projection:remove" pk %}">Delete this user</a> {% endif %}
 					</div>
 				</div>
             </form>

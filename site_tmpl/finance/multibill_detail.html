@@ -218,7 +218,7 @@
                     <tbody>
                     {% for email in emails %}
                         <tr>
-                            <td>{% if email.sent_at %}{{ email.sent_at|date:"M j, Y g:i a" }}{% else %}<span class="text-warning">Not sent</span>{% endif %}</td>
+                            <td>{% if email.sent_at %}{{ email.sent_at|date:"M j, Y · g:i A" }}{% else %}<span class="text-warning">Not sent</span>{% endif %}</td>
                             <td>{{ email.subject }}</td>
                             <td>
                                 {% for user in email.email_to_users.all %}{{ user.get_full_name|default:user.email }}{% if not forloop.last or email.email_to_orgs.all %}, {% endif %}{% endfor %}

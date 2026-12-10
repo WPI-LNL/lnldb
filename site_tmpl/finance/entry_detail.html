@@ -227,7 +227,7 @@
                                     {% endif %}
                                 </div>
                                 <div class="fin-audit-meta">
-                                    {{ item.date|date:"M j, Y \a\t P" }}
+                                    {{ item.date|date:"M j, Y · g:i A" }}
                                     {% if item.comment %}&middot; {{ item.comment }}{% endif %}
                                 </div>
                             </li>

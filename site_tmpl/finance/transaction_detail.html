@@ -60,7 +60,7 @@
 
                         <dt>Imported</dt>
                         <dd>
-                            {{ txn.imported_on|date:"M j, Y P" }}
+                            {{ txn.imported_on|date:"M j, Y · g:i A" }}
                             {% if txn.imported_by %}by {{ txn.imported_by }}{% endif %}
                             {% if txn.source_file %}<br><span class="fin-muted">{{ txn.source_file }}</span>{% endif %}
                         </dd>
@@ -259,7 +259,7 @@
                                     <th>Description</th>
                                     {% if txn.net_amount > 0 %}
                                         <th>Event, multi-bill or revenue type</th>
-                                        <th title="An SGA reimbursement goes into the funding-request fund and names the request it repays">Into fund / Request</th>
+                                        <th title="An SGA reimbursement goes into the funding-request fund and names the request it repays">Into fund / request</th>
                                     {% else %}
                                         <th>Fund</th>
                                         <th>Spend category</th>

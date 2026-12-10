@@ -70,6 +70,24 @@ To keep a page working in both modes:
 - The public pages pass ``public=True`` to ``_vendor_assets.html`` and always stay light.
 
 
+Dates, times and empty values
+=============================
+
+One way of writing each, everywhere but emails and client PDFs:
+
+- A moment something happened (submitted, updated, a history row): ``{{ value }}`` gives ``Jun 9, 2019 · 1:00 PM``,
+  from ``lnldb/formats/en/formats.py``. A date alone is ``Jun 9, 2019``.
+- When something is on (events, meetings, schedules), with the day of the week: ``{{ value|when }}`` gives
+  ``Sun, Jun 9, 2019 · 1:00 PM`` and ``{{ value|day }}`` gives ``Sun, Jun 9, 2019``. A span is
+  ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
+  These are in ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``.
+- Nothing there: ``{{ value|or_dash }}`` gives the grey dash (``.lnl-na``, the same mark as finance's ``.fin-na``).
+  Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
+  yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").
+- Labels, headings, column names, tabs and buttons are in sentence case ("Internal notes", "Save changes"), keeping
+  names and abbreviations as they are (LNL, PIT, SGA, Workday).
+
+
 Forms
 =====
 

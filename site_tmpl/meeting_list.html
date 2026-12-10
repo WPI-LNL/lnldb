@@ -48,7 +48,7 @@
                     <tbody>
                         {% for m in past %}
                             <tr>
-                                <td><a href="{% url "meetings:detail" m.id %}">{{ m.datetime|date:"D M j, Y" }}</a></td>
+                                <td><a href="{% url "meetings:detail" m.id %}">{{ m.datetime|date:"D, M j, Y" }}</a></td>
                                 <td>{{ m.meeting_type }}</td>
                                 <td class="text-end lnl-num">{{ m.num_attendees }}</td>
                                 <td class="text-end lnl-num">{{ m.num_active }}</td>

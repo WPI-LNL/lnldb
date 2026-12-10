@@ -28,25 +28,25 @@
                     <h2>Event details</h2>
                     <table class="table">
                         <tr>
-                            <th>Event Name</th>
+                            <th>Event name</th>
                             <td>{{ object.event_name }}</td>
                         </tr>
                         <tr>
-                            <th>Posted Description</th>
+                            <th>Posted description</th>
                             <td>{{ object.description|markdown }}</td>
                         </tr>
                         <tr>
-                            <th>Event Contact Name</th>
+                            <th>Event contact name</th>
                             <td>{% if object.contact %}
                                 <a href="{% url 'accounts:detail' object.contact.id %}">{{ object.contact.get_full_name }}</a>
                                 {% else %}{{ object.contact }} {% endif %}</td>
                         </tr>
                         <tr>
-                            <th>Event Contact Phone</th>
+                            <th>Event contact phone</th>
                             <td>{{ object.contact.phone }}</td>
                         </tr>
                         <tr>
-                            <th>Event Contact Email</th>
+                            <th>Event contact email</th>
                             <td>{{ object.contact.email }}</td>
                         </tr>
                         <tr>
@@ -54,7 +54,7 @@
                             <td>{{object.location}} <em>({{ object.location.building }})</em></td>
                         </tr>
                         <tr>
-                            <th>Setup Completion</th>
+                            <th>Setup completion</th>
                             <td>{{object.datetime_setup_complete}}</td>
                         </tr>
                         <tr>
@@ -80,7 +80,7 @@
             </row>
             <div class="row">
                 <div class="col-md-12">
-                    <h2>Price Breakdown</h2>
+                    <h2>Price breakdown</h2>
                     {% include "price_breakdown.html" with event=object condensed=True only %}
                 </div>
             </div>

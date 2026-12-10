@@ -51,7 +51,7 @@ Each of these was built or proposed, then rejected by the Treasurer. The reasons
 
 ## UI
 
-Follow "Page layout" in the reference doc: every page extends `finance/base_titled.html`, a button's size comes from where it sits (no `btn-sm`), there is one blue primary action per group, rows are removed with an `fin-x` X, there is one icon per meaning, and colours come from the tokens at the top of `finance.css` in both light and dark mode. Never put words inside an empty input box. The line under a title gives facts about the period or record, never what the page is for. `tests/test_ui_rules.py` enforces part of this.
+Follow "Page layout" in the reference doc: every page extends `finance/base_titled.html`, a button's size comes from where it sits (no `btn-sm`), there is one blue primary action per group, rows are removed with an `fin-x` X, there is one icon per meaning, and colours come from the site's tokens (`--lnl-*` in `lnl-theme.css`, named `--fin-*` at the top of `finance.css`) in both light and dark mode. Never put words inside an empty input box. The line under a title gives facts about the period or record, never what the page is for. `tests/test_ui_rules.py` enforces part of this.
 
 ## Migrations
 

@@ -4,7 +4,7 @@
 
     <div class="col-md-12">
         <div class="lnl-jumbotron">
-            <h2>Welcome to the LNL Database</h2>
+            <h2>Welcome to the LNL database</h2>
             <p>Your next great experience starts here!</p>
         </div>
 
@@ -12,18 +12,18 @@
             <div {% if request.user.is_lnl %}class="col-md-4" {% else %}class="col-md-6"{% endif %}>
                 <h2>Workorders</h2>
 
-                <p><a class="btn btn-primary" href="/workorder">Submit a Workorder &raquo;</a><br><br></p>
+                <p><a class="btn btn-primary" href="/workorder">Submit a workorder &raquo;</a><br><br></p>
             </div><!--/span-->
 
             <div {% if request.user.is_lnl %}class="col-md-4" {% else %}class="col-md-6"{% endif %}>
-                <h2>Your Account</h2>
-                <p><a class="btn btn-success" href="{% url "accounts:me" %}">View Profile &raquo;</a><br><br></p>
+                <h2>Your account</h2>
+                <p><a class="btn btn-success" href="{% url "accounts:me" %}">View profile &raquo;</a><br><br></p>
             </div><!--/span-->
 
             {% if request.user.is_lnl %}
             <div class="col-md-4">
                 <h2>Dashboard</h2>
-                <p><a class="btn btn-danger" href="{% url "home" %}">Let's Go! &raquo;</a></p>
+                <p><a class="btn btn-danger" href="{% url "home" %}">Let's go! &raquo;</a></p>
             </div><!--/span-->
             {% endif %}
         </div><!--/row-->

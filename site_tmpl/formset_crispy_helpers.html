@@ -11,14 +11,14 @@
                 {{ formset.management_form }}
                 <table class="table table-striped" valign="top"> <tbody id="form_data">
                     <tr>
-                        <th>Setup Location </th>
-                        <th>Setup Time </th>
+                        <th>Setup location </th>
+                        <th>Setup time </th>
                         {% if oldevent %}
                             <th>Service</th>
                         {% else %}
                             <th>Category</th>
                         {% endif %}
-                        <th>Crew Chief</th>
+                        <th>Crew chief</th>
                         <th>Delete?</th>
                     </tr>
                 {% for form in formset %}

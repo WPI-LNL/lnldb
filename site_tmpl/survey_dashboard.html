@@ -46,7 +46,7 @@
                     <thead>
                         <tr>
                             <th>Event</th>
-                            <th>Start Date</th>
+                            <th>Start date</th>
                             <th>VP</th>
                             <th>Crew</th>
                             <th>Pricelist</th>
@@ -57,7 +57,7 @@
                         {% for event, composites in survey_composites %}
                             <tr>
                                 <th><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></th>
-                                <td>{{ event.datetime_start|date:'N d, Y' }}</td>
+                                <td>{{ event.datetime_start|date:"M j, Y" }}</td>
                                 <td style="font-weight: bold">
                                     {{ composites.vp|gpa_scale_clean }}</td>
                                 <td style="font-weight: bold">

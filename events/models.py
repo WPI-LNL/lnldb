@@ -415,13 +415,8 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def datetime_nice(self):
-        out_str = ""
-        out_str += self.datetime_start.strftime("%a %m/%d/%Y %I:%M %p - ")
-        if self.datetime_start.date() == self.datetime_end.date():
-            out_str += self.datetime_end.strftime("%I:%M %p")
-        else:
-            out_str += self.datetime_end.strftime("%a %m/%d/%Y %I:%M %p")
-        return out_str
+        from data.templatetags.lnldb_tags import format_range
+        return format_range(self.datetime_start, self.datetime_end)
 
     @property
     def has_projection(self):

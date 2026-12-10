@@ -456,7 +456,7 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
     def test_the_event_lists_and_page_open_the_form(self):
         response = self.client.get(reverse('events:detail', args=[self.gala.pk]))
         self.assertContains(response, 'href="%s"' % self.url())
-        self.assertContains(response, 'Mark Paid…')
+        self.assertContains(response, 'Mark paid…')
 
     def test_covered_means_the_note_may_be_left_blank(self):
         self.assertFalse(BillPaidForm(covered=True, bill=None).fields['paid_note'].required)

@@ -22,7 +22,7 @@
                 <span class="lnl-status lnl-status-{{ next_step.0 }}">{{ event.status }}</span>
             </h1>
             <div class="lnl-page-sub">
-                {{ event.datetime_start|date:"D M j, Y, g:i A" }} – {% if event.datetime_end|date:"Ymd" == event.datetime_start|date:"Ymd" %}{{ event.datetime_end|date:"g:i A" }}{% else %}{{ event.datetime_end|date:"D M j, g:i A" }}{% endif %}
+                {{ event.datetime_start|daterange:event.datetime_end }}
                 · {{ event.location }}
                 · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
             </div>
@@ -93,14 +93,14 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title fs-5" id="closeModalLabel">Confirm Close Event</h3>
+                    <h3 class="modal-title fs-5" id="closeModalLabel">Confirm close event</h3>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <p>Closing will lock the event for edits, and cannot be easily undone.</p>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Go Back</button>
+                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Go back</button>
                     <form class="lnl-form-inline" action="{% url 'events:close' event.id %}" method="post">
                         {% csrf_token %}
                         <button class="btn btn-primary" type="submit">Close event</button>
@@ -118,7 +118,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title fs-5" id="cancelModalLabel">Confirm Cancel Event</h3>
+                    <h3 class="modal-title fs-5" id="cancelModalLabel">Confirm cancel event</h3>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -127,7 +127,7 @@
                         setups/rentals were done.</p>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-outline-secondary" style="float:left" data-bs-dismiss="modal" aria-hidden="true">Go Back</button>
+                    <button class="btn btn-outline-secondary" style="float:left" data-bs-dismiss="modal" aria-hidden="true">Go back</button>
                     <form class="lnl-form-inline" action="{% url 'events:cancel' event.id %}" method="post">
                         {% csrf_token %}
                         <input type="checkbox" name="notify" id="notify" /> <label for="notify">Notify event contact via email</label>
@@ -146,7 +146,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title fs-5" id="reopenModalLabel">Confirm Reopen Event</h3>
+                    <h3 class="modal-title fs-5" id="reopenModalLabel">Confirm reopen event</h3>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -154,7 +154,7 @@
                         of the event being closed to begin with.</p>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Go Back</button>
+                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-hidden="true">Go back</button>
                     <form class="lnl-form-inline" action="{% url 'events:reopen' event.id %}" method="post">
                         {% csrf_token %}
                         <button class="btn btn-primary" type="submit">Reopen event</button>
@@ -198,32 +198,32 @@
                             <td>
                                 {% if event.lnl_contact %}
                                 <a href="{% url "accounts:detail" event.lnl_contact.id %}">{{ event.lnl_contact.get_full_name }}</a>
-                                {% else %}{{ event.lnl_contact }}{% endif %}
+                                {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}
                             </td>
                         </tr>
                         <tr>
                             <th>Description</th>
-                            <td>{% if event.description %}{{ event.description|markdown }}{% else %}<span class="text-body-secondary">—</span>{% endif %}</td>
+                            <td>{% if event.description %}{{ event.description|markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                         </tr>
                         <tr>
                             <th>Contact</th>
                             <td>{% if event.contact %}
                                 <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>
-                                {% else %}{{ event.contact }} {% endif %}</td>
+                                {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                         </tr>
                         <tr>
                             <th>Contact phone</th>
-                            <td>{{ event.contact.phone|default:"—" }}</td>
+                            <td>{{ event.contact.phone|or_dash }}</td>
                         </tr>
                         <tr>
                             <th>Contact email</th>
 
-                            <td><a href="mailto:{{ event.contact.email }}">{{ event.contact.email }}</a></td>
+                            <td>{% if event.contact.email %}<a href="mailto:{{ event.contact.email }}">{{ event.contact.email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
 
                         </tr>
                         <tr>
                             <th>Location</th>
-                            <td>{{event.location}} <em>({{ event.location.building }})</em></td>
+                            <td>{{ event.location }}{% if event.location.building and event.location.building|stringformat:"s" != event.location|stringformat:"s" %} <span class="text-body-secondary">({{ event.location.building }})</span>{% endif %}</td>
                         </tr>
                         <tr>
                             <th>Submitted by</th>
@@ -233,17 +233,17 @@
                         </tr>
                         <tr>
                             <th>Submitted on</th>
-                            <td>{{ event.submitted_on }} </td>
+                            <td>{{ event.submitted_on|or_dash }}</td>
                         </tr>
                         {% permission request.user has 'events.event_view_granular' of event %}
                         <tr>
                             <th>Submitted from</th>
-                            <td class="text-body-secondary">{{ event.submitted_ip|default:"—" }}</td>
+                            <td class="text-body-secondary">{{ event.submitted_ip|or_dash }}</td>
                         </tr>
                         {% endpermission %}
                         {% if event.reference_code %}
                         <tr>
-                            <th>25Live Reference Code</th>
+                            <th>25Live reference code</th>
                             <td>{{ event.reference_code }}</td>
                         </tr>
                         {% endif %}
@@ -254,7 +254,7 @@
                                     <a href="{% url "accounts:detail" event.approved_by.id %}">{{ event.approved_by.get_full_name }}</a>
                                     on {{ event.approved_on }}
                                 {% else %}
-                                    Needs Approval 
+                                    Needs approval
                                 {% endif %}
                             </td>
                         </tr>
@@ -266,7 +266,7 @@
                                     <a href="{% url "accounts:detail" event.cancelled_by.id %}">{{ event.cancelled_by.get_full_name }}</a>
                                     on {{ event.cancelled_on }}
                                 {% else %}
-                                    True
+                                    Yes
                                 {% endif %}
                             </td>
                         </tr>
@@ -277,7 +277,7 @@
                                     {% if event.cancelled_reason %}
                                         {{ event.cancelled_reason }}
                                     {% else %}
-                                        None
+                                        <span class="lnl-na" title="None">&mdash;</span>
                                     {% endif %}
                                 </td>
                             </tr> 
@@ -291,7 +291,7 @@
                                         <a href="{% url "accounts:detail" event.closed_by.id %}">{{ event.closed_by.get_full_name }}</a>
                                         on {{ event.closed_on }}
                                     {% else %}
-                                        True
+                                        Yes
                                     {% endif %}
                                 </td>
                             </tr>
@@ -305,14 +305,14 @@
                                             <a href="{% url "accounts:detail" event.reviewed_by.id %}">{{ event.reviewed_by.get_full_name }}</a>
                                             on {{ event.reviewed_on }}
                                         {% else %}
-                                            N/A
+                                            <span class="lnl-na" title="None">&mdash;</span>
                                         {% endif %}
                                     </td>
                                 </tr>
                             {% endif %}
                             <tr>
                                 <th>Client to be billed</th>
-                                <td> {{ event.org_to_be_billed }} </td>
+                                <td>{{ event.org_to_be_billed|or_dash }}</td>
                             </tr>
                             {% if event.worktag %}
                                 <tr>
@@ -333,7 +333,7 @@
                             {% if event.pricelist %}
                                 <tr>
                                     <th>Pricelist</th>
-                                    <td> {{ event.pricelist }} </td>
+                                    <td>{{ event.pricelist }}</td>
                                 </tr>
                             {% endif %}
                         {% endpermission %}
@@ -342,11 +342,11 @@
                                 <th>Survey</th>
                                 <td>
                                     {% if event.survey_sent %}
-                                        was sent
+                                        Sent
                                     {% elif event.send_survey %}
-                                        will be sent
+                                        Will be sent
                                     {% else %}
-                                        will not be sent
+                                        Will not be sent
                                     {% endif %}
                                 </td>
                             </tr>
@@ -361,16 +361,15 @@
                         {% endpermission %}
                         {% if event.test_event %}
                             <tr>
-                                <th>Test Event</th>
+                                <th>Test event</th>
                                 <td>{{ event.test_event|yesno:"Yes,No" }}</td>
                             </tr>
                         {% endif %}
                         {% permission request.user has 'events.event_view_sensitive' of event %}
                             <tr>
-                                <th>Internal Notes</th>
+                                <th>Internal notes</th>
                                 <td>{% if event.internal_notes %}
-                                    {{ event.internal_notes | markdown }}{% else %}
-                                    None {% endif %}</td>
+                                    {{ event.internal_notes | markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                             </tr>
                         {% endpermission %}
                     </table>
@@ -389,12 +388,12 @@
                         {% for occurrence in event.occurrences.all %}
                         <tr>
                             <th>{{ occurrence.name }}</th>
-                            <td>{{ occurrence.start|date:"D, N j Y, " }}
-                                {% if occurrence.start|date:"D, N j Y, " == occurrence.end|date:"D, N j Y, " %}
-                                <strong>{{ occurrence.start|date:"P"}}</strong> - <strong>{{ occurrence.end|date:"P" }}</strong>
+                            <td>{{ occurrence.start|date:"D, M j, Y · " }}
+                                {% if occurrence.start|date:"D, M j, Y · " == occurrence.end|date:"D, M j, Y · " %}
+                                <strong>{{ occurrence.start|date:"g:i A"}}</strong> - <strong>{{ occurrence.end|date:"g:i A" }}</strong>
                                 {% else %}
-                                <strong>{{ occurrence.start|date:"P"}}</strong> - 
-                                {{ occurrence.end|date:"D, N j Y, " }}<strong>{{ occurrence.end|date:"P"}}</strong>
+                                <strong>{{ occurrence.start|date:"g:i A"}}</strong> - 
+                                {{ occurrence.end|date:"D, M j, Y · " }}<strong>{{ occurrence.end|date:"g:i A"}}</strong>
                                 {% endif %}
                         </tr>
                         {% endfor %}
@@ -402,23 +401,23 @@
                         {% for cc in event.ccinstances.all|dictsort:"setup_start" %}
                         <tr>
                             <th>Setup For {% if cc.service %}{{ cc.service }}{% else %}{{ cc.category }}{% endif %}</th>
-                            <td>{{cc.setup_start|date:"D, N j Y, "}}<strong>{{cc.setup_start|date:"P"}}</strong>
+                            <td>{{cc.setup_start|date:"D, M j, Y · "}}<strong>{{cc.setup_start|date:"g:i A"}}</strong>
                                 {% if cc.setup_start|date:"U" >= now__unix_time %} <i style="float:inline-end">({{cc.setup_start|timeuntil}})</i></td> {% endif %}
                         </tr>
                         {% endfor %}
                         <tr>
-                            <th>Setup Completion</th>
-                            <td>{{event.datetime_setup_complete|date:"D, N j Y, "}}<strong>{{event.datetime_setup_complete|date:"P"}}</strong>
+                            <th>Setup completion</th>
+                            <td>{{event.datetime_setup_complete|date:"D, M j, Y · "}}<strong>{{event.datetime_setup_complete|date:"g:i A"}}</strong>
                                 {% if event.datetime_setup_complete|date:"U" >= now__unix_time %} <i style="float:inline-end">({{event.datetime_setup_complete|timeuntil}})</i></td> {% endif %}
                         </tr>
                         <tr>
                             <th>Start</th>
-                            <td>{{event.datetime_start|date:"D, N j Y, "}}<strong>{{event.datetime_start|date:"P"}}</strong>
+                            <td>{{event.datetime_start|date:"D, M j, Y · "}}<strong>{{event.datetime_start|date:"g:i A"}}</strong>
                                 {% if event.datetime_start|date:"U" >= now__unix_time %} <i style="float:inline-end">({{event.datetime_start|timeuntil}})</i></td> {% endif %}
                         </tr>
                         <tr>
                             <th>End</th>
-                            <td>{{event.datetime_end|date:"D, N j Y, "}}<strong>{{event.datetime_end|date:"P"}}</strong>
+                            <td>{{event.datetime_end|date:"D, M j, Y · "}}<strong>{{event.datetime_end|date:"g:i A"}}</strong>
                                 {% if event.datetime_end|date:"U" >= now__unix_time %} <i style="float:inline-end">({{event.datetime_end|timeuntil}})</i></td> {% endif %}
                         </tr>
                     </table>
@@ -480,7 +479,7 @@
                     {% endif %}
                     
                     {% if event.otherservices.exists %}
-                        <h2> Other Services </h2>
+                        <h2> Other services </h2>
                         <ul>
                             {% for s in event.otherservices.all %}
                                 <li>{{ s }}</li>
@@ -492,7 +491,7 @@
                         </div>
                     {% endif %}
                     {% if event.extras_other %}
-                        <h3>Additional Extras:</h3>
+                        <h3>Additional extras:</h3>
                             <ul>
                                 {% for e in event.extras_other %}
                                     <li>{{ e }} x{{ e.quant }}</li>
@@ -541,12 +540,12 @@
                             <a class="btn btn-sm btn-outline-secondary float-end" href="{% url "events:chiefs" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew chiefs</a>
                         {% endpermission %}
                     {% endif %}
-                    <h2> Crew Chief(s) </h2>
+                    <h2> Crew chief(s) </h2>
                     <table class="table">
                         <tr>
                             <th>Name</th>
-                            <th>Setup Location</th>
-                            <th>Setup Time</th>
+                            <th>Setup location</th>
+                            <th>Setup time</th>
                             <th>Category</th>
                         </tr>
                         {% for cc in event.ccinstances.all %}
@@ -613,12 +612,12 @@
                         </blockquote> 
                         
                     {% empty %}
-                        <h3>No Reports Submitted </h3>
+                        <h3>No reports submitted </h3>
                     {% endfor %}
                     {% if event.crew_needing_reports %}
-                        <h4> Crew Chiefs Needing Reports </h4>
+                        <h4> Crew chiefs needing reports </h4>
                         {% permission request.user has 'events.review_event' %}
-                        <a class="btn btn-outline-secondary btn-sm" href="{% url 'events:remindall' id=event.id %}">Remind All</a>
+                        <a class="btn btn-outline-secondary btn-sm" href="{% url 'events:remindall' id=event.id %}">Remind all</a>
                         <br><br>
                         {% endpermission %}
                         <ul>
@@ -685,7 +684,7 @@
                             </div>
                         {% endpermission %}
                     {% endif %}
-                    <h2>Price Breakdown</h2>
+                    <h2>Price breakdown</h2>
                     {% if event.worktag %}
                         <h3>Charge from {{ event.worktag }}</h3>
                     {% endif %}
@@ -713,18 +712,18 @@
                         </p>
                     {% endif %}
                     {% if event.reviewed %}
-                        <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download Invoice</a>
+                        <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download invoice</a>
                     {% elif event.approved %}
-                        <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download Quote</a>
+                        <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
                     {% else %}
                         {% permission request.user has 'events.bill_event' of event %}
-                            <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download Quote</a>
+                            <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
                         {% endpermission %}
                     {% endif %}
 
                     {% permission request.user has 'events.bill_event' of event %}
                         {% if event.quotes.exists %}
-                            <h3> Previous Quotes </h3>
+                            <h3> Previous quotes </h3>
                             <table class="table">
                                 {% for quote in event.quotes.all %}
                                     <tr>
@@ -740,11 +739,11 @@
                         <table class="table">
                             <thead>
                             <tr>
-                                <th>Date Billed</th>
-                                <th>Date Paid</th>
+                                <th>Date billed</th>
+                                <th>Date paid</th>
                                 <th>Amount</th>
                                 {% permission request.user has 'events.bill_event' of event %}
-                                    <th>Email Sent</th>
+                                    <th>Email sent</th>
                                     <th>&nbsp;</th>
                                 {% endpermission %}
                             </tr>
@@ -777,7 +776,7 @@
                                                 <div class="lnl-form-inline">
                                                     <div class="mb-3">
                                                     {% if not billing.date_paid %}
-                                                        <a class="btn btn-link" href="{% url "finance:bill-paid" event.id billing.id %}">Mark Paid…</a>
+                                                        <a class="btn btn-link" href="{% url "finance:bill-paid" event.id billing.id %}">Mark paid…</a>
                                                     {% endif %}
                                                     <a class="btn btn-link"
                                                        href="{% url "finance:bill-edit" event.id billing.id %}">Update</a>
@@ -973,9 +972,8 @@
                     {% endif %}
 
                     {% permission request.user has 'events.event_view_sensitive' of event %}
-                        <h3>Internal Notes</h3>
-                        <p>{% if event.internal_notes %}
-                            {{ event.internal_notes|markdown }}{% else %} None {% endif %}</p>
+                        <h3>Internal notes</h3>
+                        {% if event.internal_notes %}{{ event.internal_notes|markdown }}{% else %}<p><span class="lnl-na" title="None">&mdash;</span></p>{% endif %}
                     {% endpermission %}
                 </div>
                 {% endpermission %}
@@ -987,13 +985,13 @@
                             </div>
                         {% endpermission %}
                     {% endif %}
-                    <h2> Files </h2> 
+                    <h2>Files</h2>
                     <table class="table">
                         <tr>
                             <th>Service</th>
                             <th>Notes</th>
-                            <th>File Name</th>
-                            <th>Client Upload?</th>
+                            <th>File name</th>
+                            <th>Uploaded by the client</th>
                             <th></th>
                         </tr>
                         {% for a in event.attachments.all %}
@@ -1004,15 +1002,15 @@
                                 {% empty %}
                                 {% endfor %}
                             </td>
-                            <td>{{ a.note }}</td>
+                            <td>{{ a.note|or_dash }}</td>
                             <td>{{ a.attachment.name }}</td>
-                            <td>{{ a.externally_uploaded }} </td>
-                            <td><a class="btn btn-primary" href="{{ a.attachment.url }}">Link</a></td>
+                            <td>{{ a.externally_uploaded|yesno:"Yes,No" }}</td>
+                            <td><a class="btn btn-outline-secondary" href="{{ a.attachment.url }}"><i class="bi bi-download" aria-hidden="true"></i> Download</a></td>
                         </tr>
                         
                         
                         {% empty %}
-                        <tr><td colspan="4">No files have been uploaded</td></tr>
+                        <tr><td colspan="5" class="text-body-secondary">No files yet.</td></tr>
                         {% endfor %}
                     </table>
                 </div>
@@ -1047,7 +1045,7 @@
                         <p>{% for person in survey_takers %}<a href="{% url 'accounts:detail' person.id %}">{{ person }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
                         <h4>How did you submit the workorder?</h4>
                         <p>{% for method in survey_workorder_methods %}{{ method }}{% if not forloop.last %}, {% endif %}{% empty %}Nobody answered this question.{% endfor %}</p>
-                        <h4>Workorder Comments</h4>
+                        <h4>Workorder comments</h4>
                         {% for c in survey_workorder_comments %}<p>{{ c }}</p>{% empty %}Nobody answered this question{% endfor %}
                         <br><br>
                         <h4>Rating questions</h4>

@@ -194,3 +194,6 @@ body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
 .tippy-content {
     white-space: pre-wrap;
 }
+
+/* An event list's dates stay on one line: "Thu, Dec 10, 2026 · 8:00 AM". */
+.event-list td[data-col^="datetime"] { white-space: nowrap; }

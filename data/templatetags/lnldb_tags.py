@@ -1,7 +1,10 @@
+import datetime
 import re
 
 from django import template
-from django.utils.timezone import localtime
+from django.utils.formats import date_format, time_format
+from django.utils.safestring import mark_safe
+from django.utils.timezone import is_aware, localtime
 from django.conf import settings
 
 try:
@@ -11,17 +14,60 @@ except NameError:
 register = template.Library()
 
 
+#: The site's date formats (lnldb/formats/en/formats.py), with the day of the week where it matters.
+WHEN_FORMAT = 'D, M j, Y · g:i A'
+DAY_FORMAT = 'D, M j, Y'
+
+
+def _local(value):
+    return localtime(value) if isinstance(value, datetime.datetime) and is_aware(value) else value
+
+
+@register.filter()
+def when(value):
+    """ A moment something is on: "Sun, Jun 9, 2019 · 1:00 PM". A date alone gets the day form; anything
+    else (a generic table cell's name or number) passes through unchanged. """
+    if value is None or value == '':
+        return ''
+    if not isinstance(value, datetime.date):
+        return value
+    if not isinstance(value, datetime.datetime):
+        return date_format(value, DAY_FORMAT)
+    return date_format(_local(value), WHEN_FORMAT)
+
+
+@register.filter()
+def day(value):
+    """ The day something is on: "Sun, Jun 9, 2019". """
+    if not value:
+        return ''
+    return date_format(_local(value), DAY_FORMAT)
+
+
+def format_range(start, end):
+    """ "Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM", or both days in full when it runs overnight. """
+    if not start:
+        return ''
+    start = _local(start)
+    if not end:
+        return date_format(start, WHEN_FORMAT)
+    end = _local(end)
+    if start.date() == end.date():
+        return '%s – %s' % (date_format(start, WHEN_FORMAT), time_format(end, 'g:i A'))
+    return '%s – %s' % (date_format(start, WHEN_FORMAT), date_format(end, WHEN_FORMAT))
+
+
 @register.filter()
 def daterange(datetime_start, datetime_end):
-    out_str = ""
-    datetime_start = localtime(datetime_start)
-    out_str += datetime_start.strftime("%a %m/%d/%y %I:%M %p - ")
-    datetime_end = localtime(datetime_end)
-    if datetime_start.date() == datetime_end.date():
-        out_str += datetime_end.strftime("%I:%M %p")
-    else:
-        out_str += datetime_end.strftime("%a %m/%d/%y %I:%M %p")
-    return out_str
+    return format_range(datetime_start, datetime_end)
+
+
+@register.filter()
+def or_dash(value):
+    """ The value, or the grey dash for nothing here (None or an empty string; 0 is a value). """
+    if value is None or value == '':
+        return mark_safe('<span class="lnl-na" title="None">&mdash;</span>')
+    return value
 
 
 @register.filter()

@@ -104,7 +104,7 @@
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h3 class="modal-title fs-5" id="calInfoModalLabel">How to Subscribe</h3>
+                        <h3 class="modal-title fs-5" id="calInfoModalLabel">How to subscribe</h3>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
@@ -143,7 +143,7 @@
         <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'unreviewed-cal' %}active{% endif %}" href="{% url "events:unreviewed-cal" %}">Unreviewed</a>
         <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'closed-cal' %}active{% endif %}" href="{% url "events:closed-cal" %}">Closed</a>
         <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'all-cal' %}active{% endif %}" href="{% url "events:all-cal" %}">All</a>
-        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'all-future-cal' %}active{% endif %}" href="{% url "events:all-future-cal" %}">All Future</a>
+        <a type="button" class="btn btn-outline-secondary {% if request.resolver_match.url_name == 'all-future-cal' %}active{% endif %}" href="{% url "events:all-future-cal" %}">All future</a>
       </div>
   </h4>
     <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">
@@ -151,7 +151,7 @@
       <div class="btn-group" role="group" aria-label="Projection filter">
         <a class="btn btn-outline-secondary{% if request.GET.projection == 'hide'%} active{% endif %}" href="{% append_to_get projection='hide' %}">Hide Projection</a>
         <a class="btn btn-outline-secondary{% if request.GET.projection == 'show' or not request.GET.projection %} active{% endif %}" href="{% append_to_get projection='show' %}">Show Projection</a>
-        <a class="btn btn-outline-secondary{% if request.GET.projection == 'only'%} active{% endif %}" href="{% append_to_get projection='only' %}">Show Only Projection</a>
+        <a class="btn btn-outline-secondary{% if request.GET.projection == 'only'%} active{% endif %}" href="{% append_to_get projection='only' %}">Show only Projection</a>
     </div>
   </h4>
   <h4 class="card card-body bg-body-tertiary" style="margin: 10px 15px;">

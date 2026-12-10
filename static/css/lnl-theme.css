@@ -981,3 +981,6 @@ label, .form-label { font-weight: 700; }
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
 }
+
+/* Nothing here: the grey dash (lnldb_tags or_dash; finance's .fin-na is the same mark). */
+.lnl-na, .fin-na { color: var(--lnl-faint); }

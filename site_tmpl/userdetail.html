@@ -78,7 +78,7 @@
                 </tr>
                 {% if u.is_lnl or u.class_year %}
                     <tr>
-                        <th>Class Year</th>
+                        <th>Class year</th>
                         <td>{{ u.class_year }}</td>
                     </tr>
                 {% endif %}
@@ -137,7 +137,7 @@
                     </tr>
                     {% if office_hours or request.user == u %}
                         <tr>
-                            <th>Office Hours</th>
+                            <th>Office hours</th>
                             <td>{% for hour in office_hours %}
                                 {{ hour.0 }}&nbsp;&nbsp;&nbsp;&nbsp;<span style="text-align: right">{{ hour.1|date:"g:i A" }} - {{ hour.2|date:"g:i A" }}</span><br>
                             {% endfor %}{% if request.user == u %}
@@ -296,14 +296,14 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3 class="modal-title fs-5" id="StatusModalLabel">Status Change History</h3>
+                    <h3 class="modal-title fs-5" id="StatusModalLabel">Status change history</h3>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <table class="table">
                         <tr>
-                            <th>Changed From</th>
-                            <th> Changed On </th>
+                            <th>Changed from</th>
+                            <th> Changed on </th>
                         </tr>
                         {% for sc in u.statuschange.all %}
                         <tr>

@@ -5,7 +5,7 @@
 {% block title %}{{ h2 }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
 
 {% block content %}
-<div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ h2 }}</h1><div class="lnl-page-sub">{{ event.location }} · {{ event.datetime_start|date:"D M j, Y, g:i A" }} – {{ event.datetime_end|date:"g:i A" }}</div></div></div>
+<div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ h2 }}</h1><div class="lnl-page-sub">{{ event.location }} · {{ event.datetime_start|date:"D, M j, Y · g:i A" }} – {{ event.datetime_end|date:"g:i A" }}</div></div></div>
 
 <div class="row">
     <div class="col-md-6">
@@ -65,7 +65,7 @@
         {% endfor %}
         <table class="table table-sm">
         {% for crew in event.crew_needing_reports %}
-        {% if forloop.first %}<h4> Crew Needing Reports </h4> {% endif %}
+        {% if forloop.first %}<h4> Crew needing reports </h4> {% endif %}
         
         <tr>
             <td>{{ crew.crew_chief.get_full_name }}</td>
@@ -102,7 +102,7 @@
 <hr>
 <div class="row">
     <div class="col-md-12">
-        <h2>Price Breakdown</h2>
+        <h2>Price breakdown</h2>
         {% include "price_breakdown.html" with event=event condensed=True only %}
     </div>
 </div>

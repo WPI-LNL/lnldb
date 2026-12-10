@@ -42,7 +42,7 @@ class OnboardingUserInfoForm(forms.ModelForm):
                                  widget=forms.NumberInput(attrs={'placeholder': 'Class Year'}))
     student_id = forms.CharField(validators=[MinLengthValidator(9), MaxLengthValidator(9)], required=False,
                                  label='Student ID', widget=forms.NumberInput(attrs={'placeholder': 'Student ID'}))
-    wpibox = forms.IntegerField(required=False, label='WPI Box Number',
+    wpibox = forms.IntegerField(required=False, label='WPI Box number',
                                 widget=forms.NumberInput(attrs={'placeholder': 'WPI Box Number'}))
 
     def __init__(self, *args, **kwargs):

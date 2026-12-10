@@ -18,7 +18,7 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super(LoginForm, self).__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.add_input(Submit('submit', 'Log In', css_class="btn btn-lg w-100 btn-warning"))
+        self.helper.add_input(Submit('submit', 'Log in', css_class="btn btn-lg w-100 btn-warning"))
 
 
 class UserEditForm(FieldAccessForm):
@@ -36,17 +36,17 @@ class UserEditForm(FieldAccessForm):
             password = HTML("""<div class="offset-lg-2 col-lg-8 mb-3">
             <a href="{% url 'accounts:password' object.pk %}">Set a password for non-SSO login</a></div>""")
         layout = [
-            Fieldset("User Info", 'first_name', 'last_name', 'username', 'email', 'nickname', 'pronouns', password),
-            Fieldset("Contact Info", 'phone', 'carrier', Field('addr', rows=3)),
+            Fieldset("User info", 'first_name', 'last_name', 'username', 'email', 'nickname', 'pronouns', password),
+            Fieldset("Contact info", 'phone', 'carrier', Field('addr', rows=3)),
         ]
         if request_user.is_lnl:
             layout.extend([
-                Fieldset("Student Info", 'wpibox', 'class_year', 'student_id'),
-                Fieldset("Internal Info", 'title', 'mdc', 'groups', 'away_exp'),
+                Fieldset("Student info", 'wpibox', 'class_year', 'student_id'),
+                Fieldset("Internal info", 'title', 'mdc', 'groups', 'away_exp'),
             ])
         layout.append(
             FormActions(
-                Submit('save', 'Update Member and Return'),
+                Submit('save', 'Update member and return'),
             )
         )
         self.helper.layout = Layout(*layout)
@@ -152,7 +152,7 @@ class UserAddForm(UserCreationForm):
                 Div('password2', css_class='col-md-6')),
 
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
             )
         )
         super(UserAddForm, self).__init__(*args, **kwargs)
@@ -347,9 +347,9 @@ class OfficerPhotoForm(forms.ModelForm):
         self.helper.label_class = "col-lg-2"
         self.helper.field_class = "col-lg-8"
         self.helper.layout = Layout(
-            Fieldset('Officer Photo - {{ officer.get_full_name }}', 'img'),
+            Fieldset('Officer photo - {{ officer.get_full_name }}', 'img'),
             FormActions(
-                Submit('save', 'Save Changes'),
+                Submit('save', 'Save changes'),
                 HTML('<input type="submit" name="save" value="Remove" class="btn btn-danger"></input>'))
         )
         super(OfficerPhotoForm, self).__init__(*args, **kwargs)

@@ -33,7 +33,7 @@
                 <li class="nav-item"><a class="nav-link" href="#agenda" data-bs-toggle="tab">Agenda</a></li>
                 <li class="nav-item"><a class="nav-link" href="#minutes" data-bs-toggle="tab">Minutes</a></li>
                 {% permission request.user has 'meetings.view_mtg_closed' of m %}
-                    <li class="nav-item"><a class="nav-link" href="#closed" data-bs-toggle="tab">Closed Minutes</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#closed" data-bs-toggle="tab">Closed minutes</a></li>
                 {% endpermission %}
                 <li class="nav-item"><a class="nav-link" href="#attachments" data-bs-toggle="tab">Attachments</a></li>
                 <li class="nav-item"><a class="nav-link" href="#events" data-bs-toggle="tab">Events</a></li>
@@ -174,10 +174,10 @@
 
 
                         <br />
-                    <a class="btn btn-outline-secondary" href="{% url "meetings:email" m.id %}">Send Meeting E-Mail</a>
-                    <a class="btn btn-primary" href="{% url "meetings:cc-email" m.id %}">Send Crew E-Mail</a>
+                    <a class="btn btn-outline-secondary" href="{% url "meetings:email" m.id %}">Send meeting email</a>
+                    <a class="btn btn-primary" href="{% url "meetings:cc-email" m.id %}">Send crew email</a>
                     {% else %}
-                    <a class="btn btn-primary" href="{% url "meetings:email" m.id %}">Send Meeting E-Mail</a>
+                    <a class="btn btn-primary" href="{% url "meetings:email" m.id %}">Send meeting email</a>
                     {% endif %}
                 </div>
 
@@ -187,8 +187,8 @@
                         <tr>
                             <th>Name</th>
                             <th>Services</th>
-                            <th>Setup Start</th>
-                            <th>Setup Completed By</th>
+                            <th>Setup start</th>
+                            <th>Setup completed by</th>
                             <th>CC's</th>
                             <th></th>
                         </tr>
@@ -220,7 +220,7 @@
                                 </td>
                                 <td>
                                     {% permission user has 'meetings.edit_mtg' of m %}
-                                    <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup Time &amp; Crew Chiefs</a>
+                                    <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup time &amp; crew chiefs</a>
                                     {% endpermission %}
                                 </td>
                             </tr>
@@ -238,8 +238,8 @@
                         <tr>
                             <th>Name</th>
                             <th>Services</th>
-                            <th>Setup Start</th>
-                            <th>Setup Completed By</th>
+                            <th>Setup start</th>
+                            <th>Setup completed by</th>
                             <th>CC's</th>
                             <th></th>
                         </tr>
@@ -265,7 +265,7 @@
                                     {% endfor %}
                                 </td>
                                 <td>
-                                    <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup Time &amp; Crew Chiefs</a>
+                                    <a class="btn btn-outline-secondary" href="{% url "meetings:addchief" mtg_id=m.id event_id=e.id %}">Setup time &amp; crew chiefs</a>
                                 </td>
                             </tr>
                             <tr>

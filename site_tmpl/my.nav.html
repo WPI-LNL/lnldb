@@ -14,7 +14,7 @@
                 {# A form, not a link: Django 5 only logs out on a POST. #}
                 <form method="post" action="{% url "accounts:logout" %}" class="d-inline">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-link lnl-navbar-link-button">Log Out</button>
+                    <button type="submit" class="btn btn-link lnl-navbar-link-button">Log out</button>
                 </form>
             {% else %}
                 <a href="{% url "accounts:login" %}"> Log In </a>

@@ -1,5 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load permissionif %}
+{% load lnldb_tags %}
 
 {% block title %}Schedule PITs | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -47,7 +48,7 @@
 						<tr> 
 							<th> Name </th>
 							<th> PIT </th>
-							<th> Date Requested </th>
+							<th> Date requested </th>
                             <th> Submitted </th>
                             <th> Actions </th>
 						</tr>
@@ -60,7 +61,7 @@
 						<tr>
 							<td>{{ request.projectionist }}</td>
 							<td>{{ request.level }}</td>
-                            <td>{{ request.scheduled_for }}</td>
+                            <td>{{ request.scheduled_for|or_dash }}</td>
                             <td>{{ request.requested_on }}</td>
 							<td><a href="{% url "projection:manage-request" request.id %}" class="btn btn-primary" style="margin-bottom: 5px">Review</a>
                             <a href="{% url "projection:cancel-request" request.id %}" class="btn btn-danger" style="margin-bottom: 5px">Cancel</a></td>
