@@ -1048,6 +1048,38 @@ label, .form-label { font-weight: 700; }
 /* Cancel sits beside Save (lnl.js puts it there). */
 .lnl-form-cancel { margin-left: .25rem; }
 
+/* ---- Tables of lines: the X, and the button that adds a row --------------------
+   See js/formset_rows.js and partials/_row_remove.html. The X is one size in every
+   table, and a target of 24px by 22px, since a mark this small is otherwise hard to
+   hit. Its column has no heading: the mark says what it does, and the title says it
+   in words. */
+.btn.lnl-x {
+    min-width: 24px;
+    padding: 2px 6px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+}
+.btn.lnl-x:hover,
+.btn.lnl-x:focus { background: var(--lnl-alert-bg); text-decoration: none; }
+.btn.lnl-x .bi { font-size: 12px; }
+.lnl-x-col { width: 40px; }
+.lnl-row-flag { display: none; }
+.lnl-row-remove { text-align: right; }
+.lnl-row-add { margin-bottom: 1rem; }
+/* A saved row that was removed stays, struck through, until the form is saved, and
+   its X becomes an undo. The cell's line stops at its boxes, which draw their own
+   text, so each box is struck through itself. */
+.lnl-row-removed > td { opacity: 0.45; }
+.lnl-row-removed > td:not(.lnl-row-remove),
+.lnl-row-removed input,
+.lnl-row-removed select,
+.lnl-row-removed textarea { text-decoration: line-through; }
+.lnl-row-removed > td.lnl-row-remove { opacity: 1; }
+.lnl-row-removed .btn.lnl-x,
+.lnl-row-removed .btn.lnl-x:hover { color: var(--lnl-accent); background: var(--lnl-accent-soft); }
+
 /* ---- Form pages in sections (the meeting form) ----------------------------------
    A long form split by what each part is about, headings instead of tabs, so every
    field (and every Markdown editor) is on the page and findable by scrolling. */

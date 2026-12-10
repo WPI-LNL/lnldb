@@ -1,0 +1,10 @@
+{# One row of partials/_formset_table.html, with its errors in a line under it. #}
+<tr{% if row.form.instance.pk %} data-saved{% endif %}>
+    {% for cell in row.cells %}<td>{% if forloop.first %}{% for hidden in row.form.hidden_fields %}{{ hidden }}{% endfor %}{% endif %}{{ cell }}</td>
+    {% endfor %}<td class="lnl-row-remove">{% include 'partials/_row_remove.html' with form=row.form %}</td>
+</tr>
+{% if row.errors %}
+    <tr class="lnl-row-errors"><td colspan="{{ row.cells|length|add:1 }}" class="text-danger">
+        {% for label, error in row.errors %}<div>{% if label %}{{ label }}: {% endif %}{{ error }}</div>{% endfor %}
+    </td></tr>
+{% endif %}

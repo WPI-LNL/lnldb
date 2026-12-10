@@ -171,7 +171,7 @@
                                             </tr>
                                             {# Only ticked lines are checked, so only theirs are shown. #}
                                             {% if group.ticked and form.errors %}
-                                                <tr class="fin-row-errors"><td colspan="8">
+                                                <tr class="lnl-row-errors"><td colspan="8">
                                                     <div class="text-danger fin-small">
                                                         {% for field, field_errors in form.errors.items %}
                                                             {% for error in field_errors %}

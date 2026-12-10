@@ -1,0 +1,104 @@
+/* Tables of rows to fill in (Django formsets), on every page of the site: the X
+   that removes a row, and the button that adds one. An event's services, crew
+   chiefs and charges, a split's entries, a funding request's lines.
+
+   Removing. Django deletes a row only if its DELETE box is ticked when the form
+   is sent, so the box is still in the row, hidden (partials/_row_remove.html),
+   and the X drives it. The box's change event is sent too, for the pages that
+   keep a running total.
+
+   A saved row stays on screen, struck through, until the form is saved, and its
+   X becomes an undo: nothing is gone yet, and losing a saved line to a slip of
+   the mouse should cost one click. A row that was never saved has nothing to
+   lose, so it goes at once. It is hidden, not taken out of the page, because
+   formset rows are numbered. Its boxes are switched off, or the browser would
+   hold the form back over a bad value nobody can see.
+
+   Adding. The button (partials/_row_add.html) names the formset, the table body
+   the row goes in and the <template> it is made from: the formset's empty form,
+   with __prefix__ for its number. The table body then sends formset:row-added,
+   with the new row in event.detail.row, for anything a page does to its rows.
+   The funding request form adds its own rows (fr_lines.js), because they go
+   under a category. */
+(function () {
+    'use strict';
+
+    var CROSS = '&times;';
+    var UNDO = '<span class="bi bi-arrow-clockwise" aria-hidden="true"></span>';
+
+    function flagOf(row) {
+        return row.querySelector('.lnl-row-flag input[type="checkbox"]');
+    }
+
+    function setFlag(row, removed) {
+        var flag = flagOf(row);
+        flag.checked = removed;
+        flag.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+
+    function stage(row, removed) {
+        var button = row.querySelector('.lnl-row-drop');
+        var text = removed ? 'Keep this line' : 'Remove this line';
+        setFlag(row, removed);
+        row.classList.toggle('lnl-row-removed', removed);
+        button.classList.toggle('text-danger', !removed);
+        button.innerHTML = removed ? UNDO : CROSS;
+        button.title = text;
+        button.setAttribute('aria-label', text);
+    }
+
+    function drop(row) {
+        var flag = flagOf(row);
+        var errors = row.nextElementSibling;
+        setFlag(row, true);
+        row.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach(function (box) {
+            if (box !== flag) { box.disabled = true; }
+        });
+        row.hidden = true;
+        if (errors && errors.classList.contains('lnl-row-errors')) { errors.hidden = true; }
+    }
+
+    function remove(row) {
+        if (row.hasAttribute('data-saved')) {
+            stage(row, !flagOf(row).checked);
+        } else {
+            drop(row);
+        }
+    }
+
+    function add(button) {
+        var body = document.querySelector(button.getAttribute('data-rows'));
+        var empty = document.querySelector(button.getAttribute('data-empty'));
+        var total = document.getElementsByName(button.getAttribute('data-add-row') + '-TOTAL_FORMS')[0];
+        var index = parseInt(total.value, 10) || 0;
+        // Every id and name, so a picker's own <span> and <div> belong to the new row.
+        var copy = document.createElement('template');
+        copy.innerHTML = empty.innerHTML.replace(/__prefix__/g, index);
+        var row = copy.content.querySelector('tr');
+        body.appendChild(copy.content);
+        total.value = index + 1;
+        // ajax_select.js wires each picker up once, on load or on this event.
+        window.jQuery(window).trigger('init-autocomplete');
+        body.dispatchEvent(new CustomEvent('formset:row-added', {bubbles: true, detail: {row: row}}));
+        var first = row.querySelector('input:not([type="hidden"]), select, textarea');
+        if (first) { first.focus(); }
+    }
+
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('.lnl-row-drop, [data-add-row]');
+        if (!button) { return; }
+        if (button.hasAttribute('data-add-row')) {
+            add(button);
+        } else {
+            remove(button.closest('tr'));
+        }
+    });
+
+    /* A form sent back with errors keeps its ticked boxes. */
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.lnl-row-flag input[type="checkbox"]:checked').forEach(function (flag) {
+            var row = flag.closest('tr');
+            if (row.hasAttribute('data-saved')) { stage(row, true); } else { drop(row); }
+        });
+    });
+})();

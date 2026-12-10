@@ -173,6 +173,35 @@ def pager(context, page, window=2):
     return pager_context(context.get('request'), page, window)
 
 
+@register.inclusion_tag('partials/_formset_table.html')
+def formset_table(formset, add_label='Add a line', **columns):
+    """
+    ``{% formset_table formset name="Name" cost="Cost" %}``: a formset as a table of lines, each with an X that removes
+    it, and a button under the table that adds one. ``columns`` names the fields to draw, in order, and their headings;
+    with none, every visible field is drawn under its own label. A field left out is posted blank, so leave out only
+    what the form can do without. ``static/js/formset_rows.js`` runs the X and the button.
+    """
+    empty = formset.empty_form
+    if not columns:
+        columns = {field.name: field.label for field in empty.visible_fields() if field.name != 'DELETE'}
+
+    def row(form):
+        errors = [('', error) for error in form.non_field_errors()]
+        errors += [(columns[name], error) for name in columns for error in form[name].errors]
+        errors += [(field.label, error) for field in form.hidden_fields() for error in field.errors]
+        return {'form': form, 'cells': [form[name] for name in columns], 'errors': errors}
+
+    return {
+        'formset': formset,
+        'labels': list(columns.values()),
+        'rows': [row(form) for form in formset],
+        'empty_row': {'form': empty, 'cells': [empty[name] for name in columns], 'errors': []},
+        'rows_selector': '#%s-rows' % formset.prefix,
+        'empty_selector': '#%s-empty' % formset.prefix,
+        'add_label': add_label,
+    }
+
+
 def record_url(obj):
     """ The page of a saved record, when it has one. Events and people have pages but no get_absolute_url. """
     if obj is None or not getattr(obj, 'pk', None):

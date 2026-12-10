@@ -145,6 +145,14 @@ something a class can say; the exceptions are a table column's width and what a 
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, and solid ``btn-danger`` only on the last step of
   a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
   an outline button beside Save.
+- **Tables of lines:** a formset is drawn with ``{% formset_table formset add_label="Add a rental" name="Name"
+  cost="Cost" %}`` (``lnldb_tags``), which names the fields to draw and their headings. Each row ends in an X that
+  removes it, and a button under the table adds one; never draw a ``DELETE`` box to tick. Django still needs that box
+  ticked, so it is in the row, hidden, and the X drives it. A saved row stays on screen, struck through, until the form
+  is saved, and its X becomes an undo. A row that was never saved goes at once. A table whose rows need their own markup
+  (finance's) includes ``partials/_row_remove.html`` and ``partials/_row_add.html`` itself. ``static/js/formset_rows.js``
+  runs both, and sends ``formset:row-added`` with the new row in ``event.detail.row``. An X anywhere else is class
+  ``lnl-x``.
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.
 - **Calendars:** ``{% include 'partials/_calendar.html' with feed=... %}`` in the extras block, a
   ``<div id="fullcalendar" class="lnl-calendar">``, ``partials/_calendar_key.html`` for the colours and
@@ -153,7 +161,8 @@ something a class can say; the exceptions are a table column's width and what a 
 ``data/tests/test_front_end.py`` (``DesignRuleTests``) fails on what a scan can catch: a size class (``btn-sm``,
 ``form-control-sm``), a green or amber button outside the public pages, a Bootstrap badge instead of a tag, a
 ``<style>`` block in a page template, a font size in points, a literal ``None``, ``True``, ``False`` or ``N/A`` in a
-table cell, and a library loaded from a CDN.
+table cell, and a library loaded from a CDN. ``RemovingARowTests`` there fails on a ``DELETE`` box drawn outside the
+shared X.
 
 Lists that can be long carry a find box: ``<input data-lnl-find="#table-id">`` hides the rows that don't match as you
 type (``static/js/lnl.js``). Without JavaScript every row stays on screen.

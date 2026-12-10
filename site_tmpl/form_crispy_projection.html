@@ -1,5 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags %}
+{% load lnldb_tags %}
 
 {% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -16,55 +17,17 @@
                 {% else %}
                 <div>
                 {% endif %}
-					{{ formset.management_form }}
-					<table class="table" valign="top"><tbody id="form_data">
-						<thead><tr>
-							<th>PIT level</th>
-							<th>Created on </th>
-							<th>Valid</th>
-							<th>Delete?</th>
-						</tr></thead>
-					{% for form in formset %}
-						{% if form.errors %}
-						<tr class="table-warning">
-							<td>{% for e in form.pit_level.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-							<td>{% for e in form.created_on.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-							<td>{% for e in form.valid.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-							<td>{% for e in form.DELETE.errors %} {{ e }} <i class="bi bi-chevron-down"></i> {% endfor %}</td>
-							<td></td>
-						</tr>
-						{% endif %}
-						<tr>
-							<td>{{ form.id }}{{ form.pit_level }} </td>
-							<td>{{ form.created_on }} </td>
-							<td>{{ form.valid }} </td>
-							<td>{{ form.DELETE }} </td>
-						</tr>
-					{% endfor %}
-					</tbody></table>
+					{% if formset %}{% formset_table formset add_label="Add a PIT" pit_level="PIT level" created_on="Created on" valid="Valid" %}{% endif %}
 					<p class="text-muted">Pressing 'Delete This User' below will delete all of the information you see on this page and
 					the user will no longer be listed in the projectionist list.</p>
 					<div class="form-actions">
 						<input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"> 
-						<input type="button" class="btn btn-outline-secondary" value="Add row" id="add_form">
 						{% if pk %}<a class="btn btn-link text-danger" href="{% url "projection:remove" pk %}">Delete this user</a> {% endif %}
 					</div>
 				</div>
             </form>
         </div>
     </div>
-    {% include "js_formset_add_row.tmpl" %}
-    {% with formset.empty_form as form %}
-        <table class="table" style="display:none;"> <tbody id="empty_form">
-                <tr>
-					<td>{{ form.id }}{{ form.pit_level }} </td>
-					<td>{{ form.created_on }} </td>
-					<td>{{ form.valid }} </td>
-					<td>{{ form.DELETE }} </td>
-				</tr>
-            </tbody>
-        </table>
-    {% endwith %}
 {% endblock %}
 
 {% block extras %}

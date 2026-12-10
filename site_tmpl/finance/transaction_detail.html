@@ -187,7 +187,7 @@
                                         <td class="text-end">
                                             {% if can_edit %}
                                                 <a href="{% url 'finance:entry-delete' entry.pk %}"
-                                                   class="btn btn-link text-danger fin-x" title="Remove this entry" aria-label="Remove this entry">&times;</a>
+                                                   class="btn btn-link text-danger lnl-x" title="Remove this entry" aria-label="Remove this entry">&times;</a>
                                             {% endif %}
                                         </td>
                                     </tr>
@@ -268,77 +268,20 @@
                                     {% endif %}
                                     <th>Project</th>
                                     <th>Note</th>
-                                    <th class="fin-x-col"></th>
+                                    <th class="lnl-x-col"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for form in formset %}
-                                    <tr class="fin-split-row"{% if form.instance.pk %} data-saved{% endif %}>
-                                        {{ form.id }}
-                                        <td>{{ form.amount }}</td>
-                                        <td>{{ form.description }}</td>
-                                        {% if txn.net_amount > 0 %}
-                                            <td>
-                                                {{ form.linked_event }}
-                                                <div class="mb-3 fin-cell-group" title="{{ form.linked_multibill.help_text }}">{{ form.linked_multibill }}</div>
-                                                {{ form.non_event_revenue_type }}
-                                            </td>
-                                            <td>
-                                                {{ form.fund_source }}
-                                                <div class="mb-3 fin-cell-group">{{ form.funding_request }}</div>
-                                            </td>
-                                        {% else %}
-                                            <td>{{ form.fund_source }}</td>
-                                            <td>{{ form.lnl_spend_category }}</td>
-                                            <td>
-                                                {% comment %}
-                                                    The request box narrows the line
-                                                    picker under it, as on a queue row;
-                                                    the line is what is saved.
-                                                {% endcomment %}
-                                                <div class="mb-3 fin-cell-group">{{ form.fr_request }}</div>
-                                                <div class="mb-3 fin-cell-group">{{ form.fr_line_target }}</div>
-                                                <div class="mb-3 fin-cell-group" title="{{ form.allow_cross_year_fr.help_text }}">
-                                                    <label class="fin-inline-check">{{ form.allow_cross_year_fr }} Charge another year</label>
-                                                </div>
-                                                {% comment %}
-                                                    Spending names the line. The request
-                                                    SGA took money back for is only for
-                                                    money SGA took back, which has no
-                                                    line, so it is folded away rather than
-                                                    sitting under the line picker looking
-                                                    like a third copy of it. Still
-                                                    rendered, so a re-save keeps what it
-                                                    holds.
-                                                {% endcomment %}
-                                                <div class="mb-3 fin-cell-group">
-                                                    <details class="fin-sga-return"{% if form.funding_request.value %} open{% endif %}>
-                                                        <summary>SGA took money back?</summary>
-                                                        {{ form.funding_request }}
-                                                    </details>
-                                                </div>
-                                            </td>
-                                            <td>{{ form.linked_event }}</td>
-                                        {% endif %}
-                                        <td>{{ form.project_tag }}</td>
-                                        <td>{{ form.audit_explanation }}</td>
-                                        <td class="fin-row-remove">{% include 'finance/partials/_row_remove.html' with form=form %}</td>
-                                    </tr>
-                                    {% if form.errors %}
-                                        <tr class="fin-row-errors"><td colspan="9">
-                                            <div class="text-danger fin-small">
-                                                {% for field, errors in form.errors.items %}
-                                                    {% for error in errors %}
-                                                        <div>{{ field }}: {{ error }}</div>
-                                                    {% endfor %}
-                                                {% endfor %}
-                                            </div>
-                                        </td></tr>
-                                    {% endif %}
+                                    {% include 'finance/partials/_split_row.html' %}
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {# Copied for each new entry; it is outside the document, so nothing wires it up until then. #}
+                    <template id="fin-split-empty">
+                        {% include 'finance/partials/_split_row.html' with form=formset.empty_form %}
+                    </template>
 
                     {% comment %}
                         The split pays a multi-bill, and with it the payments
@@ -377,9 +320,7 @@
                     {% endif %}
 
                     <div class="fin-form-row">
-                        <button type="button" class="btn btn-outline-secondary" id="fin-add-split">
-                            <span class="bi bi-plus-lg"></span> Add an entry
-                        </button>
+                        {% include 'partials/_row_add.html' with rows='#fin-split-table tbody' empty='#fin-split-empty' label='Add an entry' %}
                         <span class="fin-muted" id="fin-split-hint">
                             The entries must add up to exactly {{ txn.net_amount|abs_value|money }}.
                         </span>
@@ -397,5 +338,4 @@
 {% block finalsay %}
 {{ block.super }}
 <script src="{% asset 'js/split.js' %}"></script>
-<script src="{% asset 'js/row_remove.js' %}"></script>
 {% endblock %}

@@ -447,7 +447,7 @@ class ReviewPageTests(PurchaseOrderTestCase, FinanceViewTestCase):
         data.pop('l-26100006-po-1-0-fund_source', None)
         self.assertNotIn('apply-l-26100001-po-2', data)
         response = self.client.post(reverse('finance:po-review'), data)
-        self.assertContains(response, 'fin-row-errors', count=1)
+        self.assertContains(response, 'lnl-row-errors', count=1)
 
     def test_applying_the_same_page_twice_writes_it_once(self):
         """

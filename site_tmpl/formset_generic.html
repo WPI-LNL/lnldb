@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load lnldb_tags %}
 
 {% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
 {% block content %}
@@ -15,49 +15,11 @@
             {% endif %}
             <form method="post" action="" class="lnl-form-inline" enctype="multipart/form-data">
                 {% csrf_token %}
-                {{ formset.management_form }}
-                <table class="table" valign="top"><tbody id="form_data">
-                    <tr>
-                    {% for field in formset.forms.0 %}
-                        {% if field.label and not field.is_hidden %}
-                            <th for="{{ field.auto_id }}" class="form-label {% if field.field.required %}requiredField{% endif %}">
-                                {{ field.label|safe }}{% if field.field.required %}
-                                    <span class="asteriskField">*</span>
-                                {% endif %}
-                            </th>
-                        {% endif %}
-                    {% endfor %}
-                    </tr>
-                    {% for form in formset %}
-                        <tr>
-                        {% for field in form %}
-                            {% if field.label and not field.is_hidden %}
-                                <td>{{ field|as_crispy_field }}</td>
-                            {% endif %}
-                        {% endfor %}
-                        </tr>
-                        {% for hidden in form.hidden_fields %}
-                            {{ hidden }}
-                        {% endfor %}
-                    {% endfor %}
-                </tbody></table>
-                <div class="form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"> 
-                <input type="button" class="btn btn-outline-secondary" value="Add row" id="add_form"></div>
+                {% formset_table formset %}
+                <div class="form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"></div>
             </form>
         </div>
     </div>
-    {% include "js_formset_add_row.tmpl" %}
-    {% with formset.empty_form as form %}
-        <table class="table" style="display:none;"> <tbody id="empty_form">
-            <tr>
-                {% for field in form %}
-                    {% if field.label and not field.is_hidden %}
-                        <td>{{ field|as_crispy_field }}</td>
-                    {% endif %}
-                {% endfor %}
-            </tr>
-        </tbody> </table>
-    {% endwith %}
 {% endblock %}
 
 {% block finalsay %}

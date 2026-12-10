@@ -11,9 +11,8 @@
                     {% for crew in event.crew.all %}
                     
                     <tr>
-                        <td> <a href="{% url "events:remove-crew" event.id crew.id %}"><i class="bi bi-x-lg"></i></a>
-                        <td> {{ crew.first_name }} {{crew.last_name}} </td>
-                        
+                        <td>{{ crew.first_name }} {{ crew.last_name }}</td>
+                        <td class="lnl-row-remove"><a href="{% url "events:remove-crew" event.id crew.id %}" class="btn btn-link text-danger lnl-x" title="Remove {{ crew.first_name }} {{ crew.last_name }}" aria-label="Remove {{ crew.first_name }} {{ crew.last_name }}">&times;</a></td>
                     </tr>
                     {% empty %}
                     <tr class="table-warning"><td> No Crew Set </td></tr>

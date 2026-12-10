@@ -1,0 +1,19 @@
+{# The whole of a table of lines: its rows, and the button that adds one. Drawn by the formset_table tag (data/templatetags/lnldb_tags.py). #}
+{{ formset.management_form }}
+{% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+<div class="table-responsive">
+<table class="table">
+    <thead>
+        <tr>
+            {% for label in labels %}<th>{{ label }}</th>{% endfor %}
+            <th class="lnl-x-col"></th>
+        </tr>
+    </thead>
+    <tbody id="{{ formset.prefix }}-rows">
+        {% for row in rows %}{% include 'partials/_formset_row.html' %}{% endfor %}
+    </tbody>
+</table>
+</div>
+{# Copied for each new row. A template is outside the document, so nothing wires it up until then. #}
+<template id="{{ formset.prefix }}-empty">{% include 'partials/_formset_row.html' with row=empty_row %}</template>
+<div class="lnl-row-add">{% include 'partials/_row_add.html' with rows=rows_selector empty=empty_selector label=add_label %}</div>
