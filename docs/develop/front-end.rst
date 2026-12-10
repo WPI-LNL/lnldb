@@ -48,7 +48,7 @@ Our own styles and scripts
     Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look, taken from
     finance: the colour tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
     scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20),
-    buttons sized by where they sit (30px, or 22px in a table row, a list row, a card heading or an alert, so
+    buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading or an alert, so
     ``btn-sm`` and ``btn-lg`` change nothing), flat alerts, dense tables with column names in small capitals, and quiet
     panels. Then LNL's navbar colours, the app shell, and small classes Bootstrap 5 no longer has:
     ``lnl-form-inline``, ``lnl-check``, ``lnl-has-error``, ``lnl-accordion`` and ``lnl-icon-2x`` to ``lnl-icon-7x``.
@@ -171,10 +171,11 @@ something a class can say; the exceptions are a table column's width and what a 
   reports, dicts with an ``event``, or finance's billing items. Colours: ``--lnl-production``, ``--lnl-projection``
   (each with ``-bg`` and ``-border``) and ``--lnl-on-partition`` for words on the solid colour. A calendar event gets
   ``cal-projection`` from ``events/cal.py``.
-- **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-secondary`` for any other,
+- **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-secondary`` for any other
+  (the theme gives it a soft grey fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, and solid ``btn-danger`` only on the last step of
   a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
-  an outline button beside Save.
+  a grey button beside Save.
 - **Tables of lines:** a formset is drawn with ``{% formset_table formset add_label="Add a rental" name="Name"
   cost="Cost" %}`` (``lnldb_tags``), which names the fields to draw and their headings. Each row ends in an X that
   removes it, and a button under the table adds one; never draw a ``DELETE`` box to tick. Django still needs that box

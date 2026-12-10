@@ -297,11 +297,11 @@ help pages, or, if it has to be on the page, folded away in a ``fin-howto``
 heading sets ``fin_head_class`` to ``d-print-none``.
 
 A button's size comes from where it sits, in ``lnl-theme.css`` for the whole
-site, not from a class: 30px by default, and 22px in a table row, a card header
+site, not from a class: 30px by default, and 24px in a table row, a card header
 or an alert. So ``btn-sm`` has no place in these templates, nor
 ``form-control-sm``: a field is 30px like a standard button.
 
-Blue (``btn-primary``) is the one main action of a group, white (``btn-outline-secondary``)
+Blue (``btn-primary``) is the one main action of a group, grey (``btn-outline-secondary``)
 any other action, a link the quiet ones, and solid red is the last step of a
 delete. A row of a table is removed with an X, class ``lnl-x``, in a column with
 no heading. A form's table of lines uses the site's X and *Add* button

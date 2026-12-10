@@ -73,8 +73,8 @@
    Sized by where they sit, for the whole site (lnl-theme.css). A panel's
    heading is finance's own place for a compact one. */
 .fin-panel-head .btn {
-    --bs-btn-padding-y: 1px;
-    --bs-btn-padding-x: 6px;
+    --bs-btn-padding-y: 2px;
+    --bs-btn-padding-x: 9px;
 }
 
 /* ---- Persistent top bar --------------------------------------------------- */

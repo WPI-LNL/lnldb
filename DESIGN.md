@@ -14,6 +14,8 @@ colors:
   border-soft: "#eceff1"
   border: "#dfe3e8"
   border-strong: "#cbd2d9"
+  button-bg: "#e9edf1"
+  button-border: "#bcc5ce"
   action-blue: "#0d6efd"
   production-blue: "#31708f"
   production-blue-bg: "#e8f2f8"
@@ -63,6 +65,12 @@ components:
   button-primary:
     backgroundColor: "{colors.action-blue}"
     textColor: "{colors.surface}"
+    rounded: "{rounded.md}"
+    padding: "5px 10px"
+    height: "30px"
+  button-secondary:
+    backgroundColor: "{colors.button-bg}"
+    textColor: "{colors.emphasis}"
     rounded: "{rounded.md}"
     padding: "5px 10px"
     height: "30px"
@@ -180,7 +188,7 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 
 ## Components
 
-- **Buttons:** blue for the one main action of a group, outline grey for any other, a link for quiet ones, a red link for removing, and solid red only on the last step of a delete. Size comes from where the button sits: 30px, or 22px in a table row, a list row, a card heading or an alert.
+- **Buttons:** blue for the one main action of a group, soft grey for any other, a link for quiet ones, a red link for removing, and solid red only on the last step of a delete. The grey one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert.
 - **Tables and row lists:** column names in small capitals on a grey band, and every second row lightly tinted. Filling a whole row with colour is for a problem (an expired or delinquent record), never for a category.
 - **Tags:** small, square and tinted by meaning. The event status label has the same shape.
 - **The partition switch, the Projection bar and the Projection tag:** see *The two sides*.
