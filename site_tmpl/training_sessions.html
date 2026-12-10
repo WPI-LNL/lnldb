@@ -1,0 +1,44 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% block title %}Training sessions | Lens and Lights at WPI{% endblock %}
+{% block content %}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <h1 class="lnl-page-title">Training sessions</h1>
+        <div class="lnl-page-sub">Every training recorded, newest first</div>
+    </div>
+</div>
+<div class="lnl-filters d-print-none">
+    <div class="lnl-filter flex-grow-1">
+        <label for="sessions-find" class="visually-hidden">Find a session</label>
+        <input id="sessions-find" class="form-control lnl-find" type="search" placeholder="Find a type, date or trainer"
+               data-lnl-find="#sessions-table" autocomplete="off">
+    </div>
+</div>
+{% if sessions %}
+<div class="table-responsive">
+<table class="table table-hover align-middle lnl-table" id="sessions-table">
+    <thead><tr>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Trainer</th>
+        <th class="text-end">People</th>
+        <th>Default expiry</th>
+    </tr></thead>
+    <tbody>
+    {% for s in sessions %}
+        <tr>
+            <td class="text-nowrap"><a href="{% url 'members:training:session' s.pk %}">{{ s.date }}</a></td>
+            <td><a href="{% url 'members:training:session' s.pk %}">{{ s.training_type }}</a></td>
+            <td>{{ s.trainer|or_dash }}</td>
+            <td class="text-end">{{ s.people }}</td>
+            <td>{{ s.expiration_date|or_dash }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+    <p class="text-body-secondary">No trainings recorded yet.</p>
+{% endif %}
+{% endblock %}

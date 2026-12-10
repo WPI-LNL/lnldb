@@ -3,6 +3,7 @@ from datetime import date
 import reversion
 from django.conf import settings
 from django.db import models
+from django.utils import dateformat
 
 
 @reversion.register()
@@ -39,7 +40,7 @@ class Training(models.Model):
         ordering = ['-date', '-recorded_on']
 
     def __str__(self):
-        return str(self.training_type) + ' on ' + str(self.date)
+        return '{} on {}'.format(self.training_type, dateformat.format(self.date, 'M j, Y'))
 
 
 @reversion.register()

@@ -1,0 +1,23 @@
+{% extends 'base_admin.html' %}
+{% block title %}Delete {{ training }} | Lens and Lights at WPI{% endblock %}
+{% block content %}
+<div class="lnl-page-head">
+    <div class="lnl-page-heading">
+        <a class="lnl-page-back" href="{% url 'members:training:session' training.pk %}">&larr; {{ training }}</a>
+        <h1 class="lnl-page-title">Delete this training session?</h1>
+    </div>
+</div>
+<div class="lnl-form-page">
+    <p>
+        {{ training }} will be deleted, with the training record of
+        {% if count == 1 %}the one person{% else %}all {{ count }} people{% endif %} in it.
+        Only do this for a session recorded by mistake. To end people's training, expire or revoke it instead,
+        which keeps the record.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn btn-danger" type="submit">Delete session</button>
+        <a class="btn btn-outline-secondary" href="{% url 'members:training:session' training.pk %}">Cancel</a>
+    </form>
+</div>
+{% endblock %}

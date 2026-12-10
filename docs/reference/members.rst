@@ -19,6 +19,25 @@ How trainings work
   The training lists and the authorization page all use it.
 - All three models are registered with django-reversion, so changes made through the site keep a history.
 
+Pages and who can use them
+--------------------------
+Everything day-to-day is done in the site; the Django admin is only needed to add or change training types.
+
+- **Sessions** (``/db/members/training/sessions/``) lists every session; each session's page shows its details and
+  everyone in it with where they stand. Both need ``members.view_training``.
+- **Record training** needs ``members.add_training``. Editing a session, adding people to it and taking out someone
+  recorded by mistake need ``members.change_training``; deleting a session needs ``members.delete_training``.
+- **One person's record** (from the session page or their profile): their expiry and *Expire now* (sets the expiry to
+  yesterday) need ``members.change_trainee``; their notes need ``members.edit_trainee_notes``. Neither touches anyone
+  else in the session.
+- **Revoke** and **Restore** need ``members.revoke_training`` and both ask for a reason. Revoking records who, when and
+  why; restoring clears that and adds one line with both reasons to the person's notes.
+- **The trainer check:** a session's trainer must have held a valid training of the same type on the day (an
+  external type needs no trainer). When the check fails the form offers *Record anyway*, for a first session of a new
+  type or a trainer whose own record isn't in the database.
+- Officers get all of these from ``fixtures/groups.json``; migration ``members.0008`` gives an existing Officer group
+  the change and delete permissions.
+
 Models
 ------
 .. automodule:: members.models

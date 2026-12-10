@@ -1,6 +1,6 @@
 # Trainings cleanup
 
-Branch: `trainings-cleanup` (worktree `.claude/worktrees/trainings-cleanup`, from `claudes-plan` at 0e4ef4e). Started 2026-12-09. Status: **phase 1 built, waiting for review.**
+Branch: `trainings-cleanup` (worktree `.claude/worktrees/trainings-cleanup`, from `claudes-plan` at 0e4ef4e). Started 2026-12-09. Status: **phases 1 (f252d43) and 2 built; phase 2 waiting for review.**
 
 ## What was asked
 Trainings are "scuffed": clean them up. Two examples given: expiring one person's training must not expire everyone else trained in the same session, and records must be editable in the site itself instead of in the Django admin.
@@ -41,3 +41,13 @@ Projection (PIT) training is a separate system and is not touched. No change to 
   - Views: both lists share `_training_table` (8 queries instead of one per person per type); recording copies the expiry onto each person; the authorization page uses the flag and lists each person once. Notes still can't be edited on an expired record (phase 2 replaces that page).
   - Profile cards show the person's own expiry and the revoke reason; admin shows the new fields; the self-training message no longer says "his/herself".
   - Tests: expiry per person, expiry copied on record, which record counts, authorization by flag (members: 10 tests pass). `docs/reference/members.rst` has a "How trainings work" section.
+- 2026-12-09: phase 1 committed as f252d43 at the user's request; phase 2 started.
+- 2026-12-09, phase 2 built (not committed):
+  - Pages: Sessions list (`training_sessions.html`, newest first, find box, people count), session page (`training_session.html`: facts, people with standing, expiry, notes and actions), delete confirmation; edit session, add people, edit one person, revoke and restore through `form_crispy.html`. Menu: "Sessions" view on the Training tab.
+  - Permissions: Django's own, as the pages check them: `change_training` (edit session, add or remove people), `delete_training`, `change_trainee` (one person's expiry, Expire now), `edit_trainee_notes` (notes, now editable on expired records too), `revoke_training` (revoke and restore). Officers get the three new ones in `fixtures/groups.json` and through migration 0008 (production's Officer group turned out to hold them already; checked on the MariaDB copy).
+  - Forms: `TrainerCheckMixin` shows "Record anyway" only after the trainer check fails, on both Record and Edit; editing a session's default expiry can pass it on to the people who still had the old one (people changed on their own keep theirs); adding people refuses the trainer and anyone already in the session.
+  - Restore writes "Revoked <date> by <name>: <reason>. Restored <date> by <name>: <reason>." into the person's notes and clears the revoked fields.
+  - Profile cards link to the session and use the same standing tag and action buttons as the session page (`partials/_training_standing.html`, `partials/_trainee_actions.html`); actions return to the page they came from (`next`, same-site only).
+  - `Training.__str__` uses the site's date format ("Lift Training on Sep 4, 2019"). The sessions list orders explicitly, because an aggregate query drops `Meta.ordering` (found in the screenshot check; test added).
+  - Checked: members tests 19 pass, members + data + accounts only the known Windows failure; every new page 200 on the database copy in 6 to 12 queries; session page and edit form screenshotted light and dark.
+  - Left for phase 3: the help page still describes the old flow (revoke "cannot be undone"); the profile page runs about 90 queries for someone with many trainings.
