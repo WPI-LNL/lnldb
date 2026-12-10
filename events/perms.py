@@ -1,3 +1,29 @@
+"""Object permissions for events, clients, crew chief reports and surveys: who gets a permission on one object
+because of how they are tied to it.
+
+Django's own permissions are global: an officer with ``events.edit_event_text`` can edit every event. The logics
+here (django-permission) add permissions for one object at a time, to the people named on it. For example, a crew
+chief of an event gets ``events.edit_event_text`` on that event only, and a client's owner gets
+``events.edit_org`` on that client only.
+
+So a view asks either ``user.has_perm('events.x')`` (anyone with the global permission) or
+``user.has_perm('events.x', event)`` (the global permission, or one of the rules below for this object). Most
+views ask the second, and many ask both with ``or``.
+
+Who gets what on an event (``BaseEvent``):
+
+- crew chiefs (``ccinstances__crew_chief``): view, edit text and times, attachments, reports, hours, billing
+  details, charges, sensitive notes, and cancel;
+- the contact, the person who submitted it, and the client's associated people: view, edit text and times,
+  attachments, reports, fund and billing details, and cancel (the submitter also gets flags and test events);
+- the client's owner: everything the client's people get, plus flags and changing the contact and client;
+- anyone with hours on it (``hours__user``): view, add a report, upload images;
+- the people of the client being billed: bill it, edit the client's billing, view it.
+
+On a client, its associated people can view it, its events and members, create events and start a transfer; its
+owner can also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
+see the survey results of their events. ``PERMISSION_LOGICS`` at the bottom is the registry django-permission reads.
+"""
 import logging
 import inspect
 
@@ -9,34 +35,33 @@ logger = logging.getLogger(__name__)
 
 
 class AssocUsersCustomPermissionLogic(PermissionLogic):
+    """Grants ``perms`` on an object to the users found at ``field_name`` (a lookup such as
+    ``org__associated_users``, or a list of them). A user found there who asks for one of ``denied`` is refused
+    outright. Never answers a global (object-less) permission check."""
     field_name = 'authorized_users'
     perms = []
     denied = []
 
     def has_perm(self, user_obj, perm, obj=None):
-        # User must be logged in
         if not user_obj.is_authenticated:
             logger.debug("%s not signed in" % user_obj)
             return False
-        # See if we can handle that perm
+        # Only the permissions this logic knows about.
         if perm not in self.perms and perm not in self.denied:
             logger.debug("%s - permission not recognized" % perm)
             return False
-        # if there isn't an object, that means we're looking for a module permission.
-        # We don't do that.
+        # A global permission check (no object) is for Django's own backend, not this one.
         if obj is None:
             logger.debug("%s - has_perm called without model instance; denying permission" % perm)
             return False
-        # If your account has been disabled, too bad.
         if not user_obj.is_active:
             logger.debug("%s is not an active user" % user_obj)
             return False
-        # get all authorized_users in the object
+        # Collect the users at each lookup, flattening querysets and generators into one list.
         if isinstance(self.field_name, str):
             self.field_name = [self.field_name]
         for lookup in self.field_name:
             authorized_users = field_lookup(obj, lookup)
-            # break out of a generator expression
             if inspect.isgenerator(authorized_users):
                 try:
                     authorized_users = list(*authorized_users)

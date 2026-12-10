@@ -1,7 +1,24 @@
 PDFs
 ====
 
-This module handles generating PDF files.
+This module draws PDFs: event workorders, quotes and bills, and the projectionist list.
+
+How it works
+------------
+
+- **Two engines.** xhtml2pdf draws workorders, the projectionist list and old-style bills. WeasyPrint draws bills for
+  events on the new discount system (the 2025 invoice template, ``pdf_templates/bill-itemized-2025.html``) and
+  finance's multi-bills, through ``write_weasyprint_pdf``. WeasyPrint needs cairo and pango, which most Windows
+  machines don't have, so local tests mock it and only CI runs it for real.
+- **Quotes are kept.** Drawing a bill saves the HTML as an ``events.Quote`` (an invoice once the event is reviewed), so
+  the document a client was sent stays the same after prices change. ``view_quote`` shows a saved one.
+- **Checking a layout.** Add ``?raw=1`` to a PDF address to get the HTML instead.
+- **Local files only.** ``link_callback`` and ``url_fetcher`` let the engines read static and media files and nothing
+  from the internet.
+- **For emails**, ``generate_pdfs_standalone`` returns a workorder PDF as bytes to attach.
+
+Known oddities: ``generate_event_bill_pdf_multi`` raises ``NameError`` when no event matches (``Http404`` isn't
+imported), and ``generate_event_pdf_multi`` has no ``@login_required``.
 
 Views
 -----

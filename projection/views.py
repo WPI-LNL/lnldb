@@ -1,4 +1,5 @@
-# Create your views here.
+"""Projection pages: the projectionist list and grid, adding and editing projectionists and their PITs, PIT
+requests, and adding a term's worth of film showings at once (``bulk_projection``)."""
 import datetime
 
 from crispy_forms.layout import Submit
@@ -91,7 +92,7 @@ class ProjectionCreate(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Create
     def get_context_data(self, **kwargs):
         context = super(ProjectionCreate, self).get_context_data(**kwargs)
         context['type'] = "hide"
-        # No longer using the PIT form in this view
+        # The PIT formset was taken off this page:
         # if self.request.POST:
         #     context['formset'] = PITFormset(self.request.POST)
         # else:
@@ -119,7 +120,6 @@ class ProjectionCreate(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Create
     template_name = "form_crispy_projection.html"
     msg = "Add Projectionist"
     form_class = ProjectionistForm
-    # success_url = reverse("projection:list")
 
     @property
     def success_url(self):
@@ -138,8 +138,6 @@ class BulkUpdateView(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, FormView
         return reverse("projection:grid")
 
     def form_valid(self, form):
-        # This method is called when valid form data has been POSTed.
-        # It should return an HttpResponse.
         form.create_updates()
         return super(BulkUpdateView, self).form_valid(form)
 
@@ -163,53 +161,47 @@ def get_saturdays_for_range(date_1, date_2):
     :param date_2: Datetime of the upper bound
     :returns: An array of datetime objects
     """
-    # saturdays are used to represent the weeks, for reference
+    # Each week is represented by its Saturday. Start at the first Saturday on or after date_1.
     saturdays = []
-    # set to next saturday
     date_1 = date_1 + datetime.timedelta(days=(5 - date_1.weekday() + 7) % 7)
-    # and then get all of them until we hit the end
     while date_1 <= date_2:
         saturdays.append(date_1)
         date_1 = date_1 + datetime.timedelta(days=7)
     return saturdays
 
 
-# Non-Wizard Projection Bulk View
 @login_required
 @permission_required('projection.add_bulk_events', raise_exception=True)
 def bulk_projection(request):
     """
-    Add new projection events in bulk. This is an internal form and is often used when there are multiple showings
-    over the course of a weekend.
+    Add a term's film showings at once.
+
+    Step one (GET, no query) asks for the contact, client and date range. Step two shows one row per week (by its
+    Saturday) with a box for each showing time; saving makes an event for each ticked showing, approved if asked.
     """
     context = {}
 
-    if not request.GET:  # Step 1: get contact info and date range
+    if not request.GET:  # step one
         return render(request, "form_crispy.html", {
             'form': BulkCreateForm(user=request.user),
             'msg': "Bulk movie addition"
         })
 
     basicinfoform = BulkCreateForm(request.GET, user=request.user)
-    if not basicinfoform.is_valid():  # Bad user! Give me the contact/basics!!!
+    if not basicinfoform.is_valid():  # step one again, with its errors
         return render(request, "form_crispy.html", {
             'form': basicinfoform,
             'msg': "Bulk movie addition (errors)"
         })
 
-    # Past this point, we have enough info for the full form
-
-    # create our new form and pass it back
+    # Step two: one form per week in the range.
     date_start = basicinfoform.cleaned_data.get('date_first')
     date_end = basicinfoform.cleaned_data.get('date_second')
 
-    # prepopulate things
     weeks = [{"date": date} for date in get_saturdays_for_range(date_start, date_end)]
     formset = formset_factory(DateEntryFormSetBase, extra=0)
 
-    # depending on the return, do other things.
     if request.POST:
-        # here we have our params and data
         filled = formset(request.POST, initial=weeks)
         if filled.is_valid():
             out = []
@@ -221,7 +213,6 @@ def bulk_projection(request):
                     ip=request.META['REMOTE_ADDR'],
                     approve=basicinfoform.cleaned_data.get('auto_approve')
                 ))
-            # after thats done
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)
 
@@ -229,7 +220,6 @@ def bulk_projection(request):
             context['form'] = filled
             return render(request, "form_crispy.html", context)
     else:
-        # pass back the empty form
         context['msg'] = "Bulk movie addition - choose movie details"
         context['form'] = formset(initial=weeks)
         context['helper'] = DateEntryFormSetBase().helper

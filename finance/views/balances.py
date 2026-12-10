@@ -3,9 +3,9 @@ Fund balances: what each fund holds, the Workday figures that prove it, and the
 year-end close.
 
 Every figure on these pages is worked out by :mod:`finance.balances`; the views
-here only collect the three things a person has to supply -- what Workday says
+here only collect the three things a person has to supply (what Workday says
 an account holds, money moved between funds, and the answers a year-end close
-needs -- and write them down.
+needs) and write them down.
 """
 import reversion
 from django.contrib import messages
@@ -290,8 +290,8 @@ def _year_checklist(year):
     """
     What is still open in a year, as ``[(ok, text, link)]``.
 
-    None of it blocks the close -- Workday posts into a year for weeks after it
-    ends, and the Treasurer may close knowing that -- but each is something a
+    None of it blocks the close (Workday posts into a year for weeks after it
+    ends, and the Treasurer may close knowing that) but each is something a
     closing balance would be wrong about.
     """
     from finance.models import ParsedTransaction, TransactionStatus, WorkdayTransaction

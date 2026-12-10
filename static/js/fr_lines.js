@@ -1,7 +1,7 @@
 /* The funding request and budget form: add and remove lines and a budget's
    categories without a round trip, and keep the form in step with its Type.
 
-   Django formsets are index-based -- every field is named `<prefix>-<n>-<field>`
+   Django formsets are index-based: every field is named `<prefix>-<n>-<field>`
    and the management form's TOTAL_FORMS says how many to read back. Adding a
    row clones the empty row in a <template>, gives it the next free number and
    bumps that count. Numbers are never handed out again or closed up: a row

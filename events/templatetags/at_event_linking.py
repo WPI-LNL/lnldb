@@ -1,5 +1,8 @@
-# shamelessly borrowed from http://greenash.net.au/thoughts/2010/06/an-inline-image-django-template-filter/
-# but built upon with the love of gabe
+"""Turn ``@123`` in text into a link to event 123, as HTML (``eventlink``) or Markdown (``mdeventlink``).
+
+Based on http://greenash.net.au/thoughts/2010/06/an-inline-image-django-template-filter/. Both filters look up the
+2012 ``Event`` model, so ``@`` and the ID of a 2019 event stays plain text.
+"""
 import re
 
 from django import template
@@ -16,7 +19,7 @@ regex = re.compile(r'@(?P<eventid>\d+)')
 @register.filter
 @stringfilter
 def eventlink(value, targeturlname=None):
-    """ Returns a html link to a eventname prefixed with @"""
+    """Replace each ``@<id>`` with an HTML link to the event, labelled with its name."""
     new_value = value
     it = regex.finditer(value)
     for m in it:
@@ -37,9 +40,7 @@ def eventlink(value, targeturlname=None):
 @register.filter
 @stringfilter
 def mdeventlink(value, targeturlname=None):
-    """ Eventlink Markdown Edition
-    Returns a markdown friendly verison so you can chain |markdown after eventlink
-    """
+    """``eventlink`` for Markdown: writes Markdown links, so ``|markdown`` can follow it."""
     new_value = value
     it = regex.finditer(value)
     for m in it:

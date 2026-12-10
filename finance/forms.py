@@ -5,13 +5,13 @@ The organising idea is Poka-Yoke: wherever a rule can be enforced by the
 form not *having* a field, it is enforced that way rather than by
 validating one. :class:`BaseAllocationForm` removes expense routing from a
 revenue form outright, so a revenue entry cannot carry a spend category even
-if the client-side JS is bypassed -- which matters, because the database
+if the client-side JS is bypassed, which matters, because the database
 has a constraint saying the same thing and a stray value would surface as
 an IntegrityError rather than a field error.
 
 The custom fields at the top exist for a related reason. A dropdown is a
 place to make a quiet mistake, so each one is labelled with whatever makes
-the wrong option obviously wrong -- the year a funding request belongs to,
+the wrong option obviously wrong: the year a funding request belongs to,
 how much of a line is left, which purchase a refund is against.
 """
 import datetime
@@ -51,7 +51,7 @@ def finance_form_helper(**attrs):
     ``form_tag = False``
         The finance templates write their own ``<form>``. A second one nested
         inside it is invalid markup, and the browser closes the outer form at
-        the inner one -- so the submit button ends up outside the form it is
+        the inner one, so the submit button ends up outside the form it is
         meant to submit.
 
     ``include_media = False``
@@ -62,7 +62,7 @@ def finance_form_helper(**attrs):
 
     Both were previously copied, comment and all, into six ``__init__``
     methods. That is six places to edit the day ajax_select bumps a jQuery
-    version, and five chances to miss one -- and a form that misses it renders
+    version, and five chances to miss one, and a form that misses it renders
     correctly right up until someone opens the event picker on it.
 
     Anything else is passed as a keyword and set on the helper, which is how
@@ -107,8 +107,8 @@ class FRLineSelect(forms.Select):
     """
     Carries each line's expected routing onto its ``<option>``.
 
-    A funding request line was written for a purpose -- "Consumables",
-    "Software Licenses" -- and that purpose was already recorded when the award
+    A funding request line was written for a purpose ("Consumables",
+    "Software Licenses") and that purpose was already recorded when the award
     was entered. Re-typing it on every transaction charged to the line is
     exactly the double data entry this module exists to avoid, so the browser
     fills it in from here.
@@ -227,7 +227,7 @@ class LineRequestChoiceField(forms.ModelChoiceField):
 
     Not a column of its own: the line is what is saved, and it already says
     which request it belongs to. This box exists so the request the memo quotes
-    is filled in even when the line it names cannot be worked out -- and so the
+    is filled in even when the line it names cannot be worked out, and so the
     line picker beside it can be narrowed to that request's lines. It sits
     beside the line picker on every form that has one, so a line is picked the
     same way everywhere; :func:`offer_fr_lines` keeps its options in step with
@@ -324,7 +324,7 @@ class RefundTargetChoiceField(forms.ModelChoiceField):
     The "Refund of" picker.
 
     Its options are other people's purchases, and a ``ParsedTransaction``
-    stringifies as "Expense -129.00" -- so this dropdown was thirty rows of the
+    stringifies as "Expense -129.00", so this dropdown was thirty rows of the
     word Expense and a number, with nothing to say which purchase each one was.
     See :attr:`finance.models.ParsedTransaction.picker_label` for what it says
     instead.
@@ -399,7 +399,7 @@ class RevenueSourceSelect(forms.Select):
     Carries the fund each kind of income goes into onto its ``<option>``.
 
     Picking "SGA Budget" has exactly one right answer for the fund, and
-    routing.js fills it in from here -- the same way an FR line fills in its
+    routing.js fills it in from here: the same way an FR line fills in its
     spend category.
     """
 
@@ -507,7 +507,7 @@ class WorkdayCSVUploadForm(forms.Form):
 
     Takes a journal export, Workday's Purchase Order Status report, or one of
     each at once. Validation here is only what can be judged from the file
-    itself -- extension and size. Whether the contents are really an export is
+    itself: extension and size. Whether the contents are really an export is
     the importer's call, and it can say something far more useful about a file
     that is not.
     """
@@ -560,8 +560,8 @@ class BaseAllocationForm(forms.ModelForm):
     """
     Shared behaviour for editing a :class:`ParsedTransaction`.
 
-    The Poka-Yoke rule -- revenue routing and expense routing are mutually
-    exclusive -- is enforced by *removing* the irrelevant fields from the form
+    The Poka-Yoke rule (revenue routing and expense routing are mutually
+    exclusive) is enforced by *removing* the irrelevant fields from the form
     entirely, so a revenue form is structurally incapable of submitting a spend
     category even if the client-side JS is bypassed.
 
@@ -574,7 +574,7 @@ class BaseAllocationForm(forms.ModelForm):
     linked_event = AutoCompleteSelectField('Events', required=False, label="Linked event",
                                            help_text="Search by event name or client")
     project_tag = ProjectTagChoiceField()
-    # Not saved -- the line says which request it is on. It narrows the line
+    # Not saved: the line says which request it is on. It narrows the line
     # picker to that request's lines, and in the queue it is filled in from the
     # memo's request number even when the line cannot be. See
     # LineRequestChoiceField.
@@ -607,7 +607,7 @@ class BaseAllocationForm(forms.ModelForm):
         }
         # Through ``field_classes`` rather than declared on the class, because a
         # declared field is added to every subclass whatever its ``Meta.fields``
-        # says -- and two of the subclasses here leave these out on purpose.
+        # says, and two of the subclasses here leave these out on purpose.
         # An encumbrance has no money to give back and cannot be SGA's payment,
         # so EncumbranceForm has neither; the split modal has no refund column,
         # so SplitLineForm has no ``refund_of``.
@@ -639,7 +639,7 @@ class BaseAllocationForm(forms.ModelForm):
         # Subclasses narrow Meta.fields, so every lookup here is optional.
         self._narrow('refund_of', self._refundable_queryset())
         # Retired vocabulary rows stay on existing records but stop being
-        # offered for new ones -- that is what the admin's "active" flag means.
+        # offered for new ones; that is what the admin's "active" flag means.
         # So does an archived project.
         self._narrow('lnl_spend_category',
                      self._live_or_saved('lnl_spend_category', SpendCategory.objects.active()))
@@ -718,7 +718,7 @@ class BaseAllocationForm(forms.ModelForm):
 
         Read straight from the raw data rather than from ``cleaned_data``,
         because this runs during ``__init__`` to decide which funding request
-        lines to even offer -- long before validation.
+        lines to even offer: long before validation.
         """
         if self.data:
             return bool(self.data.get(self.add_prefix('allow_cross_year_fr')))
@@ -729,7 +729,7 @@ class BaseAllocationForm(forms.ModelForm):
         Offer the lines of this year's open funding requests.
 
         Charging an FY25 transaction to an FY26 request is legitimate now and
-        then -- an invoice lands late, an award is carried over -- but it is far
+        then (an invoice lands late, an award is carried over) but it is far
         more often a mistake, and one that quietly corrupts two years' burndown
         at once. So the other years are behind a tick box rather than sitting in
         the same dropdown one scroll away.
@@ -740,7 +740,7 @@ class BaseAllocationForm(forms.ModelForm):
         offer_fr_lines(self, self._offer_lines(field))
 
         # A saved line names its request, so the request box starts on it and
-        # the line picker opens on that request's lines -- the way a queue row
+        # the line picker opens on that request's lines: the way a queue row
         # opens on the request its memo quotes.
         current = self.instance.fr_line_target if self.instance.pk else None
         if current is not None and 'fr_request' in self.fields:
@@ -776,7 +776,7 @@ class BaseAllocationForm(forms.ModelForm):
         Put the request box, the line picker and the cross-year tick box together.
 
         Two of the three are not model fields, and a ModelForm puts declared
-        extras after every model field -- so on a page crispy renders whole,
+        extras after every model field, so on a page crispy renders whole,
         the box that narrows the line picker and the one that widens it came
         out at the bottom of the form, under the receipt. The queue and the
         split modal place each field by hand, and are unaffected.
@@ -804,7 +804,7 @@ class BaseAllocationForm(forms.ModelForm):
 
         Three kinds of row are left out because choosing them could only ever
         fail validation, and an option that cannot be picked is worse than no
-        option -- it reads as a bug in the ledger rather than a rule:
+        option; it reads as a bug in the ledger rather than a rule:
 
         * encumbrances, where no money has left the account to come back;
         * this entry itself, which cannot be its own refund;
@@ -876,11 +876,11 @@ class BaseAllocationForm(forms.ModelForm):
         guess at: the spend category a funding request line was awarded for,
         the routing LNL wrote into the Workday memo, an LNL category mapped to
         a Workday account, and the fund a Treasurer nominated as the fallback. Each arrives with a note saying
-        which of those it was, which the queue prints under the box -- a filled
+        which of those it was, which the queue prints under the box: a filled
         box is allowed, a filled box that overstates where it came from is not.
 
-        A guess -- a word noticed in some prose, a resemblance between two
-        purchases -- stays a chip to click and fills in nothing, because a
+        A guess (a word noticed in some prose, a resemblance between two
+        purchases) stays a chip to click and fills in nothing, because a
         pre-selected dropdown gets accepted without being read.
 
         Skipped entirely for a bound form (the Treasurer's own submission wins)
@@ -912,7 +912,7 @@ class BaseAllocationForm(forms.ModelForm):
 
         Rule 2 in ``static/js/routing.js`` fills the spend category and project
         in from whichever FR line is chosen, and it will only ever overwrite a
-        box it filled in itself -- a value the Treasurer picked by hand survives
+        box it filled in itself: a value the Treasurer picked by hand survives
         switching lines. A box *this* method filled in belongs in the first
         group, not the second: nobody chose it by hand. Saying so is one data
         attribute, which is what jQuery's ``.data('fin-inherited')`` reads.
@@ -920,7 +920,7 @@ class BaseAllocationForm(forms.ModelForm):
         The spend category is marked whatever answered it. One that came off
         the award is the same answer from the same place and has to follow the
         line; one read off Workday's category is weaker than the award of the
-        line the Treasurer then picks, and must give way to it -- otherwise a
+        line the Treasurer then picks, and must give way to it; otherwise a
         wrong guess from the export outlives the line that corrects it. The
         project is never filled in here, so a line's project always lands.
 
@@ -1029,8 +1029,8 @@ class BaseAllocationForm(forms.ModelForm):
 
         This is the structural half of the Poka-Yoke rule described in the
         class docstring: a revenue form does not validate away a spend
-        category, it has no spend category field at all. The shared fields --
-        ``linked_event``, ``fund_source`` and ``funding_request`` -- survive on
+        category, it has no spend category field at all. The shared fields
+        (``linked_event``, ``fund_source`` and ``funding_request``) survive on
         both sides, and each is relabelled on the side where it means something
         different.
         """
@@ -1085,8 +1085,8 @@ class BaseAllocationForm(forms.ModelForm):
         What choosing a fund for money coming in means, for this line's account.
 
         Two answers cover nearly every line, and the help says which is which:
-        an SGA reimbursement repays a funding request, and everything else --
-        event billing above all -- is the account's own money.
+        an SGA reimbursement repays a funding request, and everything else
+        (event billing above all) is the account's own money.
         """
         own = own_fund_for_account(getattr(self.parent_transaction, 'partition_code_label', ''))
         tail = (" Everything else on %s is %s." % (self.parent_transaction.partition_code_label, own)
@@ -1103,7 +1103,7 @@ class BaseAllocationForm(forms.ModelForm):
         to record: a Projection purchase bought out of the main account on an
         SGA funding request is 226-AG money and Projection spending at the same
         time. So the code sets the starting position and the Treasurer has the
-        final say -- with a warning, and on the account SGA funds directly for
+        final say: with a warning, and on the account SGA funds directly for
         Projection, with a written reason.
         """
         parent = self.parent_transaction
@@ -1133,7 +1133,7 @@ class BaseAllocationForm(forms.ModelForm):
         Reconcile the trimmed-down form with the full model.
 
         The model knows about fields this form may have deleted, so they are
-        explicitly nulled on the instance first -- otherwise a form that
+        explicitly nulled on the instance first; otherwise a form that
         dropped ``lnl_spend_category`` would leave a stale value on an edited
         row and model validation would see a revenue entry carrying expense
         routing. The flip side: a subclass that leaves a routing field out of
@@ -1166,7 +1166,7 @@ class BaseAllocationForm(forms.ModelForm):
         SGA pays each of its three kinds of money into its own fund, so the
         source and the fund are one answer given twice. routing.js fills the
         box in the browser; this covers a form posted without it. Only a blank
-        is filled -- a fund that disagrees is the model's to refuse, by name.
+        is filled: a fund that disagrees is the model's to refuse, by name.
         """
         if 'fund_source' not in self.fields or cleaned.get('fund_source'):
             return
@@ -1186,7 +1186,7 @@ class BaseAllocationForm(forms.ModelForm):
         Which category that is comes from the ``is_event_passthrough`` flag on
         the row, so it is renameable and retirable like any other.
 
-        Only ever fills a blank -- an explicit choice is never overwritten.
+        Only ever fills a blank: an explicit choice is never overwritten.
         """
         if 'lnl_spend_category' not in self.fields or cleaned.get('lnl_spend_category'):
             return
@@ -1275,14 +1275,14 @@ class AllocationForm(BaseAllocationForm):
     Full-page edit of a single slice (the Entry page).
 
     This is where an expense gets its final shape: where the money came from
-    and what it was for. Both are structural -- reports group by them and a
-    blank makes a line uncountable -- so both are required.
+    and what it was for. Both are structural (reports group by them and a
+    blank makes a line uncountable) so both are required.
 
     The audit explanation and the receipt are not. They used to be, and that
     made this page unusable for its most common job: fixing a spend category
     that was picked wrong three weeks ago meant first producing a receipt for
     somebody else's purchase, or inventing a sentence about it. A line missing
-    its paperwork is a line to chase, not a line to lock -- so the page asks
+    its paperwork is a line to chase, not a line to lock, so the page asks
     for both, says which are missing, and saves either way.
     """
     REQUIRED_ON_EXPENSES = ('fund_source', 'lnl_spend_category')
@@ -1365,7 +1365,7 @@ class ReconcileForm(BaseAllocationForm):
         A refund is money coming back, so the picker means something only on a
         positive line. :meth:`_apply_direction_rules` drops the field from a
         debit row outright, which is what actually keeps the query from ever
-        running -- a queryset is lazy, and an unrendered field never evaluates
+        running: a queryset is lazy, and an unrendered field never evaluates
         one. This is a second guard behind that one: should the field ever
         survive onto a debit row, it offers nothing rather than offering
         purchases that could only fail validation on the way back.
@@ -1383,8 +1383,8 @@ class ReconcileForm(BaseAllocationForm):
 
         The one thing that *can* argue with it is the Treasurer naming the
         purchase this credit reverses. A refund is money arriving that belongs
-        on the expense side -- it has to land on the fund and the funding
-        request line it is giving back to -- so a positive line with a refund
+        on the expense side (it has to land on the fund and the funding
+        request line it is giving back to) so a positive line with a refund
         target is an expense, exactly as the base class has it.
         """
         if self.parent_transaction is not None:
@@ -1400,14 +1400,14 @@ class ReconcileForm(BaseAllocationForm):
         no row ever renders a box it cannot honour:
 
         * A **debit** line loses the refund picker. Money going out is not a
-          credit against anything, and the database says so -- a refund must be
-          positive -- so offering the field could only ever produce an error.
+          credit against anything, and the database says so (a refund must be
+          positive) so offering the field could only ever produce an error.
 
         * A **refund** loses the expense routing. Those fields are not blank
           for it to fill; they are already answered by the purchase being
           reversed, and :meth:`_inherit_refund_routing` copies them across.
           Leaving them on screen would ask the Treasurer to retype an answer
-          the ledger holds, and let them get it wrong -- and because
+          the ledger holds, and let them get it wrong, and because
           ``fund_source`` is required on the expense side, a refund chosen from
           a row that renders as revenue would otherwise bounce with an error
           against a box that was never on screen to fill in.
@@ -1425,7 +1425,7 @@ class ReconcileForm(BaseAllocationForm):
         Point the credit at everything the original purchase was charged to.
 
         Runs after :meth:`BaseAllocationForm.clean`, which nulls every routing
-        field the form does not render -- which, on a refund, is all of them.
+        field the form does not render, which, on a refund, is all of them.
         Filling them in first would be undone.
         """
         if original is None:
@@ -1435,7 +1435,7 @@ class ReconcileForm(BaseAllocationForm):
 
     def _inherit_from_parent(self):
         """
-        Amount and date are never typed here -- they come from the bank line.
+        Amount and date are never typed here: they come from the bank line.
         They have to land on the instance *before* model validation runs, or
         Model.clean() sees a null amount.
 
@@ -1482,7 +1482,7 @@ class ReconcileForm(BaseAllocationForm):
 
         ``_inherit_from_parent`` runs again rather than being trusted from
         ``clean()``: ``save(commit=False)`` rebuilds the instance from
-        ``cleaned_data``, which has no amount or date in it -- and rebuilding
+        ``cleaned_data``, which has no amount or date in it, and rebuilding
         it drops the routing copied off the refund target too, so that is
         redone here for the same reason.
         """
@@ -1498,7 +1498,7 @@ class ReconcileForm(BaseAllocationForm):
 class EncumbranceForm(forms.ModelForm):
     """
     What an encumbrance's lines share: what the purchase is and the quote. The
-    money itself is on the lines -- see :class:`EncumbranceLineFormSet`.
+    money itself is on the lines; see :class:`EncumbranceLineFormSet`.
 
     One description is all it asks for. There used to be a second required
     box, "What is this for?", which on nearly every encumbrance was the
@@ -1595,8 +1595,8 @@ class POEncumbranceLineForm(EncumbranceLineForm):
     One encumbrance line a purchase order upload proposes, on its review page.
 
     The same form as a hand-made encumbrance's line, filled in from the PO line
-    the way the queue fills in a Workday line -- the PO line reads like one, and
-    its suggestions are handed in already worked out -- and starting on the side
+    the way the queue fills in a Workday line (the PO line reads like one, and
+    its suggestions are handed in already worked out) and starting on the side
     of the account the PO line is in. Pass ``po_line`` and ``suggestions``.
     """
 
@@ -1672,7 +1672,7 @@ class SplitLineForm(BaseAllocationForm):
     """
     One slice inside the split modal.
 
-    The modal has no date column -- a slice happened when the purchase did --
+    The modal has no date column (a slice happened when the purchase did)
     so, like :class:`ReconcileForm`, the date is inherited from the bank line
     rather than typed.
     """
@@ -1702,7 +1702,7 @@ class SplitLineForm(BaseAllocationForm):
         Take the date from the bank line being split.
 
         ``effective_date`` carries a ``default=timezone.localdate``, so a slice
-        built by this form is never missing one -- it silently has *today's*.
+        built by this form is never missing one: it silently has *today's*.
         Both callers guarded against that with ``if not entry.effective_date``,
         which can therefore never fire, and splitting a September purchase the
         following August filed every slice a whole fiscal year late. Nothing on
@@ -1723,7 +1723,7 @@ class SplitLineForm(BaseAllocationForm):
         Take the direction from the bank line, not from the typed amount.
 
         Every slice has to run the same way as the line it splits, so the sign
-        tells the form nothing it does not already know -- and read from what
+        tells the form nothing it does not already know, and read from what
         was typed, a cost entered as ``4342.40`` became a revenue row and lost
         its spend category. A refund is the exception, as on a queue row: money
         coming in that belongs on the expense side.
@@ -1927,8 +1927,8 @@ class BulkSelectionForm(forms.Form):
     """
     Shared behaviour for the three forms that act on a ticked set of rows.
 
-    All three -- the ledger's bulk bar, the queue's bulk reconcile and its
-    bulk encumbrance draw -- are the same shape: a hidden field that
+    All three (the ledger's bulk bar, the queue's bulk reconcile and its
+    bulk encumbrance draw) are the same shape: a hidden field that
     JavaScript fills with row ids, and a bar of controls rendered over a dark
     background. They had three verbatim copies of both, which is three places
     to fix a parsing bug in and three chances for the bars to drift apart
@@ -1937,7 +1937,7 @@ class BulkSelectionForm(forms.Form):
 
     # Optional so that submitting with nothing ticked reaches the view's
     # "Nothing was selected" message. Required, it fails here instead and the
-    # Treasurer is told that a hidden field they have never seen is missing --
+    # Treasurer is told that a hidden field they have never seen is missing,
     # and the view's own branch for it becomes unreachable.
     selected = forms.CharField(widget=forms.HiddenInput, required=False)
 
@@ -1948,7 +1948,7 @@ class BulkSelectionForm(forms.Form):
         The order is the point. :meth:`BulkReconcileForm.build_fields` swaps
         the fund widget for a :class:`FundSourceSelect`, and a freshly
         constructed widget carries none of the attributes set on the one it
-        replaced -- so styling before that runs silently loses the class on the
+        replaced, so styling before that runs silently loses the class on the
         one control that most needs it. Making it a hook means a subclass
         cannot get that order wrong by forgetting to re-style.
         """
@@ -1972,7 +1972,7 @@ class BulkSelectionForm(forms.Form):
 
         The bar these render into is dark and sets ``color: #fff``. A bare
         ``<select>`` inherits that colour while keeping the browser's own white
-        background, so the value picker came out white-on-white -- present,
+        background, so the value picker came out white-on-white: present,
         focusable, and completely unreadable. ``form-control`` states both.
 
         These are plain ``Form``\\ s, so they get none of
@@ -2035,7 +2035,7 @@ class BulkActionForm(BulkSelectionForm):
         Require a value for whichever action was chosen.
 
         The bar shows one value field per action and hides the rest, so the
-        chosen action's own field is the only one that can be required -- and
+        chosen action's own field is the only one that can be required, and
         which one that is is not known until the form is submitted.
         """
         cleaned = super(BulkActionForm, self).clean()
@@ -2068,20 +2068,20 @@ class BulkReconcileForm(BulkSelectionForm):
     # a request needs an FR line named beside it, so offering the fund without
     # a way to name the line would have produced a bar whose every row came
     # back invalid. The answer to that is the line picker below rather than a
-    # missing fund -- a batch charged to one award is the ordinary shape of a
+    # missing fund: a batch charged to one award is the ordinary shape of a
     # funding request being spent, and it was the one batch this bar could not
     # do.
     fund_source = forms.ModelChoiceField(
         queryset=FundSource.objects.none(), label="Fund")
     # Blank unless the chosen fund needs them, which is also when routing.js
-    # unhides them -- exactly as on a queue row, request box included, so a
+    # unhides them: exactly as on a queue row, request box included, so a
     # line is picked here the way it is picked everywhere else. clean() below
     # pairs the line with the fund and with the request.
     fr_request = LineRequestChoiceField()
     fr_line_target = FRLineChoiceField()
     # The same tick box the per-row form carries, for the same reason: charging
-    # spending to another year's request is legitimate -- a late invoice, a
-    # carried-over award -- but it has to be meant rather than mis-picked.
+    # spending to another year's request is legitimate (a late invoice, a
+    # carried-over award) but it has to be meant rather than mis-picked.
     allow_cross_year_fr = forms.BooleanField(
         required=False, label="Other year",
         help_text="Only tick this if the spending really belongs to another year's request.")
@@ -2097,7 +2097,7 @@ class BulkReconcileForm(BulkSelectionForm):
         self.fields['lnl_spend_category'].queryset = SpendCategory.objects.active()
 
         # Every open request, not one fiscal year's, because a selection has no
-        # one year to narrow to -- the rows in it can be from either side of a
+        # one year to narrow to: the rows in it can be from either side of a
         # July. Each request leads with its year (FundingRequest.short_label)
         # and the view checks the year row by row, so nothing crosses unnoticed.
         offer_fr_lines(self, open_fr_lines())
@@ -2114,7 +2114,7 @@ class BulkReconcileForm(BulkSelectionForm):
         Fund and FR line are a pair, and the bar has to say so itself.
 
         The view validates every row it writes, so a mismatched pair would be
-        caught -- but as the same refusal repeated once per selected line, with
+        caught, but as the same refusal repeated once per selected line, with
         the fix being a field on a bar that has already been dismissed. Said
         here it is one error against the box to change, before anything is
         written. The rules are ParsedTransaction.clean()'s, worded as
@@ -2153,7 +2153,7 @@ class BulkEncumbranceForm(BulkSelectionForm):
 
     The case this exists for: a single encumbrance is written for a job, and
     Workday then delivers it as ten separate invoice lines. Matching them one
-    at a time works -- the reservation survives each draw -- but it is the same
+    at a time works (the reservation survives each draw) but it is the same
     ten-times-over interaction the bulk bar exists to remove, and the balance to
     keep track of between clicks is the thing most likely to be got wrong.
 
@@ -2184,8 +2184,8 @@ def kind_for(data, instance):
     """
     The type a funding request form is for, before the form is validated.
 
-    The line formset has to know it to be built at all -- a budget's lines
-    have a number, a side and a category, a request's do not -- so it is read
+    The line formset has to know it to be built at all (a budget's lines
+    have a number, a side and a category, a request's do not) so it is read
     off the submitted data, falling back to what the request already is, and
     for a new one to a funding request. A request with money charged to it
     keeps its type whatever was posted: :class:`FundingRequestForm` locks it.
@@ -2204,8 +2204,8 @@ class FundingRequestForm(forms.ModelForm):
     The header half of a funding request or a budget; the lines are a formset.
 
     One form for both, with the type at the top. A budget has no request
-    number, side or opening figure of its own -- its lines carry the number
-    and the side -- so those boxes are hidden for it (the layout wraps each of
+    number, side or opening figure of its own (its lines carry the number
+    and the side) so those boxes are hidden for it (the layout wraps each of
     :attr:`REQUEST_ONLY` in a ``fin-request-only`` cell) and cleared on save by
     :meth:`finance.models.FundingRequest._clean_budget`.
     """
@@ -2284,8 +2284,8 @@ class FRLineItemForm(forms.ModelForm):
 
     A budget line has two more things: a four-digit Request ID and a side.
     It is nested under one of the budget's categories, which the form takes
-    as ``category_key`` -- a saved category's pk, or the key the page gave a
-    category added on it and not saved yet -- because the category may not
+    as ``category_key`` (a saved category's pk, or the key the page gave a
+    category added on it and not saved yet) because the category may not
     exist until the form is saved (see :meth:`BaseFRLineItemFormSet.assign_categories`).
     The page fills it in from the category the row sits under. A request's
     lines have none of the three, so they are cleared for one.
@@ -2348,7 +2348,7 @@ class FRLineItemForm(forms.ModelForm):
 
         ``sort_order`` carries a model default of 0, and the page writes the
         order and the category into every row it sends, so on a new row they
-        count as changed the moment it is rendered -- which made an untouched
+        count as changed the moment it is rendered, which made an untouched
         row look filled in and demand a name. On a saved line they are real
         changes: the line was moved.
         """
@@ -2465,8 +2465,8 @@ class BaseFRLineItemFormSet(BaseInlineFormSet):
         """
         Nest each line under the category its row sat under, before the lines
         are saved. ``categories`` is ``{key: BudgetCategory or None}`` from
-        :meth:`BaseBudgetCategoryFormSet.by_key`; a key it does not know -- a
-        category removed on the page -- leaves the line with no category. A
+        :meth:`BaseBudgetCategoryFormSet.by_key`; a key it does not know (a
+        category removed on the page) leaves the line with no category. A
         request's lines have none.
         """
         for form in self._live_forms():
@@ -2679,8 +2679,8 @@ class FundTransferForm(forms.ModelForm):
         another account has nothing here to move: the transfer would give the
         other fund a row on this account and leave its real balance untouched,
         and the money would appear out of nowhere. The exception is a fund this
-        account's own lines were charged to -- a funding request paid out of
-        315-AG, say -- whose row here the year-end close squares the same way.
+        account's own lines were charged to (a funding request paid out of
+        315-AG, say) whose row here the year-end close squares the same way.
         """
         cleaned = super(FundTransferForm, self).clean()
         account = cleaned.get('account')

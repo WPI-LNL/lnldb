@@ -2,8 +2,8 @@
 What each fund holds, worked out from the ledger rather than stored.
 
 Workday reports one balance per account. This module splits each account's
-balance between the funds inside it -- Legacy, the SGA budget, funding-request
-money, the Projection mandatory transfer -- and proves the split adds back up
+balance between the funds inside it (Legacy, the SGA budget, funding-request
+money, the Projection mandatory transfer) and proves the split adds back up
 to Workday's figure. The arithmetic, for one account on one day:
 
 * **Cash** is a Workday balance (a :class:`~finance.models.BalanceCheckpoint`)
@@ -11,8 +11,8 @@ to Workday's figure. The arithmetic, for one account on one day:
   asked about. The earliest checkpoint is the anchor; every later one is a
   test of the arithmetic, and a difference means lines are missing.
 
-* **A fund's balance** is what was filed to it since the books started --
-  money in, less money out -- plus or minus any transfers between funds. The
+* **A fund's balance** is what was filed to it since the books started
+  (money in, less money out) plus or minus any transfers between funds. The
   account's own fund (the carry-forward fund held in it: Legacy in 226-AG)
   also holds whatever the account had the night before the books started,
   because that is what an account's money is when nobody has said otherwise.
@@ -34,7 +34,7 @@ to Workday's figure. The arithmetic, for one account on one day:
 
 * **What billed events will pay in** is shown beside the funds, not in them:
   no cash has moved. Every payment for an event lands in the Event Production
-  account's own fund (Legacy in 226-AG) -- a Projection showing's too -- so
+  account's own fund (Legacy in 226-AG) (a Projection showing's too) so
   each bill not yet paid is listed there with what is still owed on it, and
   *free once paid* says what Legacy will have when they all are: the payments
   come in, and the costs waiting for those same events move in with them. See
@@ -101,8 +101,8 @@ def event_paid_days(event_ids):
     ``{event pk: day}`` the day each of these events stopped waiting for its
     payment, leaving out those still waiting.
 
-    That is the day its bill was marked paid -- the bill that stands for it, its
-    own or its multi-bill's -- or, for an event that will never be paid for,
+    That is the day its bill was marked paid (the bill that stands for it, its
+    own or its multi-bill's) or, for an event that will never be paid for,
     the day it was marked *No bill needed* or closed, whichever came first. A
     bill is marked paid on the day the last of its money reached Workday, so the
     cost and the payment covering it land in the fund together.
@@ -222,7 +222,7 @@ class Books(object):
     def waits_for_event(self, fund):
         """
         Whether a cost on ``fund`` that names an event waits for the event to
-        be paid for: one on LNL's own money does, one SGA pays for does not --
+        be paid for: one on LNL's own money does, one SGA pays for does not;
         a funding request already shows what SGA owes for it. A cost naming no
         fund is the account's own money.
         """
@@ -454,7 +454,7 @@ class Books(object):
         other.
 
         A bill counts from the day it is dated, until the day its event stops
-        waiting for its payment -- marked paid, marked *No bill needed* or
+        waiting for its payment: marked paid, marked *No bill needed* or
         closed (:func:`event_paid_days`), the same day the event's costs move
         into Legacy. What is owed is the bill less the payments settled
         against it by then. A bill not emailed yet still counts: what it will
@@ -530,7 +530,7 @@ class FundRow(object):
     def available(self):
         """
         What can still be spent: the balance less what is encumbered. ``None``
-        for a fund SGA reimburses, which never holds money to spend -- see
+        for a fund SGA reimburses, which never holds money to spend; see
         :attr:`to_reimburse` for what its figure means instead.
         """
         if self.closing is None or self.behaviour == FundBehaviour.REIMBURSED:
@@ -582,8 +582,8 @@ class FundRow(object):
     def has_opening(self):
         """
         Whether the row has an opening balance to show. SGA's budget and a
-        funding request start a year with nothing in them -- the budget goes
-        back to SGA and the request is paid -- so for those an opening applies
+        funding request start a year with nothing in them (the budget goes
+        back to SGA and the request is paid) so for those an opening applies
         only when something was left over: a budget SGA has not taken back
         yet, or a reimbursement SGA still owes.
         """
@@ -984,7 +984,7 @@ def snapshot(year):
     end a late line moves depends on where that anchor is. Counted forwards
     from an earlier balance, a June line imported after the close changes the
     closing figures. Counted backwards from the June 30 balance itself, it
-    changes the year's *opening* instead -- which a snapshot of the closing
+    changes the year's *opening* instead, which a snapshot of the closing
     alone would never notice.
     """
     out = {'first': year.first.isoformat(), 'last': year.last.isoformat(), 'accounts': {}}
@@ -1004,8 +1004,8 @@ def drift(close, year):
     What has changed in a closed year since it was closed.
 
     A list of ``(account code, what, closed at, now)``, empty when nothing has.
-    Late imports and re-filed lines are the usual causes, and neither is wrong
-    -- but a balance that moved after the year was signed off is something the
+    Late imports and re-filed lines are the usual causes, and neither is wrong,
+    but a balance that moved after the year was signed off is something the
     Treasurer has to know about.
     """
     then = (close.snapshot or {}).get('accounts', {})
@@ -1037,10 +1037,10 @@ def year_end_proposals(year):
 
     Two kinds of balance need an answer at June 30, and nothing else does:
 
-    * a **budget overspend** -- spending beyond what SGA deposited has to come
+    * a **budget overspend**: spending beyond what SGA deposited has to come
       out of money that carries forward, so the default is to cover it from
       the account's own fund;
-    * a **funding request still awaiting SGA** -- normally carried forward
+    * a **funding request still awaiting SGA**: normally carried forward
       until SGA pays, but a reimbursement SGA has refused is a loss the
       account's own money absorbs, so the Treasurer may write some of it off.
 

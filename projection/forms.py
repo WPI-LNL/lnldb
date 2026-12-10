@@ -1,3 +1,4 @@
+"""Projection forms: projectionists, PITs, PIT requests, and adding a term's showings."""
 from __future__ import division
 import datetime
 
@@ -16,6 +17,8 @@ from projection.models import PitInstance, PITLevel, Projectionist, PitRequest
 
 
 class ProjectionistUpdateForm(forms.ModelForm):
+    """A projectionist's licence number and expiry."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -37,6 +40,8 @@ class ProjectionistUpdateForm(forms.ModelForm):
 
 
 class ProjectionistForm(forms.ModelForm):
+    """Add a projectionist: who, and their licence."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -63,6 +68,8 @@ class ProjectionistForm(forms.ModelForm):
 
 
 class InstanceForm(forms.ModelForm):
+    """One PIT in a projectionist's PIT formset: level, date, valid."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_tag = False
@@ -82,6 +89,8 @@ class InstanceForm(forms.ModelForm):
 
 
 class BulkUpdateForm(forms.Form):
+    """Give one PIT level, on one date, to several people at once (making them projectionists if needed)."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.layout = Layout(
@@ -100,6 +109,7 @@ class BulkUpdateForm(forms.Form):
     pit_level = forms.ModelChoiceField(queryset=PITLevel.objects.all(), empty_label=None)
 
     def create_updates(self):
+        """Record the PIT for each person picked."""
         i = self.cleaned_data
         for user in i['users']:
             p, created = Projectionist.objects.get_or_create(user_id=user)
@@ -109,8 +119,10 @@ class BulkUpdateForm(forms.Form):
 PITFormset = inlineformset_factory(Projectionist, PitInstance, extra=1, form=InstanceForm)
 
 
-# ITS TIME FOR A WIZAAAAAAARD
 class BulkCreateForm(forms.Form):
+    """Step one of adding a term's showings: contact, client to bill, date range, and (for people who approve
+    events) whether to approve them."""
+
     def __init__(self, *args, user=None, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -150,7 +162,10 @@ class BulkCreateForm(forms.Form):
 
 
 class DateEntryFormSetBase(forms.Form):
-    time_offsets = {  # This names must correspond to the checkboxes above
+    """Step two: one week, by its Saturday. A film name, and a tick for each showing."""
+
+    # Each showing's time relative to Saturday 8 PM. The names match the tick boxes below.
+    time_offsets = {
         'matinee': datetime.timedelta(hours=-6),
         'friday': datetime.timedelta(days=-1),
         'saturday': datetime.timedelta(days=0),
@@ -159,7 +174,6 @@ class DateEntryFormSetBase(forms.Form):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        # self.helper.form_class = "form-horizontal"
         self.helper.template = 'formset_crispy_generic.html'
         self.helper.layout = Layout(
             Field('date'),
@@ -180,14 +194,15 @@ class DateEntryFormSetBase(forms.Form):
     sunday = forms.BooleanField(required=False, initial=True)
 
     def save_objects(self, user, contact, org, ip=None, approve=False):
+        """Make a 2019 event for each ticked showing: in Perreault Hall Upper, billed in bulk to ``org``, with one
+        Digital Projection service, and approved if asked and allowed. The place and service are written here, not
+        chosen. A week with no film name makes nothing."""
         out = []
         tz = timezone.get_current_timezone()
-        # don't count this week if not filled out
         if not self.is_valid():
             return out
         if not self.cleaned_data['name']:
             return out
-        # the fields that go into the resulting obj, to start
         building, _ = Building.objects.get_or_create(name="Fuller Labs", shortname="FL")
         cat, _ = Category.objects.get_or_create(name="Projection")
         kwargs = {
@@ -200,7 +215,7 @@ class DateEntryFormSetBase(forms.Form):
             'billing_org': org,
             'send_survey': False
         }
-        # if it's possible to approve the event, do so (since there is no bulk approve)
+        # Approve here, since there is no way to approve many events at once.
         if approve and user.has_perm('events.approve_event'):
             kwargs['event_status'] = 'Confirmed'
             kwargs['approved_by'] = user
@@ -209,14 +224,12 @@ class DateEntryFormSetBase(forms.Form):
 
         date = self.cleaned_data['date']
 
-        # prepare base date/times for the usual 8PM Sat start.
+        # Saturday's showing: setup done 7:30 PM, start 8 PM, end 11 PM. Other showings are offsets from it.
         dt_setupcomplete = datetime.datetime.combine(date, datetime.time(19, 30))
         dt_start = datetime.datetime.combine(date, datetime.time(20))
         dt_end = datetime.datetime.combine(date, datetime.time(23))
 
-        # save for each offset (sat, sun, mat, etc.) if checked
         for offset_name in self.time_offsets.keys():
-            # do nothing if not checked
             if not self.cleaned_data[offset_name]:
                 continue
 
@@ -236,6 +249,8 @@ class DateEntryFormSetBase(forms.Form):
 
 
 class PITRequestForm(forms.ModelForm):
+    """A member asks for a PIT level, with a preferred time."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -263,6 +278,8 @@ class PITRequestForm(forms.ModelForm):
 
 
 class PITRequestAdminForm(PITRequestForm):
+    """The Head Projectionist's version: also approve and schedule."""
+
     def __init__(self, *args, **kwargs):
         super(PITRequestAdminForm, self).__init__(*args, **kwargs)
         self.helper.layout = Layout(

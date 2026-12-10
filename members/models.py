@@ -1,3 +1,5 @@
+"""Trainings: the kinds, the sessions, and each person's record in a session with their own expiry.
+``docs/reference/members.rst`` explains the rules."""
 from datetime import date
 
 import reversion
@@ -8,6 +10,8 @@ from django.utils import dateformat
 
 @reversion.register()
 class TrainingType(models.Model):
+    """A kind of training, such as lift or truss. ``external`` types are run outside LNL and need no trainer;
+    ``authorizes_above_stage`` puts valid holders on the CPD authorization page."""
     name = models.CharField(max_length=64, unique=True)
     external = models.BooleanField(default=False)
     description = models.TextField()
@@ -70,9 +74,12 @@ class Trainee(models.Model):
         return self.expiration_date is not None and date.today() > self.expiration_date
 
     def is_valid(self):
+        """Not revoked and not past this person's own expiry."""
         return not self.revoked and not self.is_expired()
 
     def was_valid_on(self, day):
+        """Whether the record counted on a given day: on or after the session, not yet expired, not yet revoked.
+        Used to check that a trainer was qualified on the day they trained someone."""
         if day < self.training.date:
             return False
         if self.expiration_date is not None and day > self.expiration_date:

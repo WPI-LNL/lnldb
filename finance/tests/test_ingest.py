@@ -1,7 +1,7 @@
 """
 The ingestion queue's reporting, its encumbrances, and settling.
 
-The flows themselves -- the two-step import, undo, bulk reconcile -- are
+The flows themselves (the two-step import, undo, bulk reconcile) are
 covered in ``test_views``. What is here is everything those flows *say*: the
 warnings after an import, the messages when something is refused, and the
 paths that only run when a file or a selection is not what was expected.
@@ -54,7 +54,7 @@ class ImportReportingTests(FinanceViewTestCase):
 
         Built through the csv module rather than by splitting on commas:
         ``CSV_ROW`` carries ``"(1,200.00)"``, and a naive split lands the
-        Operational Transaction in the amount column -- which produces a file
+        Operational Transaction in the amount column, which produces a file
         full of unreadable rows and a test that passes for the wrong reason.
         """
         import csv as csv_module
@@ -289,7 +289,7 @@ class StagedImportTests(FinanceViewTestCase):
     def test_a_token_outside_the_staging_area_is_refused(self):
         """
         The token names a path in the file store, so it is checked rather than
-        trusted -- otherwise it would read any file the store can reach.
+        trusted; otherwise it would read any file the store can reach.
         """
         from finance.importers import read_staged
         self.assertIsNone(read_staged('finance/receipts/2025/09/someone-elses.pdf'))
@@ -646,8 +646,8 @@ class SettleViewTests(FinanceViewTestCase):
 
 class QueueSuggestionEndpointTests(FinanceViewTestCase):
     """
-    The JSON view of one line's suggestions. No page fetches it -- the queue
-    renders its chips on the server -- but it is how to see exactly what the
+    The JSON view of one line's suggestions. No page fetches it (the queue
+    renders its chips on the server) but it is how to see exactly what the
     suggesters make of a line.
     """
 
@@ -700,7 +700,7 @@ class RerunSuggestionsTests(FinanceViewTestCase):
     """
     Suggestions are worked out when the queue is loaded, not when the export
     was imported, so a request added afterwards is used the next time the page
-    is opened -- and the page has a button that does just that.
+    is opened, and the page has a button that does just that.
     """
 
     def setUp(self):
@@ -747,7 +747,7 @@ class QueueRefundTests(FinanceViewTestCase):
     postings are real and both land in the queue, and the credit is only
     correctly filed if it goes back to the fund and the funding request line
     the original came out of. Anywhere else and the reversal does not reverse
-    anything -- the award stays drawn down and the ledger grows income LNL
+    anything: the award stays drawn down and the ledger grows income LNL
     never received.
     """
 
@@ -853,7 +853,7 @@ class QueueRefundTests(FinanceViewTestCase):
         """
         LNL bought the same thing twice, so nothing tells the two apart and one
         credit could be giving back either. Choosing would be answering the
-        question rather than reading the answer -- and if the two were charged
+        question rather than reading the answer, and if the two were charged
         to different awards, the wrong one gets its money back. The picker
         still lists both.
         """
@@ -882,7 +882,7 @@ class QueueRefundTests(FinanceViewTestCase):
     def test_the_reversal_is_filled_in_and_says_what_it_matched(self):
         """
         Four fields agreeing exactly is not a resemblance between two
-        purchases, it is one purchase described twice -- so the box is filled
+        purchases, it is one purchase described twice, so the box is filled
         in rather than left for the Treasurer to hunt the original out of a
         dropdown. The caption under it names what agreed, and the row still
         has to be submitted by a person.
@@ -911,7 +911,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
     The half of the encumbrance story that used to be missing. Three places in
     the UI said an encumbrance "stays Pending until it is matched to an
     imported transaction" and nothing could do the matching, so the only way
-    through was to reconcile the imported line the ordinary way -- which writes
+    through was to reconcile the imported line the ordinary way, which writes
     a *second* entry and charges the funding request both the estimate and the
     actual. :meth:`test_matching_charges_the_award_once` is the test that
     exists because of that.
@@ -1046,7 +1046,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         entry = self.encumber('-500.00', description='Whole gear order')
         self.match(txn, entry)
 
-        # The reservation is the row that survives -- same pk, written down by
+        # The reservation is the row that survives: same pk, written down by
         # what the line took. See test_the_reservation_keeps_its_identity.
         entry.refresh_from_db()
         self.assertIsNone(entry.parent_transaction)
@@ -1202,8 +1202,8 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
 
     def test_a_wildly_different_reservation_does_not_warn_on_the_row(self):
         """
-        Still offered in the picker -- a badly estimated match is a match, and
-        only a person can tell -- but a $900 reservation against a $12 charge
+        Still offered in the picker (a badly estimated match is a match, and
+        only a person can tell) but a $900 reservation against a $12 charge
         must not put a warning on the row, or the warning stops being read.
         """
         self.make_txn(op='OT-ENC24', amount='-12.00')
@@ -1215,7 +1215,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
     def test_the_reconcile_form_stays_identifiable(self):
         """
         ``queue.js`` builds the Undo URL from the reconcile form's action, and
-        used to find it with ``.find('form')`` -- the first form in the row.
+        used to find it with ``.find('form')``: the first form in the row.
         The encumbrance picker now sits above it, so the class is what keeps
         Undo pointed at the right endpoint.
         """
@@ -1373,7 +1373,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
 
     The ordinary shape of a big purchase: somebody encumbers what the whole job
     will cost, and Workday delivers it as ten invoice lines weeks apart. The
-    reservation is the row that persists -- it keeps its primary key, its author
+    reservation is the row that persists: it keeps its primary key, its author
     and its history across every line it pays for and reads down towards zero,
     so it is still recognisably the same thing in the picker on the tenth match
     as it was on the first.
@@ -1529,8 +1529,8 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
 
     def test_the_lines_it_could_not_reach_are_named(self):
         """
-        $1,000 over four $400 lines reaches three of them -- the third for the
-        last $200 -- and never gets to the fourth. Being told which is the
+        $1,000 over four $400 lines reaches three of them (the third for the
+        last $200) and never gets to the fourth. Being told which is the
         difference between finishing the batch and finding it next month.
         """
         lines = [self.bank_line('SINV-%s' % n, '-400.00', day=n) for n in (1, 2, 3, 4)]
@@ -1556,7 +1556,7 @@ class EncumbranceDrawdownTests(FinanceViewTestCase):
     def test_a_bulk_draw_that_stretches_warns(self):
         """
         $1,000 over $600 and $420: the second line needs $20 more than is left,
-        which is within the tolerance, so it is covered whole -- and said.
+        which is within the tolerance, so it is covered whole, and said.
         """
         first = self.bank_line('SINV-1', '-600.00', day=1)
         second = self.bank_line('SINV-2', '-420.00', day=2)
@@ -1653,7 +1653,7 @@ class UndoingAMatchTests(FinanceViewTestCase):
     Undo settling on a line matched to an encumbrance.
 
     Deleting the entries, as undo does for any other line, would throw away the
-    encumbrance with them -- the money somebody set aside weeks ago, and why. So
+    encumbrance with them: the money somebody set aside weeks ago, and why. So
     what came from the encumbrance goes back on it, as it was before the match,
     and the message is a warning that says both things happened.
     """

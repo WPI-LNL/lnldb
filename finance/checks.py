@@ -3,12 +3,12 @@ Checks: the rules the Treasurer can save past.
 
 Finance has three kinds of rule:
 
-* a **check** says "this isn't how it normally goes" -- a typo guard, or an
+* a **check** says "this isn't how it normally goes": a typo guard, or an
   SGA or LNL habit. Whoever is making the change can override it: tick *Save
   anyway* and say why. The save goes through and a
   :class:`~finance.models.RuleOverride` records it. This module is checks.
 * a **fixed rule** would make lnldb's own figures contradict each other if it
-  were broken -- entries that don't add up to their Workday line, say. It
+  were broken: entries that don't add up to their Workday line, say. It
   stays a plain refusal, and the refusal names another way to record the odd
   case.
 * **missing input**, a box left empty, has nothing to override.
@@ -21,7 +21,7 @@ How a check works:
 
 #. The rule calls :func:`check` (in a model's ``clean()``) or
    :func:`check_form` (in a form's), naming the record it is about and the
-   **fingerprint** -- the value it is about, such as the request number.
+   **fingerprint**: the value it is about, such as the request number.
 #. The check is skipped when this save acknowledged it, or when the record
    already holds an override in effect for the same rule and fingerprint. So
    editing the notes of a ``?.25.X`` request doesn't ask again, but changing
@@ -85,8 +85,8 @@ RULES = {
 
 #: Checks about a moment rather than a state: charging a line nobody had
 #: approved, or settling past an open encumbrance. A later save doesn't trip
-#: them again -- the entry is already on the line, the charge already settled
-#: -- and that is no reason to call the override no longer needed.
+#: them again (the entry is already on the line, the charge already settled)
+#: and that is no reason to call the override no longer needed.
 ONE_OFF_RULES = frozenset(('line-not-approved', 'po-double-count', 'side-moved'))
 
 #: Checks a page lets through with a box it already had (note_override),
@@ -201,8 +201,8 @@ def trip(rule, message, record, fingerprint=''):
 
 def check(errors, field, record, rule, message, fingerprint=''):
     """
-    In a model's ``clean()``: add the check to ``errors`` -- a dict of field
-    to list of errors, raised together at the end -- unless it is overridden.
+    In a model's ``clean()``: add the check to ``errors`` (a dict of field
+    to list of errors, raised together at the end) unless it is overridden.
     """
     tripped = trip(rule, message, record, fingerprint)
     if tripped is not None:
@@ -222,8 +222,8 @@ def check_form(form, field, rule, message, fingerprint='', record=None):
 
 def note_override(record, rule, message, fingerprint, reason):
     """
-    A check the page already lets through its own way -- the *Charge a
-    different fiscal year* tick, the partition's reason box, *Settle anyway* --
+    A check the page already lets through its own way (the *Charge a
+    different fiscal year* tick, the partition's reason box, *Settle anyway*)
     noted so :func:`record_overrides` records it like any other, with
     ``reason`` as its reason. Once recorded for this value, it isn't again.
     """

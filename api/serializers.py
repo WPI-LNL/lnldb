@@ -1,3 +1,4 @@
+"""How the API writes officers, office hours, website notices, events and sitemap entries as JSON."""
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_serializer
 from events.models import OfficeHour, Event2019
@@ -6,8 +7,9 @@ from data.models import ResizedRedirect
 from pages.models import Page
 
 
+# Class docstrings here would show in the public API reference (Swagger), so these classes have none.
 
-# Create your serializers here.
+
 @extend_schema_serializer(
     exclude_fields=['img', 'class_year']
 )

@@ -106,11 +106,11 @@
 
         $clone.appendTo('#fin-split-table tbody');
         $total.val(count + 1);
-        // A copied picker is inert -- ajax_select.js wires each one up once,
+        // A copied picker is inert: ajax_select.js wires each one up once,
         // and jQuery's clone() does not carry that over. This re-runs it for
         // whatever is new on the page.
         $(window).trigger('init-autocomplete');
-        // Let routing.js wire up the row just added -- hide its FR pickers,
+        // Let routing.js wire up the row just added: hide its FR pickers,
         // give its line picker back any lines the copied row had narrowed
         // away, and the rest of its routing rules.
         $(document).trigger('fin:rows-added', [$clone, $template]);

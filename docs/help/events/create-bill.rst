@@ -2,7 +2,7 @@
 Generate and Send a Bill (Treasurer)
 ====================================
 
-The LNLDB allows you to easily create an invoice for an event based on the event information in our database and
+The LNLDB lets you create an invoice for an event based on the event information in our database and
 automatically generates an email to send to the client for gathering their Workday worktag details.
 
 .. seealso::
@@ -25,7 +25,7 @@ Billing a Client
 .. caution::
     **Permission Required:** Bill event
 
-    In order to create or update bills for an event, you must have been assigned a role that gives you permission to do
+    To create or update bills for an event, you must have been assigned a role that gives you permission to do
     so. If you do not see the `Create Bill` button, your current role(s) may not grant you adequate permission.
 
 

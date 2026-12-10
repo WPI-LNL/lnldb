@@ -1,8 +1,8 @@
 """
 What LNL's work was worth, and who it was for, read from the events app.
 
-The ledger knows what was paid. This module answers a different question --
-what LNL *did* -- from the events lnldb holds: every approved event that has
+The ledger knows what was paid. This module answers a different question
+(what LNL *did*) from the events lnldb holds: every approved event that has
 run, priced at its own price list whether or not anybody was charged for it.
 From FY27 an SGA-funded show is charged only for its rentals and one-off
 charges, so it brings in little or nothing, but the work and the wear on the
@@ -348,8 +348,8 @@ def _rental_fee(event, rentals):
 
 def load_work(first=None, last=None, today=None):
     """
-    Every approved show that ran between ``first`` and ``last`` -- and no later
-    than today, since a show still to come is a booking, not work done --
+    Every approved show that ran between ``first`` and ``last`` (and no later
+    than today, since a show still to come is a booking, not work done)
     priced. Either end may be ``None`` for no limit. Cancelled and test events
     are left out.
     """

@@ -1,3 +1,4 @@
+"""Help lines shown under form fields (Markdown, @ links, Slack channels)."""
 from crispy_forms.layout import HTML
 
 markdown_msgs = HTML(

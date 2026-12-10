@@ -33,7 +33,7 @@ class LookupPermissionTests(TestCase):
 
     The check has to *raise*. ``ajax_select.views.ajax_lookup`` calls
     ``check_auth(request)`` and discards the result, so a channel that returns
-    ``False`` is not protected at all -- which is what these two did until the
+    ``False`` is not protected at all, which is what these two did until the
     endpoint was tested over HTTP rather than by calling the method. Asserting
     on a return value is therefore exactly the wrong test, and
     :class:`LookupEndpointPermissionTests` below checks the thing that actually
@@ -91,7 +91,7 @@ class LookupEndpointPermissionTests(TestCase):
     """
     The channels over HTTP, which is the only way they are ever really called.
 
-    Testing ``check_auth`` directly cannot catch the bug these guard against --
+    Testing ``check_auth`` directly cannot catch the bug these guard against:
     the method looked perfectly correct in isolation. Only a request through
     ``ajax_select``'s own view shows whether the refusal has any effect.
     """

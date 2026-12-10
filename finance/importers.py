@@ -128,7 +128,7 @@ def _clean_header(raw):
     cleaned and the alias table was not, so an alias written with any
     punctuation could never match. ``'credit - debit'`` sat in
     :data:`COLUMN_ALIASES` matching nothing, and an export whose amount column
-    was headed that way was rejected as missing a required column -- a file
+    was headed that way was rejected as missing a required column: a file
     that looks fine in Excel, refused for a reason nobody could see.
     """
     cleaned = raw.replace('﻿', '').replace('\xa0', ' ').strip().lower()
@@ -172,7 +172,7 @@ def parse_decimal(raw):
     Parse Workday's money formatting into a Decimal.
 
     Handles ``$1,200.00``, ``(1,200.00)`` (negative), ``1200``, ``-1,200.00``,
-    ``1,200.00 USD`` and empty cells -- and, from a spreadsheet, a number that
+    ``1,200.00 USD`` and empty cells, and, from a spreadsheet, a number that
     arrives already typed.
     """
     if raw is None:
@@ -246,7 +246,7 @@ class RowResult(object):
         ``transaction`` is set only on a successful create. ``preview`` holds
         the parsed field values so a dry run can show the operator what *would*
         be written without writing it. ``warning`` is set on a row that is
-        importing but looks like something already on file -- see
+        importing but looks like something already on file; see
         :func:`_find_near_duplicates`.
         """
         self.line_number = line_number
@@ -342,7 +342,7 @@ class ImportResult(object):
         """
         New rows that look like a line the ledger already holds.
 
-        These are importing, not blocked -- the fingerprint says they are new
+        These are importing, not blocked: the fingerprint says they are new
         and the fingerprint is what the ledger trusts. They are surfaced
         because the one way this importer can double-count is a line whose
         exported detail changed between two exports of the same charge, and
@@ -360,7 +360,7 @@ class ImportResult(object):
         """
         Whether the file parsed cleanly end to end.
 
-        Duplicates do not count against it -- they are the expected case.
+        Duplicates do not count against it: they are the expected case.
         """
         return self.error_count == 0
 
@@ -388,8 +388,8 @@ def _resolve_duplicates(candidates):
     Decide which parsed rows are new and which the ledger already holds.
 
     Workday gives us nothing that identifies a line. ``Operational Transaction``
-    names the *document* -- one supplier invoice covers a dozen lines, and a
-    journal entry has none at all -- and every other column can legitimately
+    names the *document* (one supplier invoice covers a dozen lines, and a
+    journal entry has none at all) and every other column can legitimately
     repeat, because two identical charges in a month really are two charges.
 
     So identity is "the whole exported line", and the ambiguity that leaves is
@@ -404,7 +404,7 @@ def _resolve_duplicates(candidates):
     arithmetic is per file, so ordering within the file does not matter.
 
     The known limit: an export deliberately narrowed to a single line cannot
-    add a second copy of a charge already on file -- it is indistinguishable
+    add a second copy of a charge already on file; it is indistinguishable
     from a re-upload of one line. It is skipped and reported as a duplicate,
     with the count spelled out; an export covering a range that shows both
     copies brings the second one in.
@@ -468,7 +468,7 @@ def _near_duplicate_key(txn):
 
     ``None`` when the line names neither a document nor a person: journal entry
     lines carry only a date and an amount, and two of those matching means
-    nothing -- one October journal in this ledger holds four separate $100
+    nothing; one October journal in this ledger holds four separate $100
     projector rentals.
     """
     document = identity_text(txn.operational_transaction)
@@ -486,15 +486,15 @@ def _find_near_duplicates(to_create):
     Rows that are new by fingerprint but look like a line already on file.
 
     The fingerprint is an exact hash of the whole exported line, which is the
-    only honest answer to "is this the same line" -- but it means any drift in
+    only honest answer to "is this the same line", but it means any drift in
     how a line is *read* reads as a brand new charge. A bad CSV dialect that
     shifted a memo across four worktag columns did exactly that: the line
     imported a second time, months after the first copy had been reconciled,
     and nothing in the import counts looked unusual.
 
     So the fingerprint still decides what gets written, and this decides what
-    gets said about it. A match here is not proof of a duplicate -- one
-    supplier invoice can legitimately carry two lines of the same amount -- so
+    gets said about it. A match here is not proof of a duplicate (one
+    supplier invoice can legitimately carry two lines of the same amount) so
     these rows import and are flagged, never blocked.
 
     :param to_create: ``(line_number, transaction)`` for the rows being written.
@@ -626,8 +626,8 @@ def _read_csv(raw):
     if not text.strip():
         raise ImportError_("That file is empty.")
 
-    # Sniff the *delimiter* only -- Workday sometimes hands out tab-separated
-    # files -- and keep Excel's quoting rules regardless.
+    # Sniff the *delimiter* only (Workday sometimes hands out tab-separated
+    # files) and keep Excel's quoting rules regardless.
     #
     # Taking the sniffer's whole dialect was silently corrupting data: on the
     # FY26 export it guessed doublequote=False, which breaks the RFC-4180 ""
@@ -648,8 +648,8 @@ def _read_xlsx(raw):
     """
     Every row of the first worksheet that holds a Workday table.
 
-    A workbook can carry more than one sheet -- a summary tab, or last term's
-    export left behind -- so the sheets are searched rather than assuming the
+    A workbook can carry more than one sheet (a summary tab, or last term's
+    export left behind) so the sheets are searched rather than assuming the
     first one, and the first that contains the required columns wins.
     """
     try:
@@ -677,8 +677,8 @@ def _read_xlsx(raw):
             #
             # A read-only worksheet trusts the ``<dimension>`` element in the
             # sheet XML and clips every row to that width. Workday's exporter
-            # writes one that understates the table -- ``A1:A1`` on a
-            # thirty-column export -- so every row arrived one cell wide and
+            # writes one that understates the table (``A1:A1`` on a
+            # thirty-column export) so every row arrived one cell wide and
             # the header read simply ``Accounting Date``. The file opened, the
             # sheet was found, and the only symptom was the importer insisting
             # a perfectly good export was not one.
@@ -758,11 +758,11 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
     """
     Parse a Workday export and create :class:`WorkdayTransaction` rows.
 
-    Takes either a CSV or an .xlsx workbook -- Workday will hand you either,
+    Takes either a CSV or an .xlsx workbook: Workday will hand you either,
     and which one you got should not decide whether the ledger can read it.
     See :func:`read_table` for how the two are reduced to the same shape.
 
-    Rows already on file are skipped, never updated -- the bank truth is
+    Rows already on file are skipped, never updated; the bank truth is
     immutable, so a re-import is a no-op rather than a rewrite, and uploading
     the same file twice is safe. :func:`_resolve_duplicates` explains how
     "already on file" is decided.
@@ -796,8 +796,8 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
 
         # A row wider than the header means the line did not split where the
         # header did, and every cell after the break is under the wrong
-        # column. Silently truncating to the header width -- which is what
-        # indexing alone does -- turns that into a row that imports cleanly,
+        # column. Silently truncating to the header width (which is what
+        # indexing alone does) turns that into a row that imports cleanly,
         # reads plausibly, and is wrong in every worktag. It has happened: a
         # memo reading  Stereo 1/4" cables, Maintenance and Repair  was split
         # at its commas by a bad CSV dialect, shifting the fund, cost center,
@@ -924,7 +924,7 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
 #: works the same on S3 as on a local disk.
 STAGING_DIR = 'finance/staged_imports'
 
-#: Anything left here longer than this was abandoned -- the Treasurer closed
+#: Anything left here longer than this was abandoned; the Treasurer closed
 #: the tab, or the preview said something they did not like.
 STAGING_MAX_AGE = datetime.timedelta(hours=6)
 
@@ -937,7 +937,7 @@ def stage_upload(file_obj):
     the file, and the file is gone by the time the Treasurer answers: a browser
     will not re-submit an ``<input type=file>`` it never kept. So the bytes are
     written to the file store under an unguessable name and the parse runs
-    twice -- once to count, once to import.
+    twice; once to count, once to import.
 
     :returns: the storage token to hand back on confirmation.
     """

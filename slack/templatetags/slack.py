@@ -1,3 +1,4 @@
+"""``slack`` filter: turns ``#channel`` in text into a link to that Slack channel."""
 import re
 
 from django import template

@@ -1,3 +1,5 @@
+"""People: profiles, the member lists, adding and editing people, radio (MDC) lists, the Secretary's dashboard,
+Preferences, officer photos, and login."""
 from datetime import timedelta
 import csv
 import math

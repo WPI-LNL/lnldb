@@ -1,1 +1,1 @@
-# Create your models here.
+"""The pdfs app has no models."""

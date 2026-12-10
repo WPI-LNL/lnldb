@@ -1,6 +1,4 @@
-"""
-Examples to display in the Documentation
-"""
+"""Example responses shown in the API reference (Swagger)."""
 
 
 notification_response = {

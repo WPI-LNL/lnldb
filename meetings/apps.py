@@ -1,3 +1,4 @@
+"""Meetings app setup: registers meetings with django-watson, which nothing searches through any more."""
 from django.apps import AppConfig
 
 try:

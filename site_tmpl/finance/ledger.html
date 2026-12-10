@@ -1,4 +1,4 @@
-{# Page 2 -- spreadsheet ledger, column picker and bulk action bar. #}
+{# Page 2: spreadsheet ledger, column picker and bulk action bar. #}
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 {% load permissionif %}
@@ -37,7 +37,7 @@
 {% block fin_content %}
     {% comment %}
         One event's entries. Said out loud, because it is the one filter that
-        sets the fiscal year aside -- see the event filter in views/ledger.py.
+        sets the fiscal year aside; see the event filter in views/ledger.py.
     {% endcomment %}
     {% if event_filter %}
         <div class="alert alert-info">

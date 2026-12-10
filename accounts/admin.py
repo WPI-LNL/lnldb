@@ -1,3 +1,4 @@
+"""Admin for people and officer positions."""
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.utils.translation import gettext_lazy as _
@@ -6,6 +7,8 @@ from .models import User, Officer
 
 
 class MemberAdmin(UserAdmin):
+    """People in the admin. Superuser status and single permissions are read-only here; superusers change those on
+    the Superusers page."""
     readonly_fields = ["is_superuser", "user_permissions"]
 
     fieldsets = (
@@ -19,13 +22,15 @@ class MemberAdmin(UserAdmin):
         })
     )
 
-# each model can only have one associated admin page, so to get around this we create a new transparent proxy model
-# using this new copy of the User model, we create a separate admin page with the ability to modify superuser status
+# A model can have only one admin page, so a proxy of User gets a second one, where superusers manage superuser
+# status and single permissions.
 class Superuser(User):
     class Meta:
         proxy = True
 
 class SuperuserAdmin(admin.ModelAdmin):
+    """Superuser status and single permissions, for superusers only. Nobody can change their own status, so a
+    superuser can't lock themselves out by mistake."""
     list_display = ("username", "email", "first_name", "last_name", "is_superuser")
     list_filter = ("is_staff", "is_superuser")
     filter_horizontal = ("user_permissions",)
@@ -41,8 +46,6 @@ class SuperuserAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         if not request.user.is_superuser: return False
         
-        # for safety purposes, prevent a superuser from modifying their own superuser status
-        # so they can't accidentally lock themself out
         if obj and obj.pk == request.user.pk: return False
 
         return True
@@ -50,8 +53,6 @@ class SuperuserAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-# We use the real User model here because the code here is specific to it.
-# If it's swapped out, it also means that it gets its own admin to tinker with.
 admin.site.register(User, MemberAdmin)
 admin.site.register(Officer)
 

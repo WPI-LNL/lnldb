@@ -1,5 +1,7 @@
-# shamelessly borrowed from http://greenash.net.au/thoughts/2010/06/an-inline-image-django-template-filter/
-# but built upon with the love of gabe
+"""Turn ``@username`` in text into a link to that person's profile.
+
+Based on http://greenash.net.au/thoughts/2010/06/an-inline-image-django-template-filter/.
+"""
 import re
 
 from django import template

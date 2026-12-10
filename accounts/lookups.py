@@ -1,3 +1,4 @@
+"""People pickers for ajax_select, registered by name in ``AJAX_LOOKUP_CHANNELS`` in settings."""
 from ajax_select import LookupChannel
 from django.contrib.auth import get_user_model
 from django.db.models import Q, Count
@@ -7,10 +8,9 @@ from . import ldap
 from . import graph
 
 
-# if anyone else is looking, apparently these lookup channels are registered and named under
-# settings.AJAX_LOOKUP_CHANNELS in lnldb/settings.py
-
 class UserLookup(LookupChannel):
+    """``Users``: anyone, by username, first name, nickname or last name, Active members first. If nobody matches,
+    it searches WPI's directory and makes accounts for who it finds. Members only."""
     model = get_user_model()
 
     def check_auth(self, request):
@@ -30,7 +30,7 @@ class UserLookup(LookupChannel):
             return results
 
         results = graph.search_or_create_users(q)
-        if results:  # call the thing again to ensure any prefetches
+        if results:  # search again, so the new accounts come back ordered and prefetched like the rest
             return self.get_query(q, request, search_ldap=False)
         return []
 
@@ -46,10 +46,10 @@ class UserLookup(LookupChannel):
 
 class AttendeeLookup(UserLookup):
     """
-    Taking attendance at a meeting: matches first and last names only, never
-    nicknames or usernames (#1007: typing "Toby" put Josh, nicknamed Toby, first).
-    Nicknames are still shown. Only when no real name matches does it fall back
-    to the wider search, which can also find someone new in the WPI directory.
+    ``Attendees``, for taking attendance at a meeting: matches first and last names only, never nicknames or
+    usernames (#1007: typing one member's first name put a different member, nicknamed that, at the top). Nicknames
+    are still shown. Only when no real name matches does it fall back to the wider search, which can also find
+    someone new in the WPI directory.
     """
 
     def get_query(self, q, request, search_ldap=True):
@@ -72,6 +72,7 @@ class AttendeeLookup(UserLookup):
 
 
 class OfficerLookup(LookupChannel):
+    """``Officers``: people in the Officer group, by the first word typed."""
     model = get_user_model()
 
     def check_auth(self, request):
@@ -93,6 +94,7 @@ class OfficerLookup(LookupChannel):
 
 
 class MemberLookup(LookupChannel):
+    """``Members``: Active members, officers and alumni, by the first word typed."""
     model = get_user_model()
 
     def check_auth(self, request):
@@ -114,6 +116,7 @@ class MemberLookup(LookupChannel):
 
 
 class AssocMemberLookup(LookupChannel):
+    """``AssocMembers``: members as above plus Associates, by the first word typed."""
     model = get_user_model()
 
     def check_auth(self, request):

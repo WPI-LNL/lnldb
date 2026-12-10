@@ -2,7 +2,7 @@
 Request a PIT
 =============
 
-In order to safely and correctly operate LNL’s projection equipment, we offer our members various levels of training,
+To safely and correctly operate LNL’s projection equipment, we offer our members various levels of training,
 called PITs (Projectionists in Training). PITs are leveled one through six and must be completed in order. Upon
 completion of all six PITs, a member may take a written test and a practical to complete their training. Each PIT gives
 you access to operate more of the equipment in the booth while running a projection event.

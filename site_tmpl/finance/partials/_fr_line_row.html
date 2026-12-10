@@ -1,7 +1,7 @@
 {% comment %}
     One line of a funding request or a budget on its edit form. Also rendered
     as the empty row the "Add" buttons clone (formset.empty_form), so it must
-    hold nothing that depends on the line being saved -- the DELETE flag aside.
+    hold nothing that depends on the line being saved: the DELETE flag aside.
 
     The first cell is a budget line's Request ID, indented under its category.
     The id and the category key are hidden inputs in the always-visible last
@@ -15,7 +15,7 @@
     <td><div class="fin-money"><span class="fin-money-sign">$</span>{{ f.amount_requested }}</div></td>
     {% comment %}
         Approved: a plain dollar box, and under it what the box means as it
-        stands -- blank is Pending SGA Approval, 0 is Denied. The tag sits
+        stands; blank is Pending SGA Approval, 0 is Denied. The tag sits
         outside the box so the box never looks like a menu; js/fr_lines.js
         updates it as the Treasurer types.
     {% endcomment %}

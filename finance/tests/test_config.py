@@ -85,8 +85,8 @@ class FinanceSettingsTests(TestCase):
         """
         One rule, asked from both directions.
 
-        The classification used to be implemented twice -- once as a property
-        on the slice, once as a private helper in the calculators -- so the
+        The classification used to be implemented twice (once as a property
+        on the slice, once as a private helper in the calculators) so the
         ledger and the dashboard could in principle disagree about who paid
         for a show. They now share :func:`finance.models.client_type_for`, and
         this is what says so.

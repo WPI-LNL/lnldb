@@ -1,3 +1,8 @@
+"""Models the whole site shares: Home's quick links and sections, redirects for old addresses, notices for the
+club's website, and site-wide permissions.
+
+``QuickLink`` and ``HomeSection`` are edited in the admin. ``docs/reference/data.rst`` explains both.
+"""
 from django.conf import settings
 from django.db import models
 
@@ -22,7 +27,7 @@ FORMATS = (
 
 
 class StupidCat(models.Model):
-    """ For logging when a user goes somewhere they shouldn't be going """
+    """A log of people opening pages they weren't allowed to. Nothing writes to it any more."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, blank=True, null=True)
     user_ip = models.GenericIPAddressField(max_length=16)
     requested_uri = models.CharField(max_length=512)
@@ -33,7 +38,8 @@ class StupidCat(models.Model):
 
 
 class GlobalPerms(models.Model):
-    # it's a dummy class
+    """No rows: it exists to hold site-wide permissions that belong to no model (``data.search``)."""
+
     class Meta:
         permissions = (
             ('search', 'Enables search functionality'),
@@ -41,7 +47,8 @@ class GlobalPerms(models.Model):
 
 
 class ResizedRedirect(models.Model):
-    """Custom redirect (configured from the admin site)"""
+    """An old address and where it now goes, edited in the admin (*Redirects*). A blank new address answers 410
+    Gone. Ones marked for the sitemap are listed in the API's sitemap for the club's website."""
     name = models.CharField(max_length=64, help_text='User friendly name', blank=True, null=True)
     site = models.ForeignKey(Site, on_delete=models.CASCADE, verbose_name=_('site'))
     old_path = models.CharField(
@@ -74,7 +81,8 @@ class ResizedRedirect(models.Model):
 
 
 class Notification(models.Model):
-    """Passive site notifications - accessible through the API"""
+    """A notice for the club's website (read through the API): an alert or notification, shown on one page, a
+    folder of pages, or every page (``All``), until it expires."""
     title = models.CharField(max_length=128)
     message = models.TextField(max_length=500)
     format = models.CharField(max_length=12, choices=FORMATS)
@@ -99,11 +107,14 @@ ICON_NAME = RegexValidator(r'^[a-z0-9-]+$', 'Give the icon name only, in small l
 
 
 def link_address(value):
+    """A quick link's address must be a full ``http(s)://`` link or a path on the LNLDB."""
     if not (value.startswith('https://') or value.startswith('http://') or value.startswith('/')):
         raise ValidationError('Give a full address starting with https:// or a page on the LNLDB starting with /.')
 
 
 class QuickLinkQuerySet(models.QuerySet):
+    """``QuickLink.objects``."""
+
     def visible_to(self, user):
         """ The links Home shows this person: switched on, and for no group in particular or for one of theirs. """
         if not user.is_authenticated or not user.is_lnl:

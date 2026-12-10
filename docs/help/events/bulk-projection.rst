@@ -9,7 +9,7 @@ at once.
 .. caution::
     **Permission Required:** Create projection events in bulk
 
-    In order to use this tool, you must have been assigned a role that allows you to add new movies to our event
+    To use this tool, you must have been assigned a role that allows you to add new movies to our event
     schedule in bulk. If you do not see `Bulk add movies` under `People` > `Projectionists` in the navigation bar, your
     current role(s) do not grant you adequate permission.
 
@@ -22,7 +22,7 @@ Schedule Movies in Bulk
     individual projection events, or events taking place on weekdays, we recommend creating a new event as defined
     :doc:`here <event-details>`.
 
-To get started, navigate to `Projection` > `Bulk Add Movies`. Then follow the steps below.
+To get started, go to `Projection` > `Bulk Add Movies`. Then follow the steps below.
 
 Step 1
 ^^^^^^

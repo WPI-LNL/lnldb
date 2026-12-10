@@ -1,0 +1,19 @@
+# Accounts
+
+People: the one `User` model for members and clients alike, Preferences, officer positions and photos, the member lists, the radio (MDC) lists, and login. `docs/reference/accounts.rst` explains Preferences and the MDC files. Any change to how these work updates it.
+
+## Rules that are easy to break
+
+- **Groups say who someone is.** Active, Officer, Associate, Away, Inactive and Alumni make an LNL member (`User.is_lnl`). Anyone in none of them is a client or unaffiliated. The group names are written in code (`is_lnl`, `group_str`, the lookups, `data/search.py`), so renaming a group in the admin breaks them.
+- **Accounts are made automatically**, on the first WPI login (SAML) and when a people picker finds someone in the WPI directory (`lookups.UserLookup` falls back to `graph.search_or_create_users`). Adding a person by hand (`UserAddForm`) is for when that fails.
+- **Who can edit what on a profile** is `forms.UserEditForm.FieldAccess`: the person themselves (unless `locked`), `accounts.change_user`, `change_membership` (groups, away date, officer title) and `edit_mdc`. Keep new fields in one of those levels.
+- **Seeing another person's profile** needs `accounts.view_user` globally, or an object rule in `perms.py`: people who share an event, or a client (one step of associated clients, no more).
+- **Profile complete** (`User.is_complete`) is first name, last name and email. Class year is optional everywhere.
+- **Preferences store what the page doesn't show directly.** The four always-sent event fields (`forms.EVENT_FIELDS_ALWAYS`) are added on save; report reminders and event changes can't be switched off (no "off" value); `meeting_invites` follows whether any meeting type is ticked. `theme` is no longer used but the column stays.
+- **The MDC files are read by radio software.** CPS2 needs every column and both header rows (`XPR_CONTACT_COLUMNS`), and `User.mdc_name` keeps only what the radios accept. Test any change against the file format in the reference page.
+- **The attendance picker** (`AttendeeLookup`) matches real first and last names before nicknames (#1007). Don't merge it back into `UserLookup`.
+- **Texts:** onboarding still texts a code to check a phone number (`PhoneVerificationCode`, the carrier gateways). Nothing else sends texts; the Messages page was removed and stays removed.
+
+## Old code
+
+The watson registration in `apps.py` is unused (site search is `data/search.py`). `ldap.py` is used only by `scrape_ldap` and for student IDs; the pickers use the Microsoft directory (`graph.py`).

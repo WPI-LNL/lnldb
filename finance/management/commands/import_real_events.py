@@ -10,7 +10,7 @@ ledger: it reads each ISD memo, extracts the event name, and creates an event
 called exactly that. Reconciling revenue against those events therefore always
 works, because the event was manufactured from the memo it is being matched to.
 That is useful for exercising the picker, and worthless for measuring whether
-:func:`finance.suggestions.suggest_linked_event` actually finds anything --
+:func:`finance.suggestions.suggest_linked_event` actually finds anything:
 the match rate it reports is a property of the seeder.
 
 Real event names are the only thing that answers that question. Matching is
@@ -24,9 +24,9 @@ Where the data comes from
 
 Two sources, and the default needs no server access:
 
-* **The public API** (``/api/v1/events``). Anonymous -- ``EventViewSet`` sets
+* **The public API** (``/api/v1/events``). Anonymous (``EventViewSet`` sets
   ``authentication_classes = []`` and the project declares no default
-  permission class -- and pre-filtered to ``sensitive=False, test_event=False,
+  permission class) and pre-filtered to ``sensitive=False, test_event=False,
   approved=True``, so everything it returns is already public. It carries the
   name, date and location and nothing else. That is exactly the set of fields
   the memo lookup compares, and it is *not* enough to exercise
@@ -37,8 +37,8 @@ Two sources, and the default needs no server access:
   itself to upcoming, unclosed events, which is the opposite of what
   reconciliation needs. This command always sends an explicit window.
 
-* **A ``dumpdata`` export** from the server, via ``--file``. Richer -- billing
-  org and Workday fund come with it -- but it is a dump of live records, so
+* **A ``dumpdata`` export** from the server, via ``--file``. Richer (billing
+  org and Workday fund come with it) but it is a dump of live records, so
   rows flagged ``sensitive`` are skipped, ``internal_notes`` is discarded
   rather than copied, and every user foreign key is repointed at one local
   account. No production user rows are ever read or written.
@@ -186,7 +186,7 @@ class Command(BaseCommand):
         Fetch the window from ``/api/v1/events``.
 
         A 204 means the endpoint matched nothing, which it reports with a body
-        rather than an empty list -- so the status code is checked before the
+        rather than an empty list, so the status code is checked before the
         JSON is, or an empty result looks like one event called ``204``.
         """
         try:
@@ -223,7 +223,7 @@ class Command(BaseCommand):
         One API record in the shape :meth:`_import` expects.
 
         The serializer exposes six fields and no more, so the billing org and
-        the Workday fund are simply absent here -- not guessed at. An event
+        the Workday fund are simply absent here: not guessed at. An event
         with no org classifies as neither a student org nor a department, which
         is the honest answer for a row that never carried one.
         """
@@ -415,7 +415,7 @@ class Command(BaseCommand):
 
         Matching is case-insensitive on the name alone. Buildings are not part
         of the API response, so an imported room that happens to share a name
-        with one we already have is assumed to be it -- wrong only where two
+        with one we already have is assumed to be it: wrong only where two
         buildings hold rooms of the same name, and harmless here because
         nothing in finance reads the location.
         """
@@ -435,7 +435,7 @@ class Command(BaseCommand):
         ``workday_fund`` is the point of importing orgs at all: it is what
         :func:`finance.models.client_type_for` reads to call a payer a student
         organization rather than a department. An existing org keeps whatever
-        fund it already has -- a local edit is more likely to be right than a
+        fund it already has: a local edit is more likely to be right than a
         value copied out of an export.
         """
         if not name:
@@ -463,7 +463,7 @@ class Command(BaseCommand):
 
         ``ParsedTransaction.linked_event`` is a ``PROTECT`` foreign key, so an
         event the Treasurer has already filed revenue or a cost against cannot
-        be deleted -- and should not be, since deleting it is exactly the
+        be deleted, and should not be, since deleting it is exactly the
         mistake that would lose the link. Those are reported and left alone rather than
         being allowed to abort the whole run.
         """
@@ -495,7 +495,7 @@ class Command(BaseCommand):
             try:
                 rooms.delete()
             except ProtectedError:
-                # Something outside events -- a meeting, say -- still books the
+                # Something outside events (a meeting, say) still books the
                 # room. Leaving it costs nothing; failing the clear costs a run.
                 pass
 

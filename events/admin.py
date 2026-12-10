@@ -1,3 +1,8 @@
+"""Django admin for events, price lists, clients, locations and extras.
+
+Every event model is registered with django-reversion's ``VersionAdmin``, so admin edits keep a history. Day-to-day
+work happens in the site; the admin is for reference data (price lists, services, extras, locations) and repairs.
+"""
 from django.contrib import admin
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 from reversion.admin import VersionAdmin
@@ -48,7 +53,6 @@ def client_unarchive(modeladmin, request, queryset):
 client_unarchive.short_description = "UN-Set As Archived"
 
 
-# modeladmins
 class EventBillingInline(admin.TabularInline):
     model = Billing
 
@@ -105,10 +109,12 @@ class Event2019Admin(PolymorphicChildModelAdmin, VersionAdmin):
 
 
 class BaseEventAdmin(VersionAdmin, PolymorphicParentModelAdmin):
+    """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
     
 
 class PricelistAdmin(admin.ModelAdmin):
+    """A price list with its prices for services, extras, fees and discounts on one page."""
     inlines = [ServicePriceInline, ExtraPriceInline, FeePriceInline, DiscountPriceInline]
     search_fields = ['name']
 
@@ -138,9 +144,9 @@ fieldsets = (
     }),
     ('OLD STYLE DEPRECATED FIELDS', {
         'classes': ('collapse',),
-        'fields': ('datetime_setup_start',  # part of a CrewChiefInstance object
-                   'setup_location',  # part of a CrewChiefInstance object
-                   'payment_amount')  # Billing Object
+        'fields': ('datetime_setup_start',  # now on EventCCInstance
+                   'setup_location',  # now on EventCCInstance
+                   'payment_amount')  # now in finance's Billing
     }),
 )
 

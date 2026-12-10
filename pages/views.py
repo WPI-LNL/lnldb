@@ -1,3 +1,4 @@
+"""Custom pages, onboarding screens, and the new member wizard."""
 from random import randint
 
 from django.shortcuts import get_object_or_404, render, reverse
@@ -19,7 +20,7 @@ from helpers.mixins import LoginRequiredMixin
 
 
 def page(request, slug):
-    """ Generate custom page """
+    """A custom page, by its slug."""
     context = {}
     page_obj = get_object_or_404(Page, slug=slug)
     nav = navs(request)
@@ -28,16 +29,14 @@ def page(request, slug):
     context['description'] = page_obj.description
     context['styles'] = page_obj.css
     context['noindex'] = page_obj.noindex
-    # the processors are on crack :-\
-    context['navs'] = nav
+    context['navs'] = nav  # passed by hand: the context processor doesn't reach this template
     return render(request, 'static_page.html', context, )
-    # context_instance=context)
 
 
 @require_GET
 @login_required
 def onboarding_screen(request, slug):
-    """ Generate and display an onboarding screen """
+    """One onboarding screen, for the people and groups it is meant for."""
     context = {}
     screen_obj = get_object_or_404(OnboardingScreen, slug=slug)
     if request.user not in screen_obj.users.all() and \
@@ -71,7 +70,8 @@ def new_member_welcome(request):
 
 
 class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
-    """ Onboarding wizard which helps guide new LNL members through setting up their accounts """
+    """The new member wizard: their details, contact information and, if they ask for texts, a code sent to their
+    phone to check the number."""
     template_name = 'onboarding.html'
     form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm]
 
@@ -100,11 +100,11 @@ class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
 
     def process_step(self, form):
         if self.steps.current == '1':
-            # Process contact info step
+            # The contact step.
             sms_enabled = form.cleaned_data['sms']
             self.request.user.phone = form.cleaned_data['phone']
 
-            # If phone number has not been provided the user cannot enroll in SMS messaging
+            # No phone number, no texts.
             if form.cleaned_data['phone'] in [None, '']:
                 sms_enabled = 'False'
             if sms_enabled == 'True':
@@ -113,7 +113,7 @@ class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
                 self.request.user.carrier = ''
             self.request.user.save()
 
-            # Add or remove the SMS verification form based on whether or not the user opted in or out
+            # Add the code step if they want texts, or take it out if they changed their mind.
             end = len(self.form_list)
             exists = False
             for i in range(end):
@@ -125,7 +125,7 @@ class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
                 if not exists:
                     self.form_list[str(end)] = SMSVerificationForm
 
-                # Generate and send the user the verification code
+                # Text them a six-digit code, replacing any earlier one.
                 code = randint(100000, 999999)
                 message = {
                     "user": self.request.user,
@@ -138,7 +138,7 @@ class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
                     existing_code.delete()
                 PhoneVerificationCode.objects.create(user=self.request.user, code=code)
 
-                # Ensure carrier field is set to "Opt out" until the user has verified their phone number
+                # No texts until the code is confirmed: the carrier is cleared now and set again by the code step.
                 self.request.user.carrier = ''
                 self.request.user.save()
         return self.get_form_step_data(form)

@@ -4,8 +4,8 @@ The end of billing: closing events from the Billing page, and the weekly digest.
 * **Closing.** The Paid and No bill needed tabs close events one row at a time
   or ticked together, exactly as the event page's Close button does, by the
   same permission. A multi-bill's row closes each of its open events. An
-  event money is still owed on -- marked paid, with less filed from Workday
-  than was billed -- is refused; a bill from before the books start has
+  event money is still owed on (marked paid, with less filed from Workday
+  than was billed) is refused; a bill from before the books start has
   nothing filed to count, and is not.
 * **The digest.** What the ``billing_digest`` command emails the Treasurer:
   bills the client has not answered and ISDs not yet approved, past the days

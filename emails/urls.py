@@ -1,3 +1,4 @@
+"""Web versions of meeting notices, under ``/email/``, linked from the emails."""
 from django.urls import re_path
 
 from . import views

@@ -7,12 +7,12 @@
 
      1. The funding request pickers only appear when the chosen fund draws on
         funding requests or budgets: the line on spending, and the request or
-        budget itself on SGA's own payments -- a reimbursement or a deposit
+        budget itself on SGA's own payments; a reimbursement or a deposit
         in, money SGA took back out. Which funds those are is a setting on the
         FundSource row, rendered onto the <option> as data-draws-on (request
         or budget), so adding a fund in the admin needs no change here. The
-        pickers then offer only that kind -- each line and request carries
-        data-kind -- and are labelled for it: "Budget line" rather than
+        pickers then offer only that kind (each line and request carries
+        data-kind) and are labelled for it: "Budget line" rather than
         "Funding request line" (the box's data-budget-label).
 
      2. Choosing a funding request line fills in the spend category that line
@@ -21,7 +21,7 @@
         double data entry this module exists to remove.
 
         The queue usually gets there first: LNL's Workday memos name the
-        request line outright -- "Velcro restock, consumables, (A.27.16)" -- so
+        request line outright ("Velcro restock, consumables, (A.27.16)") so
         the server picks the line and its category before the page is rendered
         (finance/suggestions.py). What it renders then is a box already filled
         in and carrying data-fin-inherited, which is what tells adopt() below
@@ -30,11 +30,11 @@
 
      3. The "why is this leaving 315-AG" box appears only once the Projection
         tick box actually disagrees with the account the money came out of.
-        Crossing the partition is legitimate -- LNL buys Projection gear from
-        the main account and SGA reimburses it -- so the question is asked at
+        Crossing the partition is legitimate (LNL buys Projection gear from
+        the main account and SGA reimburses it) so the question is asked at
         the moment it becomes relevant rather than sitting on screen always.
 
-     4. Naming the purchase a credit reverses puts the routing boxes away --
+     4. Naming the purchase a credit reverses puts the routing boxes away:
         the event, the revenue type, the fund, the SGA request, the project and
         the Projection tick box. Money coming in is either new revenue or a
         purchase being credited back, never both, and a refund carries no
@@ -48,7 +48,7 @@
         only overwrites a box it filled in itself.
 
      6. The funding request narrows its lines. Every line picker has a
-        request box beside it -- in the queue filled in from the request number
+        request box beside it: in the queue filled in from the request number
         in the memo even when the memo does not say which line, on a saved
         entry from the line it holds. The picker lists each request's lines
         indented under it, one <optgroup> a request. Choosing a request leaves
@@ -86,7 +86,7 @@
         return {
             fund: $scope.find('[name$="fund_source"]').first(),
             line: $scope.find('[name$="fr_line_target"]').first(),
-            /* The request the line is picked from (rule 6) -- not the model's
+            /* The request the line is picked from (rule 6): not the model's
                funding_request, which is the one SGA pays back or takes back. */
             lineRequest: $scope.find('select[name$="fr_request"]').first(),
             request: $scope.find('select[name$="funding_request"]').first(),
@@ -115,8 +115,8 @@
     }
 
     /* "Budget line" when the fund draws on budgets, the box's own label
-       otherwise. The label is whatever the page wrote -- the queue words its
-       labels itself -- so the first one seen is kept and put back. */
+       otherwise. The label is whatever the page wrote (the queue words its
+       labels itself) so the first one seen is kept and put back. */
     function relabel($field, kind) {
         if (!$field.length || !$field.attr('data-budget-label')) { return; }
         var $label = $('label[for="' + $field.attr('id') + '"]');
@@ -329,7 +329,7 @@
         });
 
         /* Deliberately not cleared. The server drops these fields from a
-           refund outright -- the event comes off the purchase being reversed.
+           refund outright: the event comes off the purchase being reversed.
            Blanking an ajax-select by hand means
            reaching past the visible box into the hidden input that actually
            carries the value, which is a good way to leave the two disagreeing
@@ -406,7 +406,7 @@
 
     /* A row copied from another copies the line picker as it stands on
        screen, which is only one request's lines if that row's picker was
-       narrowed (rule 6) -- clone() takes the <option>s showing, not the whole
+       narrowed (rule 6): clone() takes the <option>s showing, not the whole
        list kept aside. So the copy takes the whole list back from the row it
        was copied from before it is wired up. */
     function restoreLines(root, source) {

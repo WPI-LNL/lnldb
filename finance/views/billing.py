@@ -654,7 +654,7 @@ def billing_close(request):
     by the same permission, and named "Closed" in its history. A row with
     money still owed on it is refused (see
     :func:`finance.billing.close_refusal`), and so is one no longer at either
-    stage -- reopened, paid again, or closed since the page was drawn.
+    stage: reopened, paid again, or closed since the page was drawn.
     """
     back = back_to(request, billing_url(PAID))
     keys = list(OrderedDict.fromkeys(request.POST.getlist('only') or request.POST.getlist('close')))
@@ -916,7 +916,7 @@ def multibill_mark_sent(request, pk):
 # Marking a bill paid
 #
 # A bill is marked paid either when the payment filed for it in the ingestion
-# queue covers it -- the queue offers to, dated the day the money arrived --
+# queue covers it (the queue offers to, dated the day the money arrived)
 # or here. This form is the only other way, for either kind of bill: it
 # replaced the events app's one-click Mark Paid, which stamped today's date
 # whenever the money had actually arrived, and finance's own Mark bill paid
@@ -936,7 +936,7 @@ def _mark_paid(request, bill):
     When a bill was paid, and how, if not through Workday.
 
     The date starts as the day the last of its payment reached Workday when
-    the payments filed against its events cover it, and today otherwise -- a
+    the payments filed against its events cover it, and today otherwise: a
     check handed over, or a bill from before the books start, has nothing
     filed to read a date from, and then how it was paid must be said.
     """
@@ -1139,8 +1139,8 @@ def multibill_invoice_name(multibilling):
 
 def multibill_invoice_pdf(multibilling, request=None):
     """
-    The invoice as PDF bytes: the bill's own page, followed -- when the bill
-    says so -- by each event's invoice, earliest event first.
+    The invoice as PDF bytes: the bill's own page, followed (when the bill
+    says so) by each event's invoice, earliest event first.
 
     Each event's invoice is the one it would get billed alone: the 2025 style,
     or the old style for an event priced before the 2025 pricelists. Making

@@ -5,7 +5,7 @@ SGA Funding Requests and Budgets (Treasurer)
 SGA gives LNL money line by line in two ways, and both live on the `SGA Funding` tab:
 
 - A **funding request** is money SGA approves for a specific purpose. LNL spends first, and SGA pays back what was
-  actually spent -- never the amount approved.
+  actually spent: never the amount approved.
 - A **budget** covers a whole fiscal year. SGA deposits it at the start of the year, before the spending, and takes
   back whatever is unspent at year end.
 
@@ -25,20 +25,20 @@ How SGA Pays LNL
 
 SGA funds clubs in three ways, and each goes into its own fund:
 
-- **Funding requests** -- approved one at a time and reimbursed after the spending. This is how LNL is funded today.
-- **A budget** -- approved once a year and paid in before the spending; whatever is unspent goes back to SGA on June 30.
+- **Funding requests**: approved one at a time and reimbursed after the spending. This is how LNL is funded today.
+- **A budget**: approved once a year and paid in before the spending; whatever is unspent goes back to SGA on June 30.
   SGA only offers a budget to a club that has submitted funding requests in two consecutive fiscal years. See
   `The Budget`_ below.
-- **The mandatory transfer** -- Projection's yearly allocation, paid straight into 315-AG.
+- **The mandatory transfer**: Projection's yearly allocation, paid straight into 315-AG.
 
-**Reference numbers.** SGA numbers each request like ``F.27.16``. The letter is the body that approved it -- **A** for
-the Appropriations Committee, **F** for the Financial Board, **S** for the Senate, and rarely **E** for Exec -- the
+**Reference numbers.** SGA numbers each request like ``F.27.16``. The letter is the body that approved it (**A** for
+the Appropriations Committee, **F** for the Financial Board, **S** for the Senate, and rarely **E** for Exec) the
 middle number is the fiscal year (27 for FY27), and the last counts up within that body's year. ``A.27.16`` and ``F.27.16`` are two different requests. Sometimes SGA's system makes a mistake and the number
 comes with a ``?`` instead of a letter, like ``?.27.16``. Enter it exactly that way: it is the number SGA's memos
 will quote. If SGA approved a request but never gave it a number at all, write ``?`` or ``X`` for each part SGA
 didn't give, like ``?.25.X``. lnldb treats ``?`` and ``X`` as the same, and the request's page says it was not numbered by
 SGA. Write it the same way in the Workday memos (``Swank film rights, films, (?.25.X)``) and the queue still finds the
-request -- unless two unnumbered requests share the year, in which case the queue names both and leaves you to pick. A budget has no number of its own: each of its lines has a four-digit **Request ID** instead, like
+request, unless two unnumbered requests share the year, in which case the queue names both and leaves you to pick. A budget has no number of its own: each of its lines has a four-digit **Request ID** instead, like
 ``4521``.
 
 
@@ -47,8 +47,8 @@ Requested and Approved
 
 Every line of a request or a budget has two amounts:
 
-- **Requested** -- what LNL asked SGA for.
-- **Approved** -- what SGA approved. **Leave it blank until SGA decides**: the line then shows **?** and
+- **Requested**: what LNL asked SGA for.
+- **Approved**: what SGA approved. **Leave it blank until SGA decides**: the line then shows **?** and
   `Pending SGA Approval`. If SGA denies a line, **enter 0**: it shows **$0** and `Denied`. The two never look the
   same, so "not decided yet" is never mistaken for "SGA said no". On the edit form, Approved is a plain dollar box
   you type into; the tag under it says what it means as it stands (`Pending SGA Approval` while blank, `Denied` at
@@ -111,8 +111,8 @@ The **Funding request** box beside it narrows the list to one request's lines, a
 `Any` lists every line again. The two boxes work the same way everywhere a line is picked: the queue, the bulk
 bar, a split, an entry's own page and a purchase logged in advance.
 
-You often won't have to: if the Workday memo is written as ``what it was, which line, (request number)`` -- for example
-``Velcro restock, consumables, (A.27.16)`` -- the queue fills in the fund, the line and the category for you.
+You often won't have to: if the Workday memo is written as ``what it was, which line, (request number)`` (for example
+``Velcro restock, consumables, (A.27.16)``) the queue fills in the fund, the line and the category for you.
 
 Normally only this year's requests are listed. To charge spending to another year's request (a late invoice, say), tick
 `Charge a different fiscal year` under `More`.
@@ -152,16 +152,16 @@ request's `Shipping` line.
 
 **On the shipping line of the order:**
 
-- **Spend category** -- the same one as the items it ships with. Don't use `Postage IDT`: the queue reads that as
+- **Spend category**: the same one as the items it ships with. Don't use `Postage IDT`: the queue reads that as
   sending a film back.
-- **Memo** -- the usual ``what it was, which line, (request number)``, with the request's *line* in the middle, for
+- **Memo**: the usual ``what it was, which line, (request number)``, with the request's *line* in the middle, for
   example ``Speaker shipping, Shipping, (F.27.40)``. The queue then fills in the fund, the request, its `Shipping` line
   and the category. With the request's name in the middle instead, you have to pick the line yourself.
 
 If you log the order as a purchase in advance (see :doc:`encumbrances`), give shipping its own encumbrance line too, so
 each Workday line matches one encumbrance line to the cent.
 
-**If shipping has already been spread across the lines** -- an order placed through the freight field -- take it back
+**If shipping has already been spread across the lines** (an order placed through the freight field) take it back
 out of each line before you split it. A line's shipping is the line times the order's freight, divided by the order's
 total: $3,300 × $400 ÷ $4,400 = $300 above. Settle that part to the request's `Shipping` line (or SGA's share of it, if
 SGA paid for only part), and the rest as usual. Round to the cent. If the `Shipping` line would end up a cent over what
@@ -182,7 +182,7 @@ SGA often pays in the next fiscal year, and often after a request is closed. Bot
 for every purchase. Click `Report form` on the request's page: it lists every purchase with its receipt, warns about
 anything missing, and downloads as the PDF to submit. See :doc:`reports`.
 
-**If SGA takes money back** -- for instance, after paying the same request twice -- it arrives as money going out, and
+**If SGA takes money back** (for instance, after paying the same request twice) it arrives as money going out, and
 the queue recognises that too. It fills in the fund `SGA Funding Request` and, under `More`, the request in `SGA took
 back money for`. It needs no spend category, because LNL didn't spend anything.
 
@@ -209,7 +209,7 @@ it then under **Owed by SGA when the books started**, or its reimbursement will 
 The Budget
 ----------
 
-LNL has at most **one budget a fiscal year**. Its lines are usually many -- fifty or a hundred is normal -- so they are
+LNL has at most **one budget a fiscal year**. Its lines are usually many (fifty or a hundred is normal) so they are
 nested under **categories** you make for the budget, one level deep, the way a project's parts sit under it. Each line
 is Event Production or Projection on its own.
 
@@ -222,12 +222,12 @@ is Event Production or Projection on its own.
    line under it. Lines that belong to no category go under **No category**, at the bottom.
 #. For each line fill in:
 
-   - **Request ID** -- the line's four digits from SGA. Workday memos quote it, in the usual format:
+   - **Request ID**: the line's four digits from SGA. Workday memos quote it, in the usual format:
      ``Velcro restock, consumables, (4521)``. Two lines of one budget can't share a Request ID. A line can be saved
      without one, but the budget's page lists those lines, because a memo can't name them.
-   - **Name**, **Description**, **Requested** and **Approved** -- as above.
-   - **Projection** -- tick it for a Projection line. The box locks once anything is charged to the line.
-   - **Spend category** -- as for a request.
+   - **Name**, **Description**, **Requested** and **Approved**: as above.
+   - **Projection**: tick it for a Projection line. The box locks once anything is charged to the line.
+   - **Spend category**: as for a request.
 
 #. Click `Save`.
 
@@ -239,10 +239,10 @@ empty until you add lines to it.
 **The budget's page** shows what was requested, approved, spent and is left, for the whole budget and split between
 Event Production and Projection. Under it:
 
-- **SGA deposit** -- what SGA has deposited, what has been spent in Workday, what has gone back to SGA, and what is left
+- **SGA deposit**: what SGA has deposited, what has been spent in Workday, what has gone back to SGA, and what is left
   in the account, in the words the `Balances` tab uses for the SGA Budget fund (`Left to spend this year`, `Goes back to
   SGA` once the year is over, or overspent).
-- **Lines** -- every line indented under its category, with the category's subtotals. Click a line to see what is
+- **Lines**: every line indented under its category, with the category's subtotals. Click a line to see what is
   charged to it.
 
 On the `SGA Funding` tab, the **Budget** box sits under **Funding Requests**. With the finance bar's **Partition** set
@@ -255,7 +255,7 @@ Spending Against the Budget
 ---------------------------
 
 Spending paid for by the budget has to name one of its lines. Set the **Fund** to `SGA Budget`: the boxes beside it
-become **Budget** and **Budget line**, and offer only the budget's lines -- the year's open budget, with each category a
+become **Budget** and **Budget line**, and offer only the budget's lines; the year's open budget, with each category a
 heading and its lines under it, Request ID first::
 
     FY27 · Budget · Consumables
@@ -267,8 +267,8 @@ anyway. The entry takes the line's side: spending on a Projection line is
 Projection spending, whichever account paid. `SGA Budget` is normally charged to a budget line, `SGA Funding Request`
 to a funding request line, and no other fund to either; anything else stops the save, as above.
 
-**From the memo.** If the Workday memo ends with the line's Request ID -- ``Velcro restock, consumables, (4521)``, or
-``Gaff tape (4521)`` -- the queue fills in the fund, the budget, the line and the line's spend category. If the middle
+**From the memo.** If the Workday memo ends with the line's Request ID (``Velcro restock, consumables, (4521)``, or
+``Gaff tape (4521)``) the queue fills in the fund, the budget, the line and the line's spend category. If the middle
 of the memo doesn't fit the line (``Lamps, lighting, (4521)`` on Gaff tape), the line is still filled in but the caption
 says to check it. The row is tagged when the Request ID is a line SGA hasn't approved, or isn't in the budget at all,
 and when the budget has been closed: reopen it to charge the line, or route the row by hand.

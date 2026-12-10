@@ -1,5 +1,9 @@
-# Django settings for lnldb project.
+"""Django settings for the LNLDB.
 
+Most values come from the environment or a ``.env`` file at the repository root (django-environ). A
+``local_settings.py`` beside this file, if there is one, runs last and can change anything. ``manage.py`` always uses
+this module; to point a command elsewhere, pass ``--settings=<module>``.
+"""
 from __future__ import print_function
 
 import importlib.util
@@ -13,14 +17,17 @@ from django.urls import reverse, NoReverseMatch
 from lnldb.release import git_sha
 
 def here(*x):
+    """A path inside ``lnldb/``."""
     return os.path.abspath(os.path.join(os.path.abspath(os.path.dirname(__file__)), *x))
 
 
 def from_root(*x):
+    """A path inside the repository root."""
     return here('..', *x)
 
 
 def from_runtime(*x):
+    """A path inside ``runtime/`` (uploads, collected static files)."""
     return here(from_root('runtime'), *x)
 
 
@@ -57,13 +64,12 @@ DEBUG = env.bool("DEBUG", default=True)
 SAML2_ENABLED = env.bool('SAML2_ENABLED', default=False)
 
 ADMINS = (
-    # ('Your Name', 'your_email@example.com'),
     ('LNL Webmaster', 'lnl-w@wpi.edu'),
 )
 
 MANAGERS = ADMINS
 
-# important: first of these are used for absolute links in some places
+# The first host is used to build full links (calendar feeds, some emails), so keep lnl.wpi.edu first in production.
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[]) + ['lnl.wpi.edu', '127.0.0.1', 'localhost', 'users.wpi.edu',
                                                          'userweb.wpi.edu']
 INTERNAL_IPS = ['127.0.0.1']
@@ -106,7 +112,7 @@ GRAPH_API_ENDPOINT = env.str('GRAPH_API_ENDPOINT', '')
 
 SLACK_TOKEN = env.str('SLACK_BOT_TOKEN', None)
 
-# If True, the bot will automatically attempt to join new channels when they are created in Slack
+# Whether the Slack bot joins each new channel as it is made.
 SLACK_AUTO_JOIN = env.bool('SLACK_AUTO_JOIN', default=False)
 
 SLACK_TARGET_GENERAL = env.str('SLACK_TARGET_GENERAL', None)
@@ -148,13 +154,13 @@ LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
 # Two-Factor Verification
 TFV_ATTEMPTS = env.str('TFV_ATTEMPTS', 3)
 
-# options we don't want in our env variables...
+# Database options that are always the same, so they aren't environment variables.
 for key in DATABASES:
     db = DATABASES[key]
-    # use relatively persistent connections
+    # Keep connections open for 30 seconds between requests.
     db['CONN_MAX_AGE'] = 30
 
-    # fix mysql unicode stupidity
+    # MySQL: strict mode, and full Unicode (utf8mb4) so names with any character save.
     if db['ENGINE'] == 'django.db.backends.mysql':
         if not 'OPTIONS' in db:
             db['OPTIONS'] = {}
@@ -162,7 +168,7 @@ for key in DATABASES:
             'sql_mode': 'TRADITIONAL',
             'charset': 'utf8mb4',
             'init_command': 'SET NAMES utf8mb4'
-        })  # Now we have a mild degree of confidence :-) Oh, MySQL....
+        })
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
@@ -267,7 +273,6 @@ TEMPLATES = [{
             'data.context_processors.revision',
             'data.context_processors.analytics',
             'data.navigation.shell',
-            # 'lnldb.processors.staticz',
             'processors.navs',
         ],
         'debug': DEBUG
@@ -296,9 +301,6 @@ MIDDLEWARE = (
                  'reversion.middleware.RevisionMiddleware',
                  'django.contrib.auth.middleware.AuthenticationMiddleware',
                  'django.contrib.messages.middleware.MessageMiddleware',
-                 # Uncomment the next line for simple clickjacking protection:
-                 # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
-                 # 'events.middleware.ContactReminderMiddleware',
              ) + DEBUG_TOOLBAR_MIDDLEWARE + (
                  'data.middleware.SwappableRedirectMiddleware',
                  'data.middleware.HttpResponseNotAllowedMiddleware',
@@ -318,9 +320,7 @@ INSTALLED_APPS = (
     'django.contrib.redirects',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # Uncomment the next line to enable the admin:
     'django.contrib.admin',
-    # Uncomment the next line to enable admin documentation:
     'django.contrib.admindocs',
     'django.forms',
     'markdown_deux',
@@ -370,11 +370,8 @@ MIGRATION_MODULES = {'redirects': 'data.redirects_migrations'}
 
 GA_ID = env.str("GA_ID", "")
 
-# A sample logging configuration. The only tangible logging
-# performed by this configuration is to send an email to
-# the site admins on every HTTP 500 error when DEBUG=False.
-# See http://docs.djangoproject.com/en/dev/topics/logging for
-# more details on how to customize your logging configuration.
+# Logging goes to the console. Django's own and the object permission checks (events.perms, verbose under DEBUG)
+# are logged; errors are reported to Sentry (above). The mail_admins handler is defined but no logger uses it.
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -413,11 +410,8 @@ LOGGING = {
 
 AUTH_USER_MODEL = 'accounts.User'
 
-# AJAX_SELECT_BOOTSTRAP = False
-# AJAX_SELECT_INLINES = False
-# let's just shit all over the page. its okay. I'm fine with it :-\
-AJAX_SELECT_BOOTSTRAP = False  # base templates load jQuery and jQuery UI once
-# AJAX_SELECT_INLINES = 'staticfiles'
+# ajax_select doesn't load jQuery and jQuery UI itself: the base templates load them once for every page.
+AJAX_SELECT_BOOTSTRAP = False
 
 AJAX_LOOKUP_CHANNELS = {
     'Users': ('accounts.lookups', 'UserLookup'),
@@ -462,15 +456,13 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False
 }
 
-# Various Other Settings
-
-# Number of hours to show on the admin landing
+# How far ahead Home's "coming up" section looks, in hours.
 LANDING_TIMEDELTA = 72
 
-# Number of days to pass before crew chief reports are no longer editable
+# Days after an event ends that crew chief reports can still be written or edited.
 CCR_DAY_DELTA = 30
 
-# email stuff
+# Email addresses the site sends from and to.
 DEFAULT_TO_ADDR = "lnl@wpi.edu"
 DEFAULT_FROM_ADDR = 'WPI Lens and Lights <lnl@wpi.edu>'
 EMAIL_FROM_NOREPLY = "WPI Lens and Lights <lnl-no-reply@wpi.edu>"
@@ -514,19 +506,20 @@ CRISPY_TEMPLATE_PACK = 'bootstrap5'
 
 SYNC_STUDENT_ID = env.bool("STUDENT_AUTO_ID", False)
 
-# Don't mess with builtins just for the sake of permissions
+# django-permission must not replace the {% if %} template tag.
 PERMISSION_REPLACE_BUILTIN_IF = False
 
 
 def reverse_noexcept(url, args=None, kwargs=None):
+    """``reverse``, or ``#`` for a link that doesn't resolve, so a bad @mention in Markdown doesn't break a page."""
     try:
         url_out = reverse(url, args=args, kwargs=kwargs)
     except NoReverseMatch:
-        url_out = "#"  # dont change the url
+        url_out = "#"
     return url_out
 
 
-# markdown deux configuration
+# Markdown: @username and @<event id> become links.
 MARKDOWN_DEUX_STYLES = {
     "default": {
         "link_patterns": [
@@ -569,7 +562,7 @@ EASYMDE_OPTIONS = {
 
 }
 
-# and for the html editor
+# Markdown extensions for the editor.
 EXTENSIONS = ["newlines", "smart-strong", "strikethrough",
               "smartypants", "tables"]
 
@@ -584,7 +577,7 @@ MPTT_ADMIN_LEVEL_INDENT = 20
 
 REGISTER_CALENDAR_EVENTS_MODEL = False
 
-# CAS has been deprecated
+# CAS (WPI's old login) was replaced by SAML:
 # if env.str("CAS_SERVER_URL", ""):
 #     CAS_SERVER_URL = env.str("CAS_SERVER_URL")
 #     # CAS_LOGOUT_COMPLETELY = True
@@ -596,7 +589,7 @@ REGISTER_CALENDAR_EVENTS_MODEL = False
 # else:
 #     USE_CAS = False
 
-# Local Settings Imports
+# local_settings.py, if present, runs last and can override anything above.
 try:
     local_settings_file = open(here('local_settings.py'), 'r')
     local_settings_script = local_settings_file.read()

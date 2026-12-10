@@ -1677,7 +1677,7 @@ class EventBasicViewTest(ViewTestCase):
         # Check that user is automatically added to the associated users list for the organization if not already on it
         self.assertIn(self.user, self.org.associated_users.all())
 
-        # The Treasurer is told the worktag has arrived -- not that it was "updated"
+        # The Treasurer is told the worktag has arrived: not that it was "updated"
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, "Worktag Received: 2019 Test Event")
         self.assertEqual(mail.outbox[0].to, [settings.EMAIL_TARGET_T])

@@ -5,7 +5,7 @@ The distinction is the whole design of :mod:`finance.suggestions` and is worth
 restating here, because every test below turns on it:
 
 *Lookups* are facts the export states through a table somebody maintains in the
-admin -- a Workday spend category mapped to an LNL one, a fund code, a project
+admin; a Workday spend category mapped to an LNL one, a fund code, a project
 code appearing verbatim. Those fill the form in.
 
 *Guesses* are inferences: a word noticed in a memo, an event that ran near the
@@ -114,7 +114,7 @@ class MemoFormatTests(TestCase):
 
     def test_a_description_may_contain_commas(self):
         """
-        The *last* segment is the line, not the second -- so a list of things
+        The *last* segment is the line, not the second, so a list of things
         bought keeps both halves instead of losing everything after the first
         comma.
         """
@@ -231,7 +231,7 @@ class EventNameFromTransactionTests(TestCase):
     """
     The second memo shape: the event name alone, with no preamble.
 
-    Safe only because of where it is read from and what is done with it -- an
+    Safe only because of where it is read from and what is done with it: an
     Internal Service Delivery is LNL invoicing somebody, and the name still has
     to match an event exactly before anything is filled in.
     """
@@ -308,7 +308,7 @@ class SuggestLinkedEventTests(TestCase):
     def test_the_reason_names_the_date_so_the_year_can_be_checked(self):
         """
         A pre-filled box is the one nobody re-reads, so it has to say enough to
-        be checked at a glance -- annual events differ only by year.
+        be checked at a glance: annual events differ only by year.
         """
         self.assertIn('2025',
                       self._suggest('Lens and Lights services for Fall Concert A25').reason)
@@ -416,7 +416,7 @@ class SuggestLinkedEventTests(TestCase):
 
     def test_a_show_outside_the_memos_term_is_never_offered(self):
         """
-        Without its code, "Convocation CM27" is "Convocation" -- the name of a
+        Without its code, "Convocation CM27" is "Convocation": the name of a
         show from 2021. The box stays empty rather than claim it.
         """
         self._event('Convocation', 2021, 8, 23)

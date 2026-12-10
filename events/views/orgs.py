@@ -1,8 +1,10 @@
-# Create your views here.
+"""Clients (``Organization``): the list, the officers' form, the client's own form, the detail page, transfers of
+ownership and billing checks.
 
+Pages call these clients; the code and URLs say org.
+"""
 import datetime
 
-# so that we can know to send Email
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -22,14 +24,10 @@ from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
 
 
-# ORGANIZATION VIEWS
-
-
 @login_required
 @permission_required('events.view_org', raise_exception=True)
 def vieworgs(request):
-    """ Lists all organizations """
-    # todo add filters
+    """Every client that isn't archived."""
     context = {}
 
     orgs = Organization.objects \
@@ -44,10 +42,10 @@ def vieworgs(request):
 @login_required
 def addeditorgs(request, org_id=None):
     """
-    internal form for adding/editing an org
-    Clients should not have access to this page. The accounts field autocomplete exposes ALL funds,
-    and this form also allows the owner of the org to be changed without the email verification done
-    by the org transfer form. Clients should use the much less confusing 'orgedit' view.
+    The officers' form for a new or existing client.
+
+    Clients must not reach this page: it can change the owner without the emailed confirmation a transfer needs.
+    Clients use ``orgedit`` instead.
     """
     if not request.user.has_perm('events.view_org'):
         raise PermissionDenied
@@ -73,7 +71,6 @@ def addeditorgs(request, org_id=None):
                 set_revision_comment('Created client', None)
             org = form.save()
             messages.add_message(request, messages.SUCCESS, 'Changes saved.')
-            # return HttpResponseRedirect(reverse("home", kwargs={'msg':SUCCESS_MSG_ORG}))
             return HttpResponseRedirect(reverse('orgs:detail', kwargs={'org_id': org.pk}))
         else:
             context['form'] = form
@@ -89,7 +86,7 @@ def addeditorgs(request, org_id=None):
 
 @login_required
 def orgdetail(request, org_id):
-    """ Organization detail page """
+    """A client's page: details, history and events."""
     context = {}
     perms = ('events.view_org',)
     try:
@@ -106,19 +103,9 @@ def orgdetail(request, org_id):
     return render(request, 'org_detail.html', context)
 
 
-# External Form Editing Views (NOW DEPRECATED!)
-# @login_required
-# def orglist(request):
-#     context = {}
-#     orgs = Organization.objects.filter(user_in_charge=request.user)
-#     context['orgs'] = orgs
-#
-#     return render(request, 'myorgsincharge.html', context)
-#
-#
 @login_required
 def orgedit(request, id):
-    """ Form for editing organization details (client view) """
+    """The client form for the client's owner (or a superuser)."""
     context = {}
     if request.user.is_superuser:
         orgs = Organization.objects.all()
@@ -143,10 +130,12 @@ def orgedit(request, id):
     return render(request, 'mycrispy.html', context)
 
 
-# Transfer Views
 @login_required
 def org_mkxfer(request, id):
-    """ Begin the process of transferring ownership of an organization """
+    """Start a transfer of ownership. The new owner gets a link that works for 7 days.
+
+    If ``SEND_EMAIL_ORG_TRANSFER`` is off, ``email`` is never set and the success message raises ``NameError``.
+    """
     context = {}
     org = get_object_or_404(Organization, pk=id)
     if not request.user.has_perm('events.transfer_org_ownership', org):
@@ -182,7 +171,11 @@ def org_mkxfer(request, id):
 
 
 def org_acceptxfer(request, idstr):
-    """ Complete an organization transfer """
+    """Finish a transfer from its emailed link.
+
+    The current owner can accept at once. Anyone else, including the person who started it, has to wait 24 hours,
+    so a transfer can't be pushed through behind the owner's back.
+    """
     context = {}
     transfer = get_object_or_404(OrganizationTransfer, uuid=idstr)
 
@@ -223,7 +216,7 @@ def org_acceptxfer(request, idstr):
 
 
 class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):
-    """ Verify that a client's billing details are valid """
+    """Record that a client's billing details were checked."""
     model = OrgBillingVerificationEvent
     form_class = IOrgVerificationForm
     template_name = "form_crispy_cbv.html"

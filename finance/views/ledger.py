@@ -1,5 +1,5 @@
 """
-Page 2 -- the spreadsheet ledger.
+Page 2: the spreadsheet ledger.
 
 :data:`LEDGER_COLUMNS` lists every column the page can show and whether it is
 shown by default; the column picker is built from it. The header and the
@@ -11,7 +11,7 @@ entry in ``SORTABLE`` if it sorts, and a line in
 here too, since it operates on exactly the rows the ledger's checkboxes select.
 
 ``?format=csv`` downloads every row the filters select rather than the page of
-them on screen, with :data:`LEDGER_CSV_COLUMNS` -- every column, since a
+them on screen, with :data:`LEDGER_CSV_COLUMNS`: every column, since a
 spreadsheet is where hidden columns get used.
 """
 import csv
@@ -139,7 +139,7 @@ def _status_rank():
 #: sort order then name, projects as their tree with each one's sub-projects
 #: under it. The rest run A to Z, oldest first, or smallest first.
 #:
-#: ``blank`` picks out the rows with nothing in the column -- a dash, or
+#: ``blank`` picks out the rows with nothing in the column; a dash, or
 #: "(untitled)". They go last whichever way the column runs, because a blank is
 #: neither the start nor the end of anything.
 #:
@@ -217,7 +217,7 @@ def ledger(request):
     # One event's entries, from the event P&L or the event's own page. Every
     # year of them: a late-June show is billed in July, so its revenue and its
     # rental sit in different fiscal years, and a year filter would show half
-    # an event. The partition still applies -- that is a question about the
+    # an event. The partition still applies; that is a question about the
     # entries, not about when they landed.
     # A payment linked to a multi-bill the event is on is one of its entries
     # too: the event takes its share of it.

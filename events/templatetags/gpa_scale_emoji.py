@@ -1,3 +1,4 @@
+"""Survey score filters: a score on the 0 to 4 scale, and the colour to show it in."""
 from django import template
 from django.utils.safestring import mark_safe
 

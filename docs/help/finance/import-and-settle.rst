@@ -16,7 +16,7 @@ each line for you; your job is mostly to read and confirm.
 Export from Workday
 -------------------
 
-In Workday, run **Find Journal Lines** for the account -- 226-AG, and 315-AG for Projection -- and export the result to
+In Workday, run **Find Journal Lines** for the account (226-AG, and 315-AG for Projection) and export the result to
 Excel or CSV. Either format works, and so does a file that still has Workday's report title above the table.
 
 The date range doesn't need to be exact. Lines that were already imported are recognised and skipped, so an export that
@@ -45,8 +45,8 @@ Import the File
    look at what is in the file.
 #. **Check the confirmation page before going on.** It says how many new lines the file will add to the queue, their
    dates, and their net total, and lists the first few. It also counts lines already imported, lines it couldn't read,
-   and lines that look a lot like one already in the ledger. If the count or the dates look wrong -- last month's file,
-   or the wrong account -- click `Cancel` and nothing is saved.
+   and lines that look a lot like one already in the ledger. If the count or the dates look wrong (last month's file,
+   or the wrong account) click `Cancel` and nothing is saved.
 #. Click `Import`. The new lines appear in the queue.
 
 You can drop Workday's **Purchase Order Status** report into the same box, on its own or together with the journal
@@ -87,7 +87,7 @@ Filled-in boxes and suggestions
 
 **A box that is already filled in** has a small caption underneath saying where the answer came from: Workday's spend
 category, the ledger account, a funding request number in the memo, an event named in the memo, and so on. These come
-from what Workday or the memo actually says, so they are usually right -- but read them before you settle the line.
+from what Workday or the memo actually says, so they are usually right, but read them before you settle the line.
 
 **A coloured chip** under an empty box is a suggestion: the app's best guess. Click it to fill the box in, or ignore
 it. Guesses are never filled in for you.
@@ -103,36 +103,36 @@ tick box, and a few rarer ones). It opens by itself on a row that needs somethin
 Money going out
 ^^^^^^^^^^^^^^^
 
-- **Fund** -- whose money paid for it. Usually `Legacy` (on 315-AG, `SGA Mandatory Transfer`). If the memo quotes a
+- **Fund**: whose money paid for it. Usually `Legacy` (on 315-AG, `SGA Mandatory Transfer`). If the memo quotes a
   funding request number, it will say `SGA Funding Request`.
-- **Spend category** -- what it was for. When the memo quotes a funding request, the category comes from that request
+- **Spend category**: what it was for. When the memo quotes a funding request, the category comes from that request
   (the line it names, or the one category all its lines were awarded for), never from Workday's category. Picking a
   funding request line replaces any category the app filled in.
-- **Funding request** and **Funding request line** -- only shown when the fund is `SGA Funding Request`. If the memo
+- **Funding request** and **Funding request line**: only shown when the fund is `SGA Funding Request`. If the memo
   quotes a request number that is in the app, the request is always filled in, even when the memo doesn't say which
   line. The line list then shows only that request's lines. The line is filled in too when the memo names it, or when
   the memo's words match one line's name (for example "10 foot" against `10ft Truss`). That caption ends in "check
   it". Choosing `Any` lists every line again. See :doc:`funding-requests`.
-- **Budget** and **Budget line** -- the same two boxes when the fund is `SGA Budget`, offering the budget's lines. A
+- **Budget** and **Budget line**: the same two boxes when the fund is `SGA Budget`, offering the budget's lines. A
   memo ending in a line's Request ID, like ``Velcro restock, consumables, (4521)``, fills in the fund, the budget and
   the line; so does Workday's Tracking ``SGA Budget``, for the fund and the budget. See :doc:`funding-requests`.
-- **Incurred for event** (under `More`) -- for gear hired in for one show, or any other cost that belongs to a single
+- **Incurred for event** (under `More`): for gear hired in for one show, or any other cost that belongs to a single
   event. See :doc:`events`.
-- **Project** (under `More`) -- if the spending belongs to a project.
+- **Project** (under `More`): if the spending belongs to a project.
 
 Money coming in
 ^^^^^^^^^^^^^^^
 
 Money coming in is one of three things:
 
-- **Payment for an event** -- choose the event under `Link to event`. Department billing arrives as an Internal Service
+- **Payment for an event**: choose the event under `Link to event`. Department billing arrives as an Internal Service
   Delivery, and the event is usually filled in for you: from the bill its ISD number is recorded on, or else from the
   show the memo names. When the payment covers the event's bill, a ticked **Mark bill paid on** box marks the bill paid
   as you settle; untick it to leave the bill unpaid. See :doc:`billing`.
-- **Other income** -- choose what it was under `or non-event revenue`: an SGA reimbursement, a donation, gear sold, a cash deposit. The fund
+- **Other income**: choose what it was under `or non-event revenue`: an SGA reimbursement, a donation, gear sold, a cash deposit. The fund
   it goes into (`Into fund`) follows from the choice. An SGA reimbursement also names the request it repays
   (`Reimburses request`).
-- **A refund** -- choose the purchase it refunds under `Refund of`. A refund needs nothing else: it takes everything from
+- **A refund**: choose the purchase it refunds under `Refund of`. A refund needs nothing else: it takes everything from
   the purchase it reverses. The list has purchases from this fiscal year and the one before, so a July credit for a
   June purchase can still be settled as its refund. It stays charged wherever the purchase is: change the purchase's
   fund, category or FR line and its refunds follow. A refund's own page shows where it is charged rather than asking,
@@ -206,7 +206,7 @@ The same page splits one rental invoice between two shows: one row per show, eac
 Settle Many Lines at Once
 -------------------------
 
-When a dozen lines all get the same answer -- a run of supply orders, all Consumables from Legacy -- tick the box on each
+When a dozen lines all get the same answer (a run of supply orders, all Consumables from Legacy) tick the box on each
 row, choose the fund, category and (if you like) project in the bar at the bottom, and click `Settle selected`. Each
 line is checked on its own, and any the settings don't suit are listed and left in the queue. Only money going out can
 be settled this way.

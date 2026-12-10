@@ -3,20 +3,20 @@ The Finance App (Treasurer)
 ===========================
 
 The finance app is where the Treasurer keeps LNL's books. Workday says how much money is in each of LNL's accounts; the
-finance app records *why* -- what each purchase was for, whose money paid for it, which show it belongs to -- and from
+finance app records *why* (what each purchase was for, whose money paid for it, which show it belongs to) and from
 that works out what each fund holds, what each event made or lost, and what LNL is owed.
 
 This page is the map. The other finance guides each cover one job:
 
-- :doc:`import-and-settle` -- every month
-- :doc:`encumbrances` -- before a purchase shows up in Workday
-- :doc:`funding-requests` -- SGA funding requests, start to finish
-- :doc:`events` -- what each show made or lost, and marking bills paid
-- :doc:`billing` -- every bill at the step it is waiting on, from billing the client to closing the event
-- :doc:`multibills` -- billing several events at once
-- :doc:`balances` -- fund balances, Workday balances and closing the year
-- :doc:`reports` -- reports for the board and for budget requests
-- :doc:`settings` -- categories, suggestion rules and settings
+- :doc:`import-and-settle`: every month
+- :doc:`encumbrances`: before a purchase shows up in Workday
+- :doc:`funding-requests`: SGA funding requests, start to finish
+- :doc:`events`: what each show made or lost, and marking bills paid
+- :doc:`billing`: every bill at the step it is waiting on, from billing the client to closing the event
+- :doc:`multibills`: billing several events at once
+- :doc:`balances`: fund balances, Workday balances and closing the year
+- :doc:`reports`: reports for the board and for budget requests
+- :doc:`settings`: categories, suggestion rules and settings
 
 .. caution::
     **Permission Required:** View subledger
@@ -37,7 +37,7 @@ What It Does, and What It Doesn't
 know which of that money is LNL's own and which is SGA's, what SGA still owes, or whether a show made money.
 
 **The finance app explains Workday.** You import Workday's lines, and for each one you say what it was for. Everything
-else -- balances, what is owed, each event's margin, reports -- is worked out from that.
+else (balances, what is owed, each event's margin, reports) is worked out from that.
 
 Three things are worth knowing from the start:
 
@@ -72,7 +72,7 @@ SGA Mandatory Transfer     315-AG    **Carries forward.** Projection's yearly al
                                      not a budget so it does not roll back.
 =========================  ========  ==================================================================================
 
-The fund an account carries forward -- Legacy in 226-AG -- is that account's **own money**. It is the figure that
+The fund an account carries forward (Legacy in 226-AG) is that account's **own money**. It is the figure that
 matters most when deciding what LNL can afford.
 
 Every entry is also on one side of the **Event Production / Projection** split. Usually that matches the account, but
@@ -131,11 +131,11 @@ Reading the Figures
 Every finance page writes figures the same way:
 
 - **A balance below zero, or money going out, is in parentheses**, like ($1,500.00). A figure above zero has none. Where
-  figures add up to a total -- Revenue, Expenses and Net, or Approved, Spent and Remaining -- the money going out is in
+  figures add up to a total (Revenue, Expenses and Net, or Approved, Spent and Remaining) the money going out is in
   parentheses, so the figures add up as they read.
-- **$0** -- nothing. The figure is known, and it is zero.
-- **?** -- not known yet. For example, an account's cash before you have recorded a Workday balance for it.
-- **—** (a grey dash) -- the figure doesn't apply to that row. For example, SGA's budget starts each year empty, so it has
+- **$0**: nothing. The figure is known, and it is zero.
+- **?**: not known yet. For example, an account's cash before you have recorded a Workday balance for it.
+- **—** (a grey dash): the figure doesn't apply to that row. For example, SGA's budget starts each year empty, so it has
   no opening balance.
 
 Hover over a **?** or a dash to see why. Bills and invoices sent to clients, and the form sent to SGA, write a credit as
@@ -183,17 +183,17 @@ Your Routine
 #. Record Workday's current balance for each account on the `Balances` tab. If the app's figure disagrees, something
    is missing. See :doc:`balances`.
 
-**When you order something that won't reach Workday for a while** -- log it as a purchase in advance so the money
+**When you order something that won't reach Workday for a while**: log it as a purchase in advance so the money
 counts as spoken for. See :doc:`encumbrances`.
 
-**When SGA approves a funding request** -- enter it on the `Funding` tab, with its lines. See :doc:`funding-requests`.
+**When SGA approves a funding request**: enter it on the `Funding` tab, with its lines. See :doc:`funding-requests`.
 
-**After a show** -- make sure any gear hired in for it is linked to the show, check the `Events` tab, and mark the
+**After a show**: make sure any gear hired in for it is linked to the show, check the `Events` tab, and mark the
 bill paid once the payment arrives. See :doc:`events`.
 
-**After June 30** -- once June's lines are in, close the fiscal year from the `Balances` tab. See :doc:`balances`.
+**After June 30**: once June's lines are in, close the fiscal year from the `Balances` tab. See :doc:`balances`.
 
-**For a board meeting or a budget request** -- see :doc:`reports`.
+**For a board meeting or a budget request**: see :doc:`reports`.
 
 .. tip::
     New to the role? Read this page, then :doc:`import-and-settle`. Most of the job is the monthly import, and the queue

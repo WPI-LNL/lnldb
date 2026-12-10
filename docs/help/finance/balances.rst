@@ -2,8 +2,8 @@
 Fund Balances and Closing the Year (Treasurer)
 ==============================================
 
-Workday gives one balance per account. The `Balances` tab splits each account's balance between the funds inside it --
-LNL's own money, SGA's budget, funding request money, Projection's transfer -- and proves the parts add back up to
+Workday gives one balance per account. The `Balances` tab splits each account's balance between the funds inside it
+(LNL's own money, SGA's budget, funding request money, Projection's transfer) and proves the parts add back up to
 Workday's figure. At the end of June it is also where the fiscal year is closed.
 
 .. caution::
@@ -27,34 +27,34 @@ Figures* in :doc:`overview`).
 
 Every cell is one of three things:
 
-- **$0** -- nothing. The figure is known, and it is zero.
-- **?** -- not known yet. For example, an account's cash before you have recorded a Workday balance for it.
-- **—** (a grey dash) -- the figure doesn't apply to that row. For example, SGA's budget and funding request start
+- **$0**: nothing. The figure is known, and it is zero.
+- **?**: not known yet. For example, an account's cash before you have recorded a Workday balance for it.
+- **—** (a grey dash): the figure doesn't apply to that row. For example, SGA's budget and funding request start
   each year empty, so their *Opening* is a dash, unless something was left over from last year, such as a reimbursement
   SGA still owes. Hover over the dash to see why.
 
 Each account starts with a few figures that answer the usual questions:
 
-- **Cash in Workday** -- what the account holds, worked out from your Workday balances.
-- **Legacy free to spend** (the account's own money) -- Legacy now, less its encumbrances.
-- **Billed, not paid** -- what events you have billed and haven't been paid for yet still owe. See below.
-- **SGA will owe LNL** -- what the funding request will be owed once its encumbered purchases are charged.
+- **Cash in Workday**: what the account holds, worked out from your Workday balances.
+- **Legacy free to spend** (the account's own money): Legacy now, less its encumbrances.
+- **Billed, not paid**: what events you have billed and haven't been paid for yet still owe. See below.
+- **SGA will owe LNL**: what the funding request will be owed once its encumbered purchases are charged.
 
 A figure only shows when it applies. Underneath is a table with one row per fund:
 
-- **Opening** -- what the fund held at the start of the year.
-- **Came in** and **Spent** -- what went into it and out of it during the year. Spent is in parentheses, and refunds
+- **Opening**: what the fund held at the start of the year.
+- **Came in** and **Spent**: what went into it and out of it during the year. Spent is in parentheses, and refunds
   reduce it.
-- **Transfers** -- money moved in or out by a transfer between funds, and event costs moving into Legacy once the event
+- **Transfers**: money moved in or out by a transfer between funds, and event costs moving into Legacy once the event
   is paid for (see below).
-- **Closing** (or **Now**, for the current year) -- what it holds. Opening + Came in + Spent + Transfers adds up to it.
+- **Closing** (or **Now**, for the current year): what it holds. Opening + Came in + Spent + Transfers adds up to it.
   It is in red only when it needs you to act: Legacy overdrawn, a budget overspent, or a funding request reimbursed for
   more than was spent.
-- **Encumbered** -- purchases logged in advance against it, in parentheses. Not spent yet, but spoken for.
-- **After encumbrances** -- Closing plus Encumbered: what is left once the encumbered purchases are charged. A funding
+- **Encumbered**: purchases logged in advance against it, in parentheses. Not spent yet, but spoken for.
+- **After encumbrances**: Closing plus Encumbered: what is left once the encumbered purchases are charged. A funding
   request never holds money to spend, since SGA pays after the spending, so its figure is below zero by what SGA will
   owe.
-- **What it means** -- for example, that a negative funding request balance is money SGA owes LNL.
+- **What it means**: for example, that a negative funding request balance is money SGA owes LNL.
 
 A fund with nothing in it and nothing moved this year is greyed out.
 
@@ -80,7 +80,7 @@ event's payment goes into 226-AG, Projection showings' included, so the bills ar
 - Beside it, **free once paid** is what Legacy will have free when all those bills are paid: what is free now, plus what
   they still owe, less the event costs and encumbrances waiting for those same events, which move into Legacy when each
   is paid. Events with costs waiting but no bill yet aren't counted on either side.
-- A bill stops counting when it is marked paid, when its event is marked *No bill needed*, or when the event is closed --
+- A bill stops counting when it is marked paid, when its event is marked *No bill needed*, or when the event is closed:
   the same day its waiting costs move into Legacy.
 - For a past year, it shows what was billed and unpaid on June 30.
 - The *Owed to LNL* report can show a little more: it also lists bills marked paid for less than they asked, and events
@@ -109,13 +109,13 @@ Workday's balance is the one figure the app can't work out for itself. Record it
 The first balance you ever record is the starting point: every other day's cash is worked out from it, forwards and
 backwards. Each later one is a check, listed under **Workday balances** with what the ledger says for the same day:
 
-- **Agrees** -- all is well.
-- **A difference** -- lines are missing from the ledger (import a wider export, and the YTD Revenue export; see :doc:`import-and-settle`), the
+- **Agrees**: all is well.
+- **A difference**: lines are missing from the ledger (import a wider export, and the YTD Revenue export; see :doc:`import-and-settle`), the
   balance was copied wrong, or a line posted after you read the balance. Workday dates a supplier invoice by the invoice,
   so it can land weeks after that date.
 
 If an account has no Workday balance yet, the page says its cash isn't known and shows only what moved. Any balance
-will do -- today's is fine.
+will do: today's is fine.
 
 .. tip::
     The steadiest starting point is the account's **Beginning Year Balance** from Workday, entered under
@@ -127,7 +127,7 @@ Opening Balances
 ----------------
 
 The money an account held when the books started belongs to its own fund (Legacy, in 226-AG) unless you say otherwise.
-If some of it was SGA's -- say SGA still owed LNL a reimbursement for spending from before the books started -- click
+If some of it was SGA's (say SGA still owed LNL a reimbursement for spending from before the books started) click
 `Opening balances` and enter how much each fund held. Whatever you don't assign stays the account's own money. Saving
 replaces the previous split, so the page always shows the current one.
 
@@ -135,10 +135,10 @@ replaces the previous split, so the page always shows the current one.
 Move Money Between Funds
 ------------------------
 
-Sometimes money changes funds without Workday seeing anything -- for example, covering an overspent budget from LNL's
+Sometimes money changes funds without Workday seeing anything: for example, covering an overspent budget from LNL's
 own money. Click `Move money between funds`, choose the **account**, the **date**, the fund it comes **From** and goes
 **To**, the **amount** and why, and save. No cash moves, so the account's total doesn't change. Both funds are
-normally held in that account, unless the account's own lines were charged to the other fund -- a funding request paid
+normally held in that account, unless the account's own lines were charged to the other fund: a funding request paid
 out of 315-AG, say. If one isn't, the form stops with an amber box: pick a fund held in that account, or, if it's really
 right, tick `Save anyway` and say why. It is then listed on the **Overrides** report. Transfers are listed at the bottom
 of the page and can be deleted there.
@@ -150,10 +150,10 @@ Close the Year
 After June 30, once June's lines are imported and settled, close the year. Click `Close FY26` (or whichever year) on the
 `Balances` tab. The page has four steps:
 
-#. **Still open** -- lines still in the queue, open encumbrances, and whether each account has a June 30 Workday
+#. **Still open**: lines still in the queue, open encumbrances, and whether each account has a June 30 Workday
    balance that agrees with the ledger. None of these stops you closing, because Workday keeps posting into a year for
    weeks after it ends.
-#. **What Workday says on June 30** -- enter each account's June 30 balance from Workday.
+#. **What Workday says on June 30**: enter each account's June 30 balance from Workday.
 #. **Balances that can't just carry forward:**
 
    - An **overspent SGA budget** has to be covered from LNL's own money. This is ticked by default.
@@ -162,7 +162,7 @@ After June 30, once June's lines are imported and settled, close the year. Click
    - An **unspent SGA budget** needs nothing here: SGA takes it back with a Workday line of its own, and settling that line
      to the budget fund brings it to zero.
 
-#. **Close** -- add any notes and click `Close FY26`.
+#. **Close**: add any notes and click `Close FY26`.
 
 Closing records every account's cash and fund balances as they stood, and makes the transfers you chose, dated June 30.
 

@@ -6,7 +6,7 @@ Four layers, tested from the bottom up:
 * **Terms.** WPI's A-E terms, each starting on a fixed day in the break
   before it.
 * **Pricing.** A show's service value, worked out in bulk, has to equal what
-  the events app says, ``lnl_services_subtotal``, for every pricing path -- price
+  the events app says, ``lnl_services_subtotal``, for every pricing path: price
   lists, the original discount, the newer discounts and fees, and 2012 events.
   Shared out across the services, it has to add back up to the cent. What a
   show is charged, SGA-funded or not, has to equal ``cost_total``.
@@ -247,7 +247,7 @@ class PricingTests(Catalogue, TestCase):
 
 class EventPriceTests(Catalogue, TestCase):
     """
-    ``event_prices`` -- what a multi-bill is shared out by -- is the events
+    ``event_prices`` (what a multi-bill is shared out by) is the events
     app's ``cost_total`` on every pricing path, quirks included, and costs the
     same few queries however many events it prices.
     """

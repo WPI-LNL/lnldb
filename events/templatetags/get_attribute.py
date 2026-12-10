@@ -1,3 +1,4 @@
+"""``getattribute``: read an attribute by name in a template, for tables whose columns are chosen in code."""
 import re
 
 from django import template

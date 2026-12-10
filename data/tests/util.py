@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 @override_settings(TEMPLATE_STRING_IF_INVALID='TEMPLATE_WARNING [%s]')
 class ViewTestCase(TestCase):
     def setUp(self):
-        # I have the same password on my luggage!!!
+        # A throwaway login for tests; never a real account.
         self.credentials = {'username': 'testuser',
                             'password': '12345'}
         extra = {'email': 'abc@foo.com',

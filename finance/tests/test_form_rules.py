@@ -8,7 +8,7 @@ and the validators that only fire on input nobody would type on purpose.
 
 The split rules matter most. A formset is the one place several rows are
 written from one submission, so a rule that lives only in ``Model.clean()`` can
-be satisfied row by row and still leave the set as a whole wrong -- a purchase
+be satisfied row by row and still leave the set as a whole wrong: a purchase
 allocated to $900 of its $1,000, or half an expense turned into revenue.
 """
 import datetime
@@ -393,8 +393,8 @@ class BulkReconcileFundingRequestTests(TestCase):
     """
     Charging a whole selection to one award.
 
-    A funding request is spent the same way Legacy is -- as a dozen invoice
-    lines on one export -- so the bar offers FR money and a line
+    A funding request is spent the same way Legacy is (as a dozen invoice
+    lines on one export) so the bar offers FR money and a line
     to charge it to. The pairing rule between them is the one thing the other
     bulk fields have no equivalent of, and it is enforced twice: here, against
     the box the Treasurer has to change, and again per row in the view.

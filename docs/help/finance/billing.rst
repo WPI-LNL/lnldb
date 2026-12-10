@@ -146,14 +146,14 @@ The *Create ISD* tab shows everything to type into Workday, each with a `Copy` b
 - **Memo**: *Lens and Lights services for* and the event's name, or the multi-bill's name. The ingestion queue reads
   the event back out of this memo when the payment arrives, so keep it as it is.
 
-`Bill PDF` opens the invoice. Once the ISD is in Workday, type the number Workday gives it -- such as 25090179-ISD; the
-digits alone will do -- in the box on its row and click `Record ISD`. That records the ISD with the worktag, fund and
+`Bill PDF` opens the invoice. Once the ISD is in Workday, type the number Workday gives it (such as 25090179-ISD; the
+digits alone will do) in the box on its row and click `Record ISD`. That records the ISD with the worktag, fund and
 amount on the row, dated today, moves the bill to *Waiting on approval*, and stops the client changing the worktag. To
 record anything different, such as another amount or an earlier day, click `Change` for the whole form.
 
 An ISD number normally pays one bill, so the page stops on one that is already on another bill. It also stops on a
 worktag or an ISD number that doesn't look like Workday's, and on an ISD created after today. If it's a typo, fix it.
-If it's really what happened -- Workday paid two bills with one ISD, say -- tick `Save anyway`, write one line under
+If it's really what happened (Workday paid two bills with one ISD, say) tick `Save anyway`, write one line under
 **Why**, and save. The bill's ISD page then shows *Saved despite a check* with your reason, and it is on the
 **Overrides** report.
 
@@ -206,7 +206,7 @@ whether it is paid. Undoing or removing the payment a bill was marked paid from,
 the bill unpaid again when what is left received no longer covers it; a bill marked paid by hand, saying how, is left
 alone.
 
-Every change to a bill or a multi-bill -- marked paid or unpaid, sent, its worktag or ISD, its charges and total -- is
+Every change to a bill or a multi-bill (marked paid or unpaid, sent, its worktag or ISD, its charges and total) is
 kept in its history, with who made it and when. The site admin shows it.
 
 The client's own billing contacts can see an event's bills on its page, but not the buttons that change them, which

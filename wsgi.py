@@ -1,3 +1,4 @@
+"""A WSGI entry point at the repository root, for servers that look for ``wsgi.py`` there."""
 import os
 
 from django.core.wsgi import get_wsgi_application

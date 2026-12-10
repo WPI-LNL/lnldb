@@ -1,3 +1,5 @@
+"""Slack messages, as Block Kit blocks: the welcome message, crew chief and report notifications, and event
+edit notices. Each function returns the blocks; ``slack.api.slack_post`` sends them."""
 from django.shortcuts import reverse
 
 from .api import lookup_user, user_profile

@@ -1,3 +1,8 @@
+"""Form tools shared across apps.
+
+``FieldAccessForm`` decides field by field what one person may do on a form: edit, read only, or not see. Its
+subclasses list ``FieldAccessLevel`` rules in an inner ``FieldAccess`` class; see the class for how they combine.
+"""
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.layout import LayoutObject, Submit
 from crispy_forms.utils import TEMPLATE_PACK, render_field
@@ -7,17 +12,19 @@ from django.forms import FileField
 
 __author_orig__ = 'Killarny'
 __author__ = 'Jake Merdich'
-# Taken from https://djangosnippets.org/snippets/1148/ (it was exactly what I needed)
+# FieldAccessForm comes from https://djangosnippets.org/snippets/1148/.
 
 
 def form_footer(return_text="Save", *args):
+    """A form's Save button row, with any other buttons after it."""
     return FormActions(
         Submit('save', return_text), *args
     )
 
 
 class FieldAccessLevel:
-    """Represents an access level for a form."""
+    """One rule for a ``FieldAccessForm``: if ``rule(user, instance)`` is true, the fields in ``enable`` become
+    editable and the fields in ``exclude`` are removed."""
 
     def __init__(self, rule, enable=None, exclude=None):
         self.rule = rule
@@ -26,8 +33,11 @@ class FieldAccessLevel:
 
 
 class FieldAccessForm(forms.ModelForm):
-    """This class will grant or deny access to individual fields according
-    to simple rules.
+    """A model form whose fields are editable, read-only or removed, depending on who is filling it in.
+
+    Every ``FieldAccessLevel`` whose rule passes adds its fields. A field some passing level excludes is removed. A
+    field some passing level enables is editable. Every other field is shown read-only and ignored on save. A
+    superuser can edit everything. The form keeps the person as ``self.user``.
 
     Example:
 
@@ -42,10 +52,9 @@ class FieldAccessForm(forms.ModelForm):
         super(FieldAccessForm, self).__init__(*args, **kwargs)
         self.user = request_user
         if self.user.is_superuser:
-            # superuser has full access to all fields
             return
         instance = kwargs.get('instance', None)
-        # get available access levels
+        # Rules can be on the form or on the model.
         access_levels = list()
         for FieldAccess in (getattr(self, 'FieldAccess', None),
                             getattr(self.Meta.model, 'FieldAccess', None)):
@@ -55,8 +64,6 @@ class FieldAccessForm(forms.ModelForm):
                 if attr.startswith('_'):
                     continue
                 access_levels += [getattr(FieldAccess, attr)]
-        # for any access level which the user falls under, retrieve the field
-        # access data for those levels
         enable = []
         exclude = []
         for level in access_levels:
@@ -67,7 +74,7 @@ class FieldAccessForm(forms.ModelForm):
             if level.exclude:
                 exclude += level.exclude
 
-        # disable all fields except those in enable or exclude
+        # Remove the excluded fields, and make every field that wasn't enabled read-only.
         for field_name, field in list(self.fields.items()):
             if exclude and field_name in exclude:
                 self.fields.pop(field_name)
@@ -80,11 +87,7 @@ class FieldAccessForm(forms.ModelForm):
 
     def _clean_fields(self):
         for name, field in self.fields.items():
-            # value_from_datadict() gets the data from the data dictionaries.
-            # Each widget type knows how to retrieve its own data, because some
-            # widgets split data over several HTML fields.
-
-            # ignore errors and don't store values if a field is disabled
+            # A read-only field is skipped: what the browser sent for it is ignored.
             if getattr(field, 'disabled', False):
                 continue
 
@@ -104,6 +107,9 @@ class FieldAccessForm(forms.ModelForm):
 
 
 class DynamicFieldContainer(LayoutObject):
+    """A crispy-forms layout piece that draws its fields only if the form still has them, so a layout can name
+    fields a ``FieldAccessForm`` may have removed."""
+
     def __init__(self, *fields):
         self.fields = fields
 
@@ -113,6 +119,6 @@ class DynamicFieldContainer(LayoutObject):
             try:
                 fields += render_field(field, form, context, template_pack=template_pack)
             except Exception:
-                # I really wish dcf had better exception handling
+                # The field was removed for this person: draw nothing.
                 continue
         return fields

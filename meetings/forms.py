@@ -1,3 +1,4 @@
+"""Meeting forms: new and edit (one form, with repeats), attachments, and the two kinds of notice."""
 import datetime
 
 from ajax_select.fields import AutoCompleteSelectMultipleField
@@ -64,9 +65,9 @@ class MeetingAdditionForm(FieldAccessForm):
                                       required=False)
     meeting_type = forms.ModelChoiceField(queryset=MeetingType.objects.filter(archived=False), required=True,
                                           label="Type")
-    attachments = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB
+    attachments = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB each
                                  required=False, label="Open attachments")
-    attachments_private = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB
+    attachments_private = MultiFileField(max_file_size=1024 * 1024 * 20,  # 20 MB each
                                          label="Closed attachments",
                                          required=False)
     minutes = forms.CharField(widget=EasyMDEEditor(), required=False, label="Open minutes")
@@ -116,9 +117,11 @@ class MeetingAdditionForm(FieldAccessForm):
                                                                                                 microsecond=0))
 
     def _times_editable(self):
+        """True if this person may change the date and times (otherwise they're read-only and not checked)."""
         return all(name in self.fields and not self.fields[name].disabled for name in ('date', 'start', 'end'))
 
     def clean(self):
+        """Work out the stored start and duration from the date, start and end, and the repeat dates."""
         cleaned = super(MeetingAdditionForm, self).clean()
         if not self._times_editable():
             return cleaned
@@ -164,6 +167,7 @@ class MeetingAdditionForm(FieldAccessForm):
         return dates
 
     def save(self, commit=True):
+        """Save the meeting with the start and duration worked out in ``clean``."""
         meeting = super(MeetingAdditionForm, self).save(commit=False)
         if 'datetime' in self.cleaned_data:
             meeting.datetime = self.cleaned_data['datetime']
@@ -175,6 +179,8 @@ class MeetingAdditionForm(FieldAccessForm):
 
 
 class MtgAttachmentEditForm(forms.ModelForm):
+    """Rename, replace, open or close one attachment, with a Delete link."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.add_input(Submit('submit', 'Submit'))
@@ -191,6 +197,9 @@ class MtgAttachmentEditForm(forms.ModelForm):
 
 
 class AnnounceSendForm(forms.ModelForm):
+    """A meeting notice. Offers events with setup from 4 days before the meeting to 9 days after, never sensitive
+    or test events."""
+
     def __init__(self, meeting, *args, **kwargs):
         super(AnnounceSendForm, self).__init__(*args, **kwargs)
         now = meeting.datetime
@@ -234,6 +243,9 @@ class AnnounceSendForm(forms.ModelForm):
 
 
 class AnnounceCCSendForm(forms.ModelForm):
+    """A crew list notice. Offers events with setup from 4 days before the meeting to 17 days after, never
+    sensitive or test events."""
+
     def __init__(self, meeting, *args, **kwargs):
         now = meeting.datetime
         twodaysago = now + datetime.timedelta(days=-4)
@@ -273,4 +285,3 @@ class AnnounceCCSendForm(forms.ModelForm):
         widgets = {
             'addtl_message': EasyMDEEditor()
         }
-        # events = forms.ModelMultipleChoiceField(queryset=Event.objects.all(),required=False)

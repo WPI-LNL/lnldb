@@ -38,8 +38,8 @@
 
     {% if stage == 'ready' %}
         {% comment %}
-            One form for the whole tab, so events ticked anywhere on it -- on
-            their own or in bulk -- go to the new multi-bill together.
+            One form for the whole tab, so events ticked anywhere on it (on
+            their own or in bulk) go to the new multi-bill together.
         {% endcomment %}
         <form method="get" action="{% url 'finance:multibill-new' %}">
             {% if ready.not_sent %}
@@ -443,7 +443,7 @@
                                 {% endif %}
                                 {% if stage != 'paid' and not item.covered %}
                                     {% comment %}
-                                        A bill can be paid at any stage -- cash or a check before the
+                                        A bill can be paid at any stage: cash or a check before the
                                         worktag came back, or one from before the books start.
                                     {% endcomment %}
                                     <a href="{{ item.paid_url }}?next={{ here|urlencode }}" class="btn btn-outline-secondary" title="Paid by cash or check, or before the books start: give the day and how">Mark paid…</a>

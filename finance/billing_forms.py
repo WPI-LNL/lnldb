@@ -161,8 +161,8 @@ class MultiBillForm(forms.ModelForm):
     own charges, worked out by :meth:`MultiBilling.breakdown` and saved when
     the form is.
 
-    Events with different clients may share a bill -- a run of films booked
-    partly under "LNL" and partly under "LNL + SocComm Films" is one bill --
+    Events with different clients may share a bill (a run of films booked
+    partly under "LNL" and partly under "LNL + SocComm Films" is one bill)
     but only once the Treasurer has seen the clients listed and ticked the
     box. The box appears only when the chosen events disagree.
     """
@@ -190,8 +190,8 @@ class MultiBillForm(forms.ModelForm):
 
         # The box is offered only when the events disagree about their client:
         # the ones submitted, or, before anything is, the ones already on the
-        # bill -- which were confirmed when it was made, so the box starts
-        # ticked -- or the ones ticked on the Billing page, which were not.
+        # bill (which were confirmed when it was made, so the box starts
+        # ticked) or the ones ticked on the Billing page, which were not.
         self.clients = self._submitted_clients()
         fields = ['events', 'org']
         if len(self.clients) > 1:
@@ -205,7 +205,7 @@ class MultiBillForm(forms.ModelForm):
     def _submitted_clients(self):
         """
         The client tally of the events in the submitted data, before it is
-        validated -- or, on a form not yet submitted, of the bill's own events,
+        validated, or, on a form not yet submitted, of the bill's own events,
         or of the events it starts with ticked.
         """
         if not self.is_bound:
@@ -371,8 +371,8 @@ class BillPaidForm(forms.Form):
     Workday.
 
     ``covered`` says whether the payments filed against the bill add up to
-    it. When they do, how it was paid may be left blank. When they do not --
-    cash, a check, a bill from before the books start -- it must be said, so
+    it. When they do, how it was paid may be left blank. When they do not
+    (cash, a check, a bill from before the books start) it must be said, so
     that a bill marked paid with no payment behind it always says why.
     """
     date_paid = forms.DateField(label="Paid on", widget=forms.DateInput(attrs={'type': 'date'}))
@@ -406,8 +406,8 @@ class BillPaidForm(forms.Form):
 # What a bill is charged to in Workday
 #
 # The worktag usually comes back through the bill's own form, on the event. A
-# client who replies by email instead -- and every multi-bill's client, since
-# a multi-bill has no form -- has it recorded by the Treasurer. Recording the
+# client who replies by email instead (and every multi-bill's client, since
+# a multi-bill has no form) has it recorded by the Treasurer. Recording the
 # ISD then takes the worktag, the fund and the amount it charged, and the
 # number Workday gave it.
 # ---------------------------------------------------------------------------
@@ -596,8 +596,8 @@ def set_entered_into_workday(events, entered):
 
 def clear_isd(bill, events):
     """
-    Take a recorded ISD off a bill -- one entered by mistake, or cancelled in
-    Workday -- so it is back at *Create ISD*, and unlock its events' worktag
+    Take a recorded ISD off a bill (one entered by mistake, or cancelled in
+    Workday) so it is back at *Create ISD*, and unlock its events' worktag
     form. The worktag stays.
     """
     bill.isd_number = None

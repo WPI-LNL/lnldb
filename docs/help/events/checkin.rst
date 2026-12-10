@@ -2,7 +2,7 @@
 Checking into an Event
 ======================
 
-In order to obtain credit for both gaining and maintaining active membership, LNL has an electronic system for keeping
+To obtain credit for both gaining and maintaining active membership, LNL has an electronic system for keeping
 track of the events members attend. Members are expected to check in when they arrive at the event and check out when
 they leave the event.
 
@@ -17,7 +17,7 @@ Mobile
 ^^^^^^
 
 To check in and out of an event on a mobile device, you can use the `Check In` and `Check Out` buttons located on the
-home page of the LNLDB. Alternatively, you may navigate to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_.
+home page of the LNLDB. Alternatively, you can go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_.
 
 .. image:: ../../_static/img/event-checkin/mobile-checkin.png
     :align: center
@@ -26,7 +26,7 @@ home page of the LNLDB. Alternatively, you may navigate to `lnl.wpi.edu/crew <ht
 Desktop
 ^^^^^^^
 
-To check in and out of an event from desktop, navigate to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_.
+To check in and out of an event from desktop, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_.
 
 -----
 

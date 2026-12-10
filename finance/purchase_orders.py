@@ -3,8 +3,8 @@ Workday's Purchase Order Status report -> encumbrances.
 
 The report lists every PO line for the fiscal year with its memo, its money and
 the supplier invoices charged to it so far. Read alongside the ledger, it says
-exactly what is still to be charged on each line, and the memo -- the same memo
-the charge will carry into the journal -- says where it goes. So the
+exactly what is still to be charged on each line, and the memo (the same memo
+the charge will carry into the journal) says where it goes. So the
 encumbrances a Treasurer used to type from each order can be proposed instead,
 filled in by the queue's own rules, and written with one click.
 
@@ -12,8 +12,8 @@ Nothing here writes on upload. :func:`read_purchase_orders` parses the file,
 :func:`build_review` works out what it would change, and only
 :func:`apply_review`, after the Treasurer has looked, saves anything.
 
-How much to encumber is the line's obligation -- goods plus its share of
-freight, tax and other charges, which is what the journal will charge -- less
+How much to encumber is the line's obligation (goods plus its share of
+freight, tax and other charges, which is what the journal will charge) less
 what the ledger has already been charged for it. A journal line belongs to a PO
 line when Workday lists its invoice on the line and its memo is the line's memo
 (:func:`ledger_charges`). That figure agrees with Workday's own Obligation
@@ -97,8 +97,8 @@ def parse_invoices(cell):
 
 def parse_worktags(cell):
     """
-    The Worktags cell -- "Fund: 810-FD Agency", "Tracking: SGA Funding Request",
-    one per line -- as a dict keyed the way the journal importer keys its
+    The Worktags cell ("Fund: 810-FD Agency", "Tracking: SGA Funding Request",
+    one per line) as a dict keyed the way the journal importer keys its
     columns, so a PO line and its journal line answer ``worktag()`` alike.
     """
     out = {}
@@ -596,7 +596,7 @@ def _hand_text(entry):
 def _brand(supplier):
     """
     The word a supplier goes by: its first that isn't a common word or a single
-    letter -- "B&H", "Amazon", "Home" of "The Home Depot" -- or ``''``.
+    letter ("B&H", "Amazon", "Home" of "The Home Depot") or ``''``.
     """
     for word in re.findall(r'[a-z0-9&]+', (supplier or '').lower()):
         if len(word) > 1 and word not in COMMON_WORDS:
@@ -742,8 +742,8 @@ def waiting_in_queue(transactions):
 
 def _over_warning(sga_line_pk, needed, cache, waiting=ZERO):
     """
-    A warning when encumbering ``needed`` more on an SGA line -- a funding
-    request's or a budget's -- takes it past what it has left, or ``''``.
+    A warning when encumbering ``needed`` more on an SGA line (a funding
+    request's or a budget's) takes it past what it has left, or ``''``.
 
     The encumbrance stays on that line either way. Running short is the
     Treasurer's to resolve, and nothing is ever moved to another fund to make
@@ -773,7 +773,7 @@ def _over_warning(sga_line_pk, needed, cache, waiting=ZERO):
 
 def _fund_named_in(memo):
     """
-    The fund a memo names in words -- "Workbox, Cases, Legacy" -- or ``None``.
+    The fund a memo names in words ("Workbox, Cases, Legacy") or ``None``.
     The suggestions don't read this (only a request number decides the fund
     from a memo), so it is only used to point out a disagreement.
     """
@@ -867,8 +867,8 @@ def _needs_you(po_line, suggestions, day=None):
 
 def _spread(entries, total):
     """
-    ``[Adjustment]`` giving ``entries`` -- one PO line's open encumbrance
-    lines -- ``total`` between them, each in proportion to what it holds now,
+    ``[Adjustment]`` giving ``entries`` (one PO line's open encumbrance
+    lines) ``total`` between them, each in proportion to what it holds now,
     so a line split two thirds SGA stays two thirds SGA. The last takes the
     rounding cent.
     """
@@ -899,8 +899,8 @@ def _keep_in_step(review, key, line, saved, entries, transactions, left_cache):
     line counted as needing nothing.
 
     Hand edits stand. The encumbrance changes only when Workday's own figure for
-    the line changed since the last upload -- by the same amount, so whatever
-    the Treasurer did to it is kept -- or when the ledger shows it short: less
+    the line changed since the last upload (by the same amount, so whatever
+    the Treasurer did to it is kept) or when the ledger shows it short: less
     held than is still to be charged, which a credit settled without going back
     on the encumbrance leaves behind. While a charge for the line is still
     waiting in the queue, the ledger's figure isn't judged at all: the charge
@@ -1030,7 +1030,7 @@ def _charged_already(done_lines, charges, exclude):
     """
     *Finished* groups, not ticked, for hand-made encumbrance lines that look
     like a PO line the ledger has charged and that nothing more will be charged
-    on -- the double count that settling the charge the ordinary way leaves.
+    on: the double count that settling the charge the ordinary way leaves.
 
     It is the same resemblance that proposes a hand-made encumbrance for
     replacement (:func:`_adoptions`), so it is only a resemblance: the line is
@@ -1079,7 +1079,7 @@ def build_review(po_file):
 
     Every open PO line still owed money is either already encumbered (left
     alone), charged and credited back, taken over by a hand-made encumbrance that
-    looks like it, or proposed new -- under *Needs you* when its memo doesn't
+    looks like it, or proposed new: under *Needs you* when its memo doesn't
     say enough to fill it in.
     """
     review = Review(po_file)
@@ -1710,9 +1710,9 @@ def suggest_po_refund_target(txn):
     """
     The purchase a supplier's credit gives back, found through its PO line.
 
-    A credit for a wrong shipment rarely mirrors one bill line for line -- the
+    A credit for a wrong shipment rarely mirrors one bill line for line (the
     Color Force lenses were billed $1,587.60 for 14 and credited $226.80 at a
-    time -- so :func:`finance.suggestions.suggest_refund_target` can't see it.
+    time) so :func:`finance.suggestions.suggest_refund_target` can't see it.
     When the report puts the credit exactly on a PO line, the purchases charged
     to that line are the ones it can give back to. It is filled in when they
     are all charged the same way, which is what decides where the money goes
@@ -1776,8 +1776,8 @@ def give_back_to_encumbrance(refund, user=None):
     encumbrance when it is matched; settled as a refund, its credit would hand
     the money back to the SGA line while the encumbrance stayed short, and the
     line would look richer by a bill every round. So, while Workday still holds
-    the PO open, the credit goes back on the encumbrance -- at most what its
-    bill drew, less what earlier credits on the bill put back -- and every round
+    the PO open, the credit goes back on the encumbrance (at most what its
+    bill drew, less what earlier credits on the bill put back) and every round
     nets to nothing. A bill that didn't come from the encumbrance gives nothing
     back, and neither does a credit on a closed or cancelled order.
 

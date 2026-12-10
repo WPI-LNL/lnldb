@@ -5,8 +5,8 @@ Five layers, tested from the bottom up:
 
 * **The rules.** A revenue source can name the fund its money goes into, and
   then decides it. Money in a fund that draws on funding requests names the
-  request SGA is paying for -- on the way in a reimbursement, on the way out
-  money SGA took back -- and never one of the request's lines as well.
+  request SGA is paying for (on the way in a reimbursement, on the way out
+  money SGA took back) and never one of the request's lines as well.
 * **What SGA owes.** Spending that has reached Workday, less what SGA has paid
   for it, plus whatever was owed when the books started; aged by the oldest
   spending still unpaid.

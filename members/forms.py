@@ -1,3 +1,4 @@
+"""Training forms: record a session, edit one, add people, and change, revoke or restore one person's record."""
 from datetime import date
 
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
@@ -38,6 +39,7 @@ class TrainerCheckMixin(forms.Form):
     layout_fields = ()
 
     def build_helper(self, submit='Save'):
+        """The form's layout; Record anyway is added once it has been offered."""
         self.helper = FormHelper()
         self.helper.help_text_inline = True
         self.submit_label = submit
@@ -51,6 +53,7 @@ class TrainerCheckMixin(forms.Form):
         return Layout(*fields, FormActions(Submit('save', self.submit_label)))
 
     def check_trainer(self, cleaned_data):
+        """Refuse a trainer who wasn't qualified on the day, and offer Record anyway."""
         training_type, trainer, day = (cleaned_data.get(k) for k in ('training_type', 'trainer', 'date'))
         if training_type is None or day is None or 'trainer' not in cleaned_data:
             return
@@ -79,6 +82,7 @@ class TrainingForm(TrainerCheckMixin):
         self.build_helper()
 
     def clean_date(self):
+        """A session can't be in the future."""
         if self.cleaned_data['date'] > date.today():
             raise ValidationError('This date must not be in the future.')
         return self.cleaned_data['date']
@@ -115,11 +119,13 @@ class TrainingEditForm(TrainerCheckMixin, forms.ModelForm):
         self.build_helper()
 
     def clean_date(self):
+        """A session can't be in the future."""
         if self.cleaned_data['date'] > date.today():
             raise ValidationError('This date must not be in the future.')
         return self.cleaned_data['date']
 
     def clean(self):
+        """The trainer can't also be trained in the session, and must pass the trainer check."""
         cleaned_data = super().clean()
         trainer = cleaned_data.get('trainer')
         if trainer is not None and self.instance.trainees.filter(person=trainer).exists():
@@ -129,6 +135,7 @@ class TrainingEditForm(TrainerCheckMixin, forms.ModelForm):
         return cleaned_data
 
     def save(self, commit=True):
+        """Save; if asked, move the people who still had the old default expiry to the new one."""
         training = super().save(commit=commit)
         if commit and self.cleaned_data.get('apply_expiry') and training.expiration_date != self.old_expiry:
             for trainee in self.following:
@@ -151,6 +158,7 @@ class AddPeopleForm(forms.Form):
         self.helper.layout = Layout('people', 'expiration_date', FormActions(Submit('save', 'Add')))
 
     def clean_people(self):
+        """Nobody already in the session, and not the trainer."""
         people = get_user_model().objects.filter(pk__in=self.cleaned_data['people'])
         if self.training.trainer_id and any(p.pk == self.training.trainer_id for p in people):
             raise ValidationError('{} is the trainer, so they cannot also be trained in this session.'.format(

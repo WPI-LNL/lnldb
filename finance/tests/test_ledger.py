@@ -2,7 +2,7 @@
 The spreadsheet ledger: its facets, and the guard rails on its bulk actions.
 
 The ledger is the page people read the year off, so a filter that silently
-returns the wrong rows is worse than one that errors -- nothing on screen would
+returns the wrong rows is worse than one that errors: nothing on screen would
 say so. Every facet is tested for what it includes *and* what it leaves out.
 
 The bulk bar is tested hardest of all. It writes to many rows at once from one
@@ -230,7 +230,7 @@ class LedgerSortTests(LedgerRowsTestCase):
     def test_the_project_column_sorts_as_its_dropdown_nests_them(self):
         """
         Each project's sub-projects come straight after it, as in the Project
-        dropdown -- not filed alphabetically among the top-level projects.
+        dropdown: not filed alphabetically among the top-level projects.
         """
         child = ProjectTag.objects.create(name='Chain hoists', parent=self.tag)
         self.repair.project_tag = child
@@ -296,7 +296,7 @@ class BulkActionGuardTests(FinanceViewTestCase):
     def test_a_fund_is_assigned_to_revenue_as_well(self):
         """
         Money coming in goes into a fund, so a mixed selection takes the fund
-        on every row -- an SGA reimbursement filed to the wrong fund is fixed
+        on every row: an SGA reimbursement filed to the wrong fund is fixed
         the same way as a purchase.
         """
         response = self._act('fund_source', fund('legacy').pk, [self.expense, self.income])
@@ -380,7 +380,7 @@ class BulkActionGuardTests(FinanceViewTestCase):
         Every row is validated on its own rather than trusting the selection.
 
         ``save()`` does not validate, so a row written by a migration or from
-        the shell can be legal to the database and invalid to ``clean()`` --
+        the shell can be legal to the database and invalid to ``clean()``:
         here, revenue naming neither an event nor a revenue type. Touching it
         in bulk must report it, not save it and not abandon the whole action.
         """

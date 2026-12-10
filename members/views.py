@@ -1,3 +1,5 @@
+"""Training pages: sessions, recording and editing them, one person's record, revoke and restore, and the CPD
+authorization list. ``docs/reference/members.rst`` says who can do what."""
 from datetime import date, timedelta
 
 from django.contrib import messages
@@ -52,6 +54,7 @@ def _next_or(request, default):
 
 
 def _session_url(training):
+    """The session's page."""
     return reverse('members:training:session', args=(training.pk,))
 
 
@@ -264,6 +267,7 @@ def restore_training(request, pk):
 
 
 @login_required
+# Open to anyone logged in: the permission check below is switched off.
 #@permission_required('members.view_authorization', raise_exception=True)
 @require_GET
 def authorization(request):

@@ -1,3 +1,4 @@
+"""Mixins for class-based views: who may open the page, and what the form and template get."""
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied
@@ -5,11 +6,12 @@ from django.utils.decorators import method_decorator
 
 from helpers.challenges import is_officer
 
-
 # flake8: noqa
 
 
 class LoginRequiredMixin(object):
+    """Logged-in people only; a deactivated account is logged out."""
+
     @method_decorator(login_required)
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_active:
@@ -19,6 +21,8 @@ class LoginRequiredMixin(object):
 
 
 class OfficerMixin(object):
+    """Officers only. Unused."""
+
     @method_decorator(user_passes_test(is_officer, ))
     def dispatch(self, request, *args, **kwargs):
         if 'Officer' not in request.user.groups:
@@ -27,9 +31,9 @@ class OfficerMixin(object):
 
 
 class HasPermMixin(object):
+    """People with the global permission (or every permission) in ``perms``. Login is required first."""
     perms = []
 
-    # assumed you have to log in to have any permissions...
     @method_decorator(login_required)
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_active:
@@ -44,18 +48,20 @@ class HasPermMixin(object):
 
 
 class HasPermOrTestMixin(object):
+    """People who pass the view's own ``user_passes_test`` (usually an object permission), or else have the
+    global permission in ``perms``. Login is required first."""
     perms = []
 
     def user_passes_test(self, request, *args, **kwargs):
+        """The view's own test. Subclasses must write it."""
         raise NotImplementedError
 
-    # assumed you have to log in to have any permissions...
     @method_decorator(login_required)
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_active:
             logout(request)
         if self.user_passes_test(request, *args, **kwargs):
-            pass  # don't check for perms; we're good.
+            pass  # passed the view's own test: no permission needed
         elif isinstance(self.perms, str):
             if not request.user.has_perm(self.perms):
                 raise PermissionDenied
@@ -66,6 +72,7 @@ class HasPermOrTestMixin(object):
 
 
 class SetFormMsgMixin(object):
+    """Puts the view's ``msg`` in the template as the page's heading."""
     msg = None
 
     def get_context_data(self, **kwargs):
@@ -75,6 +82,8 @@ class SetFormMsgMixin(object):
 
 
 class ConditionalFormMixin(object):
+    """Passes the person to the form as ``request_user``, as ``FieldAccessForm`` needs."""
+
     def get_form_kwargs(self):
         kwargs = super(ConditionalFormMixin, self).get_form_kwargs()
         if kwargs is None:

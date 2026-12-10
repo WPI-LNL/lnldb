@@ -4,7 +4,7 @@ Find bank lines whose columns were shifted by a bad CSV parse, and retire them.
 Between the first Workday imports and the fix in :func:`finance.importers._read_csv`,
 ``csv.Sniffer`` was allowed to choose the whole dialect rather than only the
 delimiter. On some exports it guessed ``doublequote=False``, which breaks the
-RFC-4180 ``""`` escape -- so a memo containing a quote (``Stereo 1/4" cables``)
+RFC-4180 ``""`` escape, so a memo containing a quote (``Stereo 1/4" cables``)
 split at its own commas instead of staying one cell. Everything to the right of
 that memo shifted one or more columns: the memo tail landed in Fund, Fund landed
 in Ledger Account, and Student Organization and Program fell off the end.
@@ -17,8 +17,8 @@ Such a row imports and reads plausibly. Its damage shows up twice:
   version of the same line from the next export is not recognised as a
   duplicate. The charge is then in the ledger twice.
 
-This command finds those rows by the one mark the shift always leaves -- a
-worktag holding something that is not a worktag -- pairs each with the correctly
+This command finds those rows by the one mark the shift always leaves (a
+worktag holding something that is not a worktag) pairs each with the correctly
 parsed line if one has since been imported, moves any allocation slices across,
 and hard-deletes the bad row.
 
@@ -42,7 +42,7 @@ from finance.models import ParsedTransaction, WorkdayTransaction
 
 #: A Fund worktag reads like ``810-FD Agency``: digits, a hyphen, a code. Anything
 #: else in that column is a fragment of some other cell that arrived there by a
-#: column shift -- it is the narrowest test that caught every known case without
+#: column shift; it is the narrowest test that caught every known case without
 #: touching a legitimate row.
 FUND_PATTERN = re.compile(r'^\d+\s*-\s*[A-Za-z]{2,}')
 
@@ -53,7 +53,7 @@ def looks_misaligned(txn):
 
     Only Fund is tested. It is the first column after the two memos, so it is
     the first to be hit by a memo that split, and it has the strictest shape of
-    any worktag -- which makes "this is not a Fund" a safe thing to assert.
+    any worktag, which makes "this is not a Fund" a safe thing to assert.
     """
     fund = (txn.worktag('fund') or '').strip()
     return bool(fund) and not FUND_PATTERN.match(fund)
@@ -124,7 +124,7 @@ class Command(BaseCommand):
         """
         The correctly parsed version of ``txn``, if one has been imported.
 
-        Matched on date, amount, document and payee -- the fields that come off
+        Matched on date, amount, document and payee: the fields that come off
         their own columns and so survive the shift that ruined the rest. A
         candidate must itself look well-formed, or a second damaged copy of the
         same line would qualify.

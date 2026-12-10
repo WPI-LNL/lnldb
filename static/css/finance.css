@@ -446,7 +446,7 @@
 .fin-field-error { color: var(--fin-alert); font-size: 12px; margin-top: 3px; max-width: 240px; }
 /* A finished row recedes, but its confirmation does not.
    ``opacity`` on the row faded everything inside it, the success message
-   included -- and a child cannot be more opaque than its parent, so no rule on
+   included, and a child cannot be more opaque than its parent, so no rule on
    the message could win it back. The row's own parts are faded individually
    instead, which leaves the message at full strength where it belongs. */
 .fin-queue-done > .fin-queue-head,
@@ -492,7 +492,7 @@
     transition: background-color 0.4s ease;
 }
 
-/* Two pickers stacked in one split-table cell -- an FR line over the request
+/* Two pickers stacked in one split-table cell: an FR line over the request
    SGA paid for. Each is a wrapper (.mb-3) so routing.js can hide one without
    hiding the cell, which would shift every column after it. */
 .fin-cell-group { margin-bottom: 4px; }
@@ -545,7 +545,7 @@ tr.fin-row-projection { --bs-table-bg: var(--fin-projection-bg); }
 
 /*
  * An entry filed on the opposite side from the account that paid for it. Not
- * an error -- SGA reimburses one account for the other's spending -- so it is
+ * an error (SGA reimburses one account for the other's spending) so it is
  * marked rather than flagged.
  */
 .fin-cross-badge { color: var(--fin-warn); font-size: 11px; margin-left: 4px; cursor: help; }
@@ -568,12 +568,12 @@ tr.fin-row-projection { --bs-table-bg: var(--fin-projection-bg); }
 .fin-bulk-bar.is-visible { transform: translateY(0); }
 .fin-bulk-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fin-bulk-count { font-weight: 600; margin-right: 4px; }
-/* The queue's bar carries several pickers rather than one -- fund, request,
-   FR line, category, project -- so each says which it is: a row of unlabelled
+/* The queue's bar carries several pickers rather than one (fund, request,
+   FR line, category, project) so each says which it is: a row of unlabelled
    dropdowns is a guessing game. */
 .fin-bulk-label { font-weight: 400; font-size: 12px; margin: 0 -4px 0 4px; opacity: 0.85; }
 
-/* The bar carries two different actions on one selection -- reconcile these
+/* The bar carries two different actions on one selection: reconcile these
    rows with the same routing, or draw them all from one reservation. The word
    between them is what stops the second dropdown reading as a third field of
    the first action. */
@@ -611,7 +611,7 @@ tr.fin-row-projection { --bs-table-bg: var(--fin-projection-bg); }
 .fin-bulk-check input { margin: 0; }
 
 /* The bar is dark and sets color on itself, and a form control that inherits
-   that colour keeps its own light background -- which is white text on a white
+   that colour keeps its own light background, which is white text on a white
    dropdown. Every control in here states both colours rather than inheriting
    half of them, so a widget that arrives without form-control is still
    readable. */
@@ -775,8 +775,8 @@ input.hidden-file-input { display: none; }
 
 /* ---- "Already encumbered?" -------------------------------------------------
    One strip above the routing form. Deliberately quieter than the Allocate
-   button below it -- most lines were never encumbered, so this is a question
-   being asked, not the expected next action -- but tinted warning rather than
+   button below it (most lines were never encumbered, so this is a question
+   being asked, not the expected next action) but tinted warning rather than
    plain, because reconciling past an open encumbrance is the one mistake on
    this page that charges a budget line twice and leaves no trace. */
 .fin-encumbrance-match {
@@ -952,7 +952,7 @@ input.hidden-file-input { display: none; }
 }
 
 /* A box filled in from a stated default rather than from anything the export
-   said. Same shape as the caption above -- it is still not clickable -- but
+   said. Same shape as the caption above (it is still not clickable) but
    warm rather than grey, because this is the one autofilled answer nobody
    actually asserted and therefore the one worth a second look. */
 .fin-note-default {
@@ -1085,7 +1085,7 @@ input.hidden-file-input { display: none; }
 
 /* Chart tooltips live on <body>, not inside the canvas.
    Chart.js paints its own tooltip onto the canvas, which means it can never be
-   wider than the chart -- and these doughnuts are 150px across while their
+   wider than the chart, and these doughnuts are 150px across while their
    labels run to fifty characters, so the text was simply cut off at the edge.
    As an ordinary element it is sized by its content and clamped to the
    viewport by charts.js instead. */
@@ -1188,7 +1188,7 @@ input.hidden-file-input { display: none; }
 /* ---- Reports ---------------------------------------------------------------- */
 .fin-report-table td, .fin-report-table th { white-space: nowrap; }
 .fin-report-table td:first-child { white-space: normal; min-width: 180px; }
-/* A column of sentences -- what a page said, why -- wraps rather than pushing the rest off. */
+/* A column of sentences (what a page said, why) wraps rather than pushing the rest off. */
 .fin-report-table td.fin-wrap { white-space: normal; min-width: 200px; }
 .fin-report-total td {
     font-weight: 600;

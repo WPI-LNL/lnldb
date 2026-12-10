@@ -7,7 +7,7 @@ Five layers, tested from the bottom up:
   is still the event's cost, but not LNL's: it does not count against the
   margin, cannot make an event a loss, and is not set against event billing.
 * **The period.** A fiscal year, the part of one so far, any dates, or every
-  year -- and the same dates a year earlier to compare against.
+  year, and the same dates a year earlier to compare against.
 * **The reports.** Income and spending year over year, fund balances, events,
   and what LNL is owed, each checked against figures small enough to add up
   by hand.

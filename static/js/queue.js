@@ -79,7 +79,7 @@
             $zone.removeClass('is-dragover');
             var files = e.originalEvent.dataTransfer && e.originalEvent.dataTransfer.files;
             if (files && files.length) {
-                // Assigning to .files keeps the plain form POST working -- no
+                // Assigning to .files keeps the plain form POST working: no
                 // XHR needed, so CSRF and the normal redirect flow are unchanged.
                 try {
                     $input[0].files = files;
@@ -115,7 +115,7 @@
        The moment you notice you filed a line wrong is the moment right after
        you filed it, so the way back is offered there and then rather than
        three pages away in the ledger. The row is kept in the DOM, greyed out,
-       until the window closes -- undoing has to put the Treasurer's own
+       until the window closes: undoing has to put the Treasurer's own
        answers back in front of them, and the only copy of those answers is
        the form still sitting in that row. */
 
@@ -166,8 +166,8 @@
         // is mounted under is never guessed at.
         //
         // Pinned to the reconcile form by class rather than taken as "the form
-        // in this row": there is a second one above it now -- the encumbrance
-        // picker -- and .find('form') returns the first, which would have sent
+        // in this row": there is a second one above it now (the encumbrance
+        // picker), and .find('form') returns the first, which would have sent
         // every Undo to the wrong endpoint.
         return String($('#txn-' + pk).find('form.fin-reconcile-form').attr('action'))
             .replace(/reconcile\/$/, 'undo/');
@@ -290,7 +290,7 @@
             showChecks($form, null);
             if (data.done) {
                 // Fully allocated, so it has left the queue. Faded rather than
-                // yanked, so the eye can follow what happened -- and it stays
+                // yanked, so the eye can follow what happened, and it stays
                 // put while the undo window is open.
                 var pk = $row.attr('id').replace('txn-', '');
                 $row.addClass('fin-queue-done');
@@ -332,8 +332,8 @@
 
 
     /* ---- Bulk reconcile ----------------------------------------------------
-       The per-row form is right when the rows differ. When they do not -- a
-       dozen supply orders on one export, all Consumables out of Legacy -- it
+       The per-row form is right when the rows differ. When they do not (a
+       dozen supply orders on one export, all Consumables out of Legacy) it
        asks the same two questions a dozen times. Selecting rows
        and answering once is the ledger's bulk bar, pointed at this page, and
        it behaves the same way down to the shift-click range select. */
@@ -397,7 +397,7 @@
        Most fields that offer a chip are a <select>: fund, spend category,
        funding request line, project. The one exception is "Incurred for
        event" on an expense, where a rental memo can only be *guessed* against
-       an event -- revenue's ISD memo names its event outright and is filled in
+       an event: revenue's ISD memo names its event outright and is filled in
        server-side, so it never offers a chip.
 
        The event picker is an ajax-select widget, which keeps its value in a

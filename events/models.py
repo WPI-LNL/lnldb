@@ -1,12 +1,27 @@
+"""Events: what LNL is asked to do, and everything recorded about doing it.
+
+An event is a ``BaseEvent`` row with one of two subclasses, through django-polymorphic:
+
+- ``Event2019`` is every event made since the 2019 price list. Its services are ``ServiceInstance`` rows, and it is
+  priced from a ``Pricelist`` with extras, fees, discounts and rentals.
+- ``Event`` (shown as "2012 Event") is the model before that. It is kept only so old events still open; nothing makes
+  new ones. Its services are three fixed foreign keys (``lighting``, ``sound``, ``projection``).
+
+``BaseEvent.objects`` returns the subclass, so code that reads an event usually doesn't need to know which one it has.
+Code that only works for one (pricing, the Workday fields, check-in) checks ``isinstance(event, Event2019)``.
+
+Around the event: clients (``Organization``), places (``Building``, ``Location``), crew chiefs (``EventCCInstance``),
+hours (``Hours``), check-in (``CrewAttendanceRecord``), crew chief reports (``CCReport``), attachments, quotes,
+the post-event survey, and officers' office hours. Bills are in ``finance`` (``finance.models``), which reads these
+models; see ``docs/plans/events-overhaul-dependencies.md`` before changing them.
+"""
 import datetime
 import decimal
 import hashlib
 
 from django import forms
-# from events.managers import EventManager
 # noinspection PyUnresolvedReferences
 from django.conf import settings
-# Create your models here.
 from django.core.validators import MinLengthValidator
 from django.db import models, transaction
 from django.db.models import Count, Sum
@@ -16,7 +31,7 @@ from django.utils.functional import cached_property
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
-# if settings unset, have sane defaults
+# Days after an event ends that crew chief reports can still be written or edited (BaseEvent.reports_editable).
 if settings.CCR_DAY_DELTA:
     CCR_DELTA = settings.CCR_DAY_DELTA
 else:
@@ -48,6 +63,7 @@ EXCELLENCE_CHOICES = (
 
 
 def get_host():
+    """The site's address (``https://`` plus the first allowed host), for links in calendar files and emails."""
     out = ''
     if settings.SECURE_SSL_REDIRECT:
         out += 'https://'
@@ -57,10 +73,11 @@ def get_host():
     return out
 
 
-# MANAGERS
-
-
 def get_level_object(level, etype):
+    """The 2012 service for a level number and service type (0 lighting, 1 sound, 2 projection).
+
+    Unused: it belonged to the old workorder wizard, which was removed.
+    """
     lo = None
     if etype == 0:  # lighting
         lo = Lighting.objects.get(shortname__endswith=str(level))
@@ -73,6 +90,7 @@ def get_level_object(level, etype):
 
 
 def consume_event_method(emethod, methodname):
+    """Take the level and requirements out of one service step of the old workorder wizard. Unused."""
     level = emethod.pop(methodname)
     reqs = emethod.pop('requirements')
 
@@ -80,10 +98,14 @@ def consume_event_method(emethod, methodname):
 
 
 class EventManager(models.Manager):
-    """ This object consumes the output of the multi step workorder form """
+    """Turned the old multi-step workorder wizard's answers into a 2012 ``Event``.
+
+    Unused since the wizard's back end was removed (the new workorder comes with the events overhaul). It stays
+    attached to ``Event`` as ``event_mg`` until the 2012 model goes.
+    """
 
     def consume_workorder_formwiz(self, form_fields, wiz):
-        # rip errything out
+        # Each wizard step's cleaned data, in step order.
         form_fields = [form.cleaned_data for form in form_fields]
         contact_fields = form_fields[0]
         org_fields = form_fields[1]
@@ -91,30 +113,30 @@ class EventManager(models.Manager):
         event_method_details = form_fields[3:]
         event_schedule = form_fields[-1]
 
-        # break things out
+        # Contact details.
         contact_email = contact_fields['email']
         contact_phone = contact_fields['phone']
         person_name = contact_fields['name']
         person_name_first, person_name_last = person_name.split(' ', 1)
 
-        # group stuff
+        # The client.
         group = org_fields['group']
 
-        # set levels
+        # Service levels, left empty for services that weren't asked for.
         lighting = None
         sound = None
         projection = None
 
-        # set reqs
+        # What the client wrote for each service.
         lighting_reqs = None
         sound_reqs = None
         proj_reqs = None
 
-        # other
+        # Other services.
         otherservices_l = []
         otherdescription = None
 
-        # setup buckets for our extras
+        # Extras, one list per service.
         lighting_extras = []
         sound_extras = []
         projection_extras = []
@@ -125,9 +147,9 @@ class EventManager(models.Manager):
         general_description = event_details['general_description']
         event_location = location
 
-        # event_methods
+        # One wizard step per chosen service, in the order the services were picked.
         for emethod, details in zip(event_methods, event_method_details):
-            # this totally makes sense
+            # Each extra's field name is its ID with a two-character prefix, so k[2:] is the extra's ID.
             if emethod == '0':  # lighting
                 level, lighting_reqs = consume_event_method(details, 'lighting')
                 for k in details:
@@ -151,7 +173,7 @@ class EventManager(models.Manager):
                 otherservices_l = details.pop('services')
                 otherdescription = details.pop('otherservice_reqs')
 
-        # update contact
+        # The person filling in the form becomes the contact, and their account takes the details they typed.
         u = wiz.request.user
         u.email = contact_email
         u.first_name = person_name_first
@@ -159,8 +181,7 @@ class EventManager(models.Manager):
         u.phone = contact_phone
         u.save()
 
-        # scheduling
-
+        # Times.
         # setup_start = event_schedule['setup_start']
         setup_complete = event_schedule['setup_complete']
         event_start = event_schedule['event_start']
@@ -194,11 +215,11 @@ class EventManager(models.Manager):
         )
         event.org.add(group)
         if otherservices_l:
-            event.otherservices.add(*otherservices_l)  # * because its a list yo.
+            event.otherservices.add(*otherservices_l)
             event.otherservice_reqs = otherdescription
 
-        # raise
-        # int(e[1][1]) is int(True) if its valid, which returns 1
+        # Each extra's answer is (quantity, ticked). A ticked checkbox extra is one of it; otherwise the quantity
+        # counts.
         for e in lighting_extras:
             if hasattr(e[1], "__getitem__") and e[1][1]:  # for checkbox
                 event.extrainstance_set.create(extra_id=int(e[0]), quant=1)
@@ -217,8 +238,9 @@ class EventManager(models.Manager):
         return event
 
 
-# MODELS
 class OptimizedEventManager(PolymorphicManager):
+    """``Event.objects``: loads the three 2012 service levels in the same query."""
+
     def get_queryset(self):
         return super(OptimizedEventManager, self).get_queryset()\
                                                  .select_related('lighting')\
@@ -228,10 +250,16 @@ class OptimizedEventManager(PolymorphicManager):
 
 @reversion.register(follow=['extrainstance_set', 'arbitraryfees'])
 class BaseEvent(PolymorphicModel):
-    """
-        This parent class is inherited by both Event and Event2019.
-        It contains the parts of the old Event model that were kept in Event2019.
-        The parts of the old Event model that were _not_ kept in Event2019 remain in the Event model.
+    """What every event has, whichever model it is: name, client, contact, place, times, flags and status.
+
+    ``Event2019`` and the 2012 ``Event`` both inherit it. It holds the parts of the 2012 model that the 2019 model
+    kept; what the 2019 model dropped stays on ``Event``. Everything that points at an event (crew chiefs, hours,
+    reports, attachments, bills) points at ``BaseEvent``, so it works for both.
+
+    An event moves through four flags, each with who set it and when: ``approved`` (the VP accepted it),
+    ``reviewed`` (checked after the show and ready to bill), ``closed`` (done and locked) and ``cancelled``.
+    ``status`` turns them and the bills into the one word shown on pages. Subclasses must implement
+    ``has_projection``, ``eventservices``, ``short_services`` and ``eventcount``.
     """
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='submitter')
     submitted_ip = models.GenericIPAddressField(max_length=16)
@@ -276,68 +304,77 @@ class BaseEvent(PolymorphicModel):
     def __str__(self):
         return self.event_name
 
+    # The cal_* methods are what events/cal.py reads to write a calendar entry. EventCCInstance (a chief's setup)
+    # and EventOccurrence (one part of a multi-part event) have the same set, so the feed treats all three alike.
     def cal_name(self):
-        """ Title to display on calendars """
+        """Title on calendars."""
         return self.event_name
 
     def cal_desc(self):
-        """ Event description used by calendars """
+        """Calendar description: the clients, the crew chiefs and their services, and the first 50 characters of
+        the description."""
         desc = ""
         desc += "Requested by "
         orgs = self.org.all()
         if len(orgs) > 0:
             for org in orgs:
                 desc += org.name + ", "
-            desc = desc[:-2] + ".\n"  # removes trailing comma
+            desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
         ccs = self.ccinstances.all()
         if len(ccs) > 0:
             desc += "Crew Chiefs: "
             for cc in ccs:
                 desc += cc.crew_chief.get_full_name() + " [" + (cc.service.shortname if cc.service else cc.category.name) + "], "
-            desc = desc[:-2] + ".\n"  # removes trailing comma
+            desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
         if self.description:
             desc += self.description[0:50] + "..." if (len(self.description) > 50) else self.description
             desc += "\n"
         return desc
 
     def cal_location(self):
-        """ Location data to display on calendars """
+        """Place name on calendars."""
         return self.location.name
 
     def cal_start(self):
-        """ Start time used by calendars """
+        """Start time on calendars."""
         return self.datetime_start
 
     def cal_end(self):
-        """ End time used by calendars """
+        """End time on calendars."""
         return self.datetime_end
 
     def cal_link(self):
-        """ Link to display on calendars """
+        """Link back to the event's page."""
         return get_host() + reverse('events:detail', args=[self.id])
 
     def cal_guid(self):
-        """ Unique event id for use by calendars """
+        """Calendar ID, so a calendar app updates the entry instead of adding a second one."""
         return "event" + str(self.id) + "@lnldb"
 
     @property
     def crew_needing_reports(self):
-        """ List of crew chiefs who have not yet submitted a CC report """
+        """The crew chief assignments (``EventCCInstance``) whose chief hasn't written a report yet."""
         reports = self.ccreport_set.all().values_list('crew_chief', flat=True)
         return self.ccinstances.exclude(crew_chief__in=reports)
 
     @property
     def num_crew_needing_reports(self):
+        """How many crew chief reports are still missing."""
         return len(self.crew_needing_reports)
 
     @property
     def reports_editable(self):
-        """ Returns false if too much time has elapsed since the end of the event """
+        """True until ``CCR_DELTA`` days (30 by default) after the event ends; reports lock after that."""
         end_plus_time = self.datetime_end + datetime.timedelta(days=CCR_DELTA)
         return timezone.now() < end_plus_time
 
     @cached_property
     def status(self):
+        """The one word pages show for where the event stands.
+
+        In order: Cancelled, Closed, Approved (approved and setup still ahead), Awaiting Approval, Awaiting Review,
+        then from the bills: Paid, Awaiting Payment, or To Be Billed.
+        """
         if self.cancelled:
             return "Cancelled"
         elif self.closed:
@@ -354,36 +391,44 @@ class BaseEvent(PolymorphicModel):
             elif self.unpaid:
                 return "Awaiting Payment"
             else:
-                return "To Be Billed"  # used to be "Open" git #245
+                return "To Be Billed"  # was "Open" until GitHub issue #245
 
     @property
     def unpaid(self):
+        """True if a bill or multi-bill covering this event was sent and isn't paid."""
         return self.billings.filter(date_paid__isnull=True, date_billed__isnull=False).exists() \
             or self.multibillings.filter(date_paid__isnull=True, date_billed__isnull=False).exists()
 
     @property
     def paid(self):
+        """True if any bill or multi-bill covering this event is marked paid. Finance measures payment against the
+        latest bill (``latest_bill`` there); this older check only asks whether any is paid."""
         return self.billings.filter(date_paid__isnull=False).exists() \
             or self.multibillings.filter(date_paid__isnull=False).exists()
 
     @property
     def over(self):
+        """True once the event has ended."""
         return self.datetime_end < datetime.datetime.now(datetime.timezone.utc)
 
     @property
     def late(self):
+        """True if the request came in less than two weeks before setup had to be done."""
         return self.datetime_setup_complete - self.submitted_on < datetime.timedelta(weeks=2)
 
     @property
     def oneoffs(self):
+        """The event's one-off charges (``EventArbitrary``)."""
         return self.arbitraryfees.all()
 
     @property
     def oneoff_total(self):
+        """The one-off charges added up. Credits are negative, so they come off."""
         return sum([x.totalcost for x in self.oneoffs])
 
     @property
     def org_to_be_billed(self):
+        """The client the bill goes to: ``billing_org`` if set, otherwise the first client on the event."""
         if not self.billing_org:
             return self.org.all()[0] if self.org.exists() else None
         else:
@@ -391,6 +436,7 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def last_billed(self):
+        """Date of the newest bill, or of the newest multi-bill if the event has no bill of its own."""
         if self.billings.exists():
             return self.billings.order_by('-date_billed').first().date_billed
         elif self.multibillings.exists():
@@ -398,14 +444,17 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def last_bill(self):
+        """The newest bill of the event's own (multi-bills not included)."""
         return self.billings.order_by('-date_billed').first()
 
     @property
     def times_billed(self):
+        """Bills plus multi-bills that include this event."""
         return self.billings.count() + self.multibillings.count()
 
     @property
     def last_paid(self):
+        """Date the newest paid bill was paid, falling back to multi-bills."""
         paid_bills = self.billings.filter(date_paid__isnull=False)
         if paid_bills.exists():
             return paid_bills.order_by('-date_paid').first().date_paid
@@ -415,6 +464,7 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def datetime_nice(self):
+        """Start to end as one short range, the way the rest of the site writes dates."""
         from data.templatetags.lnldb_tags import format_range
         return format_range(self.datetime_start, self.datetime_end)
 
@@ -473,10 +523,11 @@ class BaseEvent(PolymorphicModel):
 # do not use ignore_duplicates=True because it does not follow relations
 @reversion.register(follow=['baseevent_ptr'])
 class Event(BaseEvent):
-    """
-        An Event, What everything ends up pointing to
+    """A 2012 event: the model before the 2019 price list, kept so old events still open.
 
-        This model is full of old garbage that was not kept in Event2019. Let it rest in peace.
+    Nothing makes new ones. Its services are three fixed levels (``lighting``, ``sound``, ``projection``) plus
+    ``otherservices``, and it is priced from each service's ``base_cost`` with a flat 15% off lighting and sound when
+    both are booked. Fields marked DEPRECATED are no longer shown or written.
     """
     icon = 'megaphone'
     objects = OptimizedEventManager()
@@ -499,20 +550,20 @@ class Event(BaseEvent):
     sound_reqs = models.TextField(null=True, blank=True)
     proj_reqs = models.TextField(null=True, blank=True)
 
-    # NOT SHOWN
+    # Not shown on any page.
     otherservices = models.ManyToManyField('Service', blank=True)
     otherservice_reqs = models.TextField(null=True, blank=True)
     setup_location = models.ForeignKey('Location', on_delete=models.PROTECT, related_name="setuplocation", null=True, blank=True)  # DEPRECATED
 
     payment_amount = models.IntegerField(blank=True, null=True, default=None)
 
-    # reports
+    # Crew, before EventCCInstance and Hours took over.
     crew_chief = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewchiefx')
     crew = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewx')
+    # How many services the event has, stored on save so lists can filter on it in SQL.
     ccs_needed = models.PositiveIntegerField(default=0, db_index=True)
-    # ^^^ used as a cache to get around the awkward event type fields and allow for sql filtering
 
-    # nice breakout for workorder
+    # The contact's details, read from their account. These replace the DEPRECATED columns above.
 
     @property
     def person_name(self):
@@ -546,9 +597,9 @@ class Event(BaseEvent):
             # if self.datetime_setup_complete < datetime.datetime.now(datetime.timezone.utc):
             # raise ValidationError('Stop trying to time travel')
 
-    # implementing calendars
     def save(self, force_insert=False, force_update=False, using=None,
              update_fields=None):
+        """Store ``ccs_needed`` (the number of services) before saving."""
         self.ccs_needed = self.eventcount
         if update_fields:
             update_fields.append('ccs_needed')
@@ -561,7 +612,8 @@ class Event(BaseEvent):
         return reverse("my:report", args=(self.id,))
 
     def usercanseeevent(self, user):
-
+        """Old visibility check: crew, crew chiefs, and the people in charge of or associated with the client.
+        Permissions now come from ``events/perms.py``."""
         if user in self.crew_chief.all():
             return True
         elif user in self.crew.all():
@@ -581,6 +633,7 @@ class Event(BaseEvent):
         return False
 
     def return_orgs_and_associates(self):
+        """The event's clients and every client associated with them."""
         out = []
         orgs = self.org.all()
         out.extend(orgs)
@@ -589,9 +642,9 @@ class Event(BaseEvent):
 
         return out
 
-    # Service information for templates
     @property
     def allservices(self):
+        """An icon and a name for each kind of service booked, for templates."""
         foo = []
         if self.lighting:
             foo.append({"i": "bi bi-fire", "title": "lighting"})
@@ -605,10 +658,12 @@ class Event(BaseEvent):
 
     @property
     def eventcount(self):
+        """How many services are booked."""
         return len(self.eventservices)
 
     @property
     def eventservices(self):
+        """The booked services: the three levels that are set, then the other services."""
         foo = []
         if self.lighting:
             foo.append(self.lighting)
@@ -623,7 +678,7 @@ class Event(BaseEvent):
             pass
         return foo
 
-    # Extras And Billing Calculations
+    # Pricing. Each service has extras (by category name) and a total of base cost plus extras.
     @property
     def extras_lighting(self):
         return self.extrainstance_set.filter(extra__category__name="Lighting")
@@ -705,6 +760,7 @@ class Event(BaseEvent):
 
     @property
     def discount_applied(self):
+        """True when both lighting and sound are booked, which takes 15% off their base costs."""
         services = (self.sound, self.lighting)
         service_count = sum([1 for s in services if s])
         if service_count > 1:
@@ -726,6 +782,7 @@ class Event(BaseEvent):
 
     @property
     def pretty_title(self):
+        """The name with each service's short name in front, for example ``[L2] [S1] Spring Concert``."""
         name = ""
         if self.lighting:
             name += "[" + self.lighting.shortname + "] "
@@ -741,7 +798,7 @@ class Event(BaseEvent):
         return self.cost_projection_total + self.cost_lighting_total \
             - self.discount_value + self.cost_sound_total + self.extras_total + self.oneoff_total
 
-    # figuring out where to show ATTACHMENT AVAILABLE
+    # Whether an attachment is tagged for each service, so a page can mark that service "attachment available".
     @property
     def attachment_for_lighting(self):
         if self.lighting:
@@ -781,11 +838,22 @@ class Event(BaseEvent):
 # do not use ignore_duplicates=True because it does not follow relations (and is slow)
 @reversion.register(follow=['baseevent_ptr'])
 class Event2019(BaseEvent):
-    """
-        New events under the 2019 pricelist
+    """An event under the 2019 price list: every event made since then.
+
+    Services are ``ServiceInstance`` rows (each with the client's notes for it). The price comes from:
+
+    - each service and extra at the event's ``pricelist`` price, or the item's own price if the list has none;
+    - discounts and fees: the old rule (15% off lighting, sound, rigging and power plus extras when lighting and sound
+      are both booked) unless ``uses_new_discounts`` is set, in which case ``applied_discounts`` and
+      ``applied_fees`` apply at the price list's percentages to the categories each one names;
+    - rentals, with the price list's rental fee on those marked for it;
+    - one-off charges (``EventArbitrary``).
+
+    ``is_sga_funded`` charges the client only for rentals and one-offs: LNL's own services come to $0. Finance's
+    billing reads ``cost_total`` and its parts, so a change to any of these changes bills.
     """
 
-    # Workday billing
+    # Where the client pays from in Workday. Billing confirms these with the client for every event.
     workday_fund = models.IntegerField(null=True, blank=True, choices=(
         (810, 'Student Organization (810-FD)'),
         (110, 'Operating (110-FD)'),
@@ -811,16 +879,16 @@ class Event2019(BaseEvent):
     )
     survey_sent = models.BooleanField(default=False, help_text='The post-event survey has been sent to the client')
 
-    # Added during COVID pandemic
+    # The most crew allowed to check in at once. Added during COVID.
     max_crew = models.PositiveIntegerField(null=True, blank=True)
 
-    # 25live integration
+    # The event's booking in 25Live, the university's room scheduler.
     reference_code = models.CharField(max_length=12, null=True, blank=True,
                                       help_text="The 25Live reference code, found on the event page")
     event_id = models.IntegerField(null=True, blank=True,
                                    help_text="The 25Live event ID. If not provided, it will be generated from the reference code.")
 
-    # null pricelist corresponds to the default price attached to the service directly
+    # With no price list, each service and extra is charged at its own base price.
     pricelist = models.ForeignKey("Pricelist", null=True, blank=True, on_delete=models.PROTECT, help_text="Which pricelist this event will be billed using.")
 
     uses_new_discounts = models.BooleanField(default=False, help_text="Whether or not this event uses the new discount system.")
@@ -831,31 +899,38 @@ class Event2019(BaseEvent):
 
     @property
     def has_projection(self):
+        """True if a Projection service is booked."""
         return self.serviceinstance_set.filter(service__category__name='Projection').exists()
 
     @property
     def eventservices(self):
+        """The booked services, as ``Service`` rows."""
         return Service.objects.filter(serviceinstance__in=self.serviceinstance_set.all())
 
     @property
     def short_services(self):
+        """The booked services' short names, for example ``L2, S1``."""
         return ", ".join(self.eventservices.values_list('shortname', flat=True))
 
     @property
     def eventcount(self):
-        """ Number of different `types` of services provided (based on category) """
+        """How many service categories are booked (lighting and sound is 2, however many services each has)."""
         return self.serviceinstance_set.aggregate(Count('service__category', distinct=True))['service__category__count']
 
     @property
     def services_total(self):
+        """The booked services at this event's prices."""
         return sum(si.cost for si in self.serviceinstance_set.all())
 
     @property
     def extras_total(self):
+        """The extras at this event's prices, times their quantities."""
         return sum(ei.totalcost for ei in self.extrainstance_set.all())
 
     @property
     def rental_fee_total(self):
+        """The price list's rental fee (15% with no price list) on the rentals marked for it, rounded down to the
+        cent."""
         percent = self.pricelist.rental_fee_percentage if self.pricelist else 15
         applicable_total = sum(decimal.Decimal(rental.totalcost) for rental in self.rentals.filter(rental_fee_applied=True))
         total = applicable_total * decimal.Decimal(percent) / decimal.Decimal("100")
@@ -863,13 +938,16 @@ class Event2019(BaseEvent):
 
     @property
     def rentals_total(self):
+        """Rentals plus the rental fee."""
         return sum(rental.totalcost for rental in self.rentals.all()) + self.rental_fee_total
 
     @property
     def cost_total_pre_discount(self):
+        """Services, extras and one-offs, before discounts and fees. Rentals are not included."""
         return self.services_total + self.extras_total + self.oneoff_total
 
     def category_subtotal(self, category):
+        """One category's services and extras, less its discounts and plus its fees (new discount system only)."""
         return sum(si.cost for si in self.serviceinstance_set.filter(service__category=category)) + \
                sum(ei.totalcost for ei in self.extrainstance_set.filter(extra__category=category)) - \
                sum(self.get_discount_values(category=category).values()) + \
@@ -877,6 +955,7 @@ class Event2019(BaseEvent):
 
     @property
     def discount_applied(self):
+        """True when the old 15% discount applies: old discount system, and lighting and sound both booked."""
         if self.uses_new_discounts:
             return False
 
@@ -885,6 +964,7 @@ class Event2019(BaseEvent):
 
     @property
     def discount_value(self):
+        """The old discount: 15% of lighting, sound, rigging and power services plus all extras, rounded down."""
         if self.discount_applied:
             category_names = ['Lighting', 'Sound', 'Rigging', 'Power']
             categories = Category.objects.filter(name__in=category_names)
@@ -895,6 +975,11 @@ class Event2019(BaseEvent):
             return decimal.Decimal("0.0")
 
     def get_discount_values(self, category=None):
+        """Each applied discount's amount, keyed by ``(discount, percent)``, optionally for one category only.
+
+        A discount counts only if the event's price list has a percentage for it, and only when it comes to more than
+        $0. Empty under the old discount system. ``discount_values`` is the same for all categories.
+        """
         if not self.uses_new_discounts:
             return {}
 
@@ -926,6 +1011,7 @@ class Event2019(BaseEvent):
     discount_values = property(get_discount_values)
 
     def get_fee_values(self, category=None):
+        """Each applied fee's amount, keyed by ``(fee, percent)``; works like ``get_discount_values``."""
         if not self.uses_new_discounts:
             return {}
 
@@ -958,6 +1044,8 @@ class Event2019(BaseEvent):
 
     @property
     def lnl_services_subtotal(self):
+        """What LNL's own work comes to: services and extras after discounts and fees. Rentals and one-offs are not
+        included. An SGA-funded event takes this off the total."""
         if self.uses_new_discounts:
             return self.services_total + self.extras_total - sum(self.discount_values.values()) + sum(self.fee_values.values())
         else:
@@ -965,6 +1053,10 @@ class Event2019(BaseEvent):
 
     @property
     def cost_total_pre_sga(self):
+        """The full price before the SGA-funded rule.
+
+        Under the old discount system rentals are not included here; under the new one they are.
+        """
         if self.uses_new_discounts:
             return self.cost_total_pre_discount - sum(self.discount_values.values()) + sum(self.fee_values.values()) + self.rentals_total
         else:
@@ -972,6 +1064,11 @@ class Event2019(BaseEvent):
 
     @property
     def cost_total(self):
+        """What the client is charged.
+
+        An SGA-funded event on the new discount system pays only for rentals (without the fee) and one-offs. On the
+        old system rentals were never in the total, so the same subtraction leaves the one-offs less the rental fee.
+        """
         if self.is_sga_funded:
             return self.cost_total_pre_sga - self.lnl_services_subtotal - self.rental_fee_total
         else:
@@ -979,6 +1076,8 @@ class Event2019(BaseEvent):
 
     @property
     def workday_form_hash(self):
+        """The token in the client's Workday form link. It changes when the client, fund or worktag changes, so an
+        old link stops working."""
         return hashlib.sha1((
             settings.SECRET_KEY +
             type(self).__name__ +
@@ -989,9 +1088,9 @@ class Event2019(BaseEvent):
             str(self.worktag)
         ).encode('utf-8')).hexdigest()
 
-    # Service icons for templates
     @property
     def allservices(self):
+        """An icon and a name for each kind of service booked, for templates."""
         foo = []
         if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Lighting")).exists():
             foo.append({"i": "bi bi-fire", "title": "lighting"})
@@ -1008,13 +1107,12 @@ class Event2019(BaseEvent):
 
 
 class Building(models.Model):
-    """ Used to group locations together in forms """
+    """A campus building. Groups locations in pickers."""
 
     name = models.CharField(max_length=128)
     shortname = models.CharField(max_length=4)
 
     def __str__(self):
-        # return "<Building (%s,%s)>" % (self.name, self.shortname)
         return self.name
 
     class Meta:
@@ -1022,15 +1120,17 @@ class Building(models.Model):
 
 
 class Location(models.Model):
-    """ A place where an event, event setup or meeting can happen"""
+    """A room or space where an event, a setup or a meeting happens.
+
+    The flags decide which pickers offer it: ``show_in_wo_form`` for event locations, ``setup_only`` for places used
+    only to set up, ``available_for_meetings`` for meetings, and ``holds_equipment`` for where gear is kept.
+    """
     name = models.CharField(max_length=64)
-    # booleans
     setup_only = models.BooleanField(default=False)
     show_in_wo_form = models.BooleanField(default=True, verbose_name="Event Location")
     available_for_meetings = models.BooleanField(default=False)
     holds_equipment = models.BooleanField(default=False)
 
-    #
     building = models.ForeignKey(Building, on_delete=models.CASCADE)
 
     def __str__(self):
@@ -1042,17 +1142,19 @@ class Location(models.Model):
 
 @reversion.register()
 class ExtraInstance(models.Model):
-    """ An instance of a given extra attached to an event """
+    """An extra booked on an event, with how many."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE)
     extra = models.ForeignKey('Extra', on_delete=models.PROTECT)
     quant = models.PositiveIntegerField()
 
     @property
     def totalcost(self):
+        """Price times quantity."""
         return self.quant * self.cost
 
     @property
     def cost(self):
+        """The price for one: the event's price list price if it has one, otherwise the extra's own."""
         if isinstance(self.event, Event2019) and self.event.pricelist and ExtraPrice.objects.filter(extra=self.extra, pricelist=self.event.pricelist).exists():
             return ExtraPrice.objects.get(extra=self.extra, pricelist=self.event.pricelist).cost
         return self.extra.cost
@@ -1062,7 +1164,11 @@ class ExtraInstance(models.Model):
 
 
 class Extra(models.Model):
-    """ An additional item or service to be added to an event (i.e. mirror ball) """
+    """Something a client can add to a service at a price, for example a mirror ball or an extra microphone.
+
+    ``disappear`` hides a retired extra from forms instead of showing it disabled. ``checkbox`` asks yes or no
+    instead of a quantity.
+    """
     name = models.CharField(max_length=64)
     cost = models.DecimalField(max_digits=8, decimal_places=2)
     desc = models.TextField()
@@ -1076,6 +1182,7 @@ class Extra(models.Model):
 
     @property
     def formfield(self):
+        """The form field to ask for this extra with (a tuple of one field)."""
         if self.checkbox:
             return forms.BooleanField(),
         else:
@@ -1083,7 +1190,8 @@ class Extra(models.Model):
 
 
 class Rental(models.Model):
-    """ External rentals for events """
+    """Gear LNL hires from outside for an event and passes on to the client. ``rental_fee_applied`` adds the price
+    list's rental fee to it."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="rentals")
     name = models.CharField(max_length=64)
     cost = models.DecimalField(max_digits=8, decimal_places=2)
@@ -1099,7 +1207,11 @@ class Rental(models.Model):
 
 
 class Category(models.Model):
-    """ A category """
+    """A kind of service: Lighting, Sound, Projection, Rigging, Power, Misc.
+
+    Code looks some of these up by name (the old discount, the service icons, crew chief and hours rows), so renaming
+    one in the admin changes prices and pages.
+    """
     name = models.CharField(max_length=16)
 
     def __str__(self):
@@ -1107,9 +1219,9 @@ class Category(models.Model):
 
 
 class Service(models.Model):
-    """
-        Some chargable service that is added to an event;
-        lighting, sound, projection are examples
+    """Something LNL charges for, at a level: for example L2 (lighting, level 2) or S1.
+
+    ``base_cost`` is the price when the event has no price list, or its list has no price for this service.
     """
     shortname = models.CharField(max_length=2)
     longname = models.CharField(max_length=64)
@@ -1117,10 +1229,10 @@ class Service(models.Model):
     addtl_cost = models.DecimalField(max_digits=8, decimal_places=2)
     category = models.ForeignKey('Category', models.PROTECT)
 
-    # for the workorder form. Nice And Pretty Descriptions
+    # What the service includes, shown to clients when they choose services.
     help_desc = models.TextField(null=True, blank=True)
 
-    # Enable/disable for different types of events
+    # Which event models can book it.
     enabled_event2012 = models.BooleanField(default=False, verbose_name='Enabled for 2012 Events')
     enabled_event2019 = models.BooleanField(default=True, verbose_name='Enabled for 2019 Events')
 
@@ -1129,6 +1241,8 @@ class Service(models.Model):
 
 
 class Fee(models.Model):
+    """A percentage added to some categories' services and extras, for example a short-notice fee. Its percentage
+    comes from the price list (``FeePrice``). New discount system only."""
     name = models.CharField(max_length=64)
     categories = models.ManyToManyField(Category, help_text="Which categories of services this fee will apply to")
 
@@ -1137,6 +1251,9 @@ class Fee(models.Model):
 
 
 class Discount(models.Model):
+    """A percentage taken off some categories' services and extras. Its percentage comes from the price list
+    (``DiscountPrice``). When an event on the new system is saved with every one of ``required_categories``
+    booked, the discount is added to it (``events.views.mkedrm.check_automatic_discounts``)."""
     name = models.CharField(max_length=64)
     categories = models.ManyToManyField(Category, related_name="possible_discounts", help_text="Which categories this discount applies to")
     required_categories = models.ManyToManyField(Category, blank=True, related_name="discounts_that_require_this_category", help_text="Which categories must exist in an event for this discount to automatically apply")
@@ -1146,7 +1263,10 @@ class Discount(models.Model):
 
 
 class Pricelist(models.Model):
-    """ A set of prices that can apply to services """
+    """A set of prices for services, extras, fees and discounts, chosen per event.
+
+    Only one list is the default (``is_default_pricelist``); saving a new default turns the old one off.
+    """
     name = models.CharField(max_length=20)
     services = models.ManyToManyField(Service, through="ServicePrice", related_name="pricelists")
     fees = models.ManyToManyField(Fee, through="FeePrice", related_name="pricelists")
@@ -1155,8 +1275,8 @@ class Pricelist(models.Model):
     rental_fee_percentage = models.DecimalField(default=15, max_digits=8, decimal_places=2)
     is_default_pricelist = models.BooleanField(default=False)
 
-    # ensure only one default at a time
     def save(self, *args, **kwargs):
+        """Save, and if this list is the default, turn the default off on every other list first."""
         if self.is_default_pricelist:
             with transaction.atomic():
                 Pricelist.objects.filter(is_default_pricelist=True).update(is_default_pricelist=False)
@@ -1169,7 +1289,7 @@ class Pricelist(models.Model):
 
 
 class ServicePrice(models.Model):
-    """ a many to many table between services and pricelists """
+    """A service's price on one price list."""
     service = models.ForeignKey("Service", on_delete=models.CASCADE)
     pricelist = models.ForeignKey("Pricelist", on_delete=models.CASCADE)
     cost = models.DecimalField(max_digits=8, decimal_places=2)
@@ -1186,7 +1306,7 @@ class ServicePrice(models.Model):
 
 
 class ExtraPrice(models.Model):
-    """ a many to many table between extras and pricelists """
+    """An extra's price on one price list."""
     extra = models.ForeignKey("Extra", on_delete=models.CASCADE)
     pricelist = models.ForeignKey("Pricelist", on_delete=models.CASCADE)
     cost = models.DecimalField(max_digits=8, decimal_places=2)
@@ -1203,7 +1323,7 @@ class ExtraPrice(models.Model):
 
 
 class FeePrice(models.Model):
-    """ a many to many table between pricelists and fees """
+    """A fee's percentage on one price list."""
     fee = models.ForeignKey("Fee", on_delete=models.CASCADE)
     pricelist = models.ForeignKey("Pricelist", on_delete=models.CASCADE)
     percent = models.DecimalField(max_digits=8, decimal_places=2)
@@ -1220,7 +1340,7 @@ class FeePrice(models.Model):
 
 
 class DiscountPrice(models.Model):
-    """ a many to many table between pricelists and discount """
+    """A discount's percentage on one price list."""
     discount = models.ForeignKey("Discount", on_delete=models.CASCADE)
     pricelist = models.ForeignKey("Pricelist", on_delete=models.CASCADE)
     percent = models.DecimalField(max_digits=8, decimal_places=2)
@@ -1236,32 +1356,27 @@ class DiscountPrice(models.Model):
         return f'{self.pricelist} price for {self.discount}'
 
 
-# No longer used in Event2019
 class Lighting(Service):
-    pass
+    """A 2012 lighting level. 2019 events book any ``Service`` instead."""
 
 
-# No longer used in Event2019
 class Sound(Service):
-    pass
+    """A 2012 sound level. 2019 events book any ``Service`` instead."""
 
 
-# No longer used in Event2019
 class Projection(Service):
-    pass
+    """A 2012 projection level. 2019 events book any ``Service`` instead."""
 
 
 class ServiceInstance(models.Model):
-    """
-        An instance of a service associated with a specific event.
-        Created with Event2019
-    """
+    """A service booked on a 2019 event, with what the client asked for (``detail``)."""
     service = models.ForeignKey('Service', on_delete=models.PROTECT)
     event = models.ForeignKey('BaseEvent', on_delete=models.CASCADE)
     detail = models.TextField(blank=True)
 
     @property
     def cost(self):
+        """The event's price list price for the service, or its base cost."""
         if isinstance(self.event, Event2019) and self.event.pricelist and ServicePrice.objects.filter(service=self.service, pricelist=self.event.pricelist).exists():
             return ServicePrice.objects.get(service=self.service, pricelist=self.event.pricelist).cost
         return self.service.base_cost
@@ -1271,7 +1386,7 @@ class ServiceInstance(models.Model):
 
 
 class Quote(models.Model):
-    """ A saved quote that was generated for an event """
+    """A quote or invoice as it was sent: the rendered HTML is kept, so a later price change doesn't rewrite it."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="quotes")
     date_generated = models.DateTimeField(default=timezone.now)
     html = models.TextField()
@@ -1285,7 +1400,11 @@ class Quote(models.Model):
 
 
 class CCReport(models.Model):
-    """ Crew Chief post-event report """
+    """A crew chief's report after an event: what happened, for the services in ``for_service_cat``.
+
+    Each chief on an event owes one (``BaseEvent.crew_needing_reports``), and it can be edited until
+    ``BaseEvent.reports_editable`` turns false.
+    """
     icon = 'chat'
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE)
@@ -1299,12 +1418,19 @@ class CCReport(models.Model):
 
     @property
     def pretty_cat_list(self):
-        """ Generates a nice list of the respective service categories """
+        """The report's service categories, comma-separated."""
         return ", ".join([x.name for x in self.for_service_cat.all()])
 
 
 class Organization(models.Model):
-    """ AKA: A Client """
+    """A client: a student group, department or person LNL works for. Pages call it a client; the code says
+    organization (or org).
+
+    ``user_in_charge`` owns it and ``associated_users`` can act for it. ``workday_fund`` and ``worktag`` are where
+    it pays from; finance's billing confirms them with the client for every event. ``personal`` marks a client that
+    is one person rather than a group, and ``delinquent`` one that owes LNL money (approving its events warns).
+    ``locked`` makes the name and owner read-only on the client form.
+    """
     icon = 'mortarboard'
     name = models.CharField(max_length=128, unique=True)
     shortname = models.CharField(max_length=8, null=True, blank=True)
@@ -1347,10 +1473,12 @@ class Organization(models.Model):
 
     @property
     def eventcount(self):
+        """How many events list this client."""
         return self.events.count()
 
     @property
     def retname(self):
+        """The short name if there is one, otherwise the full name."""
         return self.shortname or self.name
 
     def get_absolute_url(self):
@@ -1378,12 +1506,13 @@ class Organization(models.Model):
 
 
 class OrganizationTransfer(models.Model):
-    """ Record of a transfer of ownership between two users for a particular organization """
+    """A request to hand a client to a new owner. The new owner accepts it from an emailed link (``uuid``) before
+    ``expiry``."""
     initiator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_initiated")
     new_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_new")
     old_user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="xfer_old")
     org = models.ForeignKey(Organization, on_delete=models.CASCADE)
-    uuid = models.UUIDField()  # for the link
+    uuid = models.UUIDField()  # the ID in the emailed link
     created = models.DateTimeField(auto_now=True)
     completed_on = models.DateTimeField(null=True, blank=True)
     expiry = models.DateTimeField(null=True, blank=True)
@@ -1391,6 +1520,7 @@ class OrganizationTransfer(models.Model):
 
     @property
     def is_expired(self):
+        """True once the transfer is done or its link has run out."""
         if self.completed:
             return True
         elif datetime.datetime.now(datetime.timezone.utc) > self.expiry:
@@ -1399,6 +1529,7 @@ class OrganizationTransfer(models.Model):
 
 
 class OrgBillingVerificationEvent(models.Model):
+    """A note that someone checked a client's billing details (fund and worktag) on a date."""
     org = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="verifications")
     date = models.DateField()
     verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
@@ -1410,9 +1541,8 @@ class OrgBillingVerificationEvent(models.Model):
         get_latest_by = 'id'
 
 
-# stats and the like
 class Hours(models.Model):
-    """ Number of hours a particular crew member put in working at a particular event """
+    """The hours one person worked on an event, for one service (or category). One row per person and service."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="hours")
     category = models.ForeignKey(Category, on_delete=models.PROTECT, null=True, blank=True, related_name='hours')
     service = models.ForeignKey('Service', on_delete=models.PROTECT, related_name="hours", null=True, blank=True)
@@ -1428,8 +1558,10 @@ class Hours(models.Model):
 
 
 class EventCCInstance(models.Model):
-    """ This is the crew chief instance for a particular event """
-    # the pair
+    """One crew chief on an event, for one service, with where and when their setup starts.
+
+    An event can have several chiefs, one per service or category. Each has their own setup entry on calendars.
+    """
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='ccinstances')
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ccinstances')
 
@@ -1438,44 +1570,45 @@ class EventCCInstance(models.Model):
     setup_location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name='ccinstances')
     setup_start = models.DateTimeField(null=True, blank=True)
 
+    # Calendar entry for the setup (see BaseEvent's cal_* methods).
     def cal_name(self):
-        """ Title used by calendars """
+        """Title on calendars: the event, the service and "Setup"."""
         return self.event.event_name + ' ' + (self.service.shortname if self.service else self.category.name) + ' Setup'
 
     def cal_desc(self):
-        """ Description used by calendars """
+        """Calendar description: the clients, the chief and the event's description."""
         desc = ''
         desc += 'Requested by '
         orgs = self.event.org.all()
         for org in orgs:
             desc += org.name + ', '
-        desc = desc[:-2] + '.\n'  # removes trailing comma
+        desc = desc[:-2] + '.\n'  # replaces the last ", " with a full stop
         desc += 'Crew Chief: ' + self.crew_chief.get_full_name() + '\n'
         if self.event.description:
             desc += self.event.description + '\n'
         return desc
 
     def cal_location(self):
-        """ Location used by calendars """
+        """Where the setup happens."""
         return self.setup_location.name
 
     def cal_start(self):
-        """ Start time used by calendars (setup) """
+        """When the setup starts."""
         return self.setup_start
 
     def cal_end(self):
-        """ End time used by calendars """
+        """When setup must be done, or the event's start if that isn't set."""
         if self.event.datetime_setup_complete:
             return self.event.datetime_setup_complete
         else:
             return self.event.datetime_start
 
     def cal_link(self):
-        """ Link to display on calendars """
+        """Link to the event's page."""
         return get_host() + reverse('events:detail', args=[self.event.id])
 
     def cal_guid(self):
-        """ Unique event id used by calendars """
+        """Calendar ID for the setup entry."""
         return 'setup' + str(self.id) + '@lnldb'
 
     class Meta:
@@ -1483,18 +1616,20 @@ class EventCCInstance(models.Model):
 
 
 class ReportReminder(models.Model):
-    """ A log of CC Report Reminders sent """
+    """A log of crew chief report reminders sent by email. The reminder email is built from this row."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="ccreportreminders")
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ccreportreminders")
     sent = models.DateTimeField(auto_now_add=True)
 
 
-# for riders, etc
 def attachment_file_name(instance, filename):
+    """Where an attachment is stored: ``eventuploads/<event id>/<file name>``."""
     return '/'.join(['eventuploads', str(instance.event.id), filename])
 
 
 class EventAttachment(models.Model):
+    """A file on an event, such as a rider, floor plan or audio track, optionally tagged with the services it is
+    for. ``externally_uploaded`` marks files the client uploaded from their own workorders page."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="attachments")
     for_service = models.ManyToManyField(Service, blank=True, related_name="attachments")
     attachment = models.FileField(upload_to=attachment_file_name)
@@ -1504,7 +1639,10 @@ class EventAttachment(models.Model):
 
 @reversion.register()
 class EventArbitrary(models.Model):
-    """ Additional "OneOff" charges (i.e. rentals, additional fees) """
+    """A one-off charge on an event, with a name, unit price and quantity. A negative price is a credit.
+
+    Finance calls these one-offs. An SGA-funded event still pays them.
+    """
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="arbitraryfees")
     key_name = models.CharField(max_length=64)
     key_value = models.DecimalField(max_digits=8, decimal_places=2)
@@ -1512,52 +1650,58 @@ class EventArbitrary(models.Model):
 
     @property
     def totalcost(self):
+        """Unit price times quantity."""
         return self.key_value * self.key_quantity
 
     @property
     def negative(self):
+        """True for a credit (or a $0 line)."""
         if self.totalcost > 0:
             return False
         return True
 
     @property
     def abs_cost(self):
+        """The total without its sign, for showing credits."""
         return abs(self.totalcost)
 
 
 class EventOccurrence(models.Model):
+    """One part of an event that has several, such as a rehearsal or a second night, with its own times and its own
+    calendar entry (unless ``display_on_cal`` is off)."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='occurrences')
     name = models.CharField(max_length=64)
     start = models.DateTimeField()
     end = models.DateTimeField()
     display_on_cal = models.BooleanField(default=True)
 
+    # Calendar entry for this part (see BaseEvent's cal_* methods).
     def cal_name(self):
-        """ Title used by calendars """
+        """Title on calendars: the part's name and the event's."""
         return f'{self.name} for {self.event.event_name}'
 
     def cal_desc(self):
-        """ Description used by calendars """
+        """The event's calendar description."""
         return self.event.cal_desc()
 
     def cal_location(self):
-        """ Location used by calendars """
+        """The event's location."""
         return self.event.location
 
     def cal_start(self):
-        """ Start time used by calendars (setup) """
+        """When this part starts."""
         return self.start
 
     def cal_end(self):
-        """ End time used by calendars """
+        """When this part ends."""
         return self.end
 
     def cal_link(self):
-        """ Link to display on calendars """
+        """Link to the event's page."""
         return get_host() + reverse('events:detail', args=[self.event.id])
 
     def cal_guid(self):
-        """ Unique event id used by calendars """
+        """Calendar ID for this part."""
         return 'eventoccurrence' + str(self.id) + '@lnldb'
 
     def __str__(self):
@@ -1568,12 +1712,11 @@ class EventOccurrence(models.Model):
 
 
 class PostEventSurvey(models.Model):
-    """ Survey sent to clients after an event to collect their feedback """
-    # metadata
+    """A client's answers to the survey emailed after an event (when ``Event2019.send_survey`` is on)."""
     event = models.ForeignKey(BaseEvent, on_delete=models.PROTECT, related_name="surveys")
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='surveys')
 
-    # survey questions
+    # Rating questions (Poor to Excellent).
     services_quality = models.IntegerField(
         choices=EXCELLENCE_CHOICES,
         verbose_name='Please rate the overall quality of the services Lens and Lights provided.'
@@ -1608,7 +1751,7 @@ class PostEventSurvey(models.Model):
                      "tool. Is there anything you would like to see us improve?"
     )
 
-    # survey agreement questions
+    # Agreement questions (Strongly disagree to Strongly agree).
     communication_responsiveness = models.IntegerField(
         choices=AGREEMENT_CHOICES, verbose_name='Lens and Lights was responsive to my communications.'
     )
@@ -1630,7 +1773,6 @@ class PostEventSurvey(models.Model):
         choices=AGREEMENT_CHOICES, verbose_name='I would use Lens and Lights in the future.'
     )
 
-    # textarea questions
     comments = models.TextField(blank=True, verbose_name='Please use this area to provide any additional feedback you '
                                                          'may have about your event.')
 
@@ -1656,7 +1798,7 @@ DAYS_OF_WEEK = (
 
 
 class OfficeHour(models.Model):
-    """ A listing for an officer's Office Hours """
+    """One weekly office hours slot for an officer. The club's website reads these through the API."""
     officer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     day = models.IntegerField(choices=DAYS_OF_WEEK)
     hour_start = models.TimeField(auto_now=False, auto_now_add=False, verbose_name="Start Time")
@@ -1668,6 +1810,7 @@ class OfficeHour(models.Model):
 
     @property
     def get_day(self):
+        """The day's name, for example Monday."""
         return self.get_day_display()
 
     class Meta:
@@ -1678,7 +1821,8 @@ class OfficeHour(models.Model):
 
 
 class CrewAttendanceRecord(models.Model):
-    """ Checkin and checkout times for a crew member attending an event """
+    """One crew member's check-in to an event, and their check-out once they leave. ``active`` is true while they
+    are checked in."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="event_records")
     event = models.ForeignKey(Event2019, on_delete=models.SET_NULL, null=True, related_name="crew_attendance")
     checkin = models.DateTimeField(default=timezone.now)

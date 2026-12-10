@@ -1,3 +1,5 @@
+"""Template tags used across the site: dates and date ranges, the pager, button colours, the current tab, and
+small formatting helpers. Load with ``{% load lnldb_tags %}``."""
 import datetime
 import re
 
@@ -10,7 +12,7 @@ from django.conf import settings
 try:
     basestring
 except NameError:
-    basestring = str  # py3
+    basestring = str
 register = template.Library()
 
 
@@ -20,6 +22,7 @@ DAY_FORMAT = 'D, M j, Y'
 
 
 def _local(value):
+    """A timezone-aware datetime in local time; anything else unchanged."""
     return localtime(value) if isinstance(value, datetime.datetime) and is_aware(value) else value
 
 
@@ -59,6 +62,7 @@ def format_range(start, end):
 
 @register.filter()
 def daterange(datetime_start, datetime_end):
+    """``format_range`` as a filter: ``{{ start|daterange:end }}``."""
     return format_range(datetime_start, datetime_end)
 
 
@@ -78,15 +82,17 @@ def or_dash(value):
 
 @register.filter()
 def is_list(string):
+    """True for a list or other iterable that isn't a string."""
     return hasattr(string, '__iter__') and not isinstance(string, basestring)
 
 
 @register.simple_tag(takes_context=True)
 def get_base_url(context):
+    """The site's address, from the request, or from settings when there is none (in emails)."""
     if 'request' in context:
         request = context['request']
         return "%s://%s" % (request.scheme, request.get_host())
-    # try to guess if the server has https
+    # No request: assume https if any of the https settings is on.
     is_secure = settings.SECURE_SSL_REDIRECT or settings.SESSION_COOKIE_SECURE\
             or settings.SECURE_HSTS_SECONDS
     scheme = 'https' if is_secure else 'http'
@@ -95,6 +101,7 @@ def get_base_url(context):
 
 @register.filter()
 def minutes_seconds(millis):
+    """Milliseconds as minutes and seconds, ``3:07``."""
     minutes = int(millis / 60000)
     seconds = (millis / 1000) - (minutes * 60)
     return "%i:%02d" % (minutes, seconds)
@@ -102,6 +109,7 @@ def minutes_seconds(millis):
 @register.filter
 @template.defaultfilters.stringfilter
 def lnl_caps(text):
+    """Write "lnl" as "LNL" wherever it appears."""
     return re.sub(r'lnl', 'LNL', text, flags=re.IGNORECASE)
 
 
@@ -207,6 +215,7 @@ def form_back(context, form=None):
 
 
 def current_tab(context):
+    """The tab of the area's tab row that the page is on (from the layout's ``shell``), or None."""
     shell = context.get('shell')
     try:
         tabs = shell['tabs'] if shell else []

@@ -1,3 +1,5 @@
+"""Event URLs, under ``/db/events/``: the event list (and old list addresses that redirect to it), the event
+page and its steps, crew and details, and check-in."""
 from django.conf.urls import include
 from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
@@ -8,6 +10,7 @@ from pdfs import views as pdf_views
 
 
 def generate_date_patterns(func, name):
+    """The three addresses of an old list view: no dates, a start date, or a start and an end date."""
     return include([
         re_path(r'^$', func, name=name),
         re_path(r'^(?P<start>\d{4}-\d{2}-\d{2})/$', func, name=name),
@@ -105,7 +108,7 @@ urlpatterns = [
 
     re_path(r'^(?P<pk>[0-9a-f]+)/download/ics/$', flow_views.download_ics, name="ics"),
 
-    # The nice url structure. TODO: fit the rest in here (with deprecation, of course)
+    # Pages that belong to one event, under /db/events/view/<id>/.
     re_path(r'^view/(?P<event>[0-9]+)/', include([
         # Bills themselves are created and paid in the finance app; the event's invoice is drawn here,
         # because it is the same document as its quote.

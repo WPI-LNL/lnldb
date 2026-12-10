@@ -1,3 +1,10 @@
+"""Making and editing events ("mk", "ed"; "rm" is long gone).
+
+``eventnew`` is both the New and the Edit page. New events are always 2019 events, on the default price list and
+the new discount system. Editing emails the VP (and the Head Projectionist if the event has projection), the
+Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a test
+event.
+"""
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -19,6 +26,8 @@ from helpers.util import curry_class
 import requests, json
 
 def check_automatic_discounts(event):
+    """Add every discount whose required categories the event now has. Only adds; a discount no longer earned
+    stays until someone removes it."""
     if isinstance(event, Event2019) and event.uses_new_discounts:
         for discount in Discount.objects.all():
             if discount.required_categories.exists() and \
@@ -33,14 +42,13 @@ def eventnew(request, id=None, initial=None):
 
     :param id: Defaults to None (create a new event). Otherwise, this is the primary key value of the event you intend \
     to edit
+    :param initial: Starting values for a new event, used by ``duplicate_event``
     """
     context = {}
 
-    # prevent unsafe dict as default value
     if initial is None:
         initial = {}
 
-    # get instance if id is passed in
     if id:
         instance = get_object_or_404(BaseEvent, pk=id)
         context['new'] = False
@@ -63,7 +71,8 @@ def eventnew(request, id=None, initial=None):
 
     if request.method == 'POST':
         if instance:
-            # calculate whether an email should be sent based on the event information *before* saving the form.
+            # Decide who is emailed from the event as it was before this save: an event that stops being a test
+            # event, or loses its projection, still notifies as it was.
             should_send_notification = not instance.test_event
             if should_send_notification:
                 bcc = [settings.EMAIL_TARGET_VP_DB]
@@ -86,7 +95,7 @@ def eventnew(request, id=None, initial=None):
 
                 obj = form.save()
 
-                # 25Live parsing
+                # Look up the 25Live event ID from the reservation code, once. A failed lookup leaves it blank.
                 if is_event2019 and obj.event_id is None:
                     if form.data.get('reference_code') != "": 
                         try:
@@ -105,7 +114,8 @@ def eventnew(request, id=None, initial=None):
                     obj.save()
 
                 if should_send_notification:
-                    # BCC the crew chiefs
+                    # Each crew chief gets an email (BCC), a Slack message or both, if their preferences ask for
+                    # changes to one of the fields that changed.
                     for ccinstance in obj.ccinstances.all():
                         methods = clear_to_send(ccinstance.crew_chief, request.user, form.changed_data)
                         if ccinstance.crew_chief.email and 'email' in methods:
@@ -127,13 +137,12 @@ def eventnew(request, id=None, initial=None):
                     else:
                         subject = "Event Edited"
                         email_body = "The following event was edited by %s." % request.user.get_full_name()
-                    # Add list of changed fields to the email
                     if len(form.changed_data) > 0:
                         email_body += "\nFields changed: "
                         for field_name in form.changed_data:
                             email_body += field_name + ", "
                         email_body = email_body[:-2]
-                    # add HP to the email if projection was just added to the event
+                    # The Head Projectionist also hears about an event that just gained projection.
                     if obj.has_projection and settings.EMAIL_TARGET_HP not in bcc:
                         bcc.append(settings.EMAIL_TARGET_HP)
                     to_emails = []
@@ -187,6 +196,8 @@ def eventnew(request, id=None, initial=None):
 
 @login_required
 def load_pricelist(request):
+    """JSON of a price list's services, fees and discounts, so the event form can swap its choices when the price
+    list changes. With no price list, everything enabled for 2019 events."""
     pricelist_id = request.GET.get('pricelist')
     if pricelist_id:
         pricelist = Pricelist.objects.get(id=pricelist_id)
@@ -214,6 +225,8 @@ def load_pricelist(request):
 
 @login_required
 def duplicate_event(request, id):
+    """The New event page, filled in from a 2019 event: its contact, clients, client to bill and services. Name,
+    times and place start empty."""
     perms = ['events.add_raw_event']
     if not request.user.has_perms(perms):
         raise PermissionDenied
@@ -237,7 +250,10 @@ def duplicate_event(request, id):
 
 def clear_to_send(to, triggered_by, fields_edited):
     """
-    Helper function to determine if a user should receive an Event Edited notification
+    How a person should hear that an event was edited: by email, Slack, both, or not at all.
+
+    Nobody hears about their own edit if they turned that off (``ignore_user_action``), and only edits to a field
+    they subscribe to count.
 
     :param to: The user the message would be sent to
     :param triggered_by: The user that edited the event

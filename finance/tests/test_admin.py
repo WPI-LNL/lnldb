@@ -1,8 +1,8 @@
 """
 The admin, which is where this module is configured rather than merely browsed.
 
-Most of what used to be constants in this app -- spend categories, fund codes,
-partition codes, the fiscal year's start month, the suggestion rules -- are now
+Most of what used to be constants in this app (spend categories, fund codes,
+partition codes, the fiscal year's start month, the suggestion rules) are now
 rows a Treasurer edits here. That makes the admin part of the product and not
 just a debugging tool, so its guard rails are worth testing: a vocabulary row
 still attached to real money must be retirable but not deletable, and the bank
@@ -28,7 +28,7 @@ class AdminSmokeTests(TestCase):
     Every registered page loads.
 
     A changelist that 500s is invisible until somebody opens it, and these are
-    opened rarely -- once a year, by whoever inherited the Treasurer role.
+    opened rarely: once a year, by whoever inherited the Treasurer role.
     """
 
     def setUp(self):
@@ -56,7 +56,7 @@ class VocabularyGuardTests(TestCase):
     """
     A category still attached to money is retired, never deleted.
 
-    The foreign key is ``PROTECT``, so a delete would fail anyway -- the point
+    The foreign key is ``PROTECT``, so a delete would fail anyway: the point
     is not to offer it, since an admin button that always errors is worse than
     an absent one.
     """

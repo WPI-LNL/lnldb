@@ -1,3 +1,4 @@
+"""Slack URLs, under ``/slack/``: the events endpoint Slack calls."""
 from django.urls import re_path
 from . import api
 

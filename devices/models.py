@@ -1,3 +1,4 @@
+"""Shared LNL logins (laptops and other devices) and a log of who looked up their passwords."""
 from django.conf import settings
 from django.db import models
 
@@ -22,7 +23,7 @@ class Laptop(models.Model):
 
 
 class LaptopPasswordRetrieval(models.Model):
-    """Used to keep track of when users access the laptop passwords"""
+    """A log entry each time someone shows a laptop's user or admin password."""
     timestamp = models.DateTimeField(auto_now_add=True)
     laptop = models.ForeignKey(Laptop, on_delete=models.CASCADE, related_name='password_retrievals')
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

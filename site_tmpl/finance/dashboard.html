@@ -1,4 +1,4 @@
-{# Page 1 -- executive dashboard. Every chart reads its data from a json_script block. #}
+{# Page 1: executive dashboard. Every chart reads its data from a json_script block. #}
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 {% load permissionif %}
@@ -404,7 +404,7 @@
     {# ---- Events that lost money ---- #}
     {% comment %}
         The question after every big show with a hired-in rig. Costs here are
-        only what has been linked to the event -- "Incurred for event" -- so an
+        only what has been linked to the event ("Incurred for event") so an
         event missing from this list may simply have nothing linked to it yet.
     {% endcomment %}
     <div class="fin-panel">

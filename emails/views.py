@@ -1,3 +1,5 @@
+"""Web versions of meeting notices and crew lists, found by their notice's UUID. No login: the link is in the
+email, which goes to a mailing list."""
 from django.views.generic.detail import DetailView
 
 from meetings.models import CCNoticeSend, MeetingAnnounce

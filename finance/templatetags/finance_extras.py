@@ -2,8 +2,8 @@
 Template filters and tags shared by the finance pages.
 
 Two rules hold across everything in here. First, a filter is handed
-whatever the template happens to have -- ``None``, an empty string, a value
-straight off a form -- so every one of them coerces defensively and returns
+whatever the template happens to have (``None``, an empty string, a value
+straight off a form) so every one of them coerces defensively and returns
 something printable rather than raising: a page that renders a dash is much
 better than a page that 500s over one bad cell. Second, anything that emits
 markup goes through ``format_html`` unless every substituted value is a
@@ -35,7 +35,7 @@ def asset(path):
     GIT_RELEASE is the git SHA: constant across every edit between commits. A
     browser that had already fetched queue.js kept serving its copy back, so
     changes to the stylesheet or the scripts were invisible until someone
-    thought to hard-refresh -- and the symptom is a button that silently does
+    thought to hard-refresh, and the symptom is a button that silently does
     nothing, which is the hardest kind of bug to attribute.
 
     In development the stamp is the file's modification time. In production
@@ -53,7 +53,7 @@ def _asset_stamp(path):
 
     Returns an empty string when there is nothing useful to stamp with, in
     which case :func:`asset` emits a bare URL. A missing file is not an error
-    here -- ``collectstatic`` may not have run yet, and refusing to render the
+    here: ``collectstatic`` may not have run yet, and refusing to render the
     page over it would help nobody.
     """
     if not settings.DEBUG:
@@ -70,8 +70,8 @@ def money(value, show_sign=False):
     """
     Accounting-style currency, as :func:`finance.models.dollars` writes it.
     Negatives render in parentheses, which is what the Treasurer expects to
-    see next to a Workday export; zero is ``$0``, and ``None`` -- not known
-    yet -- is ``?``. Plain text, so it is safe inside an attribute or an email.
+    see next to a Workday export; zero is ``$0``, and ``None`` (not known
+    yet) is ``?``. Plain text, so it is safe inside an attribute or an email.
 
     A figure that does not apply to its row is not a value at all, so the
     template writes the grey dash for it (``.fin-na``).
@@ -146,7 +146,7 @@ def abs_value(value):
 def negate(value):
     """
     The figure with its sign turned over, for an amount kept as a positive
-    figure of money going out -- spent, encumbered -- that a column adding up
+    figure of money going out (spent, encumbered) that a column adding up
     to a balance shows in parentheses. ``None`` stays ``None``.
     """
     try:
@@ -175,7 +175,7 @@ def _count(number, one, many):
 def approved(item):
     """
     What SGA approved, for one line or for a whole request, budget or group
-    of lines -- saying plainly which of two different things a missing figure
+    of lines: saying plainly which of two different things a missing figure
     is. A line with no approved amount is still with SGA: ``?`` and *Pending
     SGA Approval*. A line approved at $0 is one SGA denied: ``$0`` and
     *Denied*. A total adds up the lines SGA has decided and says how many are
@@ -229,7 +229,7 @@ def burndown_bar(spent, awarded):
     """
     Spent and left, in the colours of the dashboard's money out and money in,
     with an overspend rendered as a full darker red bar plus an explicit overage
-    figure -- a bar that silently clamps at 100% would hide the one case the
+    figure: a bar that silently clamps at 100% would hide the one case the
     Treasurer most needs to see. Nothing approved and nothing spent, as on a
     line SGA denied, has nothing to show, so no bar.
     """
@@ -359,7 +359,7 @@ def get_item(dictionary, key):
     """
     Subscript a dict from a template, which has no syntax for it.
 
-    Used where the key is itself a variable -- per-column data keyed by
+    Used where the key is itself a variable: per-column data keyed by
     column name, for instance. Anything that is not dict-like yields
     ``None`` rather than raising.
     """
@@ -393,7 +393,7 @@ def pager(context, page, window=2):
 def billing_next_step(context, event):
     """
     The event page's *Next step* box: the stage the event's bill is at, and a
-    button for what comes next. Nothing for an event with no stage -- one not
+    button for what comes next. Nothing for an event with no stage: one not
     yet reviewed for billing, which is the VP's, or one already closed.
 
     The stage comes from :mod:`finance.billing`, the same place the Billing

@@ -1,7 +1,7 @@
 """
 The Budget Report Form: SGA's proof of spending for the year's budget, one
-payment request a line item. What goes on it -- SGA money and group funds,
-the last day of spending, the receipts, the lines nothing was spent on -- and
+payment request a line item. What goes on it (SGA money and group funds,
+the last day of spending, the receipts, the lines nothing was spent on) and
 the page, the PDFs and the undergraduates typed on it.
 """
 import datetime

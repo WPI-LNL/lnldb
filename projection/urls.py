@@ -1,3 +1,4 @@
+"""Projection URLs, under ``/db/projection/``."""
 from django.urls import re_path
 
 from pdfs import views as pdf_views

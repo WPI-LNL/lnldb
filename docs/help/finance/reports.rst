@@ -35,7 +35,7 @@ Owed to LNL                             today               What SGA owes on eac
                                                             90 days. Each bill shows its stage, and the
                                                             :doc:`Billing page <billing>` shows the same days.
 Student organizations and departments   a fiscal year, or   The value of LNL's work for each kind of client at full
-                                        any dates           rates, whether billed or not, service by service -- the
+                                        any dates           rates, whether billed or not, service by service: the
                                                             *external wear percentage*.
 Event activity                          terms or years      What LNL is doing more or less of, term over term or year
                                                             over year: who for, which services and which clients.
@@ -120,7 +120,7 @@ The Budget Report Form
 SGA wants proof of spending for **every line item** of the budget: a *payment request* for each one. **A line with no
 payment request is cut from next year's budget.** For each line the form gives what the line was used for, "Expense",
 how much SGA money and how much of LNL's own money (*group funds*) was spent, receipts matching those amounts, the date
-the money was spent -- the last day, if it was spent over several -- and how many undergraduates benefited. SGA's
+the money was spent (the last day, if it was spent over several) and how many undergraduates benefited. SGA's
 form also asks how each was paid (purchase order, invoice, P-Card and so on); the app leaves that to you.
 
 It isn't known yet whether SGA wants one payment request per line or one per purchase, so the form gives both: each
@@ -139,8 +139,8 @@ $260 purchase was $200 from the budget line and $60 from Legacy, the line shows 
 funds, and the receipt should show $260.
 
 **Receipts** come from the same places as on the Funding Request Report Form, and are numbered line by line, because
-each line's PDF stands on its own. A receipt that also covers money charged to something else -- another budget line,
-a funding request -- is flagged, since it won't match the amounts on the form.
+each line's PDF stands on its own. A receipt that also covers money charged to something else (another budget line,
+a funding request) is flagged, since it won't match the amounts on the form.
 
 The form also warns about purchases with no receipt, lines with no Request ID or no count of undergraduates, spending
 past what SGA approved, spending on the budget still in the queue, and money still encumbered.
@@ -154,8 +154,8 @@ Reading a Report
   changed since the close listed at the top.
 - **Costs SGA pays for aren't LNL's losses.** On the *Events* report, costs paid from a funding request or the SGA
   budget are shown separately and don't reduce an event's margin.
-- **$0, ? and the dash mean different things.** $0 is nothing, **?** is not known yet -- an account's cash with no
-  Workday balance, say -- and a grey dash is a figure that doesn't apply to that row. Below zero is in parentheses. See
+- **$0, ? and the dash mean different things.** $0 is nothing, **?** is not known yet (an account's cash with no
+  Workday balance, say) and a grey dash is a figure that doesn't apply to that row. Below zero is in parentheses. See
   *Reading the Figures* in :doc:`overview`.
 - **Money going out is in parentheses.** On *Income and spending*, *Money in* plus *Money out* is the Net, and on the
   *Events* report a cost is in parentheses wherever it is shown. The CSV files carry the same signs, as a minus. The

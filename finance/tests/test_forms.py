@@ -81,7 +81,7 @@ class SpendCategoryChoiceTests(TestCase):
         Two of the thirteen are event costs; only one can be the automatic one.
 
         Sub-Rental is it, because that is what a cost billed straight to a show
-        nearly always is -- gear hired in for the night. 'Event - Other' is for
+        nearly always is: gear hired in for the night. 'Event - Other' is for
         the rarer pass-through and stays a deliberate choice.
         """
         flagged = SpendCategory.objects.filter(is_event_passthrough=True)
@@ -273,7 +273,7 @@ class ProjectDropdownIndentationTests(TestCase):
 class FundingRequestLineDropdownTests(TestCase):
     """
     Every FR line picker lists each request's lines indented under it, the way
-    a project picker nests a sub-project, and has the request box beside it --
+    a project picker nests a sub-project, and has the request box beside it,
     so a line is picked the same way on every page.
     """
 
@@ -752,7 +752,7 @@ class EventLinkedExpenseTests(TestCase):
     def test_the_entry_page_still_demands_a_category_without_an_event(self):
         """
         The Entry page is where an expense gets its auditable shape, so there
-        the category is required -- unless an event supplies it.
+        the category is required, unless an event supplies it.
         """
         data = {
             'amount': '-2105.00', 'effective_date': '2025-09-15', 'description': 'Sub-rental',
@@ -861,7 +861,7 @@ class FundingRequestFromMemoTests(TestCase):
     def test_award_money_never_falls_through_to_the_default_fund(self):
         """
         The memo has just said this is a specific award. If no fund is set up
-        to draw on one, the honest answer is nothing -- answering with the
+        to draw on one, the honest answer is nothing: answering with the
         account's own money would charge the club for money SGA granted.
         """
         from finance.suggestions import suggest_all
@@ -871,8 +871,8 @@ class FundingRequestFromMemoTests(TestCase):
 
     def test_without_a_reference_810_falls_back_to_the_accounts_own_money(self):
         """
-        810-FD still says nothing -- it is the fund every LNL line is spent out
-        of -- so the answer does not come from reading it. It comes from the
+        810-FD still says nothing (it is the fund every LNL line is spent out
+        of) so the answer does not come from reading it. It comes from the
         fund the admin says 226-AG holds as its own, and the suggestion says
         so: ``source`` is 'default', not 'export', and the reason never quotes
         the worktag.
@@ -905,8 +905,8 @@ class FundingRequestFromMemoTests(TestCase):
         """
         A quoted request number we cannot find is a question worth raising:
         either the award has not been entered yet or the memo is wrong, and
-        both matter. The fund is still known -- every SGA number is a funding
-        request -- so it is filled in, and the request line is what is asked.
+        both matter. The fund is still known (every SGA number is a funding
+        request) so it is filled in, and the request line is what is asked.
         """
         from finance.suggestions import MEMO, suggest_all
         txn = bank(op='OT-GHOST', amount='-50.00', line_memo='Lamps (F.26.999)',
@@ -922,7 +922,7 @@ class HouseFormatMemoTests(TestCase):
     """
     The memo LNL actually writes, read back into the form.
 
-    ``{line description}, {FR line}, {FR code}`` -- "Velcro restock,
+    ``{line description}, {FR line}, {FR code}``: "Velcro restock,
     consumables, (A.27.16)" -- is one sentence carrying the description, the
     funding request line and the request number. Between them that is the fund,
     the FR line, the spend category and the description: four of the five boxes
@@ -1097,7 +1097,7 @@ class HouseFormatMemoTests(TestCase):
     def test_the_inherited_category_is_marked_for_the_browser(self):
         """
         routing.js re-fills the category whenever the FR line changes, but only
-        over a box it filled itself -- a hand-picked value survives. A category
+        over a box it filled itself: a hand-picked value survives. A category
         that came off the award belongs in the first group, and the data
         attribute is how the page is told.
         """
@@ -1135,7 +1135,7 @@ class MemoRequestBeatsWorkdayTests(TestCase):
     Taken from real rows: ``Meyer foam, foam, (F.27.82)``, ``LED COLOR FORCE II
     48" RGBA, Fixtures, (F.27.83)``, ``10 foot Tomcat Guardian+ Sticks, Truss,
     F.27.105``. Workday called them "Supplies" or "Audio Visual Equipment", and
-    the queue used to believe it over the memo -- filling Consumables in on a
+    the queue used to believe it over the memo: filling Consumables in on a
     request awarded only for capital equipment, and leaving the request itself
     blank because the line could not be told.
     """
@@ -1283,7 +1283,7 @@ class DescriptionFromMemoTests(TestCase):
     What lands in the ledger's Description column.
 
     Only ever what LNL wrote, and only the part of it that is prose. An empty
-    memo yields an empty description rather than the payee -- the row already
+    memo yields an empty description rather than the payee: the row already
     says who was paid, and a spare split row that looks filled in is worse than
     one that looks empty.
     """
@@ -1481,7 +1481,7 @@ class SeededChartOfAccountsTests(TestCase):
                          category('consumables').pk)
 
     def test_an_unmapped_workday_category_falls_back_to_the_account(self):
-        """ Still a lookup -- a coarser code, but a code. """
+        """ Still a lookup: a coarser code, but a code. """
         found = self._category_for('74900:Miscellaneous Fees', 'Some New Fee Type')
         self.assertEqual(found.value, category('club_operations').pk)
         self.assertTrue(found.is_lookup)
@@ -1578,7 +1578,7 @@ class AutofillFromExportTests(TestCase):
         """
         810-FD is the fund all of LNL's spending comes out of, so it says
         nothing about whose money this was, and the box is not filled in from
-        it. It is filled in from 226-AG's own money, Legacy -- a stated
+        it. It is filled in from 226-AG's own money, Legacy; a stated
         default, which is a different claim, and the caption makes it: the
         source is 'default', so the row never pretends the export answered.
         """
@@ -1594,7 +1594,7 @@ class AutofillFromExportTests(TestCase):
 
         The default is nominated away from Legacy for the length of this test,
         because Legacy is both the seeded fallback *and* the fund that owns the
-        220-FD code -- so with the shipped configuration the two passes agree
+        220-FD code, so with the shipped configuration the two passes agree
         and the assertion would hold whichever one ran.
         """
         from finance.models import reset_finance_cache
@@ -1780,7 +1780,7 @@ class UnmappedCategoryReportTests(TestCase):
     def test_a_category_only_a_wording_rule_reaches_is_still_reported(self):
         """
         "Kazoo Rental" trips the seeded ``contains 'rental'`` rule, which
-        offers a chip and fills nothing in -- so the box is still one somebody
+        offers a chip and fills nothing in, so the box is still one somebody
         types into on every line, which is the whole thing being counted. A
         chip is a convenience; a mapping is an answer.
         """
@@ -1912,7 +1912,7 @@ class RefundPickerTests(TestCase):
         subclass whatever its ``Meta.fields`` says, which is why ``refund_of``
         comes in through ``field_classes``: the encumbrance and split forms
         leave it out on purpose. The queue's form does carry it, but drops it
-        from a debit row -- money going out is not a credit against anything --
+        from a debit row (money going out is not a credit against anything)
         and offers it only on money coming in.
         """
         for cls in (ReconcileForm, EncumbranceLineForm, SplitLineForm):
@@ -1945,7 +1945,7 @@ class EncumbranceEventTests(TestCase):
 
     A sub-rental is booked before the invoice exists, so reserving the money is
     the moment somebody knows which show it is for. The picker was always on the
-    page -- it is declared on the base form -- but the field was missing from
+    page (it is declared on the base form) but the field was missing from
     ``Meta.fields``, so a ModelForm threw the choice away on save and showed an
     event set elsewhere as blank.
     """

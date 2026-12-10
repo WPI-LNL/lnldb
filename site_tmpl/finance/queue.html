@@ -1,4 +1,4 @@
-{# Page 3 -- ingestion queue: upload, reconcile one line, or reconcile a batch. #}
+{# Page 3; ingestion queue: upload, reconcile one line, or reconcile a batch. #}
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 {% load permissionif %}
@@ -149,7 +149,7 @@
                 {% comment %}
                     Only on expense rows. "The same settings" for money coming
                     in means "the same event", which is a different question and
-                    is seldom true of a batch -- so a revenue row has nothing to
+                    is seldom true of a batch, so a revenue row has nothing to
                     offer this bar and does not pretend otherwise.
                 {% endcomment %}
                 {% if can_edit and not row.is_revenue %}
@@ -178,7 +178,7 @@
                 <div class="fin-queue-tags">
                     {% comment %}
                         Which account the money left, not which side it will be
-                        filed under -- a 226-AG purchase can be Projection
+                        filed under: a 226-AG purchase can be Projection
                         spending. See finance.models.PartitionCode.
                     {% endcomment %}
                     {% if row.txn.default_partition %}
@@ -200,8 +200,8 @@
 
                     {% comment %}
                         A request number the memo quotes that lnldb has never
-                        heard of. The fund is still filled in -- every SGA
-                        number is a funding request -- but which request is the
+                        heard of. The fund is still filled in (every SGA
+                        number is a funding request) but which request is the
                         open question. When lnldb has the same number under
                         another body's letter, the tag names both, because a
                         typo on one side is the likeliest story and only the
@@ -309,7 +309,7 @@
                         in below would charge the budget line a second time.
 
                         Its own <form> rather than a control inside the
-                        reconcile one -- nested forms are invalid, and these two
+                        reconcile one: nested forms are invalid, and these two
                         post to different places and mean opposite things.
                     {% endcomment %}
                     {% if row.encumbrances %}
@@ -371,9 +371,9 @@
                                     Money coming in is one of two things, and
                                     they are not variations on each other: new
                                     revenue, or a purchase being credited back.
-                                    A refund takes no routing of its own -- the
-                                    entry it reverses already carries all of it
-                                    -- so choosing one here is the whole job,
+                                    A refund takes no routing of its own (the
+                                    entry it reverses already carries all of it)
+                                    so choosing one here is the whole job,
                                     and routing.js folds the revenue pair away
                                     the moment it is chosen.
                                 {% endcomment %}
@@ -382,8 +382,8 @@
                                 {% include 'finance/_queue_field.html' with field=row.form.linked_multibill label="or multi-bill" size="lg" autofilled=row.form.autofilled.linked_multibill suggestion=row.suggestions.linked_multibill only %}
                                 {% comment %}
                                     This payment covers the event's bill, so marking
-                                    the bill paid -- dated the day the last of its
-                                    money arrived -- is offered, ticked. Untick it to
+                                    the bill paid (dated the day the last of its
+                                    money arrived) is offered, ticked. Untick it to
                                     leave the bill unpaid. It is checked again when
                                     the row is filed: only the bill for the event the
                                     money is filed against, and only once covered.
@@ -470,15 +470,15 @@
                             Folded away so the row a Treasurer sees twenty-five
                             times reads as two boxes and a button, and opened by
                             the view whenever this particular line has something
-                            in here worth seeing -- an event found or still
+                            in here worth seeing: an event found or still
                             needed, a project code, the 315-AG partition.
                         {% endcomment %}
                         <div class="fin-fields fin-fields-more{% if not row.expanded %} is-folded{% endif %}">
                             {% if not row.is_revenue %}
                                 {% include 'finance/_queue_field.html' with field=row.form.linked_event label="Incurred for event" size="lg" autofilled=row.form.autofilled.linked_event suggestion=row.suggestions.linked_event only %}
                                 {% comment %}
-                                    Money SGA took back -- a reimbursement it made
-                                    twice -- names the request instead of a line.
+                                    Money SGA took back (a reimbursement it made
+                                    twice) names the request instead of a line.
                                     Rare, so it lives here, and the row unfolds
                                     when the memo says this is one.
                                 {% endcomment %}
@@ -546,7 +546,7 @@
                     {% comment %}
                         Hidden by routing.js unless the chosen fund draws on a
                         funding request, the same rule it applies to the pickers
-                        on a queue row -- the wrapper is what gets folded away,
+                        on a queue row: the wrapper is what gets folded away,
                         so the labels go with the boxes rather than being left
                         behind as stray words on the bar. The request box
                         narrows the line picker, as it does on a row.
@@ -578,7 +578,7 @@
                         lines delivering one encumbrance. It shares the bar and
                         the selection because the selecting is identical, and
                         posts elsewhere via formaction because the actions are
-                        not -- this one takes its routing from the reservation
+                        not; this one takes its routing from the reservation
                         rather than from the boxes to the left.
 
                         formnovalidate because Fund above is a required field

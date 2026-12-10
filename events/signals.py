@@ -1,3 +1,5 @@
+"""Tells a person when they are made crew chief: an email with the workorder PDF and a calendar invite, a Slack
+message, or both, as their preferences say."""
 from django.db.models.signals import post_save
 from email.mime.base import MIMEBase
 from email.encoders import encode_base64
@@ -27,13 +29,12 @@ def email_cc_notification(sender, instance, created, raw=False, **kwargs):
         if 'Email' in str(prefs.cc_add_subscriptions).split(', '):
             i = instance
 
-            # generate our pdf
             event = i.event
             pdf_handle = generate_pdfs_standalone([event.id])
             filename = "%s.workorder.pdf" % slugify(event.event_name)
             attachments = [{"file_handle": pdf_handle, "name": filename}]
 
-            # generate an Outlook invite
+            # A calendar invite as an attachment, in the form Outlook accepts.
             chief = EventAttendee(event, i.crew_chief)
             invite_filename = '%s.invite.ics' % slugify(event.event_name)
             invite = MIMEBase('text', "calendar", method="PUBLISH", name=invite_filename)

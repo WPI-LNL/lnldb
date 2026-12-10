@@ -1,7 +1,7 @@
-# The site's one way of writing dates and times (docs/develop/front-end.rst, "Dates and times"):
-# "Jun 9, 2019 · 1:00 PM" for a moment something happened, and, through the lnldb_tags filters
-# ``when`` and ``day``, "Sun, Jun 9, 2019 · 1:00 PM" where the day of the week matters (events,
-# meetings, schedules).
+"""The site's one way of writing dates and times (docs/develop/front-end.rst, "Dates and times"):
+"Jun 9, 2019 · 1:00 PM" for a moment something happened, and, through the lnldb_tags filters
+``when`` and ``day``, "Sun, Jun 9, 2019 · 1:00 PM" where the day of the week matters (events,
+meetings, schedules)."""
 DATE_FORMAT = 'M j, Y'
 DATETIME_FORMAT = 'M j, Y · g:i A'
 TIME_FORMAT = 'g:i A'

@@ -5,7 +5,7 @@ Three layers, tested from the bottom up:
 
 * **Suggesting the event on an expense.** A rental memo that names its show
   exactly fills the box in, the way an ISD memo does for revenue. One that only
-  resembles a show offers a single chip -- and only when one event leads
+  resembles a show offers a single chip, and only when one event leads
   outright, because several guesses under a box is a puzzle, not a shortcut.
 * **The figures.** Billed, received, direct costs, reserved and margin, with
   the three decisions inside them: the year is the year the event ran, billed
@@ -134,7 +134,7 @@ class TermCodeYearTests(TestCase):
     A term code in the memo says which year's show it was.
 
     The Theatre department bills projector hire in batches, so a spring show's
-    charge can arrive the following autumn -- nearer to *next* spring's show of
+    charge can arrive the following autumn: nearer to *next* spring's show of
     the same name than to the one it paid for.
     """
 

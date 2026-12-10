@@ -1,3 +1,4 @@
+"""Decorators shared across the site."""
 from threading import Thread
 
 

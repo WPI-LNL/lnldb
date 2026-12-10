@@ -1,3 +1,5 @@
+"""Meetings: the list, the meeting page, new and edit (with repeats), attendance, attachments, meeting notices and
+crew lists, and calendar invites to subscribers. ``docs/reference/meetings.rst`` explains the rules."""
 import datetime
 
 from django.contrib import messages
@@ -299,7 +301,7 @@ def mknotice(request, mtg_id):
             notice = form.save()
             email = generate_notice_email(notice)
 
-            # Generate calendar invite
+            # Attach a calendar file, so the notice can be added to a calendar in one click.
             invite_filename = 'meeting.ics'
             invite = MIMEBase('text', "calendar", method="PUBLISH", name=invite_filename)
             invite.set_payload(generate_ics([meeting], None))

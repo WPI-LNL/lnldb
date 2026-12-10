@@ -5,12 +5,12 @@ A fixed rule (see :mod:`finance.checks`) stays a refusal because breaking it
 would make lnldb's own figures contradict each other. Each one names another
 way to record what happened, and that way has to exist on a page: the books
 must never wait on someone with a shell on the server. Most ways through are
-ordinary pages already -- *Mark unpaid*, *Undo No bill needed*, *Opening
+ordinary pages already: *Mark unpaid*, *Undo No bill needed*, *Opening
 balances*. Two were not, and live here:
 
 * **Removing a Workday line.** A line is Workday's record and never changes.
-  But an import can still be wrong -- the wrong file, a line read with its
-  columns shifted, one doubled -- and the only way to take one out was
+  But an import can still be wrong (the wrong file, a line read with its
+  columns shifted, one doubled) and the only way to take one out was
   ``hard_delete()`` or the ``repair_misaligned_imports`` command.
   :func:`remove_workday_line` does it from the line's page: its entries are
   withdrawn the way *Remove entry* withdraws one, then the line goes.
@@ -147,7 +147,7 @@ def side_name(is_projection):
 
 class SideMove(object):
     """
-    What moving ``record`` -- a funding request, or a budget's line -- to the
+    What moving ``record`` (a funding request, or a budget's line) to the
     other side would do, and whether ``user`` may.
     """
 
@@ -214,8 +214,8 @@ def move_side(record, reason, user):
 
     Each entry is saved again, which takes the new side from the request
     (:meth:`~finance.models.ParsedTransaction.save`). One that now counts on
-    the other side from an account where that has to be explained -- 315-AG
-    money counted as Event Production -- gets ``reason`` as its explanation, and
+    the other side from an account where that has to be explained (315-AG
+    money counted as Event Production) gets ``reason`` as its explanation, and
     that is recorded as it would be from the entry's own page. A
     ``side-moved`` override on the record says what moved, and why.
 

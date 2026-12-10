@@ -2,7 +2,7 @@
 Bill Several Events at Once (Treasurer)
 ===========================================
 
-A **multi-bill** covers several events with one invoice and one payment -- a term of films, a run of shows for one
+A **multi-bill** covers several events with one invoice and one payment: a term of films, a run of shows for one
 department. It has its own page, where you can see what it comes to and why, email the client, and mark it paid.
 
 .. caution::
@@ -30,7 +30,7 @@ Create a Multi-bill
 
 There is no total to type. The bill comes to what each event would be billed on its own, plus any charges you add.
 
-**Events for different clients.** Events booked under different clients can share a bill -- for example films booked
+**Events for different clients.** Events booked under different clients can share a bill: for example films booked
 partly under "LNL" and partly under "LNL + SocComm Films". When the events you tick are for different clients, the form
 lists them and asks you to tick a box to bill them together. The bill goes to the client under **Bill to**. Ticking the
 box is listed on the **Overrides** report, so it's clear later that it was meant.
@@ -101,7 +101,7 @@ Email the Client
 ----------------
 
 Click `Email client` on the bill's page or the multi-bills list, at any time. The subject and message are written out
-for you -- the events, the total, and a request to reply with the worktag to charge -- and you can edit them before
+for you (the events, the total, and a request to reply with the worktag to charge) and you can edit them before
 sending. The invoice is attached, named after the bill (such as *fall-films-bill.pdf*). Every email sent is listed on
 the bill's page.
 

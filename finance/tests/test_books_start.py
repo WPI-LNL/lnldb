@@ -6,8 +6,8 @@ Every line imported is in the books and is settled, however old. Nothing is
 kept aside: the queue, the dashboard, the balances and the reports count every
 line, and an export older than anything on file moves the books back to meet
 it. The import's confirmation says so before anything is saved, and names
-what was entered for the old start -- the opening split, and what SGA owed on
-each request then -- without changing it.
+what was entered for the old start (the opening split, and what SGA owed on
+each request then) without changing it.
 """
 import datetime
 import io

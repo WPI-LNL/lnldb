@@ -1,9 +1,20 @@
 Pages
 =====
 
-This module makes it possible to quickly create new webpages using the Django admin site. You can create custom pages
-which utilize our static site's stylesheets as well as simple onboarding screens which can be displayed immediately
-after a user logs in. This is also where you'll find the source code for our main onboarding processes for new members.
+This module holds pages written in the Django admin and the new member onboarding.
+
+How it works
+------------
+
+- **Custom pages** (``Page``) are served at ``/<slug>/``. That pattern is the last in ``lnldb/urls.py``, so it never
+  hides another page. The body is HTML; pages can carry their own CSS and a carousel of pictures, and can be listed in
+  the API's sitemap for the club's website.
+- **Onboarding screens** (``OnboardingScreen``) are shown once to chosen people or groups after they log in. Home
+  (``events.views.indices.admin``) sends a person through the ones they haven't seen, and ``OnboardingRecord`` keeps
+  which they have.
+- **The new member wizard** (``OnboardingWizard``) asks a new member for their details, contact information and
+  whether they want texts. If they do, it texts a six-digit code to check the number (``SMSVerificationForm``, valid
+  for 30 minutes); the carrier is only saved once the code is confirmed.
 
 Models
 ------

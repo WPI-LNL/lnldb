@@ -1,3 +1,7 @@
+"""The front pages: the public landing page, Home (``admin``, after login), and the survey dashboard.
+
+Home is built from sections in ``events/home.py``; this view only sends new members through onboarding first.
+"""
 import datetime
 import os
 
@@ -15,9 +19,8 @@ from helpers.challenges import is_officer
 from pages.models import OnboardingScreen, OnboardingRecord
 
 
-# FRONT 3 PAGES
 def index(request):
-    """Landing Page"""
+    """The public landing page."""
     context = {}
 
     is_off = is_officer(request.user)
@@ -27,10 +30,14 @@ def index(request):
 
 @login_required
 def admin(request, msg=None):
-    """ Member landing page """
+    """Home, the first page after login.
+
+    A new LNL member who hasn't been onboarded is sent to the new-member page first (on their first visit only), then
+    through each onboarding screen meant for them that they haven't seen yet. Each screen links back here, and the
+    referring address says which screen to mark as seen.
+    """
     context = {'msg': msg}
 
-    # Check for onboarding pages (if coming from an onboarding page, mark as viewed)
     referer = request.META.get('HTTP_REFERER', '')
     if not request.user.last_login:
         request.user.last_login = timezone.now()
@@ -67,6 +74,7 @@ def admin(request, msg=None):
 @login_required
 @permission_required('events.event_view_granular', raise_exception=True)
 def dbg_land(request):
+    """Debug page: the request's headers, for people with ``events.event_view_granular``."""
     context = {}
     context['env'] = os.environ
     context['meta'] = request.META

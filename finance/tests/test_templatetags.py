@@ -2,7 +2,7 @@
 The template filters and tags every finance page renders through.
 
 These are small, but they run inside templates, where an exception is not a
-traceback next to the mistake -- it is a blank page or a swallowed error in the
+traceback next to the mistake: it is a blank page or a swallowed error in the
 middle of a report. So each one is tested for the ordinary case *and* for the
 rubbish it might be handed: ``None`` from an empty aggregate, a string that is
 not a number, a zero denominator. Every one of them is written to degrade to

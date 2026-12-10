@@ -2,7 +2,7 @@
 Reports: the subledger's figures laid out to print, hand over, and open in a
 spreadsheet.
 
-Every report here is a pure function returning a :class:`Report` -- a title,
+Every report here is a pure function returning a :class:`Report`: a title,
 the period it covers, a few headline figures, one or more tables, and the
 notes a reader needs before trusting them. Nothing here renders or responds:
 one template draws every report and :func:`as_csv` writes any of them out, so
@@ -56,7 +56,7 @@ class Column(object):
     drawn on the page and written to the CSV.
 
     ``signed`` money is a change, drawn with a plus sign when it is one.
-    ``coloured`` money is green above zero and red below -- right for a
+    ``coloured`` money is green above zero and red below: right for a
     margin, wrong for a change in spending, where more is not better.
     ``wraps`` is for a column of sentences, which would otherwise push the
     columns after it off the page: report cells don't wrap by default.
@@ -107,8 +107,8 @@ class Row(object):
 
     ``cells`` maps column keys to values. A key left out, or ``None``, is a
     figure that does not apply to the row, drawn as a grey dash rather than a
-    zero; a figure not known yet is :data:`UNKNOWN`. ``url`` links one cell -- the first, or the column
-    ``link`` names -- and ``note`` is a muted line beneath it; neither reaches
+    zero; a figure not known yet is :data:`UNKNOWN`. ``url`` links one cell (the first, or the column
+    ``link`` names) and ``note`` is a muted line beneath it; neither reaches
     the CSV, which carries figures only.
     """
 
@@ -290,7 +290,7 @@ class Period(object):
     The days a report covers: a fiscal year, the part of one so far, a range of
     dates, or every year (``first`` and ``last`` both ``None``).
 
-    ``name`` overrides the words for it -- "FY26, same dates" reads better
+    ``name`` overrides the words for it: "FY26, same dates" reads better
     than the bare dates in a comparison column.
     """
 
@@ -433,7 +433,7 @@ def _money_in(entries):
 
     Event billing is split by who paid, which is the events app's answer, not
     the ledger's. Money that went back to SGA is netted off the income it
-    undoes -- a budget's deposit, a request's reimbursement -- not spending.
+    undoes (a budget's deposit, a request's reimbursement) not spending.
     """
     from events.models import BaseEvent
 
@@ -533,7 +533,7 @@ def _unfiled(period, is_projection=None):
 def income_and_spending(period, is_projection=None, fund=None):
     """
     What came in and what went out over the period, set beside the same dates
-    a year earlier -- and, while a year is still running, beside the whole of
+    a year earlier, and, while a year is still running, beside the whole of
     the last one, which is what a budget for next year would start from.
     """
     start = books_start_date()
@@ -1322,7 +1322,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
     """
     What LNL has been doing more or less of, term over term or year over year:
     who it worked for, which services, which service tiers and add-ons, which
-    clients. ``measure`` is ``'events'`` to count -- events, bookings, items --
+    clients. ``measure`` is ``'events'`` to count (events, bookings, items)
     or ``'value'`` for the service value of each.
     """
     today = today or timezone.localdate()
@@ -1492,7 +1492,7 @@ def fr_report_form(fr):
     """
     The breakdown SGA asks for before it pays a request back: every purchase
     charged to the request, line by line, with the number of the receipt
-    behind it -- to check on screen before the PDF goes to SGA.
+    behind it; to check on screen before the PDF goes to SGA.
 
     :func:`finance.frrf.gather` decides what is on it. This lays it out, and
     warns about everything that would get an item refused or leave one off
@@ -1620,9 +1620,9 @@ def fr_report_form(fr):
 def budget_report_form(budget, form=None):
     """
     SGA's proof of spending for a budget: one payment request for each line
-    item, with what SGA's form asks for -- what it was used for, SGA money
+    item, with what SGA's form asks for (what it was used for, SGA money
     and group funds spent, the last day of spending and the
-    undergraduates who benefited -- and every purchase under it with its own
+    undergraduates who benefited) and every purchase under it with its own
     amounts, date and receipt, as it is not known whether SGA wants a request
     per line or per purchase.
 
@@ -1863,7 +1863,7 @@ def overrides_report():
         if override.rule == 'line-removed':
             removed.append(row)
             continue
-        # One on a record since deleted -- a charge taken off its bill -- has
+        # One on a record since deleted (a charge taken off its bill) has
         # nothing left to be in effect on.
         (current if override.in_effect and override.record is not None else cleared).append(row)
     sections = [

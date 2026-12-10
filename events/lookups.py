@@ -1,3 +1,4 @@
+"""Client pickers for ajax_select (registered in ``AJAX_LOOKUP_CHANNELS`` in settings)."""
 from ajax_select import LookupChannel
 from django.db.models import Q
 from django.utils.html import escape
@@ -6,6 +7,7 @@ from events.models import Organization
 
 
 class OrgLookup(LookupChannel):
+    """``Orgs``: any client that isn't archived, by name or short name. Logged-in people only."""
     model = Organization
 
     def check_auth(self, request):
@@ -26,6 +28,8 @@ class OrgLookup(LookupChannel):
 
 
 class UserLimitedOrgLookup(LookupChannel):
+    """``UserLimitedOrgs``: only clients the person owns or is associated with (and the one with short name
+    ``nl``, LNL itself)."""
     model = Organization
 
     def check_auth(self, request):

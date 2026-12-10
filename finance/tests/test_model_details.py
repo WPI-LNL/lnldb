@@ -63,7 +63,7 @@ class MoneyHelperTests(TestCase):
 class FiscalYearTests(TestCase):
     """
     WPI's year runs July to June and is named for the year it ends in. Which
-    month it starts in is a settings row, not a constant -- it has changed once.
+    month it starts in is a settings row, not a constant: it has changed once.
     """
 
     def tearDown(self):
@@ -116,8 +116,8 @@ class SettingsCacheTests(TestCase):
 
     def test_the_defaults_answer_before_the_table_exists(self):
         """
-        Read during migrations and at import time, when the row -- and on a
-        fresh database the table -- is not there yet. Raising there would make
+        Read during migrations and at import time, when the row (and on a
+        fresh database the table) is not there yet. Raising there would make
         the first ``migrate`` impossible.
         """
         from finance.models import _cached
@@ -285,7 +285,7 @@ class ProjectRollupTests(TestCase):
     def test_the_rollup_survives_stale_cached_tree_bounds(self):
         """
         MPTT caches ``lft``/``rght`` on the instance and they go stale the
-        moment anything else in the forest is written -- adding an unrelated
+        moment anything else in the forest is written: adding an unrelated
         root is enough. Walking stale bounds silently reports the wrong cost,
         on a figure people make purchasing decisions from.
         """

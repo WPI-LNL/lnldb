@@ -1,0 +1,39 @@
+# Events
+
+Events are what LNL is asked to do and everything recorded about doing it: the request, services and price, crew chiefs and crew, hours and check-in, crew chief reports, attachments, the client's survey, and clients. Most of the site reads these models, and finance bills from them.
+
+**`docs/reference/events.rst` is the source of truth**: the words, the two event models, an event's life, the price, who can do what, and the pages. Read the parts that bear on your change. `docs/develop/architecture.rst` explains the permission layers. Any change to how events work updates the reference page.
+
+## Where the code is
+
+- `models.py`: `BaseEvent` and its two subclasses, clients, services and price lists, crew chiefs, hours, reports, attachments, survey, office hours, check-in.
+- `views/flow.py`: an event's steps (approve, deny, review, close, cancel, reopen), crew, check-in, details, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form.
+- `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.
+- `perms.py`: the object permission rules. `cal.py`: feeds, calendar JSON and invites. `signals.py`: the "you're a crew chief" notice.
+
+## Rules that are easy to break
+
+- **Two event models.** `Event2019` is every current event; `Event` ("2012 Event") is old and only read. Code that only applies to one checks `isinstance(event, Event2019)`. Anything that points at an event points at `BaseEvent`. New code never makes a 2012 event.
+- **Finance depends on these models.** Bills are `finance.models.Billing` and `MultiBilling`, and finance reads `Event2019.cost_total` and its parts, `is_sga_funded`, `workday_fund` and `worktag`. Before changing fields, relations, pricing or migrations 0017 and 0019, read `docs/plans/events-overhaul-dependencies.md`.
+- **Pricing properties are billing.** A change to `cost_total`, `cost_total_pre_sga`, `lnl_services_subtotal`, `rental_fee_total`, `get_discount_values` or `get_fee_values` changes what clients are charged. There are two discount systems; every event made since the switch has `uses_new_discounts`.
+- **Ask for object permissions.** Views check `request.user.has_perm('events.x', event)`, which is true for the global permission or for a person tied to the event (`perms.py`). Checking only `has_perm('events.x')` locks crew chiefs and clients out of their own events. A new menu entry in `data/navigation.py` gets the same permission the page checks.
+- **A closed event refuses every change** until it is reopened. New views that change an event check `event.closed` first.
+- **Sensitive and test events stay hidden.** Lists, calendars, feeds, meeting notices (`meetings.models.notice_events`), the API and warnings leave them out or count them without naming them. A new list must do the same.
+- **Category names are looked up in code** (Lighting, Sound, Projection, Misc, Rigging, Power): the old discount, service icons, check-out hours. Renaming one in the admin changes prices and pages.
+- **Edits notify people.** Editing an event emails the VP list, the Head Projectionist for projection, the Treasurer once reviewed, and chiefs subscribed to the changed fields (`mkedrm.clear_to_send`, the person's Preferences). Test events notify nobody.
+- **Imports from finance go inside functions** (finance imports events at the top). `events/admin.py` is the one top-level exception.
+- **django-reversion:** every event model is registered. A new model saved through these views must be registered too.
+
+## Old code
+
+`Event`, the old workorder wizard's back end (`managers.py`, `EventManager`), `WorkorderSubmit`, `CrewChiefAssign`, `EventMeetingForm`, `WorkorderRepeatForm`, the extras widgets, and the watson registrations are unused or read-only. Don't build on them; the events overhaul replaces them. The workorder itself is being rebuilt with that overhaul (see the root CLAUDE.md).
+
+## Known oddities (see "Known oddities" in the reference page)
+
+- `@123` event links only find 2012 events.
+- The "events starting or ending now" email (`emails.generators.generate_event_start_end_emails`) reads the 2012 model.
+- `org_mkxfer` raises `NameError` when `SEND_EMAIL_ORG_TRANSFER` is off.
+- `InternalEventForm2019.cancelled_reason` is a tuple (stray comma); the model's field is used instead.
+- Bulk projection writes its place and service into code (`projection/forms.py`).
+
+Fix these only as their own change, with a test.

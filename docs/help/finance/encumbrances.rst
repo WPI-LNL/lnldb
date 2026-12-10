@@ -6,7 +6,7 @@ A purchase can take weeks to reach Workday. Until it does, the money looks unspe
 has more left than it really does. An **encumbrance** sets the money aside now: it counts as spent on the funding request,
 on the `Balances` tab, until the real Workday line arrives and you match the two up.
 
-Log one whenever you commit to spending money that won't show up in Workday for a while -- an order placed, a rental
+Log one whenever you commit to spending money that won't show up in Workday for a while: an order placed, a rental
 booked for a show, an invoice on its way.
 
 .. caution::
@@ -24,7 +24,7 @@ Add an Encumbrance
 #. On the `Queue` tab click `Add encumbrance`, or click `Add encumbrance` at the right of the Finance tabs.
 #. Fill in the top of the form:
 
-   - **Description** -- what the purchase is. Nobody else will know later.
+   - **Description**: what the purchase is. Nobody else will know later.
    - **Receipt or quote**, if you have one.
 
    There is no date to fill in. The money counts as encumbered from the day you log it until its Workday line arrives,
@@ -32,11 +32,11 @@ Add an Encumbrance
 
 #. Fill in a line for each fund the purchase is charged to. Most purchases need only one. Click `Add a line` for more.
 
-   - **Amount** -- what you expect that part to cost. Type it as a positive number.
-   - **Description** -- leave it blank to use the one at the top, or say what this part is.
-   - **Fund** and **Spend category** -- as you would settle the purchase. For a funding request, also choose the
+   - **Amount**: what you expect that part to cost. Type it as a positive number.
+   - **Description**: leave it blank to use the one at the top, or say what this part is.
+   - **Fund** and **Spend category**: as you would settle the purchase. For a funding request, also choose the
      **SGA line**; pick the request in the box above it first to list only its lines. See :doc:`funding-requests`.
-   - **Incurred for event** -- for gear hired in for a show. Booking a rental is exactly when you know which show it is
+   - **Incurred for event**: for gear hired in for a show. Booking a rental is exactly when you know which show it is
      for, so it is worth filling in here.
    - **Project**, if it has one, and **Projection** for Projection spending.
 
@@ -64,14 +64,14 @@ fills them in.
    since it encumbers money. Without it, the queue says so and nothing is imported, not even a journal export dropped
    with it: upload the journal export on its own instead.
 
-   A row of the report lnldb can't read -- for example a purchase order number longer than 32 characters, which
-   means a column was read wrong -- is left out, and the page lists it at the top. The rest of the report still
+   A row of the report lnldb can't read (for example a purchase order number longer than 32 characters, which
+   means a column was read wrong) is left out, and the page lists it at the top. The rest of the report still
    works.
 #. The `Purchase orders` page lists what the report would encumber, under these headings:
 
-   - **New** -- open order lines with nothing encumbered yet. Each one is encumbered for what is still to be charged:
+   - **New**: open order lines with nothing encumbered yet. Each one is encumbered for what is still to be charged:
      the goods, plus the line's share of freight, tax and other charges, less anything already imported.
-   - **Replaces your encumbrance** -- an encumbrance you made by hand that looks like this order. Applying it swaps your
+   - **Replaces your encumbrance**: an encumbrance you made by hand that looks like this order. Applying it swaps your
      encumbrance's line for the order's lines at the order's amounts, and keeps your fund, SGA line, category and event.
      Check the order is the right one; it is ticked only when one order fits.
 
@@ -80,11 +80,11 @@ fills them in.
      item, or the SGA line the memo names. For the supplier, lnldb looks for the first word of its name that isn't an
      everyday word, so *The Home Depot* is found by "Home", not by "the". Writing the supplier's name in an
      encumbrance's description is the surest way to have it replaced.
-   - **Changed in Workday** -- order lines already encumbered whose amount Workday changed since the last upload. The
+   - **Changed in Workday**: order lines already encumbered whose amount Workday changed since the last upload. The
      encumbrance changes by the same amount, so a change you made to it yourself is kept. A line split between funds
      changes in proportion. A line is also listed here when lnldb holds less for it than is still to be charged, for
      example after a credit was settled without going back on the encumbrance; untick it if you lowered it on purpose.
-   - **Finished -- release what's left** -- money still encumbered on lines that won't be charged again: Workday has
+   - **Finished (release what's left**) money still encumbered on lines that won't be charged again: Workday has
      closed the purchase order, or the ledger has charged the line in full. Applying it removes what is still
      encumbered; what was charged stays. A line Workday still expects a charge on isn't ticked.
 
@@ -92,7 +92,7 @@ fills them in.
      ledger has already charged: that happens when the charge was settled the ordinary way instead of matched, so
      the purchase is counted twice. lnldb can only tell from the description and amount, so tick it only if it is
      the same purchase.
-   - **Needs you** -- lines lnldb couldn't fill in well enough to save, with the reason above them. They are not ticked.
+   - **Needs you**: lines lnldb couldn't fill in well enough to save, with the reason above them. They are not ticked.
      Fill them in and tick them, or leave them.
 
      A line is also here when its memo names an SGA line the line can't be charged to as it stands, with the reason
@@ -102,12 +102,12 @@ fills them in.
        closed: the encumbrance is dated the first day of the next open year, but the memo still names last year's
        line. Pick the SGA line yourself. If it really is last year's line, tick `Other year` under the box first.
      * **The SGA line's request is closed**, or SGA approved nothing on that line. Pick another line.
-   - **Charged, then credited back** -- lines Workday charged and then credited back, but still holds open. That
+   - **Charged, then credited back**: lines Workday charged and then credited back, but still holds open. That
      happens when an order is cancelled, and also when the supplier will bill again, for example once the delivery is
      received in Workday. They are not ticked: tick them if you expect to pay, or ask procurement to close the
      purchase orders the section lists.
 
-   An encumbrance always stays on the SGA line -- funding request or budget -- that the memo names, even when the line
+   An encumbrance always stays on the SGA line (funding request or budget) that the memo names, even when the line
    has less left than the order costs. A warning above it says by how much it goes over, so you can change the line
    or charge part of it elsewhere. Charges and credits for the same order line that are still waiting in the queue
    are counted, so a credit you haven't settled yet doesn't look like a shortfall.
@@ -139,7 +139,7 @@ newer than the report. It also gives what is encumbered by hand for things not o
 
 **If you click** `Cancel`, nothing is saved at all, and the next upload of the report shows everything again. **If you
 leave a line unticked** and save the rest, that line isn't remembered either: the next upload offers it again. **If a
-line changes somewhere else** -- matched in the queue, or edited in another tab -- after the page was drawn, it is left
+line changes somewhere else** (matched in the queue, or edited in another tab) after the page was drawn, it is left
 alone and named in a warning, as the page showed it (for example *26100578-PO · line 2*), so upload the report again
 to see it.
 
@@ -176,8 +176,8 @@ the real amount. An encumbrance with several lines is listed whole, with its lin
 
 #. Click `Match & settle`.
 
-The line takes its fund, category, event and funding request line from the encumbrance -- you don't fill anything in
-again -- and its date becomes the date the money actually went out. Its description becomes the Workday memo, as on any
+The line takes its fund, category, event and funding request line from the encumbrance (you don't fill anything in
+again) and its date becomes the date the money actually went out. Its description becomes the Workday memo, as on any
 other settled line; the encumbrance keeps its own description for whatever is still encumbered.
 
 .. warning::
@@ -207,7 +207,7 @@ memo, lnldb knows exactly which encumbrance it is:
   line's encumbrance is already chosen. Click `Match & settle`.
 - At the top of the queue, `Match & settle all` lists every such charge, and matches them all with one click, oldest
   first. Each can still be undone on its own row.
-- If you split the order line between funds -- two thirds SGA, the rest Legacy -- every charge is divided the same way.
+- If you split the order line between funds (two thirds SGA, the rest Legacy) every charge is divided the same way.
 - If the report you uploaded is older than the charge, so its invoice isn't listed yet, the order line is offered first
   in the list but not chosen. Check it is the same order, or upload a newer report.
 
@@ -218,7 +218,7 @@ charges and names them.
 
 **Credits.** A supplier's credit on an order line has `Refund of` filled in with what that line was charged, so its
 money goes back to the same fund and SGA line. If the charge it credits was matched to the encumbrance, and Workday
-still has the order open, the credit also puts that money back on the encumbrance -- the supplier is expected to bill
+still has the order open, the credit also puts that money back on the encumbrance: the supplier is expected to bill
 again. A warning says so. That keeps a supplier who ships the wrong thing, bills, and credits the bill over and over
 from wearing the encumbrance away: every bill takes from it and every credit gives back. Undoing the credit takes the
 money off the encumbrance again.
@@ -239,7 +239,7 @@ Change or Cancel an Encumbrance
 
 You never have to match an encumbrance to a Workday line to get rid of it. If the purchase falls through, delete it.
 
-Find it in the `Ledger` -- search for its description, or choose the `Encumbrance` type -- and open it.
+Find it in the `Ledger` (search for its description, or choose the `Encumbrance` type) and open it.
 
 - To cancel **that line**, click `Remove` on its page. The money stops counting as encumbered. If it was the
   encumbrance's only line, the encumbrance is deleted too.

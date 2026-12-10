@@ -84,7 +84,7 @@ def _my_next_events(user, now):
 def _owed_after_events(user, now):
     """
     Events this person chiefed that have ended, are not closed, and still need
-    their report or their crew's hours -- only while a report can still be
+    their report or their crew's hours: only while a report can still be
     written (CCR_DELTA days), after which nothing here can be done about it.
     """
     window = now - datetime.timedelta(days=CCR_DELTA)

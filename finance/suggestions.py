@@ -14,8 +14,8 @@ records:
 
 ``MEMO``
     The Treasurer wrote it into the Workday memo themselves. LNL's memos are
-    written to a house format -- ``{description}, {FR line}, {FR code}``, as in
-    ``Velcro restock, consumables, (A.27.16)`` -- so the memo carries the
+    written to a house format (``{description}, {FR line}, {FR code}``, as in
+    ``Velcro restock, consumables, (A.27.16)``) so the memo carries the
     routing outright and reading it back is reading their own answer.
 
 ``EXPORT``
@@ -28,7 +28,7 @@ records:
     else :attr:`finance.models.FundSource.is_default`.
 
 ``GUESS``
-    Our own reading of the line -- a word noticed in some prose, a resemblance.
+    Our own reading of the line: a word noticed in some prose, a resemblance.
 
 One more is only used when a purchase order upload proposes encumbrances
 (:mod:`finance.purchase_orders`): ``KEPT``, the routing of the Treasurer's own
@@ -41,7 +41,7 @@ and that is precisely the wrong thing to do with a guess.
 Filling a box in is not deciding anything. Every autofilled field renders with
 a caption saying which of the above answered it, the row still has to be
 submitted by a person, and changing any box is one click. What it buys is that
-the ordinary line -- and on a house-format memo that is most of them -- is read
+the ordinary line (and on a house-format memo that is most of them) is read
 and confirmed rather than retyped.
 """
 import calendar
@@ -82,7 +82,7 @@ class Suggestion(object):
     """
     One proposed value for one field, and why it is being proposed.
 
-    ``source`` is the interesting part -- see the module docstring. It decides
+    ``source`` is the interesting part; see the module docstring. It decides
     whether the form pre-fills this or merely offers it, and it decides what
     the caption under the box says, which is what keeps a filled box from
     claiming more certainty than it has.
@@ -125,12 +125,12 @@ class Suggestion(object):
 # ---------------------------------------------------------------------------
 
 #: An SGA request number as it appears in a memo: F.26.6, A.26.115, F.25.33.
-#: The letter is the body that heard it -- A for Appropriations Committee, F for
+#: The letter is the body that heard it (A for Appropriations Committee, F for
 #: Financial Board, S for Senate, by the size of the ask, and the rare E for
-#: Exec -- then the fiscal year, then the number within that body's year. Only
+#: Exec) then the fiscal year, then the number within that body's year. Only
 #: those letters, so "Invoice B.4.12" is not read as a funding request. A ``?``
-#: or ``X`` stands for a part SGA never gave -- ``?.27.16``, or ``?.25.X`` for
-#: a request SGA never numbered -- and is still how LNL's memos quote it.
+#: or ``X`` stands for a part SGA never gave (``?.27.16``, or ``?.25.X`` for
+#: a request SGA never numbered) and is still how LNL's memos quote it.
 #: See :data:`finance.models.SGA_REFERENCE`.
 #:
 #: The lookarounds do what ``\b`` would for a letter or a digit: ``\b`` cannot
@@ -151,12 +151,12 @@ def requests_numbered(reference, include_closed=False, queryset=None):
     :func:`finance.models.reference_key`, so ``?.25.X`` finds ``?.25.?``.
 
     Compared in Python rather than SQL, so case and stray spaces in a stored
-    reference ("f.26.6", "F. 26. 6") cannot stop a match -- the forms
-    normalise it, a shell or a migration need not -- and there are only ever a
+    reference ("f.26.6", "F. 26. 6") cannot stop a match (the forms
+    normalise it, a shell or a migration need not) and there are only ever a
     handful of requests. Open ones only, unless ``include_closed``.
 
-    More than one is a question, not an answer -- two requests SGA never
-    numbered in one year look alike, and a typo can give two the same number --
+    More than one is a question, not an answer (two requests SGA never
+    numbered in one year look alike, and a typo can give two the same number)
     so callers fill nothing in then, and say which requests share it.
     """
     from finance.models import FundingRequest, reference_key
@@ -203,7 +203,7 @@ class MemoFields(object):
     ``description``
         What the line was for, in LNL's words. The ledger's description.
     ``line_hint``
-        The funding request line the spending comes out of, as written -- often
+        The funding request line the spending comes out of, as written: often
         the category name, often the line's own name, and matched against both.
     ``reference``
         The SGA request number, e.g. ``A.27.16``.
@@ -227,8 +227,8 @@ class MemoFields(object):
 
 
 #: A budget line's Request ID at the end of a memo, where the house format puts
-#: it: in brackets -- ``Gaff tape (4521)`` -- or as the last comma-separated
-#: field -- ``Velcro restock, consumables, 4521``. Only there, and only four
+#: it: in brackets (``Gaff tape (4521)``) or as the last comma-separated
+#: field; ``Velcro restock, consumables, 4521``. Only there, and only four
 #: digits, so "Spring Fest 2026" is a name with a year in it, not a line.
 BUDGET_LINE_IN_MEMO = re.compile(r'(?:,\s*\(?\s*(\d{4})\s*\)?|\(\s*(\d{4})\s*\))\s*$')
 
@@ -246,8 +246,8 @@ def parse_memo(text):
     to nonsense. Three real shapes, all handled:
 
     * the full format above, which yields all three fields;
-    * a description with the request number written into it --
-      ``Truman Show Film Rights (F.26.6)`` -- which yields a description and a
+    * a description with the request number written into it
+      (``Truman Show Film Rights (F.26.6)``) which yields a description and a
       reference and leaves the line to be worked out another way;
     * anything else at all, which is a description.
 
@@ -257,11 +257,11 @@ def parse_memo(text):
     behind in is kept, minus the number.
 
     Where several segments survive, the **last** is the line hint and the rest
-    rejoin as the description, so a description that itself contains a comma --
-    "Gaff tape, spike tape, consumables" -- keeps both halves.
+    rejoin as the description, so a description that itself contains a comma
+    ("Gaff tape, spike tape, consumables") keeps both halves.
 
     Spending on a budget line quotes the line's Request ID where a request
-    number would go -- ``Velcro restock, consumables, (4521)`` -- and it is
+    number would go (``Velcro restock, consumables, (4521)``) and it is
     read off the end the same way (:data:`BUDGET_LINE_IN_MEMO`).
     """
     text = _collapse(text)
@@ -312,7 +312,7 @@ def suggest_description(txn):
     Empty when the memo is empty, deliberately, and callers that need a label
     whatever happens fall back themselves. Reaching for the payee here would
     put "B&H Photo" in a Description column on a row that already says B&H
-    Photo -- and, worse, would make a blank spare row in the split modal look
+    Photo, and, worse, would make a blank spare row in the split modal look
     like one somebody had filled in.
 
     Cut to the 255 characters a description holds: a memo can be longer, and
@@ -345,8 +345,8 @@ def _line_words(text):
 
     Digits are split off the letters they are written against, so "10ft Truss"
     and "10 foot Tomcat sticks" share the 10. A number is kept whatever its
-    length -- it is usually a size, and sizes are what tell two lines of one
-    request apart -- and a word only from three letters up.
+    length (it is usually a size, and sizes are what tell two lines of one
+    request apart) and a word only from three letters up.
     """
     words = set()
     for word in re.findall(r'[a-z]+|\d+', (text or '').lower()):
@@ -375,7 +375,7 @@ def _line_by_wording(lines, fields):
     The line hint is matched as a whole first, by :func:`match_fr_line`; this
     is for the memo that names its request but not the line, the way nobody
     writes "10ft Truss" twice in one sentence: ``10 foot Tomcat Guardian+
-    Sticks, Truss, F.27.105``. One line has to lead outright -- two lines each
+    Sticks, Truss, F.27.105``. One line has to lead outright: two lines each
     sharing a word is a question, the same as two lines matching the hint.
     """
     scored = sorted(((len(_shared_line_words(fields, line)), line) for line in lines),
@@ -405,13 +405,13 @@ def match_fr_line(funding_request, hint, fields=None):
 
     Tried in descending order of how sure it makes us:
 
-    1. The line's own name, normalised -- "Film Rights" for a line called
+    1. The line's own name, normalised: "Film Rights" for a line called
        ``Film Rights``.
     2. The spend category that line was awarded for, because a memo written as
        ``..., consumables, (A.27.16)`` is naming the category as often as the
        line, and on a well-formed request those are the same thing anyway.
     3. One containing the other, which catches "consumables" against a line
-       called "Consumable Supplies" -- but only where exactly one line matches
+       called "Consumable Supplies", but only where exactly one line matches
        that way. Two candidates is not a near miss, it is a question, and
        picking one of them would answer it silently.
     4. The memo's wording, when ``fields`` is given: the one line whose name
@@ -423,8 +423,8 @@ def match_fr_line(funding_request, hint, fields=None):
     nowhere else the money could have come from.
     """
     # ``.all()`` rather than a fresh ``select_related``, so a caller that
-    # prefetched the lines -- :func:`suggest_funding_request` does, once per
-    # row of a queue page -- gets to use what it fetched.
+    # prefetched the lines (:func:`suggest_funding_request` does, once per
+    # row of a queue page) gets to use what it fetched.
     lines = chargeable_lines(funding_request)
     if not lines:
         return None
@@ -458,7 +458,7 @@ def suggest_funding_request(txn, fields=None):
     The funding request the memo quotes, and the line of it the memo names.
 
     Workday memos routinely carry the SGA request the spending was approved
-    under, and LNL's house format carries the line as well -- that is what the
+    under, and LNL's house format carries the line as well; that is what the
     middle field of ``Velcro restock, consumables, (A.27.16)`` is for. Both are
     the Treasurer's own reference, written down at the time, so reading them
     back is a lookup and not a guess.
@@ -474,8 +474,8 @@ def suggest_funding_request(txn, fields=None):
         return None, None
 
     # The lines come with their awarded spend category attached, because that
-    # category is the next question this answers -- see
-    # :func:`suggest_spend_category` -- and fetching it per line would be a
+    # category is the next question this answers (see
+    # :func:`suggest_spend_category`) and fetching it per line would be a
     # query per line per row of the queue.
     found = requests_numbered(fields.reference, queryset=FundingRequest.objects.prefetch_related(
         Prefetch('line_items',
@@ -502,7 +502,7 @@ def near_miss_funding_request(reference, include_closed=False):
     and either side may since have put one in.
 
     ``None`` when the reference is not SGA's format, when nothing matches, or
-    when two do -- two candidates is a question this cannot narrow down. And
+    when two do: two candidates is a question this cannot narrow down. And
     ``None`` when either side has no number (``?.25.X``): a request SGA never
     numbered shares its number with nothing.
 
@@ -518,7 +518,7 @@ def near_miss_funding_request(reference, include_closed=False):
     number = reference_number(reference)
     if match is None or number is None:
         return None
-    # Letters compared by key, so ? and X -- both "no letter" -- are not a
+    # Letters compared by key, so ? and X (both "no letter") are not a
     # disagreement with each other.
     letter, year = reference_key(reference).split('.')[0], match.group(2)
 
@@ -568,7 +568,7 @@ def suggest_fr_line(funding_request, line, fields):
     The caption says which way :func:`match_fr_line` found the line, because
     they are not equally sure: the memo naming the line outright is the
     Treasurer's answer read back, while a word the memo shares with the line's
-    name is a strong hint among the few lines of one request -- filled in, but
+    name is a strong hint among the few lines of one request; filled in, but
     worded as something to check.
     """
     if line is None:
@@ -577,7 +577,7 @@ def suggest_fr_line(funding_request, line, fields):
     if normalise_term(fields.line_hint) == normalise_term(line.name):
         reason = 'Memo quotes %s and names its %s line' % (reference, line.name)
     elif len(chargeable_lines(funding_request)) == 1:
-        # Say so -- otherwise the caption claims the memo named a line it
+        # Say so; otherwise the caption claims the memo named a line it
         # never did.
         reason = '%s has only the one line' % reference
     elif match_fr_line(funding_request, fields.line_hint) == line:
@@ -625,7 +625,7 @@ def suggest_fr_request(funding_request, line, fields):
 # The year's budget
 #
 # Spending on a budget line quotes the line's four-digit Request ID where a
-# request number would go -- "Velcro restock, consumables, (4521)" -- and from
+# request number would go ("Velcro restock, consumables, (4521)") and from
 # FY27 on Workday's Tracking worktag says "SGA Budget" as well. A budget has
 # no number of its own: there is one a year, so the line's fiscal year says
 # which budget, and the Request ID says which line of it.
@@ -686,8 +686,8 @@ def hint_fits_line(line, hint):
     """
     Whether a memo's middle field could be talking about ``line``.
 
-    The house format puts the line's category there as often as its name --
-    ``consumables`` against a line called Gaff tape awarded for Consumables --
+    The house format puts the line's category there as often as its name
+    (``consumables`` against a line called Gaff tape awarded for Consumables)
     so any of the line's names counts, whole or one inside the other, and so
     does a word in common.
     """
@@ -857,7 +857,7 @@ def _budget_spending(txn, fields, rules):
 def _budget_payment(txn, fields):
     """
     SGA's deposit of a budget, or money going back to SGA from one, as
-    ``(suggestion, budget, warning, unknown_budget)`` -- or ``None`` when the
+    ``(suggestion, budget, warning, unknown_budget)``, or ``None`` when the
     line isn't one.
 
     Both are SGA's journal entries naming nobody, tracked to the budget's
@@ -900,7 +900,7 @@ def _budget_payment(txn, fields):
 # SGA's own payments
 #
 # SGA moves money with a journal entry: no supplier, no employee, and a memo
-# quoting the request -- "F.26.86 Film Posters and Concessions" coming in as a
+# quoting the request; "F.26.86 Film Posters and Concessions" coming in as a
 # reimbursement, "SGA FR F.25.33 was doubled paid to 226-AG" going out when SGA
 # takes back a payment it made twice. That shape is what separates SGA paying
 # for a request from LNL spending on one: a supplier's credit quotes the request
@@ -949,7 +949,7 @@ def suggest_sga_payment(txn, fields=None):
     Returns ``(suggestion, request, near_miss)``. The suggestion fills the box
     when lnldb holds the request the memo quotes; when it holds the same number
     under another body's letter, that one is offered as a chip and named as
-    ``near_miss``, because a typo on one side is likelier than a coincidence --
+    ``near_miss``, because a typo on one side is likelier than a coincidence;
     see :func:`near_miss_funding_request`.
     """
     fields = memo_fields(txn) if fields is None else fields
@@ -1000,11 +1000,11 @@ def suggest_revenue_source(txn, fields=None, fund=None, sga_transfer=False):
     Two answers, both lookups:
 
     1. **SGA reimbursing a request.** An SGA journal entry quoting a request
-       number is the reimbursement source -- whichever active source pays into
+       number is the reimbursement source: whichever active source pays into
        the fund that draws on funding requests.
     2. **The fund Workday named.** When the Tracking worktag or the Fund code
        says which pot a deposit went into and exactly one kind of income goes
-       there -- a deposit tracked "SGA Budget" is the budget deposit -- that is
+       there (a deposit tracked "SGA Budget" is the budget deposit) that is
        the source. A fund that is only the account's own money by default says
        nothing about where the money came from, so it is not read this way.
 
@@ -1046,9 +1046,9 @@ def suggest_multibill(txn, linked_event=None):
     is linked to the bill, and each show's P&L sees its share. Found two ways:
 
     * the event the memo names was billed on a multi-bill for exactly this
-      amount -- the memo said which bill, in effect, so this is a lookup;
+      amount: the memo said which bill, in effect, so this is a lookup;
     * otherwise one multi-bill, and only one, for exactly this amount, sent in
-      the year before the money arrived -- a resemblance, offered as a guess.
+      the year before the money arrived: a resemblance, offered as a guess.
 
     The first fills in the queue's *Linked multi-bill* box and the second is a
     chip beside it (see :func:`_multibill_suggestion`). The queue also offers to
@@ -1112,12 +1112,12 @@ def suggest_spend_category(txn, rules=None, fr_line=None, fields=None, funding_r
 
     Everything the memo says comes before anything Workday says, because the
     memo is the Treasurer writing down the answer and Workday's category is
-    WPI's list, not LNL's -- everything LNL buys arrives as "Supplies" or
+    WPI's list, not LNL's: everything LNL buys arrives as "Supplies" or
     "Audio Visual Equipment" whatever it was really for. So, in order:
 
     1. **What the funding request line was awarded for.** If the memo named a
        line and somebody recorded a category against that line when the award
-       was entered, that is the answer -- it is the same question, asked once
+       was entered, that is the answer: it is the same question, asked once
        already, by the person best placed to answer it.
     2. **What the memo says.** The middle field of the house format is usually
        an LNL category by name: ``Velcro restock, consumables, (A.27.16)``.
@@ -1131,7 +1131,7 @@ def suggest_spend_category(txn, rules=None, fr_line=None, fields=None, funding_r
        matched on its number. Both are codes somebody at WPI assigned, read
        through a mapping a Treasurer maintains in the admin, so a new code is
        one row rather than a deploy.
-    5. **Wording** -- the rule table's "contains" and "whole word" rules,
+    5. **Wording**: the rule table's "contains" and "whole word" rules,
        ranked after the codes. A match is a guess and stays a chip.
 
     Passes 4 and 5 are one walk down the table and the first rule to match
@@ -1194,8 +1194,8 @@ def unmapped_spend_categories(transactions, rules=None):
     admin retires the question permanently.
 
     A category matched only by a *wording* rule counts as unmapped here, which
-    is not a contradiction. Those rules offer a chip and fill nothing in -- see
-    :attr:`finance.models.SuggestionRule.LOOKUP_MODES` -- so the box is still
+    is not a contradiction. Those rules offer a chip and fill nothing in (see
+    :attr:`finance.models.SuggestionRule.LOOKUP_MODES`) so the box is still
     one the Treasurer answers by hand, and that is exactly what this list is
     for. The chip is a convenience; a mapping is an answer.
     """
@@ -1216,12 +1216,12 @@ def unmapped_spend_categories(transactions, rules=None):
 
 def suggest_fund_source(txn, funding_request=None, reference=''):
     """
-    Which pot of money this came out of -- or, for money in, went into.
+    Which pot of money this came out of, or, for money in, went into.
 
     In descending order of evidence:
 
     1. **A funding request number in the memo.** Every SGA number names a
-       funding request -- budgets and mandatory transfers have none -- so the
+       funding request (budgets and mandatory transfers have none) so the
        memo quoting one says this is award money, whichever award it is. The
        fund is whichever bucket is marked as drawing on a request. That holds
        even when lnldb has no request by that number: the fund is still known,
@@ -1234,7 +1234,7 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
        Which Workday code means which LNL bucket is WPI's numbering and LNL's
        bookkeeping convention, so it is typed into the admin rather than
        compiled in here. A fund with no codes configured is never chosen this
-       way -- which matters, because 810-FD is the agency fund *all* of LNL's
+       way, which matters, because 810-FD is the agency fund *all* of LNL's
        spending comes out of and identifies nothing at all.
     4. **The account's own money**: the carry-forward fund held in the account
        the line is on, so Legacy on 226-AG and the mandatory transfer on 315-AG.
@@ -1258,7 +1258,7 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
         source = FundSource.objects.filter(draws_on=DrawsOn.REQUEST, is_active=True).first()
         if source is None:
             # No fund is configured to draw on a request, so there is nothing
-            # right to offer -- and falling through would be actively wrong:
+            # right to offer, and falling through would be actively wrong:
             # the memo has just said this is award money, and the passes below
             # would answer with the account's own money.
             return None
@@ -1310,7 +1310,7 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
 #:     LNL Services for C26 CS Social Movies
 #:
 #: Whoever raises the ISD sometimes skips the preamble and writes the event
-#: alone -- "BRASA Carnival C26", "VOX Into the Woods A25". That shape is
+#: alone; "BRASA Carnival C26", "VOX Into the Woods A25". That shape is
 #: handled too, but only on a document Workday itself calls an Internal Service
 #: Delivery, and only when the name matches an event exactly. See
 #: :func:`event_name_from_transaction`.
@@ -1333,8 +1333,8 @@ def event_name_from_memo(text):
     The event name a prefixed ISD memo is billing for, or ``''``.
 
     Only memos in the ISD house format yield anything; see
-    :data:`ISD_MEMO_PREFIX`. Everything else -- journal entries quoting an SGA
-    request, expense lines, prose somebody typed freehand -- returns empty.
+    :data:`ISD_MEMO_PREFIX`. Everything else (journal entries quoting an SGA
+    request, expense lines, prose somebody typed freehand) returns empty.
 
     Use :func:`event_name_from_transaction` unless you specifically want the
     prefixed form: it also covers the bare-name shape, which needs the document
@@ -1359,8 +1359,8 @@ def event_name_from_transaction(txn):
        is read off any line that carries it.
 
     2. The event alone, ``"BRASA Carnival C26"``. There is nothing in the text
-       to distinguish that from any other short memo -- "VOX Q225 Theatre
-       Software" is the same shape and is not an event -- so it is only read
+       to distinguish that from any other short memo: "VOX Q225 Theatre
+       Software" is the same shape and is not an event, so it is only read
        off a document Workday calls an Internal Service Delivery, which is LNL
        invoicing somebody and is therefore about work LNL did.
 
@@ -1390,8 +1390,8 @@ def event_names_from_transaction(txn):
     """
     Every name a bank line's memo might give its event, as
     :func:`suggest_linked_event` looks them up: as written, then with the term
-    code removed. lnldb names some shows with the term and some without --
-    ``Convocation CM27`` sits beside ``Fall Concert`` -- so both are tried.
+    code removed. lnldb names some shows with the term and some without
+    (``Convocation CM27`` sits beside ``Fall Concert``) so both are tried.
     """
     text = _event_text_of_transaction(txn)
     out = []
@@ -1459,7 +1459,7 @@ def suggest_linked_event(txn):
 #
 # When the Treasurer creates an ISD they record the number Workday gives it on
 # the bill. The payment that arrives later names the same ISD in its
-# Operational Transaction -- "Internal Service Delivery: 25090179-ISD" -- so
+# Operational Transaction ("Internal Service Delivery: 25090179-ISD") so
 # finding the bill it pays is a lookup of the Treasurer's own record, exact in
 # a way no reading of the memo can be. It is tried first. The memo's event name
 # stays as the fallback, for bills whose ISD number was never recorded.
@@ -1500,7 +1500,7 @@ def suggest_bill_by_isd(txn):
 # -- the same question asked of a cost ----------------------------------------
 #
 # A sub-rental hired for one show is that show's cost, and the memo usually
-# says which show -- but not in a house format. Rental invoices are written by
+# says which show, but not in a house format. Rental invoices are written by
 # whoever placed the order, so the event turns up in brackets ("DT projector
 # rental (Drag Show D25)"), as the whole description ("Equipment rental for
 # Touch of Africa event") or folded into prose ("WPI Pan Asian Festival
@@ -1517,12 +1517,12 @@ EXPENSE_EVENT_LOOKUP_DAYS = 180
 #: year its code names: ``D25`` is March to May **2025**, ``A25`` August to
 #: October 2025. The year matters more than the months. The Theatre department
 #: bills projector hire in batches, so ``DT projector rental (Drag Show D25)``
-#: arrives in October 2025 for the spring show -- and nearest-to-the-charge
+#: arrives in October 2025 for the spring show, and nearest-to-the-charge
 #: would pick the *next* spring's Drag Show instead.
 WPI_TERM_MONTHS = {'A': (8, 10), 'B': (10, 12), 'C': (1, 3), 'D': (3, 5), 'E': (5, 8),
                    'CM': (5, 6)}
 
-#: Slack either side of a term, for the shows that straddle a boundary -- NSO
+#: Slack either side of a term, for the shows that straddle a boundary; NSO
 #: runs in the week before A-term starts.
 WPI_TERM_SLACK_DAYS = 21
 
@@ -1533,7 +1533,7 @@ EXPENSE_EVENT_GUESS_BEFORE_DAYS = 60
 EXPENSE_EVENT_GUESS_AFTER_DAYS = 30
 
 #: Within this fraction of the line, the rentals billed on an event count as
-#: the same money -- LNL hired the gear and passed its cost straight through.
+#: the same money; LNL hired the gear and passed its cost straight through.
 EXPENSE_EVENT_RENTAL_TOLERANCE = Decimal('0.10')
 
 #: Words a rental memo shares with half the events in lnldb, so finding one in
@@ -1584,7 +1584,7 @@ def event_names_in_expense_memo(txn):
     parked; then the house-format description; then the memo whole. Each is
     offered with its term code stripped, as :func:`event_name_from_memo` does,
     and as written, because lnldb names some shows with the term and some
-    without -- ``Goat Talent C26`` sits beside ``Pan Asian Festival``.
+    without: ``Goat Talent C26`` sits beside ``Pan Asian Festival``.
     """
     memo = txn.journal_line_memo or txn.memo or ''
     pieces = re.findall(r'\(([^()]+)\)', memo)
@@ -1629,8 +1629,8 @@ def suggest_expense_event(txn, spend_category=None):
       whole matching an event's name outright, case-insensitively and without
       the term code. That is somebody writing down which show the money was for,
       so it fills the box in, the same as an ISD memo does for revenue.
-    * **A resemblance.** On a line that looks like an event cost -- filed to the
-      pass-through category, or a memo that says "rental" -- the events either
+    * **A resemblance.** On a line that looks like an event cost (filed to the
+      pass-through category, or a memo that says "rental") the events either
       side of the date whose names share a distinctive word with the memo. One
       chip at most, and only when one event leads outright: the queue used to
       offer five scored guesses under the revenue box, and five guesses is a
@@ -1726,8 +1726,8 @@ def suggest_expense_event(txn, spend_category=None):
 # Refunds
 #
 # Workday does not say a line is a refund. What it does is emit the reversal
-# the same way it emitted the charge -- same memo, same spend category, same
-# payee -- with the sign turned round, and that is a good deal more than a
+# the same way it emitted the charge (same memo, same spend category, same
+# payee) with the sign turned round, and that is a good deal more than a
 # resemblance: it is the original line, quoted back.
 # ---------------------------------------------------------------------------
 
@@ -1740,7 +1740,7 @@ def _payees_agree(one, other):
     """
     Whether two bank lines name the same counterparty.
 
-    An Internal Service Delivery names neither side -- both are WPI -- so a
+    An Internal Service Delivery names neither side (both are WPI) so a
     line with no payee at all does not disagree with anything. Its memo is
     carrying the identity instead, and the memo has already had to match
     exactly to get this far.
@@ -1776,7 +1776,7 @@ def suggest_refund_target(txn):
     So this fills the box in, and the row says what it matched on. Two things
     it will not do:
 
-    * fill it in on a partial agreement -- a credit for part of an order, a
+    * fill it in on a partial agreement: a credit for part of an order, a
       restocking fee, a vendor who bills the same wording every month at a
       different price. Only a person can tell which purchase those belong to,
       and filing a refund against the wrong one quietly hands the money back
@@ -1784,10 +1784,10 @@ def suggest_refund_target(txn):
     * fill it in when *two* earlier purchases reverse this line equally well,
       which happens when LNL buys the same thing twice. Nothing distinguishes
       them, so choosing one would be answering a question rather than reading
-      an answer -- and if the two were charged to different awards, the wrong
+      an answer, and if the two were charged to different awards, the wrong
       one gets its money back.
 
-    The picker -- :func:`suggest_refund_targets` -- is still there for both.
+    The picker (:func:`suggest_refund_targets`) is still there for both.
     """
     reversals = _exact_reversals(txn, limit=2)
     if len(reversals) != 1:
@@ -1852,9 +1852,9 @@ def suggest_refund_targets(txn, limit=8):
 
     Two pools, in order: the lines that reverse this one exactly (see
     :func:`_exact_reversals`), then earlier purchases from the same payee. The
-    second pool is a genuine shortlist rather than an answer -- a partial
+    second pool is a genuine shortlist rather than an answer (a partial
     credit or a restocking fee has nothing in it that identifies which purchase
-    it belongs to -- so it is offered and never applied.
+    it belongs to) so it is offered and never applied.
     """
     from finance.models import ParsedTransaction
 
@@ -1989,7 +1989,7 @@ def _suggest_revenue(txn, fields, sga_transfer):
     * a purchase credited back, when the export quotes the purchase;
     * event billing, when an Internal Service Delivery's number is recorded
       on a bill, or else its memo names the show;
-    * SGA paying for a funding request, when an SGA journal entry quotes it --
+    * SGA paying for a funding request, when an SGA journal entry quotes it:
       source, request and fund all follow from the number;
     * some other kind of income, when Workday names the fund it went into.
 
@@ -2109,7 +2109,7 @@ def _suggest_sga_return(txn, fields):
     """
     The expense half of :func:`suggest_all`, for money SGA takes back.
 
-    SGA reclaiming a payment -- a reimbursement it made twice -- is a journal
+    SGA reclaiming a payment (a reimbursement it made twice) is a journal
     entry out of the account quoting the request. It is not LNL spending, so
     no spend category, event or funding request line is offered: the request
     itself is the answer, and the fund is the one that draws on requests.
@@ -2141,7 +2141,7 @@ def _suggest_sga_return(txn, fields):
 def _suggest_budget_return(txn, fields, found):
     """
     The expense half of :func:`suggest_all`, for money going back to SGA from
-    a budget -- its unspent money at year end. Like money SGA takes back from
+    a budget: its unspent money at year end. Like money SGA takes back from
     a request: no spend category, event or line, only the budget.
     """
     payment, budget, warning, unknown_budget = found
@@ -2171,7 +2171,7 @@ def _suggest_budget_return(txn, fields, found):
 
 def _unmatched_reference_warning(reference, near_miss, revenue=False, shared=()):
     """
-    What the queue row says about a request number lnldb does not have -- or
+    What the queue row says about a request number lnldb does not have, or
     has on more than one request, ``shared``, so it cannot say which.
 
     ``revenue`` is for SGA's own payments, which name the request itself rather
@@ -2198,7 +2198,7 @@ def _needs_event(spend_category, linked_event):
 
     The pass-through category exists to say "this was one show's cost", so a
     line headed there with no event filled in is a line whose most useful
-    answer is still missing -- and the event P&L cannot see it.
+    answer is still missing, and the event P&L cannot see it.
     """
     from finance.models import event_passthrough_category
 
@@ -2214,8 +2214,8 @@ def lookups_for_form(suggestions):
     """
     ``{form field: Suggestion}`` for the answers a form may fill in.
 
-    This is the whole of what the reconciliation form is allowed to pre-select
-    -- see the module docstring for why a guess is deliberately not here.
+    This is the whole of what the reconciliation form is allowed to pre-select;
+    see the module docstring for why a guess is deliberately not here.
     """
     out = {}
     for key in SUGGESTED_FIELDS:
@@ -2231,7 +2231,7 @@ def lookups_for_form(suggestions):
 
 #: How far either side of the accounting date an encumbrance may sit and still
 #: be offered. Wide on the earlier side because that is the whole point of an
-#: encumbrance -- gear ordered in June can clear in September -- and narrow on
+#: encumbrance (gear ordered in June can clear in September) and narrow on
 #: the later side, where the only honest case is someone logging the purchase a
 #: few days after it already went through.
 ENCUMBRANCE_LOOKBACK_DAYS = 365
@@ -2239,8 +2239,8 @@ ENCUMBRANCE_LOOKAHEAD_DAYS = 30
 
 #: Within this fraction of the bank amount, an encumbrance is close enough to
 #: be worth warning about on the row itself. Everything inside the date window
-#: is still offered in the picker -- a badly estimated match is still a match,
-#: and only a person can tell -- but a $900 reservation and a $12 charge should
+#: is still offered in the picker (a badly estimated match is still a match,
+#: and only a person can tell) but a $900 reservation and a $12 charge should
 #: not put a warning on each other, or the warning stops being read.
 #:
 #: It is also how far an encumbrance stretches over a charge bigger than it
@@ -2256,8 +2256,8 @@ def encumbrance_match_score(entry, txn):
     Deliberately **not** symmetric about the line's amount, because the two
     directions mean opposite things. A reservation smaller than the charge has
     failed to cover it and something else will have to; a reservation larger
-    than the charge is the ordinary shape of the whole feature -- one
-    encumbrance written for a job that Workday delivers as ten invoice lines --
+    than the charge is the ordinary shape of the whole feature (one
+    encumbrance written for a job that Workday delivers as ten invoice lines)
     and penalising it by the difference would bury a $1,000 reservation under
     every $80 stray on an $80 line, which is exactly the case a Treasurer opens
     this picker to find.
@@ -2265,7 +2265,7 @@ def encumbrance_match_score(entry, txn):
     So the signals, in the order a person weighs them:
 
     1. **What it fails to cover**, ignoring a shortfall small enough that the
-       reservation will simply stretch over it -- see
+       reservation will simply stretch over it; see
        :func:`finance.views.ingest.draw_from_encumbrance`, which does the
        stretching, and :data:`ENCUMBRANCE_CLOSE_ENOUGH`, which bounds it.
     2. **Whether the payee is named** in what somebody typed.
@@ -2302,7 +2302,7 @@ def suggest_encumbrance_matches(txn, limit=8):
 
     An encumbrance is money reserved before the purchase reaches Workday, so
     the line that eventually settles it has to be recognised by resemblance:
-    there is no shared identifier, and there cannot be one -- the encumbrance
+    there is no shared identifier, and there cannot be one; the encumbrance
     was written before Workday had ever heard of the charge.
 
     Deliberately a shortlist, not an answer. Nothing here is auto-applied and

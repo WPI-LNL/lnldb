@@ -10,7 +10,7 @@ the addresses of its old billing lists, which now lead to the Billing page
 The rest are the multi-bill's own: what it comes to and how each charge is
 priced, which events it may cover and when the clients differ, its pages and
 when they refuse a change, marking it paid, its invoice, and the two places
-elsewhere in finance that read a multi-bill -- the rental check and revenue by
+elsewhere in finance that read a multi-bill; the rental check and revenue by
 client.
 
 WeasyPrint, which draws the invoice, needs native libraries that CI installs
@@ -835,7 +835,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         self.assertContains(response, 'Series discount (-10% of $800.00)')
         self.assertContains(response, '-$80.00')
         self.assertContains(response, '$720.00')
-        # The rental carrying LNL's fee, then the fee, then the rest -- whatever order they were added in
+        # The rental carrying LNL's fee, then the fee, then the rest: whatever order they were added in
         self.assertLess(body.index('Projector hire'), body.index('LNL Rental Fee'))
         self.assertLess(body.index('LNL Rental Fee'), body.index('Screen hire'))
         self.assertContains(response, '$49.99')

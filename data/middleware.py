@@ -1,3 +1,4 @@
+"""Site-wide middleware: old addresses that redirect, and a friendly page for the wrong request method."""
 from django.apps import apps
 from django.conf import settings
 from django.contrib.sites.shortcuts import get_current_site
@@ -10,7 +11,8 @@ from .models import ResizedRedirect
 
 
 class SwappableRedirectMiddleware(object):
-    # Defined as class-level attributes to be subclassing-friendly.
+    """Django's redirects app, reading LNL's ``ResizedRedirect`` model: a page that would be a 404 is sent to its
+    new address, or answered 410 Gone if the new address is blank."""
     response_gone_class = HttpResponseGone
     response_redirect_class = HttpResponseRedirect
     redirect_model = ResizedRedirect
@@ -24,7 +26,6 @@ class SwappableRedirectMiddleware(object):
         self.get_response = get_response
 
     def process_response(self, request, response):
-        # No need to check for a redirect for non-404 responses.
         if response.status_code != 404:
             return response
 
@@ -49,7 +50,6 @@ class SwappableRedirectMiddleware(object):
                 return self.response_gone_class()
             return self.response_redirect_class(r.new_path)
 
-        # No redirect was found. Return the response.
         return response
 
     def __call__(self, request):
@@ -64,6 +64,8 @@ class SwappableRedirectMiddleware(object):
 
 
 class HttpResponseNotAllowedMiddleware(MiddlewareMixin):
+    """Draws the site's 405 page when a page that only takes POST is opened with GET."""
+
     def process_response(self, request, response):
         if response.status_code != 405:
             return response

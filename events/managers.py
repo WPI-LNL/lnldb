@@ -1,3 +1,4 @@
+"""An older copy of the workorder wizard's manager in ``events/models.py``. Nothing imports this file."""
 from . import models
 
 
@@ -28,24 +29,24 @@ class EventManager(models.Manager):
         event_method_details = form_fields[3:-2]
         event_schedule = form_fields[-1]
 
-        # break things out
+        # Contact details.
         contact_email = contact_fields['email']
         contact_phone = contact_fields['phone']
         person_name = contact_fields['name']
 
-        # group stuff
-        group = models.Organization.objects.get(pk=1)  # do this later
+        # The client.
+        group = models.Organization.objects.get(pk=1)  # placeholder: always the first client
 
-        # set levels
+        # Service levels.
         lighting = None
         sound = None
         projection = None
-        # set reqs
+        # What the client wrote for each service.
         lighting_reqs = None
         sound_reqs = None
         proj_reqs = None
 
-        # setup buckets for our extras
+        # Extras, one list per service.
         lighting_extras = []
         sound_extras = []
 
@@ -53,9 +54,8 @@ class EventManager(models.Manager):
         event_name = event_details['eventname']
         event_location = event_details['location']
 
-        # event_methods
+        # One step per chosen service.
         for emethod, details in zip(event_methods, event_method_details):
-            # this totally makes sense
             if emethod == 0:  # lighting
                 level, lighting_reqs = consume_event_method(emethod, 'lighting')
                 for k in emethod:
@@ -72,15 +72,15 @@ class EventManager(models.Manager):
                 level, proj_reqs = consume_event_method(emethod, 'projection')
                 projection = get_level_object(level, 2)
 
-        # scheduling
+        # Times.
         setup_start = event_schedule['setup_start']
         setup_complete = event_schedule['setup_complete']
         event_start = event_schedule['event_start']
         event_end = event_schedule['event_end']
 
         return self.create(
-            submitted_by=3,  # getthissomehow
-            submitted_ip=3,  # getthissomehow
+            submitted_by=3,  # placeholder, never filled in
+            submitted_ip=3,  # placeholder, never filled in
             event_name=event_name,
 
             person_name=person_name,

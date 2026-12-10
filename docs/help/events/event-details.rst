@@ -2,8 +2,8 @@
 Create / Edit an Event
 ======================
 
-The event editor is a way for LNL members to create events in the LNLDB. It offers a more advanced and comprehensive
-approach when compared to the workorder wizard with additional options for specifying internal details.
+The event editor is how LNL members make and edit events in the LNLDB, with every detail, including the internal
+ones clients don't see.
 
 -----
 
@@ -38,11 +38,11 @@ Add Extras
 .. caution::
     **Permission Required:** Adjust event charges (Officers and Crew Chiefs)
 
-    In order to add extras or OneOff charges to an event, you must have been assigned a role that gives you permission
+    To add extras or OneOff charges to an event, you must have been assigned a role that gives you permission
     to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.
 
 
-If you need to add extras to an event, such as a mirror ball, navigate to the event page, switch to the `Services` tab,
+If you need to add extras to an event, such as a mirror ball, go to the event page, switch to the `Services` tab,
 and click the blue `Modify Extras` button on the right side.
 
 .. note::
@@ -57,10 +57,10 @@ Add OneOff Charges
 .. caution::
     **Permission Required:** Adjust event charges (Officers and Crew Chiefs)
 
-    In order to add extras or OneOff charges to an event, you must have been assigned a role that gives you permission
+    To add extras or OneOff charges to an event, you must have been assigned a role that gives you permission
     to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.
 
-These are usually very specific or custom charges that need to be added to a client's bill. To add one of these charges,
-navigate to the `Billing` tab, then click the `Add OneOff Charges` button.
+These are usually specific or custom charges that need to be added to a client's bill. To add one of these charges,
+go to the `Billing` tab, then click the `Add OneOff Charges` button.
 
 `Last Modified: May 3, 2021`

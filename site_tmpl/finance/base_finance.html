@@ -11,7 +11,7 @@
         ?v= busts the browser cache on deploy. This project serves static files
         from unhashed URLs, so without it a change can sit invisible behind a
         cached copy. It used to be the git SHA, which does not change between
-        commits and so hid every edit made under one -- including a script whose
+        commits and so hid every edit made under one: including a script whose
         absence looks exactly like a button that does nothing. finance_extras.asset
         stamps the file's own modification time in development instead, and the
         release SHA in production, where files only change when a deploy does.
@@ -31,8 +31,8 @@
         registered, nothing binds on ready, and every picker stays an ordinary
         text box that searches nothing and reports no error.
 
-        This emits the real media -- jQuery, jquery.init.js, then ajax_select.js
-        again -- so the second execution has the window.django it needs. The
+        This emits the real media (jQuery, jquery.init.js, then ajax_select.js
+        again) so the second execution has the window.django it needs. The
         bundled jQuery is not a conflict: jquery.init.js calls
         jQuery.noConflict(true), which hands the new copy to django.jQuery and
         puts window.$ back to the jQuery 1.10 the finance scripts expect.
@@ -40,13 +40,13 @@
         Emitted for the whole app rather than per page for the same reason
         routing.js is: a page with no picker on it simply finds nothing to wire
         up. Per page it would have to come from {{ form.media }}, and the queue
-        -- the page that needs it most -- has one form per row and none at all
+         (the page that needs it most) has one form per row and none at all
         when the queue is empty.
     {% endcomment %}
     {% comment %}
         Folding away the seldom-used fields is an enhancement, and an
         enhancement that cannot be undone is a trap: a script that fails to
-        load -- or one a browser is still serving from cache -- would leave
+        load (or one a browser is still serving from cache) would leave
         those fields unreachable rather than merely tidy. Without JavaScript
         everything is simply on screen, as it was before the fold existed.
     {% endcomment %}

@@ -17,14 +17,14 @@ from finance import views
 app_name = 'finance'
 
 urlpatterns = [
-    # Page 1 -- executive dashboard
+    # Page 1: executive dashboard
     re_path(r'^$', views.dashboard, name="dashboard"),
 
-    # Page 2 -- spreadsheet ledger
+    # Page 2: spreadsheet ledger
     re_path(r'^ledger/$', views.ledger, name="ledger"),
     re_path(r'^ledger/bulk/$', views.bulk_action, name="bulk-action"),
 
-    # Page 3 -- ingestion queue & reconciliation
+    # Page 3: ingestion queue & reconciliation
     re_path(r'^queue/$', views.queue, name="queue"),
     re_path(r'^queue/upload/$', views.upload, name="upload"),
     re_path(r'^queue/upload/confirm/$', views.upload_confirm, name="upload-confirm"),
@@ -45,13 +45,13 @@ urlpatterns = [
     re_path(r'^encumbrance/(?P<pk>\d+)/delete/$', views.encumbrance_delete,
             name="encumbrance-delete"),
 
-    # Page 4 -- line item detail & splitting
+    # Page 4: line item detail & splitting
     re_path(r'^transaction/(?P<pk>\d+)/$', views.transaction_detail, name="txn-detail"),
     re_path(r'^entry/(?P<pk>\d+)/$', views.entry_detail, name="entry-detail"),
     re_path(r'^entry/(?P<pk>\d+)/delete/$', views.entry_delete, name="entry-delete"),
     re_path(r'^transaction/(?P<pk>\d+)/remove/$', views.remove_line, name="txn-remove"),
 
-    # Page 5 -- project tag explorer
+    # Page 5: project tag explorer
     re_path(r'^projects/$', views.project_explorer, name="projects"),
     re_path(r'^projects/(?P<pk>\d+)/$', views.project_explorer, name="projects-detail"),
     re_path(r'^projects/new/$', views.project_edit, name="project-new"),

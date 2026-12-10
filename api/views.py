@@ -1,4 +1,10 @@
 # -*- coding: utf-8 -*-
+"""The API's endpoints, under ``/api/v1/``: officers, office hours, website notices, events and the sitemap.
+
+All are public and read-only (no authentication). Each viewset's docstring and ``extend_schema`` text is the public
+reference at ``/api/schema/swagger/``, so write them for the club's web developers. Events leave out sensitive, test
+and unapproved events.
+"""
 from __future__ import unicode_literals
 
 from django.db.models import Q
@@ -20,7 +26,6 @@ from .serializers import OfficerSerializer, HourSerializer, NotificationSerializ
 from . import examples
 
 
-# Create your views here.
 @extend_schema_view(
     list=extend_schema(
         operation_id="Officers",
@@ -205,7 +210,7 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = EventSerializer
     authentication_classes = []
 
-    # For now, do not accept new event submissions through the API (the workorder tool already does that well)
+    # Read-only: new events come through the workorder, not the API.
     @extend_schema(
         operation_id="Events",
         parameters=[

@@ -1,3 +1,10 @@
+"""The event list (``/db/events/``) and its statuses.
+
+Each status (upcoming, needs a chief, incoming, pending review and so on) is a pair of views, a list and a calendar,
+in ``STATUSES``. ``event_list`` picks the pair from ``?status=``, the dates from ``?from=`` and ``?to=``, and the
+calendar from ``?view=calendar``. Who may see each status is set by ``EVENT_VIEWS`` in ``data/navigation.py``. The
+old one-page-per-status addresses redirect through ``old_list``.
+"""
 import datetime
 import re
 
@@ -17,9 +24,7 @@ DATEFILTER_COOKIE_MAX_AGE = 600
 
 
 class FakeField(object):
-    """
-    Means that there is some check for it in the template end or that the thing is a property instead of a field
-    """
+    """A list column that isn't a model field: a property, or something the template works out itself."""
 
     def __init__(self, name, verbose_name=None, favicon=None, sortable=False):
         self.name = name
@@ -32,10 +37,8 @@ class FakeField(object):
 
 
 class FakeExtendedField(object):
-    """
-    Just a shim to make things clear, using getattr magic to make python think it's the original field
-    Use it if you want to change something about a field
-    """
+    """A model field used as a list column, with its own label, icon or sortability. Anything else is read from the
+    real field."""
 
     def __getattr__(self, item):
         return getattr(self.fieldref, item)
@@ -50,7 +53,8 @@ class FakeExtendedField(object):
 
 
 def map_fields(cols):
-    """ Puts field names into actual fields (even if they don't exist) """
+    """Turn a view's column list into column objects. A name or tuple naming a model field becomes a
+    ``FakeExtendedField``; anything else becomes a ``FakeField``."""
 
     out_cols = []
     all_names = map(lambda f: f.name, BaseEvent._meta.get_fields())
@@ -72,7 +76,7 @@ def map_fields(cols):
 
 
 def datefilter(eventqs, context, start=None, end=None):
-    """ Generic date filtering """
+    """Keep the events starting on or after ``start`` and ending on or before ``end`` (both ``YYYY-MM-DD``)."""
     today = datetime.date.today()
     weekfromnow = today + datetime.timedelta(days=7)
 
@@ -89,9 +93,9 @@ def datefilter(eventqs, context, start=None, end=None):
     return eventqs, context
 
 
-# paginator helper
-
 def paginate_helper(queryset, page, sort=None, count=DEFAULT_ENTRY_COUNT):
+    """One page of events, sorted by ``sort`` (a field, or a property sorted in Python; ``-`` for descending).
+    A sort that fails is ignored, and a bad page number gives the first or last page."""
     names = map(lambda f: f.name, queryset.model._meta.get_fields())
     if sort and ((sort in names) or (sort[0] == '-' and sort[1:] in names)):
         post_sort = queryset.order_by(sort)
@@ -102,7 +106,6 @@ def paginate_helper(queryset, page, sort=None, count=DEFAULT_ENTRY_COUNT):
             else:
                 post_sort = sorted(queryset.all(), key=lambda m: getattr(m, sort))
         except Exception:
-            # print "Won't sort.", e
             post_sort = queryset
     else:
         post_sort = queryset
@@ -111,23 +114,11 @@ def paginate_helper(queryset, page, sort=None, count=DEFAULT_ENTRY_COUNT):
     try:
         pag_qs = paginator.page(page)
     except PageNotAnInteger:
-        # If page is not an integer, deliver first page.
         pag_qs = paginator.page(1)
     except EmptyPage:
-        # If page is out of range (e.g. 9999), deliver last page of results.
         pag_qs = paginator.page(paginator.num_pages)
 
     return pag_qs
-
-
-# currently this function is dead code
-# def get_farback_date_range_plus_next_week(delta=180):
-#     today = datetime.date.today()
-#     end = today + datetime.timedelta(days=7)
-#     end = end.strftime('%Y-%m-%d')
-#     start = today - datetime.timedelta(days=delta)
-#     start = start.strftime('%Y-%m-%d')
-#     return start, end
 
 
 def build_redirect(request, **kwargs):
@@ -209,7 +200,7 @@ def generate_response(request, context, start, end, time_range_unspecified):
     :param time_range_unspecified: Boolean - If true, will ignore start and end times
     :returns: Response object
     """
-    context['cols'] = map_fields(context['cols'])  # must use because there are strings
+    context['cols'] = map_fields(context['cols'])  # the views list some columns by name only
     response = render(request, 'events.html', context)
 
     if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
@@ -220,6 +211,7 @@ def generate_response(request, context, start, end, time_range_unspecified):
     return response
 
 def set_projection_filter_cookie(request, response):
+    """Remember the projection filter in a cookie, and put a remembered one back into an address without one."""
     if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
         response.set_cookie('projection', request.GET['projection'])
     if (not request.GET.get('projection') and request.COOKIES.get('projection')
@@ -227,7 +219,7 @@ def set_projection_filter_cookie(request, response):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
     return response
 
-# ## EVENT VIEWS
+# The status views. Each takes the request and optional start and end days.
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def prerequest(request, start=None, end=None):
@@ -801,6 +793,7 @@ def events_url(status=None, **params):
 
 
 def _day(value):
+    """``value`` if it is a ``YYYY-MM-DD`` day, otherwise None."""
     return value if value and _DAY.match(value) else None
 
 
@@ -837,6 +830,7 @@ def event_list(request):
 def old_list(status, calendar=False):
     """ An old list's address, sent on to the same view of the one list. """
     def redirect(request, start=None, end=None):
+        """Send the old address on, keeping its dates and query."""
         params = request.GET.copy()
         params['status'] = status
         if start:

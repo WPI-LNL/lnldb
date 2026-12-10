@@ -1,9 +1,11 @@
+"""Widgets from the old workorder wizard: an extras picker and a quantity-or-checkbox input. Unused by live pages."""
 from django import forms
 from django.forms import widgets
 from django.utils.safestring import mark_safe
 
 
 class ExtraSelectorWidget(widgets.MultiWidget):
+    """A quantity box for each extra. Unused."""
     _choices = ()
 
     def __init__(self, choices, attrs=None):
@@ -30,8 +32,10 @@ class ExtraSelectorWidget(widgets.MultiWidget):
         return [None, None]
 
 
-# attempt2
 class ValueSelectWidget(forms.MultiWidget):
+    """A quantity box and a checkbox, one of them hidden: the checkbox for yes-or-no extras, the box for counted
+    ones."""
+
     def __init__(self, hidetext=False, disappear=False, *args, **kwargs):
         if hidetext:
             textattrs = {'value': 0, 'class': 'hide', "disappear": disappear}
@@ -42,7 +46,7 @@ class ValueSelectWidget(forms.MultiWidget):
 
         widgets_override = (
             forms.TextInput(attrs=textattrs),
-            forms.CheckboxInput(attrs=checkattrs)  # i forgot what this was for
+            forms.CheckboxInput(attrs=checkattrs)  # shown instead of the box for yes-or-no extras
 
         )
         super(ValueSelectWidget, self).__init__(widgets_override, *args, **kwargs)
@@ -56,6 +60,8 @@ class ValueSelectWidget(forms.MultiWidget):
 
 
 class ValueSelectField(forms.MultiValueField):
+    """Pairs with ``ValueSelectWidget``: gives ``[quantity, ticked]``."""
+
     def __init__(self, fields=None, widget=None, hidetext=False, disappear=False, *args, **kwargs):
         # if not fields:
         fields = (

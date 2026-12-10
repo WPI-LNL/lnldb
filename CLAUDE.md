@@ -8,7 +8,9 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 
 - One Django app per area: `events`, `finance`, `meetings`, `members`, `accounts`, `projection`, `inventory`, `devices`, `emails`, `pdfs`, `slack`, `pages`, `api` (public, read-only endpoints for the club's website). `spotify` is only an empty shell holding the migration that drops its tables, until production has applied it. `data` holds what the whole site shares (navigation, search, template tags, front-end tests). `helpers` holds mixins, widgets and test helpers.
 - Templates are in `site_tmpl/`, not inside the apps. Static files are in `static/`; third-party libraries are self-hosted in `static/vendor/`, never a CDN.
-- Docs are Sphinx in `docs/`: `docs/develop/` for developers (start with `contribute.rst` and `front-end.rst`), `docs/reference/<app>.rst` for how each app works, `docs/help/` for users. When you change how something works, update its reference page in the same change.
+- Docs are Sphinx in `docs/`: `docs/develop/` for developers (start with `architecture.rst`, then `contribute.rst` and `front-end.rst`), `docs/reference/<app>.rst` for how each app works, `docs/help/` for users. When you change how something works, update its reference page in the same change.
+- `docs/develop/architecture.rst` is the map: what each app holds, the URL layout, the two permission layers (Django's global permissions and the object rules in `*/perms.py`, joined by `data.backends.PermissionShimBackend`), and how the apps depend on each other.
+- Every module starts with a docstring saying what it holds. Read the top of a file before the rest of it.
 
 ## Running it
 
@@ -33,7 +35,8 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 - **Hard to get wrong, never impossible.** Make the common mistake hard to make by accident (a warning, a confirmation, a default), but leave a deliberate way through for the unusual case. Finance's checks are the model for this.
 - **django-reversion:** a model saved through a view must be registered (`@reversion.register`), or the save fails with `RegistrationError`. A page that reads history must cope with versions saved before a schema change, which raise `RevertError`.
 - **Changing the events models** (fields, relations, primary keys, pricing, migrations 0017 or 0019) affects finance's money records. Read `docs/plans/events-overhaul-dependencies.md` first.
-- Areas have their own CLAUDE.md with rules that apply only there, such as `finance/CLAUDE.md`. Read it before working in that area.
+- Areas have their own CLAUDE.md with rules that apply only there: `events/`, `finance/`, `accounts/`, `members/`, `meetings/` and `data/`. Read it before working in that area.
+- **Comments and docs are in the maintainer's plain style:** lead with what the code does or why, plain words, no em dashes or ` -- ` to join clauses. Docstrings say what something is for and any rule it keeps, not its name again. Mark unused code as unused rather than describing it as live. `docs/plans/documentation.md` has the full rule.
 
 ## How work is done
 

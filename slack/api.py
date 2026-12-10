@@ -1,3 +1,5 @@
+"""Talking to Slack: posting messages, looking people and channels up, inviting and removing people, and the
+endpoint Slack calls when something happens in the workspace (``handle_event``). Uses ``SLACK_TOKEN``."""
 import json
 import logging
 from django.conf import settings
@@ -13,8 +15,10 @@ from . import views
 logger = logging.getLogger(__name__)
 
 
-# API Methods
+# Calls to Slack.
+
 def delete_file(id):
+    """Delete a file from Slack."""
     client = WebClient(token=settings.SLACK_TOKEN)
 
     response = client.files_delete(file=id)
@@ -291,7 +295,8 @@ def check_presence(user):
         return None
 
 
-# Event Handlers
+# What Slack sends us.
+
 @csrf_exempt
 @require_POST
 def handle_event(request):

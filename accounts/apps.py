@@ -1,3 +1,5 @@
+"""Accounts app setup: registers people with django-watson, which nothing searches through any more (site search
+is ``data/search.py``)."""
 from django.apps import AppConfig
 
 try:
@@ -16,5 +18,7 @@ class AcctConfig(AppConfig):
 
 
 class UserSearchAdapter(search.SearchAdapter):
+    """Titles people by full name in the watson index."""
+
     def get_title(self, obj):
         return obj.name

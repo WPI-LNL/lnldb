@@ -1,3 +1,10 @@
+"""People: the user model, notification preferences, officer positions and photos.
+
+There is one ``User`` for everyone, members and clients alike. What someone is comes from their groups: Active,
+Officer, Associate, Away, Inactive and Alumni make someone an LNL member (``User.is_lnl``); anyone in none of them is a
+client or an unaffiliated account. Permissions come from the groups in the admin, plus the object rules in
+``accounts/perms.py`` and ``events/perms.py``.
+"""
 # noinspection PyProtectedMember
 from django.contrib.auth.models import AbstractUser, _user_has_perm
 from django.db.models import (Model, BooleanField, CharField, IntegerField, BigIntegerField, PositiveIntegerField, Q,
@@ -16,8 +23,8 @@ from meetings.models import MeetingType
 
 import os
 
-# from django_custom_user_migration.models import AbstractUser
-
+# Mobile carriers' email-to-text gateways (User.carrier). Onboarding still asks for one and texts a code to check
+# the number, but since the Messages page was removed nothing else sends texts.
 carrier_choices = (
     ('', 'Opt-out'),
     ('txt.att.net', 'AT&T'),
@@ -36,14 +43,19 @@ carrier_choices = (
 
 
 class User(AbstractUser):
-    """Extended User Class"""
+    """Everyone with an account: members, officers and clients.
+
+    ``locked`` stops a person from editing their own profile. ``away_exp`` is when an Away member's away status
+    ends. ``onboarded`` is set once a new member has been through the onboarding screens. ``mdc`` is their radio ID.
+    """
     def save(self, *args, **kwargs):
-        # gives an email from the username when first created (ie. via CAS)
+        """Save; a new account with no email gets ``<username>@wpi.edu``."""
         if not self.pk and not self.email:
             self.email = "%s@wpi.edu" % self.username
         super(User, self).save(*args, **kwargs)
     
     def clean(self):
+        """A class year can be at most six years ahead."""
         if self.class_year is not None and self.class_year > timezone.now().year + 6:
             raise ValidationError("Class year must be no greater than 6 years in the future", code="yearerror")
 
@@ -82,7 +94,6 @@ class User(AbstractUser):
         helps with typos in permission strings.
         """
         has_perm = _user_has_perm(self, perm, obj)
-        # Active superusers have all permissions.
         if self.is_active and self.is_superuser:
             return True
         else:
@@ -95,22 +106,22 @@ class User(AbstractUser):
 
     @property
     def is_lnl(self):
-        """Is an LNL member"""
+        """True for anyone in an LNL member group: Alumni, Active, Officer, Associate, Away or Inactive."""
         return self.groups.filter(Q(name="Alumni") | Q(name="Active") | Q(name="Officer") | Q(name="Associate") | Q(
             name="Away") | Q(name="Inactive")).exists()
 
     @property
     def is_complete(self):
         """
-        Returns false if the user's profile is incomplete. The user will be constantly reminded to complete their
-        profile.
+        False until the person has a first name, last name and email. Until then every page asks them to finish
+        their profile. Class year doesn't count.
         """
-        # if this returns false, the user will be constantly reminded to update their profile
         return self.first_name and self.last_name and self.email
 
     @property
     def group_str(self):
-        """Groups the user belongs to"""
+        """The person's standing in one word: Officer, Active, Associate, Away or Inactive, with "Alum" in front for
+        alumni, or Unclassified."""
         groups = [g.name for g in self.groups.all()]
         out_str = ""
         if "Alumni" in groups:
@@ -148,10 +159,13 @@ class User(AbstractUser):
 
     @property
     def mdc_name(self):
+        """The name a Motorola radio shows for this person: ``LAST,FIRST`` in capitals, 12 characters at most.
+
+        Only letters, digits, spaces and hyphens are kept, because the radios take nothing else.
+        """
         max_chars = 12
         clean_first, clean_last = "", ""
 
-        # assume that Motorola can handle practically nothing. Yes, ugly, but I don't wanna regex 1000's of times
         for char in self.first_name.upper().strip():
             if ord(char) == ord(' ') or ord(char) == ord('-') \
                     or ord('0') <= ord(char) <= ord('9') or ord('A') <= ord(char) <= ord('Z'):
@@ -190,7 +204,7 @@ def path_and_rename(instance, filename):
 
 
 class ProfilePhoto(Model):
-    """ Officer profile photo """
+    """An officer's headshot, stored as ``officers/<username>.<ext>``; a new upload replaces the old file."""
     officer = OneToOneField(User, on_delete=CASCADE, related_name="img")
     img = ImageField(upload_to=path_and_rename, storage=OverwriteStorage(), verbose_name="Image")
 
@@ -209,7 +223,7 @@ def officer_img_cleanup(sender, instance, **kwargs):
 
 
 class Officer(Model):
-    """ Represents an Officer position """
+    """An officer position, such as Treasurer, and who holds it. The club's website reads these through the API."""
     user = OneToOneField(User, on_delete=SET_NULL, blank=True, null=True, related_name="exec_position")
     title = CharField(max_length=60, verbose_name="Officer Position")
     img = OneToOneField(ProfilePhoto, on_delete=SET_NULL, blank=True, null=True, related_name="officer_img")
@@ -219,7 +233,7 @@ class Officer(Model):
 
 
 class PhoneVerificationCode(Model):
-    """Used for temporarily saving the last code sent to a user to verify their phone number"""
+    """The last code texted to a person during onboarding to check their phone number. Codes last 30 minutes."""
     user = OneToOneField(settings.AUTH_USER_MODEL, on_delete=CASCADE, related_name="verification_codes")
     code = BigIntegerField()
     timestamp = DateTimeField(auto_now_add=True)
@@ -243,11 +257,13 @@ event_fields = [
 
 
 class UserPreferences(Model):
-    """ User-specific settings """
+    """A person's notification settings, edited on the Preferences page (``/my/preferences/``).
+
+    ``docs/reference/accounts.rst`` says how each field maps onto the page. ``theme`` is no longer used.
+    """
     user = OneToOneField(settings.AUTH_USER_MODEL, on_delete=CASCADE, related_name="preferences")
     theme = CharField(choices=(("default", "Default"),), default="default", max_length=12)
 
-    # Communication Preferences
     cc_add_subscriptions = MultiSelectField(choices=(('email', 'Email'), ('slack', 'Slack Notification')),
                                             default=['email'], blank=True, null=True)
 
@@ -263,7 +279,7 @@ class UserPreferences(Model):
     event_edited_field_subscriptions = MultiSelectField(
         choices=event_fields,
         default=['location', 'datetime_setup_complete', 'datetime_start', 'datetime_end']
-    )                                                                                                           # TODO CHECK AGAIN (MultipleChoiceField is new)
+    )
 
     ignore_user_action = BooleanField(
         default=False, help_text="Uncheck this to ignore notifications for actions triggered by the user"

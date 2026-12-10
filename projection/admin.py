@@ -1,3 +1,4 @@
+"""Admin for PIT levels and projectionists."""
 from django.contrib import admin
 
 from projection.models import PitInstance, PITLevel, Projectionist, PitRequest

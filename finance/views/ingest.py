@@ -1,11 +1,11 @@
 """
-Page 3 -- the ingestion queue, where bank lines become ledger entries.
+Page 3: the ingestion queue, where bank lines become ledger entries.
 
 This is the busiest module in the app because it owns the whole intake path:
 uploading a Workday export, confirming it, reconciling a line (singly or in
 bulk), undoing that reconciliation, logging an encumbrance and settling it
 against the line that arrives, and a JSON view of one line's suggestions.
-Uploads are two-step by design -- the file is parsed and staged first so the
+Uploads are two-step by design: the file is parsed and staged first so the
 confirmation page can report an exact row count before anything is written.
 """
 from decimal import Decimal
@@ -172,7 +172,7 @@ def queue(request):
 def _ready_for_their_orders(transactions, index):
     """
     ``[(txn, POMatch)]``: the bills ``index`` puts exactly on a PO line that has
-    money encumbered, oldest first -- what *Match & settle all* would match.
+    money encumbered, oldest first; what *Match & settle all* would match.
     """
     ready = []
     for txn in transactions:
@@ -210,8 +210,8 @@ def _report_import(request, result, dry_run=False):
     if result.error_count > 10:
         messages.warning(request, "...and %s more problem rows." % (result.error_count - 10))
 
-    # Louder than an error would be wrong -- these rows are fine as far as the
-    # ledger can tell -- but quieter than this is how a double-counted line got
+    # Louder than an error would be wrong (these rows are fine as far as the
+    # ledger can tell) but quieter than this is how a double-counted line got
     # all the way to a reconciled entry without anyone seeing it.
     suspects = result.suspects
     for row in suspects[:5]:
@@ -303,7 +303,7 @@ def upload(request):
     """
     First half of an import: parse the file and ask before writing anything.
 
-    An import is the one action on this page that is awkward to walk back --
+    An import is the one action on this page that is awkward to walk back:
     every line it creates lands in the queue as work somebody now has to do,
     and undoing it means finding and deleting them by hand. It also happens
     once a month, from a file exported by a system nobody here controls, and
@@ -393,8 +393,8 @@ def upload(request):
     }
 
     # An export older than everything on file moves the books back. What was
-    # entered for the old start -- the opening split, and what SGA owed on each
-    # request then -- is only right for that day, so the page names it. It is
+    # entered for the old start (the opening split, and what SGA owed on each
+    # request then) is only right for that day, so the page names it. It is
     # not changed here: the Treasurer decides once the older lines are settled.
     moved = result.new_books_start
     context = {
@@ -486,7 +486,7 @@ def po_review(request):
     What an uploaded Purchase Order Status report would encumber, to check and apply.
 
     Read again from the staged file on every visit, so the page always reflects
-    the ledger as it is now -- a line settled in another tab since is no longer
+    the ledger as it is now: a line settled in another tab since is no longer
     proposed. Nothing is written until the Treasurer applies it: then the report
     is recorded and the ticked groups' encumbrances are written, in one go. See
     :mod:`finance.purchase_orders`.
@@ -590,8 +590,8 @@ def _bill_offer(txn, suggestions):
     The pre-ticked *Mark bill paid* box for a queue row, as
     :func:`finance.billing.payment_offer` describes it, or ``None``.
 
-    Offered when the row fills in the event -- from the ISD number recorded
-    on the bill, or the memo -- the event's bill is its own, and filing this
+    Offered when the row fills in the event (from the ISD number recorded
+    on the bill, or the memo) the event's bill is its own, and filing this
     line would cover it. The same when the row fills in a multi-bill, with
     ``is_multibill`` set so the box names it apart from an event's bill.
     """
@@ -625,8 +625,8 @@ def _mark_paid_on_filing(request, entry):
     message, or ``''``.
 
     When the row's *Mark bill paid* box was ticked, the bill it named is
-    marked paid -- if the payment was filed against that bill's event and
-    what has been filed now covers it -- dated the day the last of the money
+    marked paid (if the payment was filed against that bill's event and
+    what has been filed now covers it) dated the day the last of the money
     arrived. When no box was offered (the event was chosen by hand) and the
     payment now covers the bill, it says so, so the bill is not forgotten.
     Unticking an offered box leaves the bill alone, and says nothing. A
@@ -706,7 +706,7 @@ def reconcile(request, pk):
 
     Answers XHR with JSON so the queue page can settle one row without
     reloading. Reloading is what it used to do, and it threw away whatever the
-    Treasurer had already typed into the other rows on screen -- the queue is
+    Treasurer had already typed into the other rows on screen: the queue is
     designed to be worked down a screenful at a time, so that was expensive.
 
     The plain-POST path is kept intact underneath: without JavaScript the form
@@ -743,7 +743,7 @@ def reconcile(request, pk):
         return HttpResponseRedirect(redirect_to)
 
     # The double-count guard (decision 7): a bill the report puts exactly on a
-    # PO line with money still encumbered is matched, not settled again --
+    # PO line with money still encumbered is matched, not settled again,
     # unless the Treasurer says this charge isn't that encumbrance.
     guard = _guarding_match(txn)
     anyway = bool(request.POST.get(form.add_prefix('settle_anyway')))
@@ -818,7 +818,7 @@ def suggestions_json(request, pk):
     No page fetches this: the queue works its suggestions out on the server
     and renders them into each row. It is kept, and tested, as the quickest
     way to see exactly what :func:`finance.suggestions.suggest_all` makes of a
-    line -- useful when a row fills in something unexpected.
+    line: useful when a row fills in something unexpected.
     """
     txn = get_object_or_404(WorkdayTransaction, pk=pk)
     data = suggest_all(txn)
@@ -833,8 +833,8 @@ def suggestions_json(request, pk):
     payload['multibill'] = None if multibill is None else {
         'pk': multibill['multibill'].pk, 'reason': multibill['reason'],
         'source': multibill['source']}
-    # The request whose number differs from the memo's only by its letter --
-    # A.27.16 against F.27.16 -- or '' when there is none.
+    # The request whose number differs from the memo's only by its letter
+    # (A.27.16 against F.27.16) or '' when there is none.
     near_miss = data.get('near_miss')
     payload['near_miss'] = near_miss.reference if near_miss is not None else ''
     # The memo's first field, which is what the ledger's Description gets.
@@ -847,7 +847,7 @@ def suggestions_json(request, pk):
             'label': suggestion.label,
             'confidence': suggestion.confidence,
             'reason': suggestion.reason,
-            # Where the answer came from -- 'award', 'memo', 'export',
+            # Where the answer came from: 'award', 'memo', 'export',
             # 'default' or 'guess'. See finance.suggestions.
             'source': suggestion.source,
             # True when the form has already filled this in; False when this is
@@ -880,7 +880,7 @@ def encumbrance(request, pk=None):
     old_description = instance.description if instance else None
 
     # The lines are dated the day the encumbrance was logged and, when they
-    # have no description of their own, take its -- the submitted one once it
+    # have no description of their own, take its: the submitted one once it
     # is known to be good.
     description = old_description or ''
     form_ok = data is not None and form.is_valid()
@@ -985,7 +985,7 @@ def encumbrance_delete(request, pk):
 
 def _name_a_few(labels, limit=5):
     """
-    ``"A, B, C and 4 more"`` -- enough to recognise, not enough to scroll.
+    ``"A, B, C and 4 more"``: enough to recognise, not enough to scroll.
 
     A bulk action's report has to name the rows it did not finish, or the
     Treasurer has to go and find them; naming forty of them in a banner means
@@ -1008,7 +1008,7 @@ def _over_encumbered(needed, encumbered, left, entry):
     The warning for a line that needed more than was encumbered for it, or ``''``.
 
     Said for any amount over, however small: a charge the encumbrance stretched
-    over is still money nobody encumbered, and it should be seen every time. ``left`` is what the line still has to settle afterwards -- the
+    over is still money nobody encumbered, and it should be seen every time. ``left`` is what the line still has to settle afterwards: the
     part the encumbrance did not stretch over. ``entry`` is the line that took
     the stretch, for where the extra was charged.
     """
@@ -1036,7 +1036,7 @@ def _draw_message(txn, entry, reserved, drawn, exhausted, settled):
     untouched, and the Treasurer has no other way to see where it stands
     without going and looking.
 
-    :returns: ``(message, warn)`` -- ``warn`` when the line needed more than
+    :returns: ``(message, warn)``; ``warn`` when the line needed more than
         was encumbered; see :func:`_over_encumbered`.
     """
     took = abs(money(drawn))
@@ -1063,7 +1063,7 @@ def _encumbrance_draw(reserved, remaining, stretch=True):
 
     Three shapes, and the arithmetic has to tell them apart because charging the
     wrong one of them to a budget line is invisible afterwards. Everything here
-    is negative -- money going out -- so the comparisons are on magnitude.
+    is negative (money going out) so the comparisons are on magnitude.
 
     * **The reservation is larger than the line.** One encumbrance covering ten
       invoice lines is the ordinary case: somebody reserves what the whole job
@@ -1074,7 +1074,7 @@ def _encumbrance_draw(reserved, remaining, stretch=True):
       estimate being an estimate. The reservation covers the line and closes.
     * **The line is larger by a lot.** A $200 reservation is not evidence about
       a $2,000 charge. It covers the $200 it was written for and the rest of the
-      line stays in the queue to be routed on its own -- silently swallowing the
+      line stays in the queue to be routed on its own: silently swallowing the
       difference would charge the budget line $1,800 nobody reserved, which is
       the exact failure this whole feature exists to prevent.
 
@@ -1084,7 +1084,7 @@ def _encumbrance_draw(reserved, remaining, stretch=True):
     Either way the callers warn about the second and third shapes; see
     :func:`_over_encumbered`.
 
-    :returns: ``(draw, exhausted)`` -- what this line takes, and whether the
+    :returns: ``(draw, exhausted)``; what this line takes, and whether the
         reservation has nothing left afterwards.
     """
     reserved, remaining = money(reserved), money(remaining)
@@ -1116,8 +1116,8 @@ def _slice_from_encumbrance(entry, txn, amount, user):
     One bank line's share of a reservation, as its own ledger entry.
 
     Written when the reservation is bigger than the line and so survives it.
-    The routing is copied because that is the whole point -- somebody already
-    decided what this money was for -- but the receipt is not: it is evidence of
+    The routing is copied because that is the whole point (somebody already
+    decided what this money was for) but the receipt is not: it is evidence of
     a purchase that has cleared, and what is left reserved has not. Nor is the
     description: the entry reads as the Workday line does.
 
@@ -1152,7 +1152,7 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     author and its whole revision history across every line it pays for, and
     shrinks as each one lands; only the line that finishes it off takes the row
     itself. That is what lets ten Workday lines map to one encumbrance without
-    the reservation's identity churning underneath the Treasurer -- it stays the
+    the reservation's identity churning underneath the Treasurer: it stays the
     same row in the picker, reading down towards zero.
 
     Raises ``ValidationError`` if the result would not be a legal entry, having
@@ -1161,7 +1161,7 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
     ``limit`` caps what this line may take, for a charge divided between
     several lines (:func:`draw_po_line`); otherwise it may take all it has left.
 
-    :returns: ``(drawn, exhausted)`` -- how much this line took, and whether the
+    :returns: ``(drawn, exhausted)``; how much this line took, and whether the
         reservation is now closed.
     """
     remaining = txn.unallocated_amount if limit is None else limit
@@ -1183,7 +1183,7 @@ def draw_from_encumbrance(entry, txn, user, stretch=True, limit=None):
         return draw, False
 
     # Nothing left over, so the reservation becomes this line's entry rather
-    # than spawning one and deleting itself -- the row keeps its history.
+    # than spawning one and deleting itself: the row keeps its history.
     entry.held_before_match = entry.amount
     entry.parent_transaction = txn
     entry.amount = draw
@@ -1222,8 +1222,8 @@ def draw_po_line(lines, txn, user):
     """
     Charge one PO line's open encumbrance lines to the bill for that PO line.
 
-    When the Treasurer split a PO line between funds -- two thirds SGA, the
-    rest Legacy -- every bill for it is divided the same way, not "first line
+    When the Treasurer split a PO line between funds (two thirds SGA, the
+    rest Legacy) every bill for it is divided the same way, not "first line
     first": each line takes its share of the charge, and the last takes the
     rounding cent. A charge a little larger than what is encumbered (up to
     :data:`~finance.suggestions.ENCUMBRANCE_CLOSE_ENOUGH`) is divided whole, so
@@ -1304,7 +1304,7 @@ def match_encumbrance(request, pk):
     This is the other half of :func:`encumbrance`, and the app once lacked it:
     the UI told the Treasurer an encumbrance "stays Pending until it is
     matched to an imported transaction", and nothing could do the matching.
-    The consequence was not merely a missing convenience -- reconciling the
+    The consequence was not merely a missing convenience: reconciling the
     imported line the ordinary way writes a *second* entry, so the funding
     request line was charged both the estimate and the actual, and the only
     sign of it was a balance quietly $200 short.
@@ -1315,7 +1315,7 @@ def match_encumbrance(request, pk):
     * **The amount becomes the actual.** An encumbrance is an estimate and the
       bank line is what happened, so the entry takes the line's unallocated
       remainder. An over-estimate keeps its difference reserved, and a line
-      far larger than the estimate is covered only up to it -- see
+      far larger than the estimate is covered only up to it; see
       ``_encumbrance_draw`` and :func:`draw_from_encumbrance`.
     * **The date becomes the accounting date.** ``effective_date`` is filled in
       only when blank, so an encumbrance carries the day it was *written*. A
@@ -1339,7 +1339,7 @@ def match_encumbrance(request, pk):
         return HttpResponseRedirect(redirect_to)
 
     # The picker's first option is "not encumbered", which is a real answer and
-    # the common one -- it just is not this button's answer. "all-<pk>" is a
+    # the common one: it just is not this button's answer. "all-<pk>" is a
     # whole encumbrance; a bare number is one of its lines.
     chosen = (request.POST.get('encumbrance') or '').strip()
     whole = chosen.startswith('all-') and chosen[4:].isdigit()
@@ -1480,8 +1480,8 @@ def _put_back_on_encumbrance(entry):
       encumbered, not at what was charged, and to the description its history
       says it had.
     * **A slice drawn off a larger line.** Its money goes back onto that line
-      if it is still open -- the one on the same encumbrance with the same
-      routing -- and otherwise the slice becomes an open line again itself.
+      if it is still open (the one on the same encumbrance with the same
+      routing) and otherwise the slice becomes an open line again itself.
       A slice with a receipt on it stays a row of its own, so the receipt is
       kept.
 
@@ -1538,7 +1538,7 @@ def unreconcile(request, pk):
     the moment you notice you filed one wrong is the moment right after you
     filed it. Without this the way back is to leave the queue, find the line
     in the ledger, open each slice and delete it one at a time through a
-    confirmation page -- five navigations to undo one click, which in practice
+    confirmation page: five navigations to undo one click, which in practice
     meant the wrong answer stayed.
 
     The Workday line itself is never touched. It is immutable bank truth: only
@@ -1546,8 +1546,8 @@ def unreconcile(request, pk):
     deletion of slices and not an edit of anything.
 
     The exception is an entry that came from an encumbrance. Deleting it would
-    take the encumbrance with it -- the description, the reason and the money
-    somebody set aside weeks ago, none of which came from the bank line -- so
+    take the encumbrance with it (the description, the reason and the money
+    somebody set aside weeks ago, none of which came from the bank line) so
     it is put back on the encumbrance instead (:func:`_put_back_on_encumbrance`),
     and the message is a warning that says both things happened.
 
@@ -1661,7 +1661,7 @@ def bulk_reconcile(request):
     Reconcile every selected queue row with one set of answers.
 
     The per-row form is the right tool when the rows differ. When they do not
-    -- a dozen supply orders on one export, all Consumables out of Legacy --
+    (a dozen supply orders on one export, all Consumables out of Legacy)
     it asks the same two questions a dozen times, and the Treasurer
     answers them a dozen times identically. This is the ledger's bulk bar
     pointed at the queue.
@@ -1671,7 +1671,7 @@ def bulk_reconcile(request):
     part-allocated line is finished off rather than double-counted.
 
     The answers include a funding request line when the chosen fund draws on
-    one -- a dozen invoice lines against a single award is as ordinary a batch
+    one: a dozen invoice lines against a single award is as ordinary a batch
     as a dozen supply orders out of Legacy. What that adds over
     the other fields is a rule they do not have: the request belongs to a
     fiscal year, and a row from the other side of a July is charged to it only
@@ -1679,7 +1679,7 @@ def bulk_reconcile(request):
 
     Every row is validated on its own and the failures are named. A bulk action
     must never be the thing that writes a row the rest of the app would have
-    rejected -- the same rule the ledger's bulk action follows.
+    rejected: the same rule the ledger's bulk action follows.
     """
     form = BulkReconcileForm(request.POST)
     redirect_to = back_to(request, reverse('finance:queue'))
@@ -1746,7 +1746,7 @@ def bulk_reconcile(request):
     # gets spent, so the fund picker offers FR money and this is where the line
     # lands. The year rule is checked per row rather than once for the form: a
     # selection is whatever was ticked, which can straddle a July, and
-    # ParsedTransaction.clean() does not police the year -- only
+    # ParsedTransaction.clean() does not police the year; only
     # BaseAllocationForm does, and that form is not in this path.
     line = form.cleaned_data.get('fr_line_target')
     line_year = line.funding_request.fiscal_year if line is not None else None
@@ -1820,7 +1820,7 @@ def bulk_match_encumbrance(request):
     Draw one reservation down across every selected queue row.
 
     One encumbrance written for a job, delivered by Workday as ten invoice
-    lines, is the ordinary shape of a big purchase -- and matching them one at
+    lines, is the ordinary shape of a big purchase, and matching them one at
     a time is the same repetition the bulk bar exists to remove, with a running
     balance to keep in your head between clicks.
 
@@ -1878,7 +1878,7 @@ def bulk_match_encumbrance(request):
         for index, txn in enumerate(lines):
             if exhausted:
                 # Nothing left to draw, so every remaining line is untouched
-                # rather than partly done -- and is named below.
+                # rather than partly done, and is named below.
                 untouched = lines[index:]
                 break
             left_before = abs(money(entry.amount))
@@ -1921,7 +1921,7 @@ def bulk_match_encumbrance(request):
                      "to %s with it." % (txn.reference, dollars(extra), _charged_to(entry)))
 
     # A line the reservation reached but did not finish. It stays in the queue,
-    # which is correct and easy to miss among nine that left it -- the eye reads
+    # which is correct and easy to miss among nine that left it: the eye reads
     # "settled 9" and stops.
     short = [(t, t.unallocated_amount) for t, _ in covered if t.unallocated_amount]
     if short:
@@ -1959,7 +1959,7 @@ def bulk_match_purchase_orders(request):
     *Match & settle all*: draw every listed bill from its PO line's encumbrance.
 
     Only the lines the queue listed, and each one only if it is still an exact
-    match with money encumbered -- the page may be stale, and two people can
+    match with money encumbered: the page may be stale, and two people can
     work the queue at once. Oldest first, so two bills on one PO line draw in
     the order the money left. Each uses the same draw, stretch and warnings as
     a single *Match & settle*, and each can be undone on its own.

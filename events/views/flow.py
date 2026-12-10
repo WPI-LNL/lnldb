@@ -1,3 +1,17 @@
+"""An event's life after it is requested: the steps, the crew, and the event page itself.
+
+- **Steps:** approve, deny, review for billing, close, cancel, reopen. Each sets its flag on ``BaseEvent`` with who
+  and when, and records a reversion comment.
+- **Crew:** crew chiefs (``assigncc``), hours (``hours_bulk_admin``, ``hours_prefill_self``), check-in and check-out
+  (``checkin``, ``checkout``, ``bulk_checkin`` for ID swipes), and crew chief report reminders.
+- **Details:** attachments, extras, one-offs, rentals, occurrences, crew chief reports (``CCRCreate`` and friends)
+  and the calendar file.
+- **The event page** (``viewevent``, template ``uglydetail.html``).
+- **The client's Workday form** (``WorkdayEntry``), where a client tells LNL which fund and worktag to charge.
+
+Most views check an object permission (``request.user.has_perm('events.x', event)``); the rules behind those are in
+``events/perms.py``. A closed event refuses every change.
+"""
 import math
 from datetime import timedelta
 from decimal import Decimal
@@ -83,7 +97,7 @@ def approval(request, id):
             else:
                 set_revision_comment("Approved", form)
 
-            # confirm with user and notify VP
+            # Tell the officer, and email the VP. The client is no longer emailed automatically.
             messages.add_message(request, messages.INFO, 'Approved Event: No longer auto notifying clients. Please give them the good news!')
             email_body = '"%s" has been approved!' % event.event_name
             email = DLEG(subject="Event Approved", to_emails=[settings.EMAIL_TARGET_VP_DB], body=email_body)
@@ -95,7 +109,7 @@ def approval(request, id):
             if is_event2019:
                 context['services_formset'] = services_formset
     else:
-        # has a bill, but no paid bills, and is not otherwise closed
+        # Warn about the client's other events that were billed and never paid (and aren't closed or cancelled).
         unbilled_events = Event.objects.filter(org__in=event.org.all())\
                                        .exclude(billings__date_paid__isnull=False)\
                                        .filter(billings__date_billed__isnull=False)\
@@ -151,7 +165,6 @@ def denial(request, id):
             e.closed_by = request.user
             e.closed_on = timezone.now()
             e.save()
-            # confirm with user
             messages.add_message(request, messages.INFO, 'Denied Event')
             if e.contact and e.contact.email and form.cleaned_data['send_email']:
                 email_body = 'Sorry, but your event "%s" has been denied. \n Reason: "%s"' % (
@@ -197,12 +210,11 @@ def review(request, id):
             e.event_status = "Post Event"
             e.save()
             form.save_m2m()
-            # Remove prefilled hours that were never finished
+            # Drop the empty hours rows check-in made for people who never filled them in.
             Hours.objects.filter(event=e, hours__isnull=True).delete()
-            # Close any "active" crew member records for this event
+            # Anyone still checked in is checked in no longer.
             if isinstance(e, Event2019):
                 e.crew_attendance.filter(active=True).update(active=False)
-            # confirm with user
             messages.add_message(request, messages.INFO, 'Event has been reviewed and is ready for billing!')
 
             return HttpResponseRedirect(reverse('events:detail', args=(e.id,)) + "#billing")
@@ -236,7 +248,8 @@ def reviewremind(request, id, uid):
 
     cci = event.ccinstances.filter(crew_chief_id=uid).first()
     if cci:
-        # only do heavy lifting if we need to
+        # The chief's preferences say email, Slack or both. Nobody is reminded of something they just did themselves
+        # if they turned that off (ignore_user_action).
         prefs, created = UserPreferences.objects.get_or_create(user=cci.crew_chief)
         send_notification = True
         if cci.crew_chief == request.user and prefs.ignore_user_action:
@@ -404,7 +417,7 @@ def assigncrew(request, id):
 
     event = get_object_or_404(BaseEvent, pk=id)
 
-    # The new events model doesn't really use this anymore
+    # 2019 events keep crew in Hours and check-in, shown on the event page.
     if isinstance(event, Event2019):
         return HttpResponseRedirect(reverse('events:detail', args=[event.id]) + "#crew")
 
@@ -564,7 +577,7 @@ def checkout(request):
             .distinct():
         categories.append(Category.objects.get(pk=int(category)))
 
-    # Calculate hours worked
+    # Hours worked, rounded down to the quarter hour.
     if record.checkout:
         delta = record.checkout - record.checkin
         quarter_hrs = delta.seconds / 900
@@ -580,7 +593,7 @@ def checkout(request):
                     "%s%s" % (request.POST['checkin_0'], request.POST['checkin_1']), "%Y-%m-%d%I:%M %p"))
                 checkout_datetime = timezone.make_aware(timezone.datetime.strptime(
                     "%s%s" % (request.POST['checkout_0'], request.POST['checkout_1']), "%Y-%m-%d%I:%M %p"))
-                # Ensure that no one can have a checkin time before setup starts
+                # A check-in time before the earliest setup start is moved up to it.
                 if checkin_datetime < min(record.event.ccinstances.values_list('setup_start', flat=True)):
                     checkin_datetime = min(record.event.ccinstances.values_list('setup_start', flat=True))
                 record.checkin = checkin_datetime
@@ -600,17 +613,17 @@ def checkout(request):
                 record.save()
 
                 hour_fields = []
-                # Get the hours fields
+                # One hours field per service category on the event (hours_<category name>).
                 for field in request.POST:
                     if "hour" in field:
                         hour_fields.append(field)
-                # If values were entered, save to hours log
+                # Add each non-zero entry to the person's hours for that category.
                 for field in hour_fields:
                     hour_input = request.POST[field]
                     if hour_input not in [None, ''] and Decimal(hour_input) != 0:
                         cat = field.replace('hours_', '')
                         category = Category.objects.get(name=cat)
-                        # Check for pending hour record
+                        # The empty row check-in made (no category yet) is turned into this category's row.
                         placeholder = Hours.objects.filter(category__isnull=True, event=record.event,
                                                            user=request.user).first()
                         if placeholder:
@@ -654,15 +667,15 @@ def bulk_checkin(request):
                 user = get_user_model().objects.filter(student_id=student_id).first()
                 name = ""
                 if not user:
-                    # Could not match user to id
+                    # No account has this ID number.
                     result = "fail"
                 else:
                     existing_checkin = CrewAttendanceRecord.objects.filter(user=user, active=True).first()
                     if existing_checkin and existing_checkin.event != event:
-                        # User is checked in somewhere else
+                        # Already checked in to another event.
                         result = "checkin-fail"
                     else:
-                        # Check for crew limit
+                        # A swipe checks in, or checks out someone already in; a full event takes no one new.
                         if event.max_crew and event.crew_attendance.filter(active=True).count() == event.max_crew and \
                                 not existing_checkin:
                             result = "checkin-limit"
@@ -671,18 +684,17 @@ def bulk_checkin(request):
                                 event=event, user=user, active=True
                             )
                             if not created:
-                                # Check out
                                 record.checkout = timezone.now()
                                 record.active = False
                                 record.save()
                                 result = "checkout-success"
                             else:
-                                # Checked in (get user's name to display)
+                                # Checked in: greet them by nickname or first name.
                                 name = user.nickname
                                 if not name:
                                     name = user.first_name
                                 if not event.hours.filter(user=user).exists():
-                                    # Record placeholder hour if hours are not already recorded
+                                    # An empty hours row puts them on the crew list; check-out fills it in.
                                     event.hours.create(user=user)
                                 result = "checkin-success"
                 form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
@@ -693,7 +705,7 @@ def bulk_checkin(request):
             datetime_end__gt=timezone.now() + timezone.timedelta(hours=-5), sensitive=False, closed=False,
             cancelled=False, ccinstances__setup_start__lte=timezone.now()).distinct()
 
-        # Officers can use this tool even if they aren't a CC for the event
+        # Officers see every event on now; crew chiefs only their own.
         if not is_officer(request.user):
             events = events.filter(ccinstances__crew_chief=request.user)
         for event in events:
@@ -791,7 +803,7 @@ def assignattach(request, id):
         formset = att_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
             formset.save()
-            event.save()  # for revision to be created
+            event.save()  # saving the event gives the change a revision in its history
             should_send_email = not event.test_event
             if should_send_email:
                 to = [settings.EMAIL_TARGET_VP_DB]
@@ -841,7 +853,7 @@ def assignattach_external(request, id):
             for i in f:
                 i.externally_uploaded = True
                 i.save()
-            event.save()  # for revision to be created
+            event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse('my:workorders', ))
     else:
         formset = mk_att_formset(instance=event, queryset=EventAttachment.objects.filter(externally_uploaded=True))
@@ -886,7 +898,7 @@ def extras(request, id):
         formset = mk_extra_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
             formset.save()
-            event.save()  # for revision to be created
+            event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#billing")
     else:
         formset = mk_extra_formset(instance=event)
@@ -922,7 +934,7 @@ def oneoff(request, id):
         formset = mk_oneoff_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
             formset.save()
-            event.save()  # for revision to be created
+            event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#billing")
     else:
         formset = mk_oneoff_formset(instance=event)
@@ -960,7 +972,7 @@ def rentals(request, id):
         formset = mk_rental_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
             formset.save()
-            event.save()  # for revision to be created
+            event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#billing")
     else:
         formset = mk_rental_formset(instance=event)
@@ -992,7 +1004,7 @@ def occurrences(request, id):
         formset = mk_occurrence_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
             formset.save()
-            event.save()  # for revision to be created
+            event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#schedule")
     else:
         formset = mk_occurrence_formset(instance=event)
@@ -1016,7 +1028,7 @@ def viewevent(request, id):
 
     context['event'] = event
     context['next_step'] = next_step(event)
-    # do not use .get_unique() because it does not follow relations
+    # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)
     if isinstance(event, Event2019):
         context['crew_count'] = event.crew_attendance.filter(active=True).values('user').count()
@@ -1024,12 +1036,11 @@ def viewevent(request, id):
     if event.serviceinstance_set.exists():
         context['categorized_services_and_extras'] = {}
         for category in Category.objects.all():
-            # tuple (serviceinstances, extrainstances)
+            # (services, extras) for each category that has either.
             services_and_extras = (
                 list(event.serviceinstance_set.filter(service__category=category)),
                 list(event.extrainstance_set.filter(extra__category=category))
             )
-            # do not add category if it is empty
             if services_and_extras[0] or services_and_extras[1]:
                 context['categorized_services_and_extras'][category.name] = services_and_extras
     if event.surveys.exists() and request.user.has_perm('events.view_posteventsurveyresults', event.surveys.all().first()):
@@ -1242,6 +1253,13 @@ class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteV
 
 
 class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
+    """The client's bill payment form: which Workday fund and worktag LNL should charge for an event.
+
+    Open to anyone who may edit the client's billing, or to anyone with the link the bill email carries
+    (``?verification=`` plus ``Event2019.workday_form_hash``). Only for an event that is reviewed and billed, not yet
+    paid, and not yet entered into Workday. Saving emails the Treasurer and updates the client's fund and worktag on
+    file, unless the new fund would switch the client between student org and department.
+    """
     model = Event2019
     form_class = WorkdayForm
     template_name = "form_crispy_workday.html"
@@ -1265,7 +1283,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         self.object = self.get_object()
         # What the client sent last time, read now: by the time form_valid runs, the form has already copied the new
         # values onto the event. Only this form sets the worktag, so a worktag on the event is what says the form was
-        # filled out before -- the fund alone can be on the event without one.
+        # filled out before. The fund alone can be on the event without one.
         self.previous = {name: getattr(self.object, name) for name in WorkdayForm.Meta.fields}
         self.previous_entered_by = self.object.workday_entered_by
         self.is_update = is_update = bool(self.object.worktag)

@@ -1,3 +1,4 @@
+"""Admin for Home's quick links and sections, redirects and website notices."""
 from django.contrib import admin
 from django.contrib.redirects.models import Redirect as BaseRedirect
 from django import forms
@@ -8,7 +9,7 @@ from .models import HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, Notificatio
 
 
 class RedirectAdmin(admin.ModelAdmin):
-    pass
+    """Old addresses and where they go. Replaces Django's own redirects admin."""
 
 
 admin.site.index_template = "admin/index.html"
@@ -18,6 +19,8 @@ admin.site.register(Notification)
 
 
 class QuickLinkForm(forms.ModelForm):
+    """The quick link form, with the browser's colour picker for the colour."""
+
     class Meta:
         model = QuickLink
         fields = '__all__'

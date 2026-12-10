@@ -1,3 +1,4 @@
+"""API URLs, under ``/api/``: the endpoints under ``v1/`` and the OpenAPI schema and Swagger page."""
 from django.conf.urls import include
 from django.urls import re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView

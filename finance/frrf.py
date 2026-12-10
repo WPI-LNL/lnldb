@@ -5,8 +5,8 @@ back.
 SGA reimburses a funding request for what was actually spent, and only once it
 has seen the proof: a breakdown of every purchase, and a copy of the receipt,
 invoice or ISD behind each one. An item without proof of purchase is not
-funded. Everything the form needs is already in the ledger -- the request's
-lines, every entry charged to them and the receipt attached to each entry --
+funded. Everything the form needs is already in the ledger (the request's
+lines, every entry charged to them and the receipt attached to each entry)
 so it is put together here rather than by hand.
 
 :func:`gather` works out what goes on the form: the purchases on each line of
@@ -39,8 +39,8 @@ from finance.models import ZERO, ParsedTransaction, WorkdayTransaction, money, r
 from finance.suggestions import funding_request_references
 from pdfs.views import link_callback
 
-#: Receipts the PDF can take, by the file's extension. Anything else -- an
-#: iPhone's HEIC photo, a Word document -- is listed for the Treasurer to
+#: Receipts the PDF can take, by the file's extension. Anything else (an
+#: iPhone's HEIC photo, a Word document) is listed for the Treasurer to
 #: attach to SGA's form by hand.
 PDF_EXTENSIONS = ('.pdf',)
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp')
@@ -53,7 +53,7 @@ class Receipt(object):
     One receipt can back several purchases: an order split across two lines of
     the request is still one receipt, and goes into the PDF once.
     ``from_encumbrance`` is a file taken from the encumbrance the purchase was
-    logged as, which asks for "a receipt or a quote" -- and a quote is not
+    logged as, which asks for "a receipt or a quote", and a quote is not
     proof of purchase.
     """
 
@@ -167,13 +167,13 @@ def unsettled_lines(fr):
     Spending in the queue that quotes the request's number and is not settled
     yet: purchases that will be missing from the form until it is.
 
-    Money coming in is left out -- SGA's reimbursement quotes the number too.
+    Money coming in is left out: SGA's reimbursement quotes the number too.
     """
     if not fr.reference:
         return []
     wanted = reference_key(fr.reference)
     # Narrowed in SQL by the year and number, which every way of writing the
-    # number shares -- ``.25.X`` -- and then compared by key, so a memo
+    # number shares (``.25.X``) and then compared by key, so a memo
     # quoting ?.25.? finds a request saved as ?.25.X.
     tail = wanted.split('.', 1)[-1].rstrip('?')
     lines = (WorkdayTransaction.objects.unreconciled()
@@ -190,8 +190,8 @@ def gather(fr):
     A purchase is any entry charged to one of the request's lines that has
     reached Workday, settled or not; an encumbrance has not been spent, and
     SGA pays back only what has. Its receipt is the entry's own, or failing
-    that one attached to another entry on the same Workday line -- an order
-    split across lines is one purchase with one receipt -- or failing that the
+    that one attached to another entry on the same Workday line (an order
+    split across lines is one purchase with one receipt) or failing that the
     encumbrance it was logged as. Receipts are numbered in the order the
     breakdown first reaches them.
     """
@@ -395,7 +395,7 @@ def receipt_pages(receipt, count):
 
     What a file is is read from its bytes, not its name, so a PDF saved as
     ``.jpg`` still goes in. A receipt is somebody's upload and anything can be
-    wrong with it -- gone from storage, damaged, a format nothing here opens --
+    wrong with it (gone from storage, damaged, a format nothing here opens)
     so whatever goes wrong becomes a page saying so, rather than stopping the
     whole form. The report page has already warned about the file types it
     knows the PDF cannot take.

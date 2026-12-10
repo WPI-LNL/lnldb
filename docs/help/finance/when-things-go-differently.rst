@@ -23,8 +23,8 @@ When a save breaks a check, the page stops and shows an amber box headed *This i
 what is unusual. Nothing is saved yet.
 
 - **If it's a typo**, fix it and save again.
-- **If it's really what happened**, tick `Save anyway`, write one line under **Why** -- for example *SGA never gave
-  this request a number* -- and save.
+- **If it's really what happened**, tick `Save anyway`, write one line under **Why** (for example *SGA never gave
+  this request a number*) and save.
 
 The reason is needed: ticking the box without one saves nothing, and the box asks for it. Anyone allowed to make the
 change can save past a check. The amber box only offers `Save anyway` once everything marked in red is fixed.
@@ -138,13 +138,13 @@ really has the line, the next export that includes it brings it back.
 Move a Request or Budget Line to the Other Side
 -----------------------------------------------
 
-Every entry charged to a funding request, and every payment SGA makes for it, takes its side -- Event Production or
-Projection -- from the request. So once money is on a request, its side can't simply be changed in `Edit`. If SGA heard
+Every entry charged to a funding request, and every payment SGA makes for it, takes its side (Event Production or
+Projection) from the request. So once money is on a request, its side can't simply be changed in `Edit`. If SGA heard
 it as the other kind, click `Move to Projection` (or `Move to Event Production`) on the request's page. For a budget,
 each line has its own side: open the line on the budget's page and click `Move this line to ... with its money`.
 
 The page says how many entries move with it. If some are in a closed year, it warns that the year's figures will no
 longer match what was closed. If some will then count on the other side from the account they were paid from, which
-needs a reason -- 315-AG money counted as Event Production -- your reason below becomes theirs. Say why, and click
+needs a reason (315-AG money counted as Event Production) your reason below becomes theirs. Say why, and click
 `Move`. The request and all its entries move together, and the move is on the request's page and on the Overrides
 report.

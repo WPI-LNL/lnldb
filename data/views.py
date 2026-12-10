@@ -1,3 +1,5 @@
+"""Site-wide views: search (the top bar's box and its results page), file downloads, the maintenance page and
+the error pages. What search finds is decided in ``data/search.py``."""
 import mimetypes
 import os
 import stat
@@ -30,6 +32,7 @@ QUICK_PAGES = 3
 
 
 def _search_scope(request, scopes):
+    """The kind of record to search (``?in=``), or ``all`` if it isn't one the person may search."""
     scope = request.GET.get('in') or 'all'
     return scope if scope in [k.key for k in scopes] else 'all'
 
@@ -164,6 +167,7 @@ def _quick_row(key, obj):
 
 
 def serve_file(request, att_file, forced_name=None):
+    """Send a stored file as a download, with caching headers. Callers check permission first."""
     statobj = os.stat(att_file.path)
     if not was_modified_since(request.META.get('HTTP_IF_MODIFIED_SINCE'),
                               statobj.st_mtime):
@@ -184,15 +188,18 @@ def serve_file(request, att_file, forced_name=None):
 
 
 def err403(request, *args, **kwargs):
+    """The site's 403 page."""
     context = {}
     return render(request, '403.html', context, status=403)
 
 
 def err404(request, *args, **kwargs):
+    """The site's 404 page."""
     context = {'status': '404', 'error_message': 'Not Found'}
     return render(request, '404.html', context, status=404)
 
 
 def err500(request, *args, **kwargs):
+    """The site's 500 page."""
     context = {}
     return render(request, '500.html', context, status=500)

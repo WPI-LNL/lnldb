@@ -1,3 +1,5 @@
+"""Looking people up in WPI's Microsoft directory (Graph API), for the people pickers. Used by
+``accounts.lookups.UserLookup`` when nobody in the LNLDB matches."""
 import json
 import requests
 import msal
@@ -12,11 +14,11 @@ app = msal.ConfidentialClientApplication(
 )
 
 def acquire_graph_access_token():
+    """A Microsoft Graph token for the LNLDB itself (not for a person), from the cache or a new one. None if
+    Microsoft refuses; the reason is printed."""
     result = None
 
-    # Firstly, looks up a token from cache
-    # Since we are looking for token for the current app, NOT for an end user,
-    # notice we give account parameter as None.
+    # account=None: the token is for the app, not for a signed-in person.
     result = app.acquire_token_silent([settings.GRAPH_API_SCOPE], account=None)
 
     if not result:
@@ -28,10 +30,11 @@ def acquire_graph_access_token():
     else:
         print(result.get("error"))
         print(result.get("error_description"))
-        print(result.get("correlation_id"))  # You may need this when reporting a bug
+        print(result.get("correlation_id"))  # Microsoft asks for this in bug reports
         return None
 
 def search_users(q):
+    """Search WPI's directory (Microsoft Graph) by display name."""
     token = acquire_graph_access_token()
     results = requests.get(
         settings.GRAPH_API_ENDPOINT,
@@ -48,6 +51,8 @@ def search_users(q):
     return results
 
 def search_or_create_users(q):
+    """Search WPI's directory and make an account for each person found who doesn't have one yet, so they can be
+    picked (as a client contact or a meeting attendee) before they ever log in."""
     objs = []
     graph_resp = search_users(q)
     graph_resp = json.loads(graph_resp.text)

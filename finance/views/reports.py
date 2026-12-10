@@ -2,8 +2,8 @@
 The Reports tab: the subledger's figures laid out to print and to download.
 
 The reports are pure functions in :mod:`finance.reports`. This module only
-works out what a request asks for -- the period, the side of the partition, a
-fund, a funding request -- and answers with the page, or with the same figures
+works out what a request asks for (the period, the side of the partition, a
+fund, a funding request) and answers with the page, or with the same figures
 as CSV. The Funding Request Report Form also answers as the PDF SGA asks for,
 made by :mod:`finance.frrf`; the Budget Report Form as one PDF a line item,
 or all of them in a zip, made by :mod:`finance.brf`.
@@ -44,7 +44,7 @@ def report_form_request(request, fiscal_year):
     ``(requests to offer, the one chosen)`` for the report form.
 
     The picker offers the filter bar's year's requests, and the one asked for
-    by ``?request=`` whatever its year -- a request's own page links here, and
+    by ``?request=`` whatever its year: a request's own page links here, and
     SGA can still owe on last year's. With none asked for, it is the first SGA
     still owes on, as that is the one waiting for its form, or else the first.
     """

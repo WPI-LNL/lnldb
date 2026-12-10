@@ -1,3 +1,4 @@
+"""Meetings: the meetings themselves, their attachments, and the notices and crew lists emailed from them."""
 import uuid
 from datetime import timedelta
 
@@ -12,6 +13,7 @@ from events.models import BaseEvent, get_host
 
 
 def get_default_email():
+    """The LNL News list, made if it doesn't exist yet: where a crew list notice goes unless told otherwise."""
     qs = TargetEmailList.objects.filter(email="lnlnews@wpi.edu")
     if not qs.exists():
         email = TargetEmailList(name="LNL News", email="lnlnews@wpi.edu")
@@ -21,9 +23,7 @@ def get_default_email():
     return email.pk
 
 
-# When Django 1.9 hits with proper M2M migration,
-#   use this to override closed viewing per meeting
-#   with a 'through' parameter on 'attendance'.
+# An idea never built: a through model on Meeting.attendance, to let chosen attendees see closed minutes.
 # class MeetingAttendee(models.Model):
 #     meeting = models.ForeignKey('Meeting')
 #     attendee = models.ForeignKey(User)
@@ -43,6 +43,10 @@ def notice_events(events):
 
 
 class Meeting(models.Model):
+    """A meeting: its type, place, start and length, who came, the agenda, and the open and closed minutes.
+
+    Closed minutes and closed attachments need ``meetings.view_mtg_closed``.
+    """
     icon = 'briefcase'
     datetime = models.DateTimeField(verbose_name="Start Time")
     duration = models.DurationField(default=timedelta(hours=1), null=False, blank=False)
@@ -55,41 +59,43 @@ class Meeting(models.Model):
 
     @property
     def name(self):
+        """For example "General Meeting on 2026-09-14"."""
         return "%s Meeting on %s" % (self.meeting_type.name, self.datetime.astimezone(timezone.get_current_timezone()).date())
 
     @property
     def endtime(self):
+        """Start plus duration."""
         return self.datetime + self.duration
 
     def cal_name(self):
-        """ Title to display on calendars """
+        """Title on calendars."""
         return "LNL Meeting - " + self.meeting_type.name
 
     def cal_desc(self):
-        """ No description will be provided for meetings displayed on calendars """
+        """Meetings have no calendar description."""
         return ""
 
     def cal_location(self):
-        """ The location name used by calendars """
+        """The room, or nothing."""
         if self.location:
             return self.location.name
         else:
             return ""
 
     def cal_start(self):
-        """ The meeting start time used by calendars """
+        """Start time on calendars."""
         return self.datetime
 
     def cal_end(self):
-        """ The meeting end time used by calendars """
+        """End time on calendars."""
         return self.datetime + self.duration
 
     def cal_link(self):
-        """ Link to be displayed on calendars """
+        """Link to the meeting's page."""
         return get_host() + reverse('meetings:detail', args=[self.id])
 
     def cal_guid(self):
-        """ Unique event id used by calendars """
+        """Calendar ID, so an updated invite replaces the old entry."""
         return "mtg" + str(self.id) + "@lnldb"
 
     def get_absolute_url(self):
@@ -110,10 +116,12 @@ class Meeting(models.Model):
 
 
 def mtg_attachment_file_name(instance, filename):
+    """Where an attachment is stored: ``meeting_uploads/<meeting id>/<file name>``."""
     return '/'.join(['meeting_uploads', str(instance.meeting.pk), filename])
 
 
 class MtgAttachment(TimeStampedModel):
+    """A file on a meeting. ``private`` files are closed: only people who may see closed minutes can open them."""
     icon = 'paperclip'
     name = models.CharField(max_length=64, null=False, blank=False)
     file = models.FileField(upload_to=mtg_attachment_file_name, blank=False, null=False)
@@ -123,7 +131,7 @@ class MtgAttachment(TimeStampedModel):
 
 
 class MeetingAnnounce(models.Model):
-    """ Contents of an email containing a meeting notice """
+    """A meeting notice as sent: the subject, message, mailing list and the events it lists."""
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE)
     events = models.ManyToManyField(BaseEvent, related_name="meetingannouncements", blank=True)
     subject = models.CharField(max_length=128)
@@ -142,7 +150,7 @@ class MeetingAnnounce(models.Model):
 
 
 class TargetEmailList(models.Model):
-    """ Represents a target email address (i.e. aliases) """
+    """A mailing list a notice can go to, such as LNL News."""
     name = models.CharField(max_length=16)
     email = models.EmailField()
 
@@ -151,14 +159,15 @@ class TargetEmailList(models.Model):
 
 
 class AnnounceSend(models.Model):
-    """ Log of when a meeting notice has been sent out """
+    """A log of each time a meeting notice was sent, and whether sending worked."""
     announce = models.ForeignKey(MeetingAnnounce, on_delete=models.CASCADE)
     sent_at = models.DateTimeField(auto_now_add=True)
     sent_success = models.BooleanField(default=False)
 
 
 class MeetingType(models.Model):
-    """ Used to specify the type of meeting (i.e. Exec Board, General Body, etc.) """
+    """A kind of meeting, such as General or Exec. Archived types are no longer offered. People choose which types
+    send them calendar invites."""
     name = models.CharField(max_length=32)
     archived = models.BooleanField(default=False)
 
@@ -167,7 +176,7 @@ class MeetingType(models.Model):
 
 
 class CCNoticeSend(models.Model):
-    """ Contents of an email containing a meeting CC notice """
+    """A crew list notice as sent: the events coming up and their crew chiefs, with an extra message."""
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name="meetingccnotices")
     events = models.ManyToManyField(BaseEvent, related_name="meetingccnoticeevents", blank=True)
     sent_at = models.DateTimeField(auto_now_add=True)
@@ -180,6 +189,7 @@ class CCNoticeSend(models.Model):
 
     @property
     def subject(self):
+        """The crew list email's subject."""
         return "Lens and Lights Crew List for %s" % self.meeting.datetime.date()
 
     @property

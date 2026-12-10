@@ -2,7 +2,7 @@
 Autocomplete channels for the finance forms.
 
 django-ajax-selects calls these over AJAX as the user types, so each one is
-deliberately capped and ordered -- an unbounded ``icontains`` across every
+deliberately capped and ordered: an unbounded ``icontains`` across every
 event we have ever run would be both slow and useless to read. Every string
 that reaches ``format_item_display`` is escaped by hand because the return
 value is injected into the page as raw HTML.
@@ -17,7 +17,7 @@ value is injected into the page as raw HTML.
            lookup.check_auth(request)
 
    so a channel that returns ``False`` instead of raising is not protected at
-   all -- the endpoint stays open to anyone who knows the URL, logged in or
+   all; the endpoint stays open to anyone who knows the URL, logged in or
    not. These two channels did exactly that, which left every event name, date
    and billing org, and every project name, readable by an anonymous visitor
    at ``/db/lookups/ajax_lookup/Events``.

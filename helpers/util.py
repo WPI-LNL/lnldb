@@ -1,3 +1,4 @@
+"""Small helpers used across apps."""
 from django.utils.text import slugify
 from django.utils.crypto import get_random_string
 
@@ -18,6 +19,7 @@ def curry_class(cls, *args, **kwargs):
 
 
 def unique_slug_generator(instance, field, new_slug=None):
+    """A slug for ``instance`` made from ``field``, with six random characters added if another row has it."""
     if new_slug is not None:
         slug = new_slug
     else:

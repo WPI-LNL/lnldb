@@ -1,3 +1,5 @@
+"""A person's own pages, under ``/my/``: workorders, events, crew chief reports, hours, clients, office hours
+and the post-event survey."""
 from django.conf.urls import include
 from django.urls import re_path
 from django.contrib.auth.decorators import login_required
@@ -25,7 +27,7 @@ urlpatterns = [
     re_path(r'^events/', include([
         re_path(r'^$', views.my.myevents, name="events"),
 
-        # TODO: merge these with their events equivalents.
+        # Crew chief versions of pages that also exist under /db/events/. Could be merged with those.
         re_path(r'^(?P<eventid>[0-9]+)/files/$', views.my.eventfiles, name="event-files"),
         re_path(r'^(?P<eventid>[0-9]+)/report/$', views.my.ccreport, name="report"),
         re_path(r'^(?P<eventid>[0-9]+)/hours/$', views.my.hours_list, name="hours-list"),

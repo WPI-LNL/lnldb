@@ -13,9 +13,8 @@ Getting Started
 The LNL API answers standard HTTP ``GET`` requests with JSON.
 
 .. note::
-    If attempting to communicate with the API through methods such as ajax, note that by default, CORS prohibits
-    cross-origin requests. You may need to register your application with the API before using such methods. Contact
-    lnl-w@wpi.edu for assistance.
+    Browsers block requests from another site's pages (CORS) unless the server allows them. To call the API from
+    JavaScript on a site other than lnl.wpi.edu, contact lnl-w@wpi.edu.
 
 -----
 

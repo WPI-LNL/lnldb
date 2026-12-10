@@ -1,3 +1,9 @@
+"""PDFs: event workorders, quotes and bills, and the projectionist list.
+
+Two engines draw them. xhtml2pdf draws workorders, the projectionist list and old-style bills. WeasyPrint draws bills
+on the new discount system (the 2025 invoice), and finance's multi-bills through ``write_weasyprint_pdf``. Local
+tests mock WeasyPrint, which needs cairo and pango; CI runs it for real.
+"""
 import datetime
 import os
 from io import BytesIO
@@ -27,13 +33,11 @@ from projection.models import PITLevel, Projectionist
 
 def link_callback(uri, rel):
     """ Convert HTML URIs to absolute system paths so xhtml2pdf can access those resources """
-    # use short variable names
-    surl = settings.STATIC_URL  # Typically /static/
-    sroot = settings.STATIC_ROOT  # Typically /home/userX/project_static/
-    murl = settings.MEDIA_URL  # Typically /static/media/
-    mroot = settings.MEDIA_ROOT  # Typically /home/userX/project_static/media/
+    surl = settings.STATIC_URL
+    sroot = settings.STATIC_ROOT
+    murl = settings.MEDIA_URL
+    mroot = settings.MEDIA_ROOT
 
-    # convert URIs to absolute system paths
     if murl and uri.startswith(murl):
         path = os.path.join(mroot, uri.replace(murl, ""))
     elif surl and uri.startswith(surl):
@@ -42,14 +46,13 @@ def link_callback(uri, rel):
     else:
         path = ""
 
-    # make sure that file exists
     if not os.path.isfile(path):
         raise Exception('media URI must start with %s or %s' % (surl, murl))
     return path
 
 
 def url_fetcher(url):
-    """ a callback for weasyprint to fetch static files """
+    """Lets WeasyPrint read local static and media files (``file://`` URLs) and nothing from the internet."""
     if url.startswith("file://"):
         path = link_callback(url[7:], "")
         data = {}
@@ -60,17 +63,16 @@ def url_fetcher(url):
 
 
 def generate_pdf(context, template, request):
-    # Render html content through html template with context
+    """Render a template to a PDF response with xhtml2pdf. ``?raw=1`` returns the HTML instead, for checking the
+    layout in a browser."""
     html = render_to_string(template, context=context, request=request)
 
     if 'raw' in request.GET and bool(request.GET['raw']):
         return HttpResponse(html)
 
-    # Write PDF to file
     pdf_file = BytesIO()
     pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
 
-    # Return PDF document through a Django HTTP response
     return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
 
 
@@ -101,6 +103,8 @@ def get_category_data(event):
 
 
 def get_quote_data(event):
+    """What a quote or bill template needs: the event, and its services, extras, discounts and fees by category
+    (new discount system) or its extras by category (old). A quote is good for 7 days."""
     is_event2019 = isinstance(event, Event2019)
     event_data = {
         'event': event,
@@ -133,8 +137,8 @@ def get_quote_data(event):
 @login_required
 @permission_required("projection.view_pits", raise_exception=True)
 def generate_projection_pdf(request):
+    """The projectionist list as a PDF: unlicensed, licensed and alumni projectionists, with their PIT levels."""
     data = {}
-    # prepare data
     levels = PITLevel.objects.exclude(name_short__in=['PP', 'L']).order_by('ordering')
     unlicensed_users = Projectionist.objects.exclude(pitinstances__pit_level__name_short__in=['L'])
     licensed_users = Projectionist.objects.filter(pitinstances__pit_level__name_short__in=['L']).exclude(
@@ -149,24 +153,21 @@ def generate_projection_pdf(request):
     data['alumni_users'] = alumni_users
     data['levels'] = levels
 
-    # Render html content through html template with context
     html = render_to_string('pdf_templates/projection.html', context=data, request=request)
     if 'raw' in request.GET and bool(request.GET['raw']):
         return HttpResponse(html)
-    # write file
     pdf_file = BytesIO()
     pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
 
-    # return doc
     return HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
 
 
 @login_required
 def generate_event_pdf(request, id):
+    """An event's workorder as a PDF: details, services and requests, for the crew."""
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm('events.view_event_reports', event):
         raise PermissionDenied
-    # Prepare context
     data = {}
     event_data = get_category_data(event)
     data['events_data'] = [event_data]
@@ -177,13 +178,16 @@ def generate_event_pdf(request, id):
 
 
 def currency(dollars):
+    """A dollar amount as ``$1,234.50``."""
     dollars = round(float(dollars), 2)
     return "$%s%s" % (intcomma(int(dollars)), ("%0.2f" % dollars)[-3:])
 
 
 @login_required
 def generate_event_bill_pdf(request, event):
-    # Prepare context
+    """Draw an event's quote (before review) or invoice (after), save it as a ``Quote`` so the document sent is
+    kept, and show it. Events on the new discount system use the 2025 template and WeasyPrint; older ones the old
+    template and xhtml2pdf."""
     event = get_object_or_404(BaseEvent, pk=event)
     if not request.user.has_perm('events.view_event_billing', event):
         raise PermissionDenied
@@ -239,6 +243,7 @@ def write_weasyprint_pdf(html, pdf_file):
 
 
 def render_quote_to_pdf(quote) -> BytesIO:
+    """A saved quote as a PDF, drawn with the same tool it was designed for."""
     pdf_file = BytesIO()
 
     if isinstance(quote.event, Event2019) and quote.event.uses_new_discounts:
@@ -250,6 +255,7 @@ def render_quote_to_pdf(quote) -> BytesIO:
 
 @login_required
 def view_quote(request, id):
+    """A saved quote or invoice, as it was when it was made."""
     quote = get_object_or_404(Quote, pk=id)
     html = quote.html
 
@@ -276,14 +282,12 @@ def generate_event_bill_pdf_standalone(event, request=None, return_stream=False)
     :returns: PDF file
     """
     data = get_quote_data(event)
-    # Render html content through html template with context
     if isinstance(event, Event2019) and event.uses_new_discounts:
         html = render_to_string('pdf_templates/bill-itemized-2025.html', context=data, request=request)
     else:
         html = render_to_string('pdf_templates/bill-itemized.html', context=data, request=request)
     quote = Quote.objects.create(event=event, html=html, is_invoice=event.reviewed)
 
-    # Write PDF to file
     pdf_file = render_quote_to_pdf(quote)
 
     if return_stream:
@@ -293,13 +297,12 @@ def generate_event_bill_pdf_standalone(event, request=None, return_stream=False)
 
 def generate_pdfs_standalone(ids=None):
     """
-    Generate PDF file without HttpResponse
+    The workorder PDF of one or more events as bytes, to attach to an email.
 
     :returns: PDF file
     """
     if ids is None:
         ids = []
-    # returns a standalone pdf, for sending via email
     timezone.activate(timezone.get_current_timezone())
 
     data = {}
@@ -318,17 +321,19 @@ def generate_pdfs_standalone(ids=None):
 
 
 def generate_event_pdf_multi(request, ids=None):
-    """ Generate workorder PDF for multiple events (combine into one document) """
+    """Workorders for several events in one PDF (``ids`` is a comma-separated list).
+
+    Has no ``@login_required``, and checks Django's built-in ``events.view_event`` rather than the
+    ``events.view_events`` the rest of the site uses.
+    """
     if not request.user.has_perm('events.view_event'):
         raise PermissionDenied
-    # this should fix UTC showing up in PDFs
+    # Draw times in local time, not UTC.
     timezone.activate(timezone.get_current_timezone())
 
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
-    # Prepare IDs
     idlist = ids.split(',')
-    # Prepare context
     data = {}
     events = BaseEvent.objects.filter(pk__in=idlist).order_by("datetime_start")
     data['events_data'] = []
@@ -343,12 +348,14 @@ def generate_event_pdf_multi(request, ids=None):
 
 @login_required
 def generate_event_bill_pdf_multi(request, ids=None):
-    """ Generate event bill PDF for multiple events (combine into one document) """
+    """Bills for several events in one PDF, each saved as its own ``Quote``.
+
+    ``Http404`` isn't imported in this module, so asking for IDs that match no event raises ``NameError``.
+    """
     if not request.user.has_perm('events.view_event_billing'):
         raise PermissionDenied
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")
-    # Prepare IDs
     idlist = ids.split(',')
     events = BaseEvent.objects.filter(pk__in=idlist).order_by("datetime_start")
     if not events:

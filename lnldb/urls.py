@@ -1,3 +1,9 @@
+"""The site's URL map.
+
+``/db/...`` is the members' side (events, clients, meetings, finance, members), ``/my/...`` a person's own pages,
+``/api/`` the public API, ``/list/`` the calendars, and ``/<slug>/`` the custom pages written in the admin. Each app
+keeps its own ``urls.py``; this file only mounts them.
+"""
 import permission
 from ajax_select import urls as ajax_select_urls
 from django.conf import settings
@@ -35,11 +41,7 @@ if settings.USE_DEBUG_TOOLBAR:
     ]
 
 urlpatterns += [
-    # Examples:
-    # re_path(r'^$', some_function, name='home'),
-    # re_path(r'^lnldb/', include('lnldb.foo.urls', [namespace='foo'])),
-
-    # Include other modules
+    # Each app's URLs.
     re_path(r'^admin/doc/', include('django.contrib.admindocs.urls')),
     re_path(r'^admin/', admin.site.urls),
     re_path(r'^hijack/', include(hijack.urls)),
@@ -59,7 +61,7 @@ urlpatterns += [
     re_path(r'^slack/', include(('slack.urls', 'slack'), namespace='slack')),
     re_path(r'', include(('pages.urls', 'pages'), namespace='pages')),
 
-    # special urls
+    # Pages that belong to no one app.
     re_path(r'^db/$', db_home, name="home"),
     re_path(r'^welcome/$', index, name="index"),
     re_path(r'^db/search$', data.views.search, name="search"),
@@ -68,10 +70,10 @@ urlpatterns += [
 
     re_path(r'^maintenance/$', data.views.maintenance, name="maintenance"),
 
-    # keep old urls
+    # /lnadmin/ was the old name for /db/.
     re_path(r'^lnadmin/$', RedirectView.as_view(url="/db/", permanent=True)),
     re_path(r'^lnadmin/(?P<newpath>.+)$', RedirectView.as_view(url="/db/%(newpath)s", permanent=True)),
 
-    # This has to be at the end so that it doesn't mask other urls
+    # Custom pages match any /<slug>/, so this must stay last or it would hide other pages.
     re_path(r'^(?P<slug>[-\w]+)/$', view_page, name="page"),
 ]

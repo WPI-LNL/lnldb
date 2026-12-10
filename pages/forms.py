@@ -1,3 +1,4 @@
+"""The new member wizard's forms."""
 from crispy_forms.bootstrap import AppendedText
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Field, HTML, Layout, Row
@@ -34,6 +35,7 @@ def _hide_labels(form, *names):
 
 
 class OnboardingUserInfoForm(forms.ModelForm):
+    """Wizard step one: name, nickname, email, class year, student ID and WPI box."""
     first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'placeholder': 'First Name'}))
     last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'placeholder': 'Last Name'}))
     nickname = forms.CharField(max_length=32, required=False, widget=forms.TextInput(attrs={'placeholder': 'Nickname'}))
@@ -77,6 +79,7 @@ class OnboardingUserInfoForm(forms.ModelForm):
 
 
 class OnboardingContactInfoForm(forms.Form):
+    """Wizard step two: address, phone, and whether to get texts (which needs a carrier)."""
     address = forms.CharField(max_length=128, required=False, widget=forms.TextInput(attrs={
         'placeholder': 'Street Address / Office #'
     }))
@@ -139,6 +142,7 @@ class OnboardingContactInfoForm(forms.Form):
 
 
 class SMSVerificationForm(forms.Form):
+    """Wizard step three, only if they asked for texts: the code texted to them, valid for 30 minutes."""
     code = forms.CharField(label='', widget=forms.NumberInput,
                            validators=[MinLengthValidator(6), MaxLengthValidator(6)])
 

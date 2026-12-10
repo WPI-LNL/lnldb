@@ -11,6 +11,7 @@ from django import forms
 
 
 class NativeDateInput(forms.DateInput):
+    """``<input type="date">``."""
     input_type = 'date'
 
     def __init__(self, attrs=None, format=None):
@@ -18,6 +19,7 @@ class NativeDateInput(forms.DateInput):
 
 
 class NativeTimeInput(forms.TimeInput):
+    """``<input type="time">``."""
     input_type = 'time'
 
     def __init__(self, attrs=None, format=None):
@@ -25,6 +27,7 @@ class NativeTimeInput(forms.TimeInput):
 
 
 class NativeDateTimeInput(forms.DateTimeInput):
+    """``<input type="datetime-local">``."""
     input_type = 'datetime-local'
 
     def __init__(self, attrs=None, format=None):

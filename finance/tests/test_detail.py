@@ -3,7 +3,7 @@ The two detail pages: one bank line, and one allocation slice.
 
 The transaction page is where a purchase is carved into slices; the entry page
 is where one slice gets its final shape and shows its history. Between them
-they own the split formset, the audit trail, and the delete confirmation --
+they own the split formset, the audit trail, and the delete confirmation:
 the parts of this app most likely to be reached only when something has already
 gone slightly wrong.
 """
@@ -334,7 +334,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
     def test_changing_a_settled_split_does_not_unsettle_it_without_the_settle_permission(self):
         """
         Saving the split reopened every row it changed, so someone who can't
-        settle could unsettle a line by changing a description -- which Undo,
+        settle could unsettle a line by changing a description, which Undo,
         Remove and the bulk bar all refuse them.
         """
         self._split('-4342.40', '-2982.32')
@@ -412,7 +412,7 @@ class EntryDetailTests(FinanceViewTestCase):
     def test_the_trail_names_what_actually_changed(self):
         """
         Reversion stores a whole snapshot per revision, so the trail is built
-        by diffing consecutive versions -- otherwise every entry would read
+        by diffing consecutive versions; otherwise every entry would read
         "everything changed".
         """
         self._post(description='Spike tape')
@@ -518,7 +518,7 @@ class EntryDeleteTests(FinanceViewTestCase):
 
     def test_the_history_of_a_removed_slice_survives_it(self):
         """
-        The deletion leaves no *new* version -- django-reversion drops any
+        The deletion leaves no *new* version: django-reversion drops any
         version whose row no longer exists, since a version is a snapshot of
         something that is there. What must survive is everything recorded
         before it, or removing an allocation would erase the account of it

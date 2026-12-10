@@ -5,7 +5,7 @@ A check the Treasurer can save past (finance.checks) means data that breaks
 the rule can exist: a request SGA never numbered, two budgets in a year, one
 ISD on two bills, a bill paid "tomorrow", a discount bigger than the bill. A
 page written only for the normal case crashes on it, and the Treasurer is
-stuck until a developer ships a fix -- exactly what overrides exist to avoid.
+stuck until a developer ships a fix: exactly what overrides exist to avoid.
 
 So this builds one example of every kind of odd data, written straight to the
 tables as an override would leave it, and opens every finance page, form,

@@ -27,7 +27,7 @@ from finance.models import (ZERO, ClientType, FundBehaviour, FundingRequest, Mul
 # ---------------------------------------------------------------------------
 # Palette
 #
-# A colourblind-safe qualitative ramp for anything open-ended -- clients and
+# A colourblind-safe qualitative ramp for anything open-ended: clients and
 # projects cycle through it by rank. Spend categories carry their own colour on
 # the SpendCategory row so the Treasurer can recolour a slice from the admin,
 # and it stays the same slice on every chart.
@@ -142,7 +142,7 @@ def cash_flow_by_month(fiscal_year=None, is_projection=None, months=12):
         start = datetime.date(ordinal // 12, ordinal % 12 + 1, 1)
         qs = qs.filter(effective_date__range=(start, end))
 
-    # Money in and money out are summed separately -- netting them per month
+    # Money in and money out are summed separately: netting them per month
     # would hide a month that had heavy activity in both directions.
     revenue_agg = (qs.revenue().annotate(month=TruncMonth('effective_date'))
                      .values('month').annotate(total=Sum('amount')))
@@ -389,7 +389,7 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None):
 #   is money not yet spent, and adding it in would show a loss that may never
 #   happen.
 #
-# A cost filed to a fund SGA pays -- a funding request, or a budget -- is still
+# A cost filed to a fund SGA pays (a funding request, or a budget) is still
 # a cost of the event, but it is not LNL's: SGA pays for it, whether before
 # the spending or after. From FY27 LNL bills only departments, and a student
 # organisation's show is funded through LNL's funding requests instead, so a
@@ -398,8 +398,8 @@ def service_mix(fiscal_year=None, is_projection=None, rows=None):
 # SGA paid for is reported beside it.
 # ---------------------------------------------------------------------------
 
-#: The three ways a linked entry can bear on an event -- money in, a cost, a
-#: reservation -- as filters over ParsedTransaction, plus the pass-through
+#: The three ways a linked entry can bear on an event (money in, a cost, a
+#: reservation) as filters over ParsedTransaction, plus the pass-through
 #: part of the costs. Kept in one place so the single-event figure and the
 #: whole-year table cannot disagree about what a cost is.
 _EVENT_REVENUE = Q(amount__gt=0, refund_of__isnull=True)
@@ -408,8 +408,8 @@ _EVENT_RESERVED = Q(parent_transaction__isnull=True, refund_of__isnull=True, amo
 _EVENT_PASSTHROUGH = _EVENT_COST & Q(lnl_spend_category__is_event_passthrough=True)
 
 #: Funds whose money SGA provides for a purpose: a cost filed there is paid by
-#: SGA rather than by LNL. Money that carries forward -- Legacy, and
-#: Projection's mandatory transfer -- is LNL's own.
+#: SGA rather than by LNL. Money that carries forward (Legacy, and
+#: Projection's mandatory transfer) is LNL's own.
 SGA_PAID_BEHAVIOURS = (FundBehaviour.REIMBURSED, FundBehaviour.RETURNS)
 _PAID_BY_SGA = Q(fund_source__behaviour__in=SGA_PAID_BEHAVIOURS)
 _EVENT_SGA_COST = _EVENT_COST & _PAID_BY_SGA
@@ -570,8 +570,8 @@ def multibill_income(entries, prices=None):
     Shared by price, as :func:`split_by_price` shares out the bill itself, so
     each show is credited as the P&L says it was billed and the shares add up
     to the payment to the cent. A show whose share is $0 gets no row. This is
-    how every per-event figure -- the P&L, what a bill has received, the
-    Balances tab -- reads a payment that was linked rather than split.
+    how every per-event figure (the P&L, what a bill has received, the
+    Balances tab) reads a payment that was linked rather than split.
     """
     entries = list(entries.filter(linked_multibill__isnull=False))
     if not entries:
@@ -643,7 +643,7 @@ def payer_of(event):
     else :func:`~finance.models.client_of`.
 
     They differ when one multi-bill covers events booked under different
-    clients -- a run of films, some under "LNL" and some under "LNL +
+    clients: a run of films, some under "LNL" and some under "LNL +
     SocComm Films", billed to one of them. The money came from the bill's
     client, so that is who revenue by client credits.
     """
@@ -762,7 +762,7 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
 
     # Where the bill stands. lnldb's own "paid" date is the events app's
     # record; the ledger's is what actually arrived. Each is checked against
-    # the other, and neither is changed here -- marking a bill paid is a
+    # the other, and neither is changed here: marking a bill paid is a
     # button, pressed by a person.
     bill = latest_bill(event)
     paid_on = getattr(bill, 'date_paid', None)
@@ -873,7 +873,7 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
     By default only events with something linked to them: those are the ones
     with a story to tell. ``include_unlinked`` adds every event that was billed
     but has nothing filed against it yet, which is mostly a list of revenue
-    still waiting in the queue -- useful, but it buries the costs.
+    still waiting in the queue: useful, but it buries the costs.
 
     ``since`` keeps only events that ran on or after a date, whatever the year:
     what is still owed is a question about every year the books cover.
@@ -958,8 +958,8 @@ def revenue_by_source(fiscal_year=None, is_projection=None):
     """
     Income by kind, biggest first: event billing, then each non-event source.
 
-    Money that went back to SGA -- a reimbursement it paid twice, reclaimed,
-    or a budget's unspent money -- is netted off the source it came in as,
+    Money that went back to SGA (a reimbursement it paid twice, reclaimed,
+    or a budget's unspent money) is netted off the source it came in as,
     because it is that income being undone rather than anything LNL spent.
     The row says how much was netted, so the figure never hides a correction.
     """
@@ -1029,8 +1029,8 @@ def event_billing_kept(fiscal_year=None, is_projection=None):
     makes LNL look like a much bigger business than it is, so the dashboard
     sets every cost filed to the pass-through category against the billing.
     Costs filed there with no event still count: a missing link should not
-    make a cost disappear from the figure. A hire SGA paid for -- filed to a
-    funding request or a budget -- does not: no billing went to pay for it.
+    make a cost disappear from the figure. A hire SGA paid for (filed to a
+    funding request or a budget) does not: no billing went to pay for it.
     """
     entries = _scoped(ParsedTransaction.objects.all(), fiscal_year, is_projection)
     gross = money(entries.revenue().filter(_EVENT_INCOME)
@@ -1047,7 +1047,7 @@ def client_retention(fiscal_year=None, is_projection=None, rows=None, limit=5):
     """
     The clients who paid for events this year, split into new and returning.
 
-    Returning means LNL worked a show for them in an earlier fiscal year --
+    Returning means LNL worked a show for them in an earlier fiscal year:
     asked of the events app, which goes back much further than the ledger.
     ``None`` with no year selected: "new" means nothing across all of them.
     """
@@ -1107,7 +1107,7 @@ def sga_receivables(today=None, statement_=None):
 
     ``fund_owed`` is the same question asked of the balance page: how far below
     zero the funds that draw on requests are today. The two should agree, and
-    ``difference`` is how far they do not -- usually an opening balance entered
+    ``difference`` is how far they do not: usually an opening balance entered
     on one side only, or a write-off, which moves the fund and not the request.
     """
     from finance.balances import statement

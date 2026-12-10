@@ -1,3 +1,4 @@
+"""Laptop password URLs, under ``/db/laptops/``."""
 from django.urls import re_path
 
 from .. import views

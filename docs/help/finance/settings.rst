@@ -2,7 +2,7 @@
 Categories, Rules and Settings (Treasurer)
 ==========================================
 
-Most of what the finance app knows about LNL -- its spend categories, its funds, which Workday codes mean what -- is
+Most of what the finance app knows about LNL (its spend categories, its funds, which Workday codes mean what) is
 kept in tables you can change yourself, without asking the webmaster for a new version of the site. They are all in the Django admin.
 
 .. caution::
@@ -24,7 +24,7 @@ Table                               What it holds
 Finance Configuration               The handful of settings below.
 LNL Spend Categories                LNL's own spending categories.
 Spend Category Suggestion Rules     Which Workday code or wording fills in which spend category.
-Fund Sources                        The funds -- Legacy, SGA Budget, SGA Funding Request, SGA Mandatory Transfer -- and
+Fund Sources                        The funds (Legacy, SGA Budget, SGA Funding Request, SGA Mandatory Transfer) and
                                     how each one behaves.
 Non-Event Revenue Sources           The kinds of income that aren't event billing, and the fund each goes into.
 Partition Codes                     The two accounts, 226-AG and 315-AG, and which side each starts on.
@@ -64,7 +64,7 @@ everything in it follows.
 To **retire** a category, untick `Is active`. It disappears from the dropdowns, but everything already in it
 keeps it. A category with money in it can't be deleted, so nothing is ever lost.
 
-One tick box changes how the app treats a category: **Use for costs billed to an event** -- the category a cost is
+One tick box changes how the app treats a category: **Use for costs billed to an event**: the category a cost is
 given when it is linked to one show without a category. `Event - Sub-Rental` has it.
 
 .. warning::
@@ -75,7 +75,7 @@ Suggestion Rules
 ----------------
 
 When an import warns that **no spend category rule covers** a Workday category, add a rule and every line with that
-category -- in the queue now and in every future import -- fills itself in.
+category (in the queue now and in every future import) fills itself in.
 
 #. Under `Spend Category Suggestion Rules`, click `Add`.
 #. **Match field:** usually *Workday's own spend category*.

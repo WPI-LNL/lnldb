@@ -20,7 +20,7 @@ overview of how you can upload these files for future reference so that you and 
 Upload Files for an Event
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-1. First, navigate to the event detail page in the LNLDB. In other words, visit `lnl.wpi.edu/db <https:lnl.wpi.edu/db>`_
+1. First, go to the event detail page in the LNLDB. In other words, visit `lnl.wpi.edu/db <https:lnl.wpi.edu/db>`_
 then open `Events` in the navigation bar to find the event.
 
 2. Once on the event detail page, click on the `Files` tab then click `Edit files`.

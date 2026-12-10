@@ -62,7 +62,7 @@ class FilterState(object):
 
         Unknown names raise rather than being dropped. Every caller is a
         template tag, where a quietly ignored keyword produces a link that
-        looks right, goes somewhere, and changes nothing -- the hardest kind of
+        looks right, goes somewhere, and changes nothing: the hardest kind of
         bug to notice, because the page it lands on is a real page.
         """
         unknown = set(overrides) - set(self.OVERRIDABLE)
@@ -88,7 +88,7 @@ class FilterState(object):
         """
         Narrow a WorkdayTransaction queryset.
 
-        A bank line has no side of its own -- only the account it came out of,
+        A bank line has no side of its own: only the account it came out of,
         which is what the queue is asking about, since nothing there has been
         filed yet. The codes and the worktag they live in come from the
         :class:`finance.models.PartitionCode` table; this used to hard-code
@@ -116,7 +116,7 @@ class FilterState(object):
         #
         # Excluded by primary key rather than by negating the lookup, because a
         # JSON key lookup that finds no key is NULL rather than False, and
-        # exclude() drops those rows too -- which would hide exactly the
+        # exclude() drops those rows too, which would hide exactly the
         # untagged lines this branch exists to keep.
         if flag:
             return queryset.filter(matches)

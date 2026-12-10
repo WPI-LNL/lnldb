@@ -3,7 +3,7 @@ What Each Event Made or Lost (Treasurer)
 ========================================
 
 The `Events` tab answers the question that comes up after every big show: *did we come out ahead?* For each event it
-sets what was billed and received against what the show cost LNL -- above all the gear hired in for it -- and flags the
+sets what was billed and received against what the show cost LNL (above all the gear hired in for it) and flags the
 ones that lost money or haven't been paid.
 
 It only knows what you tell it. A cost counts against a show once it is linked to that show, so the job is mostly
@@ -20,12 +20,12 @@ making sure hired gear and payments are linked to the right event.
 Link a Cost to Its Show
 -----------------------
 
-When you settle a line for gear hired in for one show -- a console, a video wall, a projector -- open `More` on the queue
+When you settle a line for gear hired in for one show (a console, a video wall, a projector) open `More` on the queue
 row and choose the show under **Incurred for event**. If you leave the spend category blank, it becomes
 `Event - Sub-Rental` by itself.
 
-Often it is done for you. If the memo names the show exactly -- in brackets, like ``DT projector rental (Drag Show D25)``,
-or as the whole memo -- the event is filled in. A term code such as ``D25`` tells it which year's show. If the memo only
+Often it is done for you. If the memo names the show exactly (in brackets, like ``DT projector rental (Drag Show D25)``,
+or as the whole memo) the event is filled in. A term code such as ``D25`` tells it which year's show. If the memo only
 resembles one show's name, that show is offered as a chip to click instead.
 
 A row with the category `Event - Sub-Rental` but no event is tagged `Which event?`, because without the event the cost

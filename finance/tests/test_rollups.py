@@ -21,7 +21,7 @@ matters and the one that silently regresses.
 **Officers must be able to reach the app at all.** Every finance permission is
 declared on a model, but a declared permission grants nothing until a group
 holds it. ``fixtures/groups.json`` is what a fresh install loads, and finance
-was missing from it entirely -- so the whole app was superuser-only on any
+was missing from it entirely, so the whole app was superuser-only on any
 newly built database, which no view test can detect because view tests grant
 their own permissions.
 """

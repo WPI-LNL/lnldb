@@ -1,3 +1,12 @@
+"""Forms for events, clients, crew, hours, reports, check-in and the post-event survey.
+
+Many forms here are ``FieldAccessForm`` (``data/forms.py``): each inner ``FieldAccess`` level is a test on the user
+and the object, and says which fields it enables (editable) or excludes (hidden). A field no level enables is shown
+read-only. That is how one event form serves a crew chief, the VP and the Treasurer.
+
+``InternalEventForm`` edits a 2012 ``Event`` and ``InternalEventForm2019`` an ``Event2019``. Forms marked unused
+below belonged to pages that were removed; they stay until the events overhaul replaces this file.
+"""
 import datetime
 import decimal
 import re
@@ -15,7 +24,6 @@ from django.core.validators import RegexValidator
 from django.db.models import Model, Q
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, ModelForm, SelectDateWidget, TextInput
 from django.utils import timezone
-# python multithreading bug workaround
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
@@ -29,7 +37,8 @@ from events.widgets import ValueSelectField
 from helpers.form_text import markdown_at_msgs
 from helpers.util import curry_class
 
-LIGHT_EXTRAS = Extra.objects.exclude(disappear=True).filter(category__name="Lighting")
+# Choices from the old workorder wizard. Unused.
+LIGHT_EXTRAS =Extra.objects.exclude(disappear=True).filter(category__name="Lighting")
 LIGHT_EXTRAS_ID_NAME = LIGHT_EXTRAS.values_list('id', 'name')
 LIGHT_EXTRAS_NAMES = LIGHT_EXTRAS.values('name')
 
@@ -68,8 +77,9 @@ PROJ_CHOICES = (
 )
 
 
-# gets a set of services from a given event
 def get_qs_from_event(event):
+    """The services booked on an event, 2012 or 2019, as one ``Service`` queryset. Pickers for crew chiefs, hours
+    and attachments offer these."""
     if isinstance(event, Event):
         if event.lighting:
             lighting_id = event.lighting.id
@@ -91,19 +101,24 @@ def get_qs_from_event(event):
 
 
 class CustomAutoCompleteSelectMultipleField(AutoCompleteSelectMultipleField):
+    """ajax_select's multiple picker, fixed to compare by primary key, so an unchanged list of clients doesn't count
+    as a change."""
+
     def has_changed(self, initial_value, data_value):
         initial_value = [v.pk if isinstance(v, Model) else v for v in (initial_value or [])]
         return AutoCompleteSelectMultipleField.has_changed(self, initial_value, data_value)
 
 
 class SurveyCustomRadioSelect(forms.widgets.ChoiceWidget):
+    """The survey's row of radio buttons, one per rating."""
     input_type = 'radio'
     template_name = 'survey_custom_radio_select.html'
     option_template_name = 'survey_custom_radio_select.html'
 
 
-# LNAdmin Forms
 class WorkorderSubmit(ModelForm):
+    """A 2012 event as one form. Unused."""
+
     class Meta:
         model = Event
         exclude = ('submitted_by', 'submitted_ip', 'approved', 'crew', 'crew_chief',
@@ -117,6 +132,8 @@ class WorkorderSubmit(ModelForm):
 
 
 class CrewAssign(forms.ModelForm):
+    """The crew list of a 2012 event."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -136,6 +153,7 @@ class CrewAssign(forms.ModelForm):
 
 
 class CrewChiefAssign(forms.ModelForm):
+    """The crew chief list of a 2012 event. Unused: chiefs are ``EventCCInstance`` rows now (``CCIForm``)."""
     crew_chief = make_ajax_field(Event, 'crew_chief', 'Members', plugin_options={'minLength': 3})
 
     class Meta:
@@ -144,7 +162,9 @@ class CrewChiefAssign(forms.ModelForm):
 
 
 class IOrgForm(FieldAccessForm):
-    """ Internal Organization Details Form """
+    """The client form officers use. Tabs for notes, contact, options, money and people; each tab's fields are
+    shown, read-only or hidden by the user's object permissions on the client (``FieldAccess`` below). A locked
+    client's name and owner are read-only."""
     def __init__(self, request_user, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -194,6 +214,7 @@ class IOrgForm(FieldAccessForm):
         super(IOrgForm, self).__init__(request_user, *args, **kwargs)
 
     def clean_worktag(self):
+        """A worktag is digits, a hyphen and two capital letters (``1234-CC``), or blank."""
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
         if pattern.match(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
@@ -259,7 +280,7 @@ class IOrgForm(FieldAccessForm):
 
 
 class IOrgVerificationForm(forms.ModelForm):
-    """ Internal Client Billing Verification Form """
+    """Records that someone checked a client's billing details on a date (``OrgBillingVerificationEvent``)."""
     def __init__(self, org, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -288,8 +309,10 @@ class IOrgVerificationForm(forms.ModelForm):
     verified_by = AutoCompleteSelectField('Officers')
 
 
-# Flow Forms
 class EventApprovalForm(forms.ModelForm):
+    """What the VP can change while approving: description, notes, times, clients and bulk billing, plus the
+    service levels on a 2012 event. A 2019 event's services are a formset beside this form."""
+
     def __init__(self, *args, **kwargs):
         super(EventApprovalForm, self).__init__(*args, **kwargs)
         tabs = (
@@ -351,6 +374,8 @@ class EventApprovalForm(forms.ModelForm):
 
 
 class EventDenialForm(forms.ModelForm):
+    """Deny an event: an optional reason, and whether to email it to the contact."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -375,6 +400,8 @@ class EventDenialForm(forms.ModelForm):
 
 
 class EventMeetingForm(forms.ModelForm):
+    """Setup times and crew of a 2012 event, from a meeting. Unused."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -400,6 +427,9 @@ class EventMeetingForm(forms.ModelForm):
 
 
 class InternalEventForm(FieldAccessForm):
+    """The edit form for a 2012 event. Which fields a person can change depends on their permissions on the event
+    (``FieldAccess``)."""
+
     def __init__(self, request_user, *args, **kwargs):
         super(InternalEventForm, self).__init__(request_user, *args, **kwargs)
         tabs = (
@@ -562,6 +592,14 @@ class InternalEventForm(FieldAccessForm):
 
 
 class InternalEventForm2019(FieldAccessForm):
+    """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services are a formset
+    beside it.
+
+    Fields open up by permission (``FieldAccess``): times and the 25Live code with ``edit_event_times``, pricing and
+    the SGA-funded flag with ``edit_event_fund``, the Workday flag with ``bill_event``, the survey switch until the
+    survey is sent, and the cancellation reason once the event is cancelled.
+    """
+
     def __init__(self, request_user, *args, **kwargs):
         super(InternalEventForm2019, self).__init__(request_user, *args, **kwargs)
         tabs = (
@@ -733,9 +771,10 @@ class InternalEventForm2019(FieldAccessForm):
     datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
     max_crew = forms.IntegerField(label="Maximum crew", help_text="Include this to enforce an occupancy limit",
                                   required=False)
+    # The comma at the end makes this a tuple, not a field, so the model's own field (with the TextInput widget from
+    # Meta) is used instead. Left as it is, because the page works.
     cancelled_reason = forms.CharField(label="Reason for cancellation", required=False),
-    # Regex will match valid 25Live reservation codes in the format
-    # `2022-ABNXQQ`
+    # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
     reference_code = forms.CharField(validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}")], required = False)
     applied_fees = ModelMultipleChoiceField(
         queryset=Fee.objects.all(),
@@ -750,6 +789,8 @@ class InternalEventForm2019(FieldAccessForm):
 
 
 class EventReviewForm(forms.ModelForm):
+    """Review for billing: confirm the clients, the client to bill and the internal notes."""
+
     def __init__(self, *args, **kwargs):
         event = kwargs.pop('event')
         self.helper = FormHelper()
@@ -779,7 +820,8 @@ class EventReviewForm(forms.ModelForm):
 
 
 class InternalReportForm(FieldAccessForm):
-    """ Crew Chief Report Form """
+    """A crew chief report. People with ``events.add_event_report`` can write one for any chief; everyone else
+    writes their own."""
     def __init__(self, event, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
@@ -799,7 +841,6 @@ class InternalReportForm(FieldAccessForm):
             markdown_at_msgs,
             FormActions(
                 Submit('save', 'Save changes'),
-                # Reset('reset','Reset form'),
             )
         )
         super(InternalReportForm, self).__init__(*args, **kwargs)
@@ -809,7 +850,7 @@ class InternalReportForm(FieldAccessForm):
     def save(self, commit=True):
         obj = super(InternalReportForm, self).save(commit=False)
         if 'crew_chief' not in self.cleaned_data:
-            self.instance.crew_chief = self.user  # user field from FAF
+            self.instance.crew_chief = self.user  # FieldAccessForm keeps the person filling it in as self.user
         obj.event = self.event
         if commit:
             obj.save()
@@ -840,10 +881,8 @@ class InternalReportForm(FieldAccessForm):
         all = FieldAccessLevel(lambda user, instance: True, enable=('report',))
 
 
-# External Organization forms
-
 class ExternalOrgUpdateForm(forms.ModelForm):
-    """ Organization Details Form for Client """
+    """The client form a client's own people use: contact details, who is associated, and the fund and worktag."""
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -866,6 +905,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
     worktag = forms.CharField(required=False, help_text='Ends in -AG, -CC, -GF, -GR, or -DE')
 
     def clean_worktag(self):
+        """Same rule as ``IOrgForm.clean_worktag``."""
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
         if pattern.match(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
@@ -878,7 +918,8 @@ class ExternalOrgUpdateForm(forms.ModelForm):
 
 
 class OrgXFerForm(forms.ModelForm):
-    """ Organization Transfer Form """
+    """Start handing a client to another of its associated people. Saving makes an ``OrganizationTransfer`` with a
+    new link ID; the view emails the link."""
     def __init__(self, org, user, *args, **kwargs):
         self.user = user
         self.org = org
@@ -921,6 +962,8 @@ class OrgXFerForm(forms.ModelForm):
 
 
 class SelfServiceOrgRequestForm(forms.Form):
+    """Someone outside LNL asks for a new client to be set up. The view emails the request; nothing is saved."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -945,7 +988,8 @@ class SelfServiceOrgRequestForm(forms.Form):
 
 
 class WorkdayForm(forms.ModelForm):
-    """ Workday Bill Pay Form """
+    """The client's bill payment form (``WorkdayEntry``): fund, worktag and comments. Unlike the client forms, the
+    worktag is required here."""
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.layout = Layout(
@@ -975,9 +1019,9 @@ class WorkdayForm(forms.ModelForm):
     worktag = forms.CharField(required=True, help_text='Ends in -AG, -CC, -GF, -GR, or -DE')
 
 
-# CC Facing Forms
 class MKHoursForm(forms.ModelForm):
-    """ Event Hours Form """
+    """One person's hours on an event, for a service or category the event has. A person can have only one row per
+    category and service; the form refuses a second."""
     def __init__(self, event, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
@@ -990,7 +1034,6 @@ class MKHoursForm(forms.ModelForm):
             Field('service'),
             FormActions(
                 Submit('save', 'Save changes'),
-                # Reset('reset','Reset form'),
             )
         )
         super(MKHoursForm, self).__init__(*args, **kwargs)
@@ -1005,7 +1048,7 @@ class MKHoursForm(forms.ModelForm):
         service = self.cleaned_data.get('service')
         user = self.cleaned_data.get('user')
         if user is None:
-            # this problem will raise an error elsewhere
+            # The required user field already reports this.
             return
         if self.event.hours.filter(user=user, category=category, service=service).exists() and not self.instance.pk:
             raise ValidationError("User already has hours for this category/service. Edit those instead")
@@ -1026,10 +1069,12 @@ class MKHoursForm(forms.ModelForm):
     user = AutoCompleteSelectField('Users', required=True)
     hours = forms.DecimalField(min_value=decimal.Decimal("0.00"))
     category = ModelChoiceField(queryset=Category.objects.all(), required=False)
-    service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # queryset gets changed in constructor
+    service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # narrowed to the event's in __init__
 
 
 class EditHoursForm(forms.ModelForm):
+    """Change the number on an existing hours row."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -1049,7 +1094,8 @@ class EditHoursForm(forms.ModelForm):
 
 
 class CCIForm(forms.ModelForm):
-    """ Crew Chief Instance form """
+    """One crew chief row in the crew chief formset: who, for which service (2012) or category (2019), and where and
+    when setup starts. Setup start defaults to the event's setup-complete time."""
     def __init__(self, event, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
@@ -1065,7 +1111,6 @@ class CCIForm(forms.ModelForm):
         )
         super(CCIForm, self).__init__(*args, **kwargs)
 
-        # x = self.instance.event.lighting
         self.fields['service'].queryset = get_qs_from_event(event)
         if isinstance(event, Event2019):
             self.fields['category'].queryset = Category.objects.filter(
@@ -1107,11 +1152,12 @@ class CCIForm(forms.ModelForm):
         group_label=lambda group: group.name,
     )
     category = ModelChoiceField(queryset=Category.objects.all(), required=False)
-    service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # queryset gets changed in constructor
+    service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # narrowed to the event's in __init__
 
 
-# Forms for Inline Formsets
 class AttachmentForm(forms.ModelForm):
+    """One attachment row in the attachments formset, tagged with the event's services it is for."""
+
     def __init__(self, event, externally_uploaded=False, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
@@ -1127,7 +1173,6 @@ class AttachmentForm(forms.ModelForm):
         )
         super(AttachmentForm, self).__init__(*args, **kwargs)
 
-        # x = self.instance.event.lighting
         self.fields['for_service'].queryset = get_qs_from_event(event)
 
     def save(self, commit=True):
@@ -1144,6 +1189,8 @@ class AttachmentForm(forms.ModelForm):
 
 
 class ExtraForm(forms.ModelForm):
+    """One extra row in the extras formset. A 2019 event with a price list offers only that list's extras."""
+
     def __init__(self, event, *args, **kwargs):
         self.event = event
         super(ExtraForm, self).__init__(*args, **kwargs)
@@ -1173,6 +1220,9 @@ class ExtraForm(forms.ModelForm):
 
 
 class ServiceInstanceForm(forms.ModelForm):
+    """One service row on a 2019 event, with the client's notes for it. Offers the event's price list's services;
+    with no event yet, the default price list's (or the newest list's, if no single default exists)."""
+
     def __init__(self, event, *args, **kwargs):
         self.event = event
         super(ServiceInstanceForm, self).__init__(*args, **kwargs)
@@ -1206,6 +1256,8 @@ class ServiceInstanceForm(forms.ModelForm):
     service = ModelChoiceField(queryset=Service.objects.filter(enabled_event2019=True))
 
 class EventOccurrenceForm(forms.ModelForm):
+    """One part of a multi-part event: name, start, end, and whether it shows on calendars."""
+
     class Meta:
         model = EventOccurrence
         fields = ('name', 'start', 'end', 'display_on_cal')
@@ -1214,17 +1266,14 @@ class EventOccurrenceForm(forms.ModelForm):
     end = forms.SplitDateTimeField()
 
 
-# CrewChiefFS = inlineformset_factory(Event,EventCCInstance,extra=3,form=CCIForm, exclude=[])
+# Views build the crew chief formset themselves:
+# CrewChiefFS = inlineformset_factory(Event, EventCCInstance, extra=3, exclude=[])
+# CrewChiefFS.form = curry_class(CCIForm, event=event)
 
 
-# usage
-# CrewChiefFS = inlineformset_factory(Event,EventCCInstance,extra=3, exclude=[])
-# CrewChiefFS.form = staticmethod(curry(CCIForm, event=request.event))
-
-# Workorder Forms
-
-# Workorder Repeat Form
 class WorkorderRepeatForm(forms.ModelForm):
+    """A 2012 workorder copied from an earlier one. Unused."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -1304,10 +1353,10 @@ class WorkorderRepeatForm(forms.ModelForm):
                   'lighting', 'lighting_reqs', 'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices',
                   'otherservice_reqs']
 
-    def clean(self):  # custom validation
+    def clean(self):
+        """Times must be in order and in the future, and at least one service must be picked."""
         cleaned_data = super(WorkorderRepeatForm, self).clean()
 
-        # time validation
         setup_complete = cleaned_data.get("datetime_setup_complete")
         event_start = cleaned_data.get("datetime_start")
         event_end = cleaned_data.get("datetime_end")
@@ -1321,7 +1370,6 @@ class WorkorderRepeatForm(forms.ModelForm):
         if setup_complete < datetime.datetime.now(datetime.timezone.utc):
             raise ValidationError('Stop trying to time travel')
 
-        # service exists validation
         lighting = cleaned_data.get("lighting", None)
         sound = cleaned_data.get("sound", None)
         projection = cleaned_data.get("projection", None)
@@ -1335,6 +1383,8 @@ class WorkorderRepeatForm(forms.ModelForm):
 
 
 class PostEventSurveyForm(forms.ModelForm):
+    """The client's post-event survey. Labels and choices come from ``PostEventSurvey``'s fields; the workorder
+    questions stay hidden until the client says they used the website."""
 
     def __init__(self, event, *args, **kwargs):
         self.event = event
@@ -1489,6 +1539,8 @@ class PostEventSurveyForm(forms.ModelForm):
 
 
 class OfficeHoursForm(forms.ModelForm):
+    """One office hours slot. The places offered are the setup-only locations (LNL's own rooms)."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -1513,6 +1565,8 @@ class OfficeHoursForm(forms.ModelForm):
 
 
 class CrewCheckinForm(forms.Form):
+    """Pick the event to check in to, from the events on now. Events with a crew limit show the places left."""
+
     def __init__(self, *args, **kwargs):
         events = kwargs.pop('events')
         title = kwargs.pop('title')
@@ -1543,6 +1597,7 @@ class CrewCheckinForm(forms.Form):
 
 
 class CrewCheckoutForm(forms.Form):
+    """Check-out, step one: confirm the check-in and check-out times. A check-out in the future is refused."""
     checkin = forms.SplitDateTimeField(required=True, label="Verify checkin time")
     checkout = forms.SplitDateTimeField(required=True, label="Confirm checkout time")
 
@@ -1571,6 +1626,8 @@ class CrewCheckoutForm(forms.Form):
 
 
 class CheckoutHoursForm(forms.Form):
+    """Check-out, step two: split the hours worked across the event's service categories (one ``hours_<category>``
+    field each). Optional, but if any are filled in they must add up to the total."""
     disabled_widget = forms.NumberInput(attrs={'readonly': True, 'step': 0.25})
     total = forms.DecimalField(label="Total", decimal_places=2, widget=disabled_widget, required=False)
 
@@ -1615,6 +1672,8 @@ class CheckoutHoursForm(forms.Form):
 
 
 class BulkCheckinForm(forms.Form):
+    """The ID swipe box for checking crew in and out at the door, with the result of the last swipe above it. The
+    box is a password field so the ID number isn't shown on screen."""
     secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus'})
     id = forms.IntegerField(required=True, label="Scan / swipe student ID", widget=secure_widget)
 
@@ -1653,24 +1712,7 @@ class BulkCheckinForm(forms.Form):
         super(BulkCheckinForm, self).__init__(*args, **kwargs)
 
 
-# __        __         _                 _
-# \ \      / /__  _ __| | _____  _ __ __| | ___ _ __
-#  \ \ /\ / / _ \| '__| |/ / _ \| '__/ _` |/ _ \ '__|
-#   \ V  V / (_) | |  |   < (_) | | | (_| |  __/ |
-#    \_/\_/ \___/|_|  |_|\_\___/|_|  \__,_|\___|_|
-
-#  _____                            _                  _
-# |  ___|__  _ __ _ __ _____      _(_)______ _ _ __ __| |
-# | |_ / _ \| '__| '_ ` _ \ \ /\ / / |_  / _` | '__/ _` |
-# |  _| (_) | |  | | | | | \ V  V /| |/ / (_| | | | (_| |
-# |_|  \___/|_|  |_| |_| |_|\_/\_/ |_/___\__,_|_|  \__,_|
-
-#  _____
-# |  ___|__  _ __ _ __ ___  ___
-# | |_ / _ \| '__| '_ ` _ \/ __|
-# |  _| (_) | |  | | | | | \__ \
-# |_|  \___/|_|  |_| |_| |_|___/
-
+# Old workorder wizard text. Unused.
 SERVICE_INFO_HELP_TEXT = """
 Note: Any riders or documentation provided to you from the artist/performer which may help LNL
 determine the technical needs of your event may be attached to this request once it is submitted by

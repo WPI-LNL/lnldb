@@ -1,3 +1,8 @@
+"""Events app setup: connects the signals, and registers events, clients and crew chief reports with django-watson.
+
+Nothing searches through watson any more (site search is ``data/search.py``), but it still re-indexes on every
+save. It goes in a later phase of ``docs/plans/dead-code-cleanup.md``.
+"""
 from django.apps import AppConfig
 
 try:

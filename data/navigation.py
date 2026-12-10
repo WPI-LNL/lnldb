@@ -1,8 +1,8 @@
 """
 The members' app shell: which areas exist, which tabs each has, and who sees them.
 
-Everything that draws navigation reads this one map -- the top bar, the tab row
-under it and the row of views a list family offers -- so a page cannot be in a
+Everything that draws navigation reads this one map (the top bar, the tab row
+under it and the row of views a list family offers) so a page cannot be in a
 menu but missing from its tabs, or the other way round. A link is shown when the
 user holds its permission, the same rule the old drop-down menus used.
 
@@ -425,7 +425,7 @@ class Destination(object):
         self.label = label
         self.url = url
         self.area = area
-        self.where = where          # "Events › Upcoming" -- where it sits in the menus
+        self.where = where          # where it sits in the menus, for example "Events › Upcoming"
         self.icon = icon
         self.synonyms = SYNONYMS.get(label, ())
 

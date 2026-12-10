@@ -9,7 +9,7 @@ attendance records, and related files.
 .. caution::
     **Permission Required:** Modify Meeting Details
 
-    In order to create new meetings or send meeting notices, you must have been assigned a role that allows you to
+    To create new meetings or send meeting notices, you must have been assigned a role that allows you to
     modify meeting records. If you do not see the option to create a new meeting on the `Meetings` page,
     your current roles do not grant you adequate permission.
 

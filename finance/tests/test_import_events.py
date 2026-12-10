@@ -1,8 +1,8 @@
 """
 The ``import_real_events`` management command.
 
-The command exists to answer one question honestly -- how often does a revenue
-memo name an event that actually exists -- so the tests here are mostly about
+The command exists to answer one question honestly (how often does a revenue
+memo name an event that actually exists) so the tests here are mostly about
 the ways it could answer it dishonestly: importing the same event twice,
 deleting an event a transaction is already linked to, or quietly copying
 private fields off the production record.

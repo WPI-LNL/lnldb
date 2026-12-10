@@ -2,7 +2,7 @@
 Populate the database with events for exercising the "Link to Event" picker.
 
 The finance pages let a Treasurer attach a bank line to an event, but there is
-nothing to attach it to on a fresh checkout -- and an autocomplete with one row
+nothing to attach it to on a fresh checkout, and an autocomplete with one row
 behind it cannot be told apart from an autocomplete that is broken. This
 command fills that gap with a spread of realistic, searchable events.
 
@@ -46,7 +46,7 @@ from finance.suggestions import event_name_from_transaction
 #: names have to look real to be worth searching for.
 SEED_MARKER = '[lnldb-seed:finance-test-events]'
 
-#: The Workday fund that means "student organization" -- see
+#: The Workday fund that means "student organization"; see
 #: :attr:`finance.models.FinanceSettings.student_org_workday_fund`. Clients
 #: split into student orgs and departments on this, and the dashboard's
 #: client-type breakdown is meaningless unless both kinds exist.
@@ -218,7 +218,7 @@ class Command(BaseCommand):
         This is what makes the memo lookup testable rather than merely
         plausible. Reconciling revenue is only worth watching if the event the
         memo names actually exists, and on a development database it generally
-        does not -- the Workday export is real and the events beside it are not.
+        does not: the Workday export is real and the events beside it are not.
 
         Each event is dated three weeks before the accounting date, because an
         ISD is raised after the show rather than before it. When the same name
@@ -289,8 +289,8 @@ class Command(BaseCommand):
         """
         Somebody to record as having submitted the events.
 
-        Any user will do -- this is a required FK and nothing here reads it
-        back -- so prefer a superuser and fall back to whoever exists.
+        Any user will do (this is a required FK and nothing here reads it
+        back) so prefer a superuser and fall back to whoever exists.
         """
         User = get_user_model()
         user = User.objects.filter(is_superuser=True).first() or User.objects.first()
@@ -331,7 +331,7 @@ class Command(BaseCommand):
 
         ``workday_fund`` is copied onto the event as well as the org because
         :attr:`~finance.models.ParsedTransaction.client_type` looks at the
-        event first and only falls back to the billing org -- so an event that
+        event first and only falls back to the billing org, so an event that
         did not carry it would classify correctly only by accident.
         """
         hour = rng.choice([14, 18, 19, 20])

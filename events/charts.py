@@ -1,3 +1,6 @@
+"""Charts on the survey dashboard: each line is one finished event's average answer, over the last year, on the
+0 (worst) to 4 (best) scale. "Not applicable" answers (-1) pull an average below 0, and those points are left out.
+"""
 import datetime
 
 from django.db.models import Avg, Q
@@ -8,6 +11,7 @@ from jchart.config import Axes, DataSet
 from events.models import BaseEvent
 
 class SurveyVpChart(Chart):
+    """How responsive LNL was, for the VP."""
     chart_type = 'line'
     scales = {
         'xAxes': [Axes(type='time', position='bottom')],
@@ -35,6 +39,7 @@ class SurveyVpChart(Chart):
 
 
 class SurveyCrewChart(Chart):
+    """Lighting, sound, setup on time and crew helpfulness."""
     chart_type = 'line'
     scales = {
         'xAxes': [Axes(type='time', position='bottom')],
@@ -85,6 +90,7 @@ class SurveyCrewChart(Chart):
 
 
 class SurveyPricelistChart(Chart):
+    """Whether the price list was clear and the price fair."""
     chart_type = 'line'
     scales = {
         'xAxes': [Axes(type='time', position='bottom')],
@@ -121,6 +127,7 @@ class SurveyPricelistChart(Chart):
 
 
 class SurveyLnlChart(Chart):
+    """Overall service quality and whether the client would come back."""
     chart_type = 'line'
     scales = {
         'xAxes': [Axes(type='time', position='bottom')],

@@ -1,9 +1,9 @@
 """
-Page 4 -- one bank line and the entries posted against it, and one entry on
+Page 4: one bank line and the entries posted against it, and one entry on
 a page of its own.
 
 Two things make these more than templates. The first is splitting, on the
-bank line's page -- a single Workday line frequently pays for several
+bank line's page: a single Workday line frequently pays for several
 different things, and the formset below is what carves it up. A payment for
 a multi-bill is split across its events here, and the page offers to mark
 the bill paid when the split covers it. The second is the audit trail, on the
@@ -43,7 +43,7 @@ def _snapshot(version):
     A version's field snapshot, or ``None`` if it can no longer be read.
 
     Reversion serialises each revision against the schema of the day, so a
-    field that later changed shape leaves older snapshots undeserialisable --
+    field that later changed shape leaves older snapshots undeserialisable:
     a routing column that became a foreign key stored 'sga_fr' where an id is
     now expected. Those revisions are history and cannot be re-recorded, so the
     trail degrades to "saved this entry" rather than taking the page down.
@@ -65,7 +65,7 @@ def _audit_trail(instance, limit=50):
     entries = []
     # Keyed by *attname* as well as name: reversion snapshots a foreign key as
     # ``lnl_spend_category_id``, so a map keyed only by ``lnl_spend_category``
-    # missed every relation and the trail read "Lnl Spend Category Id" -- the
+    # missed every relation and the trail read "Lnl Spend Category Id"; the
     # column name, shown to someone who has only ever seen the field's label.
     field_labels = {}
     for field in instance._meta.get_fields():
@@ -317,7 +317,7 @@ def _mark_paid_on_split(request, txn):
 
     Only when the split filed money against the bill's events and what has
     been filed against them now covers it, dated the day the last of the
-    money arrived -- the rules the *Mark paid* form and the queue follow.
+    money arrived: the rules the *Mark paid* form and the queue follow.
     """
     ticked = request.POST.get('mark_bill_paid', '')
     if not ticked.isdigit() or not request.user.has_perm('events.bill_event'):
@@ -365,7 +365,7 @@ def _multibill_rows(txn, multibill):
     the same either way. The whole bill paid gives each show what the P&L says
     it was billed; part of it gives each show its part, not the first shows
     their whole share and the last whatever is left, or less than nothing. A
-    show whose share is $0 -- one SGA pays for, with nothing to charge -- gets
+    show whose share is $0 (one SGA pays for, with nothing to charge) gets
     no row: a slice cannot be $0, so its row could only be refused.
     """
     from finance.calculators import split_by_price
@@ -483,8 +483,8 @@ def entry_delete(request, pk):
     .. note::
 
        The deletion itself leaves no new version. ``_save_revision`` in
-       django-reversion drops any version whose row no longer exists -- by
-       design, since a version is a snapshot of something that is there -- so
+       django-reversion drops any version whose row no longer exists (by
+       design, since a version is a snapshot of something that is there) so
        adding the entry to the revision opened below would be silently
        discarded, which is why it is not tried. What does
        survive is everything recorded *before* the deletion: the entry's

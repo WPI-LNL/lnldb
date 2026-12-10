@@ -1,3 +1,5 @@
+"""Building and sending the site's emails: one generator class per kind of email, templates in
+``site_tmpl/emails/``. Meeting notices, transfers, self-service requests and texts have functions of their own."""
 import datetime
 
 from django.conf import settings
@@ -25,7 +27,6 @@ def send_survey_if_necessary(event):
     email = SurveyEmailGenerator(event=event, subject='Post-event survey for {}'.format(event.event_name),
                                  to_emails=event.contact.email)
     email.send()
-    # set_revision_comment('Post-event survey sent.')
     event.survey_sent = True
     event.save()
 
@@ -119,21 +120,23 @@ def generate_transfer_email(orgtransfer):
 
 
 def generate_event_start_end_emails():
-    """ Send an email for events starting or ending now """
+    """Email a list about approved events starting or ending this minute, for a cron job run every minute
+    (``manage.py send_start_end``).
+
+    It looks up the 2012 ``Event`` model, so it never finds an event made since 2019. When events start and others
+    end in the same minute, only the starting email goes.
+    """
     subj_start = "Events Starting Now"
     subj_end = "Events Ending Now"
-    # get the time
     unstripped = datetime.datetime.now(datetime.timezone.utc)
-    # get rids of the zeroes
-    now = unstripped.replace(second=0, microsecond=0)
+    now = unstripped.replace(second=0, microsecond=0)  # to the minute
 
-    # set the headers for majordomo, may need a : after the Approved
+    # The list is a Majordomo list; this header approves the post.
     if EMAIL_KEY_START_END:
         headers = {'Approved': EMAIL_KEY_START_END}
     else:
         headers = None
 
-    # for the start
     starting = Event.objects.filter(approved=True, datetime_start=now)
     ending = Event.objects.filter(approved=True, datetime_end=now)
 
@@ -161,11 +164,10 @@ def generate_event_start_end_emails():
         email.send()
 
 
-# Cron Example
+# Run every minute from cron:
 # * * * * * ~/bin/python ~/lnldb/manage.py send_start_end
 
-# Self Service Emails
-# Self service org email
+
 def generate_selfservice_notice_email(context):
     """
     Generate an email notification when a new client submits a self-service request
@@ -186,7 +188,7 @@ def generate_selfservice_notice_email(context):
     return email
 
 
-# Self service member email (deprecated)
+# A self-service request for a member account, no longer offered:
 # def generate_selfmember_notice_email(context):
 #     subject = "Self Service Member Request Submission"
 #     from_email = settings.DEFAULT_FROM_ADDR
@@ -201,7 +203,12 @@ def generate_selfservice_notice_email(context):
 #     return email
 
 
-class DefaultLNLEmailGenerator(object):  # yay classes
+class DefaultLNLEmailGenerator(object):
+    """An LNL email: a text part and (unless ``build_html`` is off) an HTML part, both from
+    ``<template_basename>.txt`` and ``.html``. Attachments are dicts with ``name`` and ``file_handle`` (a PDF), or
+    ready-made MIME parts such as a calendar invite. The subclasses below fill in the template and context for one
+    kind of email."""
+
     def __init__(self,
                  subject="LNL Notice",
                  to_emails=settings.DEFAULT_TO_ADDR,
@@ -229,6 +236,7 @@ class DefaultLNLEmailGenerator(object):  # yay classes
         self.email = EmailMultiAlternatives(subject, content_txt, from_email, to_emails, bcc=bcc, cc=cc,
                                             reply_to=reply_to)
         for a in attachments:
+            # A dict gives its file; a MIME part has no 'file_handle' header, so it gives None and is attached whole.
             if a['file_handle']:
                 self.email.attach(a['name'], a['file_handle'], "application/pdf")
             else:
@@ -244,6 +252,8 @@ class DefaultLNLEmailGenerator(object):  # yay classes
 
 
 class EventEmailGenerator(DefaultLNLEmailGenerator):
+    """An email about one event, with the event's details under the message."""
+
     def __init__(self,
                  event=None,
                  subject="LNL Event",
@@ -275,6 +285,8 @@ class EventEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class CcAddEmailGenerator(DefaultLNLEmailGenerator):
+    """"You're a crew chief": sent to a new chief with the workorder and a calendar invite."""
+
     def __init__(self,
                  ccinstance=None,
                  subject="Crew Chief Add Notification",
@@ -307,6 +319,8 @@ class CcAddEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class ReportReminderEmailGenerator(DefaultLNLEmailGenerator):
+    """A reminder to write a crew chief report, from a ``ReportReminder``."""
+
     def __init__(self,
                  reminder=None,
                  subject="LNL Crew Chief Report Reminder Email",
@@ -339,6 +353,8 @@ class ReportReminderEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class BillingEmailGenerator(DefaultLNLEmailGenerator):
+    """A bill sent to a client."""
+
     def __init__(self,
                  event=None,
                  subject="Invoice for LNL Services",
@@ -370,6 +386,8 @@ class BillingEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class SurveyEmailGenerator(DefaultLNLEmailGenerator):
+    """The post-event survey invitation."""
+
     def __init__(self,
                  event=None,
                  subject="Post-event survey for your recent event",
@@ -400,6 +418,8 @@ class SurveyEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class GenericEmailGenerator(DefaultLNLEmailGenerator):
+    """Any message in the plain LNL layout."""
+
     def __init__(self,
                  subject=None,
                  to_emails=settings.DEFAULT_TO_ADDR,

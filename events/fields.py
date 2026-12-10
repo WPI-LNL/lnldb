@@ -1,3 +1,5 @@
+"""Form fields for events: a choice list grouped under headings (``GroupedModelChoiceField``), and the old
+workorder wizard's extras picker."""
 from __future__ import absolute_import
 
 from itertools import groupby
@@ -8,6 +10,8 @@ from .widgets import ExtraSelectorWidget
 
 
 class ExtraSelectorField(forms.MultiValueField):
+    """The old workorder wizard's extras picker. Unused."""
+
     def __init__(self, *args, **kwargs):
         fields = [forms.CharField(required=False) for _ in range(5)]
 
@@ -16,12 +20,12 @@ class ExtraSelectorField(forms.MultiValueField):
         self.widget = ExtraSelectorWidget(choices=self.choices)
 
 
-# shamelessly grabbed from http://djangosnippets.org/snippets/2622/
-# modified because:
-# a, forms.MCI doesnt exist, while forms.models.MCI does
-# b, something in the group_label became a string instead of a function
+# Based on http://djangosnippets.org/snippets/2622/, changed in two places: the iterator is
+# forms.models.ModelChoiceIterator (forms.ModelChoiceIterator doesn't exist), and group_label is always a function.
 
 class GroupedModelChoiceField(forms.ModelChoiceField):
+    """A model choice field whose options are grouped under headings, for example locations by building."""
+
     def __init__(self, queryset, group_by_field, group_label=None, *args, **kwargs):
         """
         group_by_field is the name of a field on the model
@@ -35,9 +39,7 @@ class GroupedModelChoiceField(forms.ModelChoiceField):
             self.group_label = group_label
 
     def _get_choices(self):
-        """
-        Exactly as per ModelChoiceField except returns new iterator class
-        """
+        """The same as ModelChoiceField's, except that it yields the choices in groups."""
         if hasattr(self, '_choices'):
             return self._choices
         return GroupedModelChoiceIterator(self)
@@ -46,6 +48,8 @@ class GroupedModelChoiceField(forms.ModelChoiceField):
 
 
 class GroupedModelChoiceIterator(forms.models.ModelChoiceIterator):
+    """Yields ``(heading, choices)`` pairs, ordered and grouped by the field's ``group_by_field``."""
+
     def __iter__(self):
         if self.field.empty_label is not None:
             yield (u"", self.field.empty_label)
@@ -54,14 +58,14 @@ class GroupedModelChoiceIterator(forms.models.ModelChoiceIterator):
             yield (self.field.group_label(group), [self.choice(ch) for ch in choices])
 
 
-# was going to use this for fancier grouped dropdowns. Leaving it here, but no calls to it
 def get_key(row, field):
+    """Follow a ``__`` lookup (or call a function) on a row. Unused; meant for grouping by a related field."""
     if callable(field):
         return field(row)
 
     for f in field.split("__"):
         row = getattr(row, f)
-    # because Managers don't use the freaking @property tag. WHY?
+    # A related manager has to be called to give its value.
     if callable(row):
         row = row()
     return row

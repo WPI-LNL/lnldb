@@ -1,11 +1,11 @@
-{# Page 3 -- what an uploaded Purchase Order Status report would encumber, to check and apply in one go. #}
+{# Page 3: what an uploaded Purchase Order Status report would encumber, to check and apply in one go. #}
 {% extends 'finance/base_titled.html' %}
 {% load finance_extras %}
 
 {% comment %}
     Built by finance.views.ingest.po_review from finance.purchase_orders. One
-    form for the whole page: each tick box applies one group -- a PO line, or a
-    hand-made encumbrance line the PO replaces -- and each group's encumbrance
+    form for the whole page: each tick box applies one group (a PO line, or a
+    hand-made encumbrance line the PO replaces) and each group's encumbrance
     lines are table rows, so routing.js scopes their pickers to the row as it
     does on the encumbrance page.
 {% endcomment %}

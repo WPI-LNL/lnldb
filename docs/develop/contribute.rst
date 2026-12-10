@@ -73,7 +73,7 @@ this case, many of these tests will use an instance of ``Projectionist``, so we 
 Model Factories
 ^^^^^^^^^^^^^^^
 Now you might notice that we also created a dummy user here using ``UserFactory``. UserFactory is one of several model
-factory classes which allow you to create objects from certain models quickly and easily. These model factories will
+factory classes which allow you to create objects from certain models quickly. These model factories will
 fill in dummy data for each required field unless otherwise specified when you create the object. A list of available
 model factories is included below:
 
@@ -168,7 +168,7 @@ objects for our tests, however note that the first line makes a call to super. T
 first line, however it does need to be included in the setup if you intend to test permissions (which you should). The
 ``setUp()`` function defined by ViewTestCase creates a new user (self.user) and logs them in for you.
 
-The first test case is for a very basic view. For this view, we are only interested in ensuring that the
+The first test case is for a basic view. For this view, we are only interested in ensuring that the
 view can load successfully. That being said, this view requires certain permissions to access, so first we will want to
 check that a user with no permissions will be denied access. After that, we add the permission(s) a user would need to
 ``self.user`` and try again. To check if the page loads as expected, we use the ``assertOk`` function provided by the
@@ -274,7 +274,7 @@ These comments will be added to the documentation automatically the next time it
 that any related help guides are also updated. Everything you need to edit the documentation can be found in the
 ``docs`` module.
 
-To compile the docs, navigate to the docs directory via the command line and run:
+To compile the docs, go to the docs directory via the command line and run:
 
 .. code-block:: bash
 

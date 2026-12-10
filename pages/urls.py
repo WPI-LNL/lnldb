@@ -1,3 +1,5 @@
+"""Custom pages and onboarding URLs. The custom page pattern matches any ``/<slug>/`` and is listed last in
+``lnldb/urls.py``."""
 from django.urls import re_path
 from . import views
 

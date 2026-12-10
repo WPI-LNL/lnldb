@@ -17,8 +17,8 @@ LNLDB is the club's internal database and website: it takes event requests, trac
 - The finance module follows WPI's Workday exports and SGA (Student Government Association) funding rules; its wording is fixed (for example "settle" a line, "encumbrance", figures below zero in parentheses).
 
 ## Capabilities and Constraints
-- UI stays on Bootstrap 5.3.9 with Bootstrap Icons, rendered by Django templates. The whole-app port to this base is under way on the `bootstrap-update` branch.
-- After the Bootstrap 5 port, a whole-app UI and UX overhaul is planned. Layouts may change in it: intuitive, functional layout comes first and looks come second.
+- UI stays on Bootstrap 5.3.9 with Bootstrap Icons, rendered by Django templates. The whole app is on this base, in light and dark mode (`docs/plans/bootstrap5.md`).
+- The UI and UX overhaul is under way in parts (`docs/plans/ui-overhaul.md`, `ui-overhaul-2.md`, `ui-cleanup.md`). Layouts may change in it: intuitive, functional layout comes first and looks come second.
 - Undecided: whether phones are a target. Ask before assuming.
 
 ## Brand Commitments

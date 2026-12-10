@@ -1,3 +1,5 @@
+"""Calendar URLs, under ``/list/`` (namespace ``cal``): the public event list, the ``.ics`` feeds, and the JSON each list's calendar
+view reads."""
 from django.urls import re_path
 
 from .. import cal

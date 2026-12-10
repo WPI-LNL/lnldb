@@ -1,3 +1,4 @@
+"""Training URLs, under ``/db/members/training/``, and the authorization list."""
 from django.conf.urls import include
 from django.urls import re_path
 

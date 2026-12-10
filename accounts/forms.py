@@ -1,3 +1,4 @@
+"""Forms for people: login, the profile form, adding an account, Preferences and officer photos."""
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Fieldset, Layout, Row, Submit
@@ -14,6 +15,8 @@ from .ldap import get_student_id
 
 
 class LoginForm(AuthenticationForm):
+    """The local login form (for accounts with an LNLDB password)."""
+
     def __init__(self, *args, **kwargs):
         super(LoginForm, self).__init__(*args, **kwargs)
         self.helper = FormHelper()
@@ -21,6 +24,17 @@ class LoginForm(AuthenticationForm):
 
 
 class UserEditForm(FieldAccessForm):
+    """A person's profile form. Who can change what (``FieldAccess``):
+
+    - the person themselves, unless their account is locked: their name, email and contact details, class year,
+      nickname and pronouns, and their student ID if it isn't synced from WPI;
+    - someone with ``accounts.change_user``: another person's name, email and contact details;
+    - ``accounts.change_membership``: groups, away date and officer title;
+    - ``accounts.edit_mdc``: the radio ID.
+
+    People outside LNL never see the student and internal fields. Choosing an officer title moves that position
+    (and its photo) to this person.
+    """
     title = forms.ModelChoiceField(queryset=Officer.objects.filter(user__isnull=True), required=False)
 
     def __init__(self, *args, **kwargs):
@@ -55,6 +69,7 @@ class UserEditForm(FieldAccessForm):
         self.fields['title'].initial = Officer.objects.filter(user=instance_user).first()
 
     def clean_student_id(self):
+        """A member who leaves it blank gets their ID from WPI's servers, when ``SYNC_STUDENT_ID`` is on."""
         student_id = self.cleaned_data.get('student_id', None)
         if not student_id and self.instance.is_lnl and settings.SYNC_STUDENT_ID:
             uid = get_student_id(self.instance.username)
@@ -117,6 +132,8 @@ class UserEditForm(FieldAccessForm):
 
 
 class UserAddForm(UserCreationForm):
+    """Make an account by hand. Rarely needed: accounts are made when someone first logs in with WPI, or is
+    picked from the WPI directory. The password is optional."""
     error_messages = {
         'password_mismatch': "The two password fields didn't match.",
     }
@@ -158,10 +175,10 @@ class UserAddForm(UserCreationForm):
     # validate_passwords only complains when both are filled in and differ.
 
     def save(self, commit=True):
-        # we want to bypass UserCreationForm's save.
+        """Save the account, setting a password only if one was typed. Skips UserCreationForm's save, which always
+        sets one."""
         user = forms.ModelForm.save(self, commit=False)
 
-        # only set a pass if the form is filled
         if self.cleaned_data['password1']:
             user.set_password(self.cleaned_data["password1"])
         if commit:
@@ -224,6 +241,7 @@ class UserPreferencesForm(forms.ModelForm):
             self.initial['meeting_invite_subscriptions'] = []
 
     def clean(self):
+        """Report reminders and event changes have no "off", so each needs email, Slack or both."""
         data = super().clean()
         for key, what in (('cc_report', 'Report reminders'), ('event_edit', 'Event changes')):
             if not data.get(key + '_email') and not data.get(key + '_slack'):
@@ -232,9 +250,11 @@ class UserPreferencesForm(forms.ModelForm):
 
     @staticmethod
     def _method(email, slack):
+        """Two tick boxes as the stored value: ``all``, ``email`` or ``slack``."""
         return 'all' if email and slack else 'email' if email else 'slack'
 
     def save(self, commit=True):
+        """Turn the tick boxes back into the stored values; the always-sent event fields are added back."""
         prefs = super().save(commit=False)
         data = self.cleaned_data
         prefs.cc_add_subscriptions = [c for c in ('email', 'slack') if data['cc_add_' + c]]
@@ -248,10 +268,13 @@ class UserPreferencesForm(forms.ModelForm):
         return prefs
 
     def always_fields(self):
+        """The names of the event fields every chief is always told about, for the page's fixed ticks."""
         return [EVENT_FIELD_LABELS[key] for key in EVENT_FIELDS_ALWAYS]
 
 
 class OfficerPhotoForm(forms.ModelForm):
+    """Upload or remove an officer's headshot."""
+
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"

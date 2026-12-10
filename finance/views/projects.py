@@ -1,10 +1,10 @@
 """
-Page 5 -- the project tag explorer, plus the SGA Funding screens.
+Page 5: the project tag explorer, plus the SGA Funding screens.
 
 Project tags are an MPTT forest, so the sidebar here shows the whole tree with
 rollup totals while the main pane shows one branch. Funding requests and
-budgets share the module because they are the other half of the same question
--- a tag says what money was spent on, SGA's funding says what money was
+budgets share the module because they are the other half of the same question:
+a tag says what money was spent on, SGA's funding says what money was
 promised for it.
 """
 from decimal import Decimal
@@ -33,7 +33,7 @@ def _tree_context(state, selected=None, rollup=None):
     """
     The left sidebar: the whole project forest with live rollup totals.
 
-    Tree figures are deliberately *lifetime* rather than fiscal-year scoped --
+    Tree figures are deliberately *lifetime* rather than fiscal-year scoped:
     a project like NEL26 spans years by definition, and scoping the browser to
     one FY would hide most of what the explorer exists to show.
 
@@ -56,7 +56,7 @@ def _tree_context(state, selected=None, rollup=None):
     if rollup is None:
         rollup = project_tag_costs()[1]
 
-    # Resolved once rather than per row -- it was a query inside the loop.
+    # Resolved once rather than per row: it was a query inside the loop.
     ancestors = set()
     if selected is not None:
         ancestors = set(selected.get_ancestors().values_list('pk', flat=True))
@@ -167,8 +167,8 @@ def budget_rows(state):
     """
     The Budget box: each budget in the filter, with its figures.
 
-    The filter bar's side narrows the figures to that side's lines -- a
-    budget's lines are each Event Production or Projection -- and leaves out a
+    The filter bar's side narrows the figures to that side's lines (a
+    budget's lines are each Event Production or Projection) and leaves out a
     budget with no lines on it. What SGA deposited is the whole budget's
     whatever the side, since SGA deposits one sum.
     """
@@ -220,7 +220,7 @@ def funding_list(request):
 
     ``with_totals()`` is what keeps this to a constant number of queries. The
     template asks every row for its approved, spent and remaining figures,
-    and all three are aggregating properties -- so a plain
+    and all three are aggregating properties, so a plain
     ``prefetch_related('line_items__allocations')`` bought nothing here, since
     an aggregate never reads a prefetch cache. The totals are computed in SQL
     alongside the rows instead.
@@ -263,7 +263,7 @@ def funding_detail(request, pk):
 
     The per-line dictionary is built here rather than in the template so that
     each property (``spent``, ``remaining``, ``percent_spent``) is evaluated
-    exactly once -- they are computed, not stored, and several of them hit the
+    exactly once: they are computed, not stored, and several of them hit the
     database.
 
     ``with_lines()`` annotates each line's spend in SQL, which is what makes
@@ -379,7 +379,7 @@ def category_blocks(formset, categories):
     its lines name it by, or ``None`` and ``''`` for the lines with no
     category, which always come last. A line names its category by key
     (:class:`finance.forms.FRLineItemForm`), so this works on a form sent
-    back with errors as on a fresh one -- including for categories added on
+    back with errors as on a fresh one: including for categories added on
     the page and not saved yet. A line naming a category that is not there
     any more joins the lines with none.
     """

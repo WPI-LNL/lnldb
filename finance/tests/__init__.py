@@ -15,7 +15,7 @@ what they cover rather than alphabetically.
     refundable balances, partition inheritance, and the derived properties that
     prefer a queryset annotation and fall back to their own query.
 ``test_config``
-    The admin-editable vocabularies and settings -- retiring a term, the
+    The admin-editable vocabularies and settings: retiring a term, the
     PROTECT guards, the singleton settings row, and cache invalidation.
 
 **Getting data in**
@@ -31,8 +31,8 @@ what they cover rather than alphabetically.
     What the queue says, and the paths around its main flows: what an import
     reports, the staged upload, logging an encumbrance, settling, the
     suggestion JSON endpoint, filing a credit as a refund, and matching and
-    drawing down encumbrances. The main flows themselves -- upload and
-    confirm, reconcile, undo, bulk reconcile -- are in ``test_views``.
+    drawing down encumbrances. The main flows themselves (upload and
+    confirm, reconcile, undo, bulk reconcile) are in ``test_views``.
 
 **Deciding what a line means**
 
@@ -44,7 +44,7 @@ what they cover rather than alphabetically.
 ``test_event_costs``
     Costs that belong to one event: suggesting the event on an expense, each
     event's billed / received / cost / margin figures, and the pages that show
-    them -- the event P&L, the ledger's event filter, the dashboard panel, the
+    them; the event P&L, the ledger's event filter, the dashboard panel, the
     queue row and the event's own Billing tab.
 ``test_balances``
     What each fund holds: revenue naming a fund, SGA's A/F/S reference rules
@@ -109,13 +109,13 @@ what they cover rather than alphabetically.
     the fund/FR-line pairing, split formset arithmetic, and the fields each
     form deletes rather than validates.
 ``test_views``
-    The pages, their permissions, and the flows that span several requests --
+    The pages, their permissions, and the flows that span several requests:
     among them the queue's upload, reconcile, undo and bulk reconcile.
 ``test_ledger``
     The spreadsheet page specifically: sorting, filtering, column visibility
     and the bulk action bar.
 ``test_detail``
-    One bank line and one entry -- splitting, deletion, and the audit trail
+    One bank line and one entry: splitting, deletion, and the audit trail
     reconstructed from django-reversion snapshots.
 ``test_billing``
     Bills and multi-bills. The bill pages and the multi-bill invoice came from
@@ -149,9 +149,9 @@ what they cover rather than alphabetically.
 **Everything else**
 
 ``test_rollups``
-    The batch figures behind the listing pages -- that each equals the
+    The batch figures behind the listing pages (that each equals the
     per-row property it stands in for, and that its query count stays flat as
-    rows are added -- together with the group fixture that decides whether a
+    rows are added) together with the group fixture that decides whether a
     fresh install can open the app at all.
 
 ``test_admin``
@@ -185,14 +185,14 @@ def _install_mptt_windows_shim():
     ``IndexError`` from the line that was only ever meant to name a directory.
 
     The effect is that every ``ProjectTag`` created in a test blows up before
-    the test body runs -- twenty-nine of them here -- which is not a failing
+    the test body runs (twenty-nine of them here) which is not a failing
     assertion but a whole area of this app going unexercised and unmeasured.
     ``MPTT_ALLOW_TESTING_GENERATORS`` does not help: the IndexError happens on
     the line above the one that reads the setting.
 
-    The replacement keeps the guard exactly as intended -- refuse a model built
+    The replacement keeps the guard exactly as intended (refuse a model built
     by model_bakery or model_mommy unless the setting allows it, with the same
-    message -- and only builds the path label in a way that works on any
+    message) and only builds the path label in a way that works on any
     platform. It is deliberately installed from the test package rather than
     from application code: it exists solely because tests are running, and
     nothing in production ever calls it.

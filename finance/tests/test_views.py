@@ -63,7 +63,7 @@ class FinanceViewTestCase(ViewTestCase):
 class TemplateHygieneTests(TestCase):
     """
     Django's ``{# ... #}`` comment is single-line only. Spread one over two
-    lines and it stops being a comment — the text renders verbatim on the page.
+    lines and it stops being a comment: the text renders verbatim on the page.
     Multi-line notes must use ``{% comment %}``.
     """
 
@@ -500,7 +500,7 @@ class IngestionTests(FinanceViewTestCase):
                    'settle_subledger')
 
     def _upload(self, body=None, **extra):
-        """ Choose a file. Nothing is written yet -- see :meth:`_confirm`. """
+        """ Choose a file. Nothing is written yet; see :meth:`_confirm`. """
         payload = body or (CSV_HEADER + "\n" + CSV_ROW + "\n")
         upload = SimpleUploadedFile('journal.csv', payload.encode('utf-8'), content_type='text/csv')
         data = {'csv_file': upload}
@@ -585,7 +585,7 @@ class IngestionTests(FinanceViewTestCase):
     def test_expense_row_shows_expense_pickers_only(self):
         """
         Poka-Yoke: a negative line offers expense routing. It may still name an
-        event, but as "Incurred for event" -- never revenue's "Link to event".
+        event, but as "Incurred for event": never revenue's "Link to event".
         """
         self.make_txn(op='OT-Q2', amount='-500.00')
         response = self.client.get(reverse('finance:queue') + '?fy=2026')
@@ -709,8 +709,8 @@ class IngestionTests(FinanceViewTestCase):
         self.assertNotIn('style="margin-right', html)
 
     def test_an_answered_box_does_not_also_nag(self):
-        """ A caption saying where the answer came from, or a chip offering one
-        -- never both, which is what the hand-written blocks used to do. """
+        """ A caption saying where the answer came from, or a chip offering one:
+        never both, which is what the hand-written blocks used to do. """
         self.make_txn(op='OT-UI5', amount='-40.00')
         html = self.client.get(reverse('finance:queue') + '?fy=2026').content.decode()
         field = html[html.index('id_txn'):]
@@ -928,7 +928,7 @@ class ProjectExplorerTests(FinanceViewTestCase):
 
     def test_selected_node_shows_lifetime_rollup(self):
         """
-        The fully-loaded cost spans every year regardless of the FY filter --
+        The fully-loaded cost spans every year regardless of the FY filter;
         that is the whole point of the explorer.
         """
         response = self.client.get(reverse('finance:projects-detail', args=[self.parent.pk]))
@@ -1429,7 +1429,7 @@ class BulkReconcileTests(FinanceViewTestCase):
             self.assertEqual(entry.lnl_spend_category, category('consumables'))
 
     def test_each_slice_takes_its_own_line_amount(self):
-        """ One answer, but not one amount -- each row keeps its own value. """
+        """ One answer, but not one amount: each row keeps its own value. """
         self._post()
         self.assertEqual(self.a.slices.get().amount, Decimal('-40.00'))
         self.assertEqual(self.b.slices.get().amount, Decimal('-55.00'))
@@ -1511,7 +1511,7 @@ class BulkReconcileTests(FinanceViewTestCase):
 
     def test_fr_money_without_a_line_writes_nothing(self):
         """
-        Refused once, against the box to change -- not once per selected row
+        Refused once, against the box to change: not once per selected row
         after the bar has gone.
         """
         response = self._post(fund_source=fund('sga_fr').pk)
@@ -1520,7 +1520,7 @@ class BulkReconcileTests(FinanceViewTestCase):
 
     def test_a_line_from_another_year_is_refused_by_default(self):
         """
-        Legal now and then -- a late invoice, a carried-over award -- and far
+        Legal now and then (a late invoice, a carried-over award) and far
         more often a mis-pick that corrupts two years' burndown at once.
         """
         response = self._post(fund_source=fund('sga_fr').pk,
@@ -1536,7 +1536,7 @@ class BulkReconcileTests(FinanceViewTestCase):
     def test_a_row_of_the_wrong_year_is_named_and_the_rest_go_through(self):
         """
         A bulk action reports what it would not write rather than abandoning
-        the rows it can -- the same rule every other refusal here follows.
+        the rows it can: the same rule every other refusal here follows.
         """
         stray = self.make_txn(op='OT-B4', amount='-20.00',
                               date=datetime.date(2025, 3, 2))
@@ -1593,7 +1593,7 @@ class AutocompleteAssetsOnPagesTests(FinanceViewTestCase):
     input stays an ordinary text box that searches nothing, with no visible
     symptom. ``partials/_vendor_assets.html`` defines the alias right after
     jQuery, so the condition worth testing is an ordering one: the alias, then
-    exactly one ``ajax_select.js`` -- a second copy binds every picker twice --
+    exactly one ``ajax_select.js`` (a second copy binds every picker twice)
     on a page that loads jQuery once.
     """
 

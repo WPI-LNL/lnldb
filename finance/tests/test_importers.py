@@ -26,7 +26,7 @@ PROJECTION_ROW = ('09/25/2025,850.00,0.00,"(850.00)",OT-1003,Christie Digital,,J
 
 # Verbatim shapes from a real 226-AG export. See ImportIdentityTests.
 #
-# One supplier invoice, several lines -- the Operational Transaction repeats
+# One supplier invoice, several lines: the Operational Transaction repeats
 # and only the amount and memo tell the lines apart.
 INVOICE_LINE_1 = ('7/1/2025,17.91,0.00,(17.91),Supplier Invoice: 25070087-SINV,'
                   '"Amazon Capital Services, Inc.",,Operational Journal: WPI - 07/01/2025,'
@@ -349,7 +349,7 @@ class SuggestionTests(TestCase):
     def test_810_is_not_read_as_sga_money(self):
         """
         810-FD is the fund every LNL line is spent out of, so it cannot say
-        whether the money was the SGA budget, an award or legacy funds -- and
+        whether the money was the SGA budget, an award or legacy funds, and
         the suggestion does not pretend it did. An answer still
         arrives, because a Treasurer nominated a fallback in the admin, but it
         is labelled 'default' and the reason never quotes the worktag.
@@ -375,8 +375,8 @@ class SuggestionTests(TestCase):
     def test_an_unrecognised_fund_falls_to_the_default_not_to_a_guess(self):
         """
         No code on the line matches any fund's configured list, so nothing is
-        read off it. What fills the box is the account's own money -- the line
-        is on 226-AG, so Legacy -- at medium confidence, labelled as a stated
+        read off it. What fills the box is the account's own money (the line
+        is on 226-AG, so Legacy) at medium confidence, labelled as a stated
         default rather than as anything the export said.
         """
         from finance.suggestions import DEFAULT, MEDIUM, suggest_fund_source
@@ -659,7 +659,7 @@ class MisalignedRowTests(TestCase):
     in Fund, and Fund, Cost Center, Ledger Account and Spend Category each
     shifted one column right while Student Organization and Program fell off
     the end. The row imported without complaint, was reconciled a fortnight
-    later, and then imported *again* from the next export -- correctly parsed
+    later, and then imported *again* from the next export: correctly parsed
     that time, so a different fingerprint, so not a duplicate.
 
     The dialect bug is fixed in :func:`_read_csv`. These tests cover the guard
@@ -715,8 +715,8 @@ class NearDuplicateTests(TestCase):
     """
     The warning for a line that is new by fingerprint but looks already held.
 
-    The fingerprint is exact, so any drift in how a line is *read* -- a column
-    Workday renamed, a memo edited upstream, a parser fixed -- reads as a fresh
+    The fingerprint is exact, so any drift in how a line is *read* (a column
+    Workday renamed, a memo edited upstream, a parser fixed) reads as a fresh
     charge. That is the correct thing for the ledger to do and the wrong thing
     to do silently, so these rows import and are flagged.
     """
@@ -738,7 +738,7 @@ class NearDuplicateTests(TestCase):
         self.assertIn('#%s' % held.pk, result.suspects[0].warning)
 
     def test_an_exact_duplicate_is_not_flagged(self):
-        """ It is skipped, not warned about -- the ordinary case stays quiet. """
+        """ It is skipped, not warned about: the ordinary case stays quiet. """
         import_workday_export(upload(INVOICE_LINE_1))
         result = import_workday_export(upload(INVOICE_LINE_1))
         self.assertEqual(result.suspects, [])
@@ -757,7 +757,7 @@ class NearDuplicateTests(TestCase):
     def test_journal_entries_sharing_a_date_and_amount_are_not_flagged(self):
         """
         A journal line names neither document nor person, so date-and-amount is
-        all there is to match on -- and one real October journal in this ledger
+        all there is to match on, and one real October journal in this ledger
         holds four separate $100 projector rentals. Matching on that would cry
         wolf on every one of them.
         """
@@ -780,7 +780,7 @@ class OrdinalNumberingTests(TestCase):
 
     They disagree the moment ``hard_delete()`` removes anything but the last
     copy of a line, and numbering from the count then hands a new row a number
-    a surviving row already holds -- which the unique constraint rejects,
+    a surviving row already holds, which the unique constraint rejects,
     aborting the whole import inside its atomic block.
     """
 

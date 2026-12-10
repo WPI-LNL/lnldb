@@ -1,5 +1,5 @@
 /* Spreadsheet ledger: column visibility, multi-select, bulk action bar.
-   jQuery 1.10 / Bootstrap 3 -- no ES6, to match the rest of lnldb. */
+   jQuery and Bootstrap 5; no ES6, to match the rest of lnldb. */
 (function ($) {
     'use strict';
 

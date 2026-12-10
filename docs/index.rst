@@ -76,6 +76,7 @@ Table of Contents
    :caption: Development
 
    develop/index
+   develop/architecture
    develop/front-end
    develop/dev-data
    api/overview

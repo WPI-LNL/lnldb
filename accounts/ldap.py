@@ -1,3 +1,5 @@
+"""Looking people up in WPI's LDAP directory. The people pickers use the Microsoft directory (``graph.py``) now;
+this is still used by the ``scrape_ldap`` command and for student IDs."""
 import sys
 import os
 
@@ -7,27 +9,28 @@ try:
     from django.contrib.auth import get_user_model
     from django.conf.settings import CCC_PASS
 except:
-    # there's a chance we won't get some results, but it still goes through
+    # Without the password the search runs anonymously and may return less.
     CCC_PASS = None
 
-NAME_LENGTH = 30
-# the size of first_name and last_name fields
+NAME_LENGTH = 30  # the length of User.first_name and last_name
 
 server_pool = ldap3.ServerPool(('ldaps://admin.wpi.edu'), active=True, exhaust=True)
 
 
 def get_ldap_settings():
+    """Connection settings: read-only, bound as LNL's directory account when its password is set."""
     conn_args = {}
     conn_args['client_strategy'] = ldap3.SYNC
     conn_args['read_only'] = True
     conn_args['raise_exceptions'] = True
     if CCC_PASS:
-        conn_args['user'] = 'wpieduPersonUUID=a7188b7da454ce4e2396e0e09abd3333,ou=People,dc=WPI,dc=EDU'  # ie. the lnl CCC account dn
+        conn_args['user'] = 'wpieduPersonUUID=a7188b7da454ce4e2396e0e09abd3333,ou=People,dc=WPI,dc=EDU'  # LNL's directory account
         conn_args['password'] = CCC_PASS
     return conn_args
 
 
 def search_users(q):
+    """Search WPI's LDAP for people whose username, first or last name starts with every word typed."""
     ldap_q = "(& " + "".join(map(lambda tok: "(|(uid=%s*)(givenName=%s*)(sn=%s*))" % (tok, tok, tok), q.split(" "))) + ")"
     conn_args = get_ldap_settings()
 
@@ -38,6 +41,7 @@ def search_users(q):
 
 
 def search_or_create_users(q):
+    """Search LDAP and make an account for each person found who doesn't have one."""
     ldap_resp = search_users(q)
     objs = []
     for ldap_u in ldap_resp:
@@ -70,6 +74,7 @@ def search_or_create_users(q):
 
 
 def fill_in_user(user):
+    """Fill in a person's missing name, email and class year from LDAP. Doesn't save."""
     if user.first_name and user.last_name:
         return user
     conn_args = get_ldap_settings()

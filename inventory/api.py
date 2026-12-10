@@ -1,10 +1,11 @@
+"""A client for Snipe-IT, where LNL's equipment lives. Nothing calls it now; it is kept so checkout and checkin can
+be rebuilt on it (see the root CLAUDE.md). Uses ``SNIPE_URL`` and ``SNIPE_API_KEY``."""
 import re
 import json
 import requests
 from django.conf import settings
 
-
-# Snipe API documentation can be found at: https://snipe-it.readme.io/reference/api-overview
+# Snipe-IT's API reference: https://snipe-it.readme.io/reference/api-overview
 
 
 def api_request(method, endpoint, data=None):
@@ -45,7 +46,7 @@ def load_rental_clients():
     :return: List of rental clients
     """
 
-    response = api_request('GET', '/users?group_id=3')  # The rental group currently has an id of 3
+    response = api_request('GET', '/users?group_id=3')  # 3 is the rental clients group in LNL's Snipe-IT
 
     if response['status'] == 'OK':
         return [(user['id'], user['name']) for user in response['rows']]

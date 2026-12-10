@@ -1,8 +1,8 @@
 """
 Purchase order charges in the queue (Phase 2).
 
-A bill the Purchase Order Status report puts exactly on a PO line -- its
-invoice listed there, the same memo -- has that line's encumbrance chosen,
+A bill the Purchase Order Status report puts exactly on a PO line (its
+invoice listed there, the same memo) has that line's encumbrance chosen,
 can be matched with every other such bill in one click, and can't be settled
 the ordinary way without saying so. A supplier's credit on the line gives back
 to the purchase it was charged to, and back to the encumbrance the bill came

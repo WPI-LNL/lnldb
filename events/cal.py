@@ -1,3 +1,16 @@
+"""Calendars: subscribable feeds, the JSON the site's calendar views draw, and calendar invites.
+
+- **Feeds** (``.ics`` URLs people subscribe to in a calendar app): ``EventFeed`` (approved events, their shown
+  occurrences, and meetings), ``FullEventFeed`` (unapproved events too) and ``LightEventFeed`` (no occurrences). Each leaves out
+  closed, cancelled, test and sensitive events, and is cached for 15 minutes.
+- **JSON** for the calendar view of each event list status (``*CalJsonView``), filtered by the person's
+  permissions and the projection filter, plus a public one with no login.
+- **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
+  meeting invites.
+
+Anything that goes on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``,
+``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``): events, crew chief setups, occurrences and meetings.
+"""
 import json
 import icalendar
 
@@ -22,9 +35,7 @@ from helpers.mixins import HasPermMixin
 
 
 class BaseFeed(ICalFeed):
-    """
-    A simple event calender
-    """
+    """A calendar feed of anything with the ``cal_*`` methods. Subclasses choose the items."""
     product_id = '-//' + settings.ALLOWED_HOSTS[0] + ' //LNLDB//EN'
     timezone = 'UTC'
     file_name = "event.ics"
@@ -59,6 +70,8 @@ class BaseFeed(ICalFeed):
 
 
 class EventFeed(BaseFeed):
+    """Approved events, their occurrences, and all meetings."""
+
     def items(self):
         return list(BaseEvent.objects.filter(approved=True)\
             .exclude(
@@ -78,6 +91,8 @@ class EventFeed(BaseFeed):
 
 
 class FullEventFeed(BaseFeed):
+    """Every event, approved or not, with occurrences and meetings."""
+
     def items(self):
         return list(BaseEvent.objects.exclude(
                 Q(closed=True) |
@@ -95,6 +110,8 @@ class FullEventFeed(BaseFeed):
 
 
 class LightEventFeed(BaseFeed):
+    """Approved events and meetings, without occurrences."""
+
     def items(self):
         return list(BaseEvent.objects.filter(approved=True)\
             .exclude(
@@ -107,6 +124,9 @@ class LightEventFeed(BaseFeed):
 
 
 class BaseCalJsonView(HasPermMixin, View):
+    """Calendar JSON for an event list status. Subclasses pass the events; this removes sensitive and test events
+    the person may not see, applies the projection filter (``hide``, ``only`` or ``show``), and the dates the
+    calendar asks for."""
     perms = ['events.view_events']
     http_method_names = ['get']
 
@@ -138,7 +158,8 @@ class BaseCalJsonView(HasPermMixin, View):
 
 
 class PublicFacingCalJsonView(View):
-    # Does not inherit BaseCalJsonView because it should not require login
+    """The public calendar: approved, upcoming events that aren't sensitive or tests. No login, so it doesn't
+    inherit ``BaseCalJsonView``."""
     http_method_names = ['get']
 
     def get(self, request, *args, **kwargs):
@@ -151,6 +172,8 @@ class PublicFacingCalJsonView(View):
 
 
 class FindChiefCalJsonView(BaseCalJsonView):
+    """Open events with fewer crew chiefs than service categories."""
+
     def get(self, request, *args, **kwargs):
         queryset = BaseEvent.objects.filter(Q(approved=True) & Q(closed=False) & Q(cancelled=False)) \
             .annotate(num_ccs=Count('ccinstances')) \
@@ -160,6 +183,7 @@ class FindChiefCalJsonView(BaseCalJsonView):
 
 
 class IncomingCalJsonView(BaseCalJsonView):
+    """Events waiting for approval."""
     perms = ['events.approve_event']
 
     def get(self, request, *args, **kwargs):
@@ -168,12 +192,15 @@ class IncomingCalJsonView(BaseCalJsonView):
 
 
 class OpenCalJsonView(BaseCalJsonView):
+    """Approved events that aren't closed or cancelled."""
+
     def get(self, request, *args, **kwargs):
         queryset = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False).distinct()
         return super(OpenCalJsonView, self).get(request, queryset)
 
 
 class UnreviewedCalJsonView(BaseCalJsonView):
+    """Finished events waiting for review."""
     perms = ['events.review_event']
 
     def get(self, request, *args, **kwargs):
@@ -185,12 +212,16 @@ class UnreviewedCalJsonView(BaseCalJsonView):
 
 
 class ClosedCalJsonView(BaseCalJsonView):
+    """Closed events."""
+
     def get(self, request, *args, **kwargs):
         queryset = BaseEvent.objects.filter(closed=True)
         return super(ClosedCalJsonView, self).get(request, queryset)
 
 
 class AllCalJsonView(BaseCalJsonView):
+    """Every event (unapproved ones only for people who approve)."""
+
     def get(self, request, *args, **kwargs):
         queryset = BaseEvent.objects.distinct()
         if not request.user.has_perm('events.approve_event'):
@@ -198,6 +229,8 @@ class AllCalJsonView(BaseCalJsonView):
         return super(AllCalJsonView, self).get(request, queryset)
     
 class AllFutureCalJsonView(BaseCalJsonView):
+    """Every event that hasn't ended (unapproved ones only for people who approve)."""
+
     def get(self, request, *args, **kwargs):
         queryset = BaseEvent.objects.distinct().filter(datetime_end__gte=timezone.now())
         if not request.user.has_perm('events.approve_event'):
@@ -206,6 +239,8 @@ class AllFutureCalJsonView(BaseCalJsonView):
 
 
 def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None):
+        """Calendar JSON for the public calendar: names and descriptions escaped, no occurrences. A range starts 30
+        days early so events already under way show."""
         if from_date and to_date:
             queryset = queryset.filter(
                 datetime_start__range=(
@@ -237,6 +272,8 @@ def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None):
 
 
 def generate_cal_json(queryset, from_date=None, to_date=None):
+        """Calendar JSON for the members' calendars: each event and its shown occurrences, coloured by status. A
+        range starts 30 days early so events already under way show."""
         if from_date and to_date:
             queryset = queryset.filter(
                 datetime_start__range=(
@@ -283,8 +320,8 @@ def generate_cal_json(queryset, from_date=None, to_date=None):
 
 def timestamp_to_datetime(timestamp):
     """
-    Converts string timestamp to datetime
-    with json fix
+    A calendar's start or end parameter as a datetime: seconds or milliseconds since 1970, or an ISO date.
+    Anything that isn't a string gives "".
     """
     if isinstance(timestamp, str):
 

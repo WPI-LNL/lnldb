@@ -1,5 +1,5 @@
 """
-Page 1 -- the executive dashboard.
+Page 1: the executive dashboard.
 
 This module is deliberately thin. Every number on the page is produced by
 :mod:`finance.calculators`; the view's whole job is to run the active filter

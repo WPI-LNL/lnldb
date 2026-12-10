@@ -15,7 +15,7 @@ with its own amounts, date and receipt.
 
 :func:`gather` works out what goes on it from the ledger. "Group funds" is the
 rest of the same Workday line charged to money that carries forward (Legacy,
-the mandatory transfer) -- the club's own money spent beside SGA's on the one
+the mandatory transfer): the club's own money spent beside SGA's on the one
 purchase. Receipts follow the Funding Request Report Form's rules
 (:mod:`finance.frrf`), numbered line by line, because each line's PDF stands
 on its own. :func:`finance.reports.budget_report_form` lays the form out to

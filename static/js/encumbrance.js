@@ -29,7 +29,7 @@
     $form.on('input change', '.fin-line-amount, input[name$="-DELETE"]', recalc);
 
     /* A new line is the formset's empty form with __prefix__ replaced by the
-       next index -- every id and name, so the event picker's own <span> and
+       next index: every id and name, so the event picker's own <span> and
        <div> belong to the new row and not to a copy of another. */
     $('#fin-add-line').on('click', function () {
         var $count = $form.find('input[name$="-TOTAL_FORMS"]').first();

@@ -1,12 +1,12 @@
+"""Custom pages written in the admin, and the onboarding screens new members see."""
 from django.db import models
 from django.conf import settings
 from django.contrib.auth.models import Group
 
 
-
-# Create your models here.
 class Page(models.Model):
-    """ Custom dynamic page using the static site stylesheets """
+    """A page written in the admin and served at ``/<slug>/`` (the last URL pattern, so it never hides another
+    page). The body is HTML."""
     title = models.CharField(max_length=64)
     slug = models.SlugField(max_length=64)
     description = models.TextField(blank=True, help_text="This page description may appear in search engine results "
@@ -27,7 +27,7 @@ class Page(models.Model):
 
 
 class CarouselImg(models.Model):
-    """ Image to be displayed as part of a carousel on a custom page """
+    """A picture in a custom page's carousel, optionally linking to another page."""
     internal_name = models.CharField(max_length=64)
     img = models.ImageField(upload_to='carousel')
     href = models.ForeignKey('Page', on_delete=models.SET_NULL, null=True, blank=True)
@@ -39,7 +39,8 @@ class CarouselImg(models.Model):
 
 
 class OnboardingScreen(models.Model):
-    """ Custom page to display to users after they log in. Can be assigned to individual users or groups. """
+    """A screen shown once to chosen people or groups after they log in, before Home. ``events.views.indices.admin``
+    sends people through the ones they haven't seen."""
     title = models.CharField(max_length=64)
     slug = models.SlugField(max_length=64)
     icon = models.CharField(max_length=300, blank=True, null=True,
@@ -63,7 +64,7 @@ class OnboardingScreen(models.Model):
 
 
 class OnboardingRecord(models.Model):
-    """ Log of onboarding pages that have been displayed to a user """
+    """Which onboarding screens a person has seen."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     screens = models.ManyToManyField(OnboardingScreen, related_name='records', blank=True)
 

@@ -1,3 +1,9 @@
+"""The "My" pages (``/my/...``): a person's own events, clients, crew chief reports, hours, office hours and the
+client's post-event survey.
+
+Crew chief pages here check that the person chiefs the event (``user.ccinstances``) rather than a permission, so a
+chief can do these things for their own events only.
+"""
 from __future__ import unicode_literals
 import datetime
 from itertools import chain
@@ -24,24 +30,19 @@ from helpers.util import curry_class
 
 @login_required
 def mywo(request):
-    """ List Events (if LNL member will list their events)"""
+    """A client's workorders: the events of every client the person owns or is associated with, and the events
+    they submitted themselves."""
     context = {}
 
     user = request.user
     orgs = user.orgusers.get_queryset()
     ic_orgs = user.orgowner.get_queryset()
 
-    # combined = orgs|ic_orgs
-    # combined = ic_orgs
-    # values = orgs.distinct().values_list('id', flat=True)
-
-    # events = Event.objects.filter(org__in=values)
     l = {}
     for org in chain(orgs, ic_orgs):
         l[org.name] = BaseEvent.objects.filter(org=org)
     l["Submitted by Me"] = BaseEvent.objects.filter(submitted_by=user)
 
-    # context['events'] = events
     context['events'] = l
     owned = ic_orgs.values_list('name', flat=True)
     assoc = orgs.values_list('name', flat=True)
@@ -51,7 +52,7 @@ def mywo(request):
 
 @login_required
 def myorgs(request):
-    """ List of associated organizations """
+    """The clients the person owns and the ones they are associated with."""
     context = {}
 
     user = request.user
@@ -63,7 +64,7 @@ def myorgs(request):
 
 @login_required
 def myorgform(request):
-    """ Organization Creation Request Form"""
+    """Ask for a new client to be set up. The request is emailed to LNL; nothing is saved."""
     context = {'msg': "Client request",
                'extra_text': 'Note: The information being requested here is not your personal information.'
                              ' This information should relate to the client account that is being requested '
@@ -84,10 +85,9 @@ def myorgform(request):
     return render(request, 'mycrispy.html', context)
 
 
-# LNL facing
 @login_required
 def myevents(request):
-    """ Lists events that a user has CC'd or been involved with """
+    """My events: what the person chiefed, the events of their clients, what they submitted, and their hours."""
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
                'ccinstances': request.user.ccinstances.select_related('event__location')
                                          .order_by('-event__datetime_start'),
@@ -103,35 +103,32 @@ def myevents(request):
 
 @login_required
 def eventfiles(request, eventid):
+    """Old address for an event's files; sends people to the Files part of the event page."""
     return redirect('/db/events/view/' + eventid + '/#files')
 
 
-# Views Relating to Crew Chiefs
 @login_required
 def ccreport(request, eventid):
-    """ Submits a crew chief report """
+    """Write or edit your crew chief report for an event you chief. One report per chief and event."""
     context = {}
 
     user = request.user
 
     uevent = user.ccinstances.filter(event__pk=eventid)
-    # check that the event in question belongs to the user
     if not uevent:
         return HttpResponse("This event must not have been yours, or is closed")
 
     event = uevent[0].event
 
-    # get event
     x = event.ccinstances.filter(crew_chief=user)
     context['msg'] = "Crew Chief Report for '<em>%s</em>' (%s)" % (event, ",".join([str(i.category) for i in x]))
 
-    # create report
+    # Edit the chief's existing report if there is one.
     try:
         report = CCReport.objects.get(event=event, crew_chief=user)
     except CCReport.DoesNotExist:
         report = None
 
-    # standard save flow
     if request.method == 'POST':
         formset = InternalReportForm(data=request.POST, event=event, request_user=user, instance=report)
         if formset.is_valid():
@@ -150,7 +147,7 @@ def ccreport(request, eventid):
 
 @login_required
 def hours_list(request, eventid):
-    """ Lists a user's work hours """
+    """The hours recorded on an event the person chiefs."""
     context = {}
     user = request.user
 
@@ -172,7 +169,7 @@ def hours_list(request, eventid):
 
 @login_required
 def hours_mk(request, eventid):
-    """ Hour Entry Form for CC """
+    """Add one person's hours to a 2012 event you chief. 2019 events go to the bulk form."""
     context = {}
 
     user = request.user
@@ -184,7 +181,6 @@ def hours_mk(request, eventid):
     event = uevent[0].event
 
     if not isinstance(event, Event):
-        # New event - redirect to bulk update tool instead
         return HttpResponseRedirect(reverse("my:hours-bulk", args=(event.id,)))
 
     context['msg'] = "Hours for '%s'" % event.event_name
@@ -203,7 +199,7 @@ def hours_mk(request, eventid):
 
 @login_required
 def hours_edit(request, eventid, userid):
-    """ Hour Entry Form for CC (editing)"""
+    """Change one person's hours on an event you chief."""
     context = {}
     user = request.user
     uevent = user.ccinstances.filter(event__pk=eventid)
@@ -231,7 +227,7 @@ def hours_edit(request, eventid, userid):
 
 @login_required
 def hours_bulk(request, eventid):
-    """ Bulk Hours Entry Form """
+    """Hours for many people at once, on an event you chief."""
     context = {}
     user = request.user
     uevent = user.ccinstances.filter(event__pk=eventid)
@@ -261,6 +257,8 @@ def hours_bulk(request, eventid):
 
 
 class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
+    """The post-event survey a client gets by email. Open for an approved, finished, unclosed event, for 60 days
+    after it ends, once per person. Taking it adds the person to the client when the event has only one."""
     model = PostEventSurvey
     form_class = PostEventSurveyForm
     template_name = 'form_crispy_survey.html'
@@ -287,7 +285,6 @@ class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
 
     def dispatch(self, request, *args, **kwargs):
         if PostEventSurvey.objects.filter(event__id=kwargs['eventid'], person=request.user).exists():
-            # return HttpResponse('You have already taken this survey.', status=403)
             template = loader.get_template('default.html')
             return HttpResponse(template.render({
                 'title': "You have already taken this survey",
@@ -342,7 +339,7 @@ def survey_success(request):
 
 @login_required
 def office_hours(request):
-    """ Form for updating a user's office hours (Officers only) """
+    """Edit your own office hours slots."""
     context = {}
     user = request.user
 

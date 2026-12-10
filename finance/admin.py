@@ -3,7 +3,7 @@ Admin registrations for the finance app.
 
 The admin is the Treasurer's back door, not a second ledger. Day-to-day work
 happens on the finance pages; what lives here is the stuff those pages
-deliberately do not expose -- the settings, the editable vocabularies, the
+deliberately do not expose: the settings, the editable vocabularies, the
 suggestion rules, the importer's column aliases, and read-only access to the
 raw bank rows for when something needs to be looked at rather than changed.
 The tables the pages do write (entries, funding requests, balances, transfers)
@@ -56,7 +56,7 @@ class VocabularyAdmin(admin.ModelAdmin):
         """ Refuse to delete a term that real money is still filed under. """
         # A category still attached to real money must be retired with the
         # "active" flag rather than deleted; the FK is PROTECT, so a delete
-        # would fail anyway -- better to not offer it.
+        # would fail anyway: better to not offer it.
         if obj is not None and getattr(obj, self.usage_related_name).exists():
             return False
         return super(VocabularyAdmin, self).has_delete_permission(request, obj)
@@ -76,8 +76,8 @@ class SpendCategoryAdmin(VocabularyAdmin):
     LNL's own spending buckets, each with the colour it charts in.
 
     ``is_event_passthrough`` was only ever settable by a data migration, which
-    left the category that "Incurred for event" files into -- and that the
-    queue's *Which event?* tag watches for -- invisible to the one person who
+    left the category that "Incurred for event" files into (and that the
+    queue's *Which event?* tag watches for) invisible to the one person who
     decides it. It is on the list view too, so which row holds it is a glance.
     """
     list_display = ('name', 'swatch', 'slug', 'is_event_passthrough',
@@ -108,7 +108,7 @@ class FundSourceAdmin(VocabularyAdmin):
     Two settings with teeth. ``draws_on`` is what makes the allocation form
     insist on a funding request line, or a budget line. ``is_default`` is what the
     ingestion queue fills the Fund box in with when neither the memo nor the
-    Fund worktag identifies one -- both are on the list view, because which
+    Fund worktag identifies one: both are on the list view, because which
     fund holds which is worth being able to see at a glance rather than by
     opening three rows.
 
@@ -129,7 +129,7 @@ class FundSourceAdmin(VocabularyAdmin):
 @admin.register(RevenueSource)
 class RevenueSourceAdmin(VocabularyAdmin):
     """
-    Where incoming money came from -- SGA's three kinds of payment, gifts, sales.
+    Where incoming money came from: SGA's three kinds of payment, gifts, sales.
 
     ``credits_fund`` has teeth: picking a source that names a fund fills that
     fund in, and filing the money anywhere else is refused. The source whose
@@ -298,7 +298,7 @@ class ParsedTransactionAdmin(VersionAdmin):
     Raw access to ledger entries, for repairs the finance pages will not do.
 
     ``raw_id_fields`` rather than dropdowns on the three FKs: each points at a
-    table that only grows -- every bank line, every event, every entry -- and a
+    table that only grows (every bank line, every event, every entry) and a
     ``<select>`` over all of them would make the page slow to the point of
     timing out.
     """
@@ -375,20 +375,20 @@ class ColumnAliasAdmin(admin.ModelAdmin):
         Offer the importer's own field names for the canonical side.
 
         Typing it by hand means a single character can point an alias at a
-        column nothing reads, and the symptom is a silent one -- the import
+        column nothing reads, and the symptom is a silent one: the import
         succeeds and the value lands in worktags instead of the field.
 
         The field is constructed here rather than by adding ``choices`` to
         ``kwargs``. ``CharField.formfield()`` hands its own arguments to the
         form field it builds, and a plain ``forms.CharField`` accepts no
-        ``choices`` while a choice field accepts no ``max_length`` -- so going
+        ``choices`` while a choice field accepts no ``max_length``, so going
         through it raised ``TypeError`` either way, and this page was a 500.
         On the one form whose entire job is being reachable the day Workday
         renames a column, which is a day nobody schedules.
         """
         if db_field.name == 'canonical':
             # Built and returned outright rather than handed to
-            # ``CharField.formfield()``, which injects ``max_length`` -- an
+            # ``CharField.formfield()``, which injects ``max_length``: an
             # argument no choice field accepts.
             return forms.ChoiceField(
                 choices=[(name, name.replace('_', ' ').title())

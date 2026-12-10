@@ -1,3 +1,4 @@
+"""``manage.py scrape_ldap``."""
 from django.core.management.base import BaseCommand
 from django.db.models import Q
 from django.db.transaction import atomic
@@ -7,6 +8,7 @@ from ...models import User
 
 
 class Command(BaseCommand):
+    """Fill in missing names, and Active members' missing class years, from WPI's LDAP."""
     help = "Searches ldap for info on users without it"
 
     def handle(self, *args, **options):

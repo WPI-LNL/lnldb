@@ -305,7 +305,7 @@ class NearMissReferenceTests(TestCase):
 
     Two different requests by SGA's numbering, and the queue may not treat them
     as one. But LNL's memos did exactly this for a whole summer, so the request
-    with the same number is offered -- as a chip, with the question spelt out.
+    with the same number is offered, as a chip, with the question spelt out.
     """
 
     def setUp(self):
@@ -359,7 +359,7 @@ class NearMissReferenceTests(TestCase):
         self.assertEqual(found['warning'], '')
 
     def test_a_question_mark_in_the_memo_is_a_near_miss(self):
-        """ SGA's ?.27.16 may be the F.27.16 lnldb holds -- a question, not a match. """
+        """ SGA's ?.27.16 may be the F.27.16 lnldb holds: a question, not a match. """
         txn = line(datetime.date(2026, 7, 22), '-15.45', 'Velcro, consumables, (?.27.16)')
         found = suggest_all(txn)
         self.assertEqual(found['near_miss'], self.request)
@@ -383,7 +383,7 @@ class NearMissReferenceTests(TestCase):
 
 class UnnumberedRequestQueueTests(TestCase):
     """
-    A request SGA never numbered, saved as ?.25.X -- the A24 Films request.
+    A request SGA never numbered, saved as ?.25.X: the A24 Films request.
     The queue finds it from a memo that writes the number either way, offers
     it as nobody's near miss, and fills in nothing when two share the number.
     """
@@ -406,7 +406,7 @@ class UnnumberedRequestQueueTests(TestCase):
             self.assertEqual(found['warning'], '')
 
     def test_it_is_nobodys_near_miss(self):
-        """ No number means nothing to share one with -- and nothing to crash on. """
+        """ No number means nothing to share one with, and nothing to crash on. """
         FundingRequest.objects.create(name='Posters', reference='F.25.12', fiscal_year=2025)
         self.assertIsNone(near_miss_funding_request('?.25.X'))
         self.assertIsNone(near_miss_funding_request('F.25.X'))
