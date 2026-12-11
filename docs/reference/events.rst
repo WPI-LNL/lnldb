@@ -59,7 +59,8 @@ An event's life
 
 ``BaseEvent.status`` turns the flags and bills into the one word lists show (Awaiting Approval, Approved, Awaiting
 Review, To Be Billed, Awaiting Payment, Paid, Closed, Cancelled). ``events.progress.next_step`` says the same thing as
-a sentence for the top of the event page, including who it is waiting on.
+a sentence for the top of the event page, including who it is waiting on. ``events.progress.tab_flags`` puts the same
+thing on the tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it.
 
 Price
 -----

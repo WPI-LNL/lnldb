@@ -1,0 +1,17 @@
+{% comment %}
+    What a 2012 event asked for from one kind of service, on the event page's
+    Services tab: its requirements, then its extras. Pass reqs and extras.
+{% endcomment %}
+{% load markdown_deux_tags %}
+{% if reqs %}
+    <div class="card card-body bg-body-tertiary">{{ reqs | markdown }}</div>
+{% else %}
+    <p class="lnl-empty">No requirements given.</p>
+{% endif %}
+{% if extras %}
+    <ul>
+        {% for e in extras %}
+            <li>{{ e }} x{{ e.quant }} <span class="lnl-tag">Extra</span></li>
+        {% endfor %}
+    </ul>
+{% endif %}

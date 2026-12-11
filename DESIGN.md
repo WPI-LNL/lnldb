@@ -16,6 +16,9 @@ colors:
   border-strong: "#cbd2d9"
   button-bg: "#e9edf1"
   button-border: "#bcc5ce"
+  edit: "#0a58ca"
+  edit-bg: "#e7f0ff"
+  edit-border: "#a9c9fb"
   action-blue: "#0d6efd"
   production-blue: "#31708f"
   production-blue-bg: "#e8f2f8"
@@ -32,6 +35,10 @@ colors:
   lnl-yellow: "#ffe303"
   navbar-black: "#1c1c1c"
 typography:
+  record:
+    fontSize: "1.8571rem"
+    fontWeight: 600
+    lineHeight: 1.25
   title:
     fontSize: "1.4286rem"
     fontWeight: 600
@@ -71,6 +78,12 @@ components:
   button-secondary:
     backgroundColor: "{colors.button-bg}"
     textColor: "{colors.emphasis}"
+    rounded: "{rounded.md}"
+    padding: "5px 10px"
+    height: "30px"
+  button-edit:
+    backgroundColor: "{colors.edit-bg}"
+    textColor: "{colors.edit}"
     rounded: "{rounded.md}"
     padding: "5px 10px"
     height: "30px"
@@ -145,7 +158,7 @@ Two places keep other colours on purpose. The service mix chart uses chart colou
 
 ### Other colours
 
-- **Action blue** (#0d6efd, Bootstrap's primary): links and the one main button of a group. It is not Event Production's blue.
+- **Action blue** (#0d6efd, Bootstrap's primary): links and the one main button of a group. It is not Event Production's blue. Its tint (`--lnl-edit`, with `-bg` and `-border`) is the Edit button.
 - **Accent** (`--lnl-accent`): information, a selected row, "waiting" statuses. It has the same value as Event Production's blue. Use the `--lnl-production` name when the colour means the side, so either can change without the other.
 - **Green, amber, red** (`--lnl-ok`, `--lnl-warn`, `--lnl-alert`): done or paid, needs attention, wrong or overdue. Each has `-bg` and `-border`.
 - **LNL yellow** (`--lnl-yellow`, #ffe303) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
@@ -157,8 +170,9 @@ Two places keep other colours on purpose. The service mix chart uses chart colou
 
 ## Typography
 
-One family, the reader's system font (Bootstrap's stack). `1rem` is 14px. Six sizes, so a size says what a thing is:
+One family, the reader's system font (Bootstrap's stack). `1rem` is 14px. Seven sizes, so a size says what a thing is:
 
+- **Record** (26px, `--lnl-fs-record`): the name of an event, at the top of its own page. Officers move between events all day, so the name is the first thing to read. Other pages keep the title size.
 - **Title** (20px, `--lnl-fs-title`): the page's `h1`.
 - **Section** (16px, `--lnl-fs-section`): a section of the page.
 - **Panel** (14px, `--lnl-fs-panel`): a card's title or a heading inside a section.
@@ -193,8 +207,10 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 - **Page header:** the way back, the title, a line of facts, and the actions on the right, over a thin line as wide as the page. `base_admin.html` draws it on every page.
 - **Panels:** a white box with a thin border, for a group of things that belong together. Its heading is a row: the title at the left, and a quiet note, a link or a compact button at the right.
 - **Stat tiles:** a label in small capitals, a figure, and a line of context under it. Red and green figures are money out and money in, or a bad and a good result.
-- **Buttons:** blue for the one main action of a group, soft grey for any other, a link for quiet ones, a red link for removing, and solid red only on the last step of a delete. The grey one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert.
+- **Buttons:** blue for the one main action of a group, soft blue for changing what is on the page (*Edit*, *Edit schedule*, *Add report*), soft grey for any other, a link for quiet ones, a red link for removing, and solid red only on the last step of a delete. The grey one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert.
 - **Tables and row lists:** column names in small capitals on a grey band, and every second row lightly tinted. Filling a whole row with colour is for a problem (an expired or delinquent record), never for a category.
+- **A record's tabs:** the event page's. Every tab starts with a section heading, its Edit button at the right. A tab's name can carry a count of what is in it, or an amber tag for what is missing (*4 needed*, *1 due*), never both.
+- **What happens next:** one sentence under an event's facts, tinted in its status label's colour, with an icon.
 - **Tags:** small, square and tinted by meaning. The event status label has the same shape.
 - **The partition switch, the Projection bar and the Projection tag:** see *The two sides*.
 - **Removing a row:** an X at its end, never a box to tick.
@@ -210,9 +226,9 @@ Neither can read the site's stylesheets, so each family has one base that holds 
 
 | Family | Base | For |
 |---|---|---|
-| Invoices | `pdf_templates/invoice-2025-style.html`, included by the event and multi-bill invoices | Clients |
-| Workorders, older bills, the projectionist list | `pdf_templates/pdf_base.html` | Crew and clients |
-| SGA's report forms | `finance/frrf_pdf.html` and `finance/brf_pdf.html`, each on its own | SGA |
+| Invoices | `site_tmpl/pdf_templates/invoice-2025-style.html`, included by the event and multi-bill invoices | Clients |
+| Workorders, older bills, the projectionist list | `site_tmpl/pdf_templates/pdf_base.html` | Crew and clients |
+| SGA's report forms | `site_tmpl/finance/frrf_pdf.html` and `site_tmpl/finance/brf_pdf.html`, each on its own | SGA |
 
 The LNL logo is on every bill and report form. Grey bands mark headings and every second row of an invoice, and green italics mark what SGA pays for, with the words beside it. Nothing else is coloured. Invoices write a credit as `-$25.00`, and SGA's forms show positive figures, as SGA's own do; the parentheses finance uses are for its pages only.
 

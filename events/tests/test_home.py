@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.contrib.auth.models import Group, Permission
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from data.models import HomeSection
@@ -12,7 +13,7 @@ from events import home
 from events.models import CCReport, CrewAttendanceRecord, Hours
 from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
-from events.progress import next_step
+from events.progress import next_step, tab_flags
 from events.tests.generators import CCInstanceFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
 from events.views.list import needs_chief
 
@@ -291,3 +292,25 @@ class NeedsChiefTests(TestCase):
         self.assertIn('Needs 1 more crew chief.', next_step(self.event, self.now)[1])
         CCInstanceFactory(event=self.event, crew_chief=_member())
         self.assertEqual(next_step(self.event, self.now)[0], 'waiting')
+
+    def test_the_tabs_say_what_is_missing_when_it_is_missing(self):
+        self.assertEqual(tab_flags(self.event, self.now), {'crew': '2 needed'})
+        CCInstanceFactory(event=self.event, crew_chief=_member())
+        CCInstanceFactory(event=self.event, crew_chief=_member())
+        self.assertEqual(tab_flags(self.event, self.now), {})
+        after = self.now + timedelta(days=5)
+        self.assertEqual(tab_flags(self.event, after), {'reports': '2 due'})
+        self.event.reviewed = True
+        self.assertEqual(tab_flags(self.event, after), {})
+
+    def test_an_event_nobody_is_working_on_has_nothing_missing(self):
+        for field, value in (('approved', False), ('cancelled', True), ('closed', True)):
+            event = BaseEvent.objects.get(pk=self.event.pk)
+            setattr(event, field, value)
+            self.assertEqual(tab_flags(event, self.now), {}, field)
+
+    def test_the_event_page_shows_it_on_the_tab(self):
+        self.client.force_login(_member('view_events'))
+        response = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(response, '<span class="lnl-tag lnl-tag-warn">2 needed</span>', html=True)
+        self.assertContains(response, 'lnl-next-step lnl-status-attention')

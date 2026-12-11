@@ -43,7 +43,7 @@ from events.forms import (
                           ServiceInstanceForm, WorkdayForm, CrewCheckinForm,
                           CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventOccurrenceForm
 )
-from events.progress import next_step
+from events.progress import next_step, tab_flags
 from events.models import (BaseEvent, Category, CCReport, Event,
                            Event2019, EventArbitrary, EventAttachment, EventCCInstance, ExtraInstance, Hours,
                            ReportReminder, ServiceInstance, PostEventSurvey, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
@@ -1028,6 +1028,7 @@ def viewevent(request, id):
 
     context['event'] = event
     context['next_step'] = next_step(event)
+    context['tab_flags'] = tab_flags(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)
     if isinstance(event, Event2019):

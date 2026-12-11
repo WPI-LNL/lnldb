@@ -1,0 +1,11 @@
+{% comment %}
+    One moment on the event page's Schedule tab: its label, when it is, and how
+    far off while it is still to come. Pass label and at, and what for a label
+    that ends in a name ("Setup for" Lighting).
+{% endcomment %}
+{% load lnldb_tags %}
+{% now "U" as now_unix %}
+<tr>
+    <th>{{ label }}{% if what %} {{ what }}{% endif %}</th>
+    <td>{{ at|when|or_dash }}{% if at and at|date:"U" >= now_unix %} <span class="text-body-secondary">(in {{ at|timeuntil }})</span>{% endif %}</td>
+</tr>

@@ -46,7 +46,7 @@ Our own styles and scripts
 
 ``static/css/lnl-theme.css``
     Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the colour tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
-    scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20),
+    scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20, ``-record`` 26 for an event's name),
     buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading or an alert, so
     ``btn-sm`` and ``btn-lg`` change nothing), flat alerts, dense tables with column names in small capitals, and quiet
     panels. Then LNL's navbar colours, the app shell, and small classes Bootstrap 5 no longer has:
@@ -208,7 +208,8 @@ something a class can say; the exceptions are a table column's width and what a 
   reports, dicts with an ``event``, or finance's billing items. Colours: ``--lnl-production``, ``--lnl-projection``
   (each with ``-bg`` and ``-border``) and ``--lnl-on-partition`` for words on the solid colour. A calendar event gets
   ``cal-projection`` from ``events/cal.py``.
-- **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-secondary`` for any other
+- **Buttons:** blue (``btn-primary``) for the one main action of a group, ``btn-outline-primary`` (a soft blue, from the
+  ``--lnl-edit`` tokens) for changing what is on the page, as on the event page, ``btn-outline-secondary`` for any other
   (the theme gives it a soft grey fill, from the ``--lnl-button-*`` tokens, so it isn't an empty outline),
   ``btn-link`` for quiet ones, ``btn-link text-danger`` for removing, and solid ``btn-danger`` only on the last step of
   a delete. No green or amber buttons. Size comes from where a button sits, so no ``btn-sm`` or ``btn-lg``. Cancel is
@@ -222,6 +223,11 @@ something a class can say; the exceptions are a table column's width and what a 
   runs both, and sends ``formset:row-added`` with the new row in ``event.detail.row``. An X anywhere else is class
   ``lnl-x``.
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.
+- **A record's tabs:** ``nav nav-tabs lnl-scroll-tabs``, then the ``tab-content`` straight after it, which gives every tab
+  the same space at its top and between its sections. Start each tab with an ``lnl-section-head``, its Edit button at
+  the right. Never float a button: it lands on the tab line.
+- **Groups in a table:** a row ``lnl-row-apart lnl-row-group`` with one ``th`` across it names the rows under it.
+- **Labels and values in a panel:** an ``lnl-facts-table`` straight inside the ``card``, with no ``card-body``.
 - **Calendars:** ``{% include 'partials/_calendar.html' with feed=... %}`` in the extras block, a
   ``<div id="fullcalendar" class="lnl-calendar">``, ``partials/_calendar_key.html`` for the colours and
   ``partials/_calendar_subscribe.html`` in the modals block.

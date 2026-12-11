@@ -25,6 +25,29 @@ def chiefs_needed(event):
     return max(getattr(event, 'ccs_needed', 0) or 0, categories)
 
 
+def chiefs_missing(event):
+    """ How many crew chiefs the event still needs; 0 once it has enough. """
+    return max(chiefs_needed(event) - event.ccinstances.count(), 0)
+
+
+def tab_flags(event, now=None):
+    """
+    What is missing on the event page's tabs, as short words for the tab: ``{'crew': '1 needed'}`` while an approved
+    event is still to come, ``{'reports': '2 due'}`` from its end until it is reviewed. The same things, at the same
+    times, as ``next_step`` says in its sentence.
+    """
+    now = now or timezone.now()
+    if event.cancelled or event.closed or not event.approved:
+        return {}
+    if event.datetime_end > now:
+        missing = chiefs_missing(event)
+        return {'crew': '%d needed' % missing} if missing else {}
+    if not event.reviewed:
+        missing = event.num_crew_needing_reports
+        return {'reports': '%d due' % missing} if missing else {}
+    return {}
+
+
 def next_step(event, now=None):
     """ ``(tone, sentence)``; tone is one of done, waiting, attention, for the label's colour. """
     now = now or timezone.now()
@@ -37,14 +60,13 @@ def next_step(event, now=None):
     if event.datetime_end > now:
         sentence = ('Approved. On now.' if event.datetime_start <= now
                     else 'Approved. Starts in %s.' % timeuntil(event.datetime_start, now))
-        needed = chiefs_needed(event)
-        have = event.ccinstances.count()
-        if needed > have:
-            sentence += ' Needs %s.' % _plural(needed - have, 'more crew chief')
+        missing = chiefs_missing(event)
+        if missing:
+            sentence += ' Needs %s.' % _plural(missing, 'more crew chief')
             return 'attention', sentence
         return 'waiting', sentence
     if not event.reviewed:
-        missing = len(event.crew_needing_reports)
+        missing = event.num_crew_needing_reports
         sentence = 'Ended %s ago. Waiting for billing review.' % timesince(event.datetime_end, now)
         if missing:
             sentence += ' %s still to come.' % _plural(missing, 'crew chief report')

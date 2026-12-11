@@ -39,6 +39,12 @@
     --lnl-button-border-hover: #9aa5b1;
     --lnl-button-chosen: #616e7c;     /* the chosen one of a switch, white words on it */
 
+    /* The Edit button: the main blue as a tint, so it can be found at a glance and still comes second to a solid one. */
+    --lnl-edit: #0a58ca;
+    --lnl-edit-bg: #e7f0ff;
+    --lnl-edit-bg-hover: #d3e3fd;
+    --lnl-edit-border: #a9c9fb;
+
     --lnl-accent: #31708f;
     --lnl-accent-dark: #23527c;
     --lnl-accent-soft: #e8f2f8;
@@ -125,6 +131,11 @@
     --lnl-button-border-hover: #75808c;
     --lnl-button-chosen: #66717d;
 
+    --lnl-edit: #8bb9fe;
+    --lnl-edit-bg: #172a45;
+    --lnl-edit-bg-hover: #1f3860;
+    --lnl-edit-border: #31558c;
+
     --lnl-accent: #7cbbe0;
     --lnl-accent-dark: #a6d1ea;
     --lnl-accent-soft: #1d3240;
@@ -200,6 +211,7 @@
      14   a panel's title, a heading inside a section              --lnl-fs-panel
      16   a section's title on the page                            --lnl-fs-section
      20   the page title                                           --lnl-fs-title
+     26   the title of a page that is one event, its name          --lnl-fs-record
      19, 22  a tile's figure, inside a panel and on the page
 
    An icon takes the size of the text beside it. */
@@ -211,6 +223,7 @@ html { font-size: 87.5%; }
     --lnl-fs-panel: 1rem;
     --lnl-fs-section: 1.1429rem;
     --lnl-fs-title: 1.4286rem;
+    --lnl-fs-record: 1.8571rem;
     --bs-body-font-size: var(--lnl-fs-body);
     --bs-body-line-height: 1.5;
     --bs-border-radius: 3px;
@@ -299,6 +312,8 @@ code {
 /* A quiet button is a link, so it keeps a link's weight. */
 .btn-link { --bs-btn-font-weight: 400; }
 .btn-close { --bs-btn-close-opacity: .6; }
+/* An icon's font is taller than the words beside it, and would make its button 1px taller than one with only words. */
+.btn .bi { line-height: 1; }
 
 /* The ordinary button, the site's most used. Bootstrap draws it as grey words in a thin
    outline, which looks empty beside the blue one, so it has a soft fill and full-strength
@@ -316,6 +331,15 @@ code {
     --bs-btn-disabled-color: var(--bs-emphasis-color);
     --bs-btn-disabled-bg: var(--lnl-button-bg);
     --bs-btn-disabled-border-color: var(--lnl-button-border);
+}
+/* The same button for changing what is on the page (Edit, Edit schedule). */
+.btn-outline-primary {
+    --bs-btn-color: var(--lnl-edit);
+    --bs-btn-bg: var(--lnl-edit-bg);
+    --bs-btn-border-color: var(--lnl-edit-border);
+    --bs-btn-hover-color: var(--lnl-edit);
+    --bs-btn-hover-bg: var(--lnl-edit-bg-hover);
+    --bs-btn-hover-border-color: var(--lnl-edit);
 }
 /* The same button for a step that turns something down (Deny). */
 .btn-outline-danger {
@@ -374,6 +398,8 @@ code {
     font-weight: 500;
 }
 .lnl-facts-table > tbody > tr > th { width: 13rem; }
+/* A row that names the rows under it (Lighting, above the lighting services). With lnl-row-apart. */
+.table > tbody > tr.lnl-row-group > th { background-color: var(--lnl-surface-tint); color: var(--bs-emphasis-color); font-weight: 600; }
 /* A column of figures, its heading included. */
 .table .lnl-num { text-align: right; white-space: nowrap; }
 
@@ -825,12 +851,32 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
 .lnl-status-waiting { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
 .lnl-status-done { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); }
-.lnl-next-step { margin: .4rem 0 0; max-width: 70ch; color: var(--bs-body-color); }
-.lnl-event-head { align-items: flex-start; padding-bottom: 1rem; border-bottom: 1px solid var(--bs-border-color); }
+/* What happens next, tinted in the status label's tone. */
+.lnl-next-step {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: fit-content;
+    max-width: 95ch;
+    margin: .6rem 0 0;
+    padding: 5px 12px;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: var(--bs-border-radius);
+    font-weight: 600;
+}
+.lnl-event-head { align-items: flex-start; padding-bottom: 1rem; }
+.lnl-event-head .lnl-page-title { font-size: var(--lnl-fs-record); }
+/* Spaced after, not before, so a label that wraps under a long name starts at the edge. */
+.lnl-event-head .lnl-page-title :is(.lnl-status, .lnl-tag) { margin: 0 .35rem 0 0; vertical-align: .55em; }
 .lnl-event-head .lnl-page-actions { padding-top: .25rem; }
 
 /* A record's own tabs stay on one line and scroll sideways on a narrow screen. */
 .lnl-scroll-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; }
+.lnl-scroll-tabs .nav-link.active { font-weight: 600; }
+/* Under them, every tab starts the same distance down, and each section after the first is set apart from the last. */
+.lnl-scroll-tabs + .tab-content { padding-top: 1rem; }
+.lnl-scroll-tabs + .tab-content > .tab-pane > * + .lnl-section-head { margin-top: 1.75rem; }
 
 /* A small word next to a name: Personal, Delinquent, Test. */
 /* (Shape shared with .lnl-status, above.) */
@@ -947,6 +993,10 @@ label, .form-label { font-weight: 700; }
 .card-header .card-title { margin-bottom: 0; }
 .card > .table, .card > .table-responsive > .table, .card > .list-group { margin-bottom: 0; }
 .card > .table > :not(caption) > tr:first-child > * { border-top-width: 0; }
+/* Labels and values in a panel line up with its heading, and the last row leaves the line to the panel's edge. */
+.card > .lnl-facts-table > tbody > tr > th { padding-left: var(--bs-card-cap-padding-x); }
+.card > .lnl-facts-table > tbody > tr > td { padding-right: var(--bs-card-cap-padding-x); }
+.card > .lnl-facts-table > tbody > tr:last-child > * { border-bottom-width: 0; }
 .card { margin-bottom: 18px; }
 .card .card:last-child, .modal .card:last-child { margin-bottom: 0; }
 
