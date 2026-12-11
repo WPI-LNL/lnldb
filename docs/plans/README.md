@@ -6,6 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
+| [dev-data.md](dev-data.md): retire the fixture files: groups and their permissions in migrations, the club's lists exported from production through an allow-list script and a repo skill, and one `devdata` command that loads them and builds invented records, kept current by tests | Plan only, nothing built, waiting for review |
 | [shared-pieces.md](shared-pieces.md): one page header for the whole site, finance on the shared panels, tiles, tables and tags, and tests that notice a page that drifts | All steps built, waiting for review, on `claudes-plan` |
 | [documentation.md](documentation.md): audit of missing and confusing docs, docstrings across every app, an architecture page, a CLAUDE.md per area, and every comment in the maintainer's style | All phases built, waiting for review, on `claudes-plan` |
 | [home-and-preferences.md](home-and-preferences.md): quick links edited in the admin and shown by group, Home sections chosen in the admin, new Home sections, a rebuilt Preferences page | Done (409ba2a..6ffb802), on `home-quicklinks` |
