@@ -9,11 +9,10 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import crew, groups, home, jobs, reports
-from events.models import (BaseEvent, CCReport, CrewNote, CrewRole, EventGroup, EventKind, Hours, Position,
-                           ReportReminder)
+from events.models import (BaseEvent, CCReport, CrewNote, EventGroup, EventKind, Hours, ReportReminder)
 from events.states import State
 
-from .generators import CCReportFactory, Event2019Factory, OrgFactory, UserFactory
+from .generators import crew_row, CCReportFactory, Event2019Factory, OrgFactory, UserFactory
 
 DAY = datetime.timedelta(days=1)
 WORDS = 'It all went very well, thank you.'
@@ -30,7 +29,7 @@ def over(days=1, **values):
 
 
 def lead(someone, **where):
-    return Position.objects.create(role=CrewRole.objects.get(name='Crew chief'), person=someone, **where)
+    return crew_row(tier='chief', person=someone, **where)
 
 
 class DutyTests(TestCase):
@@ -43,7 +42,7 @@ class DutyTests(TestCase):
     def test_only_leads_on_events_that_are_over(self):
         event = over()
         lead(self.chief, event=event)
-        Position.objects.create(event=event, role=CrewRole.objects.get(name='A1'), person=person())
+        crew_row(event=event, roles=['A1'], person=person())
         lead(self.chief, event=over(state=State.CONFIRMED))
         lead(self.chief, event=over(state=State.CANCELLED))
         lead(self.chief, event=over(state=State.REVIEWED, costs_billed=True))
@@ -68,7 +67,6 @@ class DutyTests(TestCase):
         for days in (1, 5, 9):
             event = over(days)
             lead(self.chief, event=event)
-            lead(self.chief, event=event)  # twice on one event is one report
         CCReportFactory.create(event=event, crew_chief=self.chief, report=WORDS)
         self.assertEqual(reports.shame(), [{'person': self.chief, 'led': 3, 'missing': 2, 'percent': 67}])
 

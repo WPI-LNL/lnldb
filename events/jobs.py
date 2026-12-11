@@ -13,7 +13,7 @@ from data.jobs import daily, each, every, weekly
 from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
 from events import checkin, clients, reports, surveys
 from events.live25 import LookupFailed, find_event_id
-from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Organization, Position, ReportReminder,
+from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Organization, ReportReminder,
                            get_host, projection_only_events)
 from events.reminders import remind
 from events.states import OVER, State
@@ -120,25 +120,26 @@ def close_check_ins():
 
 @daily('events-with-no-lead', hour=8)
 def no_lead():
-    """Every day, the confirmed events in the next week that still have nobody in charge: movies and other events with
-    only projection to the Head Projectionist's list, the rest to the VP's. An event is listed each day until it has a
-    lead."""
+    """Every day, the confirmed events in the next week that are missing a crew chief: none at all, a department they
+    book that no chief covers, or one still wanted (``events.lists.needs_chief``). Movies and other events with only
+    projection go to the Head Projectionist's list, the rest to the VP's. An event is listed each day until it has the
+    chiefs it needs."""
+    from events.crew import chief_gaps
+    from events.lists import needs_chief
     now = timezone.now()
-    events = list(BaseEvent.objects.filter(
-        state=State.CONFIRMED, kind__needs_crew=True, datetime_start__gte=now,
-        datetime_start__date__lte=timezone.localdate() + datetime.timedelta(days=7)).exclude(
-        pk__in=Position.objects.filter(role__is_lead=True, person__isnull=False, event__isnull=False).values('event'))
-        .order_by('datetime_start'))
+    events = list(needs_chief(BaseEvent.objects.filter(
+        state=State.CONFIRMED, datetime_start__gte=now,
+        datetime_start__date__lte=timezone.localdate() + datetime.timedelta(days=7))).order_by('datetime_start'))
     if not events:
         return ''
     projection = projection_only_events([event.pk for event in events])
     for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
                         (tell_hp_now, [event for event in events if event.pk in projection])):
         if these:
-            send(_plural(len(these), 'event') + ' in the next week with no crew chief',
-                 'Nobody is in charge of these events yet, and they are a week away or less.\n\n'
-                 + '\n'.join(line_about(event) for event in these))
-    return _plural(len(events), 'event') + ' with no lead.'
+            send(_plural(len(these), 'event') + ' in the next week missing a crew chief',
+                 'These events are a week away or less and are still missing a crew chief.\n\n'
+                 + '\n'.join('%s (%s)' % (line_about(event), '; '.join(chief_gaps(event))) for event in these))
+    return _plural(len(events), 'event') + ' missing a crew chief.'
 
 
 #: Someone to remind about an event or a group: when it ended, and whether the report, the hours or both are missing.
@@ -153,9 +154,9 @@ def _owed(since):
             owed[duty.person, duty.event, duty.group] = Owed(duty.person, duty.event, duty.group, duty.ended, True, False)
     quiet = BaseEvent.objects.filter(
         state__in=OVER, kind__needs_crew=True, costs_billed=False, datetime_end__date__gte=since).exclude(
-        pk__in=Hours.objects.filter(hours__gt=0).values('event')).prefetch_related('positions__role', 'positions__person')
+        pk__in=Hours.objects.filter(hours__gt=0).values('event')).prefetch_related('positions__areas__category', 'positions__person')
     for event in quiet:
-        for lead in event.leads if not event.is_test else ():
+        for lead in event.chiefs if not event.is_test else ():
             key = (lead.person, event, None)
             owed[key] = owed.get(key, Owed(lead.person, event, None, event.datetime_end, False, True))._replace(hours=True)
     return owed.values()

@@ -1,0 +1,31 @@
+{% comment %}
+    Crew chiefs or named crew on the event page's Crew tab: ``rows`` is (crew row, how they came) pairs
+    (events/views/flow.py, viewevent; events/crew.py, turnout). A wanted row offers the Open positions page.
+{% endcomment %}
+{% load lnldb_tags %}
+<div class="lnl-table-wrap">
+    <table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">Name</th>
+            <th scope="col">Departments</th>
+            <th scope="col">Roles</th>
+            <th scope="col">Called for</th>
+            <th scope="col">Call time</th>
+            <th scope="col">Came</th>
+        </tr></thead>
+        <tbody>
+        {% for position, came in rows %}
+            <tr>
+                <td data-label="Name">{% if position.person %}<a href="{% url "accounts:detail" position.person.id %}">{{ position.person.get_full_name|default:position.person }}</a>{% else %}<span class="lnl-tag lnl-tag-warn">Wanted</span>{% if event.state == 'confirmed' and perms.events.view_events %} <a href="{% url 'events:open-positions' %}#event-{{ event.pk }}">I'm interested</a>{% endif %}{% endif %}{% if position.note %} <span class="text-body-secondary">{{ position.note }}</span>{% endif %}</td>
+                <td data-label="Departments">{% for area in position.areas.all %}{{ area.category }}{% if area.is_lead %} <span class="lnl-tag">Lead</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}{{ None|or_dash }}{% endfor %}</td>
+                <td data-label="Roles">{% for role in position.roles.all %}{{ role }}{% if not forloop.last %}, {% endif %}{% empty %}{{ None|or_dash }}{% endfor %}</td>
+                <td data-label="Called for">{% for part in position.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% empty %}All of it{% endfor %}</td>
+                <td data-label="Call time">{{ position.call_time|when|or_dash }}</td>
+                <td data-label="Came">{% if position.person %}{% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}{% else %}{{ None|or_dash }}{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="6" class="text-body-secondary">{{ empty }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

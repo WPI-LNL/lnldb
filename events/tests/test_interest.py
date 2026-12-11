@@ -11,7 +11,7 @@ from events import interest
 from events.models import CrewRole, EventKind, Position, PositionInterest
 from events.states import State
 
-from .generators import Event2019Factory, UserFactory
+from .generators import crew_row, Event2019Factory, UserFactory
 
 DAY = datetime.timedelta(days=1)
 
@@ -25,7 +25,7 @@ class InterestTests(ViewTestCase):
         super().setUp()
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         self.event = self.show('Gala', 10)
-        self.lead = Position.objects.create(event=self.event, role=role('Crew chief'))
+        self.lead = crew_row(event=self.event, tier='chief')
         self.page = reverse('events:open-positions')
 
     def show(self, name, days, **values):
@@ -37,12 +37,12 @@ class InterestTests(ViewTestCase):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
 
     def offered(self):
-        return [(item['event'].event_name, [str(opening.role) for opening in item['openings']])
+        return [(item['event'].event_name, [opening.job for opening in item['openings']])
                 for item in interest.openings(self.user)]
 
     def test_what_is_offered(self):
-        Position.objects.create(event=self.event, role=role('A1'))
-        Position.objects.create(event=self.event, role=role('LD'), person=UserFactory.create())
+        crew_row(event=self.event, roles=['A1'])
+        crew_row(event=self.event, roles=['LD'], person=UserFactory.create())
         self.show('Nobody yet', 5)  # a missing crew chief counts as open
         self.show('Asked for', 5, state=State.REQUESTED)
         self.show('Over', -5)
@@ -69,7 +69,7 @@ class InterestTests(ViewTestCase):
         for someone in (self.user, UserFactory.create()):
             self.client.force_login(someone)
             self.client.post(url, {})
-        self.assertEqual([(position.role.is_lead, position.interests.count()) for position in event.positions.all()],
+        self.assertEqual([(position.is_chief, position.interests.count()) for position in event.positions.all()],
                          [(True, 2)])
 
     def test_choosing(self):
@@ -77,11 +77,11 @@ class InterestTests(ViewTestCase):
         active, other = UserFactory.create(email='active@example.com', is_superuser=False), UserFactory.create()
         Group.objects.create(name='Active').user_set.add(active)
         for days in (-300, -20):
-            Position.objects.create(event=self.show('Before', days, state=State.CLOSED), role=role('Crew chief'),
+            crew_row(event=self.show('Before', days, state=State.CLOSED), tier='chief',
                                     person=active)
         same_week = self.event.datetime_start
         busy = self.show('Other show', 0, datetime_start=same_week, datetime_end=same_week + DAY / 8)
-        Position.objects.create(event=busy, role=role('A1'), person=active)
+        crew_row(event=busy, roles=['A1'], person=active)
         for someone in (active, other):
             PositionInterest.objects.create(position=self.lead, person=someone)
         first, second = interest.candidates(self.lead)
@@ -128,10 +128,28 @@ class InterestTests(ViewTestCase):
         self.client.post(reverse('events:ask-to-chief', args=[wanted.pk]), {'withdraw': 1})
         self.assertFalse(wanted.positions.exists())
 
-    def test_with_no_lead_role_there_is_nothing_to_ask_for(self):
-        Position.objects.all().delete()
-        CrewRole.objects.all().delete()
-        event = self.show('Nobody yet', 5)
-        page = self.client.post(reverse('events:ask-to-chief', args=[event.pk]), {}, follow=True)
-        self.assertEqual(page.status_code, 200)
-        self.assertFalse(event.positions.exists())
+    def test_a_chief_for_each_booked_department_no_chief_covers(self):
+        from events.models import Category
+        from .generators import ServiceFactory, ServiceInstanceFactory
+        sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
+        event = self.show('Concert', 5)
+        for category in (sound, lighting):
+            ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
+        crew_row(event=event, tier='chief', person=UserFactory.create(), departments=[lighting])
+        self.assertIn(('Concert', ['Crew chief, Sound']), self.offered())
+        url = reverse('events:ask-to-chief', args=[event.pk])
+        self.client.post(url, {'department': lighting.pk})  # covered already
+        self.assertEqual(event.positions.filter(person__isnull=True).count(), 0)
+        self.client.post(url, {'department': sound.pk})
+        wanted = event.positions.get(person__isnull=True)
+        self.assertEqual((wanted.is_chief, wanted.departments, wanted.interests.count()), (True, 'Sound', 1))
+
+    def test_giving_a_wanted_row_to_someone_already_on_the_crew(self):
+        engineer = UserFactory.create()
+        own = crew_row(event=self.event, roles=['A2'], person=engineer)
+        wanted = crew_row(event=self.event, roles=['A1'])
+        self.assertEqual(interest.assign(wanted, engineer), own)
+        own.refresh_from_db()
+        self.assertEqual((own.tier, sorted(role.name for role in own.roles.all())), ('named', ['A1', 'A2']))
+        self.assertFalse(Position.objects.filter(pk=wanted.pk).exists())
+        self.assertEqual(interest.assign(self.lead, engineer).tier, 'chief')

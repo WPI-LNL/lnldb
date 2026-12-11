@@ -104,7 +104,7 @@ def event_list(request):
     events = between(visible_to(request.user, which.events()), first, last)
     events = projection_filter(events, request.GET.get('projection')) \
         .select_related('location__building', 'kind', 'lnl_contact') \
-        .prefetch_related('org', 'positions__role', 'positions__person', 'serviceinstance_set__service__category')
+        .prefetch_related('org', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
     return _remember_projection(request, render(request, 'events.html', {
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
         'events': paginate_helper(events, request.GET.get('page'), request.GET.get('sort') or which.order),
@@ -130,7 +130,7 @@ def public_facing(request):
     """The Public events that haven't ended yet. No login needed."""
     events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED)) \
         .order_by('datetime_start').select_related('location__building') \
-        .prefetch_related('org', 'occurrences', 'positions__role', 'positions__person',
+        .prefetch_related('org', 'occurrences', 'positions__areas__category', 'positions__person',
                           'serviceinstance_set__service__category')
     return render(request, "events_public.html", {
         'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public')})

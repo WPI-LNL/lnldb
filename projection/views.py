@@ -42,7 +42,7 @@ def movies(request):
         events = events.filter(datetime_end__lt=now).order_by('-datetime_start')
     else:
         events = events.filter(datetime_end__gte=now).order_by('datetime_start')
-    events = events.distinct().select_related('location__building').prefetch_related('positions__role', 'positions__person')
+    events = events.distinct().select_related('location__building').prefetch_related('positions__areas__category', 'positions__person')
 
     return render(request, 'projection_movies.html', {
         'h2': "Past movies" if past else "Upcoming movies",

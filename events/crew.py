@@ -1,7 +1,9 @@
-"""Crew: assigning positions, signing up, checking in and out, and the hours that come of it.
+"""Crew: who is on an event, signing up, checking in and out, and the hours that come of it.
 
-Three ways to be on an event. A **lead** (a crew chief) and the **named positions** (LD, A1, rigger) are ``Position``
-rows, assigned ahead of time. **Walk-up crew** have no position: they check in and get hours like everyone else.
+Three ways to be on an event. **Crew chiefs** and **named crew** are ``Position`` rows, one per person, put on ahead of
+time; each covers one or more departments, and a chief can be marked the lead of one, which is only a label.
+**Stagehands** have no row: they say they're coming (``CrewSignup``) or just turn up, check in and get hours like
+everyone else. ``turnout`` says who was expected and who came.
 
 Checking in records only the check-in. The hours are written at check-out, so an empty hours row never exists and a
 forgotten check-out never blocks anything: a scheduled job closes it, and the person or a lead says when they left.
@@ -18,20 +20,21 @@ from django.db.models import Q
 from django.utils import timezone
 
 from events import checkin
-from events.models import BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position
-from events.states import SETTLED, State
+from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position,
+                           PositionArea, ServiceInstance)
+from events.states import SETTLED, UNDECIDED, State
 from events.visibility import Visibility, can_view
 from events.workflow import Caution, Refused
 
 
-def leads_of(user):
-    """The lead positions someone has on events, not on groups."""
-    return Position.objects.filter(person=user, role__is_lead=True, event__isnull=False)
+def chiefs_of(user):
+    """The crew chief rows someone has on events, not on groups."""
+    return Position.objects.filter(person=user, tier=Position.CHIEF, event__isnull=False)
 
 
-def led_event(user, event_id):
-    """The event with this id if the person is a lead on it, or None."""
-    position = leads_of(user).filter(event=event_id).select_related('event').first()
+def chief_event(user, event_id):
+    """The event with this id if the person is a crew chief on it, or None."""
+    position = chiefs_of(user).filter(event=event_id).select_related('event').first()
     return position and BaseEvent.objects.get(pk=position.event_id)
 
 
@@ -55,7 +58,7 @@ def calls_of(user, since):
     """Where a person is expected, soonest first, on events that are going ahead and end after ``since``: their positions,
     and what they signed up for where they have no position. ``My calls`` and their calendar feed both show these."""
     going = dict(person=user, event__state__in=(State.CONFIRMED, State.HAPPENED), event__datetime_end__gte=since)
-    held = Position.objects.filter(**going).select_related('event__location', 'role')
+    held = Position.objects.filter(**going).select_related('event__location').prefetch_related('roles')
     coming = CrewSignup.objects.filter(**going).exclude(event__in=held.values('event')).select_related('event__location')
     found = []
     for row in [*held.prefetch_related('occurrences__location', 'event__occurrences__location'),
@@ -64,7 +67,7 @@ def calls_of(user, since):
         theirs, whole = list(row.occurrences.all()), list(event.occurrences.all())
         call_time = None if signed_up else row.call_time
         found.append(Call(
-            event=event, job='Signed up' if signed_up else str(row.role), note=row.note, signed_up=signed_up,
+            event=event, job='Stagehand' if signed_up else row.job, note=row.note, signed_up=signed_up,
             start=call_time or min([part.start for part in theirs] or [event.datetime_start, *(p.start for p in whole)]),
             end=max([part.end for part in theirs] or [event.datetime_end, *(p.end for p in whole)]),
             called=call_time is not None, parts=theirs or whole, key='%s%d' % ('signup' if signed_up else 'position', row.pk)))
@@ -73,68 +76,100 @@ def calls_of(user, since):
 
 # --- Assigning ------------------------------------------------------------------------------------------------------
 
-def assignment_cautions(role, person):
-    """What to say before giving someone a role. Each can be gone past with a reason, kept on the position."""
+def assignment_cautions(tier, roles, person):
+    """What to say before putting someone on the crew as ``tier`` with ``roles``. Each can be gone past with a reason,
+    kept on the row."""
     found = []
-    if person is None or role is None:
+    if person is None:
         return found
-    if role.requires_active and not person.groups.filter(name='Active').exists():
-        found.append(Caution('%s is not an active member, and a %s should be.' % (person, role.name.lower()), True))
-    if role.required_training_id and not any(
-            record.is_valid() for record in person.trainings.filter(
-                training__training_type=role.required_training_id)):
-        found.append(Caution('%s has no valid %s training.' % (person, role.required_training), True))
+    if tier == Position.CHIEF and not person.groups.filter(name='Active').exists():
+        found.append(Caution('%s is not an active member, and a crew chief should be.' % person, True))
+    for role in roles or ():
+        if role.required_training_id and not any(
+                record.is_valid() for record in person.trainings.filter(
+                    training__training_type=role.required_training_id)):
+            found.append(Caution('%s has no valid %s training, which a %s needs.' % (
+                person, role.required_training, role), True))
     return found
 
 
 def clashes(positions):
-    """People with two positions on one event called for overlapping occurrences in different places, as sentences. One
-    person doing two jobs is otherwise fine."""
-    found, by_person = [], {}
+    """People called for parts of an event that overlap in different places, as sentences."""
+    found = []
     for position in positions:
-        if position.person_id:
-            by_person.setdefault(position.person, []).append(position)
-    for person, mine in by_person.items():
-        calls = [(position, part) for position in mine for part in position.occurrences.all()]
-        for index, (first, one) in enumerate(calls):
-            for second, two in calls[index + 1:]:
-                if first.pk != second.pk and one.pk != two.pk and one.start < two.end and two.start < one.end \
-                        and one.cal_location() != two.cal_location():
+        if not position.person_id:
+            continue
+        parts = list(position.occurrences.all())
+        for index, one in enumerate(parts):
+            for two in parts[index + 1:]:
+                if one.start < two.end and two.start < one.end and one.cal_location() != two.cal_location():
                     found.append('%s is called for %s and %s at the same time, in different places.' % (
-                        person, one.name, two.name))
+                        position.person, one.name, two.name))
     return found
 
 
+def double_leads(positions):
+    """Departments with more than one lead among these crew rows, as sentences. Allowed, but usually a mistake."""
+    leads = {}
+    for area in PositionArea.objects.filter(position__in=[position.pk for position in positions], is_lead=True) \
+            .select_related('category'):
+        leads.setdefault(area.category, []).append(area)
+    return ['%s has %d leads. There is usually one.' % (category, len(areas))
+            for category, areas in leads.items() if len(areas) > 1]
+
+
+def set_areas(position, categories, leads=()):
+    """Make ``categories`` the departments a crew row covers, leading those in ``leads``."""
+    categories, leads = list(categories), {category.pk for category in leads}
+    position.areas.exclude(category__in=categories).delete()
+    for category in categories:
+        PositionArea.objects.update_or_create(position=position, category=category,
+                                              defaults={'is_lead': category.pk in leads})
+
+
+def _copy_shape(source, target):
+    """Give ``target`` the roles and departments of ``source``."""
+    target.roles.set(source.roles.all())
+    set_areas(target, [area.category for area in source.areas.all()],
+              [area.category for area in source.areas.all() if area.is_lead])
+
+
 def copy_to_event(group_position, event, quietly=False):
-    """Give one of a group's events the group's position. ``quietly`` when its person has just been told about the whole
-    group."""
-    position = Position(event=event, role=group_position.role, person=group_position.person, note=group_position.note,
-                        override_reason=group_position.override_reason, from_group=group_position)
+    """Give one of a group's events the group's crew row. ``quietly`` when its person has just been told about the whole
+    group. Someone already on the event's crew keeps their own row."""
+    if group_position.person_id and event.positions.filter(person=group_position.person_id).exists():
+        return None
+    position = Position(event=event, tier=group_position.tier, person=group_position.person,
+                        note=group_position.note, override_reason=group_position.override_reason,
+                        from_group=group_position)
     position.told_with_group = quietly
     position.save()
+    _copy_shape(group_position, position)
     return position
 
 
 def join_group(event):
-    """An event joining a group takes the group's positions that it doesn't have yet."""
+    """An event joining a group takes the group's crew that it doesn't have yet."""
     for position in event.group.positions.all():
         if not event.positions.filter(from_group=position).exists():
             copy_to_event(position, event)
 
 
 def save_group_position(position, old_person=None, new=False):
-    """After a group's position changes, bring its copies along. The person only follows to the ones that still had the old
-    one, and an event that is closed or called off keeps who it had."""
+    """After a group's crew row changes, bring its copies along. The person only follows to the ones that still had the
+    old one, and an event that is closed or called off keeps who it had."""
     if new:
         for event in position.group.events.exclude(state__in=SETTLED):
             copy_to_event(position, event, quietly=True)
         return
     for copy in position.copies.exclude(event__state__in=SETTLED):
-        copy.role, copy.note = position.role, position.note
+        copy.tier, copy.note = position.tier, position.note
         copy.told_with_group = True
-        if copy.person == old_person:
+        if copy.person == old_person and not (
+                position.person_id and copy.event.positions.filter(person=position.person_id).exclude(pk=copy.pk).exists()):
             copy.person, copy.override_reason = position.person, position.override_reason
         copy.save()
+        _copy_shape(position, copy)
 
 
 def drop_group_position(position, old_person=None):
@@ -144,12 +179,105 @@ def drop_group_position(position, old_person=None):
 
 
 def areas_of(user, event):
-    """The service categories of the positions someone has on an event, whose files and notes they can edit."""
-    return Category.objects.filter(crew_roles__positions__event=event, crew_roles__positions__person=user).distinct()
+    """The departments someone covers on an event's crew, whose files and notes they can edit."""
+    return Category.objects.filter(crew_areas__position__event=event, crew_areas__position__person=user).distinct()
+
+
+def booked(event):
+    """The departments an event books services in."""
+    if not isinstance(event, Event2019):
+        return Category.objects.none()
+    return Category.objects.filter(service__serviceinstance__event=event).distinct()
+
+
+def uncovered(event):
+    """The departments an event books that no crew chief covers."""
+    covered = PositionArea.objects.filter(position__event=event, position__tier=Position.CHIEF,
+                                          position__person__isnull=False).values('category')
+    return booked(event).exclude(pk__in=covered)
+
+
+def chief_gaps(event):
+    """Why an event still needs a crew chief, as short sentences, or nothing when it doesn't: it has none, a department it
+    books has none, or a chief is still wanted. A kind that needs no crew, such as a rental, never needs one."""
+    if not event.kind.needs_crew:
+        return []
+    chiefs = event.positions.filter(tier=Position.CHIEF)
+    found = []
+    if not chiefs.filter(person__isnull=False).exists():
+        found.append('no crew chief')
+    else:
+        found += ['no %s chief' % category for category in uncovered(event)]
+    wanted = chiefs.filter(person__isnull=True).count()
+    if wanted:
+        found.append('%s still wanted' % ('a crew chief' if wanted == 1 else '%d crew chiefs' % wanted))
+    return found
+
+
+def needs_chief_filter():
+    """``chief_gaps`` as a filter on events: no crew chief, a booked department no chief covers, or a chief still
+    wanted. Leaves the kind to the caller."""
+    from django.db.models import Exists, OuterRef
+    chiefs = Position.objects.filter(event=OuterRef('pk'), tier=Position.CHIEF)
+    covered = PositionArea.objects.filter(position__event=OuterRef(OuterRef('pk')), position__tier=Position.CHIEF,
+                                          position__person__isnull=False).values('category')
+    bare = ServiceInstance.objects.filter(event=OuterRef('pk')).exclude(service__category__in=covered)
+    return ~Exists(chiefs.filter(person__isnull=False)) | Exists(bare) | Exists(chiefs.filter(person__isnull=True))
+
+
+@dataclass
+class Turnout:
+    """One person expected at an event, or who came anyway, and how it went."""
+    person: object
+    who: str  # 'chief', 'named', 'stagehand' or 'walk-up'
+    state: str  # 'waiting', 'here', 'done' or 'missed'
+    since: datetime.datetime = None
+    hours: Decimal = None
+    row: object = None  # their crew row or sign-up
+
+
+def turnout(event, now=None):
+    """Who was expected at an event and who came: its crew, the stagehands who signed up, and anyone else who checked in.
+    Worked out from the check-ins and hours, never stored. Someone who never checked in counts as missed once check-in
+    has closed."""
+    now = now or timezone.now()
+    records = {}
+    for record in CrewAttendanceRecord.objects.filter(event=event).order_by('checkin'):
+        records.setdefault(record.user_id, []).append(record)
+    hours = {}
+    for row in Hours.objects.filter(event=event, hours__gt=0):
+        hours[row.user_id] = hours.get(row.user_id, 0) + row.hours
+    closed = checkin.closes_at(event) <= now
+
+    def state_of(person):
+        theirs = records.get(person.pk, [])
+        open_one = next((record for record in theirs if record.active), None)
+        if open_one is not None:
+            return 'here', open_one.checkin
+        if theirs or person.pk in hours:
+            return 'done', theirs[0].checkin if theirs else None
+        return ('missed' if closed else 'waiting'), None
+
+    found, seen = [], set()
+    rows = event.positions.filter(person__isnull=False).select_related('person')
+    signups = event.signups.select_related('person')
+    for who, items in (('chief', [row for row in rows if row.is_chief]), ('named', [row for row in rows if not row.is_chief]),
+                       ('stagehand', list(signups))):
+        for item in items:
+            if item.person_id in seen:
+                continue
+            seen.add(item.person_id)
+            state, since = state_of(item.person)
+            found.append(Turnout(item.person, who, state, since, hours.get(item.person_id), item))
+    walked = get_user_model().objects.filter(pk__in=[pk for pk in [*records, *hours] if pk not in seen])
+    for person in walked:
+        state, since = state_of(person)
+        found.append(Turnout(person, 'walk-up', state, since, hours.get(person.pk)))
+    return found
 
 
 def on_crew(user, event):
-    """Who writes the patch and the pull list: anyone in a position, and whoever fills positions."""
+    """Who writes the patch and the pull list: anyone on the crew, and whoever can change the crew."""
     return user.has_perm('events.assign_positions', event) or event.positions.filter(person=user).exists()
 
 
@@ -187,13 +315,13 @@ def check_in(user, event):
         if already is not None:
             raise Refused("%s is already checked in to %s." % (user, already.event))
         return CrewAttendanceRecord.objects.create(
-            user=user, event=event, position=event.positions.filter(person=user).order_by('role__order').first())
+            user=user, event=event, position=event.positions.filter(person=user).first())
 
 
 def categories_on(event):
     """What hours on an event can go under, in the categories' own order: what is booked on it, what its positions are
     for, and projection at a movie, since LNL's own showings book no service. Check-out and typed hours both offer these."""
-    found = Q(crew_roles__positions__event=event)
+    found = Q(crew_areas__position__event=event)
     if isinstance(event, Event2019):
         found |= Q(service__serviceinstance__event=event)
     else:
@@ -204,15 +332,15 @@ def categories_on(event):
 
 
 def categories_for(record):
-    """What someone checking out can file hours under: their positions' categories first, then the event's. Returns
+    """What someone checking out can file hours under: their own departments first, then the event's. Returns
     ``(categories, theirs)``."""
     theirs = list(areas_of(record.user, record.event))
     return theirs + [category for category in categories_on(record.event) if category not in theirs], theirs
 
 
 def suggested_split(record, total):
-    """``{category: hours}`` to fill the check-out form in with. Someone whose positions are all in one category did
-    that; anyone else says for themselves."""
+    """``{category: hours}`` to fill the check-out form in with. Someone who covers one department did that; anyone else
+    says for themselves."""
     _, theirs = categories_for(record)
     return {theirs[0]: total} if len(theirs) == 1 else {}
 
@@ -303,7 +431,7 @@ def may_fix(user, record):
 
 
 def categories_to_share(user, event):
-    """What someone can share their hours on an event between: their positions' categories, the event's, and any their hours
+    """What someone can share their hours on an event between: their departments, the event's, and any their hours
     are in already."""
     found = [*areas_of(user, event), *categories_on(event),
              *(category for category in split_of(user, event) if category is not None)]
@@ -311,6 +439,6 @@ def categories_to_share(user, event):
 
 
 def can_sign_up(user, event):
-    """Signing up says who to expect. It holds nobody to anything, and nobody needs it to turn up."""
-    return event.state == State.CONFIRMED and event.kind.checkin_allowed \
-        and checkin.last_end(event) > timezone.now() and may_check_in(user, event)
+    """Signing up as a stagehand says who to expect. It holds nobody to anything, and nobody needs it to turn up. It opens
+    as soon as the person can see the event, and closes once it is over or called off."""
+    return event.state in (*UNDECIDED, State.CONFIRMED) and event.kind.checkin_allowed and checkin.last_end(event) > timezone.now() and may_check_in(user, event)

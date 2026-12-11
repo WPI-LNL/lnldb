@@ -1,7 +1,7 @@
 """The "My" pages (``/my/...``): a person's own events, clients, crew chief reports, hours, office hours and the
 client's post-event survey.
 
-Crew chief pages here check that the person leads the event (``crew.led_event``) rather than a permission, so a
+Crew chief pages here check that the person leads the event (``crew.chief_event``) rather than a permission, so a
 chief can do these things for their own events only.
 """
 from __future__ import unicode_literals
@@ -24,7 +24,7 @@ from emails.generators import generate_selfservice_notice_email
 from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
 from events import surveys
-from events.crew import led_event, leads_of
+from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
 from events.states import OVER
 from helpers.util import curry_class
@@ -91,7 +91,7 @@ def myorgform(request):
 def myevents(request):
     """My events: what the person chiefed, the events of their clients, what they submitted, and their hours."""
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
-               'led': leads_of(request.user).select_related('event__location').order_by('-event__datetime_start'),
+               'led': chiefs_of(request.user).select_related('event__location').order_by('-event__datetime_start'),
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related('events__location'),
                'submitted_events': request.user.submitter.select_related('location').all(),
@@ -114,7 +114,7 @@ def hours_list(request, eventid):
     context = {}
     user = request.user
 
-    event = led_event(user, eventid)
+    event = chief_event(user, eventid)
     if event is None:
         return HttpResponse("You must not have cc'd this event, or it's closed")
     context['event'] = event
@@ -134,7 +134,7 @@ def hours_mk(request, eventid):
     context = {}
 
     user = request.user
-    event = led_event(user, eventid)
+    event = chief_event(user, eventid)
     if event is None:
         return HttpResponse("This event must not have been yours, or is closed")
 
@@ -160,7 +160,7 @@ def hours_edit(request, eventid, userid):
     """Change one person's hours on an event you chief."""
     context = {}
     user = request.user
-    event = led_event(user, eventid)
+    event = chief_event(user, eventid)
     if event is None:
         return HttpResponse("You must not have cc'd this event, or it's closed")
 
@@ -192,7 +192,7 @@ def hours_bulk(request, eventid):
     """Hours for many people at once, on an event you chief."""
     context = {}
     user = request.user
-    event = led_event(user, eventid)
+    event = chief_event(user, eventid)
     if event is None:
         return HttpResponse("You must not have cc'd this event, or it's closed")
     context['msg'] = "Bulk hours entry"

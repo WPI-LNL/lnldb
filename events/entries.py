@@ -66,7 +66,7 @@ class Entry:
 def with_occurrences(events):
     """Events and the occurrences of them that show on calendars."""
     ids = list(events.values_list('pk', flat=True))
-    return [*events.select_related('location__building').prefetch_related('org', 'positions__role', 'positions__person')
+    return [*events.select_related('location__building').prefetch_related('org', 'positions__areas__category', 'positions__person')
             .order_by('datetime_start'),
             *EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).select_related('event', 'location')
             .order_by('start')]

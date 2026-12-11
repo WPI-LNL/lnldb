@@ -10,11 +10,11 @@ from django.utils import timezone
 from data.navigation import EVENT_VIEWS
 from data.tests.util import ViewTestCase
 from events.lists import LISTS, needs_chief
-from events.models import BaseEvent, CrewRole, EventKind, Position
+from events.models import BaseEvent, EventKind
 from events.states import State
 from events.views.list import between, paginate_helper
 
-from .generators import Event2019Factory
+from .generators import crew_row, Event2019Factory
 
 DAY = datetime.timedelta(days=1)
 
@@ -102,11 +102,11 @@ class HelperTests(TestCase):
         self.assertNotIsInstance(page.paginator.object_list, list)  # a list means every event was loaded to sort them
         self.assertIsInstance(paginate_helper(BaseEvent.objects.all(), 1, 'num_crew_needing_reports').paginator.object_list, list)
 
-    def test_needs_chief_counts_open_lead_positions(self):
+    def test_needs_chief_counts_wanted_crew_chiefs(self):
         event = Event2019Factory.create(state=State.CONFIRMED)
         everything = type(event).objects.all()
         self.assertEqual(needs_chief(everything).count(), 1)
-        position = Position.objects.create(event=event, role=CrewRole.default_lead(), person=event.submitted_by)
+        crew_row(event=event, tier='chief', person=event.submitted_by)
         self.assertEqual(needs_chief(everything).count(), 0)
-        Position.objects.create(event=event, role=position.role)
+        crew_row(event=event, tier='chief')
         self.assertEqual(needs_chief(everything).count(), 1)

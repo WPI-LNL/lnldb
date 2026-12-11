@@ -103,7 +103,7 @@ def orgdetail(request, org_id):
     context['can_check'] = request.user.has_perm('events.edit_org_billing', org) \
         and request.user.has_perm('events.edit_org_members', org)
     context['events'] = BaseEvent.objects.filter(org=org).prefetch_related('hours__user', 
-                                                                           'positions__role', 'positions__person',
+                                                                           'positions__areas__category', 'positions__person',
                                                                            'location', 'org')
     return render(request, 'org_detail.html', context)
 

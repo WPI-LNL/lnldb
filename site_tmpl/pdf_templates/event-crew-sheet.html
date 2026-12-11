@@ -16,10 +16,10 @@
     </table>
 {% endif %}
 {% if event.positions.exists %}
-    <h3>Positions</h3>
+    <h3>Crew</h3>
     <table>
         {% for position in event.positions.all %}
-            <tr><td width="30%"><b>{{ position.role }}</b>{% if position.note %} ({{ position.note }}){% endif %}</td><td width="35%">{{ position.person|default:"Open" }}</td><td width="35%">{% if position.call_time %}Call {{ position.call_time|when }}{% endif %}</td></tr>
+            <tr><td width="30%"><b>{{ position.job }}</b>{% if position.departments %}<br>{{ position.departments }}{% endif %}{% if position.note %} ({{ position.note }}){% endif %}</td><td width="35%">{{ position.person|default:"Wanted" }}</td><td width="35%">{% if position.call_time %}Call {{ position.call_time|when }}{% endif %}</td></tr>
         {% endfor %}
     </table>
 {% endif %}

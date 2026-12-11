@@ -20,7 +20,7 @@
             <section>
                 <h2>{{ event.event_name }}</h2>
                 <p class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</p>
-                <ul>{% for opening in item.openings %}<li>{{ opening.role }}{% if opening.position.note %} <span class="text-body-secondary">{{ opening.position.note }}</span>{% endif %}</li>{% endfor %}</ul>
+                <ul>{% for opening in item.openings %}<li>{{ opening.job }}{% if opening.position.note %} <span class="text-body-secondary">{{ opening.position.note }}</span>{% endif %}</li>{% endfor %}</ul>
             </section>
         {% endwith %}{% empty %}<p class="lnl-empty">Nothing is open.</p>{% endfor %}
     </div>

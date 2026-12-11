@@ -17,7 +17,7 @@ class EventUserPermLogic(PermissionLogic):
     @staticmethod
     def events_of(user):
         """The events someone submitted, asked for or leads, 2012 ones included."""
-        return Q(submitted_by=user) | Q(contact=user) | Q(positions__person=user, positions__role__is_lead=True) \
+        return Q(submitted_by=user) | Q(contact=user) | Q(positions__person=user, positions__tier='chief') \
             | Q(Event___crew_chief=user)
 
     def has_perm(self, user_obj, perm, obj=None):

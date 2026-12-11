@@ -475,9 +475,10 @@ class BaseEvent(PolymorphicModel):
             for org in orgs:
                 desc += org.name + ", "
             desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
-        if self.leads:
+        if self.chiefs:
             desc += "Crew Chiefs: %s.\n" % ", ".join(
-                lead.person.get_full_name() + (" [%s]" % lead.note if lead.note else "") for lead in self.leads)
+                chief.person.get_full_name() + (" [%s]" % chief.departments if chief.areas.all() else "")
+                for chief in self.chiefs)
         if self.description:
             desc += self.description[0:50] + "..." if (len(self.description) > 50) else self.description
             desc += "\n"
@@ -506,14 +507,14 @@ class BaseEvent(PolymorphicModel):
         return "event" + str(self.id) + "@lnldb"
 
     @property
-    def leads(self):
-        """The lead positions that have a person: the event's crew chiefs. Prefetch ``positions__role`` and
-        ``positions__person`` to show them for many events."""
-        return [position for position in self.positions.all() if position.person_id and position.role.is_lead]
+    def chiefs(self):
+        """The event's crew chiefs: the chief rows that have a person. Prefetch ``positions__person`` and
+        ``positions__areas__category`` to show them for many events."""
+        return [position for position in self.positions.all() if position.person_id and position.is_chief]
 
     @property
     def crew_needing_reports(self):
-        """The lead positions whose person still owes this event a report."""
+        """The crew chiefs who still owe this event a report."""
         from events.reports import missing_on
         return missing_on(self)
 
@@ -1930,19 +1931,17 @@ class Hours(models.Model):
 
 
 class CrewRole(models.Model):
-    """What someone can be on an event: crew chief, LD, A1, rigger. Edited in the admin. Code reads the boxes, never a
-    role's name. A lead is in charge of the event: they assign positions, get the lead notices and owe a report."""
+    """A job someone on the crew can do: LD, A1, rigger. Edited in the admin. Code never reads a role's name. Each belongs
+    to a department, so picking a role for someone puts them in its department. Crew chief isn't a role: it is the
+    crew row's tier (``Position.tier``)."""
     name = models.CharField(max_length=48, unique=True)
     order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists. Lowest first.")
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='crew_roles',
-                                 help_text="What their hours count as, and whose files and notes they can edit.")
-    is_lead = models.BooleanField(default=False, help_text="In charge of the event, like a crew chief.")
-    requires_active = models.BooleanField(default=False, help_text="Giving it to someone who isn't an active member "
-                                                                   "asks for a reason.")
+                                 help_text="The department it belongs to.")
     required_training = models.ForeignKey(
         'members.TrainingType', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
         help_text="Giving it to someone without this training asks for a reason.")
-    active = models.BooleanField(default=True, help_text="Offered for new positions. Untick a role instead of "
+    active = models.BooleanField(default=True, help_text="Offered for new crew. Untick a role instead of "
                                                          "deleting it, so past events keep it.")
 
     class Meta:
@@ -1951,40 +1950,92 @@ class CrewRole(models.Model):
     def __str__(self):
         return self.name
 
-    @classmethod
-    def default_lead(cls):
-        return cls.objects.filter(is_lead=True, active=True).first() or cls.objects.filter(is_lead=True).first()
 
-
-@reversion.register()
+@reversion.register(follow=['areas'])
 class Position(models.Model):
-    """One job on an event, and who has it, or nobody while it is open (``events/crew.py``). On a group instead of an
-    event, it is copied onto each of the group's events, and ``from_group`` is what it was copied from."""
+    """One person on an event's crew, or one still wanted (``events/crew.py``). A **crew chief** is in charge: they owe a
+    report and can change the event and its crew. **Named crew** are expected to show up for a job. Either covers one or
+    more departments (``PositionArea``), and a chief can be marked as the lead of any of them, which is only a label.
+    Stagehands have no row: they sign up (``CrewSignup``) or just check in.
+
+    On a group instead of an event, it is copied onto each of the group's events, and ``from_group`` is what it was
+    copied from."""
+    CHIEF = 'chief'
+    NAMED = 'named'
+    TIERS = ((CHIEF, 'Crew chief'), (NAMED, 'Named crew'))
+
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name='positions')
     group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='positions')
-    role = models.ForeignKey(CrewRole, on_delete=models.PROTECT, related_name='positions')
+    tier = models.CharField(max_length=8, choices=TIERS, default=NAMED)
+    roles = models.ManyToManyField(CrewRole, blank=True, related_name='holders',
+                                   help_text="Their jobs, if any, such as LD or A1. Each belongs to a department.")
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
-                               related_name='positions')
+                               related_name='positions', help_text="Leave empty while somebody is still wanted.")
     note = models.CharField(max_length=128, blank=True, help_text="For a one-off job, or to tell two apart.")
-    call_time = models.DateTimeField(null=True, blank=True, help_text="When to arrive. Hours don't depend on it.")
+    call_time = models.DateTimeField(null=True, blank=True,
+                                     help_text="When to arrive, if they were given a time. Hours don't depend on it.")
     occurrences = models.ManyToManyField('EventOccurrence', blank=True, related_name='positions',
                                          help_text="The parts of the event they are called for. None means all of it.")
     override_reason = models.CharField(max_length=255, blank=True,
-                                       help_text="Why this person, when the role asks for someone else.")
+                                       help_text="Why this person, when the job asks for someone else.")
     from_group = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, editable=False,
                                    related_name='copies')
 
     class Meta:
-        ordering = ['role__order', 'pk']
+        ordering = ['tier', 'pk']  # crew chiefs first
+        constraints = [
+            models.UniqueConstraint(fields=['event', 'person'], name='one_crew_row_per_person_and_event'),
+            models.UniqueConstraint(fields=['group', 'person'], name='one_crew_row_per_person_and_group'),
+        ]
 
     def __str__(self):
-        return '%s%s: %s' % (self.role, ' (%s)' % self.note if self.note else '', self.person or 'open')
+        return '%s%s: %s' % (self.job, ' (%s)' % self.note if self.note else '', self.person or 'wanted')
+
+    @property
+    def is_chief(self):
+        return self.tier == self.CHIEF
+
+    @property
+    def job(self):
+        """What they are, in a few words: "Crew chief", "Crew chief, LD", "A1, A2" or "Named crew". Prefetch ``roles``
+        to show it for many rows."""
+        roles = [role.name for role in self.roles.all()]
+        if self.is_chief:
+            return ', '.join(['Crew chief', *roles])
+        return ', '.join(roles) or 'Named crew'
+
+    @property
+    def departments(self):
+        """Their departments as words, the leads marked: "Lighting (lead), Sound". Prefetch ``areas__category``."""
+        return ', '.join('%s%s' % (area.category, ' (lead)' if area.is_lead else '') for area in self.areas.all())
+
+    @property
+    def lead_label(self):
+        """The departments they lead, as "Lighting lead", or "" when none. Prefetch ``areas__category``."""
+        return ', '.join('%s lead' % area.category for area in self.areas.all() if area.is_lead)
 
     def save(self, *args, **kwargs):
         """Once somebody has it, nobody is waiting for it."""
         super().save(*args, **kwargs)
         if self.person_id:
             self.interests.all().delete()
+
+
+@reversion.register()
+class PositionArea(models.Model):
+    """A department someone on the crew covers, and whether they are its lead. Being lead only tells people who is in
+    charge of that department; it changes nothing else."""
+    position = models.ForeignKey(Position, on_delete=models.CASCADE, related_name='areas')
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='crew_areas')
+    is_lead = models.BooleanField(default=False, verbose_name="Lead",
+                                  help_text="In charge of this department. A label only.")
+
+    class Meta:
+        ordering = ['category__order', 'category__name']
+        constraints = [models.UniqueConstraint(fields=['position', 'category'], name='one_area_per_crew_row_and_category')]
+
+    def __str__(self):
+        return '%s%s' % (self.category, ' (lead)' if self.is_lead else '')
 
 
 class PositionInterest(models.Model):

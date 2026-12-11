@@ -18,14 +18,11 @@ def _plural(n, word):
 
 def chiefs_missing(event):
     """
-    How many crew chiefs the event still needs, by the Needs a chief list's rule
-    (events.lists.needs_chief): its open lead positions, or one if it has no
-    lead position at all. A kind that needs no crew, such as a rental, needs none.
+    Why the event still needs a crew chief, as short sentences, by the Needs a chief list's rule
+    (``events.crew.chief_gaps``): none at all, a booked department no chief covers, or one still wanted.
     """
-    if not event.kind.needs_crew:
-        return 0
-    people = [person for person in event.positions.filter(role__is_lead=True).values_list('person', flat=True)]
-    return people.count(None) if people else 1
+    from events.crew import chief_gaps
+    return chief_gaps(event)
 
 
 def tab_flags(event, now=None):
@@ -39,7 +36,7 @@ def tab_flags(event, now=None):
         return {}
     if event.datetime_end > now:
         missing = chiefs_missing(event)
-        return {'crew': '%d needed' % missing} if missing else {}
+        return {'crew': 'chief needed'} if missing else {}
     missing = event.num_crew_needing_reports
     return {'reports': '%d due' % missing} if missing else {}
 
@@ -66,7 +63,7 @@ def next_step(event, now=None):
                     else 'Confirmed. Starts in %s.' % timeuntil(event.datetime_start, now))
         missing = chiefs_missing(event)
         if missing:
-            sentence += ' Needs %s.' % _plural(missing, 'more crew chief')
+            sentence += ' Missing a crew chief: %s.' % '; '.join(missing)
             return 'attention', sentence
         return 'waiting', sentence
     if event.state in (State.CONFIRMED, State.HAPPENED):

@@ -1,5 +1,5 @@
-"""Open positions: members asking for them, exec choosing, and the full-screen board for general body meetings. The rules
-are in ``events/interest.py``."""
+"""Open positions: members asking for a wanted crew row, exec choosing, and the full-screen board for general body
+meetings. The rules are in ``events/interest.py``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -18,7 +18,7 @@ from helpers.revision import set_revision_comment
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def open_positions(request):
-    """Every open position on the confirmed events someone can see. They ask for one here."""
+    """Everything wanted on the confirmed events someone can see. They ask for it here."""
     return render(request, 'open_positions.html', {
         'events': interest.openings(request.user), 'sees': request.user.has_perm('events.see_crew_interest')})
 
@@ -33,8 +33,8 @@ def board(request):
 @login_required
 @require_POST
 def ask(request, position_id=None, event_id=None):
-    """Say you are interested in a position, change your note, or take it back (``withdraw``). ``event_id`` asks to be crew
-    chief of an event that has no lead position yet."""
+    """Say you are interested in a wanted row, change your note, or take it back (``withdraw``). ``event_id`` asks to be
+    crew chief of an event that is missing one, for the ``department`` posted."""
     if position_id is not None:
         position = get_object_or_404(Position, pk=position_id, event__isnull=False)
         event = position.event
@@ -47,25 +47,28 @@ def ask(request, position_id=None, event_id=None):
         messages.info(request, "Taken back.")
         return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
     if position is None:
-        # Someone may have asked a moment ago, which made the position
-        position = event.positions.filter(role__is_lead=True, person__isnull=True).first()
-        if position is None and not interest.wants_lead(event):
+        department = interest.department_from(request.POST.get('department'))
+        # Someone may have asked a moment ago, which made the row
+        wanted = event.positions.filter(tier=Position.CHIEF, person__isnull=True)
+        position = (wanted.filter(areas__category=department) if department else wanted).first()
+        if position is None and not interest.wants_chief(event, department):
             messages.error(request, "%s isn't looking for a crew chief." % event)
             return HttpResponseRedirect(reverse('events:open-positions'))
-        position = position or interest.missing_lead(event)
+        position = position or interest.missing_chief(event, department)
     if not interest.is_open(position):
         messages.error(request, "That position has just been filled.")
     else:
         PositionInterest.objects.update_or_create(position=position, person=request.user,
                                                   defaults={'note': request.POST.get('note', '')[:255]})
-        messages.success(request, "Thanks! Exec can see you're interested in %s for %s." % (position.role, event))
+        messages.success(request, "Thanks! Exec can see you're interested in %s for %s." % (
+            interest.describe(position), event))
     return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
 
 
 @login_required
 @permission_required('events.see_crew_interest', raise_exception=True)
 def choose(request, position_id):
-    """Who asked for a position, with what helps to choose, and giving it to one of them."""
+    """Who asked for a wanted row, with what helps to choose, and giving it to one of them."""
     position = get_object_or_404(Position, pk=position_id, event__isnull=False)
     assigns = request.user.has_perm('events.assign_positions', position.event)
     people = interest.candidates(position)
@@ -78,11 +81,12 @@ def choose(request, position_id):
             return HttpResponseRedirect(reverse('events:open-positions'))
         if form.is_valid():
             person = form.cleaned_data['person']
-            set_revision_comment('%s is %s' % (person, position.role), None)
+            job, event = interest.describe(position), position.event
+            set_revision_comment('%s is %s' % (person, job), None)
             interest.assign(position, person, form.cleaned_data['reason'])
-            position.event.save()  # saving the event gives the change a revision in its history
-            messages.success(request, "%s is %s for %s, and has been told." % (person, position.role, position.event))
+            event.save()  # saving the event gives the change a revision in its history
+            messages.success(request, "%s is %s for %s, and has been told." % (person, job, event))
             return HttpResponseRedirect(reverse('events:open-positions'))
     return render(request, 'position_candidates.html', {
-        'position': position, 'event': position.event, 'people': people, 'form': form,
+        'position': position, 'job': interest.describe(position), 'event': position.event, 'people': people, 'form': form,
         'assigns': assigns and interest.is_open(position)})

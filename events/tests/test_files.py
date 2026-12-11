@@ -9,10 +9,10 @@ from pypdf import PdfReader
 
 from data.tests.util import ViewTestCase
 from events import copying
-from events.models import CrewRole, EventAttachment, FileType, Hours, PatchRow, Position, PullItem
+from events.models import EventAttachment, FileType, Hours, PatchRow, PullItem
 from events.states import State
 
-from .generators import Event2019Factory, OrgFactory
+from .generators import crew_row, Event2019Factory, OrgFactory
 
 
 def picture(name='gala.png'):
@@ -85,7 +85,7 @@ class FileTests(ViewTestCase):
         self.allow('view_events')
         for name in ('events:patch', 'events:pull-list'):
             self.assertEqual(self.client.get(reverse(name, args=[self.event.pk])).status_code, 403)
-        Position.objects.create(event=self.event, role=CrewRole.objects.get(name='A1'), person=self.user)
+        crew_row(event=self.event, roles=['A1'], person=self.user)
         for name in ('events:patch', 'events:pull-list'):
             self.assertOk(self.client.get(reverse(name, args=[self.event.pk])))
         self.post_list('events:patch', 'patch', {'channel': '1', 'source': 'Kick', 'input': 'D6'},
@@ -104,10 +104,10 @@ class FileTests(ViewTestCase):
         self.assertNotContains(self.client.get(workorder), 'Pull list')
         PatchRow.objects.create(event=self.event, channel='2', source='Snare')
         PullItem.objects.create(event=self.event, quantity=4, item='XLR, 25 ft')
-        Position.objects.create(event=self.event, role=CrewRole.objects.get(name='A1'))
+        crew_row(event=self.event, roles=['A1'])
         self.event.occurrences.create(name='Strike', start=self.event.datetime_end, end=self.event.datetime_end)
         page = self.client.get(workorder)
-        for words in ('Snare', 'XLR, 25 ft', 'A1', 'Open', 'Strike'):
+        for words in ('Snare', 'XLR, 25 ft', 'A1', 'Wanted', 'Strike'):
             self.assertContains(page, words)
         drawn = PdfReader(io.BytesIO(self.client.get(reverse('events:pdf', args=[self.event.pk])).content))
         self.assertIn('XLR, 25 ft', drawn.pages[-1].extract_text())

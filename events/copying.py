@@ -150,23 +150,35 @@ def _copy_lines(event, copy):
     copy.applied_discounts.add(*[row.discount for row in event.discount_rows.filter(automatic=False)])
 
 
+def _copy_crew_row(position, person, **where):
+    """A copy of a crew row, for ``person`` or wanted: its tier, the roles still offered, and its departments."""
+    new = Position(tier=position.tier, person=person, note=position.note, **where)
+    new.told_with_group = True  # each person is told once about all their copies
+    new.save()
+    new.roles.set([role for role in position.roles.all() if role.active])
+    crew.set_areas(new, [area.category for area in position.areas.all()],
+                   [area.category for area in position.areas.all() if area.is_lead])
+    return new
+
+
+def _keeps(position, person):
+    """Whether a copy keeps the person. Someone who shouldn't have the job any more, because they aren't active or their
+    training ran out, leaves it wanted."""
+    return person is not None and person.is_active and not crew.assignment_cautions(
+        position.tier, [role for role in position.roles.all() if role.active], person)
+
+
 def _copy_positions(event, copy, days, what, parts, positions_from):
-    """Its positions, open or with their people. Someone who shouldn't have the role any more, because they aren't active
-    or their training ran out, leaves it open."""
-    for position in event.positions.select_related('role', 'person').prefetch_related('occurrences'):
-        if not position.role.active:
-            continue
+    """Its crew, wanted or with their people."""
+    for position in event.positions.select_related('person').prefetch_related('occurrences', 'roles', 'areas__category'):
         person = position.person if what.positions == WITH_PEOPLE else None
-        if person is not None and (not person.is_active or crew.assignment_cautions(position.role, person)):
-            person = None
-        new = Position(event=copy, role=position.role, person=person, note=position.note,
-                       call_time=shifted(position.call_time, days) if what.times else None,
-                       from_group=positions_from.get(position.from_group_id))
-        new.told_with_group = True  # each person is told once about all their copies
-        new.save()
+        person = person if _keeps(position, person) else None
+        new = _copy_crew_row(position, person, event=copy,
+                             call_time=shifted(position.call_time, days) if what.times else None,
+                             from_group=positions_from.get(position.from_group_id))
         new.occurrences.set([parts[part.pk] for part in position.occurrences.all() if part.pk in parts])
         if person is not None:
-            what.people.setdefault(person, []).append((position.role, copy))
+            what.people.setdefault(person, []).append((position.job, copy))
 
 
 def _copy_files(event, copy):
@@ -199,16 +211,10 @@ def copy_group(group, days, what, user, name):
                                          location=group.location, notes=group.notes if what.notes else '')
         positions = {}
         if what.positions:
-            for position in group.positions.select_related('role', 'person'):
+            for position in group.positions.select_related('person').prefetch_related('roles', 'areas__category'):
                 person = position.person if what.positions == WITH_PEOPLE else None
-                if not position.role.active:
-                    continue
-                if person is not None and (not person.is_active or crew.assignment_cautions(position.role, person)):
-                    person = None
-                new = Position(group=copy, role=position.role, person=person, note=position.note)
-                new.told_with_group = True
-                new.save()
-                positions[position.pk] = new
+                positions[position.pk] = _copy_crew_row(position, person if _keeps(position, person) else None,
+                                                        group=copy)
         events = [copy_event(event, days, what, user, group=copy, positions_from=positions)
                   for event in events_to_copy(group)]
     return copy, events

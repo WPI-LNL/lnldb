@@ -1,4 +1,4 @@
-"""The crew pages: who does what on an event, signing up, checking in and out, and a person's own calls. The rules are in
+"""The crew pages: who is on an event's crew, signing up as a stagehand, checking in and out, and a person's own calls. The rules are in
 ``events/crew.py``. The check-in pages are made for a phone first, since that is what crew have on them."""
 from datetime import datetime, timedelta
 
@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 from events import checkin as checkin_rules
 from events import crew
 from events.forms import (AttachmentForm, BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm,
-                          CrewCheckoutForm, PositionForm, RequestsForm, SignupForm)
+                          CrewCheckoutForm, CrewFormSet, PositionForm, RequestsForm, SignupForm)
 from events.models import BaseEvent, CrewAttendanceRecord, CrewSignup, EventAttachment, EventGroup, Position
 from events.workflow import Refused
 from helpers.challenges import is_officer
@@ -38,50 +38,56 @@ def _notice(request, title, body=''):
             '<p>%s</p>' % body if body else '', reverse('events:crew-tracker'))}))
 
 
-# --- Positions ------------------------------------------------------------------------------------------------------
+# --- The crew -------------------------------------------------------------------------------------------------------
 
 @login_required
 def positions(request, id):
-    """Who does what on an event. Exec and the event's leads fill positions; a lead manages all of them."""
+    """Who is on an event's crew. Officers and any of the event's crew chiefs change all of it."""
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm('events.assign_positions', event):
         raise PermissionDenied
     if event.closed:
         messages.error(request, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
-    mk = inlineformset_factory(BaseEvent, Position, form=PositionForm, extra=2, fk_name='event')
+    mk = inlineformset_factory(BaseEvent, Position, form=PositionForm, formset=CrewFormSet, extra=2, fk_name='event')
     mk.form = curry_class(PositionForm, parent=event)
     formset = mk(request.POST or None, instance=event)
     if request.method == 'POST' and formset.is_valid():
-        set_revision_comment('Edited positions', None)
+        set_revision_comment('Edited the crew', None)
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
-        for sentence in crew.clashes(event.positions.prefetch_related('occurrences__location')):
+        rows = list(event.positions.prefetch_related('occurrences__location'))
+        for sentence in crew.clashes(rows) + crew.double_leads(rows):
             messages.warning(request, sentence)
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
-    return render(request, 'formset_crispy_positions.html', {'formset': formset, 'event': event, 'msg': "Positions"})
+    return render(request, 'formset_crispy_positions.html', {'formset': formset, 'event': event, 'msg': "Crew"})
 
 
 @login_required
 def group_positions(request, id):
-    """The positions a group's events share. Each event gets a copy that it can change."""
+    """The crew a group's events share. Each event gets a copy that it can change."""
     group = get_object_or_404(EventGroup, pk=id)
     if not request.user.has_perm('events.assign_positions'):
         raise PermissionDenied
-    mk = inlineformset_factory(EventGroup, Position, form=PositionForm, extra=2, fk_name='group')
+    mk = inlineformset_factory(EventGroup, Position, form=PositionForm, formset=CrewFormSet, extra=2, fk_name='group')
     mk.form = curry_class(PositionForm, parent=group)
     formset = mk(request.POST or None, instance=group)
     if request.method == 'POST' and formset.is_valid():
         before = {position.pk: position.person for position in group.positions.select_related('person')}
+        saved = []
         for position in formset.save(commit=False):
-            new = position.pk is None
+            saved.append((position, position.pk is None))
             position.save()
+        formset.save_m2m()  # the roles and departments, which the copies take
+        for position, new in saved:
             crew.save_group_position(position, old_person=before.get(position.pk), new=new)
         for position in formset.deleted_objects:
             crew.drop_group_position(position, old_person=before.get(position.pk))
+        for sentence in crew.double_leads(list(group.positions.all())):
+            messages.warning(request, sentence)
         return HttpResponseRedirect(reverse('events:group', args=[group.pk]))
     return render(request, 'formset_crispy_positions.html', {
-        'formset': formset, 'event': group, 'group': group, 'msg': "Positions for the whole group"})
+        'formset': formset, 'event': group, 'group': group, 'msg': "Crew for the whole group"})
 
 
 @login_required
@@ -113,25 +119,26 @@ def my_area(request, id):
 
 @login_required
 def sign_up(request, id):
-    """ "I'm coming": tells the leads who to expect. Not binding, and anyone can still turn up without it."""
+    """Signing up as a stagehand: tells the crew chiefs who to expect. Not binding, and anyone can still turn up without
+    it."""
     event = get_object_or_404(BaseEvent, pk=id)
     if not crew.can_sign_up(request.user, event):
         raise PermissionDenied
     mine = CrewSignup.objects.filter(event=event, person=request.user).first()
     if request.method == 'POST' and 'cancel' in request.POST:
         CrewSignup.objects.filter(event=event, person=request.user).delete()
-        return HttpResponseRedirect(reverse('my:calls'))
+        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
     form = SignupForm(request.POST or None, instance=mine or CrewSignup(event=event, person=request.user))
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, "See you there! The crew chiefs can see you're coming.")
-        return HttpResponseRedirect(reverse('my:calls'))
+        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
     return render(request, 'event_signup.html', {'event': event, 'form': form, 'mine': mine})
 
 
 @login_required
 def my_calls(request):
-    """Where a person is expected, soonest first: their positions and what they signed up for."""
+    """Where a person is expected, soonest first: their crew rows and what they signed up for as a stagehand."""
     unfinished = CrewAttendanceRecord.objects.filter(user=request.user, forgot=True, checkout__isnull=True) \
         .select_related('event')
     return render(request, 'mycalls.html', {'calls': crew.calls_of(request.user, timezone.now() - timedelta(hours=12)),
@@ -259,10 +266,10 @@ def remove_checkin(request, record_id):
 @login_required
 def bulk_checkin(request):
     """ Scan or swipe ID cards to check people in and out at the door, for an event with check-in open now. Officers can
-    open it for any, and leads for their own. """
+    open it for any, and crew chiefs for their own. """
     events = checkin_rules.open_events()
     if not is_officer(request.user):
-        events = events.filter(pk__in=crew.leads_of(request.user).values('event'))
+        events = events.filter(pk__in=crew.chiefs_of(request.user).values('event'))
     if request.GET.get('id'):
         event = events.filter(pk=request.GET['id']).first() if request.GET['id'].isdigit() else None
         if event is None:

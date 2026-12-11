@@ -144,15 +144,31 @@ class ServiceInstanceFactory(DjangoModelFactory):
 
 
 class LeadFactory(DjangoModelFactory):
-    """Someone in charge of an event: a lead position. ``crew_chief`` is who."""
+    """A crew chief on an event: a chief crew row. ``crew_chief`` is who, and ``departments`` the categories they cover,
+    if any."""
     class Meta:
         model = Position
 
     event = SubFactory(Event2019Factory)
 
     @classmethod
-    def _create(cls, model_class, *args, crew_chief=None, **kwargs):
-        return super()._create(model_class, *args, person=crew_chief, role=CrewRole.default_lead(), **kwargs)
+    def _create(cls, model_class, *args, crew_chief=None, departments=(), **kwargs):
+        position = super()._create(model_class, *args, person=crew_chief, tier=Position.CHIEF, **kwargs)
+        for category in departments:
+            position.areas.create(category=category)
+        return position
+
+
+def crew_row(tier=Position.NAMED, roles=(), departments=(), leads=(), **values):
+    """A crew row with its roles (``CrewRole`` rows or their names) and departments, as the Edit crew page saves one: a
+    role puts it in its department, and so does leading one."""
+    position = Position.objects.create(tier=tier, **values)
+    roles = [CrewRole.objects.get(name=role) if isinstance(role, str) else role for role in roles]
+    position.roles.set(roles)
+    leads = list(leads)
+    for category in dict.fromkeys([*departments, *(role.category for role in roles if role.category_id), *leads]):
+        position.areas.create(category=category, is_lead=category in leads)
+    return position
 
 
 class CCReportFactory(DjangoModelFactory):

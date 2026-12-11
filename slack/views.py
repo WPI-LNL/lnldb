@@ -82,12 +82,15 @@ def welcome_message():
 
 def cc_add_notification(position):
     """
-    Blocks for a Crew Chief add notification.
+    Blocks for the notice that someone is on an event's crew, as a crew chief or named crew.
     Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
 
-    :param position: their lead ``Position``
+    :param position: their crew row, a ``Position``
     """
-    text = "You've been added as a crew chief to the event *%s*." % position.event.event_name
+    if position.is_chief:
+        text = "You've been added as a crew chief to the event *%s*." % position.event.event_name
+    else:
+        text = "You've been added to the crew of the event *%s*: %s." % (position.event.event_name, position.job)
     if position.call_time:
         text += " Be there at *%s*." % date_format(timezone.localtime(position.call_time), 'M j, Y \\a\\t g:i A')
 
@@ -136,6 +139,8 @@ def cc_add_notification(position):
             ]
         }
     ]
+    if not position.is_chief:
+        blocks[-1]["elements"].pop()  # only crew chiefs write a report
 
     return blocks
 

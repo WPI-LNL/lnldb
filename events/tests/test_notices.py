@@ -7,10 +7,10 @@ from django.utils import timezone
 
 from accounts.models import UserPreferences
 from events import workflow
-from events.models import BaseEvent, CrewRole, CrewSignup, EventKind, Position
+from events.models import BaseEvent, CrewSignup, EventKind
 from events.states import State as S
 
-from .generators import Event2019Factory, UserFactory
+from .generators import crew_row, Event2019Factory, UserFactory
 
 
 class NoticeTests(TestCase):
@@ -24,7 +24,7 @@ class NoticeTests(TestCase):
         event = Event2019Factory.create(**dict(dict(
             event_name='Gala', state=state, datetime_start=now, datetime_end=now,
             contact=UserFactory.create(email='client@example.com')), **values))
-        Position.objects.create(event=event, role=CrewRole.objects.get(name='Crew chief'), person=self.chief)
+        crew_row(event=event, tier='chief', person=self.chief)
         CrewSignup.objects.create(event=event, person=self.helper)
         mail.outbox = []
         return event

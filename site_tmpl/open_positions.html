@@ -1,7 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags projection_marks %}
 {% comment %}
-    Open positions on confirmed events, where members say they want one (events/views/interest.py).
+    What is wanted on confirmed events, crew chiefs and named crew, where members say they want it (events/views/interest.py).
 {% endcomment %}
 
 {% block title %}Open positions | Lens and Lights at WPI{% endblock %}
@@ -18,12 +18,13 @@
             <div class="card-body">
                 {% for opening in item.openings %}
                     <div class="mb-3">
-                        <strong>{{ opening.role }}</strong>{% if opening.position.note %} <span class="text-body-secondary">{{ opening.position.note }}</span>{% endif %}
+                        <strong>{{ opening.job }}</strong>{% if opening.position.note %} <span class="text-body-secondary">{{ opening.position.note }}</span>{% endif %}
                         {% if opening.position.call_time %}<span class="text-body-secondary">· call {{ opening.position.call_time|when }}</span>{% endif %}
                         {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
                         {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
                         <form method="post" class="mt-1" action="{% if opening.position %}{% url 'events:ask-for-position' opening.position.pk %}{% else %}{% url 'events:ask-to-chief' event.pk %}{% endif %}">
                             {% csrf_token %}
+                            {% if opening.department %}<input type="hidden" name="department" value="{{ opening.department.pk }}">{% endif %}
                             <label class="form-label small mb-1" for="note-{{ event.pk }}-{{ forloop.counter }}">Note for exec, if you like</label>
                             <div class="d-flex gap-2">
                             <input class="form-control" id="note-{{ event.pk }}-{{ forloop.counter }}" name="note" maxlength="255" value="{{ opening.mine.note }}">

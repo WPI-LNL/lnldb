@@ -1359,19 +1359,35 @@ class EditHoursForm(forms.ModelForm):
 
 
 class PositionForm(forms.ModelForm):
-    """One position on an event, or on a group: the job, who has it, and when they are called. Leave the person empty for
-    an open position. Someone the role isn't meant for (``events.crew.assignment_cautions``) needs a reason."""
+    """One person on the crew of an event, or of a group: crew chief or named crew, their jobs and departments, and when
+    they are called. Leave the person empty while somebody is still wanted. Each row covers at least one department; a
+    role puts them in its own. Someone a chief's tier or a role isn't meant for (``events.crew.assignment_cautions``)
+    needs a reason."""
     person = AutoCompleteSelectField('Users', required=False)
-    call_time = forms.SplitDateTimeField(required=False)
+    roles = forms.ModelMultipleChoiceField(queryset=CrewRole.objects.none(), required=False,
+                                           widget=forms.CheckboxSelectMultiple, label="Roles")
+    departments = forms.ModelMultipleChoiceField(queryset=Category.objects.all(), required=False,
+                                                 widget=forms.CheckboxSelectMultiple, label="Departments")
+    leads = forms.ModelMultipleChoiceField(queryset=Category.objects.all(), required=False,
+                                           widget=forms.CheckboxSelectMultiple, label="Lead of",
+                                           help_text="Who is in charge of a department. Crew chiefs only, and only a label.")
+    call_time = forms.SplitDateTimeField(required=False, label="Call time",
+                                         help_text="Optional. Leave it empty when nobody gave them a time.")
 
     class Meta:
         model = Position
-        fields = ('role', 'person', 'note', 'call_time', 'occurrences', 'override_reason')
+        fields = ('tier', 'person', 'roles', 'departments', 'leads', 'note', 'call_time', 'occurrences',
+                  'override_reason')
         widgets = {'occurrences': forms.CheckboxSelectMultiple}
 
     def __init__(self, parent, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['role'].queryset = CrewRole.objects.filter(Q(active=True) | Q(pk=self.instance.role_id))
+        held = self.instance.roles.all() if self.instance.pk else CrewRole.objects.none()
+        self.fields['roles'].queryset = CrewRole.objects.filter(Q(active=True) | Q(pk__in=held)).distinct()
+        if self.instance.pk:
+            areas = list(self.instance.areas.select_related('category'))
+            self.initial['departments'] = [area.category for area in areas]
+            self.initial['leads'] = [area.category for area in areas if area.is_lead]
         parts = EventOccurrence.objects.filter(event=parent.pk) if isinstance(parent, BaseEvent) \
             else EventOccurrence.objects.none()
         if isinstance(parent, EventGroup):
@@ -1386,16 +1402,51 @@ class PositionForm(forms.ModelForm):
     def clean(self):
         from events.crew import assignment_cautions
         cleaned = super().clean()
-        cautions = assignment_cautions(cleaned.get('role'), cleaned.get('person'))
+        if self.cleaned_data.get('DELETE') or not self.has_changed() and not self.instance.pk:
+            return cleaned
+        tier, roles = cleaned.get('tier'), list(cleaned.get('roles') or ())
+        departments = list(cleaned.get('departments') or ())
+        leads = list(cleaned.get('leads') or ())
+        if leads and tier != Position.CHIEF:
+            self.add_error('leads', "Only a crew chief can be the lead of a department.")
+        # A role, or leading a department, puts them in it.
+        for category in [role.category for role in roles if role.category_id] + leads:
+            if category not in departments:
+                departments.append(category)
+        if not departments:
+            self.add_error('departments', "Pick at least one department.")
+        cleaned['departments'], cleaned['leads'] = departments, leads
+        cautions = assignment_cautions(tier, roles, cleaned.get('person'))
         if not cautions:
             cleaned['override_reason'] = ''  # whoever it was about doesn't have it any more, or it isn't needed
         elif not cleaned.get('override_reason'):
             self.add_error('override_reason', ' '.join(caution.text for caution in cautions) + ' Say why to go ahead.')
         return cleaned
 
+    def _save_m2m(self):
+        """The roles and parts as a form saves them, then the departments, which are rows of their own."""
+        from events.crew import set_areas
+        super()._save_m2m()
+        set_areas(self.instance, self.cleaned_data['departments'], self.cleaned_data['leads'])
+
+
+class CrewFormSet(forms.BaseInlineFormSet):
+    """The crew of an event or a group. Each person is on it once."""
+
+    def clean(self):
+        seen = set()
+        for form in self.forms:
+            data = getattr(form, 'cleaned_data', None)
+            if not data or data.get('DELETE') or not data.get('person'):
+                continue
+            if data['person'].pk in seen:
+                raise ValidationError("%s is on the crew twice. Give them one row with both jobs." % data['person'])
+            seen.add(data['person'].pk)
+        super().clean()
+
 
 class ChooseForm(forms.Form):
-    """Which of the people who asked for a position gets it. Someone the role isn't meant for needs a reason."""
+    """Which of the people who asked for a wanted crew row gets it. Someone it isn't meant for needs a reason."""
     person = forms.ChoiceField(label="Give it to", widget=forms.RadioSelect)
     reason = forms.CharField(max_length=255, required=False, label="Reason, if asked")
 
@@ -1502,8 +1553,8 @@ class CopyForm(forms.Form):
     places = forms.BooleanField(required=False, initial=True, label="Rain plan and other places")
     lines = forms.BooleanField(required=False, initial=True, label="What's booked",
                                help_text="Services, extras, rentals and charges, at today's price list.")
-    positions = forms.ChoiceField(label="Positions", initial='open', choices=(
-        ('', "Don't copy them"), ('open', 'As open positions'), ('people', 'With the people in them')), required=False)
+    positions = forms.ChoiceField(label="Crew", initial='open', choices=(
+        ('', "Don't copy them"), ('open', 'As wanted rows'), ('people', 'With the people in them')), required=False)
     files = forms.BooleanField(required=False, label="Files, patch and pull list")
     notes = forms.BooleanField(required=False, initial=True, label="Internal notes")
     repeat = forms.TypedChoiceField(coerce=int, empty_value=0, required=False, choices=(

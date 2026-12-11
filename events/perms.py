@@ -12,10 +12,10 @@ views ask the second, and many ask both with ``or``.
 
 Who gets what on an event (``BaseEvent``):
 
-- crew chiefs, in a lead position: view, edit text and times, attachments, reports, hours, billing
-  details, charges and sensitive notes, and assign positions;
-- anyone in another position (``positions__person``): view it and upload images, and edit the files and notes of
-  their own role's category;
+- crew chiefs (``Position.tier``), lead of a department or not: view, edit text and times, attachments, reports,
+  hours, billing details, charges and sensitive notes, and change the whole crew;
+- named crew (``positions__person``): view it and upload images, and edit the files and notes of the departments they
+  cover;
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
   attachments, reports, and fund and billing details;
 - the contact and the client's people, not the person who submitted it: cancel, until the event has happened;
@@ -86,7 +86,7 @@ class AssocUsersCustomPermissionLogic(PermissionLogic):
 
 
 class _PositionPermLogic(PermissionLogic):
-    """What someone's position on an event lets them do to it."""
+    """What someone's place on an event's crew lets them do to it."""
     perms = ()
     which = {}
 
@@ -96,8 +96,8 @@ class _PositionPermLogic(PermissionLogic):
 
 
 class CrewChiefPermLogic(_PositionPermLogic):
-    """The event's leads."""
-    which = {'role__is_lead': True}
+    """The event's crew chiefs."""
+    which = {'tier': 'chief'}
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',
@@ -107,7 +107,7 @@ class CrewChiefPermLogic(_PositionPermLogic):
 
 
 class PositionPermLogic(_PositionPermLogic):
-    """Everyone in a position, named ones included, sees the event. Their own area's files and notes are
+    """Everyone on the crew, named crew included, sees the event. Their own departments' files and notes are
     ``events.views.crew.my_area``."""
     perms = ('events.view_events', 'events.view_hidden_event', 'events.event_images')
 

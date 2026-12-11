@@ -37,7 +37,7 @@
                 <td data-label="Location">{{ event.location }} ({{ event.location.building.shortname }})</td>
                 <td data-label="Crew chief">
                     {# Pre-2019 events keep their chiefs on the event itself. #}
-                    {% for chief in event.crew_chief.all %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' chief.pk %}">{{ chief }}</a>{% else %}{{ chief }}{% endif %}{% empty %}{% for lead in event.leads %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' lead.person.pk %}">{{ lead.person }}</a>{% else %}{{ lead.person }}{% endif %}{% empty %}{% if past %}{{ None|or_dash }}{% else %}None yet{% endif %}{% endfor %}{% endfor %}
+                    {% for chief in event.crew_chief.all %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' chief.pk %}">{{ chief }}</a>{% else %}{{ chief }}{% endif %}{% empty %}{% for lead in event.chiefs %}{% if not forloop.first %}, {% endif %}{% if perms.accounts.view_member %}<a href="{% url 'accounts:detail' lead.person.pk %}">{{ lead.person }}</a>{% else %}{{ lead.person }}{% endif %}{% empty %}{% if past %}{{ None|or_dash }}{% else %}None yet{% endif %}{% endfor %}{% endfor %}
                 </td>
             </tr>
         {% endfor %}

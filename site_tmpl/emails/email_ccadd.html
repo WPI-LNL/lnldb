@@ -14,8 +14,8 @@
             <td class="w960" width="100%">
                 <p align="left" class="article-title">{{ subject }}</p>
                 <div align="left" class="article-content">
-                <p>You've been added as a crew chief to the event {{ event.event_name }}.<br>
-You're in charge{% if position.note %} ({{ position.note }}){% endif %}.{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}</p>
+                <p>{% if position.is_chief %}You've been added as a crew chief to the event {{ event.event_name }}.<br>
+You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}{% if position.note %} ({{ position.note }}){% endif %}.{% else %}You've been added to the crew of the event {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}{% if position.note %} ({{ position.note }}){% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}</p>
 
                 <p>Please note that the attached Workorder PDF contains all services relating to the event, not just yours.</p>
 
@@ -28,9 +28,10 @@ You're in charge{% if position.note %} ({{ position.note }}){% endif %}.{% if po
 
                 <p>See full details of this event <a href="{% get_base_url %}{% url 'events:detail' event.id %}">here</a>.</p>
 
-                <p>Submit your crew chief report <a href="{% get_base_url %}{% url 'my:report' event.id %}">here</a>.</p>
+                {% if position.is_chief %}<p>Submit your crew chief report <a href="{% get_base_url %}{% url 'my:report' event.id %}">here</a>.</p>
 
-                <p>Submit crew hours <a href="{% get_base_url %}{% url 'my:hours-list' event.id %}">here</a>.</p>
+                <p>Submit crew hours <a href="{% get_base_url %}{% url 'my:hours-list' event.id %}">here</a>.</p>{% else %}
+                <p>Check in when you arrive <a href="{% get_base_url %}{% url 'events:crew-tracker' %}">here</a>.</p>{% endif %}
                 {% if is_new_cc %}
                     <p>By the way, congratulations on taking your first event as Crew Chief! Since this is your first
                         time as a CC, here are some helpful resources.

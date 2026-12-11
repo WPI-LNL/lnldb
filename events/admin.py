@@ -63,6 +63,7 @@ class EventBillingInline(admin.TabularInline):
 class PositionInline(admin.TabularInline):
     model = models.Position
     raw_id_fields = ['person']
+    fields = ('tier', 'person', 'roles', 'note', 'call_time', 'override_reason')
     extra = 0
 
 
@@ -236,8 +237,9 @@ class GroupAdmin(VersionAdmin):
 
 
 class CrewRoleAdmin(admin.ModelAdmin):
-    """What someone can be on an event, and what each role asks for."""
-    list_display = ('name', 'order', 'category', 'is_lead', 'requires_active', 'required_training', 'active')
+    """The jobs crew can do on an event (LD, A1), each in a department, and what each asks for. Crew chief isn't one: it is
+    the crew row's tier."""
+    list_display = ('name', 'order', 'category', 'required_training', 'active')
     list_editable = ('order', 'active')
 
 

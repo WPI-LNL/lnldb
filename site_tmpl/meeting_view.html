@@ -205,8 +205,8 @@
                                 <td>{{ e.datetime_setup_complete|when|or_dash }}</td>
 
                                 <td>
-                                    {% for lead in e.leads %}
-                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>
+                                    {% for lead in e.chiefs %}
+                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
                                         {% if not forloop.last %}<br/>{% endif %}
                                     {% empty %}
                                         None Set
@@ -248,8 +248,8 @@
                                 <td>{{ e.datetime_setup_complete|when|or_dash }}</td>
 
                                 <td>
-                                    {% for lead in e.leads %}
-                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>
+                                    {% for lead in e.chiefs %}
+                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
                                         &nbsp;
                                         {% if not forloop.last %},{% endif %}
                                     {% empty %}

@@ -46,7 +46,7 @@
                             {% for part in e.occurrences.all %}{{ part.name }}: {{ part.start }}<br />{% endfor %}
                         </td>
                         <td colspan="4">
-                            {% for lead in e.leads %}CC: {{ lead.person.first_name }} {{ lead.person.last_name }}<br />{% endfor %}
+                            {% for lead in e.chiefs %}CC: {{ lead.person.first_name }} {{ lead.person.last_name }}<br />{% endfor %}
                         </td>
                     </tr>
                     <tr>

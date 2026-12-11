@@ -32,6 +32,7 @@ from events.forms import (
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
 from events.notices import tell_crew
+from events import checkin as checkin_rules
 from events import clients, crew, documents, pricing, reports, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
@@ -166,7 +167,7 @@ def assignattach(request, id):
                 to = [settings.EMAIL_TARGET_VP_DB]
                 if event.has_projection:
                     to.append(settings.EMAIL_TARGET_HP)
-                for lead in {lead.person for lead in event.leads}:
+                for lead in {lead.person for lead in event.chiefs}:
                     if lead.email:
                         prefs, created = UserPreferences.objects.get_or_create(user=lead)
                         if not prefs.ignore_user_action or lead != request.user:
@@ -446,14 +447,21 @@ def viewevent(request, id):
     context['tab_flags'] = tab_flags(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)
-    context['positions'] = event.positions.select_related('role', 'person').prefetch_related('occurrences')
-    context['signups'] = event.signups.select_related('person').prefetch_related('occurrences')
+    context['positions'] = list(event.positions.select_related('person').prefetch_related(
+        'occurrences', 'roles', 'areas__category'))
+    came = {row.person.pk: row for row in crew.turnout(event)} if isinstance(event, Event2019) else {}
+    context['chief_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if row.is_chief]
+    context['named_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if not row.is_chief]
+    context['stagehand_rows'] = [(signup, came.get(signup.person_id)) for signup in
+                                 event.signups.select_related('person').prefetch_related('occurrences')]
+    context['walk_ups'] = [row for row in came.values() if row.who == 'walk-up']
+    context['checkin_open'] = isinstance(event, Event2019) and checkin_rules.opens_at(event) <= timezone.now()
     context['orders_lines'] = not event.closed and request.user.has_perm('events.adjust_event_charges', event)
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
     context['on_crew'] = crew.on_crew(request.user, event)
     context['my_areas'] = crew.areas_of(request.user, event)
-    if reports.leads(request.user, event):
+    if reports.is_chief(request.user, event):
         context['my_report_url'] = reports.write_url(event=event)
     context['can_note'] = reports.may_note(request.user, event)
     context['my_note'] = event.crew_notes.filter(author=request.user).first()

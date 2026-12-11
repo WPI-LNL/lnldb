@@ -258,11 +258,11 @@ class EventEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class CcAddEmailGenerator(DefaultLNLEmailGenerator):
-    """"You're a crew chief": sent to a new chief with the workorder and a calendar invite."""
+    """"You're on the crew": sent to a new crew chief or named crew member with the workorder and a calendar invite."""
 
     def __init__(self,
                  position=None,
-                 subject="You're a crew chief",
+                 subject=None,
                  to_emails=None,
                  cc=None,
                  bcc=None,
@@ -274,6 +274,8 @@ class CcAddEmailGenerator(DefaultLNLEmailGenerator):
                  attachments=None):
         if to_emails is None:
             to_emails = [position.person.email]
+        if subject is None:
+            subject = "You're a crew chief" if position.is_chief else "You're on the crew: %s" % position.job
         if context is None:
             context = {}
         context.update(position=position, event=position.event)

@@ -4,7 +4,7 @@ Meeting Notice for {{ object.meeting.datetime.date }}
 Events
 
 {% for e in object.reverse_ordered_events %}
-    {{ e.datetime_start|localtime|date:"m-d D" }}\t {{ e.event_name }}\t {{ e.service_categories }}\t {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|localtime|time:"TIME_FORMAT" }}- {{ e.datetime_end|localtime|time:"TIME_FORMAT" }}{% endif %}\t {{ e.location }}\t {% for lead in e.leads %} {{ lead.person }}{% endfor %}\t
+    {{ e.datetime_start|localtime|date:"m-d D" }}\t {{ e.event_name }}\t {{ e.service_categories }}\t {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|localtime|time:"TIME_FORMAT" }}- {{ e.datetime_end|localtime|time:"TIME_FORMAT" }}{% endif %}\t {{ e.location }}\t {% for lead in e.chiefs %} {{ lead.person }}{% endfor %}\t
 {% endfor %}
 
 {{ addtl_message }}

@@ -47,20 +47,20 @@ def write_url(event=None, group=None):
 
 
 def writes_for_group(position):
-    """Whether this lead's report is the group's: they were put on the group and neither has changed since."""
+    """Whether this crew chief's report is the group's: they were put on the group and neither has changed since."""
     above = position.from_group
     return above is not None and above.person_id == position.person_id and above.group_id == position.event.group_id
 
 
 def duties(over=True, **which):
-    """The reports owed or written, as ``Duty`` rows, oldest event first. ``which`` filters the lead positions, such as
+    """The reports owed or written, as ``Duty`` rows, oldest event first. ``which`` filters the crew chief rows, such as
     ``person=user`` or ``event__group=group``. Only events that are over count, unless ``over`` is false. A group counts
     as over once none of its events are still to come."""
-    leads = Position.objects.filter(role__is_lead=True, person__isnull=False, event__kind__needs_cc_report=True, **which) \
+    chiefs = Position.objects.filter(tier=Position.CHIEF, person__isnull=False, event__kind__needs_cc_report=True, **which) \
         .exclude(event__state__in=OFF).exclude(event__costs_billed=True) \
         .select_related('person', 'event', 'from_group').order_by('event__datetime_end')
     found, groups = {}, {}
-    for position in leads:
+    for position in chiefs:
         event = position.event
         if writes_for_group(position):
             key = ('group', event.group_id, position.person_id)
@@ -100,11 +100,11 @@ def missing(over=True, **which):
 
 
 def missing_on(event):
-    """The lead positions on one event whose person still owes it a report. Leads who write for the whole group are left
+    """The crew chiefs on one event who still owe it a report. Chiefs who write for the whole group are left
     out: ``missing(event__group=...)`` has those."""
     if not event.kind.needs_cc_report:
         return event.positions.none()
-    chiefs = event.positions.filter(role__is_lead=True, person__isnull=False).exclude(
+    chiefs = event.positions.filter(tier='chief', person__isnull=False).exclude(
         person__in=event.ccreport_set.filter(draft=False).values('crew_chief')).select_related('person')
     if event.group_id is None:
         return chiefs
@@ -112,13 +112,13 @@ def missing_on(event):
                                                         from_group__person=F('person')).values('pk'))
 
 
-def leads(user, about):
-    """Whether someone is a lead on this event or group, so a report on it is theirs to write."""
-    return about.positions.filter(person=user, role__is_lead=True).exists()
+def is_chief(user, about):
+    """Whether someone is a crew chief on this event or group, so a report on it is theirs to write."""
+    return about.positions.filter(person=user, tier='chief').exists()
 
 
 def shame():
-    """The Hall of Shame: active members who led something that is over, the worst first, as dictionaries of ``person``,
+    """The Hall of Shame: active members who were crew chief of something that is over, the worst first, as dictionaries of ``person``,
     ``led``, ``missing`` and ``percent``. A report written for a whole group counts once."""
     people = {}
     for duty in duties(person__groups__name='Active'):
@@ -157,7 +157,7 @@ def hand_in(report):
 
 
 def may_note(user, event):
-    """Crew notes are for whoever was on the crew, in a position, checked in or with hours, and for officers."""
+    """Crew notes are for whoever was on the crew, named on it, checked in or with hours, and for officers."""
     return user.has_perm('events.add_event_report') \
         or event.positions.filter(person=user).exists() or event.hours.filter(user=user).exists() \
         or CrewAttendanceRecord.objects.filter(event=event.pk, user=user).exists()

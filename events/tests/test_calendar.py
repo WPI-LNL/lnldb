@@ -10,11 +10,11 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import entries
-from events.models import CalendarNote, CrewRole, CrewSignup, EventKind, OfficeHour, Position
+from events.models import CalendarNote, CrewSignup, EventKind, OfficeHour
 from events.states import State
 from meetings.models import Meeting, MeetingType
 
-from .generators import Event2019Factory, LocationFactory, UserFactory
+from .generators import crew_row, Event2019Factory, LocationFactory, UserFactory
 
 HOUR = datetime.timedelta(hours=1)
 
@@ -93,7 +93,7 @@ class CalendarTests(ViewTestCase):
 
     def test_the_page_and_the_feed_agree_about_a_call(self):
         """ With no call time and no parts of their own, someone is expected from the event's first part. """
-        Position.objects.create(event=self.public, role=CrewRole.objects.get(name='A1'), person=self.user)
+        crew_row(event=self.public, roles=['A1'], person=self.user)
         call, = self.client.get(reverse('my:calls')).context['calls']
         entry, = entries.my_calls(self.user)
         self.assertEqual((call.start, call.end), (entry.start, entry.end))
@@ -109,12 +109,11 @@ class CalendarTests(ViewTestCase):
 
     def test_my_calls(self):
         call = self.start - 4 * HOUR
-        Position.objects.create(event=self.public, role=CrewRole.objects.get(name='A1'), person=self.user, call_time=call)
+        crew_row(event=self.public, roles=['A1'], person=self.user, call_time=call)
         CrewSignup.objects.create(event=self.public, person=self.user)  # the position says more
         other = self.show('Training day')
         CrewSignup.objects.create(event=other, person=self.user)
-        Position.objects.create(event=self.show('Later off', state=State.CANCELLED), person=self.user,
-                                role=CrewRole.objects.get(name='A1'))
+        crew_row(event=self.show('Later off', state=State.CANCELLED), person=self.user, roles=['A1'])
         self.assertEqual([(entry.name, entry.start) for entry in entries.my_calls(self.user)],
                          [('A1: Gala', call), ('Coming to Training day', self.start)])
 
@@ -129,7 +128,7 @@ class CalendarTests(ViewTestCase):
         self.allow('view_events')
         response = self.client.get(page)
         self.assertEqual([name for name, _ in response.context['feeds']], ['My calls', 'What LNL is doing', 'Office hours'])
-        Position.objects.create(event=self.public, role=CrewRole.objects.get(name='A1'), person=self.user)
+        crew_row(event=self.public, roles=['A1'], person=self.user)
         self.client.logout()  # a calendar app never signs in
         self.assertContains(self.feed('calls'), 'A1: Gala')
         members = self.feed('members')

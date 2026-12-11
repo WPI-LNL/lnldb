@@ -44,8 +44,8 @@
                 <td data-label="Event start" class="text-nowrap">{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|when }}{% endif %}</td>
                 <td data-label="Event end" class="text-nowrap">{% if event.time_unknown %}{{ None|or_dash }}{% else %}{{ event.datetime_end|when }}{% endif %}</td>
                 <td data-label="Crew chiefs">
-                    {% for lead in event.leads %}
-                        {{ lead.person.get_full_name }}{% if lead.note %} <span class="text-body-secondary">{{ lead.note }}</span>{% endif %}<br>
+                    {% for lead in event.chiefs %}
+                        {{ lead.person.get_full_name }}{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}<br>
                     {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
                 </td>
             </tr>

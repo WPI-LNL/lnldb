@@ -468,7 +468,7 @@ class Events(Kind):
         for pk, org, short in qs.filter(org__isnull=False).values_list('pk', 'org__name', 'org__shortname'):
             if pk in rows:
                 rows[pk][0].extend(words_of(org, short))
-        chiefs = Position.objects.filter(event__in=qs.values('pk'), role__is_lead=True, person__isnull=False).values_list(
+        chiefs = Position.objects.filter(event__in=qs.values('pk'), tier='chief', person__isnull=False).values_list(
             'event_id', 'person__first_name', 'person__last_name', 'person__nickname')
         for pk, first, last, nick in chiefs:
             if pk in rows:

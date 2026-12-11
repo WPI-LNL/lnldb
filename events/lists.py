@@ -75,13 +75,11 @@ class EventList:
 
 
 def needs_chief(events):
-    """The events with no lead position at all, or one that is still open. An event says how many chiefs it wants by having
-    that many positions. Kinds that need no crew, such as a rental, are left out."""
-    lead = Q(positions__role__is_lead=True)
-    return events.filter(kind__needs_crew=True).annotate(
-        num_ccs=Count('positions', filter=lead & Q(positions__person__isnull=False), distinct=True),
-        open_leads=Count('positions', filter=lead & Q(positions__person__isnull=True), distinct=True)) \
-        .filter(Q(num_ccs=0) | Q(open_leads__gt=0))
+    """The events missing a crew chief: none at all, a department they book that no chief covers, or a chief still
+    wanted (``events.crew.chief_gaps`` says which). Kinds that need no crew, such as a rental, are left out."""
+    from events.crew import needs_chief_filter
+    return events.filter(kind__needs_crew=True).filter(needs_chief_filter()).annotate(num_ccs=Count(
+        'positions', filter=Q(positions__tier='chief', positions__person__isnull=False), distinct=True))
 
 
 def to_answer(events):

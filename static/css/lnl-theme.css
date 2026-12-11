@@ -1499,3 +1499,11 @@ label, .form-label { font-weight: 700; }
 
 /* A readable column for a page that is a short message (signed out, access denied, onboarding). */
 .lnl-measure { max-width: 650px; margin-left: auto; margin-right: auto; }
+
+/* The Edit crew page: each row's departments, leads and roles as two short columns of boxes, not one long one. */
+.lnl-crew-form td > div:has(> div > label > input[type="checkbox"]) {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    column-gap: .75rem;
+}
+.lnl-crew-form td > div > div > label { white-space: nowrap; }

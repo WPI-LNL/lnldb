@@ -1,18 +1,20 @@
 {% extends 'formset_event.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    Who does what on an event, or on a whole group (events/views/crew.py).
+    Who is on the crew of an event, or of a whole group (events/views/crew.py): crew chiefs and named crew, one row each.
 {% endcomment %}
 
 {% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{{ block.super }}{% endif %}{% endblock %}
-{% block page_sub %}Leave the person empty for a position that is still open.{% endblock %}
+{% block page_sub %}One row per person. Leave the person empty while somebody is still wanted. Picking a role puts them in its department; the call time is optional. Stagehands sign up themselves, or just turn up.{% endblock %}
 
 {% block list_table %}
+    <div class="lnl-crew-form">
     {% if group %}
-        {% formset_table formset add_label="Add a position" role="Role" person="Person" note="Note" override_reason="Reason, if asked" %}
+        {% formset_table formset add_label="Add someone" tier="Crew" person="Person" departments="Departments" leads="Lead of" roles="Roles" note="Note" override_reason="Reason, if asked" %}
     {% elif formset.empty_form.fields.occurrences %}
-        {% formset_table formset add_label="Add a position" role="Role" person="Person" note="Note" call_time="Call time" occurrences="Called for" override_reason="Reason, if asked" %}
+        {% formset_table formset add_label="Add someone" tier="Crew" person="Person" departments="Departments" leads="Lead of" roles="Roles" call_time="Call time" occurrences="Called for" note="Note" override_reason="Reason, if asked" %}
     {% else %}
-        {% formset_table formset add_label="Add a position" role="Role" person="Person" note="Note" call_time="Call time" override_reason="Reason, if asked" %}
+        {% formset_table formset add_label="Add someone" tier="Crew" person="Person" departments="Departments" leads="Lead of" roles="Roles" call_time="Call time" note="Note" override_reason="Reason, if asked" %}
     {% endif %}
+    </div>
 {% endblock %}

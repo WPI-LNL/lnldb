@@ -58,14 +58,14 @@ def group(request, id):
     sees_money = user.has_perm('events.view_event_billing')
     return render(request, 'event_group.html', {
         'group': item, 'events': events, 'summary': groups.summary(events),
-        'positions': item.positions.select_related('role', 'person'),
+        'positions': item.positions.select_related('person').prefetch_related('roles', 'areas__category'),
         'assigns': user.has_perm('events.assign_positions'),
         'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
         'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,
         'sees_reports': user.has_perm('events.view_event_reports'),
         'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief'),
         'owing': [duty for duty in reports.missing(over=False, event__group=item) if duty.group],
-        'my_report_url': reports.write_url(group=item) if reports.leads(user, item) else None,
+        'my_report_url': reports.write_url(group=item) if reports.is_chief(user, item) else None,
         'documents': documents.history(item) if sees_money else [],
         'sends': user.has_perm('events.send_event_documents') and documents.can_quote(item),
         'costs': costs_of(item.events.all()) if sees_money else [], 'several': True,

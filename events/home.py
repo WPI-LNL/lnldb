@@ -79,8 +79,8 @@ def _my_next_events(user, now):
         .select_related('location').order_by('datetime_start')
     rows = []
     jobs = {}
-    for position in user.positions.filter(event__in=events).select_related('role'):
-        jobs.setdefault(position.event_id, str(position.role))  # the lead role comes first
+    for position in user.positions.filter(event__in=events).prefetch_related('roles'):
+        jobs[position.event_id] = position.job
     for event in events[:SHOW]:
         rows.append({'event': event, 'role': jobs.get(event.pk, 'Crew'),
                      'on_now': event.datetime_start <= now})
@@ -97,7 +97,7 @@ def _owed_after_events(user, now):
     for duty in reports.missing(person=user, event__state=State.HAPPENED):
         rows[duty.event.pk if duty.event else duty.group] = {'event': duty.event, 'group': duty.group, 'report': duty.url, 'hours': False,
                             'ended': duty.ended}
-    led = BaseEvent.objects.filter(state=State.HAPPENED, positions__role__is_lead=True, positions__person=user) \
+    led = BaseEvent.objects.filter(state=State.HAPPENED, positions__tier='chief', positions__person=user) \
         .annotate(worked=Count('hours', filter=Q(hours__hours__gt=0), distinct=True)).filter(worked=0).distinct()
     for event in led:
         rows.setdefault(event.pk, {'event': event, 'group': None, 'report': None, 'ended': event.datetime_end})
@@ -177,7 +177,7 @@ def _soon(user, now):
     events = visible_to(user, BaseEvent.objects.filter(
         Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))))\
         .filter(UNDER_WAY)\
-        .select_related('location').prefetch_related('org', 'positions__role', 'positions__person').order_by('datetime_start')
+        .select_related('location').prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start')
     return events, max(round(hours / 24), 2)
 
 

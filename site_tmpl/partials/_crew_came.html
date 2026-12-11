@@ -1,0 +1,5 @@
+{% comment %}
+    Whether someone expected at an event came: ``came`` is an events.crew.Turnout. Worked out from check-ins and hours,
+    never stored. Before check-in opens there is nothing to say yet.
+{% endcomment %}
+{% load lnldb_tags %}{% if came.state == 'here' %}<span class="lnl-tag lnl-tag-ok">Here since {{ came.since|when }}</span>{% elif came.state == 'done' %}<span class="lnl-tag lnl-tag-ok">Came{% if came.hours %}, {{ came.hours|floatformat:"-2" }} hours{% endif %}</span>{% elif came.state == 'missed' %}<span class="lnl-tag lnl-tag-warn">Didn't check in</span>{% elif checkin_open %}<span class="text-body-secondary">Not here yet</span>{% else %}{{ None|or_dash }}{% endif %}

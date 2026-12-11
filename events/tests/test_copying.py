@@ -10,12 +10,12 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import copying, crew, groups, pricing, reports
-from events.models import (Category, CrewRole, Event2019, EventArbitrary, EventAttachment, EventGroup, EventLocation,
-                           Hours, LocationRole, Position, Pricelist, Rental, ServiceAnswer, ServiceInstance,
+from events.models import (Category, Event2019, EventArbitrary, EventAttachment, EventGroup, EventLocation,
+                           Hours, LocationRole, Pricelist, Rental, ServiceAnswer, ServiceInstance,
                            ServicePrice, ServicePrompt)
 from events.states import State
 
-from .generators import CCReportFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
+from .generators import crew_row, CCReportFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
 
 EASTERN = zoneinfo.ZoneInfo('America/New_York')
 
@@ -52,7 +52,7 @@ class CopyTests(ViewTestCase):
         EventArbitrary.objects.create(event=event, key_name='Tape', key_value=5)
         EventLocation.objects.create(event=event, location=self.rain, role=LocationRole.objects.get(purpose='rain'))
         setup = event.occurrences.create(name='Setup', start=start - datetime.timedelta(hours=5), end=start)
-        position = Position.objects.create(event=event, role=CrewRole.objects.get(name='Crew chief'), person=self.chief,
+        position = crew_row(event=event, tier='chief', person=self.chief,
                                            call_time=start - datetime.timedelta(hours=5))
         position.occurrences.add(setup)
         Hours.objects.create(event=event, user=self.chief, hours=3)
@@ -101,7 +101,7 @@ class CopyTests(ViewTestCase):
 
     def test_positions_open_or_filled(self):
         position = self.copy()[0].positions.get()
-        self.assertEqual((position.person, position.role.is_lead), (None, True))
+        self.assertEqual((position.person, position.is_chief), (None, True))
         self.assertEqual(position.occurrences.get().event_id, position.event_id)
         self.assertEqual(mail.outbox, [])
         with self.captureOnCommitCallbacks(execute=True):
@@ -171,8 +171,7 @@ class CopyTests(ViewTestCase):
         gone = self.show(start + datetime.timedelta(days=1), state=State.CANCELLED)
         for event in (*shows, gone):
             groups.join(event, group, self.user)
-        crew.save_group_position(Position.objects.create(
-            group=group, role=CrewRole.objects.get(name='LD'), person=self.chief), new=True)
+        crew.save_group_position(crew_row(group=group, roles=['LD'], person=self.chief), new=True)
         url = reverse('events:group-duplicate', args=[group.pk])
         self.assertEqual(self.client.get(url).context['form'].fields['date'].initial, datetime.date(2027, 8, 19))
         self.assertContains(self.client.get(group.get_absolute_url()), url)
@@ -183,8 +182,8 @@ class CopyTests(ViewTestCase):
         self.assertEqual([timezone.localtime(event.datetime_start, EASTERN).day for event in events], [19, 21])
         self.assertEqual([event.billing_org for event in events], [group.payer] * 2)
         for event in events:
-            self.assertCountEqual([position.role.name for position in event.positions.all()], ['Crew chief', 'LD'])
-            self.assertEqual(event.positions.get(role__name='LD').from_group, copy.positions.get())
+            self.assertCountEqual([position.job for position in event.positions.all()], ['Crew chief', 'LD'])
+            self.assertEqual(event.positions.get(roles__name='LD').from_group, copy.positions.get())
 
     def test_a_copy_of_a_group_leaves_each_event_where_it_was(self):
         harrington, alden = LocationFactory.create(name='Harrington'), LocationFactory.create(name='Alden')

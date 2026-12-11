@@ -198,7 +198,7 @@ def _tell_of_edit(event, editor, changed, had_projection):
     bcc = [settings.EMAIL_TARGET_VP_DB]
     if had_projection or event.has_projection:
         bcc.append(settings.EMAIL_TARGET_HP)
-    for lead in {lead.person for lead in event.leads}:
+    for lead in {lead.person for lead in event.chiefs}:
         methods = clear_to_send(lead, editor, changed)
         if lead.email and 'email' in methods:
             bcc.append(lead.email)

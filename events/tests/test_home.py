@@ -10,12 +10,12 @@ from django.utils import timezone
 
 from data.models import HomeSection
 from events import home
-from events.models import CCReport, CrewAttendanceRecord, CrewRole, Hours, Position
+from events.models import CCReport, CrewAttendanceRecord, Hours
 from events.states import State
 from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
-from events.tests.generators import LeadFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
+from events.tests.generators import crew_row, LeadFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
 from events.lists import needs_chief
 
 
@@ -275,7 +275,7 @@ class NeedsChiefTests(TestCase):
         ServiceInstanceFactory(event=self.event)     # a second category
 
     def _position(self, person=None):
-        return Position.objects.create(event=self.event, role=CrewRole.objects.get(name='Crew chief'), person=person)
+        return crew_row(event=self.event, tier='chief', person=person)
 
     def test_chiefs_are_counted_once_each_whatever_the_services(self):
         self._position(_member())
@@ -285,8 +285,14 @@ class NeedsChiefTests(TestCase):
         user = _member('can_chief_event', 'view_events')
         self.assertEqual([e.event_name for e in _section(user, 'chief').rows], ['Half staffed'])
 
+    def booked(self):
+        from events.crew import booked
+        return list(booked(self.event))
+
     def test_fully_staffed_drops_off(self):
-        LeadFactory(event=self.event, crew_chief=_member())
+        LeadFactory(event=self.event, crew_chief=_member(), departments=self.booked()[:1])
+        self.assertIn(self.event.pk, needs_chief(BaseEvent.objects.all()).values_list('pk', flat=True))
+        LeadFactory(event=self.event, crew_chief=_member(), departments=self.booked()[1:])
         self.assertNotIn(self.event.pk, needs_chief(BaseEvent.objects.all()).values_list('pk', flat=True))
 
     def test_the_event_page_says_how_many_chiefs_are_missing(self):
@@ -294,17 +300,19 @@ class NeedsChiefTests(TestCase):
         second = self._position()
         tone, sentence = next_step(self.event, self.now)
         self.assertEqual(tone, 'attention')
-        self.assertIn('Needs 2 more crew chiefs.', sentence)
+        self.assertIn('Missing a crew chief: no crew chief; 2 crew chiefs still wanted.', sentence)
         second.person = _member()
         second.save()
-        self.assertIn('Needs 1 more crew chief.', next_step(self.event, self.now)[1])
+        for category in self.booked():
+            second.areas.create(category=category)
+        self.assertIn('Missing a crew chief: a crew chief still wanted.', next_step(self.event, self.now)[1])
         self.event.positions.filter(person=None).delete()
         self.assertEqual(next_step(self.event, self.now)[0], 'waiting')
 
     def test_the_tabs_say_what_is_missing_when_it_is_missing(self):
-        self.assertEqual(tab_flags(self.event, self.now), {'crew': '1 needed'})
-        LeadFactory(event=self.event, crew_chief=_member())
-        LeadFactory(event=self.event, crew_chief=_member())
+        self.assertEqual(tab_flags(self.event, self.now), {'crew': 'chief needed'})
+        LeadFactory(event=self.event, crew_chief=_member(), departments=self.booked()[:1])
+        LeadFactory(event=self.event, crew_chief=_member(), departments=self.booked()[1:])
         self.assertEqual(tab_flags(self.event, self.now), {})
         after = self.now + timedelta(days=5)
         self.assertEqual(tab_flags(self.event, after), {'reports': '2 due'})
@@ -320,5 +328,5 @@ class NeedsChiefTests(TestCase):
     def test_the_event_page_shows_it_on_the_tab(self):
         self.client.force_login(_member('view_events'))
         response = self.client.get(reverse('events:detail', args=[self.event.pk]))
-        self.assertContains(response, '<span class="lnl-tag lnl-tag-warn">1 needed</span>', html=True)
+        self.assertContains(response, '<span class="lnl-tag lnl-tag-warn">chief needed</span>', html=True)
         self.assertContains(response, 'lnl-next-step lnl-status-attention')

@@ -22,11 +22,11 @@ from helpers.mixins import ConditionalFormMixin, HasPermOrTestMixin, LoginRequir
 def my_report(request, eventid):
     """Write or change your report on an event you are a crew chief of."""
     event = get_object_or_404(BaseEvent, pk=eventid)
-    if not reports.leads(request.user, event):
+    if not reports.is_chief(request.user, event):
         raise PermissionDenied
     started = event.ccreport_set.filter(crew_chief=request.user).exists()
     if not started and any(reports.writes_for_group(position) for position in event.positions.filter(
-            person=request.user, role__is_lead=True).select_related('from_group')):
+            person=request.user, tier='chief').select_related('from_group')):
         return HttpResponseRedirect(reports.write_url(group=event.group))
     return _write(request, event=event)
 
@@ -35,7 +35,7 @@ def my_report(request, eventid):
 def my_group_report(request, group_id):
     """Write or change your one report for a whole group you are a crew chief of."""
     group = get_object_or_404(EventGroup, pk=group_id)
-    if not reports.leads(request.user, group) and not group.ccreport_set.filter(crew_chief=request.user).exists():
+    if not reports.is_chief(request.user, group) and not group.ccreport_set.filter(crew_chief=request.user).exists():
         raise PermissionDenied
     return _write(request, group=group)
 
@@ -90,7 +90,7 @@ class CCRCreate(ConditionalFormMixin, ReportPage, CreateView):
     def dispatch(self, request, *args, **kwargs):
         self.event = get_object_or_404(BaseEvent, pk=kwargs['event'])
         if request.user.is_authenticated and not request.user.has_perm(self.perms) \
-                and reports.leads(request.user, self.event):
+                and reports.is_chief(request.user, self.event):
             return HttpResponseRedirect(reports.write_url(event=self.event))
         return super(CCRCreate, self).dispatch(request, *args, **kwargs)
 
@@ -173,7 +173,7 @@ def reviewremind(request, id, uid):
     event, away = _reminding(request, id)
     if away:
         return away
-    chief = event.positions.filter(person_id=uid, role__is_lead=True).first()
+    chief = event.positions.filter(person_id=uid, tier='chief').first()
     if chief is None:
         messages.error(request, "They aren't a crew chief of this event.")
     else:

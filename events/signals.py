@@ -1,6 +1,6 @@
-"""Tells a person when they are given a position on an event. A crew chief gets an email with the workorder PDF and a
-calendar invite, a Slack message, or both, as their preferences say; anyone else a short message the same way. A position
-on a whole group is one message about the group, not one for each of its events."""
+"""Tells a person when they are put on an event's crew. Crew chiefs and named crew alike get an email with the workorder
+PDF and a calendar invite, a Slack message, or both, as their preferences say, since both are expected to show up. A
+place on a whole group's crew is one short message about the group, not one for each of its events."""
 from django.db.models.signals import post_save, pre_save
 from email.mime.base import MIMEBase
 from email.encoders import encode_base64
@@ -19,8 +19,8 @@ __all__ = [
 ]
 
 
-def tell_lead(position):
-    """Tell someone they are an event's crew chief: an email with the workorder and a calendar invite, Slack, or both."""
+def tell_crew_member(position):
+    """Tell someone they are on an event's crew: an email with the workorder and a calendar invite, Slack, or both."""
     event, person = position.event, position.person
     wants = ways(person)
     if 'email' in wants and person.email:
@@ -38,12 +38,12 @@ def tell_lead(position):
         invite.add_header('Path', invite_filename)
         attachments.append(invite)
 
-        first = not Position.objects.filter(person=person, role__is_lead=True, event__isnull=False).exclude(
-            pk=position.pk).exists()
+        first = position.is_chief and not Position.objects.filter(
+            person=person, tier=Position.CHIEF, event__isnull=False).exclude(pk=position.pk).exists()
         CcAddEmailGenerator(position=position, attachments=attachments, context={"is_new_cc": first}).send()
     if 'slack' in wants:
-        slack(person, "You've been added as a crew chief for the event %s." % event.event_name,
-              content=cc_add_notification(position))
+        slack(person, "You've been added as %s for the event %s." % (
+            'a crew chief' if position.is_chief else position.job, event.event_name), content=cc_add_notification(position))
 
 
 @receiver(pre_save, sender=Position)
@@ -55,20 +55,21 @@ def remember_who_had_it(sender, instance, raw=False, **kwargs):
 
 @receiver(post_save, sender=Position)
 def tell_position(sender, instance, **kwargs):
-    """Tell someone they have been given a position, the way they asked to hear about being crew chief, once it is saved."""
+    """Tell someone they have been put on a crew, the way they asked to hear about being crew chief, once it is saved."""
     event, group = instance.event, instance.group
     if not getattr(instance, '_new_person', False) or getattr(instance, 'told_with_group', False) \
             or event is not None and event.is_test:
         return
-    if event is not None and instance.role.is_lead:
-        later(lambda: tell_lead(instance))
-        return
     if event is not None:
-        what, page = event.event_name, event
-        words = "You are %s for %s, on %s in %s." % (instance.role, what, event.datetime_nice, event.location)
-    else:
-        what, page = group.name, group
-        words = "You are %s for every event in %s." % (instance.role, what)
-    if instance.note:
-        words += " " + instance.note
-    tell([instance.person], "%s for %s" % (instance.role, what), "%s\n\n%s" % (words, link_to(page)))
+        later(lambda: tell_crew_member(instance))
+        return
+    later(lambda: tell_group_member(instance, group))
+
+
+def tell_group_member(position, group):
+    """Tell someone they are on the crew of every event in a group, in one short message. Its words are worked out once
+    the change is saved, so they name the roles given with it."""
+    words = "You are %s for every event in %s." % (position.job, group.name)
+    if position.note:
+        words += " " + position.note
+    tell([position.person], "%s for %s" % (position.job, group.name), "%s\n\n%s" % (words, link_to(group)))
