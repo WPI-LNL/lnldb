@@ -817,7 +817,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The freeze of events already billed is finance migration 0013, because the bills are finance's. `manage.py price_drift` lists the bills whose event had already moved; the Treasurer can run it at any time, since freezing keeps the difference as it was.
   - A wrong price (a discount or fee with no percentage on the price list, or no price list) is an error on the page and needs a reason to quote or review. It doesn't stop the page from drawing a total.
   - A discount the event earned by what is booked goes when it no longer earns it. One ticked by hand stays, which takes a new `automatic` mark on each event's discount.
-  - "Confirmed on an estimate" asks how the client agreed, and the status log keeps the answer.
+  - "Confirmed on an estimate" warns, and the note can say how the client agreed. The status log keeps both. The note is optional (decided 2026-12-11): until clients are used to accepting quotes, that is most confirmations.
   - New permission `send_event_documents` (Officer). Crew chiefs can still change charges, but not send a quote.
   - Rentals still take `adjust_event_charges`, not "anyone who can edit the event" (M4): a client can edit their own event, and rentals set what they pay.
   - The bill emailed for one event is kept as a document, and a group's multi-bill is kept on the group. Every multi-bill also keeps each invoice beside the email that sent it (finance migration 0014), because one for events in no group has no page here to be kept on.
@@ -879,11 +879,11 @@ Missing or not as planned, now done:
 - **1.2:** after a quote is revised, the event says "Revised quote not yet accepted" until the client says yes. Closing an event whose money isn't settled warns and asks why. The status log keeps what someone was warned about beside their reason. Cancelled and declined events have a list, "Called off".
 - **1.3:** a kind's usual payer fills in whichever kind is chosen, and a program's comes before it. "LNL's own event" is hidden on kinds that are never billed and greys out SGA-funded. Confirming an event with a changed client asks about adding the requester, as saving one does. Emails, workorders and bills printed midnight to 23:59 for an event with no times; they say "time TBD".
 - **1.4:** a closed or called-off event keeps its payer when its group's changes. An event that joins a reviewed group, or has its own review undone, sends the group back for review. Reviewing one event of a group says it is billed with the rest.
-- **1.5:** people can share their own hours out again after checking out. The forgotten check-out message follows their preference. The notice about events with no lead covers the whole week ahead, so one confirmed late is in it.
+- **1.5:** people can share their own hours out again after checking out. The forgotten check-out message follows their preference. The notice about events with no lead covers the whole week ahead, so one confirmed late is in it, and movies and other projection-only events go to the Head Projectionist's list instead of the VP's.
 - **1.1 and 1.6:** the bulk movie form asks whether LNL gets the rights, with the estimate.
 - **1.1:** a movie counts as projection whether or not a service is booked. LNL's own movies book none, so they were missing from the Movies page, the purple bar, finance's Projection side and the hours people could file.
 - **1.2 and G10:** an event that needs no bill closes only once it is over and its crew have had time to check out, so a group can be reviewed with showings still to come. The Billing page won't close one sooner, and the event's own page asks why. While it waits, its status says "No Bill Needed" instead of "To Be Billed".
-- **1.6:** confirming without an accepted quote asks how the client agreed. Every multi-bill keeps its invoice as it was sent.
+- **1.6:** confirming without an accepted quote warns, and the note can say how the client agreed, without having to (decided 2026-12-11). Every multi-bill keeps its invoice as it was sent.
 - **1.8:** the Duplicate page asks who can see the copy (decided 2026-12-11).
 - **2.3 and 1.4:** the payer's people, and whoever is in charge of it, can open the event they are asked to pay for before it is confirmed.
 - **R3:** the general body meeting walkthrough is `docs/help/events/whats-new.rst`.
@@ -902,9 +902,7 @@ The same rule was written in several places, so the structure changed:
 - `checkin.not_over` is whether closing an event would stop its crew checking out, for the scheduled job, the event page and finance.
 - The old workorder forms and widgets nothing used are gone.
 
-Decided by the maintainer on 2026-12-11: the Duplicate page asks who can see the copy. It starts as the original was if an officer had hidden it, and someone who can't choose who sees events gets a copy hidden the same way. The step in "Rolling the whole branch back" stays a step to run by hand.
-
-Decided while correcting, for the maintainer to overrule: only the first of a series replaces a cancelled event; the list of confirmed events with no lead goes out every day until each has one.
+Decided by the maintainer on 2026-12-11: the Duplicate page asks who can see the copy. It starts as the original was if an officer had hidden it, and someone who can't choose who sees events gets a copy hidden the same way. The step in "Rolling the whole branch back" stays a step to run by hand. Confirming without an accepted quote warns, and a note saying how the client agreed is welcome but optional. Only the first of a series replaces a cancelled event. An event taken out of a group keeps its payer and "LNL's own". The list of confirmed events with no lead goes out every day until each has one, movies and other projection-only events to the Head Projectionist's list and the rest to the VP list.
 
 ### Rolling the whole branch back
 

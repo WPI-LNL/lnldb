@@ -8,7 +8,8 @@ How it works
 ------------
 
 - **Movies** (``views.movies``) lists the events with projection, upcoming or past, on the same rule as the event
-  list's *Projection* choice. It needs ``events.view_events``. The events themselves belong to ``events``.
+  list's *Projection* choice: a movie, booked service or not, or any event with a projection service. It needs
+  ``events.view_events``. The events themselves belong to ``events``.
 - A **projectionist** (``Projectionist``) is a member with a licence number and expiry. A licence within
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring.
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``

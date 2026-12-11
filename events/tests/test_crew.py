@@ -3,6 +3,7 @@ import datetime
 from decimal import Decimal
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -546,6 +547,20 @@ class NoLeadJobTests(TestCase):
         self.assertIn('Confirmed late', mail.outbox[0].body)
         for other in ('Staffed', 'Later', 'A rental'):
             self.assertNotIn(other, mail.outbox[0].body)
+
+    def test_movies_go_to_the_head_projectionist(self):
+        start = timezone.now() + datetime.timedelta(days=2)
+        on_now(event_name='A showing', datetime_start=start, datetime_end=start + HOUR,
+               kind=EventKind.for_purpose(EventKind.Purpose.MOVIE))
+        on_now(event_name='A concert', datetime_start=start, datetime_end=start + HOUR)
+        mail.outbox = []
+        self.assertEqual(jobs.no_lead(), '2 events with no lead.')
+        sent = {tuple(message.to + message.bcc): message.body for message in mail.outbox}
+        self.assertEqual(set(sent), {(settings.EMAIL_TARGET_HP,), (settings.EMAIL_TARGET_VP_DB,)})
+        self.assertIn('A showing', sent[settings.EMAIL_TARGET_HP,])
+        self.assertNotIn('A concert', sent[settings.EMAIL_TARGET_HP,])
+        self.assertIn('A concert', sent[settings.EMAIL_TARGET_VP_DB,])
+        self.assertNotIn('A showing', sent[settings.EMAIL_TARGET_VP_DB,])
 
 
 class CheckOutStepsTests(Categories, ViewTestCase):

@@ -114,7 +114,8 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every day at 9 AM
      - ``events/jobs.py``
    * - ``events-with-no-lead``
-     - Emails the VP list the confirmed events in the next week with no crew chief
+     - Emails the confirmed events in the next week with no crew chief: movies and other projection-only events to the
+       Head Projectionist's list, the rest to the VP list
      - Every day at 8 AM
      - ``events/jobs.py``
    * - ``client-checks``

@@ -101,8 +101,9 @@ def warnings_for(event, to):
         if event.lnl_contact_id is None and event.kind.needs_crew:
             found.append(Caution('It has no LNL contact.', True))
         if event.kind.billable and not event.lnl_own and not accepted_quote(event):
-            found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate. Say how they "
-                                 "agreed.", True))
+            # A note is welcome but not required: until clients are used to accepting quotes, this is most confirmations.
+            found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate. If you know how "
+                                 "they agreed, say so in the note.", False))
     if to == State.REVIEWED and event.state != State.CLOSED:
         found += [Caution(problem, True) for problem in pricing.problems(event)]
         if event.state == State.CANCELLED:

@@ -14,10 +14,10 @@ from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
 from events import checkin, clients, reports, surveys
 from events.live25 import LookupFailed, find_event_id
 from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Organization, Position, ReportReminder,
-                           get_host)
+                           get_host, projection_only_events)
 from events.reminders import remind
 from events.states import OVER, State
-from events.tell import line_about, tell_exec_now, tell_now
+from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now
 from events.workflow import Refused, move
 
 
@@ -120,19 +120,24 @@ def close_check_ins():
 
 @daily('events-with-no-lead', hour=8)
 def no_lead():
-    """Exec hears every day about confirmed events in the next week that still have nobody in charge."""
+    """Every day, the confirmed events in the next week that still have nobody in charge: movies and other events with
+    only projection to the Head Projectionist's list, the rest to the VP's. An event is listed each day until it has a
+    lead."""
     now = timezone.now()
-    events = BaseEvent.objects.filter(
+    events = list(BaseEvent.objects.filter(
         state=State.CONFIRMED, kind__needs_crew=True, datetime_start__gte=now,
         datetime_start__date__lte=timezone.localdate() + datetime.timedelta(days=7)).exclude(
-        pk__in=Position.objects.filter(role__is_lead=True, person__isnull=False, event__isnull=False).values('event')) \
-        .order_by('datetime_start')
+        pk__in=Position.objects.filter(role__is_lead=True, person__isnull=False, event__isnull=False).values('event'))
+        .order_by('datetime_start'))
     if not events:
         return ''
-    tell_exec_now(
-        _plural(len(events), 'event') + ' in the next week with no crew chief',
-        'Nobody is in charge of these events yet, and they are a week away or less.\n\n'
-        + '\n'.join(line_about(event) for event in events))
+    projection = projection_only_events([event.pk for event in events])
+    for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
+                        (tell_hp_now, [event for event in events if event.pk in projection])):
+        if these:
+            send(_plural(len(these), 'event') + ' in the next week with no crew chief',
+                 'Nobody is in charge of these events yet, and they are a week away or less.\n\n'
+                 + '\n'.join(line_about(event) for event in these))
     return _plural(len(events), 'event') + ' with no lead.'
 
 

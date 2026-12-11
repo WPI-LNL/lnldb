@@ -525,11 +525,16 @@ class StepPageTests(ViewTestCase):
 
     def test_the_log_says_it_was_confirmed_on_an_estimate(self):
         self.allow('approve_event')
-        event = event_at(S.REQUESTED, lnl_contact=self.user)
         org = OrgFactory.create()
+        event = event_at(S.REQUESTED, lnl_contact=self.user)
         data = self.confirm_data(event, org=org.pk, billing_org=org.pk, lnl_contact=self.user.pk)
-        self.assertContains(self.client.post(self.page('approve', event), data), 'Say how they agreed')
-        self.assertEqual(self.state(event), S.REQUESTED)
+        self.assertContains(self.client.get(self.page('approve', event)), 'If you know how they agreed')
+        # Saying how is welcome, not required
+        self.client.post(self.page('approve', event), data)
+        self.assertEqual(self.state(event), S.CONFIRMED)
+        self.assertIn('confirmed on an estimate', event.status_changes.get().note)
+        event = event_at(S.REQUESTED, lnl_contact=self.user)
+        data = self.confirm_data(event, org=org.pk, billing_org=org.pk, lnl_contact=self.user.pk)
         self.client.post(self.page('approve', event), dict(data, note='They said yes by email'))
         note = event.status_changes.get().note
         self.assertIn('They said yes by email', note)

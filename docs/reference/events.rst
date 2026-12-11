@@ -96,8 +96,8 @@ the box; and anyone in a position who picked *Status* in their preferences hears
 following hear by email, Slack or both, as they prefer. A test tells nobody, and neither does making many events at once.
 
 ``events/tell.py`` does the sending, for these and for everything else the crew are told. ``tell`` and ``tell_exec`` wait
-until the change is saved and log a message that fails. Scheduled jobs use ``tell_now`` and ``tell_exec_now``, because a job
-should know when it couldn't send.
+until the change is saved and log a message that fails. Scheduled jobs use ``tell_now``, ``tell_exec_now`` and ``tell_hp_now``
+(the Head Projectionist's list), because a job should know when it couldn't send.
 
 An event's life
 ---------------
@@ -164,6 +164,10 @@ having that open. Members ask for one with a note, and see only their own asking
 and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Filling a position, from
 here or anywhere else, closes the asking. The board is the same list full screen for a general body meeting, and names
 nobody.
+
+Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that have no crew chief:
+movies, and anything else with only projection, to the Head Projectionist's list, the rest to the VP list. An event is
+listed each day until it has one.
 
 **Sign-ups** (``CrewSignup``) are members saying they're coming, and to which parts. Nobody needs one to turn up.
 
@@ -336,7 +340,8 @@ kept with that version (``documents.snapshot``), never today's prices, with what
 button for funding requests. Accepting a quote there takes signing in as the requester or one of the client's people.
 
 Officers with ``events.send_event_documents`` send them, preview them, and can record a yes that came another way. Either way
-exec is told and nothing is confirmed; confirming an event with no accepted quote warns. Before review, a client who opens the
+exec is told and nothing is confirmed; confirming an event with no accepted quote warns, and the note can say how the
+client agreed. Before review, a client who opens the
 event's quote gets the latest one they were sent.
 
 ``Quote`` rows are the HTML of quotes and bills from before this. They can still be opened, and nothing makes new ones.

@@ -1,8 +1,8 @@
 """Telling people something about an event, by email, Slack or both, as each person's preferences say.
 
 ``tell`` and ``tell_exec`` send once the change that caused them is saved for good. A message that can't be sent is logged,
-and never undoes the change or breaks the page. ``tell_now`` and ``tell_exec_now`` are for scheduled jobs, which send at once
-and want to know when it fails, so they can try again.
+and never undoes the change or breaks the page. ``tell_now``, ``tell_exec_now`` and ``tell_hp_now`` are for scheduled jobs,
+which send at once and want to know when it fails, so they can try again.
 
 Who hears about a change of status is the list in ``events/notices.py``. A crew chief's workorder and invite are in
 ``events/signals.py``.
@@ -64,6 +64,11 @@ def tell_exec(subject, body):
 def tell_exec_now(subject, body):
     """Email the VP's list."""
     _email([settings.EMAIL_TARGET_VP_DB], subject, body)
+
+
+def tell_hp_now(subject, body):
+    """Email the Head Projectionist's list, for what is only about projection."""
+    _email([settings.EMAIL_TARGET_HP], subject, body)
 
 
 def _with_ways(people):

@@ -32,8 +32,8 @@ def movies(request):
     The events with projection: those still to come, soonest first, or with ``?when=past`` those that are over,
     newest first.
 
-    An event belongs here on the same rule as the event list's *Projection* choice: any projection service on it,
-    whatever else is booked. Hidden events are left out for the same people as there.
+    An event belongs here on the same rule as the event list's *Projection* choice (``HAS_PROJECTION``): a movie, or
+    any projection service on it, whatever else is booked. Hidden events are left out for the same people as there.
     """
     past = request.GET.get('when') == 'past'
     now = timezone.now()

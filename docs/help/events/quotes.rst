@@ -31,8 +31,9 @@ in there and click `Accept`. If they say yes another way, click `They accepted i
 
 Exec are told either way. The event isn't confirmed until an officer confirms it.
 
-You can confirm an event without an accepted quote. The site points out that it's confirmed on an estimate and asks how the
-client agreed, such as by email or in person. The answer stays in the event's status log.
+You can confirm an event without an accepted quote. The site points out that it's confirmed on an estimate. If you know how
+the client agreed, such as by email or in person, say so in the note. The warning and your note stay in the event's status
+log.
 
 After the prices are fixed
 --------------------------
