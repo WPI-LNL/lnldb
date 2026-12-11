@@ -15,8 +15,8 @@ Who gets what on an event (``BaseEvent``):
 - crew chiefs (``ccinstances__crew_chief``): view, edit text and times, attachments, reports, hours, billing
   details, charges, sensitive notes, and cancel;
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
-  attachments, reports, fund and billing details, and cancel (the submitter also gets flags and test events);
-- the client's owner: everything the client's people get, plus flags and changing the contact and client;
+  attachments, reports, fund and billing details, and cancel;
+- the client's owner: everything the client's people get, plus changing the contact and client;
 - anyone with hours on it (``hours__user``): view, add a report, upload images;
 - the people of the client being billed: bill it, edit the client's billing, view it.
 
@@ -111,8 +111,7 @@ class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
-             'events.view_event_billing', 'events.edit_event_flags',
-             'events.view_test_event')
+             'events.view_event_billing')
 
 
 class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
@@ -127,7 +126,7 @@ class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
 class EventOrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'org__user_in_charge'
     perms = EventOrgMemberPermLogic.perms + \
-        ('events.edit_event_flags', 'events.adjust_event_owner')
+        ('events.adjust_event_owner',)
 
 
 class WorkedAtEventPermLogic(AssocUsersCustomPermissionLogic):

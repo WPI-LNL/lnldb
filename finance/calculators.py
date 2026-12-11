@@ -913,7 +913,7 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
 
         billed = BaseEvent.objects.filter(
             Q(billings__isnull=False) | Q(multibillings__isnull=False),
-            cancelled=False, test_event=False)
+            cancelled=False, kind__counts_in_stats=True)
         billed = billed.filter(started_between(start, end), started_between(since))
         event_ids.update(billed.values_list('pk', flat=True))
 
@@ -1073,7 +1073,7 @@ def client_retention(fiscal_year=None, is_projection=None, rows=None, limit=5):
     previous = (BaseEvent.objects
                 .filter(Q(billing_org__in=list(clients)) | Q(org__in=list(clients)),
                         started_between(last=start - datetime.timedelta(days=1)),
-                        cancelled=False, test_event=False)
+                        cancelled=False, kind__counts_in_stats=True)
                 .values_list('billing_org', 'org'))
     for billing_org, org in previous:
         earlier.update(pk for pk in (billing_org, org) if pk in clients)

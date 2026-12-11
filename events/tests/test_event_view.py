@@ -34,7 +34,7 @@ class EventBasicViewTest(ViewTestCase):
     def test_detail(self):
         self.setup()
 
-        self.e2.sensitive = True
+        self.e2.set_visibility('involved')
         self.e2.save()
 
         # By default, user should not have permission to view event details
@@ -224,7 +224,7 @@ class EventBasicViewTest(ViewTestCase):
     def test_edit(self):
         self.setup()
 
-        category = models.Category.objects.create(name="Projection")
+        category = models.Category.objects.create(name="Projection", is_projection=True)
         proj = models.Projection.objects.create(longname="Digital Projection", shortname="DP", base_cost=100.00,
                                                 addtl_cost=5.00, category=category)
         self.e.projection = proj
@@ -368,7 +368,7 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_edit_page_hides_a_hidden_event(self):
         self.setup()
-        self.e3.sensitive = True
+        self.e3.set_visibility('involved')
         self.e3.save()
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e3.pk])), 403)
@@ -563,13 +563,13 @@ class EventBasicViewTest(ViewTestCase):
         self.assertFalse(self.e.closed)
 
     def test_approve_does_not_name_sensitive_unbilled_events(self):
-        """ The approval page warns about a client's unpaid bills without naming sensitive events (#426). """
+        """ The approval page warns about a client's unpaid bills without naming hidden events (#426). """
         import datetime
         from finance.models import Billing
         self.setup()
         self.e3.org.add(self.org)
         for event, sensitive in ((self.e, False), (self.e2, True)):
-            event.sensitive = sensitive
+            event.set_visibility('involved' if sensitive else 'public')
             event.save()
             event.org.add(self.org)
             Billing.objects.create(event=event, date_billed=datetime.date.today(), amount=10)
@@ -579,7 +579,7 @@ class EventBasicViewTest(ViewTestCase):
         page = self.client.get(reverse("events:approve", args=[self.e3.pk])).content.decode()
         self.assertIn("Test Event", page)
         self.assertNotIn("Other Test Event", page)
-        self.assertIn("1 sensitive event", page)
+        self.assertIn("1 hidden event", page)
 
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
         page = self.client.get(reverse("events:approve", args=[self.e3.pk])).content.decode()
@@ -1356,7 +1356,7 @@ class EventBasicViewTest(ViewTestCase):
         # Everything should load ok
         self.assertOk(self.client.get(reverse("events:files", args=[self.e.pk])))
 
-        proj = models.Category.objects.create(name="Projection")
+        proj = models.Category.objects.create(name="Projection", is_projection=True)
         dp = models.Projection.objects.create(category=proj, shortname="DP", longname="Digital Projection",
                                               base_cost=1.00, addtl_cost=1.00)
         self.e.projection = dp
@@ -1383,10 +1383,10 @@ class EventBasicViewTest(ViewTestCase):
 
         # The same rule as the event page: view_events, and view_hidden_event as well for a hidden one
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
-        self.e.sensitive = True
+        self.e.set_visibility('involved')
         self.e.save()
         self.assertOk(self.client.get(reverse('events:ics', args=[self.e.pk])), 403)
-        self.e.sensitive = False
+        self.e.set_visibility('public')
         self.e.save()
 
         resp = self.client.get(reverse('events:ics', args=[self.e.pk]))
@@ -1817,7 +1817,7 @@ class EventListBasicViewTest(ViewTestCase):
         self.e2019 = Event2019Factory.create(event_name="2019 Event", approved=True,
                                              datetime_start=timezone.make_aware(timezone.datetime(2020, 1, 1)),
                                              datetime_end=timezone.make_aware(timezone.datetime(2020, 1, 2)))
-        proj = models.Category.objects.create(name="Projection")
+        proj = models.Category.objects.create(name="Projection", is_projection=True)
         models.Category.objects.create(name="Lighting")
         models.Category.objects.create(name="Sound")
         service = ServiceFactory.create(category=proj, base_cost=100.00)
@@ -1851,15 +1851,15 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertNotContains(resp, "Test Event")
         self.assertNotContains(resp, "Other Event")
 
-        # Check that even with proper date range we don't see sensitive or test events unless we have permission
+        # Check that even with proper date range we don't see hidden events unless we have permission
         self.assertNotContains(self.client.get(reverse(url, args=['2019-12-30', '2020-02-02'])), "Test Event")
 
-        self.e.sensitive = False
+        self.e.set_visibility('public')
         self.e.save()
 
         self.assertContains(self.client.get(reverse(url, args=['2019-12-30', '2020-02-02'])), "Test Event")
 
-        self.e.sensitive = True
+        self.e.set_visibility('involved')
         self.e.save()
 
         # Add view_hidden_event permission
@@ -1867,20 +1867,6 @@ class EventListBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         self.assertContains(self.client.get(reverse(url, args=['2019-12-30', '2020-02-02'])), "Test Event")
-
-        self.assertNotContains(self.client.get(reverse(url, args=['2019-12-30', '2020-02-02'])), "Other Event")
-
-        self.e2.test_event = False
-        self.e2.save()
-
-        self.assertContains(self.client.get(reverse(url, args=['2019-12-30', '2020-02-02'])), "Other Event")
-
-        self.e2.test_event = True
-        self.e2.save()
-
-        # Add view_test_event permission
-        permission = Permission.objects.get(codename="view_test_event")
-        self.user.user_permissions.add(permission)
 
         self.assertContains(self.client.get(reverse(url, args=['2019-12-30', '2020-02-02'])), "Other Event")
 
@@ -1899,9 +1885,8 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertIn('projection=only', resp.redirect_chain[-1][0])
 
     def base_cal_json(self, url):
-        # Reset permissions (generic_list grants both)
-        for codename in ("view_test_event", "view_hidden_event"):
-            self.user.user_permissions.remove(Permission.objects.get(codename=codename))
+        # Reset the permission generic_list grants
+        self.user.user_permissions.remove(Permission.objects.get(codename="view_hidden_event"))
 
         # Check that page loads ok (should not include either event)
         resp = self.client.get(reverse(url))
@@ -1911,14 +1896,14 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertNotContains(resp, "Other Event")
         self.assertNotContains(resp, "e2 occurrence")
 
-        # Check that even with proper date range we don't see sensitive or test events unless we have permission
+        # Check that even with proper date range we don't see hidden events unless we have permission
         # Note we use Epoch timestamps here
         self.assertNotContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600&projection=show'),
                                "Test Event")
         self.assertNotContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600&projection=show'),
                                "first e occurrence")
 
-        self.e.sensitive = False
+        self.e.set_visibility('public')
         self.e.save()
 
         self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "Test Event")
@@ -1926,7 +1911,7 @@ class EventListBasicViewTest(ViewTestCase):
         # make sure we still don't see the occurrence that has display_on_cal=False
         self.assertNotContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "second e occurrence")
 
-        self.e.sensitive = True
+        self.e.set_visibility('involved')
         self.e.save()
 
         # event_view_sensitive is about internal notes, not hidden events: the calendar follows the lists
@@ -1941,22 +1926,6 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "Test Event")
         self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "first e occurrence")
         self.assertNotContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "second e occurrence")
-
-        self.assertNotContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "Other Event")
-        self.assertNotContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "e2 occurrence")
-
-        self.e2.test_event = False
-        self.e2.save()
-
-        self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "Other Event")
-        self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "e2 occurrence")
-
-        self.e2.test_event = True
-        self.e2.save()
-
-        # Add view_test_event permission
-        permission = Permission.objects.get(codename="view_test_event")
-        self.user.user_permissions.add(permission)
 
         self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "Other Event")
         self.assertContains(self.client.get(reverse(url) + '?from=1577664000&to=1580601600'), "e2 occurrence")
@@ -2001,7 +1970,7 @@ class EventListBasicViewTest(ViewTestCase):
 
     def test_cal_feed_full_no_sensitive(self):
         cache.clear()
-        self.e.sensitive = False
+        self.e.set_visibility('public')
         self.e.save()
 
         self.assertContains(self.client.get(reverse('cal:feed-full')), "Test Event")
@@ -2011,7 +1980,7 @@ class EventListBasicViewTest(ViewTestCase):
 
     def test_cal_feed_full_no_test_event(self):
         cache.clear()
-        self.e2.test_event = False
+        self.e2.set_visibility('public')
         self.e2.save()
 
         self.assertContains(self.client.get(reverse('cal:feed-full')), "Other Event")

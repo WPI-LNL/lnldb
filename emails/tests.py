@@ -86,10 +86,11 @@ class EmailTestCase(ViewTestCase):
     @override_settings(SEND_START_END_EMAILS=True)
     def test_event_start_end_emails_leave_events_out(self):
         self.start_one_end_one()
-        for field, value in (('approved', False), ('cancelled', True), ('sensitive', True), ('test_event', True)):
+        for field, value in (('approved', False), ('cancelled', True), ('visibility', 'members'),
+                             ('visibility', 'officers')):
             for event in (self.event1, self.event2):
                 type(event).objects.filter(pk=event.pk).update(
-                    **dict({'approved': True, 'cancelled': False, 'sensitive': False, 'test_event': False},
+                    **dict({'approved': True, 'cancelled': False, 'visibility': 'public'},
                            **{field: value}))
             generators.generate_event_start_end_emails()
             self.assertEqual(mail.outbox, [], field)

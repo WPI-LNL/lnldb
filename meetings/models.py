@@ -12,6 +12,7 @@ from django_extensions.db.models import TimeStampedModel
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 from events.models import BaseEvent, get_host
+from events.visibility import public
 
 
 def get_default_email():
@@ -38,10 +39,10 @@ def get_default_email():
 
 def notice_events(events):
     """
-    The events a meeting notice may list, soonest first: never a sensitive or a test event (#732). Used both
+    The events a meeting notice may list, soonest first: only Public events, since a notice has a web page anyone can open, and never a test (#732). Used both
     for the events offered when writing a notice and for the events shown in one already sent.
     """
-    return events.exclude(sensitive=True).exclude(test_event=True).order_by('datetime_start')
+    return public(events).filter(kind__counts_in_stats=True).order_by('datetime_start')
 
 
 class Meeting(models.Model):

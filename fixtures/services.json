@@ -21,7 +21,8 @@
   "fields": {
     "name": "Projection",
     "order": 30,
-    "required_for_activation": true
+    "required_for_activation": true,
+    "is_projection": true
   },
   "model": "events.category",
   "pk": 3

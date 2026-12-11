@@ -54,7 +54,7 @@ class EventLookup(LookupChannel):
         qs = BaseEvent.objects.filter(
             Q(event_name__icontains=q) | Q(org__name__icontains=q) |
             Q(org__shortname__icontains=q) | Q(billing_org__name__icontains=q)
-        ).filter(test_event=False).select_related('billing_org').distinct()
+        ).filter(kind__counts_in_stats=True).select_related('billing_org').distinct()
         # Most recent first: the Treasurer is nearly always reconciling this term.
         return qs.order_by('-datetime_start')[:25]
 

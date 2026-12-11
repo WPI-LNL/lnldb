@@ -5,7 +5,7 @@ Home lists only what the person looking at it can act on, each with a link
 straight to the task. Who sees a section follows the same permissions as the
 page it links to, so Home never offers a door that then refuses you. Hidden
 and test events show only to those the event lists would show them to
-(events.views.list.visible_events).
+(events.views.list.visible_to).
 
 * Everyone in LNL: a check-in bar while an event is on, the events they are
   crewing or chiefing next, what they owe after an event they chiefed (a crew
@@ -32,7 +32,8 @@ from django.utils import timezone
 
 from data.models import HOME_SECTIONS, HomeSection
 from events.models import BaseEvent, CCR_DELTA, CCReport
-from events.views.list import events_url, needs_chief, visible_events
+from events.views.list import events_url, needs_chief
+from events.visibility import visible_to
 
 #: How many rows a section shows before it points to the full list.
 SHOW = 5
@@ -111,11 +112,11 @@ def _needs_chief(user, now):
     """ The Needs a chief list's own rule (events.views.list.findchief), limited to the next three weeks. """
     events = BaseEvent.objects.filter(LIVE, Q(event_status="Incoming") | Q(event_status="Confirmed"))\
         .filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
-    return needs_chief(visible_events(user, events)).select_related('location').order_by('datetime_start')
+    return needs_chief(visible_to(user, events)).select_related('location').order_by('datetime_start')
 
 
 def _awaiting_approval(user, now):
-    return visible_events(user, BaseEvent.objects.filter(LIVE, approved=False, datetime_end__gte=now))\
+    return visible_to(user, BaseEvent.objects.filter(LIVE, approved=False, datetime_end__gte=now))\
         .select_related('location').order_by('datetime_start')
 
 
@@ -177,7 +178,7 @@ def _soon(user, now):
     today_min = timezone.make_aware(datetime.datetime.combine(timezone.localdate(now), datetime.time.min))
     end = timezone.localtime(now + datetime.timedelta(hours=hours))
     end_max = timezone.make_aware(datetime.datetime.combine(end.date(), datetime.time.max))
-    events = visible_events(user, BaseEvent.objects.filter(
+    events = visible_to(user, BaseEvent.objects.filter(
         Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))))\
         .filter(approved=True).exclude(Q(closed=True) | Q(cancelled=True))\
         .select_related('location').prefetch_related('org', 'ccinstances__crew_chief').order_by('datetime_start')
@@ -267,7 +268,7 @@ def build(user, now=None):
     if allowed('money'):
         counts = []
         if user.has_perm('events.review_event'):
-            n = visible_events(user, BaseEvent.objects.filter(LIVE, approved=True, reviewed=False,
+            n = visible_to(user, BaseEvent.objects.filter(LIVE, approved=True, reviewed=False,
                                                               datetime_end__lte=now)).count()
             counts.append(('Waiting for billing review', n, events_url('pending-review')))
         if user.has_perm('events.bill_event'):

@@ -421,12 +421,8 @@ class Events(Kind):
 
     def visible(self, user):
         from events.models import BaseEvent
-        qs = BaseEvent.objects.all()
-        if not user.has_perm('events.view_hidden_event'):
-            qs = qs.exclude(sensitive=True)
-        if not user.has_perm('events.view_test_event'):
-            qs = qs.exclude(test_event=True)
-        return qs
+        from events.visibility import visible_to
+        return visible_to(user, BaseEvent.objects.all())
 
     def filters_from(self, params):
         f = {}

@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import checkin
-from events.models import Category, CrewAttendanceRecord, Hours, ServiceInstance
+from events.models import Category, CrewAttendanceRecord, EventKind, Hours, ServiceInstance
 
 from .generators import CCInstanceFactory, Event2019Factory, ServiceFactory, UserFactory
 
@@ -55,7 +55,9 @@ class CheckinWindowTests(TestCase):
         self.assertOpen(event)
 
     def test_only_agreed_open_events_are_offered(self):
-        for changed in ({'approved': False}, {'closed': True}, {'cancelled': True}, {'sensitive': True}):
+        placeholder = EventKind.objects.get(name='Placeholder')
+        for changed in ({'approved': False}, {'closed': True}, {'cancelled': True}, {'visibility': 'involved'},
+                        {'kind': placeholder}):
             event = self.event(-1, 2)
             type(event).objects.filter(pk=event.pk).update(**changed)
             self.assertFalse(checkin.open_events(self.now).filter(pk=event.pk).exists(), changed)

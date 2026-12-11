@@ -115,7 +115,6 @@ An admin-editable `EventKind` table, seeded by a migration. `BaseEvent.kind` is 
 |---|---|
 | `billable` | can have line items, estimates and invoices |
 | `needs_crew` | appears where crew is found and assigned |
-| `needs_approval` | goes through the request → confirmed lifecycle |
 | `client_facing` | sends client emails and surveys |
 | `checkin_allowed` | crew can check in |
 | `counts_for_activity` | hours and attendance count toward member activation (the only flag activation reads) |
@@ -754,3 +753,12 @@ The maintainer asked for every stage to be built in order without stopping for r
 - **0.9** built 2026-12-10: the 25Live lookup (`events/live25.py`) gives up after 5 seconds, after everything else is saved, and says so.
 - **0.5, 0.7, 0.10 and 0.11** built 2026-12-10. 0.5: a price list billed events use warns, offers Django's "Save as new", and takes a tick to change anyway; it covers price lists only, not the base price on a service or extra. 0.7: `Category` gained an order. 0.11: someone missing both a category and PIT 1 is listed once, under the missing category. Differs: nothing.
 - **0.6**: each bug fixed in Phase 0 has a regression test. Both discount bugs are real (an automatic discount is only ever added, and one with no price list is skipped without a word); they are fixed in 1.6, as planned there.
+- **1.1** built 2026-12-11: `EventKind`, `EventSubtype`, `CalendarNote`, visibility on every event, and every reader of the old flags moved to `events/visibility.py`. The old flags follow the new fields on save, and a command that still sets an old flag carries over. Differs or added:
+  - The `needs_approval` flag was left out: 1.2 gives every kind the same lifecycle, so nothing would read it.
+  - A kind has a `purpose` (new events, bulk movies, not ours, tests), so code finds the kind it needs without naming it.
+  - Placeholder is seeded with `counts_in_stats` off, since LNL isn't doing those events.
+  - Involved and Officers both use `view_hidden_event`; `view_test_event` is no longer read.
+  - Setting a visibility has its own permission (`edit_event_visibility`, granted to Officer). Setting the kind needs the site-wide `edit_event_flags`; the person who entered an event and a client's owner no longer hold that on their own events.
+  - The old "full" calendar feed has no login and used to include unapproved events. It now gives the same as the public feed.
+  - Meeting notices list only Public events, because each notice has a web page with no login.
+  - The migration marks Movies (every service is projection), tests and the rest as planned. Likely rentals, internal events, placeholders and mixed projection events are a filter on the admin's event list, with an action to change their kind.

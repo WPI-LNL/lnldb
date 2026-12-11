@@ -20,8 +20,9 @@ from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBa
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
 from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
 from emails.generators import GenericEmailGenerator
-from events.models import BaseEvent
-from events.views.list import paginate_helper, visible_events
+from events.models import BaseEvent, HAS_PROJECTION
+from events.views.list import paginate_helper
+from events.visibility import visible_to
 
 
 @login_required
@@ -32,14 +33,11 @@ def movies(request):
     newest first.
 
     An event belongs here on the same rule as the event list's *Projection* choice: any projection service on it,
-    whatever else is booked. Hidden, test and unapproved events are left out for the same people as there.
+    whatever else is booked. Hidden events are left out for the same people as there.
     """
     past = request.GET.get('when') == 'past'
     now = timezone.now()
-    events = visible_events(request.user, BaseEvent.objects.filter(
-        Q(serviceinstance__service__category__name='Projection') | Q(Event___projection__isnull=False)))
-    if not request.user.has_perm('events.approve_event'):
-        events = events.exclude(approved=False)
+    events = visible_to(request.user, BaseEvent.objects.filter(HAS_PROJECTION))
     if past:
         events = events.filter(datetime_end__lt=now).order_by('-datetime_start')
     else:

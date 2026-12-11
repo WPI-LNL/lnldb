@@ -22,7 +22,7 @@ class SurveyVpChart(Chart):
         now = timezone.now()
         year_ago = now - datetime.timedelta(days=365)
         events = BaseEvent.objects \
-            .filter(approved=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
+            .filter(approved=True, kind__counts_in_stats=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
             .filter(surveys__isnull=False) \
             .distinct()
         data_communication_responsiveness = []
@@ -50,7 +50,7 @@ class SurveyCrewChart(Chart):
         now = timezone.now()
         year_ago = now - datetime.timedelta(days=365)
         events = BaseEvent.objects \
-            .filter(approved=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
+            .filter(approved=True, kind__counts_in_stats=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
             .filter(surveys__isnull=False) \
             .distinct()
         data_lighting_quality = []
@@ -101,7 +101,7 @@ class SurveyPricelistChart(Chart):
         now = timezone.now()
         year_ago = now - datetime.timedelta(days=365)
         events = BaseEvent.objects \
-            .filter(approved=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
+            .filter(approved=True, kind__counts_in_stats=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
             .filter(surveys__isnull=False) \
             .distinct()
         data_pricelist_ux = []
@@ -138,7 +138,7 @@ class SurveyLnlChart(Chart):
         now = timezone.now()
         year_ago = now - datetime.timedelta(days=365)
         events = BaseEvent.objects \
-            .filter(approved=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
+            .filter(approved=True, kind__counts_in_stats=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
             .filter(surveys__isnull=False) \
             .distinct()
         data_services_quality = []

@@ -289,7 +289,7 @@ class ProjViewTest(ViewTestCase):
         org.associated_users.add(self.user)
         org.save()
 
-        projection = CategoryFactory(name="Projection")
+        projection = CategoryFactory(name="Projection", is_projection=True)
         screen = ServiceFactory(shortname='DP', longname="Film Projection", category=projection)
         sound = ServiceFactory(shortname='S1', longname="Basic Sound", category=CategoryFactory(name="Sound"))
         room = LocationFactory(name="Test Auditorium")
@@ -612,7 +612,7 @@ class MoviesTests(ViewTestCase):
 
     def setUp(self):
         super(MoviesTests, self).setUp()
-        self.film = ServiceFactory.create(category=CategoryFactory(name="Projection"))
+        self.film = ServiceFactory.create(category=CategoryFactory(name="Projection", is_projection=True))
         self.sound = ServiceFactory.create(category=CategoryFactory(name="Sound"))
         self.url = reverse("projection:movies")
 
@@ -658,10 +658,10 @@ class MoviesTests(ViewTestCase):
     def test_leaves_out_what_the_event_list_leaves_out(self):
         self.event('Hidden Film', 1, self.film, sensitive=True)
         self.event('Test Film', 2, self.film, test_event=True)
-        self.event('Unapproved Film', 3, self.film, approved=False)
+        self.event('Unapproved Film', 3, self.film, approved=False, visibility='officers')
         self.allow('view_events')
         self.assertEqual(self.names(), [])
-        self.allow('view_hidden_event', 'view_test_event', 'approve_event')
+        self.allow('view_hidden_event')
         self.assertEqual(self.names(), ['Hidden Film', 'Test Film', 'Unapproved Film'])
         self.assertContains(self.client.get(self.url), 'Awaiting approval')
 

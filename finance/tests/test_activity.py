@@ -58,7 +58,7 @@ class Catalogue(object):
     def build_catalogue(self):
         self.lighting = CategoryFactory.create(name='Lighting')
         self.sound = CategoryFactory.create(name='Sound')
-        self.projection = CategoryFactory.create(name='Projection')
+        self.projection = CategoryFactory.create(name='Projection', is_projection=True)
         self.power = CategoryFactory.create(name='Power')
         self.l2 = Service.objects.create(shortname='L2', longname='L2: Basic Dynamic Lighting',
                                          base_cost=Decimal('400.00'), addtl_cost=0,

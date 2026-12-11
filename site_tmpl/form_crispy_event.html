@@ -34,6 +34,8 @@
             });
         });
     </script>
+    {{ kind_defaults|json_script:"kind-defaults" }}
+    <script src="{% static 'js/event-kind.js' %}"></script>
     {% if is_event2019 %}
     <script src="{% static 'js/refresh-event-pricelist.js' %}"></script>
     {% endif %}

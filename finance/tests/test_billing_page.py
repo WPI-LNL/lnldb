@@ -307,7 +307,7 @@ class FilterTests(TestCase):
         self.assertEqual(len(billing.filter_items(items)), 2)
 
     def test_projection_is_film_showings(self):
-        projection = Category.objects.create(name='Projection')
+        projection = Category.objects.create(name='Projection', is_projection=True)
         lighting = Category.objects.create(name='Lighting')
         film = show('Film')
         concert = show('Concert with a screen')
@@ -322,7 +322,7 @@ class FilterTests(TestCase):
         self.assertEqual(billing.projection_event_ids([plain.pk]), set())
 
     def test_a_multibill_is_projections_when_every_event_on_it_is(self):
-        projection = Category.objects.create(name='Projection')
+        projection = Category.objects.create(name='Projection', is_projection=True)
         films = [show('Film %s' % n) for n in (1, 2)]
         for film in films:
             ServiceInstance.objects.create(service=ServiceFactory.create(category=projection), event=film)

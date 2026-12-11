@@ -364,7 +364,7 @@ def load_work(first=None, last=None, today=None):
 
     def shows(model, *related, **selected):
         queryset = model.objects.filter(started_between(first, last), approved=True, cancelled=False,
-                                        test_event=False)
+                                        kind__counts_in_stats=True)
         return (queryset.select_related('billing_org', *selected.get('select', ()))
                 .prefetch_related('org', 'rentals', 'arbitraryfees', 'billings',
                                   'multibillings__events', 'extrainstance_set__extra__category',
@@ -393,6 +393,6 @@ def earliest_event_date():
     """ The day the first approved show ran, or ``None`` with none on file. """
     from events.models import BaseEvent
 
-    first = (BaseEvent.objects.filter(approved=True, cancelled=False, test_event=False)
+    first = (BaseEvent.objects.filter(approved=True, cancelled=False, kind__counts_in_stats=True)
              .order_by('datetime_start').values_list('datetime_start', flat=True).first())
     return timezone.localtime(first).date() if first is not None else None

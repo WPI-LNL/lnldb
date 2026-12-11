@@ -29,10 +29,12 @@ from easymde.widgets import EasyMDEEditor
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent,
-                           Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, Extra,
+                           Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, EventKind,
+                           EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, Organization, OrganizationTransfer,
                            OrgBillingVerificationEvent, Projection, Service, ServiceInstance,
                            Sound, PostEventSurvey, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
+from events.visibility import Visibility
 from events.widgets import ValueSelectField
 from helpers.form_text import markdown_at_msgs
 from helpers.util import curry_class
@@ -426,7 +428,60 @@ class EventMeetingForm(forms.ModelForm):
     crew = AutoCompleteSelectMultipleField('3', required=False)
 
 
-class InternalEventForm(FieldAccessForm):
+class KindAndVisibility:
+    """The kind, sub-type and visibility boxes on an event form. Choosing a visibility by hand makes it stay when the
+    event is confirmed. Changing the kind of an approved event moves it to the new kind's visibility, unless an officer
+    chose one. Someone who may not set these doesn't see them, and nothing about them changes."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.before = (self.instance.kind_id, self.instance.subtype_id, self.instance.visibility)
+        if 'kind' in self.fields:
+            kinds = EventKind.objects.filter(Q(active=True) | Q(pk=self.instance.kind_id))
+            self.fields['kind'].queryset = kinds
+            self.fields['subtype'].queryset = EventSubtype.objects.filter(
+                Q(active=True) | Q(pk=self.instance.subtype_id), kind__in=kinds).select_related('kind')
+            if self.instance.kind_id is None and 'kind' not in self.initial:
+                self.initial['kind'] = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+
+    def clean_kind(self):
+        return self.cleaned_data.get('kind') or self.instance.kind_id and self.instance.kind \
+            or EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+
+    def clean_visibility(self):
+        return self.cleaned_data.get('visibility') or self.instance.visibility
+
+    def clean(self):
+        cleaned = super().clean()
+        kind, subtype = self.cleaned_data.get('kind'), self.cleaned_data.get('subtype')
+        if kind and subtype and subtype.kind_id != kind.pk:
+            self.add_error('subtype', "%s isn't a sort of %s." % (subtype, kind))
+        return cleaned
+
+    def _post_clean(self):
+        super()._post_clean()
+        kind, subtype, visibility = self.before
+        if self.instance.visibility != visibility:
+            self.instance.visibility_by_hand = True
+        elif self.instance.approved and (self.instance.kind_id, self.instance.subtype_id) != (kind, subtype):
+            self.instance.publish()
+
+
+class KindAccess:
+    """The field rules for ``KindAndVisibility``, for a form's ``FieldAccess`` to build on. Both permissions are asked
+    for about every event, not one, because being someone's own client or the person who entered the event is not
+    enough: the kind decides whether an event is billed at all, and the visibility can put it on the public calendar."""
+    kind_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_flags'),
+                                 enable=('kind', 'subtype'))
+    kind_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.edit_event_flags'),
+                                 exclude=('kind', 'subtype'))
+    visibility_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_visibility'),
+                                       enable=('visibility',))
+    visibility_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.edit_event_visibility'),
+                                       exclude=('visibility',))
+
+
+class InternalEventForm(KindAndVisibility, FieldAccessForm):
     """The edit form for a 2012 event. Which fields a person can change depends on their permissions on the event
     (``FieldAccess``)."""
 
@@ -436,14 +491,13 @@ class InternalEventForm(FieldAccessForm):
             Tab(
                 'Name and location',
                 'event_name',
+                DynamicFieldContainer('kind', 'subtype', 'visibility'),
                 'event_status',
                 'location',
                 'lnl_contact',
                 Field('description'),
                 DynamicFieldContainer('internal_notes'),
                 'billed_in_bulk',
-                'sensitive',
-                'test_event',
                 active=True
             ),
             Tab(
@@ -501,7 +555,7 @@ class InternalEventForm(FieldAccessForm):
         self.helper.include_media = False
         self.helper.layout = Layout(*tabs)
 
-    class FieldAccess:
+    class FieldAccess(KindAccess):
         def __init__(self):
             pass
 
@@ -546,11 +600,6 @@ class InternalEventForm(FieldAccessForm):
             exclude=('billing_org', 'billed_in_bulk')
         )
 
-        change_flags = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_flags', instance),
-            enable=('sensitive', 'test_event')
-        )
-
         change_lnl_contact = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
             enable=('lnl_contact',)
@@ -565,8 +614,8 @@ class InternalEventForm(FieldAccessForm):
         model = Event
         fields = ('event_name', 'event_status', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org', 'billed_in_bulk', 'contact',
                   'org', 'datetime_setup_complete', 'datetime_start', 'datetime_end', 'lighting', 'lighting_reqs',
-                  'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices', 'otherservice_reqs', 'sensitive',
-                  'test_event')
+                  'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices', 'otherservice_reqs', 'kind',
+                  'subtype', 'visibility')
         widgets = {
             'description': EasyMDEEditor(),
             'internal_notes': EasyMDEEditor(),
@@ -581,6 +630,13 @@ class InternalEventForm(FieldAccessForm):
         group_by_field="building",
         group_label=lambda group: group.name,
     )
+    kind = ModelChoiceField(queryset=EventKind.objects.all(), required=False, empty_label=None)
+    subtype = GroupedModelChoiceField(queryset=EventSubtype.objects.select_related('kind'), group_by_field="kind",
+                                      group_label=lambda kind: kind.name, required=False, label="Sub-type")
+    visibility = forms.ChoiceField(choices=Visibility.choices, required=False, label="Who can see it",
+                                   initial=Visibility.OFFICERS,
+                                   help_text="Starts as officers only and opens up by kind when the event is "
+                                             "approved. Choose one here to keep it.")
     contact = AutoCompleteSelectField('Users', required=False)
     lnl_contact = AutoCompleteSelectField('Members', required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
@@ -591,11 +647,11 @@ class InternalEventForm(FieldAccessForm):
     otherservices = ModelMultipleChoiceField(queryset=Service.objects.filter(enabled_event2012=True), required=False)
 
 
-class InternalEventForm2019(FieldAccessForm):
+class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
     """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services are a formset
     beside it.
 
-    Fields open up by permission (``FieldAccess``): times and the 25Live code with ``edit_event_times``, pricing and
+    Fields open up by permission (``FieldAccess``): the kind and visibility for officers, times and the 25Live code with ``edit_event_times``, pricing and
     the SGA-funded flag with ``edit_event_fund``, the Workday flag with ``bill_event``, the survey switch until the
     survey is sent, and the cancellation reason once the event is cancelled.
     """
@@ -606,6 +662,7 @@ class InternalEventForm2019(FieldAccessForm):
             Tab(
                 'Name and location',
                 'event_name',
+                DynamicFieldContainer('kind', 'subtype', 'visibility'),
                 'event_status',
                 'location',
                 'lnl_contact',
@@ -621,8 +678,6 @@ class InternalEventForm2019(FieldAccessForm):
                 'cancelled_reason',
                 HTML('</div>'),
                 'billed_in_bulk',
-                'sensitive',
-                'test_event',
                 'entered_into_workday',
                 'send_survey',
                 active=True
@@ -663,7 +718,7 @@ class InternalEventForm2019(FieldAccessForm):
         self.helper.layout = Layout(*tabs)
 
 
-    class FieldAccess:
+    class FieldAccess(KindAccess):
         def __init__(self):
             pass
 
@@ -709,11 +764,6 @@ class InternalEventForm2019(FieldAccessForm):
             exclude=('billing_org', 'billed_in_bulk', 'entered_into_workday', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
         )
 
-        change_flags = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_flags', instance),
-            enable=('sensitive', 'test_event')
-        )
-
         change_lnl_contact = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_lnl_contact', instance),
             enable=('lnl_contact',)
@@ -748,7 +798,7 @@ class InternalEventForm2019(FieldAccessForm):
         model = Event2019
         fields = ('event_name', 'event_status', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org',
                   'billed_in_bulk', 'contact', 'org', 'datetime_setup_complete', 'datetime_start',
-                  'datetime_end', 'sensitive', 'test_event',
+                  'datetime_end', 'kind', 'subtype', 'visibility',
                   'entered_into_workday', 'send_survey', 'max_crew','cancelled_reason',
                   'reference_code', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
         widgets = {
@@ -762,6 +812,13 @@ class InternalEventForm2019(FieldAccessForm):
         group_by_field="building",
         group_label=lambda group: group.name,
     )
+    kind = ModelChoiceField(queryset=EventKind.objects.all(), required=False, empty_label=None)
+    subtype = GroupedModelChoiceField(queryset=EventSubtype.objects.select_related('kind'), group_by_field="kind",
+                                      group_label=lambda kind: kind.name, required=False, label="Sub-type")
+    visibility = forms.ChoiceField(choices=Visibility.choices, required=False, label="Who can see it",
+                                   initial=Visibility.OFFICERS,
+                                   help_text="Starts as officers only and opens up by kind when the event is "
+                                             "approved. Choose one here to keep it.")
     contact = AutoCompleteSelectField('Users', required=False)
     lnl_contact = AutoCompleteSelectField('Members', label="LNL contact", required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")

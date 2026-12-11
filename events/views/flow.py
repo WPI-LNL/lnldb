@@ -45,6 +45,7 @@ from events.forms import (
 )
 from events import checkin as checkin_rules
 from events.progress import next_step, tab_flags
+from events.visibility import can_view, is_hidden
 from events.models import (BaseEvent, Category, CCReport, Event,
                            Event2019, EventArbitrary, EventAttachment, EventCCInstance, ExtraInstance, Hours,
                            ReportReminder, ServiceInstance, PostEventSurvey, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
@@ -58,11 +59,9 @@ from ..cal import generate_ics
 
 
 def check_can_view(user, event):
-    """Refuse (403) anyone who may not see this event: the rule for the event page and everything that shows the same
-    details. Seeing a hidden event takes ``view_hidden_event`` as well."""
-    if not (user.has_perm('events.view_events') or user.has_perm('events.view_events', event)):
-        raise PermissionDenied
-    if event.sensitive and not user.has_perm('events.view_hidden_event', event):
+    """Refuse (403) anyone who may not see this event (``events.visibility``): the rule for the event page and
+    everything that shows the same details."""
+    if not can_view(user, event):
         raise PermissionDenied
 
 
@@ -96,6 +95,7 @@ def approval(request, id):
             e.approved_on = timezone.now()
             e.approved_by = request.user
             e.event_status = "Confirmed"
+            e.publish()
             e.save()
             form.save_m2m()
             if is_event2019:
@@ -120,17 +120,17 @@ def approval(request, id):
                                        .filter(billings__date_billed__isnull=False)\
                                        .filter(closed=False)\
                                        .filter(cancelled=False)\
-                                       .filter(test_event=False)\
+                                       .filter(kind__counts_in_stats=True)\
                                        .distinct()
         # Name only the events this officer may see; the rest are counted, not named (#426).
         named, hidden = [], 0
         for unbilled in unbilled_events:
-            if unbilled.sensitive and not request.user.has_perm('events.view_hidden_event', unbilled):
+            if is_hidden(unbilled) and not request.user.has_perm('events.view_hidden_event', unbilled):
                 hidden += 1
             else:
                 named.append(str(unbilled))
         if hidden:
-            named.append("%d sensitive event%s" % (hidden, "" if hidden == 1 else "s"))
+            named.append("%d hidden event%s" % (hidden, "" if hidden == 1 else "s"))
         if event.org.exists() and named:
             messages.add_message(request, messages.WARNING, "Organization has unbilled events: %s" % ", ".join(
                 named))
@@ -793,11 +793,10 @@ def assignattach(request, id):
         if formset.is_valid():
             formset.save()
             event.save()  # saving the event gives the change a revision in its history
-            should_send_email = not event.test_event
+            should_send_email = not event.is_test
             if should_send_email:
                 to = [settings.EMAIL_TARGET_VP_DB]
-                if hasattr(event, 'projection') and event.projection \
-                        or event.serviceinstance_set.filter(service__category__name='Projection').exists():
+                if event.has_projection:
                     to.append(settings.EMAIL_TARGET_HP)
                 for ccinstance in event.ccinstances.all():
                     if ccinstance.crew_chief.email:

@@ -50,6 +50,7 @@ from django.db.models import Max, Q
 from django.urls import reverse
 from django.utils import timezone
 
+from events.visibility import visible_to
 from finance.calculators import bill_payments, days_owed, latest_bill, received_by_event
 from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings,
                             local_day,
@@ -462,10 +463,7 @@ def _billing_events(user=None):
                                 'multibillings__org__user_in_charge', 'multibillings__events',
                                 'multibillings__multibillingemail_set'))
     if user is not None:
-        if not user.has_perm('events.view_hidden_event'):
-            events = events.exclude(sensitive=True)
-        if not user.has_perm('events.view_test_event'):
-            events = events.exclude(test_event=True)
+        events = visible_to(user, events)
     return events
 
 
@@ -520,17 +518,9 @@ def projection_event_ids(event_ids):
     service on them is a Projection service, as a film showing's is. An event
     that also had lighting or sound is Event Production's.
     """
-    from events.models import BaseEvent, Category
+    from events.models import projection_only_events
 
-    if not event_ids:
-        return set()
-    others = Category.objects.exclude(name='Projection').values_list('name', flat=True)
-    events = BaseEvent.objects.filter(pk__in=event_ids)
-    films = events.filter(Q(serviceinstance__service__category__name='Projection')
-                          | Q(Event___projection__isnull=False))
-    mixed = events.filter(Q(serviceinstance__service__category__name__in=others)
-                          | Q(Event___lighting__isnull=False) | Q(Event___sound__isnull=False))
-    return set(films.values_list('pk', flat=True)) - set(mixed.values_list('pk', flat=True))
+    return projection_only_events(event_ids)
 
 
 def filter_items(items, fiscal_year=None, is_projection=None):
@@ -844,7 +834,7 @@ def digest():
     """
     config = finance_settings()
     items = [item for item in billing_items()
-             if not all(getattr(event, 'test_event', False) for event in item.events)]
+             if any(event.kind.counts_in_stats for event in item.events)]
     stages = by_stage(items)
     client = [item for item in stages[WAITING_ON_CLIENT]
               if item.days is not None and item.days >= config.digest_client_days]

@@ -1,7 +1,7 @@
 """Turn ``@123`` in text into a link to event 123, as HTML (``eventlink``) or Markdown (``mdeventlink``).
 
 Based on http://greenash.net.au/thoughts/2010/06/an-inline-image-django-template-filter/. Both filters find events of
-both event models. ``@`` with an ID that matches nothing, or a sensitive or test event, stays plain text, because a
+both event models. ``@`` with an ID that matches nothing, or an event hidden from members, stays plain text, because a
 filter can't tell who is reading.
 
 No template uses these filters now.
@@ -14,6 +14,7 @@ from django.urls.base import reverse
 from django.utils.html import escape
 
 from events.models import BaseEvent
+from events.visibility import LISTED
 
 register = template.Library()
 
@@ -23,7 +24,7 @@ regex = re.compile(r'@(?P<eventid>\d+)')
 def link_events(value, targeturlname, make_link):
     """Replace each ``@<id>`` in ``value`` with ``make_link(event name, url)``."""
     def replace(match):
-        event = BaseEvent.objects.filter(pk=match.group('eventid'), sensitive=False, test_event=False).first()
+        event = BaseEvent.objects.filter(pk=match.group('eventid'), visibility__in=LISTED).first()
         if event is None:
             return match.group()
         return make_link(event.event_name, reverse(targeturlname or "events:detail", args=(event.id,)))

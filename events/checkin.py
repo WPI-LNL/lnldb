@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from events.models import Event2019
+from events.visibility import LISTED
 
 #: How long after the end crew can still check in or out.
 GRACE = datetime.timedelta(hours=5)
@@ -40,7 +41,7 @@ def open_events(now=None):
     now = now or timezone.now()
     return Event2019.objects.filter(
         Q(datetime_start__lte=now) | Q(occurrences__start__lte=now) | Q(ccinstances__setup_start__lte=now),
-        approved=True, sensitive=False, closed=False, cancelled=False,
+        approved=True, kind__checkin_allowed=True, visibility__in=LISTED, closed=False, cancelled=False,
     ).filter(
         Q(datetime_end__gt=now - GRACE) | Q(occurrences__end__gt=now - GRACE)
     ).distinct()

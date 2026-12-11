@@ -17,7 +17,8 @@ from django.urls.base import reverse
 from django.utils.http import urlencode
 from django.utils.timezone import make_aware
 
-from events.models import BaseEvent, Category
+from events.models import BaseEvent, projection_filter
+from events.visibility import public, visible_to
 
 DEFAULT_ENTRY_COUNT = 40
 DATEFILTER_COOKIE_MAX_AGE = 600
@@ -126,15 +127,6 @@ def build_redirect(request, **kwargs):
     return HttpResponseRedirect(request.path + '?' + urlencode(kwargs))
 
 
-def visible_events(user, events):
-    """ Leave out hidden events and test events for anyone not allowed to see them, as every event list does. """
-    if not user.has_perm('events.view_hidden_event'):
-        events = events.exclude(sensitive=True)
-    if not user.has_perm('events.view_test_event'):
-        events = events.exclude(test_event=True)
-    return events
-
-
 def needs_chief(events):
     """
     The Needs a chief rule: fewer crew chiefs than the event needs, which is
@@ -142,15 +134,16 @@ def needs_chief(events):
 
     The chiefs are counted distinct because the same query joins the services:
     without it, each chief counts once per service, and an event with two
-    services and one chief looks fully staffed.
+    services and one chief looks fully staffed. Kinds that need no crew, such as
+    a rental, are left out.
     """
-    return events.annotate(num_ccs=Count('ccinstances', distinct=True))\
+    return events.filter(kind__needs_crew=True).annotate(num_ccs=Count('ccinstances', distinct=True))\
         .filter(Q(Event___ccs_needed__gt=F('num_ccs')) |
                 Q(num_ccs__lt=Count('serviceinstance__service__category', distinct=True))).distinct()
 
 
 def filter_events(request, context, events, start, end, prefetch_org=False, prefetch_cc=False, prefetch_billing=False,
-                  hide_unapproved=False, event2019=False, sort='-datetime_start'):
+                  sort='-datetime_start'):
     """
     Filter a queryset of events based on specified criteria
 
@@ -164,14 +157,10 @@ def filter_events(request, context, events, start, end, prefetch_org=False, pref
     items based on building
     :param prefetch_billing: Boolean - If true, prefetch related items based on client or crew chiefs and select \
     related items based on building
-    :param hide_unapproved: Boolean - If true, exclude events that have not been approved
-    :param event2019: Boolean - If true, queryset only contains Event2019 objects
     :param sort: String - Default field to sort by (prepend "-" for reverse)
     :returns: Queryset of events and updated context dictionary
     """
-    events = visible_events(request.user, events)
-    if not request.user.has_perm('events.approve_event') and hide_unapproved:
-        events = events.exclude(approved=False)
+    events = visible_to(request.user, events)
     if prefetch_billing or prefetch_cc:
         events = events.select_related('location__building').prefetch_related('org')\
             .prefetch_related('ccinstances__crew_chief', 'serviceinstance_set__service__category')
@@ -179,26 +168,7 @@ def filter_events(request, context, events, start, end, prefetch_org=False, pref
         events = events.prefetch_related('org')
     else:
         events = events.select_related('location__building').prefetch_related('org')
-    if event2019:
-        if request.GET.get('projection') == 'hide':
-            events = events.exclude(
-                Q(serviceinstance__service__category__name='Projection') &
-                ~Q(serviceinstance__service__category__name__in=Category.objects.exclude(name='Projection')
-                   .values_list('name', flat=True))
-            )
-        elif request.GET.get('projection') == 'only':
-            events = events.filter(serviceinstance__service__category__name='Projection')
-    else:
-        if request.GET.get('projection') == 'hide':
-            events = events.exclude(
-                (Q(Event___projection__isnull=False, Event___lighting__isnull=True, Event___sound__isnull=True) |
-                 Q(serviceinstance__service__category__name='Projection')) &
-                ~Q(serviceinstance__service__category__name__in=Category.objects.exclude(name='Projection')
-                   .values_list('name', flat=True))
-            )
-        elif request.GET.get('projection') == 'only':
-            events = events.filter(Q(Event___projection__isnull=False) |
-                                   Q(serviceinstance__service__category__name='Projection'))
+    events = projection_filter(events, request.GET.get('projection'))
     events, context = datefilter(events, context, start, end)
 
     page = request.GET.get('page')
@@ -679,7 +649,7 @@ def all(request, start=None, end=None):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
     events = BaseEvent.objects.distinct()
-    events, context = filter_events(request, context, events, start, end, prefetch_billing=True, hide_unapproved=True)
+    events, context = filter_events(request, context, events, start, end, prefetch_billing=True)
 
     context['h2'] = "All events"
     context['events'] = events
@@ -730,7 +700,7 @@ def allfuture(request, start=None, end=None):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
     events = BaseEvent.objects.distinct()
-    events, context = filter_events(request, context, events, start, end, prefetch_billing=True, hide_unapproved=True, sort='datetime_start')
+    events, context = filter_events(request, context, events, start, end, prefetch_billing=True, sort='datetime_start')
 
     context['h2'] = "Upcoming events"
     context['events'] = events
@@ -759,13 +729,11 @@ def allfuture_cal(request, start=None, end=None):
 
 def public_facing(request):
     """
-    Lists events that have been approved, have not yet ended, and can otherwise be viewed by anyone (i.e. no sensitive
-    or test events)
+    Lists the Public events that have not yet ended. No login needed.
     """
     context = {}
     now = datetime.datetime.now(datetime.timezone.utc)
-    events = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False, test_event=False, sensitive=False) \
-        .filter(datetime_end__gte=now)
+    events = public(BaseEvent.objects.filter(closed=False, datetime_end__gte=now))
     events = events.order_by('datetime_start')
     events = events.select_related('location__building').prefetch_related('org') \
         .prefetch_related('ccinstances__crew_chief', 'ccinstances__category', 'serviceinstance_set__service__category')

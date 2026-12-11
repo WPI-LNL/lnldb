@@ -23,6 +23,7 @@ import os
 from django import forms
 # noinspection PyUnresolvedReferences
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinLengthValidator
 from django.db import models, transaction
 from django.db.models import Count, Q, Sum
@@ -33,6 +34,7 @@ from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
+from events.visibility import LISTED, Visibility
 
 # Days after an event ends that crew chief reports can still be written or edited (BaseEvent.reports_editable).
 if settings.CCR_DAY_DELTA:
@@ -251,6 +253,130 @@ class OptimizedEventManager(PolymorphicManager):
                                                  .select_related('projection')
 
 
+class EventKind(models.Model):
+    """What sort of calendar item an event is: Event, Movie, Rental, Internal, Placeholder, Test / Joke.
+
+    The list is edited in the admin, so code reads the boxes and never a kind's name. Where code has to pick a kind
+    itself, it asks for the one with the right ``purpose``.
+    """
+    class Purpose(models.TextChoices):
+        DEFAULT = 'default', 'New events start as this kind'
+        MOVIE = 'movie', "The bulk movie form makes these, and they count as movies shown"
+        NOT_OURS = 'not-ours', "Events LNL turned out not to be doing become this kind"
+        TEST = 'test', "Tests and jokes. Editing one notifies nobody"
+
+    name = models.CharField(max_length=32, unique=True)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists. Lowest first.")
+    active = models.BooleanField(default=True, help_text="Offered for new events. Untick a kind instead of deleting it.")
+    purpose = models.CharField(max_length=16, choices=Purpose.choices, blank=True,
+                               help_text="What the site itself uses this kind for, if anything. One kind for each.")
+
+    billable = models.BooleanField(default=True, help_text="Can have charges, quotes and invoices.")
+    needs_crew = models.BooleanField(default=True, help_text="Listed where crew chiefs are found and assigned.")
+    client_facing = models.BooleanField(default=True, help_text="The client gets emails about it, and the survey.")
+    checkin_allowed = models.BooleanField(default=True, help_text="Crew can check in to it.")
+    counts_for_activity = models.BooleanField(default=True, help_text="Its hours count toward member activation.")
+    times_required = models.BooleanField(default=True, help_text="Confirming one without its times warns.")
+    counts_in_stats = models.BooleanField(default=True, help_text="Counts in finance's figures and the club's stats.")
+    needs_cc_report = models.BooleanField(default=True, help_text="Its crew chiefs owe a report.")
+    default_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.MEMBERS,
+        help_text="Who can see one of these once it is confirmed, unless an officer chooses otherwise.")
+
+    default_location = models.ForeignKey('Location', on_delete=models.SET_NULL, null=True, blank=True,
+                                         related_name='+', help_text="Filled in on a new event of this kind.")
+    default_start = models.TimeField(null=True, blank=True, help_text="Filled in on a new event of this kind.")
+    default_end = models.TimeField(null=True, blank=True, help_text="Filled in on a new event of this kind.")
+
+    class Meta:
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        if self.purpose and EventKind.objects.filter(purpose=self.purpose).exclude(pk=self.pk).exists():
+            raise ValidationError({'purpose': 'Another kind is already used for this.'})
+
+    @classmethod
+    def for_purpose(cls, purpose):
+        """The kind the site uses for something, or None if the admin has none marked for it."""
+        return cls.objects.filter(purpose=purpose).first()
+
+    @property
+    def stands_out(self):
+        """True for any kind but the ordinary one, so lists can name it."""
+        return self.purpose != self.Purpose.DEFAULT
+
+
+class EventSubtype(models.Model):
+    """A finer sort within a kind, such as training, setup or strike for an internal event. Edited in the admin."""
+    kind = models.ForeignKey(EventKind, on_delete=models.CASCADE, related_name='subtypes')
+    name = models.CharField(max_length=32)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists. Lowest first.")
+    active = models.BooleanField(default=True, help_text="Offered for new events.")
+    default_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, blank=True,
+        help_text="Who can see one of these once it is confirmed. Empty follows the kind.")
+
+    class Meta:
+        ordering = ['kind__order', 'order', 'name']
+        constraints = [models.UniqueConstraint(fields=['kind', 'name'], name='unique_subtype_name_per_kind')]
+
+    def __str__(self):
+        return self.name
+
+
+class CalendarNote(models.Model):
+    """Something for calendars that isn't an event, such as a WPI academic day. It is never in an event list, the
+    stats or finance. Typed in by hand in the admin, which can copy a year's notes forward."""
+    title = models.CharField(max_length=128)
+    start = models.DateField()
+    end = models.DateField(help_text="The last day, the same as the first for a single day.")
+    audience = models.CharField(
+        max_length=10, default=Visibility.PUBLIC,
+        choices=[(value, label) for value, label in Visibility.choices if value != Visibility.INVOLVED])
+
+    class Meta:
+        ordering = ['start', 'title']
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        if self.start and self.end and self.end < self.start:
+            raise ValidationError({'end': "The last day can't be before the first."})
+
+    @classmethod
+    def for_user(cls, user):
+        """The notes this person sees on calendars."""
+        return cls.objects.all() if user.has_perm('events.view_hidden_event') \
+            else cls.objects.filter(audience__in=LISTED)
+
+    # What events/cal.py reads (see BaseEvent's cal_* methods). Plain dates make an all-day entry, whose end is the
+    # day after the last one.
+    def cal_name(self):
+        return self.title
+
+    def cal_desc(self):
+        return ''
+
+    def cal_location(self):
+        return ''
+
+    def cal_start(self):
+        return self.start
+
+    def cal_end(self):
+        return self.end + datetime.timedelta(days=1)
+
+    def cal_link(self):
+        return get_host()
+
+    def cal_guid(self):
+        return 'calendarnote' + str(self.id) + '@lnldb'
+
+
 @reversion.register(follow=['extrainstance_set', 'arbitraryfees'])
 class BaseEvent(PolymorphicModel):
     """What every event has, whichever model it is: name, client, contact, place, times, flags and status.
@@ -263,7 +389,18 @@ class BaseEvent(PolymorphicModel):
     ``reviewed`` (checked after the show and ready to bill), ``closed`` (done and locked) and ``cancelled``.
     ``status`` turns them and the bills into the one word shown on pages. Subclasses must implement
     ``has_projection``, ``eventservices``, ``categories`` and ``eventcount``.
+
+    ``kind`` and ``visibility`` say what it is and who can see it (``events/visibility.py``). ``sensitive`` and
+    ``test_event`` are the flags they replaced, kept in step by ``save`` until they are removed.
     """
+    kind = models.ForeignKey(EventKind, on_delete=models.PROTECT, related_name='events')
+    subtype = models.ForeignKey(EventSubtype, on_delete=models.PROTECT, null=True, blank=True, related_name='events')
+    visibility = models.CharField(max_length=10, choices=Visibility.choices, default=Visibility.OFFICERS, db_index=True,
+                                  help_text="Who can see the event, besides the people working on it and its client.")
+    visibility_by_hand = models.BooleanField(
+        default=False, editable=False,
+        help_text="An officer chose the visibility, so confirming the event doesn't change it.")
+
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='submitter')
     submitted_ip = models.GenericIPAddressField(max_length=16)
     submitted_on = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -283,8 +420,9 @@ class BaseEvent(PolymorphicModel):
 
     internal_notes = models.TextField(null=True, blank=True, help_text="Notes that the client and general body should never see.")
     billed_in_bulk = models.BooleanField(default=False, db_index=True, help_text="Check if billing of this event will be deferred so that it can be combined with other events in a single invoice")
-    sensitive = models.BooleanField(default=False, help_text="Nobody besides those directly involved should know about this event")
-    test_event = models.BooleanField(default=False, help_text="Check to lower the VP's blood pressure after they see the short-notice S4/L4")
+    # Replaced by visibility and kind, which decide; these only follow them.
+    sensitive = models.BooleanField(default=False, editable=False)
+    test_event = models.BooleanField(default=False, editable=False)
 
     # Status Indicators
     approved = models.BooleanField(default=False)
@@ -306,6 +444,86 @@ class BaseEvent(PolymorphicModel):
 
     def __str__(self):
         return self.event_name
+
+    #: What ``save`` compares with the row as it was read, to tell which side of an old and new pair was changed.
+    WATCHED = ('kind_id', 'visibility', 'sensitive', 'test_event', 'approved')
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._remember()
+        return instance
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        self._remember()
+
+    def _remember(self):
+        self._as_read = {name: self.__dict__[name] for name in self.WATCHED if name in self.__dict__}
+
+    def _changed(self, name):
+        """Whether a field differs from the row as it was read, or from a new event's defaults."""
+        before = getattr(self, '_as_read', None)
+        if before is None:
+            before = {field: self._meta.get_field(field).get_default() for field in self.WATCHED}
+        return name in before and name in self.__dict__ and self.__dict__[name] != before[name]
+
+    @property
+    def default_visibility(self):
+        """Who can see the event once it is confirmed, unless an officer chooses: its sub-type's setting, or its
+        kind's."""
+        return (self.subtype.default_visibility if self.subtype else '') or self.kind.default_visibility
+
+    def set_visibility(self, visibility):
+        """An officer choosing who can see the event. It stays that way when the event is confirmed."""
+        self.visibility = visibility
+        self.visibility_by_hand = True
+
+    def publish(self):
+        """Move to the default visibility, as confirming does, unless an officer chose one."""
+        if not self.visibility_by_hand:
+            self.visibility = self.default_visibility
+
+    def _settle_kind_and_visibility(self):
+        """Fill in the kind, and keep the old flags in step with it and the visibility.
+
+        Nothing in the site sets the old flags any more, but commands and older code that do still work: a flag that
+        was changed while its new field wasn't is carried over first."""
+        carried = False
+        if self._changed('test_event') and not self._changed('kind_id'):
+            carried = True
+            self.kind = EventKind.for_purpose(
+                EventKind.Purpose.TEST if self.test_event else EventKind.Purpose.DEFAULT)
+            if self.test_event:
+                self.set_visibility(Visibility.OFFICERS)
+            else:
+                self.visibility, self.visibility_by_hand = Visibility.OFFICERS, False
+        elif self.kind_id is None:
+            self.kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+        if self._changed('sensitive') and not self._changed('visibility'):
+            carried = True
+            if self.sensitive:
+                self.set_visibility(Visibility.INVOLVED)
+            else:
+                self.visibility, self.visibility_by_hand = Visibility.OFFICERS, False
+        just_approved = self._changed('approved') and not self._changed('visibility')
+        if self.approved and self.visibility == Visibility.OFFICERS and (carried or just_approved):
+            self.publish()
+        self.sensitive = self.visibility == Visibility.INVOLVED
+        self.test_event = self.is_test
+
+    def save(self, *args, **kwargs):
+        self._settle_kind_and_visibility()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = {*kwargs['update_fields'], 'kind', 'visibility', 'visibility_by_hand',
+                                       'sensitive', 'test_event'}
+        super().save(*args, **kwargs)
+        self._remember()
+
+    @property
+    def is_test(self):
+        """True for a test or a joke."""
+        return self.kind.purpose == EventKind.Purpose.TEST
 
     # The cal_* methods are what events/cal.py reads to write a calendar entry. EventCCInstance (a chief's setup)
     # and EventOccurrence (one part of a multi-part event) have the same set, so the feed treats all three alike.
@@ -362,7 +580,10 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def crew_needing_reports(self):
-        """The crew chief assignments (``EventCCInstance``) whose chief hasn't written a report yet."""
+        """The crew chief assignments (``EventCCInstance``) whose chief hasn't written a report yet. None on a kind that
+        doesn't ask for reports."""
+        if not self.kind.needs_cc_report:
+            return self.ccinstances.none()
         reports = self.ccreport_set.all().values_list('crew_chief', flat=True)
         return self.ccinstances.exclude(crew_chief__in=reports)
 
@@ -506,6 +727,7 @@ class BaseEvent(PolymorphicModel):
             ("add_raw_event", "Use the editor to create an event"),
             ("event_images", "Upload images to an event"),
             ("view_hidden_event", "Show hidden events"),
+            ("edit_event_visibility", "Choose who can see an event"),
             ("cancel_event", "Declare an event to be cancelled"),
             ("event_attachments", "Upload attachments to an event"),
             ("edit_event_times", "Modify the dates for an event"),
@@ -535,14 +757,39 @@ class BaseEvent(PolymorphicModel):
         ordering = ['-datetime_start']
 
 
+#: Events with a projection service, whatever else is booked on them.
+HAS_PROJECTION = Q(serviceinstance__service__category__is_projection=True) | Q(Event___projection__isnull=False)
+#: Events with any service that isn't projection.
+HAS_OTHER_SERVICE = (Q(serviceinstance__service__category__is_projection=False) | Q(Event___lighting__isnull=False)
+                     | Q(Event___sound__isnull=False) | Q(Event___otherservices__category__is_projection=False))
+
+
+def projection_filter(events, choice):
+    """The partition switch on event lists and calendars. ``hide`` (Event Production) leaves out events that are only
+    projection, and ``only`` (Projection) keeps every event with a projection service. Anything else keeps all."""
+    with_projection = BaseEvent.objects.filter(HAS_PROJECTION)
+    if choice == 'only':
+        return events.filter(pk__in=with_projection.values('pk'))
+    if choice == 'hide':
+        mixed = BaseEvent.objects.filter(HAS_OTHER_SERVICE)
+        return events.exclude(Q(pk__in=with_projection.values('pk')) & ~Q(pk__in=mixed.values('pk')))
+    return events
+
+
 def events_with_projection(event_ids):
     """Of these events, the ids of those with a projection service, whatever else is booked on them. One query for a
     whole list, where ``has_projection`` asks about one event at a time."""
     if not event_ids:
         return set()
-    return set(BaseEvent.objects.filter(pk__in=event_ids).filter(
-        Q(serviceinstance__service__category__name='Projection') | Q(Event___projection__isnull=False)
-    ).values_list('pk', flat=True))
+    return set(BaseEvent.objects.filter(pk__in=event_ids).filter(HAS_PROJECTION).values_list('pk', flat=True))
+
+
+def projection_only_events(event_ids):
+    """Of these events, the ids of those whose every service is projection, as a movie's is."""
+    if not event_ids:
+        return set()
+    mixed = BaseEvent.objects.filter(pk__in=event_ids).filter(HAS_OTHER_SERVICE).values_list('pk', flat=True)
+    return events_with_projection(event_ids) - set(mixed)
 
 
 # do not use ignore_duplicates=True because it does not follow relations
@@ -626,9 +873,10 @@ class Event(BaseEvent):
              update_fields=None):
         """Store ``ccs_needed`` (the number of services) before saving."""
         self.ccs_needed = self.eventcount
-        if update_fields:
-            update_fields.append('ccs_needed')
-        super(Event, self).save(force_insert, force_update, using, update_fields)
+        if update_fields is not None:
+            update_fields = {*update_fields, 'ccs_needed'}
+        super(Event, self).save(force_insert=force_insert, force_update=force_update, using=using,
+                                update_fields=update_fields)
 
     def firstorg(self):
         return self.org.first()
@@ -912,7 +1160,7 @@ class Event2019(BaseEvent):
     @property
     def has_projection(self):
         """True if a Projection service is booked."""
-        return self.serviceinstance_set.filter(service__category__name='Projection').exists()
+        return self.serviceinstance_set.filter(service__category__is_projection=True).exists()
 
     @property
     def eventservices(self):
@@ -1106,16 +1354,10 @@ class Event2019(BaseEvent):
     @property
     def allservices(self):
         """An icon and a name for each kind of service booked, for templates."""
-        foo = []
-        if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Lighting")).exists():
-            foo.append({"i": "bi bi-fire", "title": "lighting"})
-        if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Sound")).exists():
-            foo.append({"i": "bi bi-volume-up", "title": "sound"})
-        if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Projection")).exists():
-            foo.append({"i": "bi bi-film", "title": "projection"})
-        if self.serviceinstance_set.filter(service__category=Category.objects.get(name="Misc")).exists():
-            foo.append({"i": "bi bi-list-task", "title": "misc services"})
-        return foo
+        icons = {'Lighting': 'bi bi-fire', 'Sound': 'bi bi-volume-up'}
+        return [{'i': 'bi bi-film' if category.is_projection else icons.get(category.name, 'bi bi-list-task'),
+                 'title': category.name.lower()}
+                for category in sorted(self.categories, key=lambda c: (c.order, c.name))]
 
     class Meta:
         verbose_name = '2019 Event'
@@ -1233,6 +1475,9 @@ class Category(models.Model):
     required_for_activation = models.BooleanField(
         default=False, help_text="Someone needs hours on at least one event in this category, in the term, to be "
                                  "suggested for activation.")
+    is_projection = models.BooleanField(
+        default=False, help_text="Services here are film projection: their events carry the purple mark, and the Head "
+                                 "Projectionist hears about changes to them.")
 
     class Meta:
         ordering = ['order', 'name']

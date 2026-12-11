@@ -158,7 +158,8 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         context['active'] = self.get_object().is_active
 
         moviesccd = Event2019.objects.filter(ccinstances__crew_chief=self.get_object(),
-                                             serviceinstance__service__category__name="Projection").distinct()
+                                             kind__counts_in_stats=True,
+                                             serviceinstance__service__category__is_projection=True).distinct()
 
         context['moviesccd'] = moviesccd.count()
 
@@ -412,7 +413,8 @@ def missing_activation_categories(members, since):
     missing = {pk: [] for pk in members.values_list('pk', flat=True)}
     for category in Category.objects.filter(required_for_activation=True):
         done = set(Hours.objects.filter(Q(category=category) | Q(category__isnull=True, service__category=category),
-                                        user__in=missing, hours__gt=0, event__datetime_start__gte=since)
+                                        user__in=missing, hours__gt=0, event__datetime_start__gte=since,
+                                        event__kind__counts_for_activity=True)
                    .values_list('user', flat=True))
         for pk, names in missing.items():
             if pk not in done:
@@ -442,7 +444,8 @@ def secretary_dashboard(request):
     simple_majority = int(math.floor(num_active / 2.0)) + 1
     two_thirds_majority = int(math.ceil(num_active * 2 / 3.0))
     activation_candidates = get_user_model().objects.filter(groups__name='Associate').annotate(
-        event_count=Count('hours__event', filter=Q(hours__event__datetime_start__gte=semester_ago), distinct=True),
+        event_count=Count('hours__event', filter=Q(hours__event__datetime_start__gte=semester_ago,
+                                                   hours__event__kind__counts_for_activity=True), distinct=True),
         meeting_count=Count('meeting', filter=Q(meeting__datetime__gte=semester_ago), distinct=True),
     ).filter(event_count__gte=5, meeting_count__gte=3)
     # PIT 1 or anything above it, which implies PIT 1.
@@ -461,7 +464,8 @@ def secretary_dashboard(request):
         else:
             members_waiting_on_pit1.append(member)
     members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away') \
-        .annotate(hours_count=Count(Case(When(hours__event__datetime_start__gte=term_ago, then=F('hours'))),
+        .annotate(hours_count=Count(Case(When(hours__event__datetime_start__gte=term_ago,
+                                              hours__event__kind__counts_for_activity=True, then=F('hours'))),
                                     distinct=True)).filter(hours_count__lt=4) \
         .annotate(meeting_count=Count(
         Case(When(meeting__datetime__gte=term_ago, meeting__meeting_type__name='General', then=F('meeting'))),

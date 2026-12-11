@@ -86,7 +86,7 @@
                         {% if field.name == 'event_name' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-name"><a
                                     href="{% url "events:detail" event.id %}">{{ event.event_name }}
-                                {% if event.test_event %} <span class="lnl-tag lnl-tag-info">Test Event</span> {% endif %}</a>{{ event|projection_word:films }}
+                                </a>{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.kind }}</span>{% endif %}{{ event|projection_word:films }}
                             </td>
 
                         {% elif field.name == 'org' %}

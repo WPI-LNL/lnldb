@@ -91,10 +91,10 @@ def survey_dashboard(request):
     context = {'chart_vp': SurveyVpChart(), 'chart_crew': SurveyCrewChart(), 'chart_pricelist': SurveyPricelistChart(),
                'chart_lnl': SurveyLnlChart(), 'survey_composites': [], 'wma': {'vp': 0, 'crew': 0, 'pricelist': 0,
                                                                                'overall': 0},
-               'num_eligible_events': BaseEvent.objects.filter(approved=True, datetime_start__gte=year_ago,
+               'num_eligible_events': BaseEvent.objects.filter(approved=True, kind__counts_in_stats=True, datetime_start__gte=year_ago,
                                                                datetime_end__lt=now).distinct().count()}
     events = BaseEvent.objects \
-        .filter(approved=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
+        .filter(approved=True, kind__counts_in_stats=True, datetime_start__gte=year_ago, datetime_end__lt=now) \
         .filter(surveys__isnull=False) \
         .distinct()
     context['num_events'] = events.count()

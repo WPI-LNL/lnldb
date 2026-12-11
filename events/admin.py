@@ -3,6 +3,8 @@
 Every event model is registered with django-reversion's ``VersionAdmin``, so admin edits keep a history. Day-to-day
 work happens in the site; the admin is for reference data (price lists, services, extras, locations) and repairs.
 """
+import datetime
+
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
@@ -149,10 +151,105 @@ class Event2019Admin(PolymorphicChildModelAdmin, VersionAdmin):
     readonly_fields = ['submitted_on']
 
 
+class LooksLikeAnotherKind(admin.SimpleListFilter):
+    """Events whose name or services suggest a different kind from the one they have. It only lists them: an officer
+    decides, with the "Change kind" actions."""
+    title = 'looks like another kind'
+    parameter_name = 'looks_like'
+    WORDS = {
+        'rental': ('rental', 'rent ', 'equipment loan'),
+        'internal': ('training', 'workshop', 'setup', 'strike', 'maintenance', 'inventory', 'reconfig', 'retreat',
+                     'cleanup', 'clean up'),
+        'placeholder': ('placeholder', 'fyi', 'not lnl', 'hold for'),
+    }
+
+    def lookups(self, request, model_admin):
+        return [('rental', 'A rental, by name'), ('internal', 'An internal event, by name'),
+                ('placeholder', 'A placeholder, by name'), ('mixed', 'Projection and other services')]
+
+    def queryset(self, request, queryset):
+        ordinary = queryset.filter(kind__purpose=models.EventKind.Purpose.DEFAULT)
+        if self.value() in self.WORDS:
+            named = Q()
+            for word in self.WORDS[self.value()]:
+                named |= Q(event_name__icontains=word)
+            return ordinary.filter(named)
+        if self.value() == 'mixed':
+            events = models.BaseEvent.objects
+            return ordinary.filter(pk__in=events.filter(models.HAS_PROJECTION).values('pk')) \
+                .filter(pk__in=events.filter(models.HAS_OTHER_SERVICE).values('pk'))
+        return queryset
+
+
+def change_kind(kind):
+    """An admin action that gives the chosen events a kind. An event nobody set a visibility for, and that is already
+    approved, takes the new kind's."""
+    def action(modeladmin, request, queryset):
+        for event in queryset:
+            event.kind, event.subtype = kind, None
+            if event.approved:
+                event.publish()
+            event.save()
+        messages.success(request, "%d events are now %s." % (len(queryset), kind))
+    action.short_description = "Change kind to %s" % kind
+    action.__name__ = 'change_kind_%d' % kind.pk
+    return action
+
+
 class BaseEventAdmin(VersionAdmin, PolymorphicParentModelAdmin):
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
-    
+    list_display = ('event_name', 'kind', 'visibility', 'datetime_start')
+    list_filter = ('kind', LooksLikeAnotherKind, 'visibility')
+    search_fields = ['event_name']
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if self.has_change_permission(request):
+            for kind in models.EventKind.objects.filter(active=True):
+                action = change_kind(kind)
+                actions[action.__name__] = (action, action.__name__, action.short_description)
+        return actions
+
+
+class EventSubtypeInline(admin.TabularInline):
+    model = models.EventSubtype
+    extra = 0
+
+
+class EventKindAdmin(admin.ModelAdmin):
+    """Kinds of event: what each can do, who sees one by default, and what a new one is filled in with."""
+    list_display = ('name', 'order', 'active', 'billable', 'needs_crew', 'default_visibility')
+    inlines = [EventSubtypeInline]
+    fieldsets = (
+        (None, {'fields': ('name', 'order', 'active', 'purpose')}),
+        ('What events of this kind can do', {'fields': (
+            'billable', 'client_facing', 'needs_crew', 'checkin_allowed', 'needs_cc_report', 'times_required',
+            'counts_for_activity', 'counts_in_stats')}),
+        ('Filled in on a new one', {'fields': (
+            'default_visibility', 'default_location', 'default_start', 'default_end')}),
+    )
+
+
+class CalendarNoteAdmin(admin.ModelAdmin):
+    """Academic days and other notes that only show on calendars."""
+    list_display = ('title', 'start', 'end', 'audience')
+    list_filter = ('audience',)
+    date_hierarchy = 'start'
+    actions = ['copy_to_next_year']
+
+    @admin.action(description="Copy to next year (same weekday)")
+    def copy_to_next_year(self, request, queryset):
+        """52 weeks on, so a Monday stays a Monday. A note already there is not made twice."""
+        made = 0
+        for note in queryset:
+            year = datetime.timedelta(weeks=52)
+            _, created = models.CalendarNote.objects.get_or_create(
+                title=note.title, start=note.start + year,
+                defaults={'end': note.end + year, 'audience': note.audience})
+            made += created
+        messages.success(request, "Copied %d notes a year forward. Check their dates against WPI's calendar." % made)
+
 
 class PricelistForm(forms.ModelForm):
     change_billed_events = forms.BooleanField(
@@ -190,7 +287,7 @@ class PricelistAdmin(admin.ModelAdmin):
 
 class CategoryAdmin(admin.ModelAdmin):
     """Service categories: the order they are listed in, and which ones activation asks for."""
-    list_display = ('name', 'order', 'required_for_activation')
+    list_display = ('name', 'order', 'required_for_activation', 'is_projection')
     list_editable = ('order', 'required_for_activation')
 
 
@@ -271,4 +368,6 @@ admin.site.register(models.OfficeHour)
 admin.site.register(models.Pricelist, PricelistAdmin)
 admin.site.register(models.Fee)
 admin.site.register(models.Discount)
+admin.site.register(models.EventKind, EventKindAdmin)
+admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Quote)

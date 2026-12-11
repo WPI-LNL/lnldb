@@ -19,6 +19,7 @@ from drf_spectacular.utils import extend_schema_view, extend_schema, OpenApiPara
 
 from accounts.models import Officer
 from events.models import OfficeHour, Event2019, Location
+from events.visibility import public
 from data.models import Notification, ResizedRedirect
 from pages.models import Page
 from .serializers import OfficerSerializer, HourSerializer, NotificationSerializer, EventSerializer, \
@@ -244,7 +245,7 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
     def get_queryset(self):
-        queryset = Event2019.objects.filter(sensitive=False, test_event=False, approved=True).order_by('id')
+        queryset = public(Event2019.objects.all()).order_by('id')
         event_id = self.request.query_params.get('id', None)
         name = self.request.query_params.get('name', None)
         location_slug = self.request.query_params.get('location', None)

@@ -20,7 +20,7 @@ How it works
   subscribed. New sends them after the meetings are saved, over one mail connection (``meetings.views.send_invites``);
   if a send fails, the meetings stay and the page warns which ones got no invite. ``DeleteMeeting.form_valid`` sends the cancellation. Calendar files carry a link back to the page
   (``events.cal.generate_ics``, shared with events).
-- **Events in notices** always pass through ``meetings.models.notice_events``, which drops sensitive and test events.
+- **Events in notices** always pass through ``meetings.models.notice_events``, which keeps only Public events and drops tests.
   It is used by the notice pickers, by saved notices when they are drawn again, and by the meeting page.
 - **Active members**: the meeting page says "N of M active members came", and the list has an Active members column.
   "Active" means someone is in the Active group *today*, because group history is not kept.

@@ -20,7 +20,7 @@ from emails.generators import EventEmailGenerator
 from slack.views import event_edited_notification
 from slack.api import slack_post, lookup_user
 from events.forms import InternalEventForm, InternalEventForm2019, ServiceInstanceForm
-from events.models import BaseEvent, Event2019, ServiceInstance, Pricelist, Discount, Fee, Service
+from events.models import BaseEvent, Event2019, EventKind, ServiceInstance, Pricelist, Discount, Fee, Service
 from events.views.flow import check_can_view
 from events.live25 import LookupFailed, find_event_id
 from helpers.revision import set_revision_comment
@@ -74,7 +74,7 @@ def eventnew(request, id=None, initial=None):
         if instance:
             # Decide who is emailed from the event as it was before this save: an event that stops being a test
             # event, or loses its projection, still notifies as it was.
-            should_send_notification = not instance.test_event
+            should_send_notification = not instance.is_test
             if should_send_notification:
                 bcc = [settings.EMAIL_TARGET_VP_DB]
                 if instance.has_projection:
@@ -189,6 +189,12 @@ def eventnew(request, id=None, initial=None):
                                                                          initial=initial.get("services", []))
         else:
             context['form'] = InternalEventForm(request_user=request.user, instance=instance)
+    if not instance:
+        context['kind_defaults'] = {
+            kind.pk: {'location': kind.default_location_id,
+                      'start': kind.default_start and kind.default_start.strftime('%H:%M'),
+                      'end': kind.default_end and kind.default_end.strftime('%H:%M')}
+            for kind in EventKind.objects.filter(active=True)}
     if instance:
         context['msg'] = "Edit event"
         if is_event2019 and not edits_services:
@@ -229,7 +235,7 @@ def load_pricelist(request):
 
 @login_required
 def duplicate_event(request, id):
-    """The New event page, filled in from a 2019 event: its contact, clients, client to bill and services. Name,
+    """The New event page, filled in from a 2019 event: its kind, contact, clients, client to bill and services. Name,
     times and place start empty."""
     perms = ['events.add_raw_event']
     if not request.user.has_perms(perms):
@@ -240,6 +246,8 @@ def duplicate_event(request, id):
         raise Http404("Cannot duplicate this event")
 
     initial = {
+        "kind": original.kind,
+        "subtype": original.subtype,
         "contact": original.contact.pk if original.contact else None,
         "org": original.org.all(),
         "billing_org": original.billing_org.pk if original.billing_org else None,

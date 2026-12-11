@@ -8,6 +8,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from events.models import BaseEvent
+from events.visibility import public
 
 DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
 
@@ -20,7 +21,7 @@ def send_survey_if_necessary(event):
     """
     now = timezone.now()
     if now < event.datetime_end or event.datetime_end < (now - datetime.timedelta(days=30)) or not event.approved \
-            or event.cancelled or event.survey_sent or not event.send_survey or event.contact is None:
+            or not event.kind.client_facing or event.cancelled or event.survey_sent or not event.send_survey or event.contact is None:
         return
     email = SurveyEmailGenerator(event=event, subject='Post-event survey for {}'.format(event.event_name),
                                  to_emails=event.contact.email)
@@ -121,7 +122,7 @@ def generate_event_start_end_emails():
     """Email a list about approved events starting or ending this minute, for a cron job run every minute
     (``manage.py send_start_end``).
 
-    Sends nothing unless ``SEND_START_END_EMAILS`` is on. Cancelled, sensitive and test events are left out, because
+    Sends nothing unless ``SEND_START_END_EMAILS`` is on. Only Public events that aren't cancelled are in it, because
     the email names each event and its place to a whole list.
     """
     if not settings.SEND_START_END_EMAILS:
@@ -129,7 +130,7 @@ def generate_event_start_end_emails():
 
     this_minute = timezone.now().replace(second=0, microsecond=0)
     next_minute = this_minute + datetime.timedelta(minutes=1)
-    events = BaseEvent.objects.filter(approved=True, cancelled=False, sensitive=False, test_event=False)
+    events = public(BaseEvent.objects.filter(approved=True))
 
     # The list is a Majordomo list; this header approves the post.
     if settings.EMAIL_KEY_START_END:

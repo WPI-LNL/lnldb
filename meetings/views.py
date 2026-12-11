@@ -30,6 +30,7 @@ from data.views import serve_file
 from emails.generators import generate_notice_cc_email, generate_notice_email, DefaultLNLEmailGenerator
 from events.forms import CCIForm
 from events.models import BaseEvent, EventCCInstance
+from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
 
@@ -134,11 +135,7 @@ def viewattendance(request, mtg_id):
     morethanaweek = now + datetime.timedelta(days=7, hours=12)
 
     # The events tab may only name events the reader could otherwise see (#732).
-    visible = BaseEvent.objects.all()
-    if not request.user.has_perm('events.view_hidden_event'):
-        visible = visible.exclude(sensitive=True)
-    if not request.user.has_perm('events.view_test_event'):
-        visible = visible.exclude(test_event=True)
+    visible = visible_to(request.user, BaseEvent.objects.all())
 
     upcoming = visible.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek)
     context['events'] = upcoming.prefetch_related('ccinstances__crew_chief') \

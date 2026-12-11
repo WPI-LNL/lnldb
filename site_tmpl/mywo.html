@@ -24,7 +24,7 @@
             {% projection_rows events as films %}
             {% for event in events %}
                 <tr class="{{ event|projection_class:films }}">
-                    <td data-col="event_name">{{ event.event_name }}{{ event|projection_word:films }}{% if event.test_event %} <span class="lnl-tag">Test</span>{% endif %}</td>
+                    <td data-col="event_name">{{ event.event_name }}{{ event|projection_word:films }}{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.kind }}</span>{% endif %}</td>
                     <td data-label="End" title="{{ event.datetime_end|when }}">{% if event.over %}{{ event.datetime_end|timesince }} ago{% else %}in {{ event.datetime_end|timeuntil }}{% endif %}</td>
                     <td data-label="Location">{{ event.location }}</td>
                     <td data-label="Status">{{ event.status }}</td>

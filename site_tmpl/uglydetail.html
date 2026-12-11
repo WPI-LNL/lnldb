@@ -249,6 +249,14 @@
                                         <td>{{event.event_status}}</td>
                                     </tr>
                                     <tr>
+                                        <th>Kind</th>
+                                        <td>{{ event.kind }}{% if event.subtype %}: {{ event.subtype }}{% endif %}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Who can see it</th>
+                                        <td>{{ event.get_visibility_display }}{% if event.visibility_by_hand %} <span class="text-body-secondary">(chosen by hand)</span>{% endif %}</td>
+                                    </tr>
+                                    <tr>
                                         <th>Submitted by</th>
                                         <td>
                                             <a href="{% url "accounts:detail" event.submitted_by.id %}">{{ event.submitted_by.get_full_name }}</a>
@@ -342,20 +350,6 @@
                                             </td>
                                         </tr>
                                     {% endpermission %}
-                                    {% permission request.user has 'events.view_hidden_event' of event %}
-                                        {% if event.sensitive %}
-                                            <tr>
-                                                <th>Sensitive (hidden)</th>
-                                                <td>{{ event.sensitive|yesno:"Yes,No" }}</td>
-                                            </tr>
-                                        {% endif %}
-                                    {% endpermission %}
-                                    {% if event.test_event %}
-                                        <tr>
-                                            <th>Test event</th>
-                                            <td>{{ event.test_event|yesno:"Yes,No" }}</td>
-                                        </tr>
-                                    {% endif %}
                                 </table>
                             </div>
                             {% permission request.user has 'events.view_event_billing' of event %}

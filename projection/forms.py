@@ -12,7 +12,7 @@ from django.forms.models import inlineformset_factory
 from django.utils import timezone
 
 from events.fields import GroupedModelChoiceField
-from events.models import Event2019, Location, Service
+from events.models import Event2019, EventKind, Location, Service
 from projection.models import PitInstance, PITLevel, Projectionist, PitRequest
 
 
@@ -158,8 +158,12 @@ class BulkCreateForm(forms.Form):
 
         last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
             .order_by('-datetime_start').first()
-        if last is not None:
+        movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
+        if movie is not None and movie.default_location_id:
+            self.fields['location'].initial = movie.default_location_id
+        elif last is not None:
             self.fields['location'].initial = last.location_id
+        if last is not None:
             self.fields['service'].initial = last.serviceinstance_set.filter(
                 service__in=self.fields['service'].queryset).first().service_id
 
@@ -173,7 +177,7 @@ class BulkCreateForm(forms.Form):
         group_label=lambda group: group.name,
     )
     service = forms.ModelChoiceField(
-        queryset=Service.objects.filter(category__name="Projection", enabled_event2019=True).order_by('longname'))
+        queryset=Service.objects.filter(category__is_projection=True, enabled_event2019=True).order_by('longname'))
     date_first = forms.DateField(label="Date of first movie")
     date_second = forms.DateField(label="Date of last movie")
     auto_approve = forms.BooleanField(label="Auto-approve events", initial=True, required=False)
@@ -182,7 +186,7 @@ class BulkCreateForm(forms.Form):
 class DateEntryFormSetBase(forms.Form):
     """Step two: one week, by its Saturday. A film name, and a tick for each showing."""
 
-    # Each showing's time relative to Saturday 8 PM. The names match the tick boxes below.
+    # Each showing's time relative to Saturday evening's. The names match the tick boxes below.
     time_offsets = {
         'matinee': datetime.timedelta(hours=-6),
         'friday': datetime.timedelta(days=-1),
@@ -220,7 +224,9 @@ class DateEntryFormSetBase(forms.Form):
             return out
         if not self.cleaned_data['name']:
             return out
+        movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
         kwargs = {
+            'kind': movie,
             'event_name': self.cleaned_data['name'],
             'contact': contact,
             'submitted_by': user,
@@ -239,10 +245,14 @@ class DateEntryFormSetBase(forms.Form):
 
         date = self.cleaned_data['date']
 
-        # Saturday's showing: setup done 7:30 PM, start 8 PM, end 11 PM. Other showings are offsets from it.
-        dt_setupcomplete = datetime.datetime.combine(date, datetime.time(19, 30))
-        dt_start = datetime.datetime.combine(date, datetime.time(20))
-        dt_end = datetime.datetime.combine(date, datetime.time(23))
+        # Saturday's showing, at the Movie kind's usual times (set in the admin). Other showings are offsets from it.
+        start = movie and movie.default_start or datetime.time(20)
+        end = movie and movie.default_end or datetime.time(23)
+        dt_start = datetime.datetime.combine(date, start)
+        dt_end = datetime.datetime.combine(date, end)
+        if dt_end <= dt_start:
+            dt_end += datetime.timedelta(days=1)  # a showing that ends after midnight
+        dt_setupcomplete = dt_start - datetime.timedelta(minutes=30)
 
         for offset_name in self.time_offsets.keys():
             if not self.cleaned_data[offset_name]:

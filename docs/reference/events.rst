@@ -42,7 +42,8 @@ An event's life
    email or the workorder (the workorder is being rebuilt with the events overhaul). ``event_status`` is a free label
    (Pre-Request, Prospective, Incoming, Confirmed, Post Event; ``EVENT_STATUSES`` in settings) that only sorts the
    lists.
-2. **Approved** or **denied** by the VP (``flow.approval``, ``flow.denial``). Approving can change the services and
+2. **Approved** or **denied** by the VP (``flow.approval``, ``flow.denial``). Until then only officers and the people
+   tied to it see it; approving shows it to whoever its kind says (see "Who can see an event"). Approving can change the services and
    times, warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the
    contact to the client; an officer does that on the client's page. Denying cancels and closes the event, and can email the reason to the contact.
 3. **Crewed.** Crew chiefs are added per category (``flow.assigncc``); each is told by email, Slack or both
@@ -109,7 +110,7 @@ The ties, in short:
    * - Contact, submitter, client's associated people
      - View, edit text and times, attachments, reports, fund and billing details, cancel
    * - Client's owner
-     - The above, plus flags and changing the contact and client
+     - The above, plus changing the contact and client
    * - Anyone with hours on it
      - View, add a report, upload images
    * - People of the client being billed
@@ -124,16 +125,75 @@ read-only or hidden depending on these permissions, so one form serves a chief, 
 event's services takes ``events.adjust_event_charges`` on it, like its other charges, because services set the price;
 anyone else who can open the form sees them as text.
 
-``flow.check_can_view`` is the rule for seeing an event. The event page, the edit page and the calendar file use it.
+An event's kind takes the site-wide ``events.edit_event_flags`` and its visibility ``events.edit_event_visibility``. A
+client's owner, or the person who entered the event, can't set either: the kind decides whether it is billed, and the
+visibility can put it on the public calendar.
 
-Sensitive and test events
--------------------------
+Kinds
+-----
 
-- ``sensitive``: only people tied to the event, or with ``events.view_hidden_event``, see it. Lists, calendars, Home,
-  meeting notices and the approval warning leave it out or count it without its name.
-- ``test_event``: kept out of feeds, notices and edit emails; seen only with ``events.view_test_event``.
-- Lists, calendars and Home apply both rules through ``events.views.list.visible_events``.
-  ``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
+Every event has a kind (``EventKind``): Event, Movie, Rental, Internal, Placeholder or Test / Joke as seeded. Kinds and
+their sub-types (Training, Setup, Strike and Maintenance for Internal; Internal showing for Movie) are edited in the
+admin. Code reads a kind's boxes, never its name:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Box
+     - What reads it
+   * - ``billable``
+     - Nothing yet; finance's Billing page from stage 1.2 of the overhaul
+   * - ``needs_crew``
+     - *Needs a chief*, on the list, Home and the event page
+   * - ``client_facing``
+     - The post-event survey
+   * - ``checkin_allowed``
+     - Check-in (``events/checkin.py``)
+   * - ``counts_for_activity``
+     - The secretary's activation and deactivation lists
+   * - ``counts_in_stats``
+     - Finance's figures and pickers, the survey charts, movies shown
+   * - ``needs_cc_report``
+     - Which chiefs owe a report
+   * - ``default_visibility``
+     - Who can see one once it is approved; a sub-type can have its own
+   * - ``default_location``, ``default_start``, ``default_end``
+     - A new event's place and times, and the bulk movie form's
+
+Where the site needs a particular kind it asks for the one with that ``purpose`` (new events, the bulk movie form,
+events LNL isn't doing, tests). The admin's event list can filter for events that look like another kind by name, and
+change the kind of the ones ticked.
+
+``CalendarNote`` holds things that belong on calendars but aren't events, such as WPI academic days: a title, a first
+and last day and an audience, typed in by hand in the admin, which copies a year's notes 52 weeks forward.
+
+Who can see an event
+--------------------
+
+``BaseEvent.visibility`` decides, and ``events/visibility.py`` is the only code that reads it:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Visibility
+     - Who sees the event
+   * - Public
+     - Anyone: the website's API, the public list and calendar, the feeds
+   * - Members
+     - People signed in with ``events.view_events``
+   * - Involved only
+     - Its crew chiefs, contact and client, and people with ``events.view_hidden_event``
+   * - Officers only
+     - The same. Every event starts here
+
+Approving an event moves it to its kind's visibility, unless an officer (``events.edit_event_visibility``) chose one,
+which then stays. People tied to an event see its page whatever the visibility. A cancelled event drops off the public
+list, calendar, feeds and API, and stays on members' pages.
+
+``visible_to(user, events)`` filters a list, ``public(events)`` is what a page with no login may show, and
+``can_view(user, event)`` is the rule for one event's page. ``sensitive`` and ``test_event`` are the flags visibility
+and kind replaced. ``BaseEvent.save`` keeps them in step until they are removed, and nothing should read or set them.
+``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
 
 Pages
 -----

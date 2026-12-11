@@ -1127,6 +1127,7 @@ label, .form-label { font-weight: 700; }
     background-color: var(--lnl-cal-done) !important;
     border-color: var(--lnl-cal-done) !important;
 }
+.cal-note { background-color: transparent !important; border-color: var(--lnl-cal-other) !important; color: var(--bs-body-color) !important; }
 .cal-status-other { background-color: var(--lnl-cal-other); border-color: var(--lnl-cal-other); }
 /* The key under a calendar: one chip per colour. */
 .lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }

@@ -20,7 +20,10 @@ def chiefs_needed(event):
     (events.views.list.needs_chief): ``ccs_needed`` on a pre-2019 event, and one
     per service category on any event. Only the pre-2019 model has
     ``ccs_needed``, so reading it alone said every event since 2019 needed none.
+    A kind that needs no crew, such as a rental, needs no chief either.
     """
+    if not event.kind.needs_crew:
+        return 0
     categories = event.serviceinstance_set.aggregate(n=Count('service__category', distinct=True))['n'] or 0
     return max(getattr(event, 'ccs_needed', 0) or 0, categories)
 

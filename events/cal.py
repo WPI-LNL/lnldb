@@ -1,8 +1,9 @@
 """Calendars: subscribable feeds, the JSON the site's calendar views draw, and calendar invites.
 
-- **Feeds** (``.ics`` URLs people subscribe to in a calendar app): ``EventFeed`` (approved events, their shown
-  occurrences, and meetings), ``FullEventFeed`` (unapproved events too) and ``LightEventFeed`` (no occurrences). Each leaves out
-  closed, cancelled, test and sensitive events, and is cached for 15 minutes.
+- **Feeds** (``.ics`` URLs people subscribe to in a calendar app): ``EventFeed`` (Public events, their shown
+  occurrences, meetings and calendar notes) and ``LightEventFeed`` (no occurrences). ``FullEventFeed`` is an old
+  address that now gives the same as ``EventFeed``. Nobody signs in to a feed, so only Public events are in them.
+  Each leaves out closed and cancelled events, and is cached for 15 minutes.
 - **JSON** for the calendar view of each event list status (``*CalJsonView``), filtered by the person's
   permissions and the projection filter, plus a public one with no login.
 - **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
@@ -28,7 +29,8 @@ from django.views.decorators.cache import cache_page
 from django_ical.views import ICalFeed
 
 
-from events.models import BaseEvent, Category, EventOccurrence, events_with_projection
+from events.models import (BaseEvent, CalendarNote, EventOccurrence, events_with_projection, projection_filter)
+from events.visibility import Visibility, public, visible_to
 from meetings.models import Meeting
 from helpers.mixins import HasPermMixin
 
@@ -70,106 +72,64 @@ class BaseFeed(ICalFeed):
 
 
 class EventFeed(BaseFeed):
-    """Approved events, their occurrences, and all meetings."""
+    """Public events, their occurrences, public calendar notes, and all meetings."""
+    occurrences = True
 
     def items(self):
-        return list(BaseEvent.objects.filter(approved=True)\
-            .exclude(
-                Q(closed=True) |
-                Q(cancelled=True) |
-                Q(test_event=True) |
-                Q(sensitive=True)
-            ).order_by('datetime_start').all()) + \
-            list(EventOccurrence.objects.filter(display_on_cal=True, event__approved=True)\
-            .exclude(
-                Q(event__closed=True) |
-                Q(event__cancelled=True) |
-                Q(event__test_event=True) |
-                Q(event__sensitive=True)
-            ).order_by('start').all()) + \
-            list(Meeting.objects.order_by('datetime').all())
+        items = list(public(BaseEvent.objects.filter(closed=False)).order_by('datetime_start'))
+        if self.occurrences:
+            items += public(EventOccurrence.objects.filter(display_on_cal=True, event__closed=False),
+                            'event__').order_by('start')
+        items += CalendarNote.objects.filter(audience=Visibility.PUBLIC)
+        items += Meeting.objects.order_by('datetime')
+        return items
 
 
-class FullEventFeed(BaseFeed):
-    """Every event, approved or not, with occurrences and meetings."""
-
-    def items(self):
-        return list(BaseEvent.objects.exclude(
-                Q(closed=True) |
-                Q(cancelled=True) |
-                Q(test_event=True) |
-                Q(sensitive=True)
-            ).order_by('datetime_start').all()) + \
-            list(EventOccurrence.objects.filter(display_on_cal=True).exclude(\
-                Q(event__closed=True) |
-                Q(event__cancelled=True) |
-                Q(event__test_event=True) |
-                Q(event__sensitive=True)
-            ).order_by('start').all()) + \
-            list(Meeting.objects.order_by('datetime').all())
+class FullEventFeed(EventFeed):
+    """An old address people are still subscribed to. It used to carry events nobody had approved yet, without asking
+    who was reading; those are for officers only now, and officers see them on the site's calendars."""
 
 
-class LightEventFeed(BaseFeed):
-    """Approved events and meetings, without occurrences."""
-
-    def items(self):
-        return list(BaseEvent.objects.filter(approved=True)\
-            .exclude(
-                Q(closed=True) |
-                Q(cancelled=True) |
-                Q(test_event=True) |
-                Q(sensitive=True)
-            ).order_by('datetime_start').all()) + \
-            list(Meeting.objects.order_by('datetime').all())
+class LightEventFeed(EventFeed):
+    """The same without occurrences."""
+    occurrences = False
 
 
 class BaseCalJsonView(HasPermMixin, View):
-    """Calendar JSON for an event list status. Subclasses pass the events; this removes sensitive and test events
-    the person may not see, applies the projection filter (``hide``, ``only`` or ``show``), and the dates the
-    calendar asks for."""
+    """Calendar JSON for an event list status. Subclasses pass the events; this removes the ones the person may not
+    see, applies the projection filter (``hide``, ``only`` or ``show``) and the dates the calendar asks for, and adds
+    the calendar notes."""
     perms = ['events.view_events']
     http_method_names = ['get']
 
     def get(self, request, queryset, *args, **kwargs):
-        # Imported here: events.views imports this module (flow uses generate_ics).
-        from events.views.list import visible_events
-        # Hidden events need view_hidden_event, as on the lists. This used to ask for
-        # event_view_sensitive, which is about internal notes, not about hidden events.
-        queryset = visible_events(request.user, queryset)
+        queryset = visible_to(request.user, queryset)
         projection = 'show'
         if request.GET.get('projection'):
             projection = request.GET.get('projection')
         elif request.COOKIES.get('projection'):
             projection = request.COOKIES.get('projection')
-        if projection == 'hide':
-            queryset = queryset.exclude(
-                (Q(Event___projection__isnull=False, Event___lighting__isnull=True, Event___sound__isnull=True) \
-                | Q(serviceinstance__service__category__name='Projection')) \
-                & ~Q(serviceinstance__service__category__name__in=Category.objects.exclude(name='Projection')
-                     .values_list('name', flat=True)))
-        elif projection == 'only':
-            queryset = queryset.filter(Q(Event___projection__isnull=False)
-                                       | Q(serviceinstance__service__category__name='Projection'))
+        queryset = projection_filter(queryset, projection)
         from_date = request.GET.get('start', False)
         to_date = request.GET.get('end', False)
-        response = HttpResponse(generate_cal_json(queryset, from_date, to_date))
+        response = HttpResponse(generate_cal_json(queryset, from_date, to_date, CalendarNote.for_user(request.user)))
         if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
             response.set_cookie('projection', request.GET['projection'])
         return response
 
 
 class PublicFacingCalJsonView(View):
-    """The public calendar: approved, upcoming events that aren't sensitive or tests. No login, so it doesn't
+    """The public calendar: Public events that haven't ended, and public calendar notes. No login, so it doesn't
     inherit ``BaseCalJsonView``."""
     http_method_names = ['get']
 
     def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False, test_event=False,
-                                            sensitive=False).filter(datetime_end__gte=datetime.datetime.now(datetime.timezone.utc))
+        queryset = public(BaseEvent.objects.filter(closed=False, datetime_end__gte=timezone.now()))
 
         from_date = request.GET.get('start', False)
         to_date = request.GET.get('end', False)
-        return HttpResponse(generate_cal_json_publicfacing(queryset, from_date, to_date))
+        notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
+        return HttpResponse(generate_cal_json_publicfacing(queryset, from_date, to_date, notes))
 
 
 class FindChiefCalJsonView(BaseCalJsonView):
@@ -219,21 +179,17 @@ class ClosedCalJsonView(BaseCalJsonView):
 
 
 class AllCalJsonView(BaseCalJsonView):
-    """Every event (unapproved ones only for people who approve)."""
+    """Every event the person can see."""
 
     def get(self, request, *args, **kwargs):
         queryset = BaseEvent.objects.distinct()
-        if not request.user.has_perm('events.approve_event'):
-            queryset = queryset.exclude(approved=False)
         return super(AllCalJsonView, self).get(request, queryset)
     
 class AllFutureCalJsonView(BaseCalJsonView):
-    """Every event that hasn't ended (unapproved ones only for people who approve)."""
+    """Every event the person can see that hasn't ended."""
 
     def get(self, request, *args, **kwargs):
         queryset = BaseEvent.objects.distinct().filter(datetime_end__gte=timezone.now())
-        if not request.user.has_perm('events.approve_event'):
-            queryset = queryset.exclude(approved=False)
         return super(AllFutureCalJsonView, self).get(request, queryset)
 
 
@@ -242,7 +198,20 @@ def _cal_classes(event, films):
     return 'cal-status-' + slugify(event.status) + (' cal-projection' if event.pk in films else '')
 
 
-def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None):
+def _note_fields(notes, from_date, to_date):
+    """Calendar JSON for calendar notes: all-day entries, in the range the calendar asked for."""
+    start = timestamp_to_datetime(from_date) if from_date else None
+    end = timestamp_to_datetime(to_date) if to_date else None
+    if start:
+        notes = notes.filter(end__gte=start.date())
+    if end:
+        notes = notes.filter(start__lte=end.date())
+    return [{"id": note.cal_guid(), "title": conditional_escape(note.cal_name()), "allDay": True,
+             "className": "cal-note", "start": note.cal_start().isoformat(), "end": note.cal_end().isoformat(),
+             "description": ""} for note in notes]
+
+
+def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None, notes=None):
         """Calendar JSON for the public calendar: names and descriptions escaped, no occurrences. A range starts 30
         days early so events already under way show."""
         if from_date and to_date:
@@ -272,11 +241,13 @@ def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None):
                 "description": event.location.name + " (" + event.location.building.shortname + "). " + conditional_escape(event.cal_desc()),
             }
             objects_body.append(field)
+        if notes is not None:
+            objects_body += _note_fields(notes, from_date, to_date)
 
         return json.dumps(objects_body)
 
 
-def generate_cal_json(queryset, from_date=None, to_date=None):
+def generate_cal_json(queryset, from_date=None, to_date=None, notes=None):
         """Calendar JSON for the members' calendars: each event and its shown occurrences, coloured by status. A
         range starts 30 days early so events already under way show."""
         if from_date and to_date:
@@ -320,6 +291,8 @@ def generate_cal_json(queryset, from_date=None, to_date=None):
                         "description": occurrence.cal_desc(),
                     }
                     objects_body.append(field)
+        if notes is not None:
+            objects_body += _note_fields(notes, from_date, to_date)
 
         return json.dumps(objects_body)
 

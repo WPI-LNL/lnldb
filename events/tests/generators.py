@@ -3,13 +3,24 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.utils import timezone
-from factory import Faker, Sequence, SubFactory
+from factory import Faker, LazyAttribute, Sequence, SubFactory
 from factory.django import DjangoModelFactory
 
 from events.models import (Building, CCReport, Event, Event2019, Location, Category, Organization,
                            EventCCInstance, Service, ServiceInstance)
 
+from events.visibility import Visibility
+
 __author__ = 'jmerdich'
+
+
+def visibility_for_tests(event):
+    """An event made for a test can be seen by anyone, so a test only says who can see it when that is its subject."""
+    if getattr(event, 'sensitive', False):
+        return Visibility.INVOLVED
+    if getattr(event, 'test_event', False):
+        return Visibility.OFFICERS
+    return Visibility.PUBLIC
 
 
 class UserFactory(DjangoModelFactory):
@@ -66,6 +77,7 @@ class EventFactory(DjangoModelFactory):
     event_name = Faker('company')
     location = SubFactory(LocationFactory)
     submitted_by = SubFactory(UserFactory)
+    visibility = LazyAttribute(visibility_for_tests)
 
 
 class Event2019Factory(DjangoModelFactory):
@@ -77,6 +89,7 @@ class Event2019Factory(DjangoModelFactory):
     event_name = Faker('company')
     location = SubFactory(LocationFactory)
     submitted_by = SubFactory(UserFactory)
+    visibility = LazyAttribute(visibility_for_tests)
     submitted_ip = '127.0.0.1'
 
 

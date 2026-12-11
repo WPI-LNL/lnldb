@@ -10,7 +10,7 @@ class Event2019PropertyTests(TestCase):
         self.category = models.Category.objects.create(name="test category")
         self.lighting = models.Category.objects.create(name="Lighting")
         self.sound = models.Category.objects.create(name="Sound")
-        self.projection = models.Category.objects.create(name="Projection")
+        self.projection = models.Category.objects.create(name="Projection", is_projection=True)
         self.service = ServiceFactory(category=self.category, shortname="ts", base_cost=10.01)
         self.service2 = ServiceFactory(category=self.category, shortname="t2", base_cost=20.02)
         self.film_service = ServiceFactory(longname="film projection", category=self.projection, base_cost=23.32)
