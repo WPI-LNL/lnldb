@@ -1,6 +1,6 @@
 # Events overhaul
 
-Status: **building** on `events-overhaul` (from `claudes-plan`), one commit per item or stage, for review afterwards; see Progress. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
+Status: **built, waiting for review** on `events-overhaul` (from `claudes-plan`), one commit per item or stage; see Progress for what differs. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
 
 ## The private addendum
 
@@ -857,3 +857,10 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Office hours are behind a tick box and in a feed of their own. With everything on one calendar they buried the events.
   - A calendar app can't sign in, so the members', exec's and "my calls" feeds have a secret address for each person. It follows their permissions, and they can make new ones.
   - The list pages' calendars still show only their own list, drawn by the same code.
+- **2.7** built 2026-12-11: one list of who hears about each status change, sent by `workflow.move`. Differs or added:
+  - Crew notices follow each person's preference, by email, Slack or both. They were email only.
+  - "Status" in the preferences works again: anyone in a position who ticks it hears of every change.
+  - Messages go after the change is saved, and one that fails is logged instead of undoing the change.
+  - Reworded: "Event confirmed" instead of "Event Approved", and the decline and cancellation emails say to reply.
+  - Only status changes are in the list. Edits, files, positions, reports and worktags keep the messages they had.
+- **Not built:** 2.4, the intake form, held as its own project; Phase 3 and Slack, deferred.

@@ -88,6 +88,12 @@ did something and when comes from the log: ``event.confirmed_change``, ``reviewe
 ``called_off_change``. Events from before statuses have their old dates and people there; where nothing recorded the day,
 ``StatusChange.known`` is false.
 
+**Who is told** is a list, ``events/notices.py``: for each change, who hears and what they are told. ``move`` hands it every
+change, and the messages go once the change is saved, so one that fails never undoes it. Exec hear of a confirmation and of
+a client calling their own event off; the crew hear when it is off or back on; the client hears only if the officer ticks
+the box; and anyone in a position who picked *Status* in their preferences hears of every other change. The crew and those
+following hear by email, Slack or both, as they prefer. A test tells nobody, and neither does making many events at once.
+
 An event's life
 ---------------
 
@@ -584,6 +590,9 @@ Workflow
     :members:
 
 .. automodule:: events.states
+    :members:
+
+.. automodule:: events.notices
     :members:
 
 Pricing and documents

@@ -27,6 +27,16 @@ Confirming shows it to whoever events of its kind are for: a normal event or a m
 rental or a training shows to members. To keep one hidden, tick `Keep it hidden for now` while confirming, or choose
 who can see it on the event's `Edit` page at any time. Once an officer chooses, it stays that way.
 
+Who is told
+-----------
+
+- The VP list hears when an event is confirmed, and when a client cancels their own.
+- Everyone in a position or signed up hears when an event is cancelled, and if it's back on.
+- The client hears about a cancellation or a decline only if you tick the box. They are never told about a confirmation, so
+  give them the good news yourself.
+- If you have a position on an event and want to hear about every change of status, tick `Status` under event changes in your
+  preferences.
+
 Warnings and reasons
 --------------------
 

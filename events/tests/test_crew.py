@@ -16,7 +16,7 @@ from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewRole, 
 from events.progress import chiefs_missing
 from events.states import State
 from events.views.list import needs_chief
-from events.views.steps import tell_crew
+from events.notices import tell_crew
 from events.workflow import Refused
 from members.models import Trainee, Training, TrainingType
 

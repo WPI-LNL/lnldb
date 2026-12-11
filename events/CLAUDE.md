@@ -7,7 +7,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 ## Where the code is
 
 - `models.py`: `BaseEvent` and its two subclasses, clients, services and price lists, crew chiefs, hours, reports, attachments, survey, office hours, check-in.
-- `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `views/steps.py`: the pages that make the moves.
+- `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `notices.py`: who is told about each. `views/steps.py`: the pages that make the moves.
 - `clients.py`: the yearly check of a client's details.
 - `interest.py`: open positions and who wants them.
 - `crew.py`: positions, sign-ups, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
@@ -25,6 +25,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - **Pricing properties are billing, and finance has a copy.** Port any change to `finance/activity.py` and run `events.tests.test_pricing` and `finance.tests.test_activity`. Prices freeze when a quote is sent or the event is billed (`pricing.py`): read `line.cost` and `event.rental_fee_percent`, never the price list, and never set a frozen price yourself. A change to `cost_total`, `cost_total_pre_sga`, `lnl_services_subtotal`, `rental_fee_total`, `get_discount_values` or `get_fee_values` changes what clients are charged. There are two discount systems; every event made since the switch has `uses_new_discounts`.
 - **Ask for object permissions.** Views check `request.user.has_perm('events.x', event)`, which is true for the global permission or for a person tied to the event (`perms.py`). Checking only `has_perm('events.x')` locks crew chiefs and clients out of their own events. A new menu entry in `data/navigation.py` gets the same permission the page checks.
 - **Change a status only with `events.workflow.move`.** Never set `state` yourself: `move` checks the move and writes the status log, which Reopen and Unreview read. `event.closed` and the like only answer from the status, so a query filters on `state`, with the shared filters in `states.py`. Ask `workflow.allowed(user, event, to)` first.
+- **A message about a status change is a row in `notices.NOTICES`**, never sent from a view. Send it only through `move`, which waits until the change is saved.
 - **A closed event refuses every change except hours and crew chief reports** until it is reopened. New views that change an event check `event.closed` first.
 - **Ask `events/visibility.py` who can see an event**, never the fields: `visible_to(user, events)` for a list, `public(events)` for anything with no login, `can_view(user, event)` for one page. Events start as officers only, and confirming one shows it to whoever its kind says. A new list must filter; warnings count hidden events without naming them. `event_view_sensitive` is a different permission; it shows internal notes, not hidden events.
 - **Read a kind's boxes, never its name** (`EventKind`: `needs_crew`, `counts_in_stats` and the rest). Kinds are edited in the admin. When code must pick a kind, use `EventKind.for_purpose`. The same goes for projection: `Category.is_projection`, or `events.models.projection_filter`, `events_with_projection` and `projection_only_events`.

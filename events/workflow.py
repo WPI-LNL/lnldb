@@ -2,8 +2,7 @@
 scheduled jobs. It checks the move is allowed and writes the change in the status log.
 
 Who may make a move is up to the caller, who asks ``allowed`` first; ``move`` itself only knows which moves exist. Each
-has its own permission, so one can be handed to someone without the rest. Emails and messages are the views' business
-(``events/views/steps.py``).
+has its own permission, so one can be handed to someone without the rest. ``events/notices.py`` says who is told.
 
 Warnings never stop a move. The page shows them and asks for a reason, which goes in the log.
 """
@@ -122,12 +121,14 @@ def warnings_for(event, to):
     return found
 
 
-def move(event, to, user=None, note='', called_off_by='', keep_hidden=False):
+def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, tell_contact=False, quiet=False):
     """Give ``event`` the status ``to`` and log it. ``user`` is None for a scheduled job. Saves the event, with any
     other change already made to it. Raises ``Refused`` if the event can't go there from where it is.
 
     ``called_off_by`` is ``client`` or ``lnl``, for a cancelled event. ``keep_hidden`` confirms an event but leaves it
-    for officers only."""
+    for officers only. Whoever should hear about it is told (``events/notices.py``), the client only with
+    ``tell_contact``. ``quiet`` tells nobody, for one person making many events at once."""
+    from events import notices
     to = State(to)
     with transaction.atomic():
         now_at = (BaseEvent.objects.non_polymorphic().select_for_update().filter(pk=event.pk)
@@ -159,6 +160,8 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False):
             _after_review(event, user, note)
         elif before == State.REVIEWED and to != State.CLOSED:
             _undo_review(event)
+        if not quiet:
+            notices.announce(notices.Change(event, before, to, user, note, called_off_by, tell_contact))
     return event
 
 

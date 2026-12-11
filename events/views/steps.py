@@ -5,7 +5,6 @@ reason, who called it off) and tells whoever should hear.
 Confirming and reviewing have pages of their own, because an officer corrects the event while doing them. Everything
 else is ``step``: one page with the warnings, a box for a reason and a button.
 """
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -17,7 +16,6 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from emails.generators import DefaultLNLEmailGenerator as DLEG
 from events import workflow
 from events.forms import (CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm,
                           ServiceInstanceForm, StepForm)
@@ -114,19 +112,6 @@ def buttons(user, event):
     return {'main': main, 'more': more}
 
 
-def tell_crew(event, subject, body):
-    """Tell everyone in a position on an event or signed up for it, without showing them each other's addresses. A test
-    tells nobody."""
-    crew = sorted({row.person.email for row in [*event.positions.filter(person__isnull=False).select_related('person'),
-                                                *event.signups.select_related('person')] if row.person.email})
-    if crew and not event.is_test:
-        DLEG(subject=subject, to_emails=[], bcc=crew, body=body).send()
-
-
-def _when(event):
-    return timezone.localtime(event.datetime_start).strftime('%A, %B %d, %Y').replace(' 0', ' ')
-
-
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def approval(request, id):
@@ -168,11 +153,9 @@ def approval(request, id):
                                   keep_hidden=step_form.cleaned_data['keep_hidden'])
             if not ask_why:
                 if moved:
-                    # Tell the officer, and email the VP. The client is not emailed automatically.
+                    # Exec are told (events/notices.py). The client isn't.
                     messages.info(request, "Confirmed. The client isn't told automatically, so please give them the "
                                            "good news!")
-                    DLEG(subject="Event Approved", to_emails=[settings.EMAIL_TARGET_VP_DB],
-                         body='"%s" has been approved!' % event.event_name).send()
                 return _detail(event)
             context['cautions'] = cautions
     else:
@@ -223,11 +206,8 @@ def denial(request, id):
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Denied", form)
         reason = form.cleaned_data['cancelled_reason'] or ''
-        if _move(request, event, State.DECLINED, note=reason):
+        if _move(request, event, State.DECLINED, note=reason, tell_contact=form.cleaned_data['send_email']):
             if event.contact and event.contact.email and form.cleaned_data['send_email']:
-                DLEG(subject="Event Denied", to_emails=[event.contact.email], bcc=[settings.EMAIL_TARGET_VP_DB],
-                     body='Sorry, but your event "%s" has been denied. \n Reason: "%s"' % (
-                         event.event_name, reason)).send()
                 messages.info(request, 'Declined. The contact has been emailed.')
             elif not event.contact or not event.contact.email:
                 messages.info(request, 'Declined. No contact info on file for denial. Please give them the bad news.')
@@ -287,23 +267,12 @@ def cancel(request, id):
         set_revision_comment("Cancelled", None)
         reason = form.cleaned_data['note']
         who = form.cleaned_data['called_off_by'] if officer else StatusChange.CLIENT
-        if not _move(request, event, State.CANCELLED, note=reason, called_off_by=who):
+        tell = officer and form.cleaned_data['notify']
+        if not _move(request, event, State.CANCELLED, note=reason, called_off_by=who, tell_contact=tell):
             return _detail(event)
-        tell_crew(event, "Event Cancelled: %s" % event.event_name,
-                   '"%s", on %s, has been cancelled. You are still listed on it in case it is reopened.' % (
-                       event.event_name, _when(event)))
-        if not officer:
-            DLEG(subject="Event Cancelled by the client", to_emails=[settings.EMAIL_TARGET_VP_DB],
-                 body='%s cancelled "%s", on %s.%s' % (request.user, event.event_name, _when(event),
-                                                       '\nReason: %s' % reason if reason else '')).send()
-        if officer and form.cleaned_data['notify'] and event.contact and event.contact.email:
-            body = 'The event "%s" has been cancelled by %s. If this is incorrect, please contact our vice president ' \
-                   'at lnl-vp@wpi.edu' % (event.event_name, request.user)
-            body += " or try them at %s." % request.user.email if request.user.email else "."
-            DLEG(subject="Event Cancelled", to_emails=[event.contact.email], body=body,
-                 bcc=[settings.EMAIL_TARGET_VP]).send()
+        if tell and event.contact and event.contact.email:
             messages.info(request, 'Event cancelled and the contact emailed.')
-        elif officer and form.cleaned_data['notify']:
+        elif tell:
             messages.info(request, 'Event cancelled. No email address for the contact, so please tell them.')
         else:
             messages.info(request, 'Event cancelled.')
@@ -329,10 +298,6 @@ def reopen(request, id):
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Reopened", None)
         if _move(request, event, form.cleaned_data['to'], note=form.cleaned_data['note']):
-            if not was_closed:
-                tell_crew(event, "Event back on: %s" % event.event_name,
-                           '"%s", on %s, is back on. You are still assigned to it.' % (
-                               event.event_name, _when(event)))
             messages.info(request, "Reopened. It is %s again." % event.get_state_display().lower())
         return _detail(event)
     return render(request, 'event_step.html', {

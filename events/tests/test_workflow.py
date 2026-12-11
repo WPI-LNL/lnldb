@@ -293,11 +293,13 @@ class StepPageTests(ViewTestCase):
         response = self.client.get(self.page('approve', event))
         self.assertContains(response, 'delinquent')
         self.assertContains(response, 'becomes: public')
-        self.assertRedirects(self.client.post(self.page('approve', event), self.confirm_data(event, org=org.pk, billing_org=org.pk)),
-                             self.page('detail', event))
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.page('approve', event),
+                                        self.confirm_data(event, org=org.pk, billing_org=org.pk))
+        self.assertRedirects(response, self.page('detail', event))
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.visibility, event.confirmed_change.by), (S.CONFIRMED, 'public', self.user))
-        self.assertIn('has been approved', mail.outbox[0].body)
+        self.assertIn('has been confirmed', mail.outbox[0].body)
         # Confirming never adds the contact to the client; an officer does that by hand
         self.assertNotIn(event.contact, org.associated_users.all())
 
@@ -317,7 +319,8 @@ class StepPageTests(ViewTestCase):
     def test_decline_can_email_the_reason(self):
         self.allow('decline_event')
         event = event_at(S.REQUESTED, contact=UserFactory.create(email='client@example.com'))
-        self.client.post(self.page('deny', event), {'cancelled_reason': 'Fully booked', 'send_email': 'on'})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page('deny', event), {'cancelled_reason': 'Fully booked', 'send_email': 'on'})
         self.assertEqual(self.state(event), S.DECLINED)
         self.assertEqual(mail.outbox[0].to, ['client@example.com'])
         self.assertIn('Fully booked', mail.outbox[0].body)
@@ -329,7 +332,8 @@ class StepPageTests(ViewTestCase):
         LeadFactory.create(event=event, crew_chief=chief)
         mail.outbox = []
         self.assertContains(self.client.post(self.page('cancel', event)), 'required')
-        self.client.post(self.page('cancel', event), {'called_off_by': 'lnl', 'note': 'No crew', 'notify': 'on'})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page('cancel', event), {'called_off_by': 'lnl', 'note': 'No crew', 'notify': 'on'})
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.cancelled_reason), (S.CANCELLED, 'No crew'))
         self.assertEqual(event.status_changes.first().called_off_by, 'lnl')
@@ -339,10 +343,11 @@ class StepPageTests(ViewTestCase):
     def test_a_client_cancels_their_own_before_it_happens(self):
         event = event_at(S.CONFIRMED, contact=self.user)
         self.assertNotContains(self.client.get(self.page('cancel', event)), 'called_off_by')
-        self.client.post(self.page('cancel', event), {'note': 'We moved it'})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page('cancel', event), {'note': 'We moved it'})
         self.assertEqual(self.state(event), S.CANCELLED)
         self.assertEqual(event.status_changes.get().called_off_by, 'client')
-        self.assertEqual(mail.outbox[0].subject, 'Event Cancelled by the client')
+        self.assertEqual(mail.outbox[0].subject, 'Event cancelled by the client: %s' % event.event_name)
 
     def test_chiefs_and_whoever_entered_it_cannot_cancel(self):
         event = event_at(S.CONFIRMED, submitted_by=self.user)
@@ -413,7 +418,8 @@ class StepPageTests(ViewTestCase):
         workflow.move(event, S.CANCELLED, self.user)
         mail.outbox = []
         self.assertContains(self.client.get(self.page('reopen', event)), '<option value="confirmed" selected')
-        self.client.post(self.page('reopen', event), {'to': 'accepted', 'note': 'New date'})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.page('reopen', event), {'to': 'accepted', 'note': 'New date'})
         self.assertEqual(self.state(event), S.ACCEPTED)
         self.assertIn('back on', mail.outbox[0].body)
 

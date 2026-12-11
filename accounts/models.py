@@ -252,7 +252,7 @@ class PhoneVerificationCode(Model):
 
 event_fields = [
     ('event_name', 'Event name'),
-    ('event_status', 'Status'),
+    ('event_status', 'Status'),  # told at every status change (events/notices.py)
     ('description', 'Description'),
     ('location', 'Location'),
     ('contact', 'Contact'),

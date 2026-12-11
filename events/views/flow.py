@@ -33,6 +33,7 @@ from events.forms import (
                           WorkdayForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
+from events.notices import tell_crew
 from events import clients, crew, documents, pricing, reports, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
@@ -46,7 +47,7 @@ from helpers.mixins import (HasPermOrTestMixin,
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 from .files import uploaded
-from .steps import buttons, tell_crew
+from .steps import buttons
 from ..cal import generate_ics
 
 

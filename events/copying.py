@@ -113,7 +113,7 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             sync_lnl_own(copy, user)
         pricing.apply_automatic_discounts(copy)
         if what.starts_as == State.CONFIRMED:
-            move(copy, State.CONFIRMED, user, note='Copied from %s.' % event)
+            move(copy, State.CONFIRMED, user, note='Copied from %s.' % event, quiet=True)
     return copy
 
 

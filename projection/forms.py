@@ -301,7 +301,7 @@ class DateEntryFormSetBase(forms.Form):
             sync_lnl_own(e, user)
             # Confirmed here, since there is no way to confirm many events at once.
             if approve and user.has_perm('events.approve_event'):
-                move(e, State.CONFIRMED, user, note='Added by the bulk movie form.')
+                move(e, State.CONFIRMED, user, note='Added by the bulk movie form.', quiet=True)
             out.append(e)
         return out
 

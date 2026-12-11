@@ -1,0 +1,88 @@
+"""Who hears about each status change (``events/notices.py``)."""
+from unittest import mock
+
+from django.core import mail
+from django.test import TestCase
+from django.utils import timezone
+
+from accounts.models import UserPreferences
+from events import workflow
+from events.models import BaseEvent, CrewRole, CrewSignup, EventKind, Position
+from events.states import State as S
+
+from .generators import Event2019Factory, UserFactory
+
+
+class NoticeTests(TestCase):
+    def setUp(self):
+        self.officer = UserFactory.create(email='vp@example.com')
+        self.chief, self.helper = (UserFactory.create(email=address, is_superuser=False)
+                                   for address in ('cc@example.com', 'helper@example.com'))
+
+    def event(self, state=S.REQUESTED, **values):
+        now = timezone.now()
+        event = Event2019Factory.create(**dict(dict(
+            event_name='Gala', state=state, datetime_start=now, datetime_end=now,
+            contact=UserFactory.create(email='client@example.com')), **values))
+        Position.objects.create(event=event, role=CrewRole.objects.get(name='Crew chief'), person=self.chief)
+        CrewSignup.objects.create(event=event, person=self.helper)
+        mail.outbox = []
+        return event
+
+    def prefer(self, person, **values):
+        prefs, _ = UserPreferences.objects.get_or_create(user=person)
+        for name, value in values.items():
+            setattr(prefs, name, value)
+        prefs.save()
+
+    def told(self, event, *states, **details):
+        """Who hears as the event goes through these statuses, as (address, subject)."""
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            for state in states:
+                workflow.move(event, state, details.pop('by', self.officer), **details)
+        return [(address, message.subject) for message in mail.outbox for address in (message.to or message.bcc)]
+
+    def test_exec_hears_of_a_confirmation_once(self):
+        from django.conf import settings
+        self.assertEqual(self.told(self.event(), S.ACCEPTED, S.CONFIRMED, S.HAPPENED, S.CONFIRMED),
+                         [(settings.EMAIL_TARGET_VP_DB, 'Event confirmed: Gala')])
+
+    def test_the_crew_hear_it_is_off_and_back_on(self):
+        crew = ['cc@example.com', 'helper@example.com']
+        event = self.event(S.CONFIRMED)
+        self.assertEqual(self.told(event, S.CANCELLED), [(address, 'Event cancelled: Gala') for address in crew])
+        self.assertEqual(self.told(event, S.CONFIRMED), [(address, 'Event back on: Gala') for address in crew])
+
+    def test_the_client_hears_only_when_asked_to(self):
+        self.assertEqual(self.told(self.event(), S.DECLINED), [])
+        self.assertEqual(self.told(self.event(), S.DECLINED, tell_contact=True, note='Fully booked'),
+                         [('client@example.com', "We can't do Gala")])
+        self.assertIn('Fully booked', mail.outbox[0].body)
+
+    def test_slack_for_those_who_prefer_it(self):
+        self.prefer(self.chief, cc_add_subscriptions=['slack'])
+        with mock.patch('slack.api.lookup_user', return_value='U1'), mock.patch('slack.api.slack_post') as post:
+            told = self.told(self.event(S.CONFIRMED), S.CANCELLED)
+        self.assertEqual([address for address, _ in told], ['helper@example.com'])
+        self.assertIn('has been cancelled', post.call_args.kwargs['text'])
+
+    def test_following_the_status(self):
+        self.prefer(self.chief, event_edited_field_subscriptions=['location', 'event_status'])
+        event = self.event(S.HAPPENED)
+        self.assertEqual(self.told(event, S.REVIEWED, S.CLOSED),
+                         [('cc@example.com', 'Gala is reviewed'), ('cc@example.com', 'Gala is closed')])
+        self.assertEqual(len(self.told(self.event(S.CONFIRMED), S.CANCELLED)), 2)  # not twice
+        self.prefer(self.chief, ignore_user_action=True)
+        self.assertEqual(self.told(self.event(S.HAPPENED), S.REVIEWED, by=self.chief), [])
+
+    def test_a_test_and_a_quiet_change_tell_nobody(self):
+        test = self.event(S.CONFIRMED, kind=EventKind.for_purpose(EventKind.Purpose.TEST))
+        self.assertEqual(self.told(test, S.CANCELLED), [])
+        self.assertEqual(self.told(self.event(), S.CONFIRMED, quiet=True), [])
+
+    def test_a_message_that_fails_undoes_nothing(self):
+        event = self.event(S.CONFIRMED)
+        with mock.patch('emails.generators.DefaultLNLEmailGenerator.send', side_effect=OSError('mail server unreachable')):
+            self.told(event, S.CANCELLED)
+        self.assertEqual(BaseEvent.objects.get(pk=event.pk).state, S.CANCELLED)
