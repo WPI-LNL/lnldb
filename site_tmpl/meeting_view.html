@@ -202,15 +202,15 @@
                                 </td>
                                 <td>
                                     {% for c in e.ccinstances.all %}
-                                        <strong>{{ c.service.shortname }}</strong> :
-                                        {{ c.setup_start }}<br />
+                                        <strong>{{ c.category }}</strong>:
+                                        {{ c.setup_start|or_dash }}<br />
                                     {% endfor %}
                                 </td>
                                 <td>{{ e.datetime_setup_complete }}</td>
 
                                 <td>
                                     {% for c in e.ccinstances.all %}
-                                        <strong>{{ c.service.shortname }}</strong> :
+                                        <strong>{{ c.category }}</strong>:
                                         <a href="{% url "accounts:detail" c.crew_chief.id %}">{{ c.crew_chief.first_name }} {{ c.crew_chief.last_name }}</a>
                                         {% if not forloop.last %}<br/>{% endif %}
                                     {% empty %}

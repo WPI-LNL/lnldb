@@ -20,7 +20,7 @@ from django.views.generic import CreateView
 from django.template import loader
 
 from emails.generators import generate_selfservice_notice_email
-from events.forms import (EditHoursForm, InternalReportForm, MKHoursForm,
+from events.forms import (EditHoursForm, HoursFormSet, InternalReportForm, MKHoursForm,
                           SelfServiceOrgRequestForm, PostEventSurveyForm, OfficeHoursForm)
 from events.models import CCReport, BaseEvent, Event, Hours, PostEventSurvey, OfficeHour
 from helpers.mixins import LoginRequiredMixin
@@ -208,7 +208,13 @@ def hours_edit(request, eventid, userid):
 
     event = uevent[0].event
 
-    hours = get_object_or_404(Hours, event=event, user_id=userid)
+    # Someone with hours in two categories has two rows, so the link says which one (?row=).
+    rows = Hours.objects.filter(event=event, user_id=userid)
+    if 'row' in request.GET:
+        rows = rows.filter(pk=request.GET['row']) if request.GET['row'].isdigit() else rows.none()
+    if len(rows) > 1:
+        return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
+    hours = get_object_or_404(rows)
     u = get_object_or_404(get_user_model(), pk=userid)
     context['msg'] = "Hours for '%s' on '%s'" % (u, event.event_name)
     if request.method == 'POST':
@@ -239,7 +245,7 @@ def hours_bulk(request, eventid):
 
     context['event'] = event
 
-    mk_event_formset = inlineformset_factory(Event, Hours, extra=3, exclude=[])
+    mk_event_formset = inlineformset_factory(Event, Hours, formset=HoursFormSet, extra=3, exclude=[])
     mk_event_formset.form = curry_class(MKHoursForm, event=event)
 
     if request.method == 'POST':

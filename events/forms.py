@@ -1048,7 +1048,12 @@ class MKHoursForm(forms.ModelForm):
         if user is None:
             # The required user field already reports this.
             return
-        if self.event.hours.filter(user=user, category=category, service=service).exists() and not self.instance.pk:
+        if category is None and service is not None:
+            category = service.category  # save() fills it in the same way
+        same = Q(category=category, service=service)
+        if service is not None:
+            same |= Q(service=service)  # the database allows one row per service, whatever its category says
+        if self.event.hours.filter(same, user=user).exclude(pk=self.instance.pk).exists():
             raise ValidationError("User already has hours for this category/service. Edit those instead")
 
     def save(self, commit=True):
@@ -1068,6 +1073,25 @@ class MKHoursForm(forms.ModelForm):
     hours = forms.DecimalField(min_value=decimal.Decimal("0.00"))
     category = ModelChoiceField(queryset=Category.objects.all(), required=False)
     service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # narrowed to the event's in __init__
+
+
+class HoursFormSet(forms.BaseInlineFormSet):
+    """Hours rows for one event. Refuses two rows for the same person and category sent together. Django refuses two for
+    the same service itself, from the database's unique rule, which a row with no service is not covered by."""
+
+    def clean(self):
+        super().clean()
+        seen = set()
+        for form in self.forms:
+            data = getattr(form, 'cleaned_data', None)
+            if not data or data.get('DELETE') or data.get('user') is None:
+                continue
+            if data.get('service') is not None:
+                continue
+            key = (data['user'], data.get('category'))
+            if key in seen:
+                form.add_error(None, "%s has this category twice. Put their hours in one row." % data['user'])
+            seen.add(key)
 
 
 class EditHoursForm(forms.ModelForm):
@@ -1092,8 +1116,9 @@ class EditHoursForm(forms.ModelForm):
 
 
 class CCIForm(forms.ModelForm):
-    """One crew chief row in the crew chief formset: who, for which service (2012) or category (2019), and where and
-    when setup starts. Setup start defaults to the event's setup-complete time."""
+    """One crew chief row in the crew chief formset: who, for which service (2012) or category (2019), and, if the
+    chief has their own, where and when setup starts. Both can stay empty: setup is planned as an occurrence named
+    "Setup"."""
     def __init__(self, event, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
@@ -1113,9 +1138,6 @@ class CCIForm(forms.ModelForm):
         if isinstance(event, Event2019):
             self.fields['category'].queryset = Category.objects.filter(
                 pk__in=event.serviceinstance_set.values_list('service__category', flat=True))
-        self.fields['setup_start'].initial = self.fields['setup_start'].prepare_value(
-            self.event.datetime_setup_complete.replace(second=0, microsecond=0)
-        )
 
     def clean(self):
         cleaned_data = super(CCIForm, self).clean()
@@ -1143,8 +1165,9 @@ class CCIForm(forms.ModelForm):
         fields = ('category', 'crew_chief', 'service', 'setup_location', 'setup_start')
 
     crew_chief = AutoCompleteSelectField('Members', required=True)
-    setup_start = forms.SplitDateTimeField(initial=timezone.now)
+    setup_start = forms.SplitDateTimeField(required=False)
     setup_location = GroupedModelChoiceField(
+        required=False,
         queryset=Location.objects.filter(setup_only=True).select_related('building'),
         group_by_field="building",
         group_label=lambda group: group.name,

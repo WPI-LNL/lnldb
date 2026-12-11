@@ -3,7 +3,7 @@
 {{ subject }}
 
 You've been added as a crew chief to the event {{ ccinstance.event.event_name }}.
-You have signed up to be crew chief for {{ ccinstance.category }}, with your setup starting on {{ ccinstance.setup_start }} in the {{ ccinstance.setup_location }}.
+You have signed up to be crew chief for {{ ccinstance.category }}{% if ccinstance.setup_start %}, with your setup starting on {{ ccinstance.setup_start }}{% if ccinstance.setup_location %} in the {{ ccinstance.setup_location }}{% endif %}{% endif %}.
 
 Please note that the attached Workorder PDF contains all services relating to the event, not just your assigned service.
 
@@ -11,8 +11,8 @@ Please note that the attached Workorder PDF contains all services relating to th
 Location: {{ ccinstance.event.location }}
 Start: {{ ccinstance.event.datetime_start }}
 End: {{ ccinstance.event.datetime_end }}
-Setup start: {{ ccinstance.setup_start }}
-Setup complete: {{ ccinstance.event.datetime_setup_complete }}
+{% if ccinstance.setup_start %}Setup start: {{ ccinstance.setup_start }}
+{% endif %}Setup complete: {{ ccinstance.event.datetime_setup_complete }}
 
 See full details of this event at {% get_base_url %}{% url 'events:detail' ccinstance.event.id %}.
 

@@ -18,7 +18,6 @@ For your convenience, the Workorder PDF is attached.
 Location: {{ reminder.event.location }}
 Start: {{ reminder.event.datetime_start }}
 End: {{ reminder.event.datetime_end }}
-Setup start: {{ reminder.setup_start }}
 Setup complete: {{ reminder.event.datetime_setup_complete }}
 
 See full details of this event at {% get_base_url %}{% url 'events:detail' reminder.event.id %}.

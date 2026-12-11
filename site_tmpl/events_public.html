@@ -38,20 +38,20 @@
                 <td data-col="event_name"><a href="{% url "events:detail" event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}{% if event.short_services %} <span class="text-body-secondary">&middot; {{ event.short_services }}</span>{% endif %}</td>
                 <td data-label="Location">{{ event.location }}{% if event.location.building %} ({{ event.location.building }}){% endif %}</td>
                 <td data-label="Setup locations">
-                    {% for cc in event.ccinstances.all|dictsort:"setup_start" %}
-                        <strong>{{ cc.service.shortname }}</strong> {{ cc.setup_location }}<br>
+                    {% for cc in event.chiefs_by_setup %}
+                        <strong>{{ cc.category }}</strong> {{ cc.setup_location|or_dash }}<br>
                     {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
                 </td>
                 <td data-label="Setup starts" class="text-nowrap">
-                    {% for cc in event.ccinstances.all|dictsort:"setup_start" %}
-                        {{ cc.setup_start|when }}<br>
+                    {% for cc in event.chiefs_by_setup %}
+                        {{ cc.setup_start|when|or_dash }}<br>
                     {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
                 </td>
                 <td data-label="Event start" class="text-nowrap">{{ event.datetime_start|when }}</td>
                 <td data-label="Event end" class="text-nowrap">{{ event.datetime_end|when }}</td>
                 <td data-label="Crew chiefs">
-                    {% for cc in event.ccinstances.all|dictsort:"setup_start" %}
-                        <strong>{{ cc.service.shortname }}</strong> {{ cc.crew_chief.get_full_name }}<br>
+                    {% for cc in event.chiefs_by_setup %}
+                        <strong>{{ cc.category }}</strong> {{ cc.crew_chief.get_full_name }}<br>
                     {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
                 </td>
             </tr>

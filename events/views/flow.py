@@ -12,7 +12,6 @@
 Most views check an object permission (``request.user.has_perm('events.x', event)``); the rules behind those are in
 ``events/perms.py``. A closed event refuses every change.
 """
-import math
 from datetime import timedelta
 from decimal import Decimal
 from django.conf import settings
@@ -42,8 +41,9 @@ from events.forms import (
     AttachmentForm, CCIForm, CrewAssign, EventApprovalForm,
                           EventDenialForm, EventReviewForm, ExtraForm, InternalReportForm, MKHoursForm,
                           ServiceInstanceForm, WorkdayForm, CrewCheckinForm,
-                          CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventOccurrenceForm
+                          CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventOccurrenceForm, HoursFormSet
 )
+from events import checkin as checkin_rules
 from events.progress import next_step, tab_flags
 from events.models import (BaseEvent, Category, CCReport, Event,
                            Event2019, EventArbitrary, EventAttachment, EventCCInstance, ExtraInstance, Hours,
@@ -462,7 +462,7 @@ def hours_bulk_admin(request, id):
     context['event'] = event
     context['oldevent'] = isinstance(event, Event)
 
-    mk_hours_formset = inlineformset_factory(BaseEvent, Hours, extra=3, exclude=[])
+    mk_hours_formset = inlineformset_factory(BaseEvent, Hours, formset=HoursFormSet, extra=3, exclude=[])
     mk_hours_formset.form = curry_class(MKHoursForm, event=event)
 
     if request.method == 'POST':
@@ -481,8 +481,8 @@ def hours_bulk_admin(request, id):
 @require_GET
 def hours_prefill_self(request, id):
     """
-    Log the current user as a crew member for an event. This only works after setup begins and will continue to work up
-    until 3 hours after the event. GET requests only.
+    Log the current user as a crew member for an event. This only works once check-in would have opened and will
+    continue to work up until 3 hours after the event. GET requests only.
     """
     event = get_object_or_404(BaseEvent, pk=id)
     if not event.ccinstances.exists():
@@ -490,7 +490,7 @@ def hours_prefill_self(request, id):
     if event.hours.filter(user=request.user).exists():
         messages.add_message(request, messages.ERROR, 'You already have hours for this event.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if timezone.now() < min(event.ccinstances.values_list('setup_start', flat=True)):
+    if timezone.now() < checkin_rules.opens_at(event):
         messages.add_message(request, messages.ERROR, 'You cannot use this feature until the event setup has started.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     if timezone.now() > event.datetime_end + timedelta(hours=3):
@@ -511,13 +511,10 @@ def crew_tracker(request):
 
 def checkin_events(now=None):
     """
-    Events crew can check in to now: setup has begun, it ended less than five hours ago, and it isn't full.
-    The check-in page offers these, and Home shows its check-in bar while there are any.
+    Events crew can check in to now (``events.checkin`` has the times) that aren't full. The check-in page offers these,
+    and Home shows its check-in bar while there are any.
     """
-    now = now or timezone.now()
-    events = Event2019.objects.filter(
-        sensitive=False, closed=False, ccinstances__setup_start__lte=now,
-        datetime_end__gt=now + timezone.timedelta(hours=-5), cancelled=False).distinct()
+    events = checkin_rules.open_events(now)
     for event in events:
         if event.max_crew and event.crew_attendance.filter(active=True).count() == event.max_crew:
             events = events.exclude(pk=event.pk)
@@ -582,13 +579,8 @@ def checkout(request):
             .distinct():
         categories.append(Category.objects.get(pk=int(category)))
 
-    # Hours worked, rounded down to the quarter hour.
     if record.checkout:
-        delta = record.checkout - record.checkin
-        quarter_hrs = delta.seconds / 900
-        hours = math.floor(delta.seconds / 3600)
-        remainder = math.floor(quarter_hrs % 4) * 0.25
-        total = hours + remainder
+        total = checkin_rules.hours_between(record.checkin, record.checkout)
 
     if request.method == 'POST':
         if not record.checkout:
@@ -598,18 +590,13 @@ def checkout(request):
                     "%s%s" % (request.POST['checkin_0'], request.POST['checkin_1']), "%Y-%m-%d%I:%M %p"))
                 checkout_datetime = timezone.make_aware(timezone.datetime.strptime(
                     "%s%s" % (request.POST['checkout_0'], request.POST['checkout_1']), "%Y-%m-%d%I:%M %p"))
-                # A check-in time before the earliest setup start is moved up to it.
-                if checkin_datetime < min(record.event.ccinstances.values_list('setup_start', flat=True)):
-                    checkin_datetime = min(record.event.ccinstances.values_list('setup_start', flat=True))
+                # A check-in time before check-in opened is moved up to it.
+                checkin_datetime = max(checkin_datetime, checkin_rules.opens_at(record.event))
                 record.checkin = checkin_datetime
                 record.checkout = checkout_datetime
                 record.save()
 
-                delta = checkout_datetime - checkin_datetime
-                quarter_hrs = delta.seconds / 900
-                hours = math.floor(delta.seconds / 3600)
-                remainder = math.floor(quarter_hrs % 4) * 0.25
-                total = hours + remainder
+                total = checkin_rules.hours_between(checkin_datetime, checkout_datetime)
                 form = CheckoutHoursForm(categories=categories, total_hrs=total)
         else:
             form = CheckoutHoursForm(request.POST, categories=categories, total_hrs=total)
@@ -628,19 +615,18 @@ def checkout(request):
                     if hour_input not in [None, ''] and Decimal(hour_input) != 0:
                         cat = field.replace('hours_', '')
                         category = Category.objects.get(name=cat)
-                        # The empty row check-in made (no category yet) is turned into this category's row.
-                        placeholder = Hours.objects.filter(category__isnull=True, event=record.event,
-                                                           user=request.user).first()
+                        mine = Hours.objects.filter(event=record.event, user=request.user)
+                        # The empty row check-in made (no category or hours yet) is turned into this category's row.
+                        placeholder = mine.filter(category__isnull=True, service__isnull=True,
+                                                  hours__isnull=True).first()
                         if placeholder:
                             placeholder.category = category
                             placeholder.hours = 0
                             placeholder.save()
-                        hour_record, created = Hours.objects.get_or_create(event=record.event, user=request.user,
-                                                                           category=category)
-                        if created:
-                            hour_record.hours = Decimal(hour_input)
-                        else:
-                            hour_record.hours += Decimal(hour_input)
+                        # Someone can already have several rows in one category, one per service; add to the first.
+                        hour_record = mine.filter(category=category).order_by('pk').first() or \
+                            Hours(event=record.event, user=request.user, category=category)
+                        hour_record.hours = (hour_record.hours or 0) + Decimal(hour_input)
                         hour_record.save()
                 messages.success(request, "You have successfully checked out!", extra_tags="success")
                 return HttpResponseRedirect(reverse("events:detail", args=[record.event.pk]))
@@ -706,9 +692,7 @@ def bulk_checkin(request):
         else:
             form = BulkCheckinForm(result=None, user_name=None, event=event.event_name)
     else:
-        events = Event2019.objects.filter(
-            datetime_end__gt=timezone.now() + timezone.timedelta(hours=-5), sensitive=False, closed=False,
-            cancelled=False, ccinstances__setup_start__lte=timezone.now()).distinct()
+        events = checkin_rules.open_events()
 
         # Officers see every event on now; crew chiefs only their own.
         if not is_officer(request.user):

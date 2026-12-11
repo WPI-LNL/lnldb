@@ -22,10 +22,10 @@ from slack.api import slack_post, lookup_user
 from events.forms import InternalEventForm, InternalEventForm2019, ServiceInstanceForm
 from events.models import BaseEvent, Event2019, ServiceInstance, Pricelist, Discount, Fee, Service
 from events.views.flow import check_can_view
+from events.live25 import LookupFailed, find_event_id
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 
-import requests, json
 
 def check_automatic_discounts(event):
     """Add every discount whose required categories the event now has. Only adds; a discount no longer earned
@@ -96,23 +96,22 @@ def eventnew(request, id=None, initial=None):
 
                 obj = form.save()
 
-                # Look up the 25Live event ID from the reservation code, once. A failed lookup leaves it blank.
-                if is_event2019 and obj.event_id is None:
-                    if form.data.get('reference_code') != "": 
-                        try:
-                            url = requests.get(f"https://25live.collegenet.com/25live/data/wpi/run/list/listdata.json?compsubject=event&obj_cache_accl=0&name={form.data.get('reference_code')}")
-                            text = url.text
-                            jsondata = json.loads(text)
-                            obj.event_id = jsondata["rows"][0]["contextId"]
-                            obj.save()
-                        except requests.JSONDecodeError:
-                            pass
-                    
                 if edits_services:
                     services_formset.save()
 
                     check_automatic_discounts(obj)
                     obj.save()
+
+                # Look up the 25Live event ID from the reservation code, once. Everything else is saved by now, so a
+                # failed lookup only leaves the link out.
+                if is_event2019 and obj.event_id is None and obj.reference_code:
+                    try:
+                        obj.event_id = find_event_id(obj.reference_code)
+                        obj.save()
+                    except LookupFailed:
+                        messages.add_message(request, messages.WARNING,
+                                             "Saved, but 25Live didn't answer, so this event has no link to it yet. "
+                                             "Saving the event again tries again.")
 
                 if should_send_notification:
                     # Each crew chief gets an email (BCC), a Slack message or both, if their preferences ask for

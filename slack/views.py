@@ -85,15 +85,17 @@ def cc_add_notification(cci):
 
     :param cci: EventCCInstance object
     """
+    text = "You've been added as a crew chief to the event *%s*." % cci.event.event_name
+    if cci.setup_start:
+        text += " Your setup is currently scheduled for *%s*" % cci.setup_start.strftime('%b %-d, %Y at %-I:%M %p')
+        text += " in the *%s*." % cci.setup_location.name.strip() if cci.setup_location else "."
 
     blocks = [
         {
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "You've been added as a crew chief to the event *%s*. Your setup is currently scheduled for "
-                        "*%s* in the *%s*." % (cci.event.event_name, cci.setup_start.strftime('%b %-d, %Y at %-I:%M %p'),
-                                               cci.setup_location.name.strip())
+                "text": text
             }
         },
         {

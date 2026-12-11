@@ -410,9 +410,9 @@
                                 <td>{{ occurrence.start|daterange:occurrence.end }}</td>
                             </tr>
                         {% endfor %}
-                        {% for cc in event.ccinstances.all|dictsort:"setup_start" %}
-                            {% include 'partials/_event_schedule_row.html' with label="Setup for" what=cc.service|default:cc.category at=cc.setup_start only %}
-                        {% endfor %}
+                        {% for cc in event.chiefs_by_setup %}{% if cc.setup_start %}
+                            {% include 'partials/_event_schedule_row.html' with label="Setup for" what=cc.category at=cc.setup_start only %}
+                        {% endif %}{% endfor %}
                         {% include 'partials/_event_schedule_row.html' with label="Setup completion" at=event.datetime_setup_complete only %}
                         {% include 'partials/_event_schedule_row.html' with label="Start" at=event.datetime_start only %}
                         {% include 'partials/_event_schedule_row.html' with label="End" at=event.datetime_end only %}
@@ -508,10 +508,10 @@
                                     <a href="{% url "accounts:detail" cc.crew_chief.id %}">{{ cc.crew_chief.get_full_name }}</a>
                                 </td>
                                 <td>
-                                    {{ cc.setup_location }}
+                                    {{ cc.setup_location|or_dash }}
                                 </td>
                                 <td>
-                                    {{ cc.setup_start|when }}
+                                    {{ cc.setup_start|when|or_dash }}
                                 </td>
                                 <td>
                                     {{ cc.category }}

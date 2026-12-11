@@ -355,6 +355,12 @@ class BaseEvent(PolymorphicModel):
         return "event" + str(self.id) + "@lnldb"
 
     @property
+    def chiefs_by_setup(self):
+        """The crew chief assignments, earliest setup first, then those with no setup time of their own."""
+        return sorted(self.ccinstances.all(),
+                      key=lambda cc: (cc.setup_start is None, cc.setup_start or self.datetime_start, cc.pk))
+
+    @property
     def crew_needing_reports(self):
         """The crew chief assignments (``EventCCInstance``) whose chief hasn't written a report yet."""
         reports = self.ccreport_set.all().values_list('crew_chief', flat=True)
@@ -1573,16 +1579,18 @@ class Hours(models.Model):
 
 
 class EventCCInstance(models.Model):
-    """One crew chief on an event, for one service, with where and when their setup starts.
+    """One crew chief on an event, for one service, and where and when their setup starts if they have their own.
 
-    An event can have several chiefs, one per service or category. Each has their own setup entry on calendars.
+    An event can have several chiefs, one per service or category. One with a setup time has an entry on calendars.
     """
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='ccinstances')
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ccinstances')
 
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='ccinstances')
     service = models.ForeignKey(Service, on_delete=models.PROTECT, null=True, related_name='ccinstances')
-    setup_location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name='ccinstances')
+    # Optional, and empty on most new events: setup is planned as an occurrence named "Setup".
+    setup_location = models.ForeignKey(Location, on_delete=models.PROTECT, null=True, blank=True,
+                                       related_name='ccinstances')
     setup_start = models.DateTimeField(null=True, blank=True)
 
     # Calendar entry for the setup (see BaseEvent's cal_* methods).
@@ -1605,7 +1613,7 @@ class EventCCInstance(models.Model):
 
     def cal_location(self):
         """Where the setup happens."""
-        return self.setup_location.name
+        return (self.setup_location or self.event.location).name
 
     def cal_start(self):
         """When the setup starts."""

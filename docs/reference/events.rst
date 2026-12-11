@@ -47,7 +47,10 @@ An event's life
    contact to the client; an officer does that on the client's page. Denying cancels and closes the event, and can email the reason to the contact.
 3. **Crewed.** Crew chiefs are added per category (``flow.assigncc``); each is told by email, Slack or both
    (``events/signals.py``), as their preferences say. Crew check in and out (``flow.checkin``, ``flow.checkout``,
-   or ID swipes at the door with ``flow.bulk_checkin``), and checking out records their hours.
+   or ID swipes at the door with ``flow.bulk_checkin``), and checking out records their hours. Check-in is on the
+   event (``events/checkin.py``): it opens at the earliest start among the event, its occurrences and any chief setup
+   time, and closes five hours after the latest end. Plan setup as an occurrence named "Setup", so setup crew can check
+   in to it; a chief's own setup time and place are optional.
 4. **Reported.** Each chief writes a CC report, until ``CCR_DAY_DELTA`` days (30) after the event ends. Officers can
    remind one chief or all of them (``flow.reviewremind``, ``flow.remindall``).
 5. **Reviewed for billing** (``flow.review``): the clients and client to bill are confirmed. Empty hours rows are
