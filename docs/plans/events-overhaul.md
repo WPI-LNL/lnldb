@@ -1,12 +1,12 @@
 # Events overhaul
 
-Status: **decisions made, nothing built** (2026-12-10, revised after a review against the code the same day). Next: Phase 0. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
+Status: **decisions made, nothing built** (2026-12-10, revised after a review against the code the same day). Next: Phase 0, starting with 0.2. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
 
 ## The private addendum
 
 The security details behind Phase 0.2 and 0.3, the bugs they fix, the production counts used to write the migrations, and the full decision log are in a private addendum, `docs/plans/events-overhaul-private.md`. It is kept out of git (each clone lists it in `.git/info/exclude`) until 0.2 and 0.3 have shipped to production, because the repository is public. Ask the maintainer for a copy. Where this plan says "see the addendum", the details are there. Never copy them into this file, a commit message or a pull request.
 
-Working on it: branch off `claudes-plan` (see "Scope and order"), build one stage at a time starting with Phase 0.3, stop for the maintainer's review after each, and keep this plan's decisions, Readiness checklist and Progress section current (the addendum too, for anything in it). This plan is committed with the stage it changes; the addendum never is.
+Working on it: branch off `claudes-plan` (see "Scope and order"), build one stage at a time starting with Phase 0 (0.2 first, then 0.3), stop for the maintainer's review after each, and keep this plan's decisions, Readiness checklist and Progress section current (the addendum too, for anything in it). This plan is committed with the stage it changes; the addendum never is.
 
 ## Goal
 
@@ -33,7 +33,7 @@ Checked against this branch on 2026-12-09. A requirements and analysis document 
 - **Unmerged work on the remote** that overlaps this plan. It won't be merged (see 0.1):
   - `event-updates` adds a free-text `position` and an `is_bold` flag to `EventCCInstance`, makes `setup_location` nullable, and lets CC reports be edited on closed events. Its migrations (0015, 0016, a 0017 merge, and 0018) conflict with this branch's 0017 and 0019.
   - `event_file_urls` adds `EventResourceLink` (links to files kept elsewhere), as migration 0014.
-- `origin/dev` was last updated in May 2024, and this branch is about 390 commits ahead of it.
+- The remote has no `dev` branch (checked 2026-12-10); `claudes-plan` is about 144 commits ahead of `origin/master`.
 
 ### Bugs confirmed on this branch
 
@@ -49,14 +49,13 @@ Checked against this branch on 2026-12-09. A requirements and analysis document 
 
 The outside analysis also reported these. Confirm each with a test before fixing it:
 
-- One permission bug, listed in the addendum.
-- The Approve "unpaid bills" warning queries only 2012 events.
+- One permission bug, listed in the addendum (confirmed 2026-12-10).
 - An automatic discount stays after the service that earned it is removed.
 - A ticked discount is worth $0 when the event has no pricelist.
 - Duplicate hours rows, and the edit-hours page crashing on a person with hours in two categories.
-- Deny then Reopen leaves the event cancelled.
-- Check-in crashes on an event with no crew chief.
-- The 25Live lookup has no timeout and can fail half-way through a save.
+- Deny then Reopen leaves the event cancelled (confirmed 2026-12-10: Reopen only clears `closed`, `flow.py`, `reopen`).
+- Check-out crashes on an event with no crew chief (confirmed 2026-12-10: `flow.py`, `checkout`, takes the earliest chief setup time).
+- The 25Live lookup has no timeout and can fail half-way through a save (confirmed 2026-12-10, `mkedrm.py`).
 
 ## Principles for this work
 
@@ -74,7 +73,7 @@ The outside analysis also reported these. Confirm each with a test before fixing
 
 Small, independent changes. They can ship from this branch before any model work starts.
 
-0.1 **Leave the unmerged branches unmerged.** Decided: this plan starts from this branch and builds what it needs fresh. `event-updates` and `event_file_urls` are not merged. Their ideas are covered by stages 1.5 (crew positions) and 2.5 (links to outside files). Neither branch reached `master`, so production never ran their migrations, and no clean-up migration is needed.
+0.1 **Leave the unmerged branches unmerged.** Decided: this plan starts from this branch and builds what it needs fresh. `event-updates` and `event_file_urls` are not merged. Their ideas are covered by stages 1.5 (crew positions) and 2.5 (links to outside files). `duplicate-events`, `film_billing`, `add-avp` and `permissions-update` on the remote also overlap this plan (duplication, movie billing, an AVP group, permissions); they are not merged either, and their ideas are checked when the overlapping stage is built. None of these branches reached `master`, so production never ran their migrations, and no clean-up migration is needed.
 
 0.2 **Fix the permission holes** B1 to B3 and the unconfirmed permission bug, and remove Approve's automatic adding of the event's contact to its client (S6; until 1.3, officers add people to clients by hand). The details are in the addendum.
 
@@ -82,18 +81,18 @@ Small, independent changes. They can ship from this branch before any model work
 
 0.4 **Check-in fixes** that don't depend on the redesign: B4, the crash when an event has no chief, and the hours uniqueness crash.
 
-0.5 **Stop price drift on billed events (B6, narrow fix).** Once an event has a bill, editing a price that it uses warns ("This pricelist is used by N billed events") and offers to make a new pricelist instead. Stage 1.6 replaces this with frozen line prices.
+0.5 **Stop price drift on billed events (B6, narrow fix).** Once an event has a bill, editing a price that it uses warns ("This pricelist is used by N billed events") and offers to make a new pricelist instead. Pricelists are edited only in the Django admin (`events/admin.py`), so this is a `ModelAdmin` change. Stage 1.6 replaces this with frozen line prices.
 
 0.6 **Regression tests** for each bug above.
 
 0.7 **Show categories instead of service shortnames.** (Decided 2026-12-10.) The shortnames (`L1`, `S2`, `P1`, `16`, `DP` and so on, `Service.shortname`) are old codes that no longer mean anything to anyone. Everywhere they are shown, show the event's distinct categories instead, for example "Lighting, Sound".
-  - Where: the services column in the events list and the public events page, the event-notice emails (client and CC versions), the event PDF, the meeting view, the org and user detail pages, the iCal description, and the crew-chief summary (`[L1]` after each chief's name becomes the category).
+  - Where: the services column in the events list and the public events page, the event-notice emails (client and CC versions), the event PDF, the meeting view, the org and user detail pages, the iCal description, the billing email, the chief's setup entry title on calendars, and the crew-chief summary (`[L1]` after each chief's name becomes the category).
   - The `[L1] [S2]` prefixes built into event names by the model go too.
   - `Category` is already an admin-editable table, so no new vocabulary is needed. The order is the category's own order. If `Category` has no order field, add one in a new migration.
-  - `Service.shortname` stays in the database for now. Nothing displays it, and the services table and admin can show the service's long name instead. It is removed with the old pricing models after 1.6.
+  - `Service.shortname` stays in the database for now. Nothing displays it, and the services table and admin can show the service's long name instead. It is removed in 1.9.
   - This also clears the way for 1.5, where A1 and A2 become crew role names and would otherwise clash with the `A1` and `A2` service codes.
 
-0.8 **Stop requiring crew chief setup time and location** (decided 2026-12-10, see 1.3). `EventCCInstance.setup_location` becomes nullable in a new migration, both fields become optional in the forms, and the emails stop showing them when empty. Setup is planned as an occurrence named "Setup". Check-in (`checkin_events` in `events/views/flow.py`) opens today at the earliest chief setup time, so it changes in the same item: it opens at the earliest start among the event and its occurrences (and any chief setup time still set), and closes five hours after the latest end, as today. This also fixes the crash on an event with no chief (0.4). There is no extra lead-in before the earliest start (decided 2026-12-10): when setup crew are called before the show, the event needs a Setup occurrence (or an old chief setup time) for them to check in at setup.
+0.8 **Stop requiring crew chief setup time and location** (decided 2026-12-10, see 1.3). `EventCCInstance.setup_location` becomes nullable in a new migration, both fields become optional in the forms, and the emails stop showing them when empty. Setup is planned as an occurrence named "Setup". Check-in (`checkin_events` in `events/views/flow.py`) opens today at the earliest chief setup time, so it changes in the same item: it opens at the earliest start among the event and its occurrences (and any chief setup time still set), and closes five hours after the latest end, as today. Check-out (`checkout` in the same file) also reads the earliest chief setup time to clamp the check-in time, and crashes when there is no chief; it uses the same window. This fixes the crash on an event with no chief (0.4). There is no extra lead-in before the earliest start (decided 2026-12-10): when setup crew are called before the show, the event needs a Setup occurrence (or an old chief setup time) for them to check in at setup.
 
 0.9 **Give the 25Live lookup a timeout** (decided 2026-12-10, F4: 25Live is still used). A slow 25Live then fails the lookup with a message, instead of hanging or failing the save half-way. Moving the lookup off the save path comes with the scheduled jobs.
 
@@ -119,14 +118,14 @@ An admin-editable `EventKind` table, seeded by a migration. `BaseEvent.kind` is 
 | `needs_approval` | goes through the request → confirmed lifecycle |
 | `client_facing` | sends client emails and surveys |
 | `checkin_allowed` | crew can check in |
-| `counts_for_activity` | hours and attendance count toward member activation |
+| `counts_for_activity` | hours and attendance count toward member activation (the only flag activation reads) |
 | `times_required` | if false, the item can be date-only or all-day |
 | `default_visibility` | the visibility an event of this kind moves to when it is Confirmed (below) |
-| `counts_in_stats` | false for Test/Joke, so they never appear in finance, stats or activation |
+| `counts_in_stats` | false for Test/Joke, so they never appear in finance's figures or the club's stats. Activation reads `counts_for_activity` instead; Test / Joke has both off |
 | `needs_cc_report` | the event's leads owe a CC report, and missing ones count on the Hall of Shame. Seeded on for Event and Movie, off for Rental, Internal, Placeholder and Test / Joke (decided 2026-12-10) |
 | `default_payer` | optional organization filled in as the payer on a new event of this kind; can be changed on each event. Added in 1.3, with the payer field |
 | `default_lnl_own` | whether a new event of this kind starts with "LNL's own event" ticked (1.3, F6); on for Movie. Added in 1.3 |
-| `default_lnl_contact_position` | optional officer position (an `Officer` row, such as Vice President for Event or Head Projectionist for Movie) whose holder fills in as LNL Contact on a new event of this kind (see 1.3) |
+| `default_lnl_contact_position` | optional officer position (an `Officer` row, such as Vice President for Event or Head Projectionist for Movie) whose holder fills in as LNL Contact on a new event of this kind (see 1.3). Left empty by the migration, since a new database has no `Officer` rows when it migrates; set in the admin |
 | `default_location`, `default_start`, `default_end` | optional; filled in on a new event of this kind and editable on each event (replaces the hard-coded values in `projection/forms.py`) |
 
 **Visibility** is a field on each event, not a kind. It replaces three flags that each partly hide events today (`approved` doubling as "published", `sensitive` and `test_event`):
@@ -158,7 +157,7 @@ Seed list (decided 2026-12-09, except where marked):
 Migration:
 - Every existing event becomes Event, Movie or Test / Joke (`test_event`). Movie means every service on the event is in the Projection category; an event with a projector and other services (a concert with a screen) stays Event. The rehearsal counts these mixed events and they go on the list of likely ones for officers to check. Existing rentals and internal events can't be told apart in the data, so they become Event, and officers change their kind by hand afterwards (decided 2026-12-10). A page or admin filter lists likely ones by name ("rental", "training" and similar) to help, without changing anything itself.
 - Visibility is set from the old flags: `test_event` → Officers, `sensitive` → Involved, not `approved` → Officers, otherwise Public. Existing test events stay Officers even though the kind now defaults to Members, so nobody sees an old event they couldn't see before. The migration marks every test **and every sensitive** event as set by hand, so confirming one never publishes it.
-- `approved`, `sensitive` and `test_event` stay in sync with the kind and visibility until finance, the API, the calendars and the lists read the new fields. Then they are removed in a later migration.
+- **1.1 moves every reader of "is this published?" onto the visibility field**: the API (`api/views.py` filters on `approved`), the calendars and feeds, the lists and the public pages. After that, `approved` means only "LNL agreed", which is how finance reads it (`finance/activity.py`), and from 1.2 it is synced from the status alone. Syncing it from visibility as well would make the two disagree for "confirmed, keep hidden" and "made visible early". `sensitive` and `test_event` stay in sync with the visibility and kind until their readers move, and are removed in 1.9.
 - Every "Projection" category-name check in events and finance is replaced with a kind or category flag. Finance's revenue split by category (the projection account split) stays on the service's category, never the event's kind.
 
 **How movies work** (from the maintainer, 2026-12-10). Four cases, all the Movie kind unless noted:
@@ -183,7 +182,7 @@ Migration:
 - One `state` field with fixed codes defined in code (decided 2026-12-10): the workflow, the scheduled jobs and finance depend on exactly these statuses, so an admin who renamed or deleted one would break them. Their labels and order are in code too. It isn't called `status` because `BaseEvent.status` is already a computed property that about a dozen templates and the calendar's CSS classes read (including billing words such as "Awaiting Payment"); that property stays until its readers move.
 - A `StatusChange` log: who, when, from, to and a note.
 - Transitions are checked in one function (`events/workflow.py`), not in views. **Every writer goes through it**, including finance's Close on the Billing page (`finance/billing.py`, which sets `closed` itself today) and the event page's Close; both change in this stage. The allowed moves are the table below (W1).
-- **Each transition has its own permission** (for example `events.confirm_event`, `events.decline_event`, `events.review_event`), so one step can be delegated to, say, an AVP without granting the rest. For now every exec member holds all of them (decided). The existing `approve_event` permission is kept as the Confirm permission, since renaming it would drop existing grants; the new ones are added beside it. They are granted to the "Officer" group by a data migration written like finance's `0006_officer_finance_permissions`, not through fixtures, which never reach production (and `docs/plans/dev-data.md` retires `fixtures/groups.json`). There is no AVP group today: delegating one step means granting its permission to a person, or to a new group, in the admin.
+- **Each transition has its own permission**, so one step can be delegated to, say, an AVP without granting the rest. For now every exec member holds all of them (decided). Existing permissions are kept under their names, since renaming would drop grants: `approve_event` is Confirm, and `decline_event`, `review_event`, `cancel_event`, `close_event` and `reopen_event` already exist and are held by Officer. New ones (for example for Accept, Unreview and "Bill cancellation costs") are added beside them. They are granted to the "Officer" group by a data migration written like finance's `0006_officer_finance_permissions`, not through fixtures, which never reach production (and `docs/plans/dev-data.md` retires `fixtures/groups.json`). There is no AVP group today: delegating one step means granting its permission to a person, or to a new group, in the admin.
 - Every kind uses the same lifecycle, including kinds with no bill. Kinds with no bill never need a document. (Decided: they don't skip straight to Confirmed.)
 
 **Status and documents are tracked separately.** The status says how committed both sides are. Whether an estimate or quote has been sent, accepted or revised is shown from the documents themselves (1.6). That way "we're doing it, priced on an estimate" can be recorded without a quote. (Decided 2026-12-10, with D4.)
@@ -204,7 +203,7 @@ Migration:
 
   | From | To | How |
   |---|---|---|
-  | Expected | Requested, Accepted, Confirmed, Cancelled | by an officer |
+  | Expected | Requested, Accepted, Confirmed, Cancelled | by an officer (Cancel: see CX1) |
   | Requested | Accepted, Confirmed, Declined, Cancelled | by an officer |
   | Accepted | Confirmed, Cancelled, back to Requested | by an officer |
   | Confirmed | Happened | by the scheduled job once the end has passed, or by an officer early |
@@ -213,15 +212,17 @@ Migration:
   | Happened | Reviewed | by `review_event` (an event, or a Group in one step) |
   | Happened | back to Confirmed | by an officer, if it was marked early or its date moved |
   | Reviewed | Closed | by the Treasurer from the Billing page, or the scheduled job for $0 and no-bill events |
-  | Reviewed | back to Happened | Unreview, by `review_event`, only while no bill exists |
+  | Reviewed | the status before the review | Unreview, by `review_event`, only while no bill exists. Read from the log: Happened usually, Confirmed after an early review, Cancelled after "Bill cancellation costs" |
   | Closed | Reviewed | Reopen, by an officer (warns when a bill is paid) |
   | Cancelled | Reviewed | "Bill cancellation costs", by `review_event`, with a reason (below) |
   | Cancelled, Declined | the status before | Reopen (below) |
 
+  - **Visibility on other moves** (V1, decided): moving back keeps the visibility as it is; it only changes automatically at Confirmed. A Cancelled event drops off the public calendar and the API and stays on members' pages, marked Cancelled.
+  - **Who can cancel** (CX1, decided): officers, any event; the requester and members of its clients, their own event before it has Happened, with exec notified. Chiefs and the event's creator no longer hold `cancel_event` on their events.
   - **Accepting a quote doesn't confirm the event** (decided). The client's acceptance is recorded on the document (1.6) and exec is notified; an officer then confirms, which shows the usual warnings and the visibility it will set.
   - **Declined is only for saying no before LNL has said yes** (decided). Once an event is Accepted or Confirmed, backing out is Cancelled, by either side: the Cancel dialog asks who called it off (the client or LNL), and the log keeps it, so "LNL backed out" is countable without its own status.
   - **Reviewing before the event is over** is allowed with a warning and a reason (decided), as the Group review already does. Today's review allows it silently.
-  - **Unreview** is new (decided): today a wrong review can't be undone in the site. Once a bill exists, the bill is dealt with first.
+  - **Unreview** is new (decided): today a wrong review can't be undone in the site. It returns the event to the status it had before the review. Once a bill exists, the bill is dealt with first.
   - **No Cancel from Happened onward** (decided). A no-show where LNL set up anyway is billed or written off, not cancelled. Today's Cancel refuses only closed events.
   - **Moving backwards** (Confirmed → Accepted, Accepted → Requested) is kept for the rare case (decided), instead of cancelling and reopening, which would leave a misleading log.
   - **Cancellation costs are billed case by case** (decided 2026-12-10). A sub-rental already paid for and not refundable is passed on to the client; LNL's own services are billed after a cancellation only when crew had started setting up. Finance never bills a cancelled event today (its lists drop `cancelled`), so this is new:
@@ -245,11 +246,11 @@ Migration:
   - **Documentation is part of the change** (the maintainer asked for it): `docs/develop/deploy.rst` gets a "Scheduled jobs" section with the exact crontab line, how to install it with `crontab -e`, how to check it with `crontab -l`, and a table of every job (what it does, how often, which app owns it, how to run it by hand). `docs/reference/finance.rst`'s billing digest section is changed to point there instead of giving its own cron line. Each later job is added to the table in the change that adds it.
 - "Needs crew", "late", "awaiting payment" and "paid" stay computed, not statuses.
 - **Compatibility:** `approved`, `reviewed`, `closed` and `cancelled` (with `_on` and `_by`) are kept in sync from the status until every reader has moved, because finance reads `reviewed` and `closed`. Nothing writes them directly any more (see `events/workflow.py` above). They are removed in 1.9.
-- **"Not ours, keep on calendar"** (decided 2026-12-10). When an Expected or Requested event turns out not to be LNL's work but still happens (the client hired an outside company), an officer changes its kind to Placeholder on the same event, with a reason. The change and the status it was at go in the status log, so lost yearly events stay countable. The event keeps its row, history and calendar entry, drops out of crew and billing lists, and next year's "did we do this last year?" finds it with the reason. It is not cancelled and re-made.
+- **"Not ours, keep on calendar"** (decided 2026-12-10). When an Expected or Requested event turns out not to be LNL's work but still happens (the client hired an outside company), an officer changes its kind to Placeholder on the same event, with a reason. Its visibility moves to the Placeholder default (Members) at the same time, unless set by hand, so it reaches the members' calendar even though it never reaches Confirmed. The change and the status it was at go in the status log, so lost yearly events stay countable. The event keeps its row, history and calendar entry, drops out of crew and billing lists, and next year's "did we do this last year?" finds it with the reason. It is not cancelled and re-made.
 - **Closing events with nothing to bill** (decided 2026-12-10). An event whose kind has `billable` off (Internal, Placeholder, Test / Joke), or a billable event with No bill needed, still goes Happened → Reviewed by hand, as today, so someone checks hours and reports. Once it is Reviewed, the scheduled job closes it, logged as set by the system. Finance integration:
   - Finance's Billing page only lists billable kinds. A non-billable event never appears as "ready to bill" and never needs the Treasurer's No bill needed (`NoBillNeeded` is for billable events only).
   - Closing is what releases the event's linked costs from "Event costs awaiting payment" (finance already treats Closed as done), so supplies bought for a training reach the normal figures once it closes.
-  - Finance's reports (`calculators.py`) show a non-billable event as "Not billable", not as "Not billed", so it never looks like missing revenue. Stats and activation keep reading `counts_in_stats`.
+  - Finance's reports (`calculators.py`) show a non-billable event as "Not billable", not as "Not billed", so it never looks like missing revenue. Stats keep reading `counts_in_stats`, and activation `counts_for_activity`.
   - **Any billable event that comes to $0 at Reviewed** gets No bill needed recorded automatically and closes (decided 2026-12-10, M10). Reviewing for billing is the check against pricing mistakes: the VP reviews events and the Head Projectionist reviews movies before anything reaches the Treasurer. So the review dialog says it plainly: "This event comes to $0. It will be marked No bill needed and closed." The reason is filled in from why it is $0: "SGA-funded" when the student-org discount covers it, "LNL's own event" when that box is ticked, otherwise "Billing not applicable" with the reviewer's note. The reviewer can still go back and fix the lines first.
   - Billable events with No bill needed (for example LNL's own movies) also close on their own once Reviewed (decided 2026-12-10, M9: the Treasurer doesn't want a last look at $0 events). Billed events are closed by the Treasurer from the ready-to-close list once paid, as today.
   - The job closes only events that reached Reviewed by a review. An event reopened by hand from Closed is left alone until someone reviews or closes it again.
@@ -295,20 +296,20 @@ Migration:
   - Visibility as set in 1.1.
   - Clean-up lists for officers, never automatic: requests (Expected, Requested, Accepted, or Confirmed without approval) whose dates have passed, to be cancelled or closed by hand.
   - Old events never closed (decided 2026-12-10):
-    - **M11** (in the migration): every 2012 event not yet closed becomes Closed, logged "closed by migration". Anything from 2012–2019 is long gone. This also removes those events from "Billed, not paid" on finance's Balances page (`finance/balances.py`), so the rehearsal measures that total first, and the Treasurer is told the figure before it ships.
+    - **M11** (in the migration): every 2012 event not yet closed or cancelled becomes Closed (cancelled and declined 2012 events keep that status), logged "closed by migration". Anything from 2012–2019 is long gone. This also removes those events from "Billed, not paid" on finance's Balances page (`finance/balances.py`), so the rehearsal measures that total first, and the Treasurer is told the figure before it ships.
     - **M12** (a one-off command, not the migration): a current event that is Reviewed but not closed becomes Closed when finance's billing stage shows it paid or No bill needed (`finance/billing.py`, the `CLOSABLE` stages) **and** `close_refusal` has no objection (an item marked paid whose money hasn't arrived is refused, as on the Billing page). It needs finance's live code, which a migration's historical models can't run, so it is a management command with `--dry-run`, run after the migration. The rest stay Reviewed for the Billing page.
     - These are the only places that also set the old `closed` flag (with `closed_on` set to the time it ran and `closed_by` empty), because finance still reads it. Rolling back clears it again for exactly the rows the log marks "closed by migration".
 
 ### 1.3 Event fields
 
 - **Times** (revised 2026-12-10: times stay required in the database, with a "time not known yet" box, instead of nullable times).
-  - Every event has a date, and the three datetimes stay required, as today. A new **"Time not known yet"** box marks an event whose date is known but whose times aren't. While it is ticked, the start is stored as the beginning of the first day and the end as the end of the last day, and pages show the date with "time TBD" (calendars show it as all-day). Entering real times clears the box.
+  - Every event has a date, and the start and end stay required, as today. A new **"Time not known yet"** box marks an event whose date is known but whose times aren't. While it is ticked, the start is stored as the beginning of the first day and the end as the end of the last day, and pages show the date with "time TBD" (calendars show it as all-day). Entering real times clears the box. The iCal feeds send it as an all-day event (a date with no time), and the API gains a `time_unknown` field, so outside readers don't show midnight to 23:59.
   - The stored datetimes are the only record of the date, so a date and a time can never disagree, and every existing filter (calendars, the API, activation counts, meeting notices, finance's fiscal years and `started_between`) keeps working unchanged. Nullable times would have made dozens of those filters silently drop date-only events.
   - Confirming warns while the box is ticked, on kinds with `times_required` on; other kinds never need times.
   - Check-in on such an event is open for the whole day.
   - Existing events with a placeholder 1:00 AM time are left as they are (decided 2026-12-10: no clean-up command).
 - **Setup times stop being required** (decided 2026-12-10). Required fields that people fill with guesses spread misinformation.
-  - **"Setup complete by"** (`datetime_setup_complete`) is optional (decided 2026-12-10, F2): it has held wrong information more often than not. It is kept for when a client gives a real deadline, and can be removed later if it goes unused. The "late request" rule (under two weeks' notice, `BaseEvent.late`) moves to the start time. Emails, the work order PDF and the bills show it only when it is filled.
+  - **"Setup complete by"** (`datetime_setup_complete`) is optional (decided 2026-12-10, F2): it has held wrong information more often than not. It is kept for when a client gives a real deadline, and can be removed later if it goes unused. It is non-null today, so it becomes nullable in a new migration, and its readers (the computed `status`, `late`, the emails, the work order PDF and the bills) are changed to cope with it empty. The "late request" rule (under two weeks' notice, `BaseEvent.late`) moves to the start time. Emails, the work order PDF and the bills show it only when it is filled.
   - **Crew chief setup time and location** (`EventCCInstance.setup_start`, `setup_location`) are no longer required either (`setup_location` becomes nullable in a new migration). Setup is planned as an occurrence named "Setup" with its own time, which gains its own location in 1.4. The chief-added email and report reminder show the event's Setup occurrence instead of the chief's own setup fields. This part is small and can ship early, in Phase 0, since it needs nothing else from the redesign.
 - **Locations.** `EventLocation(event, location, role, active)`, where the role is main, rain, alternate, load-in or storage, from an admin table.
   - **"Call the rain plan"** (decided 2026-12-10, F3) switches the active location. Only exec and the event's LNL Contact can call it (and switch back). It is logged, and the crew (everyone in a position on the event) are notified. **The client is not emailed.**
@@ -326,20 +327,20 @@ Migration:
   - clients: organizations
   - payer: an organization (today's "Client to bill", `billing_org`, renamed). There is no per-event billing contact (decided 2026-12-10): bills go to the payer organization's person in charge and email, which the yearly client check keeps current, and the Treasurer picks recipients when sending, as today.
 
-  Migration: Contact → requester, Client → clients, Client to bill → payer, unchanged. Where Client to bill is empty the payer stays empty, never guessed (B7). Finance's `client_of()` still falls back to the first client for those, so no past figure changes; upcoming events get the "no payer" warning at Confirmed. Removing that fallback for new events is a finance change, made under `finance/CLAUDE.md` with the Treasurer's OK.
+  Migration: Contact → requester, Client → clients, Client to bill → payer, unchanged. Where Client to bill is empty the payer stays empty, never guessed (B7). Finance's `client_of()` and `BaseEvent.org_to_be_billed` (which finance also reads) still fall back to the first client for those, so no past figure changes; upcoming events get the "no payer" warning at Confirmed. Removing that fallback for new events is a finance change, made under `finance/CLAUDE.md` with the Treasurer's OK.
 
   **Adding people to clients is asked, never automatic** (decided 2026-12-10, S6). When an event is saved and its requester isn't a member of one or more of its clients, the form shows an unticked box per such client ("Jane Doe isn't a member of these clients. Add her? ☐ Social Committee ☐ Alpha Phi"). Clients the person already belongs to aren't listed; nothing is added unless ticked; each addition is recorded in the event's history.
 
   **LNL Contact** is kept (decided 2026-12-10, F5): the person responsible for the event overall. It is an ordinary user field (`lnl_contact`), not tied to any office.
   - A new event's LNL Contact defaults from its kind's `default_lnl_contact_position`: Vice President for Event, Head Projectionist for Movie.
   - Interim and incoming officers: `Officer` gets an optional "stands in for" field (Interim Vice President and Vice President-Elect both stand in for Vice President). If anyone holds a position that stands in for the kind's position, the default is that person; otherwise it is the holder of the position itself. Away status is ignored (decided 2026-12-10). If both an interim and an elect position are held at once, the one listed first wins (a small order field on `Officer`; interim seeded first). If nobody holds any of them, the field stays empty and confirming warns.
-  - The migration only adds the "stands in for" and order fields. It creates no positions and fills in no links: officers set "stands in for" in the admin. Vice President-Elect (and any other -Elect positions) will be added to `fixtures/officers.json` separately, later (decided 2026-12-10).
+  - The migration only adds the "stands in for" and order fields. It creates no positions and fills in no links: officers set "stands in for" in the admin. Vice President-Elect (and any other -Elect positions) are added later by hand in the admin on production (decided 2026-12-10); fixtures never reach production, and `docs/plans/dev-data.md` retires `fixtures/officers.json`.
   - The default fills in only when the event is created. LNL Contact never changes on its own afterwards: at turnover, or when an interim steps in, officers move it by hand.
   - On the rare extra-large event, LNL Contact can be set to a production manager instead of the VP. That is the person over the leads, without being crew themselves.
 
   **"LNL's own event"** (decided 2026-12-10, F6) is a tick box on the event, separate from the payer and clients, because LNL's own events are sometimes put on some other client rather than on LNL. It isn't a payer and needs no special client row.
   - Ticked by default from the kind (`default_lnl_own`, on for Movie), by the bulk movie form when LNL is showing, or by hand on any event, whatever client it is on. Hidden on kinds that are never billed (Internal, Placeholder, Test / Joke), where it changes nothing.
-  - Ticking it records finance's `NoBillNeeded` for the event, with the reason "LNL's own event" and the person who ticked it as `decided_by`, so it never waits on the Billing page (M8: the Treasurer said confirming each one isn't necessary). Unticking it removes that record, but never one the Treasurer made by hand, and the "no payer" warning comes back at Confirmed.
+  - Ticking it records finance's `NoBillNeeded` for the event, with the reason "LNL's own event", the person who ticked it as `decided_by`, and a new `automatic` field set (so an automatic record can be told from the Treasurer's; the $0 review in 1.2 sets it too), so it never waits on the Billing page (M8: the Treasurer said confirming each one isn't necessary). Unticking it removes that record, but never one the Treasurer made by hand, and the "no payer" warning comes back at Confirmed.
   - While it is ticked: no payer is needed (no warning at Confirmed); the survey, billing emails and the worktag warnings are skipped; SGA-funded is ignored and greyed out.
   - Ticking it on an event that already has a bill is refused with a warning: the bill is dealt with first.
   - On a Group it is copied down to its Events like the payer (1.4); a ticked Group reviews to $0 and closes.
@@ -358,7 +359,7 @@ Four levels, decided 2026-12-10 from the New Student Orientation case (five show
 | Level | Example | Rules |
 |---|---|---|
 | Program (master group) | NSO, Homecoming | Optional. Container only: never staffed, billed or checked into. Holds the LNL contact, notes and the funding request reference. Its children are Groups and Events, any mix. No status of its own: it shows a summary of its children, such as "4 of 6 confirmed" (decided 2026-12-10, G2). |
-| Group (middle group) | NSO in Harrington | Optional. **Exactly one payer** (decided): every billable Event in it is billed to that payer. A show with a different payer goes in another Group, or sits as an Event directly under the Program, or stands alone. Holds what its shows share: a location and the leads. Shared setup and strike are Internal Events inside it (G7). Can also hold named positions (one LD for all five shows; decided 2026-12-10, G5). Its Events inherit the location, leads and positions, and each Event can change them ("for the most part"). **Inheriting means copying**: the Group's payer, location and positions are copied onto each Event when they are set on the Group and when an Event joins it, so finance's `client_of()` and the permission rules keep reading the Event's own fields. Changing a field on the Group offers to update the Events that still have the old value. An Event's payer always matches its Group's; its location and positions can differ. A copied position remembers that it came from the Group. No status of its own, only a summary of its Events (G2). **CC reports can be written on the Group** (decided 2026-12-10): a lead inherited from the Group owes one report on the Group, covering its Events, not one per Event; a lead set only on one Event owes a report on that Event. The Hall of Shame counts the same way. Has no line items of its own (see Billing below). Its Events are billed together on one multi-bill. Sits under a Program or stands alone. |
+| Group (middle group) | NSO in Harrington | Optional. **Exactly one payer** (decided): every billable Event in it is billed to that payer. A show with a different payer goes in another Group, or sits as an Event directly under the Program, or stands alone. Holds what its shows share: a location and the leads. Shared setup and strike are Internal Events inside it (G7). Can also hold named positions (one LD for all five shows; decided 2026-12-10, G5). Its Events inherit the location, leads and positions, and each Event can change them ("for the most part"). **Inheriting means copying**: the Group's payer, location and positions are copied onto each Event when they are set on the Group and when an Event joins it, so finance's `client_of()` and the permission rules keep reading the Event's own fields. Changing a field on the Group offers to update the Events that still have the old value. An Event's payer always matches its Group's; its location and positions can differ. A copied position remembers that it came from the Group. Until 1.7b adds CC reports on the Group, the Hall of Shame counts a lead copied from a Group once for the Group, not once per Event. No status of its own, only a summary of its Events (G2). **CC reports can be written on the Group** (decided 2026-12-10): a lead inherited from the Group owes one report on the Group, covering its Events, not one per Event; a lead set only on one Event owes a report on that Event. The Hall of Shame counts the same way. Has no line items of its own (see Billing below). Its Events are billed together on one multi-bill. Sits under a Program or stands alone. |
 | Event | one NSO session | The unit that is quoted, staffed and reported on, and the one next year's CC looks up. Sits under a Group, directly under a Program, or stands alone. |
 | Occurrence | sound check, setup, show, strike | Time, location and which positions are called. Its own "show on calendar" tick box decides whether it appears on calendars (today's `display_on_cal`, kept; decided 2026-12-10, G4). Never checked into on its own and never billed alone. Extends today's `EventOccurrence` (adding a location and which positions are called). |
 
@@ -367,11 +368,12 @@ Four levels, decided 2026-12-10 from the New Student Orientation case (five show
 - **Billing** (revised 2026-12-10, G9). **A Group has no line items of its own.** Shared costs (a rig rented for all five NSO shows, the weekend's rights on a client movie) go on one of its Events, usually the first. The combined bill shows every Event's lines in sections, so the client sees everything together. This replaces the earlier decision that a Group carries its own lines, which needed Groups to be event rows.
   - An Event in a Group is billed only through the Group's bill, always to the Group's payer. An Event directly under a Program, or standing alone, has its own payer and bill; the Program may give a default payer.
   - **The Group's bill is a multi-bill** (`MultiBilling`) over its Events, before and after 1.6. Finance already credits each covered Event its share of a multi-bill payment by price (`calculators.multibill_income`), so revenue per Event keeps working. Its Events are marked `billed_in_bulk`, so finance's multi-bill page finds them.
-  - **A Group must be reviewed before it is billed, in one step with its Events** (decided 2026-12-10). "Review group for billing" opens one dialog showing the Group's lines, every Event's lines, the combined total, and each Event's warnings (missing CC reports, hours, forgotten check-outs). Confirming reviews the Group and moves every Happened Event in it to Reviewed together, each logged "reviewed with the group". Nobody reviews each Event and then the Group separately.
+  - **A Group must be reviewed before it is billed, in one step with its Events** (decided 2026-12-10). "Review group for billing" opens one dialog showing every Event's lines, the combined total, and each Event's warnings (missing CC reports, hours, forgotten check-outs). Confirming reviews the Group and moves every Happened Event in it to Reviewed together, each logged "reviewed with the group". Nobody reviews each Event and then the Group separately.
     - The Group still has no status (G2). Its review is a record on the Group (who and when), which is what makes its bill ready; finance sees each Event's own Reviewed. An Event in a Group can't be billed on its own, and reviewing one Event alone doesn't make the bill ready.
-    - Events not yet Happened (a showing still to come) are listed with a warning, and the review can go ahead with a reason, as other reviews do. Cancelled and Declined Events are left out.
+    - Events not yet Happened (a showing still to come) are listed with a warning, and the review can go ahead with a reason, as other reviews do; they are then reviewed early and billed with the rest (G10, decided); Unreview covers one later cancelled. Cancelled and Declined Events are left out.
+  - **A Group's quote or estimate** is one document covering all its billable Events' lines, in sections per Event, to the Group's payer. Sending a quote for the Group freezes every Event in it (1.6); otherwise each Event freezes when the Group's multi-bill is made.
     - The same permission as reviewing an Event (`events.review_event`), so the VP reviews event Groups and the Head Projectionist reviews movie Groups.
-    - If the combined total is $0, the review records No bill needed for the Group and its Events and closes them, as for a single Event (M10).
+    - If the combined total is $0, the review records No bill needed on each of its Events (the record belongs to one event) and closes them, as for a single Event (M10).
   - Finance links costs to events, so a cost for the whole Group (a film's rights, licensed for the weekend) is linked to one of its Events, usually the first showing, and the Group's page lists costs linked to any of its Events. It waits in "Event costs awaiting payment" until that Event is paid, No bill needed or closed, as today. Costs charged to an SGA funding request don't wait, as today. Finance needs no change for Groups.
 - **Shared setup and strike are Internal Events inside the Group** (decided 2026-12-10, G7): one "Harrington setup" Event (kind Internal, sub-type setup) and one "Harrington strike" Event (sub-type strike), so each is tracked, signed up for and checked into on its own. They can be made fully Public (decided 2026-12-10), so the club can advertise setup and strike to new students who aren't members yet; the public calendar and the website's API list them like any public event. `EventSubtype` carries an optional default visibility that overrides its kind's, and the seed sets setup and strike to Public (decided 2026-12-10), so these events start out Public; trainings and maintenance keep Internal's Members. Check-in stays per Event with no exception, the hours count for activation without landing on one show, and Internal isn't billable, so it never appears on the Group's bill. The one-payer rule therefore covers the Group's billable Events. Groups hold only the shared location, leads, positions and payer, never occurrences or line items.
 - **Check-in is on the Event, never on an occurrence** (decided 2026-12-10): occurrences are too fine-grained to track hours by. Crew check in to the Event at any time within its whole span: from the earliest start among the event itself and all its occurrences, to the latest end among them (plus the grace period after the end, five hours today). An event with a date but no times is open for check-in for that whole day.
@@ -402,11 +404,11 @@ Three ways to be on an event:
 - `Position`: one named slot on an Event. It has a role, the occurrences it is called for (for the schedule and call times only; hours are per Event), a call time, and a person, or none while the slot is open. A lead is a position whose role has `is_lead`.
 - **Walk-up crew have no position.** They check in to the Event, like everyone else, and get hours. A lead can remove a check-in that shouldn't be there, but walk-ups don't wait for approval. **Leads never have to confirm anyone's hours** (decided 2026-12-10): they can correct them during their post-event work, and that is all. Walk-up hours count for activation like any other hours (decided, C9).
 - **Sign-ups for walk-up crew** replace reacting with an emoji to the #work-announcement Slack message. A member taps "I'm coming" on an event, optionally picking which occurrences (setup, strike), and the lead sees who to expect. It's not binding, and anyone can still walk up without signing up. A Slack button that writes the same sign-up comes later (Phase 3).
-- `EventCCInstance` rows migrate to lead positions. That keeps today's too-many-chiefs history as it was, and new events start with fewer leads. **`ccinstances` is kept in sync** from the lead positions until its readers (28 files, including the rule that gives chiefs access to their own events) have moved, like the status flags; it is removed in 1.9.
+- `EventCCInstance` rows migrate to lead positions. That keeps today's too-many-chiefs history as it was, and new events start with fewer leads. **`ccinstances` is kept in sync** from the lead positions until its readers (28 files, including the rule that gives chiefs access to their own events) have moved, like the status flags; it is removed in 1.9. `EventCCInstance.category` is required, but the seeded Crew chief role has no category, so the synced row takes the role's category when it has one and otherwise the event's first service category. "Needs a chief" stops counting one per category and counts open lead positions instead, so an event with one lead doesn't show as short.
 - `ccs_needed` is replaced by counting open positions. **`max_crew` is removed** (decided: a leftover COVID occupancy limit). Its form field and the check-in limit in `events/forms.py` go with it.
 - **The CC report and the Hall of Shame count leads only, and only on kinds with `needs_cc_report`** (Event and Movie as seeded; not Rental, Internal, Placeholder or Test / Joke). Named positions and walk-ups never owe a report.
 - **One person can hold several positions on one event** (decided 2026-12-10, C2), with a warning only when the positions are called for overlapping occurrences at different locations. **Services don't suggest positions** (C1, not for now): positions are added by hand.
-- **Anyone who can sign in to the DB can check in** (decided 2026-12-10, C7), member or not. Recruiting depends on it: new students who come to a public setup get their hours recorded, and those count toward activation once they join. Leads can remove a check-in that shouldn't be there.
+- **Anyone who can sign in to the DB can check in** (decided 2026-12-10, C7), member or not, to any event they can see. An Involved event is checked into only by those who can see it: its crew in positions, its client and officers who see hidden events (V1b); a lead adds hours for an extra helper afterwards. Recruiting depends on it: new students who come to a public setup get their hours recorded, and those count toward activation once they join. Leads can remove a check-in that shouldn't be there.
 - **Check-in and check-out:**
   - per Event, open across the span of the event and all its occurrences (1.4), with no dependency on a lead being assigned
   - one open check-in per person, checked in code inside a transaction when checking in (a conditional unique constraint would be silently ignored on MariaDB)
@@ -419,10 +421,11 @@ Three ways to be on an event:
   - **Both the person and the event's leads can fix it** (decided). The person gets a nudge by their notification preference ("You didn't check out of NSO Session 2. When did you leave?") and can answer it themselves; a lead can answer for them. Officers can too.
   - Every hours page and the review page save regardless; review only warns ("2 people never checked out; their hours are missing").
 - **Typed hours stay** (decided 2026-12-10, C6). A lead can type hours for someone who never checked in. Typed rows record who typed them and are shown as typed; they count for activation the same as check-in hours.
-- `Hours` and `CrewAttendanceRecord` are kept, gaining a position link (hours stay per Event). **Hours keep today's shape** (C12, decided 2026-12-10). Activation needs to know what people crewed (see 0.11), and today's check-out already asks how the hours split across the event's categories, writing one row per category. So `Hours` stays one row per person, event and category (or service), with the same uniqueness, and nothing that reads hours changes. In 1.5:
+- `Hours` and `CrewAttendanceRecord` are kept, gaining a position link (hours stay per Event). **Hours keep today's shape** (C12, decided 2026-12-10). Activation needs to know what people crewed (see 0.11), and today's check-out already asks how the hours split across the event's categories, writing one row per category. So `Hours` stays one row per person, event and category (or service), and nothing that reads hours changes. The database's uniqueness is on event, person and service, so rows filed by category only (and General rows) aren't protected by it: the code enforces one row per person, event and category. In 1.5:
   - Check-out keeps its split step, filled in for the person: someone in one position gets all their hours on that role's category; someone in positions of two categories (LD and A1) gets the split step with both categories, to divide as they did the work; a walk-up picks what they helped with (Lighting, Sound, Projection, or General, which has no category).
   - The person or a lead can correct the split afterwards, like the hours.
   - Old rows stay exactly as they are. Activation counts keep working. There is no kiosk API to keep compatible (checked 2026-12-10: the crew attendance endpoint was removed with the API's token flow, and `HourViewSet` is office hours); check-in is the site's own pages, including `crew_tracker`.
+- **Named positions edit their own area** (C11, decided): a person in a named position can edit the event's files and notes for their role's category, and nothing else.
 - **Check-in is designed for phones first** (decided). Crew almost always check in from a phone. The check-in and check-out pages, and a crew member's "my calls" view, are built and tested at phone width before desktop. That's an exception to the site's otherwise undecided stance on phones.
 
 ### 1.6 Line items, pricing and documents
@@ -435,7 +438,7 @@ The biggest stage, done together with finance.
 - **Explaining the request within a tier.** Each service tier gets client-facing text (`Service.help_desc` exists but is mostly empty) and a short set of structured prompts, such as "How many mics?" or "Playback source?". A line keeps the client's answers instead of one free-text `detail`.
 - **Prices freeze** (decided 2026-12-10, M1), which fixes B6 for real and replaces the Phase 0 warning (0.5):
   - **When:** an event with a sent quote freezes when the quote is sent, so the bill matches what the client accepted. Every other event freezes when it is billed (a `Billing` is made for it, or a multi-bill covering it).
-  - **How:** each priced line (`ServiceInstance`, `ExtraInstance`) gets a nullable `frozen_unit_price`. Applied fees and discounts are plain many-to-many fields today, so each gets a through model holding a nullable `frozen_percent` (a migration that keeps the existing links). The rental fee percentage, also read from the pricelist, is frozen on the event. Freezing copies the current pricelist values into them. Pricing, the bills and `finance/activity.py` read the frozen value when there is one and the pricelist otherwise, so nothing else has to know.
+  - **How:** each priced line (`ServiceInstance`, `ExtraInstance`) gets a nullable `frozen_unit_price`. Applied fees and discounts are plain many-to-many fields today, so each gets a through model holding a nullable `frozen_percent`. Django won't alter a many-to-many to add a through model, so the migration is state-only (`SeparateDatabaseAndState`): the through model adopts the existing join table, and a second migration adds the column. The rental fee percentage, also read from the pricelist, is frozen on the event. Freezing copies the current pricelist values into them. Pricing, the bills and `finance/activity.py` read the frozen value when there is one and the pricelist otherwise, so nothing else has to know.
   - A line added after the freeze is priced from the pricelist and frozen at the next freeze point (a revised quote, or a correction bill). Changing a frozen line's tier or quantity re-reads the price for that line only, with a warning.
   - "Re-price from the current pricelist" unfreezes an event on purpose, with a reason in the history (hard to get wrong, never impossible).
   - Migration: every event that already has a bill is frozen at its current prices, so today's totals stay as they are shown now. First, the rehearsal compares each billed event's current total with its bill's stored amount: any that differ have already drifted, and are listed for the Treasurer before freezing, so the drift isn't baked in unnoticed.
@@ -451,7 +454,7 @@ The biggest stage, done together with finance.
 | Document | Purpose |
 |---|---|
 | Estimate | The same PDF as the quote, with the word in the top corner switched from QUOTE to ESTIMATE (decided 2026-12-10). No buffer line, rain line, "valid through" date or special wording. What student orgs attach to SGA funding requests. |
-| Quote | What the client accepts. Accepting moves the event to Confirmed. A revision makes a new version. |
+| Quote | What the client accepts. Accepting is recorded and exec is notified; an officer then confirms (W1). A revision makes a new version. |
 | Invoice | Built from actuals after review. Always a PDF. Continues today's bill PDFs. |
 
   - A document is made when it is sent, not each time it is viewed (retires `Quote`'s HTML rows).
@@ -499,7 +502,7 @@ Also "repeat as a series" for movies and weekly trainings (`django-recurrence` i
 
 ### 1.9 Remove the compatibility fields
 
-Once every reader uses the new fields: `approved`, `reviewed`, `closed` and `cancelled` (with `_on` and `_by`), `sensitive`, `test_event`, `event_status`, `EventCCInstance`, the computed `status` property, and `Service.shortname` with the old pricing models. Finance's readers move first, under `finance/CLAUDE.md`, with the finance suite run. Each removal is its own migration, rehearsed both ways.
+Once every reader uses the new fields: `approved`, `reviewed`, `closed` and `cancelled` (with `_on` and `_by`), `sensitive`, `test_event`, `event_status`, `EventCCInstance`, the computed `status` property, and the `Service.shortname` column. (Services, the line tables and 2012 pricing stay: M2 and D12.) Finance's readers move first, under `finance/CLAUDE.md`, with the finance suite run. Each removal is its own migration, rehearsed both ways.
 
 ## Phase 2: workflow around the model
 
@@ -551,7 +554,7 @@ Once every reader uses the new fields: `approved`, `reviewed`, `closed` and `can
 | D11 | Deferred: Slack features are decided once Phases 1 and 2 work. | 3 |
 | D12 | Decided: 2012 `Event` rows are read-only history (see 1.1). | 1.1 |
 
-Added 2026-12-09. The lean in brackets is the draft's suggestion, not a decision.
+Added 2026-12-09.
 
 | # | Question | Needed by |
 |---|---|---|
@@ -601,7 +604,7 @@ Added 2026-12-09. The lean in brackets is the draft's suggestion, not a decision
 | M7 | Decided: LNL's own movies have no rights line; the cost stays in finance (encumbrance from the rights company's emailed invoice, then the entry) linked to one of the weekend's showings and shown read-only on the Group's page. Client movies where LNL gets the rights have a rights item, entered at the estimate and updated to the real cost before billing. See 1.6. | 1.6 |
 | M6 | Decided: finance's side of 1.6 ships in the same change as the events side. | 1.6 |
 | M11 | Decided: every 2012 event not yet closed is closed by the migration (logged "closed by migration"); anything from 2012–2019 is long gone. | 1.2 |
-| M12 | Decided: current events Reviewed but never closed are closed by the migration when finance shows them paid or No bill needed; the rest stay Reviewed for the Billing page. | 1.2 |
+| M12 | Decided: current events Reviewed but never closed are closed by a one-off command (with `--dry-run`, run after the migration) when finance shows them paid or No bill needed and `close_refusal` has no objection; the rest stay Reviewed for the Billing page. | 1.2 |
 | **Survey and CC reports** | | |
 | S1 | Decided: the survey goes to the requester. | 1.7 |
 | S2 | Decided: keep survey answers tied to the person, as today. | 1.7 |
@@ -624,6 +627,12 @@ Added 2026-12-09. The lean in brackets is the draft's suggestion, not a decision
 | A1 | Decided: the activation list checks the category rule (at least one sound, lighting and projection event), with the required categories ticked in the admin. Phase 0.11. | 0 |
 | C13 | Decided: check-in opens at the earliest start among the event and its occurrences, with no lead-in. | 0.8 |
 | C14 | Decided: leads never have to confirm hours, walk-ups' included; they can correct them during post-event work. | 1.5 |
+| **From the second review (2026-12-10)** | | |
+| BR1 | Decided: each stage is built on a new branch made from `claudes-plan`. Where stages merge is decided later. | 0 |
+| CX1 | Decided: officers can cancel any event; the requester and members of its clients can cancel their own event before it has Happened, and exec is notified. Chiefs and the creator lose `cancel_event` on their events (`events/perms.py`). | 1.2 |
+| V1 | Decided: moving back keeps the visibility as it is (it only changes automatically at Confirmed). A Cancelled event drops off the public calendar and the API, and stays on members' pages marked Cancelled. | 1.2 |
+| V1b | Decided: only the people who can see an Involved event (crew in positions, its client, officers who see hidden events) can check in to it; a lead can add hours for an extra helper afterwards. | 1.5 |
+| G10 | Decided: in a Group review, showings still to come are reviewed early, with the reason, and billed with the rest; Unreview covers a showing that is later cancelled. | 1.4 |
 
 ## Scope and order
 
@@ -651,7 +660,7 @@ Every migration is rehearsed on a production copy both ways before its stage shi
 1. The agent builds it on a branch off `claudes-plan`, stops, and hands over the uncommitted diff, a proposed commit message, and the rehearsal commands.
 2. The maintainer reviews the code and runs the migration rehearsal on a production copy, forward and back; the counts go into this plan.
 3. The people whose work it changes try it on the **staging site**: the VP for statuses, crew and check-in; the HP for movies; the Treasurer for anything touching finance (1.2's closing, 1.3's payer and No bill needed, 1.4's group bills, all of 1.6). Their input is advisory.
-4. The maintainer decides when it merges into `dev` and when `dev` goes to `master`.
+4. The maintainer decides later where it merges and when it reaches `master` (BR1: the remote has no `dev` branch).
 
 The staging site isn't documented in `docs/develop/`; add a short note there (where it is, how it is deployed, what data it holds) when the first stage goes to it.
 
@@ -661,6 +670,7 @@ Added 2026-12-10. What each stage still needs before it can be built. A stage is
 
 **Phase 0**
 - [x] 0.2 and 0.3 decided (2026-12-10; see the addendum).
+- [x] BR1: each stage on a new branch made from `claudes-plan`; merging decided later.
 - [ ] The unconfirmed bugs from the outside analysis: write a failing test for each before fixing it. No decision needed, only work.
 
 **1.1 Event kinds**
@@ -674,8 +684,10 @@ Added 2026-12-10. What each stage still needs before it can be built. A stage is
 - [x] Scheduled jobs ship with 1.2 (decided 2026-12-10), with the existing cron jobs folded in and documented in `deploy.rst`.
 - [x] Production's crontab (checked 2026-12-10) has no active lines, so the new line is the first; nothing old to remove. The release notes should say that the weekly billing digest will start arriving. The start/end emails stay off until their target address is fixed (see 1.2).
 - [x] W1: the allowed status moves (decided 2026-12-10).
+- [x] CX1: who can cancel (decided 2026-12-10).
+- [x] V1: visibility on backward moves and cancelling (decided 2026-12-10).
 - [x] Old-to-new mapping written from production's counts and confirmed, with M11 and M12 decided (2026-12-10, see 1.2).
-- [x] Kinds with no bill close automatically after Reviewed (decided 2026-12-10; see 1.2, "Closing kinds with no bill").
+- [x] Kinds with no bill close automatically after Reviewed (decided 2026-12-10; see 1.2, "Closing events with nothing to bill").
 - [x] Reopen returns an event to the status it had before, with the option of an earlier one (decided 2026-12-10).
 - [x] Notifications per transition: keep today's, add crew notices on Cancel and Reopen (confirmed 2026-12-10). S6 decided.
 
@@ -695,6 +707,7 @@ Added 2026-12-10. What each stage still needs before it can be built. A stage is
 - [x] G2, G4, G5, G7 decided (2026-12-10).
 - [x] G3 and G6 decided (2026-12-10).
 - [x] G9: Programs and Groups are their own tables; Groups have no lines (decided 2026-12-10).
+- [x] G10: showings still to come are reviewed early and billed with the rest (decided 2026-12-10).
 - [x] G8: Programs and Groups never limit their Events' visibility (decided 2026-12-10).
 
 **1.5 Crew and check-in**
@@ -704,13 +717,14 @@ Added 2026-12-10. What each stage still needs before it can be built. A stage is
 - [x] C5: a shadow is just a role added in the admin, no special code (decided 2026-12-10).
 - [x] C6: typed hours kept and marked; forgotten check-outs closed by the job and fixable by the person or a lead; nothing blocks saving (decided 2026-12-10).
 - [x] C12: hours keep today's shape (decided 2026-12-10).
+- [x] V1b: only those who can see an Involved event check in to it (decided 2026-12-10).
 - [x] Kiosk API: nothing to keep. The crew attendance endpoint no longer exists (removed with the API's token flow); check-in is the site's own pages (checked 2026-12-10).
 
 **Phase 0 and 1.1 are ready to build.** The review against the code (2026-12-10) reopened four decisions for later stages: W1 (1.2), F6 (1.3), G8 (1.4) and C12 (1.5); all four have since been decided. Besides those, what remains is work: the regression tests for the unconfirmed bugs (Phase 0) and the rehearsals on a production copy (counts recorded in the addendum).
 
 ## Where the conversation stopped (2026-12-10, after the review)
 
-Phase 0 and 1.1 can be built now. Every decision for Phase 0 to 1.5 is made again. Still open, for later:
+Every decision for Phase 0 to 1.5 is made. Still open, for later:
 - D11 (Slack features) and the rest of Phase 3, deferred until Phases 1 and 2 work.
 - The intake form, held as its own later project (D10, P1).
 
@@ -726,3 +740,6 @@ The stage sections and the Open decisions table are the record of what was decid
 - 2026-12-10: C12 decided: hours keep today's shape.
 - 2026-12-10: W1 decided (the table in 1.2): quote acceptance notifies exec and an officer confirms; Declined only before LNL said yes, Cancelled records who called it off; early review with a warning and reason; Unreview until a bill exists; no Cancel from Happened on; backward moves kept; cancellation costs (paid, non-refundable rentals; services once setup started) billed case by case through "Bill cancellation costs", a finance change for the Treasurer to OK.
 - 2026-12-10: F6 decided: "LNL's own event" is a tick box on the event, independent of payer and clients, defaulted by the kind (on for Movie), recording No bill needed and counted as a new Internal client type in finance; no special LNL client. Replaces the "Internal, no bill" payer everywhere. Every decision for Phase 0 to 1.5 is made.
+- 2026-12-10: second review against the code. Corrected: start with 0.2; no `dev` branch on the remote; the Approve-warning bug dropped (not on this branch), three others confirmed; check-out's no-chief crash; 0.5 is a `ModelAdmin` change; 0.7 adds the billing email and the setup calendar title; activation reads only `counts_for_activity`; 1.1 moves published-readers to visibility so `approved` mirrors status only; existing permission names kept; Placeholders move to Members visibility; Unreview returns to the status before the review; quote acceptance never confirms (documents table fixed); M12 is a command everywhere; M11 leaves cancelled 2012 events alone; "setup complete by" becomes nullable; time-unknown events are all-day in iCal and flagged in the API; -Elect officers added in the admin, not fixtures; `org_to_be_billed` noted; `NoBillNeeded` gets an `automatic` field; Group leftovers from before G9 removed and a Group's quote defined; Hall of Shame counts Group leads once; ccinstances sync rule; hours uniqueness enforced in code; C11 written into 1.5; the through-model migration is state-only; only `Service.shortname` is removed in 1.9; more overlapping branches named in 0.1. Opened: BR1, CX1, V1, G10.
+- 2026-12-10: Decided BR1 (each stage on a new branch from `claudes-plan`; merging later), CX1 (officers, plus the requester and client members on their own event before Happened), V1 (backward moves keep visibility; Cancelled drops off public calendars and the API) and G10 (showings still to come are reviewed early and billed together). V1b (check-in on Involved events) opened.
+- 2026-12-10: V1b decided: only those who can see an Involved event check in to it. Every decision for Phase 0 to 1.5 is made.
