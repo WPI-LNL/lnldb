@@ -33,6 +33,7 @@ from django.views.decorators.http import require_GET, require_POST
 from reversion.models import Version
 
 from accounts.models import UserPreferences
+from data.views import serve_file
 from emails.generators import (ReportReminderEmailGenerator, EventEmailGenerator,
                                DefaultLNLEmailGenerator as DLEG, send_survey_if_necessary)
 from slack.views import cc_report_reminder
@@ -867,6 +868,16 @@ def assignattach_external(request, id):
     context['formset'] = formset
 
     return render(request, 'formset_crispy_attachments.html', context)
+
+
+@login_required
+@require_GET
+def download_attachment(request, id, att_id):
+    """ Send one of an event's files to someone who can see the event """
+    event = get_object_or_404(BaseEvent, pk=id)
+    check_can_view(request.user, event)
+    att = get_object_or_404(EventAttachment, pk=att_id, event=event)
+    return serve_file(request, att.attachment, forced_name=att.file_name)
 
 
 @login_required

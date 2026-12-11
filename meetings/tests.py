@@ -48,8 +48,9 @@ class MeetingsModelTest(TestCase):
 
     def test_mtg_attachment_file_name(self):
         f = "someFileName.png"
-        url = '/'.join(['meeting_uploads', str(self.meeting.pk), f])
-        self.assertEqual(url, mtg_attachment_file_name(self, f))
+        # The stored name is random, so the address can't be guessed; only the extension is kept
+        url = mtg_attachment_file_name(self, f)
+        self.assertRegex(url, r'^meeting_uploads/%d/[A-Za-z0-9]{32}\.png$' % self.meeting.pk)
 
 
 class MeetingsViewTest(ViewTestCase):
@@ -88,7 +89,10 @@ class MeetingsViewTest(ViewTestCase):
 
     def test_rm_att(self):
         # By default, should not have permission to delete attachments
-        self.assertOk(self.client.get(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])), 403)
+        self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])), 403)
+        # Following a link never deletes
+        self.assertEqual(self.client.get(
+            reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])).status_code, 405)
 
         permission = Permission.objects.get(codename="edit_mtg")
         self.user.user_permissions.add(permission)
@@ -97,11 +101,12 @@ class MeetingsViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_mtg_attendance")
         self.user.user_permissions.add(permission)
 
-        self.assertRedirects(self.client.get(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])),
-                             reverse("meetings:detail", args=[self.meeting.pk]))
-
         # Check that if attachment event id does not match event id we throw permission denied
-        self.assertOk(self.client.get(reverse("meetings:att-rm", args=[self.meeting2.pk, self.attachment.pk])), 403)
+        self.assertOk(self.client.post(reverse("meetings:att-rm", args=[self.meeting2.pk, self.attachment.pk])), 403)
+
+        self.assertRedirects(self.client.post(reverse("meetings:att-rm", args=[self.meeting.pk, self.attachment.pk])),
+                             reverse("meetings:detail", args=[self.meeting.pk]))
+        self.assertFalse(models.MtgAttachment.objects.filter(pk=self.attachment.pk).exists())
 
     def test_modify_att(self):
         # By default, should not have permission to modify attachments

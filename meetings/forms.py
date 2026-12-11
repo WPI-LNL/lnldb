@@ -185,11 +185,12 @@ class MtgAttachmentEditForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.add_input(Submit('submit', 'Submit'))
         super(MtgAttachmentEditForm, self).__init__(*args, **kwargs)
-        self.helper.add_input(Button('delete', 'Delete',
-                                     onClick='window.location.href="{}"'
-                                     .format(reverse('meetings:att-rm',
-                                                     args=(self.instance.meeting.pk, self.instance.pk))),
-                                     css_class='btn-link text-danger'))
+        # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
+        delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
+                        formaction=reverse('meetings:att-rm', args=(self.instance.meeting.pk, self.instance.pk)),
+                        onclick="return confirm('Delete this file for good?')")
+        delete.input_type = 'submit'
+        self.helper.add_input(delete)
 
     class Meta:
         model = MtgAttachment

@@ -940,7 +940,7 @@
                                 {% endfor %}
                             </td>
                             <td>{{ a.note|or_dash }}</td>
-                            <td>{{ a.attachment.name }}</td>
+                            <td>{{ a.file_name }}</td>
                             <td>{{ a.externally_uploaded|yesno:"Yes,No" }}</td>
                             <td><a class="btn btn-outline-secondary" href="{{ a.attachment.url }}"><i class="bi bi-download" aria-hidden="true"></i> Download</a></td>
                         </tr>

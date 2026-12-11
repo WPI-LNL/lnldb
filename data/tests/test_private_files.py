@@ -1,0 +1,168 @@
+"""Private uploads: kept apart from public ones, sent only by a view that checks permission, deleted with their row,
+and moved by ``manage.py private_files``."""
+import os
+import tempfile
+from io import StringIO
+
+from django.contrib.auth.models import Permission
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from data.apps import private_files_are_private
+from data.storage import private_fields, private_storage
+from events.models import EventAttachment
+from events.tests.generators import Event2019Factory
+
+from .util import ViewTestCase
+
+
+class TwoFolders:
+    """A public and a private folder for one test."""
+
+    def setUp(self):
+        for setting, name in (('MEDIA_ROOT', 'public'), ('PRIVATE_MEDIA_ROOT', 'private')):
+            folder = tempfile.TemporaryDirectory()
+            self.addCleanup(folder.cleanup)
+            setattr(self, name, folder.name)
+            changed = override_settings(**{setting: folder.name})
+            changed.enable()
+            self.addCleanup(changed.disable)
+        super().setUp()
+
+    def attach(self, event, name='stage plot.pdf', content=b'plot'):
+        return EventAttachment.objects.create(event=event, attachment=SimpleUploadedFile(name, content))
+
+
+class AttachmentFileTests(TwoFolders, ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = Event2019Factory.create()
+        self.att = self.attach(self.event)
+
+    def test_stored_privately_under_a_random_name(self):
+        self.assertRegex(self.att.attachment.name, r'^eventuploads/%d/[A-Za-z0-9]{32}\.pdf$' % self.event.pk)
+        self.assertEqual(self.att.file_name, 'stage plot.pdf')
+        self.assertTrue(os.path.exists(os.path.join(self.private, self.att.attachment.name)))
+        self.assertEqual(os.listdir(self.public), [])
+
+    def test_older_files_keep_their_name(self):
+        EventAttachment.objects.filter(pk=self.att.pk).update(attachment='eventuploads/1/rider.pdf', original_name='')
+        self.assertEqual(EventAttachment.objects.get(pk=self.att.pk).file_name, 'rider.pdf')
+
+    def test_sent_only_to_those_who_can_see_the_event(self):
+        url = self.att.attachment.url
+        self.assertEqual(url, reverse('events:attachment', args=[self.event.pk, self.att.pk]))
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        response = self.client.get(url)
+        self.assertEqual(b''.join(response.streaming_content), b'plot')
+        self.assertIn('stage plot.pdf', response['Content-Disposition'])
+
+        self.event.sensitive = True
+        self.event.save()
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_not_found_under_another_event(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        other = Event2019Factory.create()
+        self.assertEqual(self.client.get(reverse('events:attachment', args=[other.pk, self.att.pk])).status_code, 404)
+
+    def test_a_missing_file_is_not_found(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        private_storage().delete(self.att.attachment.name)
+        self.assertEqual(self.client.get(self.att.attachment.url).status_code, 404)
+
+    def test_the_file_goes_with_its_row(self):
+        path = os.path.join(self.private, self.att.attachment.name)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.att.delete()
+        self.assertFalse(os.path.exists(path))
+
+    def test_replacing_a_file_deletes_the_old_one(self):
+        old = os.path.join(self.private, self.att.attachment.name)
+        self.att.attachment = SimpleUploadedFile('new plot.pdf', b'new')
+        with self.captureOnCommitCallbacks(execute=True):
+            self.att.save()
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(os.path.exists(os.path.join(self.private, self.att.attachment.name)))
+        self.assertEqual(self.att.file_name, 'new plot.pdf')
+
+    def test_saving_without_a_new_file_keeps_it(self):
+        self.att.note = 'Final'
+        with self.captureOnCommitCallbacks(execute=True):
+            self.att.save()
+        self.assertTrue(os.path.exists(os.path.join(self.private, self.att.attachment.name)))
+
+
+class MoveCommandTests(TwoFolders, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = Event2019Factory.create()
+        with override_settings(PRIVATE_MEDIA_ROOT=''):
+            self.att = self.attach(self.event)
+        self.name = self.att.attachment.name
+
+    def run_step(self, *args, **kwargs):
+        out = StringIO()
+        call_command('private_files', *args, stdout=out, **kwargs)
+        return out.getvalue()
+
+    def at(self, folder):
+        return os.path.exists(os.path.join(folder, self.name))
+
+    def test_copy_check_then_delete(self):
+        self.assertTrue(self.at(self.public))
+        with self.assertRaises(CommandError):
+            self.run_step('check')
+
+        self.assertIn('Would copy 1', self.run_step('copy', dry_run=True))
+        self.assertFalse(self.at(self.private))
+        self.assertIn('Copied 1', self.run_step('copy'))
+        self.assertIn('already there 1', self.run_step('copy'))
+        self.assertIn('1 files open', self.run_step('check'))
+
+        self.run_step('delete-public', dry_run=True)
+        self.assertTrue(self.at(self.public))
+        self.assertIn('Deleted 1', self.run_step('delete-public'))
+        self.assertFalse(self.at(self.public))
+        self.assertTrue(self.at(self.private))
+
+    def test_a_public_copy_is_kept_unless_the_private_one_matches(self):
+        self.assertIn('Kept', self.run_step('delete-public'))
+        self.run_step('copy')
+        with open(os.path.join(self.private, self.name), 'wb') as handle:
+            handle.write(b'PLOT')
+        self.assertIn('Kept', self.run_step('delete-public'))
+        self.assertTrue(self.at(self.public))
+
+    def test_the_private_folder_cannot_be_inside_the_public_one(self):
+        with self.assertRaises(CommandError):
+            self.run_step('copy', to=os.path.join(self.public, 'private'))
+
+    def test_orphans_are_listed_and_kept(self):
+        stray = os.path.join(self.public, 'eventuploads', 'stray.pdf')
+        with open(stray, 'wb') as handle:
+            handle.write(b'x')
+        out = self.run_step('orphans')
+        self.assertIn('stray.pdf', out)
+        self.assertNotIn(os.path.basename(self.name), out)
+        self.assertTrue(os.path.exists(stray))
+
+
+class PrivateSettingTests(TwoFolders, TestCase):
+    def test_every_restricted_upload_is_private(self):
+        self.assertEqual({'%s.%s' % (model._meta.label, field.name) for model, field in private_fields()},
+                         {'events.EventAttachment.attachment', 'meetings.MtgAttachment.file',
+                          'finance.Encumbrance.receipt_file', 'finance.ParsedTransaction.receipt_file'})
+
+    def test_deploy_check_warns_about_a_public_folder(self):
+        self.assertEqual(private_files_are_private(None), [])
+        for inside in ('', self.public, os.path.join(self.public, 'private')):
+            with override_settings(PRIVATE_MEDIA_ROOT=inside):
+                self.assertEqual([w.id for w in private_files_are_private(None)], ['data.W001'])

@@ -18,6 +18,7 @@ models; see ``docs/plans/events-overhaul-dependencies.md`` before changing them.
 import datetime
 import decimal
 import hashlib
+import os
 
 from django import forms
 # noinspection PyUnresolvedReferences
@@ -30,6 +31,8 @@ from django.utils import timezone
 from django.utils.functional import cached_property
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
+
+from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 
 # Days after an event ends that crew chief reports can still be written or edited (BaseEvent.reports_editable).
 if settings.CCR_DAY_DELTA:
@@ -1635,18 +1638,41 @@ class ReportReminder(models.Model):
 
 
 def attachment_file_name(instance, filename):
-    """Where an attachment is stored: ``eventuploads/<event id>/<file name>``."""
-    return '/'.join(['eventuploads', str(instance.event.id), filename])
+    """Where an attachment is stored: ``eventuploads/<event id>/<random name>``. The name it was uploaded under is
+    kept in ``original_name``."""
+    return '/'.join(['eventuploads', str(instance.event.id), random_file_name(filename)])
 
 
 class EventAttachment(models.Model):
     """A file on an event, such as a rider, floor plan or audio track, optionally tagged with the services it is
-    for. ``externally_uploaded`` marks files the client uploaded from their own workorders page."""
+    for. ``externally_uploaded`` marks files the client uploaded from their own workorders page.
+
+    The file is private: ``events:attachment`` sends it, to those who can see the event."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="attachments")
     for_service = models.ManyToManyField(Service, blank=True, related_name="attachments")
-    attachment = models.FileField(upload_to=attachment_file_name)
+    attachment = PrivateFileField(upload_to=attachment_file_name)
+    original_name = models.CharField(max_length=255, blank=True, default="", editable=False,
+                                     help_text="The file's name when it was uploaded. Empty on older files, which are "
+                                               "stored under that name.")
     note = models.TextField(null=True, blank=True, default="")
     externally_uploaded = models.BooleanField(default=False)
+
+    def save(self, *args, **kwargs):
+        """Remember a new file's name before it is stored under a random one."""
+        if self.attachment and not self.attachment._committed:
+            self.original_name = os.path.basename(self.attachment.name)[:255]
+        super().save(*args, **kwargs)
+
+    @property
+    def file_name(self):
+        """The name people know the file by."""
+        return self.original_name or os.path.basename(self.attachment.name)
+
+    def private_file_url(self):
+        return reverse('events:attachment', args=[self.event_id, self.pk])
+
+
+delete_files_with_rows(EventAttachment, 'attachment')
 
 
 @reversion.register()

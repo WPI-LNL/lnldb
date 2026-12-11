@@ -1,4 +1,5 @@
 """Meetings: the meetings themselves, their attachments, and the notices and crew lists emailed from them."""
+import os
 import uuid
 from datetime import timedelta
 
@@ -9,6 +10,7 @@ from django.utils import timezone
 
 from django_extensions.db.models import TimeStampedModel
 
+from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
 from events.models import BaseEvent, get_host
 
 
@@ -116,18 +118,42 @@ class Meeting(models.Model):
 
 
 def mtg_attachment_file_name(instance, filename):
-    """Where an attachment is stored: ``meeting_uploads/<meeting id>/<file name>``."""
-    return '/'.join(['meeting_uploads', str(instance.meeting.pk), filename])
+    """Where an attachment is stored: ``meeting_uploads/<meeting id>/<random name>``. The name it was uploaded under
+    is kept in ``original_name``."""
+    return '/'.join(['meeting_uploads', str(instance.meeting.pk), random_file_name(filename)])
 
 
 class MtgAttachment(TimeStampedModel):
-    """A file on a meeting. ``private`` files are closed: only people who may see closed minutes can open them."""
+    """A file on a meeting. ``private`` files are closed: only people who may see closed minutes can open them.
+
+    Every meeting file, open or closed, is sent by ``meetings:att-dl``, which checks who is asking. ``name`` is the
+    title the meeting page shows."""
     icon = 'paperclip'
     name = models.CharField(max_length=64, null=False, blank=False)
-    file = models.FileField(upload_to=mtg_attachment_file_name, blank=False, null=False)
+    file = PrivateFileField(upload_to=mtg_attachment_file_name, blank=False, null=False)
+    original_name = models.CharField(max_length=255, blank=True, default="", editable=False,
+                                     help_text="The file's name when it was uploaded. Empty on older files, which are "
+                                               "stored under that name.")
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False, null=False)
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name='attachments', null=True)
     private = models.BooleanField(default=False)
+
+    def save(self, *args, **kwargs):
+        """Remember a new file's name before it is stored under a random one."""
+        if self.file and not self.file._committed:
+            self.original_name = os.path.basename(self.file.name)[:255]
+        super().save(*args, **kwargs)
+
+    @property
+    def file_name(self):
+        """The name the file downloads as."""
+        return self.original_name or os.path.basename(self.file.name)
+
+    def private_file_url(self):
+        return reverse('meetings:att-dl', args=[self.meeting_id, self.pk]) if self.meeting_id else ''
+
+
+delete_files_with_rows(MtgAttachment, 'file')
 
 
 class MeetingAnnounce(models.Model):

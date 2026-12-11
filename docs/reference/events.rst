@@ -169,6 +169,13 @@ Every list marks an event that has a projection service with a purple bar at its
 
 Who may open each list status is set by ``EVENT_VIEWS`` in ``data/navigation.py``, which also draws the tab row.
 
+Files
+-----
+
+An event's files (``EventAttachment``) are private. They are stored under a random name in the private folder
+(``data/storage.py``), and ``flow.download_attachment`` sends one, under the name it was uploaded with, to anyone who
+can see the event. Deleting or replacing a file removes it from the server too.
+
 Calendars
 ---------
 

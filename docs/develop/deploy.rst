@@ -23,13 +23,38 @@ These come from the operating system, not from ``pip``:
 - ``xmlsec1`` and ``xmlsec1-openssl``, for Microsoft (SAML) log in.
 
 
+Private files
+-------------
+
+Event and meeting attachments, receipts and uploaded bank exports are private: the site sends them itself, after
+checking who is asking. They belong in a folder the web server doesn't serve. Profile photos and the home page's
+pictures are public and stay in ``MEDIA_ROOT``. ``PRIVATE_MEDIA_ROOT`` in ``.env`` names the private folder; until it
+is set, private files go in ``MEDIA_ROOT`` too, and ``manage.py check --deploy`` warns about it (``data.W001``).
+
+To move a server's files, as the user that owns the site, with a folder outside the web server's own (here
+``<private>``):
+
+.. code-block:: bash
+
+    python manage.py private_files copy --to <private> --dry-run
+    python manage.py private_files copy --to <private>
+    # add PRIVATE_MEDIA_ROOT=<private> to .env, then:
+    touch tmp/restart.txt
+    python manage.py private_files copy             # anything uploaded in between
+    python manage.py private_files check            # every file opens from the new folder
+    python manage.py private_files delete-public --dry-run
+    python manage.py private_files delete-public    # only copies identical to the private ones
+    python manage.py private_files orphans          # files no row points at, to look through by hand
+
+Each file keeps its path, so no row changes, and going back before ``delete-public`` is only taking the line out of
+``.env``. Open an event's file, a meeting's file and a receipt on the site before deleting the public copies.
+
 Receipt files
 -------------
 
-Finance receipts are uploaded to ``finance/receipts/`` in the media folder, and the site sends them itself, to those
-allowed to view receipts (``/db/finance/receipts/...``). Apache must not serve that folder directly, or anyone with a
-file's address can download it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/``
-folder), add to the site's config:
+Once the private files have moved, the rule below no longer guards anything, but keep it: it costs nothing. Until
+then, Apache must not serve ``finance/`` in the media folder directly, or anyone with a file's address can download
+it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/`` folder), add to the site's config:
 
 .. code-block:: apache
 

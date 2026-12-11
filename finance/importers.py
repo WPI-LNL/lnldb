@@ -22,11 +22,11 @@ from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
 
 from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
 from django.db import models, transaction
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 
+from data.storage import private_storage
 from finance.models import (MEMO_SEPARATOR, WorkdayTransaction, books_start_date,
                             column_aliases, fiscal_year_bounds, fiscal_year_for, identity_text)
 
@@ -920,7 +920,7 @@ def import_workday_export(file_obj, user=None, filename='', dry_run=False):
 # Staging an upload between "here is a file" and "yes, import it"
 # ---------------------------------------------------------------------------
 
-#: Where a not-yet-confirmed upload waits. Under the ordinary file store, so it
+#: Where a not-yet-confirmed upload waits. Under the private file store, so it
 #: works the same on S3 as on a local disk.
 STAGING_DIR = 'finance/staged_imports'
 
@@ -946,7 +946,7 @@ def stage_upload(file_obj):
     # filename travels in the session instead: it is theirs, it is displayed
     # back to them, and it has no business deciding a path in the file store.
     token = '%s-%s' % (timezone.now().strftime('%Y%m%d%H%M%S'), get_random_string(24))
-    saved = default_storage.save('%s/%s' % (STAGING_DIR, token), ContentFile(file_obj.read()))
+    saved = private_storage().save('%s/%s' % (STAGING_DIR, token), ContentFile(file_obj.read()))
     file_obj.seek(0)
     return saved
 
@@ -958,7 +958,7 @@ def _staged_at(path):
     of its name, for a store that doesn't keep one.
     """
     try:
-        modified = default_storage.get_modified_time(path)
+        modified = private_storage().get_modified_time(path)
     except (OSError, NotImplementedError):
         try:
             modified = datetime.datetime.strptime(path.rsplit('/', 1)[-1][:14], '%Y%m%d%H%M%S')
@@ -980,7 +980,7 @@ def read_staged(token, now=None):
         # A token is a storage path we wrote. Anything else is someone trying
         # to make the importer read an arbitrary file out of the store.
         return None
-    if not default_storage.exists(token):
+    if not private_storage().exists(token):
         return None
     # A confirmation page left open overnight must not import in the morning:
     # the preview it showed may no longer be what the file adds.
@@ -988,7 +988,7 @@ def read_staged(token, now=None):
     if staged is None or (now or timezone.now()) - staged > STAGING_MAX_AGE:
         discard_staged(token)
         return None
-    with default_storage.open(token, 'rb') as handle:
+    with private_storage().open(token, 'rb') as handle:
         return io.BytesIO(handle.read())
 
 
@@ -997,7 +997,7 @@ def discard_staged(token):
     if not token or not str(token).startswith(STAGING_DIR + '/'):
         return
     try:
-        default_storage.delete(token)
+        private_storage().delete(token)
     except (OSError, NotImplementedError):
         pass
 
@@ -1012,7 +1012,7 @@ def purge_stale_staged(now=None):
     """
     now = now or timezone.now()
     try:
-        _dirs, files = default_storage.listdir(STAGING_DIR)
+        _dirs, files = private_storage().listdir(STAGING_DIR)
     except (OSError, NotImplementedError, FileNotFoundError):
         return
     for name in files:

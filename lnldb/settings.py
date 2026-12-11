@@ -213,6 +213,9 @@ if env.str("AWS_ACCESS_KEY_ID", ""):
     AWS_SECRET_ACCESS_KEY = env.str('AWS_SECRET_ACCESS_KEY')
     AWS_STORAGE_BUCKET_NAME = env.str('AWS_STORAGE_BUCKET_NAME')
     AWS_S3_REGION_NAME = env.str("AWS_S3_REGION_NAME")
+    # Links into the bucket are signed and expire, and private files are never linked at all (data/storage.py).
+    STORAGES['private'] = STORAGES['default']
+    PRIVATE_MEDIA_ROOT = ''
 else:
     # Absolute filesystem path to the directory that will hold user-uploaded files.
     # Example: "/home/media/media.lawrence.com/media/"
@@ -220,6 +223,10 @@ else:
     print("Warning: using local storage for a file store", file=sys.stderr)
     MEDIA_ROOT = env.str("MEDIA_ROOT", from_runtime('media/'))
     MEDIA_URL = '/media/'
+    # Files only some people may open: attachments, receipts, uploaded exports (data/storage.py). On a server this must
+    # be a folder the web server doesn't serve. Left empty, they go in MEDIA_ROOT; `check --deploy` warns about that.
+    PRIVATE_MEDIA_ROOT = env.str("PRIVATE_MEDIA_ROOT", "")
+    STORAGES['private'] = {'BACKEND': 'data.storage.PrivateStorage'}
 
 # Absolute path to the directory static files should be collected to.
 # Don't put anything in this directory yourself; store your static files
@@ -607,3 +614,6 @@ if "STATIC_ROOT" in locals() and not os.path.exists(STATIC_ROOT):
 
 if "MEDIA_ROOT" in locals() and not os.path.exists(MEDIA_ROOT):
     os.makedirs(MEDIA_ROOT)
+
+if PRIVATE_MEDIA_ROOT and not os.path.exists(PRIVATE_MEDIA_ROOT):
+    os.makedirs(PRIVATE_MEDIA_ROOT, mode=0o750)

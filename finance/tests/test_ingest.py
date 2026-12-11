@@ -252,39 +252,39 @@ class StagedImportTests(FinanceViewTestCase):
         return (self.client.session.get(STAGED_SESSION_KEY) or {}).get('token')
 
     def test_choosing_a_file_stages_it(self):
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         self.assertTrue(token)
-        self.assertTrue(default_storage.exists(token))
-        self.addCleanup(default_storage.delete, token)
+        self.assertTrue(private_storage().exists(token))
+        self.addCleanup(private_storage().delete, token)
 
     def test_confirming_consumes_the_staged_file(self):
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
-        self.assertFalse(default_storage.exists(token))
+        self.assertFalse(private_storage().exists(token))
         self.assertIsNone(self._staged_token())
 
     def test_cancelling_deletes_it(self):
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         self.client.post(reverse('finance:upload-confirm'), {'cancel': '1'}, follow=True)
-        self.assertFalse(default_storage.exists(token))
+        self.assertFalse(private_storage().exists(token))
         self.assertFalse(WorkdayTransaction.objects.exists())
 
     def test_choosing_a_second_file_replaces_the_first(self):
         """ Otherwise an abandoned choice sits in the store until it expires. """
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         self._choose()
         first = self._staged_token()
         self._choose()
         second = self._staged_token()
-        self.addCleanup(default_storage.delete, second)
+        self.addCleanup(private_storage().delete, second)
         self.assertNotEqual(first, second)
-        self.assertFalse(default_storage.exists(first))
+        self.assertFalse(private_storage().exists(first))
 
     def test_a_token_outside_the_staging_area_is_refused(self):
         """
@@ -302,32 +302,32 @@ class StagedImportTests(FinanceViewTestCase):
         self.assertContains(response, 'no longer waiting')
 
     def test_a_staged_file_that_has_gone_missing_says_so(self):
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         self._choose()
-        default_storage.delete(self._staged_token())
+        private_storage().delete(self._staged_token())
         response = self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
         self.assertContains(response, 'no longer waiting')
         self.assertFalse(WorkdayTransaction.objects.exists())
 
     def test_stale_staged_files_are_purged_by_the_next_upload(self):
         import datetime as dt
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         from django.utils import timezone
         from finance.importers import STAGING_DIR, purge_stale_staged
 
-        default_storage.save('%s/leftover' % STAGING_DIR, io.BytesIO(b'old'))
+        private_storage().save('%s/leftover' % STAGING_DIR, io.BytesIO(b'old'))
         purge_stale_staged(now=timezone.now() + dt.timedelta(hours=7))
-        self.assertFalse(default_storage.exists('%s/leftover' % STAGING_DIR))
+        self.assertFalse(private_storage().exists('%s/leftover' % STAGING_DIR))
 
     def test_a_recent_staged_file_is_left_alone(self):
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         from django.utils import timezone
         from finance.importers import STAGING_DIR, purge_stale_staged
 
-        name = default_storage.save('%s/fresh' % STAGING_DIR, io.BytesIO(b'new'))
-        self.addCleanup(default_storage.delete, name)
+        name = private_storage().save('%s/fresh' % STAGING_DIR, io.BytesIO(b'new'))
+        self.addCleanup(private_storage().delete, name)
         purge_stale_staged(now=timezone.now())
-        self.assertTrue(default_storage.exists(name))
+        self.assertTrue(private_storage().exists(name))
 
     def test_purging_an_empty_store_is_not_an_error(self):
         """ Runs before the first ever import, when the directory does not exist. """
@@ -337,26 +337,26 @@ class StagedImportTests(FinanceViewTestCase):
     def test_a_staged_file_too_old_to_confirm_is_not_read(self):
         """ It was only purged when the next upload started, so it was still read until then. """
         import datetime as dt
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         from finance.importers import read_staged
         self._choose()
         token = self._staged_token()
         self.assertIsNotNone(read_staged(token, now=timezone.now() + dt.timedelta(hours=5)))
         self.assertIsNone(read_staged(token, now=timezone.now() + dt.timedelta(hours=7)))
-        self.assertFalse(default_storage.exists(token))
+        self.assertFalse(private_storage().exists(token))
 
     def test_a_confirmation_left_open_overnight_imports_nothing(self):
         import os
         import time
-        from django.core.files.storage import default_storage
+        from data.storage import private_storage
         self._choose()
         token = self._staged_token()
         yesterday = time.time() - 20 * 3600
-        os.utime(default_storage.path(token), (yesterday, yesterday))
+        os.utime(private_storage().path(token), (yesterday, yesterday))
         response = self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
         self.assertContains(response, 'no longer waiting')
         self.assertFalse(WorkdayTransaction.objects.exists())
-        self.assertFalse(default_storage.exists(token))
+        self.assertFalse(private_storage().exists(token))
 
 
 class EncumbranceViewTests(FinanceViewTestCase):

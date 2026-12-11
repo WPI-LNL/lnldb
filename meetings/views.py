@@ -11,6 +11,7 @@ from django.core.paginator import Paginator
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.db.models.aggregates import Count
+from django.views.decorators.http import require_POST
 from django.views.generic.edit import DeleteView
 from django.forms.models import inlineformset_factory
 from django.http import HttpResponseRedirect, HttpResponse
@@ -55,13 +56,14 @@ def download_att(request, mtg_id, att_id):
         raise PermissionDenied
     elif att.private and not request.user.has_perm('meetings.view_mtg_closed', mtg):
         raise PermissionDenied
-    return serve_file(request, att.file)
+    return serve_file(request, att.file, forced_name=att.file_name)
 
 
 @login_required
+@require_POST
 def rm_att(request, mtg_id, att_id):
     """
-    Remove an attachment from a meeting
+    Remove an attachment from a meeting, and delete its file
 
     :param mtg_id: The primary key value of the meeting
     :param att_id: The primary key value of the attachment
@@ -72,7 +74,7 @@ def rm_att(request, mtg_id, att_id):
     att = get_object_or_404(MtgAttachment, pk=att_id)
     if not att.meeting or att.meeting.pk != mtg.pk:
         raise PermissionDenied
-    mtg.attachments.remove(att)
+    att.delete()
     return HttpResponseRedirect(reverse('meetings:detail', args=(mtg.pk,)))
 
 

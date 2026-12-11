@@ -100,6 +100,7 @@ urlpatterns = [
     re_path(r'^rmcc/(?P<id>[0-9a-f]+)/(?P<user>[0-9a-f]+)/$', flow_views.rmcc, name="remove-chief"),
     re_path(r'^attachments/(?P<id>[0-9a-f]+)/$', flow_views.assignattach,
         name="files"),
+    re_path(r'^attachments/(?P<id>[0-9]+)/(?P<att_id>[0-9]+)/$', flow_views.download_attachment, name="attachment"),
     re_path(r'^extras/(?P<id>[0-9a-f]+)/$', flow_views.extras, name="extras"),
     re_path(r'^oneoff/(?P<id>[0-9a-f]+)/$', flow_views.oneoff, name="oneoffs"),
     re_path(r'^rentals/(?P<id>[0-9a-f]+)/$', flow_views.rentals, name="rentals"),

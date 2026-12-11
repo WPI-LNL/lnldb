@@ -47,6 +47,7 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
+from data.storage import PrivateFieldFile, PrivateFileField
 from finance.checks import check, note_override, trip
 
 # ---------------------------------------------------------------------------
@@ -3146,7 +3147,7 @@ class PurchaseOrderLine(AccountLine, models.Model):
 # Receipts
 # ---------------------------------------------------------------------------
 
-class ReceiptFieldFile(models.fields.files.FieldFile):
+class ReceiptFieldFile(PrivateFieldFile):
     """
     A receipt's address is the receipt page (``finance:receipt``), which checks
     View uploaded receipts, never the file's own place in the media folder,
@@ -3162,14 +3163,9 @@ class ReceiptFieldFile(models.fields.files.FieldFile):
         return reverse('finance:receipt', args=[self.instance.receipt_kind, self.instance.pk])
 
 
-class ReceiptFileField(models.FileField):
-    """ A file field whose links go to the receipt page; see :class:`ReceiptFieldFile`. """
+class ReceiptFileField(PrivateFileField):
+    """ A private file field whose links go to the receipt page; see :class:`ReceiptFieldFile`. """
     attr_class = ReceiptFieldFile
-
-    def deconstruct(self):
-        # Migrations see a plain FileField: what is stored, and where, is unchanged.
-        name, path, args, kwargs = super(ReceiptFileField, self).deconstruct()
-        return name, 'django.db.models.FileField', args, kwargs
 
 
 # ---------------------------------------------------------------------------

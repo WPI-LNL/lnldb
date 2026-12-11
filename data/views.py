@@ -5,7 +5,7 @@ import os
 import stat
 
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, HttpResponseNotModified
+from django.http import FileResponse, Http404, HttpResponseNotModified
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
@@ -167,8 +167,12 @@ def _quick_row(key, obj):
 
 
 def serve_file(request, att_file, forced_name=None):
-    """Send a stored file as a download, with caching headers. Callers check permission first."""
-    statobj = os.stat(att_file.path)
+    """Send a stored file as a download, with caching headers. Callers check permission first. ``forced_name`` is the
+    name it is saved under, when the stored name isn't one people know."""
+    try:
+        statobj = os.stat(att_file.path)
+    except FileNotFoundError:
+        raise Http404('The file is missing.')
     if not was_modified_since(request.META.get('HTTP_IF_MODIFIED_SINCE'),
                               statobj.st_mtime):
         return HttpResponseNotModified()
