@@ -65,6 +65,48 @@ it. If httpd serves ``/media/`` (an ``Alias`` or a link in Passenger's ``public/
 Check afterwards that a receipt's ``/media/finance/receipts/...`` address answers 403, and that *View receipt* on an
 entry's page still opens it.
 
+Scheduled jobs
+--------------
+
+Everything the site does on a schedule runs from one command, ``manage.py run_scheduled_jobs``. The server runs it
+every 15 minutes, and the site works out which jobs are due and remembers when each last ran. Adding a job is a code
+change (``data/jobs.py`` says how); the server is set up once.
+
+To install it, run ``crontab -e`` as the user that owns the site and add one line, with the site's own paths:
+
+.. code-block:: text
+
+    */15 * * * * cd /path/to/lnldb && /path/to/venv/bin/python manage.py run_scheduled_jobs
+
+``crontab -l`` shows what is installed. After 15 minutes, *Scheduled jobs* in the admin (under *Data*) shows when each
+job last ran and what it said. If the command hasn't run for an hour, the admin's front page says so to superusers. A
+job that fails is marked there, the others still run, and cron mails the output to the user it runs as.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Job
+     - What it does
+     - When
+     - App
+   * - ``mark-events-happened``
+     - Confirmed events whose end has passed become Happened
+     - Every 15 minutes
+     - ``events/jobs.py``
+   * - ``close-events-with-no-bill``
+     - Reviewed events that need no bill close
+     - Every 15 minutes
+     - ``events/jobs.py``
+   * - ``billing-digest``
+     - Emails the Treasurer bills that have waited too long and events ready to close (``manage.py billing_digest``)
+     - Monday at 8 AM
+     - ``finance/jobs.py``
+
+By hand, ``python manage.py run_scheduled_jobs --list`` lists them and ``--only <name>`` runs one now, due or not.
+``send_start_end`` (``emails``) is not a job yet: its address is not an LNL one, and has to be put right first.
+
+A new job gets a row here in the change that adds it.
+
 Slack's signing secret
 ----------------------
 

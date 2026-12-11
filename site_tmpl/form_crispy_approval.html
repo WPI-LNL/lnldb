@@ -1,7 +1,14 @@
 {% extends 'form_crispy_tabs.html' %}
+{% load crispy_forms_tags %}
 
 {% block form_tabs %}
     <li class="nav-item"><a class="nav-link active" href="#standard-fields" data-bs-toggle="tab">Standard fields</a></li>
     <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
 {% endblock %}
-{% block form_save %}Approve Event{% endblock %}
+{% block before_save %}
+    <div class="card-body">
+        {% include 'partials/_cautions.html' %}
+        {% crispy step_form %}
+    </div>
+{% endblock %}
+{% block form_save %}Confirm event{% endblock %}

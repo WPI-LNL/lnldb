@@ -421,8 +421,9 @@ class Books(object):
             return []
         ids = list(BaseEvent.objects
                    .filter(Q(billings__isnull=False) | Q(multibillings__isnull=False),
-                           started_between(self.start),
-                           cancelled=False, kind__counts_in_stats=True)
+                           # A cancelled event whose costs were billed is owed for like any other.
+                           Q(cancelled=False) | Q(costs_billed=True),
+                           started_between(self.start), kind__counts_in_stats=True)
                    .values_list('pk', flat=True).distinct())
         if not ids:
             return []

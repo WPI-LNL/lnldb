@@ -1,0 +1,145 @@
+"""Everything the site does on a schedule.
+
+The server runs one command, ``manage.py run_scheduled_jobs``, every 15 minutes. It runs the jobs that are due and
+remembers when each last ran (``data.models.JobRun``). Adding a job is a code change and never a server change: write
+it in the app's ``jobs.py`` with ``@every`` or ``@weekly``, and add it to the table in ``docs/develop/deploy.rst``.
+
+Every job must be safe to run twice, because a run can be interrupted: check whether the work is already done (the
+event already happened, the email already sent) instead of trusting that this is the first time. A job returns a short
+line saying what it did, or nothing when there was nothing to do.
+"""
+import datetime
+import hashlib
+import logging
+import os
+import tempfile
+import traceback
+
+from django.core.files import locks
+from django.db import connection
+from django.utils import timezone
+from django.utils.module_loading import autodiscover_modules
+
+logger = logging.getLogger(__name__)
+
+#: The command's own entry in the log, so a cron line that stops can be noticed.
+HEARTBEAT = 'run_scheduled_jobs'
+#: How long the command can go without running before the admin warns.
+QUIET = datetime.timedelta(hours=1)
+
+_jobs = {}
+
+
+class Job:
+    """One scheduled job: its name, what it does, and when it is due."""
+
+    def __init__(self, name, function, schedule, due):
+        self.name, self.function, self.schedule, self._due = name, function, schedule, due
+
+    @property
+    def description(self):
+        return (self.function.__doc__ or '').strip().split('\n')[0]
+
+    def is_due(self, last, now):
+        """Whether to run it now, given when it last started (None if never)."""
+        return self._due(last, now)
+
+
+def every(name, minutes):
+    """A job that is due again this many minutes after it last started."""
+    gap = datetime.timedelta(minutes=minutes)
+
+    def due(last, now):
+        # A little early counts, so a run that starts a second sooner than the last one didn't isn't put off a turn.
+        return last is None or now - last >= gap - datetime.timedelta(minutes=1)
+
+    def register(function):
+        _jobs[name] = Job(name, function, 'every %d minutes' % minutes, due)
+        return function
+    return register
+
+
+def weekly(name, weekday, hour):
+    """A job for a time of the week, such as Monday (0) at 8. It runs once, on the first run of the command after that
+    time. The first time the site ever sees it, it waits for the next one rather than catching up."""
+    def due(last, now):
+        local = timezone.localtime(now)
+        latest = (local - datetime.timedelta(days=(local.weekday() - weekday) % 7)).replace(
+            hour=hour, minute=0, second=0, microsecond=0)
+        if latest > local:
+            latest -= datetime.timedelta(days=7)
+        return last is not None and last < latest
+
+    def register(function):
+        day = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')[weekday]
+        _jobs[name] = Job(name, function, '%s at %d:00' % (day, hour), due)
+        return function
+    return register
+
+
+def all_jobs():
+    """Every job there is, by name."""
+    autodiscover_modules('jobs')
+    return [_jobs[name] for name in sorted(_jobs)]
+
+
+class OneAtATime:
+    """Lets one run through at a time on this server. The lock goes with the process, so one that dies leaves none
+    behind. ``held`` is False for the run that came second."""
+
+    def __enter__(self):
+        database = hashlib.sha1(str(connection.settings_dict['NAME']).encode()).hexdigest()[:12]
+        self.file = open(os.path.join(tempfile.gettempdir(), 'lnldb-jobs-%s.lock' % database), 'w')
+        try:
+            self.held = bool(locks.lock(self.file, locks.LOCK_EX | locks.LOCK_NB))
+        except OSError:
+            self.held = False
+        return self
+
+    def __exit__(self, *exc):
+        if self.held:
+            locks.unlock(self.file)
+        self.file.close()
+
+
+def run_due(now=None, only=None):
+    """Run the jobs that are due, or just the one named ``only`` whether it is due or not. Each runs on its own, so one
+    that fails is logged and the rest still run. Returns the ``JobRun`` of each job that ran."""
+    from data.models import JobRun
+
+    now = now or timezone.now()
+    ran = []
+    if only is None:
+        JobRun.objects.update_or_create(name=HEARTBEAT, defaults={'started': now, 'finished': now, 'failed': False})
+    for job in all_jobs():
+        record, new = JobRun.objects.get_or_create(name=job.name)
+        if only is not None:
+            if job.name != only:
+                continue
+        elif not job.is_due(record.started, now):
+            if new:
+                record.started = now  # a weekly job counts from here
+                record.save()
+            continue
+        record.started, record.finished = now, None
+        record.save()
+        try:
+            record.message, record.failed = (job.function() or 'Nothing to do.'), False
+        except Exception:
+            logger.exception('The scheduled job %s failed.', job.name)
+            record.message, record.failed = traceback.format_exc()[-2000:], True
+        record.finished = timezone.now()
+        record.save()
+        ran.append(record)
+    return ran
+
+
+def quiet_since(now=None):
+    """When the command last ran, if that is too long ago (or ``'never'``). None while it is running as it should."""
+    from data.models import JobRun
+
+    now = now or timezone.now()
+    last = JobRun.objects.filter(name=HEARTBEAT).values_list('started', flat=True).first()
+    if last is None:
+        return 'never'
+    return last if now - last > QUIET else None

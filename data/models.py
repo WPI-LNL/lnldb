@@ -198,3 +198,20 @@ class HomeSection(models.Model):
     @property
     def place(self):
         return {key: place for key, name, place, order in HOME_SECTIONS}.get(self.key)
+
+
+class JobRun(models.Model):
+    """When a scheduled job last ran and what it said (``data/jobs.py``). One row per job, plus one for the command
+    itself."""
+    name = models.CharField(max_length=64, unique=True)
+    started = models.DateTimeField(null=True, blank=True)
+    finished = models.DateTimeField(null=True, blank=True)
+    failed = models.BooleanField(default=False)
+    message = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'scheduled job'
+
+    def __str__(self):
+        return self.name

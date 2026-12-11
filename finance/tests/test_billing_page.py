@@ -237,14 +237,14 @@ class StageTests(TestCase):
         BaseEvent.objects.filter(pk=films[2].pk).update(closed=True)
         self.assertEqual(billing.billing_items(), [])
 
-    def test_hidden_and_test_events_are_left_out_for_whoever_cannot_see_them(self):
+    def test_hidden_events_are_left_out_for_whoever_cannot_see_them_and_tests_for_everyone(self):
         show('Secret', sensitive=True)
-        show('Rehearsal', test_event=True)
+        show('Rehearsal', test_event=True)  # a test is never billed
         viewer = UserFactory.create(username='viewer', is_superuser=False)
         self.assertEqual(billing.billing_items(viewer), [])
-        grant(viewer, 'view_hidden_event', 'view_test_event')
+        grant(viewer, 'view_hidden_event')
         viewer = type(viewer).objects.get(pk=viewer.pk)
-        self.assertEqual(sorted(found.name for found in billing.billing_items(viewer)), ['Rehearsal', 'Secret'])
+        self.assertEqual([found.name for found in billing.billing_items(viewer)], ['Secret'])
 
     def test_a_multibills_requester_is_its_clients_person_in_charge(self):
         soccomm = OrgFactory.create(name='SocComm')

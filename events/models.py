@@ -29,11 +29,11 @@ from django.db import models, transaction
 from django.db.models import Count, Q, Sum
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.functional import cached_property
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
+from events.states import State, from_old_fields, set_old_fields
 from events.visibility import LISTED, Visibility
 
 # Days after an event ends that crew chief reports can still be written or edited (BaseEvent.reports_editable).
@@ -385,9 +385,10 @@ class BaseEvent(PolymorphicModel):
     kept; what the 2019 model dropped stays on ``Event``. Everything that points at an event (crew chiefs, hours,
     reports, attachments, bills) points at ``BaseEvent``, so it works for both.
 
-    An event moves through four flags, each with who set it and when: ``approved`` (the VP accepted it),
-    ``reviewed`` (checked after the show and ready to bill), ``closed`` (done and locked) and ``cancelled``.
-    ``status`` turns them and the bills into the one word shown on pages. Subclasses must implement
+    ``state`` is where the event stands (``events/states.py``), and only ``events.workflow.move`` changes it.
+    ``approved``, ``reviewed``, ``closed`` and ``cancelled``, each with who set it and when, and ``event_status`` are
+    what it replaced. They follow it until every reader has moved. ``status`` is the word pages show, which also says
+    where the bill is. Subclasses must implement
     ``has_projection``, ``eventservices``, ``categories`` and ``eventcount``.
 
     ``kind`` and ``visibility`` say what it is and who can see it (``events/visibility.py``). ``sensitive`` and
@@ -424,7 +425,14 @@ class BaseEvent(PolymorphicModel):
     sensitive = models.BooleanField(default=False, editable=False)
     test_event = models.BooleanField(default=False, editable=False)
 
-    # Status Indicators
+    state = models.CharField("status", max_length=10, choices=State.choices, default=State.REQUESTED, db_index=True,
+                             editable=False)
+    costs_billed = models.BooleanField(
+        default=False, editable=False,
+        help_text="Cancelled, but some costs are still owed, so it was reviewed and billed. It still counts as "
+                  "cancelled everywhere but in billing.")
+
+    # The old status flags. They follow state; see events/workflow.py.
     approved = models.BooleanField(default=False)
     approved_on = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="eventapprovals", null=True, blank=True)
@@ -446,7 +454,8 @@ class BaseEvent(PolymorphicModel):
         return self.event_name
 
     #: What ``save`` compares with the row as it was read, to tell which side of an old and new pair was changed.
-    WATCHED = ('kind_id', 'visibility', 'sensitive', 'test_event', 'approved')
+    OLD_STATUS = ('approved', 'reviewed', 'closed', 'cancelled', 'event_status')
+    WATCHED = ('kind_id', 'visibility', 'sensitive', 'test_event', 'state', *OLD_STATUS)
 
     @classmethod
     def from_db(cls, db, field_names, values):
@@ -512,13 +521,32 @@ class BaseEvent(PolymorphicModel):
         self.sensitive = self.visibility == Visibility.INVOLVED
         self.test_event = self.is_test
 
+    def _settle_status(self):
+        """Keep the status and the old flags in step, whichever one was changed. ``workflow.move`` changes both, so this
+        only has work to do for the admin, commands and older code. Returns the status before, if that code changed
+        it."""
+        before = getattr(self, '_as_read', {}).get('state')
+        old_changed = any(self._changed(name) for name in self.OLD_STATUS)
+        if self._changed('state'):
+            if not old_changed:
+                set_old_fields(self, self.state, None, timezone.now())
+        elif old_changed:
+            self.state = from_old_fields(self, ended=self.datetime_end < timezone.now())
+            if before and before != self.state:
+                return before
+        return None
+
     def save(self, *args, **kwargs):
+        moved_from = self._settle_status()
         self._settle_kind_and_visibility()
         if kwargs.get('update_fields') is not None:
             kwargs['update_fields'] = {*kwargs['update_fields'], 'kind', 'visibility', 'visibility_by_hand',
-                                       'sensitive', 'test_event'}
+                                       'sensitive', 'test_event', 'state', *self.OLD_STATUS}
         super().save(*args, **kwargs)
         self._remember()
+        if moved_from:
+            StatusChange.objects.create(event=self, from_state=moved_from, to_state=self.state,
+                                        note='Changed outside the event page.')
 
     @property
     def is_test(self):
@@ -598,30 +626,13 @@ class BaseEvent(PolymorphicModel):
         end_plus_time = self.datetime_end + datetime.timedelta(days=CCR_DELTA)
         return timezone.now() < end_plus_time
 
-    @cached_property
+    @property
     def status(self):
-        """The one word pages show for where the event stands.
-
-        In order: Cancelled, Closed, Approved (approved and setup still ahead), Awaiting Approval, Awaiting Review,
-        then from the bills: Paid, Awaiting Payment, or To Be Billed.
-        """
-        if self.cancelled:
-            return "Cancelled"
-        elif self.closed:
-            return "Closed"
-        elif self.approved and self.datetime_setup_complete > datetime.datetime.now(datetime.timezone.utc) and not self.reviewed:
-            return "Approved"
-        elif not self.approved:
-            return "Awaiting Approval"
-        elif not self.reviewed:
-            return "Awaiting Review"
-        else:
-            if self.paid:
-                return "Paid"
-            elif self.unpaid:
-                return "Awaiting Payment"
-            else:
-                return "To Be Billed"  # was "Open" until GitHub issue #245
+        """The one word pages and calendars show for where the event stands: its status, and once it is reviewed, where
+        its bill is (To Be Billed, Awaiting Payment or Paid)."""
+        if self.state == State.REVIEWED and self.kind.billable:
+            return "Paid" if self.paid else "Awaiting Payment" if self.unpaid else "To Be Billed"
+        return self.get_state_display()
 
     @property
     def unpaid(self):
@@ -742,7 +753,8 @@ class BaseEvent(PolymorphicModel):
             ("edit_event_flags", "Add flags to an event"),
             ("edit_event_lnl_contact", "Change the LNL contact for an event"),
             ("event_view_sensitive", "Show internal notes and other metadata marked as not public"),
-            ("approve_event", "Accept an event"),
+            ("approve_event", "Confirm an event"),
+            ("accept_event", "Accept an event: say LNL will do it"),
             ("decline_event", "Decline an event"),
             ("can_chief_event", "Can crew chief an event"),
             ("review_event", "Review an event for billing"),
@@ -1361,6 +1373,28 @@ class Event2019(BaseEvent):
 
     class Meta:
         verbose_name = '2019 Event'
+
+
+class StatusChange(models.Model):
+    """One change of an event's status: who, when, from what, to what, and why. ``events.workflow.move`` writes them, and
+    Reopen and Unreview read them to know what to go back to. ``by`` is empty for a scheduled job. ``from_state`` is
+    empty on the entry the migration to statuses gave each event."""
+    CLIENT, LNL = 'client', 'lnl'
+
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='status_changes')
+    at = models.DateTimeField(default=timezone.now)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                           related_name='+')
+    from_state = models.CharField(max_length=10, choices=State.choices, blank=True)
+    to_state = models.CharField(max_length=10, choices=State.choices)
+    note = models.TextField(blank=True)
+    called_off_by = models.CharField(max_length=6, blank=True, choices=((CLIENT, 'The client'), (LNL, 'LNL')))
+
+    class Meta:
+        ordering = ['-at', '-pk']
+
+    def __str__(self):
+        return '%s: %s to %s' % (self.event, self.get_from_state_display() or 'nothing', self.get_to_state_display())
 
 
 class Building(models.Model):

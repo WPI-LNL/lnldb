@@ -51,6 +51,7 @@ Events
     events/bulk-projection
     events/cc-report
     events/event-attachments
+    events/statuses
     events/create-bill
 
 Finance (Treasurer)

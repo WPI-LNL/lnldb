@@ -146,14 +146,15 @@ def _is_officer(user):
 EVENT_VIEWS = [
     Link('Upcoming', 'events:list', 'events.view_events', query={'status': 'upcoming'}, group='soon'),
     Link('Needs a chief', 'events:list', 'events.view_events', query={'status': 'needs-chief'}, group='soon'),
-    Link('Pre-requests', 'events:list', 'events.approve_event', query={'status': 'pre-request'}, group='stage'),
-    Link('Prospective', 'events:list', 'events.approve_event', query={'status': 'prospective'}, group='stage'),
-    Link('Incoming', 'events:list', 'events.view_events', query={'status': 'incoming'}, group='stage'),
+    Link('Expected', 'events:list', 'events.approve_event', query={'status': 'expected'}, group='stage'),
+    Link('Requested', 'events:list', 'events.approve_event', query={'status': 'requested'}, group='stage'),
+    Link('Accepted', 'events:list', 'events.view_events', query={'status': 'accepted'}, group='stage'),
     Link('Confirmed', 'events:list', 'events.view_events', query={'status': 'confirmed'}, group='stage'),
     Link('Open', 'events:list', 'events.view_events', query={'status': 'open'}, group='stage'),
     Link('Pending review', 'events:list', 'events.review_event', query={'status': 'pending-review'}, group='stage'),
     Link('Closed', 'events:list', 'events.view_events', query={'status': 'closed'}, group='stage'),
     Link('All', 'events:list', 'events.view_events', query={'status': 'all'}, group='all'),
+    Link('Never settled', 'events:list', 'events.approve_event', query={'status': 'never-settled'}, group='all'),
 ]
 
 # As with events, each view asks for what its page checks (accounts/views.py).

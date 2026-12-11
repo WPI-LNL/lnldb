@@ -34,6 +34,7 @@
                 </div>
             {% endif %}
         </div>
+        {% block before_save %}{% endblock %}
         <div class="mb-3">
             <input name="save" value="{% block form_save %}Save changes{% endblock %}" class="btn btn-primary" type="submit">
             {% include "partials/_form_cancel.html" %}

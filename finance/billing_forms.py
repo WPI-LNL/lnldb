@@ -112,7 +112,7 @@ def billable_events(bill=None, include_unmarked=False):
     """
     The events a multi-bill may cover, earliest first.
 
-    Reviewed, still open, with no bill of their own, on no other multi-bill
+    Of a kind that can be billed, reviewed, still open, with no bill of their own, on no other multi-bill
     (an event on two bills would be billed twice), and not marked *No bill
     needed*. Only events marked to be billed in bulk unless
     ``include_unmarked``. The events already on ``bill`` are always offered,
@@ -121,7 +121,7 @@ def billable_events(bill=None, include_unmarked=False):
     others = MultiBilling.objects.all()
     if bill is not None and bill.pk:
         others = others.exclude(pk=bill.pk)
-    events = (BaseEvent.objects.filter(closed=False, reviewed=True, billings__isnull=True,
+    events = (BaseEvent.objects.filter(closed=False, reviewed=True, kind__billable=True, billings__isnull=True,
                                        no_bill_needed__isnull=True)
               .exclude(multibillings__in=others))
     if not include_unmarked:

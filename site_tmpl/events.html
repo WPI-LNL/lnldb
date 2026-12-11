@@ -143,6 +143,9 @@
                                 {% if event.projection %} {{ event.projection.longname }}  {% endif %}
                             </td>
 
+                        {% elif field.name == 'state' %}
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name }}" class="event-state">{{ event.get_state_display }}</td>
+
                         {% elif field.name == 'other_services' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-other-serv">
                                 {% if event.otherservices.count %} Y {% else %} N {% endif %}

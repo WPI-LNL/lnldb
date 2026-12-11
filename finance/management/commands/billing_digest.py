@@ -14,8 +14,8 @@ It only reminds. Emailing a client again stays a button on the Billing page,
 because the Treasurer confirms every worktag personally. When all three lists
 are empty it sends nothing.
 
-The server runs it once a week from cron, as it runs ``send_start_end``; see
-*Looking after the app* in the finance reference. By hand::
+The site runs it every Monday at 8 AM, as one of its scheduled jobs
+(``finance/jobs.py``; "Scheduled jobs" in ``docs/develop/deploy.rst``). By hand::
 
     python manage.py billing_digest                    # email the Treasurer
     python manage.py billing_digest --to me@wpi.edu    # email someone else

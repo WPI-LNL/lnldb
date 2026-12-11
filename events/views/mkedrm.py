@@ -55,6 +55,9 @@ def eventnew(request, id=None, initial=None):
         instance = get_object_or_404(BaseEvent, pk=id)
         context['new'] = False
         check_can_view(request.user, instance)
+        if instance.closed:
+            messages.error(request, 'Event is closed.')
+            return HttpResponseRedirect(reverse('events:detail', args=(instance.id,)))
         is_event2019 = isinstance(instance, Event2019)
         edits_services = is_event2019 and request.user.has_perm('events.adjust_event_charges', instance)
     else:

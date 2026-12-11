@@ -77,7 +77,7 @@ class EventListTests(ViewTestCase):
 
     def test_needs_a_chief_starts_with_804s_columns(self):
         response = self.client.get(reverse('events:list'), {'status': 'needs-chief'})
-        self.assertContains(response, 'data-lnl-columns-hidden="event_status,num_ccs,eventcount,approval"')
+        self.assertContains(response, 'data-lnl-columns-hidden="state,num_ccs,eventcount,approval"')
 
 
 class FormCancelTests(ViewTestCase):

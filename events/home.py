@@ -33,6 +33,7 @@ from django.utils import timezone
 from data.models import HOME_SECTIONS, HomeSection
 from events.models import BaseEvent, CCR_DELTA, CCReport
 from events.views.list import events_url, needs_chief
+from events.states import State
 from events.visibility import visible_to
 
 #: How many rows a section shows before it points to the full list.
@@ -110,13 +111,13 @@ def _owed_after_events(user, now):
 
 def _needs_chief(user, now):
     """ The Needs a chief list's own rule (events.views.list.findchief), limited to the next three weeks. """
-    events = BaseEvent.objects.filter(LIVE, Q(event_status="Incoming") | Q(event_status="Confirmed"))\
+    events = BaseEvent.objects.filter(LIVE, state__in=(State.ACCEPTED, State.CONFIRMED))\
         .filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
     return needs_chief(visible_to(user, events)).select_related('location').order_by('datetime_start')
 
 
 def _awaiting_approval(user, now):
-    return visible_to(user, BaseEvent.objects.filter(LIVE, approved=False, datetime_end__gte=now))\
+    return visible_to(user, BaseEvent.objects.filter(state=State.REQUESTED, datetime_end__gte=now))\
         .select_related('location').order_by('datetime_start')
 
 
@@ -261,9 +262,9 @@ def build(user, now=None):
 
     if allowed('approve') and user.has_perm('events.approve_event'):
         events = _awaiting_approval(user, now)
-        add(Section('approve', 'Waiting for approval', events[:SHOW], total=events.count(),
-                    more_url=events_url('incoming'), more_label='Incoming events',
-                    empty='Nothing is waiting for approval.'))
+        add(Section('approve', 'Requests waiting for an answer', events[:SHOW], total=events.count(),
+                    more_url=events_url('requested'), more_label='Requested events',
+                    empty='No request is waiting for an answer.'))
 
     if allowed('money'):
         counts = []

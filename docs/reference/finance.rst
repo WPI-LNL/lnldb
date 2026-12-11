@@ -163,8 +163,9 @@ Stage                     Where a bill stands: Ready to bill, No bill   ``financ
 ISD number                The number Workday gives an Internal Service  ``ISDRecord.isd_number``
                           Delivery: digits, then -ISD. The payment
                           carries the same number
-No bill needed            The Treasurer's decision that a reviewed      ``NoBillNeeded``
-                          event is not billed, and why
+No bill needed            The decision that a reviewed event is not     ``NoBillNeeded``
+                          billed, and why. The Treasurer's, or made by
+                          the review of an event that comes to $0
 Fiscal year               July to June, named for the year it ends:     ``fiscal_year_for``
                           FY26 is July 2025 to June 2026
 ========================  ============================================  ===============================
@@ -2722,7 +2723,28 @@ billed*. It is suggested for an event marked SGA-funded whose price is $0
 (which, by how ``Event2019.cost_total`` prices an SGA-funded show, means it has
 no rentals or one-off charges) by tagging its row, making its button the
 main one, and opening the form with *SGA-funded* chosen and a note saying why.
-It is never saved without the Treasurer.
+
+**A review can record it by itself.** When an event that comes to $0 is reviewed,
+:func:`~finance.billing.record_free_event` records *No bill needed* with the
+reason it is free: *SGA-funded* when the SGA rule is what took its price off,
+otherwise *Billing not applicable* with the reviewer's note. The Treasurer
+asked for this: the review is the check on the price, and a second look at
+every $0 event isn't needed. Such a row has ``automatic`` set and names the
+reviewer, and undoing the review deletes it. A row the Treasurer made is never
+touched. A scheduled job then closes the event
+(``events.jobs.close_unbilled``), which lets go of any costs linked to it.
+
+**Kinds that are never billed.** An event whose kind has *billable* off (a
+training, a placeholder, a test) has no stage, never appears on the Billing
+page, can't go on a multi-bill, and reads *Not billable* instead of *Not
+billed* in the figures. It closes by itself once reviewed.
+
+**Cancelled, with costs still owed.** An event can be cancelled and still owe
+something, such as a rental that was already paid for. *Bill cancellation
+costs* on its page reviews it for billing, with ``costs_billed`` set. It is
+then billed like any other event, and counts in *Billed, not paid* and the
+Owed to LNL report. Everywhere else it is still a cancelled event, so it isn't
+in the figures for shows that ran.
 
 **How long it has been there.** *Days* counts from the day the stage began:
 the review, the bill, the decision, the last email, the worktag recorded on
@@ -2796,9 +2818,9 @@ the report, a bill for events from before the books start shows none.
 **Closing from the page.** The *Paid* and *No bill needed* tabs close events,
 one row by its *Close* button or every ticked row at once (the view
 ``billing_close``, and :func:`~finance.billing.close_item`). Each event is
-closed as the events app's ``close`` view closes it: ``closed``, ``closed_by``
-and ``closed_on`` set, the event fetched through the polymorphic manager, and
-the change named ``Closed`` in its django-reversion history. It needs
+closed through ``events.workflow.move``, as its own page closes it, so the
+change is in its status log, and it is named ``Closed`` in its django-reversion
+history. It needs
 ``events.close_event``, as that view does, besides ``bill_event``; without it
 the tabs show no close controls. A multi-bill's row closes each of its events
 still open. The rows are worked out again when the form arrives, so a row that
@@ -3417,19 +3439,12 @@ migrations and puts the content types back.
 The weekly billing digest
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**The server needs a weekly cron entry for it.** ``billing_digest`` emails the
-Treasurer the billing that has waited too long, and the events ready to close
-(see *Billing stages*). Nothing sends it until the server runs it on a
-schedule: like the events app's ``send_start_end``, it is a management
-command, and something on the server has to run it. Once a week is enough,
-and early Monday suits the Treasurer's week. For example::
-
-    # m h dom mon dow  command
-    0 8 * * 1  cd /path/to/lnldb && /path/to/venv/bin/python manage.py billing_digest
-
-Run it with the same environment as the site, so it reaches the same database
-and sends mail the same way. Try it first with ``--dry-run``, which prints the
-email and sends nothing, then once with ``--to`` and your own address. It
+``billing_digest`` emails the Treasurer the billing that has waited too long,
+and the events ready to close (see *Billing stages*). It is one of the site's
+scheduled jobs (``finance/jobs.py``), sent every Monday at 8 AM; the server's
+side of that is under "Scheduled jobs" in ``docs/develop/deploy.rst``. To try
+it by hand, run it with ``--dry-run``, which prints the email and sends
+nothing, then once with ``--to`` and your own address. It
 sends nothing when there is nothing to report, so a quiet week is not a
 fault. Its links use the first host in ``ALLOWED_HOSTS``, so that should be
 the site's own address.

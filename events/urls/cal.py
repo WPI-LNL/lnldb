@@ -3,6 +3,7 @@ view reads."""
 from django.urls import re_path
 
 from .. import cal
+from ..states import State
 from ..views import list as list_views
 
 app_name = 'lnldb'
@@ -14,10 +15,11 @@ urlpatterns = [
     re_path(r'^feed_light.ics$', cal.LightEventFeed(), name='feed-light'),
     re_path(r'^json/public(/*?.*)*$', cal.PublicFacingCalJsonView.as_view(), name="api-public"),
     re_path(r'^json/findchief(/*?.*)*$', cal.FindChiefCalJsonView.as_view(), name="api-findchief"),
-    re_path(r'^json/prerequest(/*?.*)*$', cal.IncomingCalJsonView.as_view(), name="api-prerequest"),
-    re_path(r'^json/prospective(/*?.*)*$', cal.IncomingCalJsonView.as_view(), name="api-prospective"),
-    re_path(r'^json/incoming(/*?.*)*$', cal.IncomingCalJsonView.as_view(), name="api-incoming"),
-    re_path(r'^json/confirmed(/*?.*)*$', cal.IncomingCalJsonView.as_view(), name="api-confirmed"),
+    re_path(r'^json/prerequest(/*?.*)*$', cal.StateCalJsonView.as_view(states=(State.EXPECTED,), perms=['events.approve_event']), name="api-prerequest"),
+    re_path(r'^json/prospective(/*?.*)*$', cal.StateCalJsonView.as_view(states=(State.REQUESTED,), perms=['events.approve_event']), name="api-prospective"),
+    re_path(r'^json/incoming(/*?.*)*$', cal.StateCalJsonView.as_view(states=(State.ACCEPTED,)), name="api-incoming"),
+    re_path(r'^json/never-settled(/*?.*)*$', cal.NeverSettledCalJsonView.as_view(), name="api-never-settled"),
+    re_path(r'^json/confirmed(/*?.*)*$', cal.StateCalJsonView.as_view(states=(State.CONFIRMED,)), name="api-confirmed"),
     re_path(r'^json/open(/*?.*)*$', cal.OpenCalJsonView.as_view(), name="api-open"),
     re_path(r'^json/unreviewed(/*?.*)*$', cal.UnreviewedCalJsonView.as_view(), name="api-unreviewed"),
     re_path(r'^json/closed(/*?.*)*$', cal.ClosedCalJsonView.as_view(), name="api-closed"),

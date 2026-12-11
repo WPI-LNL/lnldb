@@ -33,7 +33,7 @@ Create and Send a Bill
 ^^^^^^^^^^^^^^^^^^^^^^
 
 .. note::
-    The event must have already been reviewed before it can be billed. If the event status is `Awaiting Review`, please
+    The event must have already been reviewed before it can be billed. If the event status is `Happened`, please
     contact the officer responsible for reviewing the event before continuing.
 
 #. Click `Create Bill` on the event page. This button will only appear once the event has been reviewed, and not for

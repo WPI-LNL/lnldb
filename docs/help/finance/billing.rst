@@ -115,7 +115,12 @@ An event marked *SGA-funded* that comes to $0 is tagged *SGA-funded, $0* on the 
 needed` button is the main one, and the form opens with *SGA-funded* already chosen, saying why. Nothing is saved until
 you click the button.
 
-The event moves to the *No bill needed* tab and stays there until you close it. Click `Undo` if it should be billed
+Most $0 events never wait for you. When an event that comes to $0 is reviewed, the review marks it *No bill needed*
+itself, and the site closes it within a few minutes. The same goes for events that are never billed, such as trainings:
+they don't appear on the Billing page at all. If one shouldn't have closed, reopen it from its own page.
+
+An event you mark yourself moves to the *No bill needed* tab, and the site closes it too if it was reviewed after
+statuses were added; otherwise it stays there until you close it. Click `Undo` if it should be billed
 after all; it goes back to *Ready to bill*. An event with a bill cannot be marked, and an event marked *No bill needed*
 cannot be billed or put on a multi-bill until you undo it. On the finance *Events* page it shows as *no bill needed*
 rather than *not billed*.

@@ -252,8 +252,9 @@ type (``static/js/lnl.js``). Without JavaScript every row stays on screen.
 The event list
 --------------
 
-``/db/events/`` is the one event list. ``?status=`` picks the list (``upcoming``, ``needs-chief``, ``pre-request``,
-``prospective``, ``incoming``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``all``), ``?from=`` and
+``/db/events/`` is the one event list. ``?status=`` picks the list (``upcoming``, ``needs-chief``, ``expected``,
+``requested``, ``accepted``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``all``,
+``never-settled``), ``?from=`` and
 ``?to=`` narrow the dates, ``?view=calendar`` draws it as a calendar, ``?projection=`` picks a side
 (``show`` for All, ``hide`` for Event Production, ``only`` for Projection), and ``?sort=`` sorts. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
 link with ``events.views.list.events_url(status, **filters)``. With no dates chosen a list shows every event it

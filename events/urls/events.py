@@ -5,7 +5,7 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, flow as flow_views, mkedrm as mkedrm_views, indices
+from ..views import list as list_views, flow as flow_views, steps as step_views, mkedrm as mkedrm_views, indices
 from pdfs import views as pdf_views
 
 
@@ -36,9 +36,10 @@ urlpatterns = [
 
     # The old lists' addresses, sent on to the matching view of the one list.
     re_path(r'^findchief/', generate_date_patterns(list_views.old_list('needs-chief'), name="findchief")),
-    re_path(r'^prerequest/', generate_date_patterns(list_views.old_list('pre-request'), name="prerequest")),
-    re_path(r'^prospective/', generate_date_patterns(list_views.old_list('prospective'), name="prospective")),
-    re_path(r'^incoming/', generate_date_patterns(list_views.old_list('incoming'), name="incoming")),
+    re_path(r'^prerequest/', generate_date_patterns(list_views.old_list('expected'), name="prerequest")),
+    re_path(r'^prospective/', generate_date_patterns(list_views.old_list('requested'), name="prospective")),
+    re_path(r'^incoming/', generate_date_patterns(list_views.old_list('accepted'), name="incoming")),
+    re_path(r'^never-settled/', generate_date_patterns(list_views.old_list('never-settled'), name="never-settled")),
     re_path(r'^confirmed/', generate_date_patterns(list_views.old_list('confirmed'), name="confirmed")),
     re_path(r'^open/', generate_date_patterns(list_views.old_list('open'), name="open")),
     re_path(r'^unreviewed/', generate_date_patterns(list_views.old_list('pending-review'), name="unreviewed")),
@@ -48,9 +49,10 @@ urlpatterns = [
 
     # calendar views corresponding to the list views
     re_path(r'^findchief/calendar/', generate_date_patterns(list_views.old_list('needs-chief', calendar=True), name="findchief-cal")),
-    re_path(r'^prerequest/calendar/', generate_date_patterns(list_views.old_list('pre-request', calendar=True), name="prerequest-cal")),
-    re_path(r'^prospective/calendar/', generate_date_patterns(list_views.old_list('prospective', calendar=True), name="prospective-cal")),
-    re_path(r'^incoming/calendar/', generate_date_patterns(list_views.old_list('incoming', calendar=True), name="incoming-cal")),
+    re_path(r'^prerequest/calendar/', generate_date_patterns(list_views.old_list('expected', calendar=True), name="prerequest-cal")),
+    re_path(r'^prospective/calendar/', generate_date_patterns(list_views.old_list('requested', calendar=True), name="prospective-cal")),
+    re_path(r'^incoming/calendar/', generate_date_patterns(list_views.old_list('accepted', calendar=True), name="incoming-cal")),
+    re_path(r'^never-settled/calendar/', generate_date_patterns(list_views.old_list('never-settled', calendar=True), name="never-settled-cal")),
     re_path(r'^confirmed/calendar/', generate_date_patterns(list_views.old_list('confirmed', calendar=True), name="confirmed-cal")),
     re_path(r'^open/calendar/', generate_date_patterns(list_views.old_list('open', calendar=True), name="open-cal")),
     re_path(r'^unreviewed/calendar/', generate_date_patterns(list_views.old_list('pending-review', calendar=True), name="unreviewed-cal")),
@@ -81,15 +83,17 @@ urlpatterns = [
     re_path(r'^load-pricelist/', mkedrm_views.load_pricelist, name="load-pricelist"),
     re_path(r'^edit/(?P<id>[0-9a-f]+)/$', mkedrm_views.eventnew, name="edit"),
     re_path(r'^duplicate/(?P<id>[0-9a-f]+)/$', mkedrm_views.duplicate_event, name="duplicate"),
-    re_path(r'^approve/(?P<id>[0-9a-f]+)/$', flow_views.approval, name="approve"),
-    re_path(r'^deny/(?P<id>[0-9a-f]+)/$', flow_views.denial, name="deny"),
-    re_path(r'^review/(?P<id>[0-9a-f]+)/$', flow_views.review, name="review"),
+    re_path(r'^approve/(?P<id>[0-9a-f]+)/$', step_views.approval, name="approve"),
+    re_path(r'^deny/(?P<id>[0-9a-f]+)/$', step_views.denial, name="deny"),
+    re_path(r'^review/(?P<id>[0-9a-f]+)/$', step_views.review, name="review"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/remind/(?P<uid>[0-9a-f]+)/$',
         flow_views.reviewremind, name="remind"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/remind/$', flow_views.remindall, name="remindall"),
-    re_path(r'^close/(?P<id>[0-9a-f]+)/$', flow_views.close, name="close"),
-    re_path(r'^cancel/(?P<id>[0-9a-f]+)/$', flow_views.cancel, name="cancel"),
-    re_path(r'^reopen/(?P<id>[0-9a-f]+)/$', flow_views.reopen, name="reopen"),
+    re_path(r'^close/(?P<id>[0-9a-f]+)/$', step_views.close, name="close"),
+    re_path(r'^cancel/(?P<id>[0-9a-f]+)/$', step_views.cancel, name="cancel"),
+    re_path(r'^reopen/(?P<id>[0-9a-f]+)/$', step_views.reopen, name="reopen"),
+    re_path(r'^status/(?P<id>[0-9]+)/(?P<to>[a-z]+)/$', step_views.step, name="step"),
+    re_path(r'^not-ours/(?P<id>[0-9]+)/$', step_views.mark_not_ours, name="not-ours"),
     re_path(r'^crew/(?P<id>[0-9a-f]+)/$', flow_views.assigncrew, name="add-crew"),
     re_path(r'^rmcrew/(?P<id>[0-9a-f]+)/(?P<user>[0-9a-f]+)/$',
         flow_views.rmcrew, name="remove-crew"),

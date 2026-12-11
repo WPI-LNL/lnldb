@@ -1,0 +1,6 @@
+{% comment %}
+    What events.workflow.warnings_for says before a status change. None of them stops it.
+{% endcomment %}
+{% for caution in cautions %}
+    <div class="alert alert-warning" role="alert"><span class="bi bi-exclamation-triangle me-1" aria-hidden="true"></span>{{ caution.text }}{% if caution.reason %} Going ahead needs a reason.{% endif %}</div>
+{% endfor %}

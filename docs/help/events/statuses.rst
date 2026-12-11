@@ -1,0 +1,56 @@
+==============
+Event Statuses
+==============
+
+Every event has one status. It says how committed both sides are, and it decides what can be done next. The blue button
+at the top of an event's page is the usual next step; less common ones are under `More`.
+
+======================  ==============================================================  ===============================
+Status                  What it means                                                   What usually happens next
+======================  ==============================================================  ===============================
+Expected                We know it is coming, but the client hasn't asked yet           `The client has asked`
+Requested               The client has asked and LNL hasn't answered                    `Accept`, `Confirm` or `Decline`
+Accepted                LNL will do it; the client hasn't committed                     `Confirm`
+Confirmed               Both sides are committed. Members can now see it                Nothing, until it is over
+Happened                It is over. The site sets this by itself                        `Review for billing`
+Reviewed                The price has been checked. The Treasurer bills it              The Treasurer closes it once paid
+Closed                  Finished and locked, except for reports and hours               Nothing
+Declined                LNL said no                                                     Nothing
+Cancelled               Either side called it off                                       Nothing
+======================  ==============================================================  ===============================
+
+Who can see it
+--------------
+
+Until an event is confirmed, only officers and the people tied to it (its contact, its client and its crew) can see it.
+Confirming shows it to whoever events of its kind are for: a normal event or a movie goes on the public calendar, and a
+rental or a training shows to members. To keep one hidden, tick `Keep it hidden for now` while confirming, or choose
+who can see it on the event's `Edit` page at any time. Once an officer chooses, it stays that way.
+
+Warnings and reasons
+--------------------
+
+The site warns you about things that look wrong, such as confirming an event with no client, but it never stops you.
+Some warnings ask for a reason. It is kept in the status log on the event's `History` tab, with who did it and when.
+
+Cancelling, declining and reopening
+-----------------------------------
+
+- **Decline** is for saying no before LNL has said yes. After that, use `Cancel event`, which asks who called it off.
+- A client can cancel their own event until it has happened. The Vice President is emailed when they do.
+- Everyone assigned to an event is emailed when it is cancelled, and again if it is reopened.
+- **Reopen** puts an event back to the status it had.
+- If a cancelled event still owes something, such as a rental that was already paid for, use `Bill cancellation costs`.
+
+Events LNL isn't doing after all
+--------------------------------
+
+If a client hires someone else but the event still happens, choose `Not ours, keep on calendar` instead of cancelling.
+Members still see it, it drops off the crew and billing lists, and next year's search finds it with your reason.
+
+Reviewing
+---------
+
+Reviewing is the check on the price. If the event comes to $0, the page says so: it will be marked *No bill needed* and
+closed without going to the Treasurer. Fix the services first if that isn't right. A wrong review can be undone with
+`Undo the review` until there is a bill.

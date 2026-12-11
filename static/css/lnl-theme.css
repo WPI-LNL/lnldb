@@ -1120,10 +1120,10 @@ label, .form-label { font-weight: 700; }
 .fc .fc-daygrid-block-event .fc-event-time, .fc .fc-daygrid-block-event .fc-event-title { padding-left: 5px; }
 .lnl-calendar .fc-view-harness.fc-view-harness-active { overflow: visible; height: 70vh !important; }
 /* FullCalendar paints the feed's colour inline, so a status has to outrank it. */
-.cal-status-awaiting-approval { background-color: var(--lnl-cal-approval) !important; border-color: var(--lnl-cal-approval) !important; }
-.cal-status-approved { background-color: var(--lnl-cal-approved) !important; border-color: var(--lnl-cal-approved) !important; }
-.cal-status-awaiting-review { background-color: var(--lnl-cal-review) !important; border-color: var(--lnl-cal-review) !important; }
-.cal-status-paid, .cal-status-cancelled, .cal-status-closed, .cal-status-awaiting-payment, .cal-status-to-be-billed {
+.cal-status-expected, .cal-status-requested, .cal-status-accepted { background-color: var(--lnl-cal-approval) !important; border-color: var(--lnl-cal-approval) !important; }
+.cal-status-confirmed { background-color: var(--lnl-cal-approved) !important; border-color: var(--lnl-cal-approved) !important; }
+.cal-status-happened { background-color: var(--lnl-cal-review) !important; border-color: var(--lnl-cal-review) !important; }
+.cal-status-paid, .cal-status-cancelled, .cal-status-declined, .cal-status-closed, .cal-status-reviewed, .cal-status-awaiting-payment, .cal-status-to-be-billed {
     background-color: var(--lnl-cal-done) !important;
     border-color: var(--lnl-cal-done) !important;
 }

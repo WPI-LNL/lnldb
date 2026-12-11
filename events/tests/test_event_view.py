@@ -436,132 +436,6 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:duplicate", args=[self.e3.pk]), valid_data), reverse("events:detail", args=[4]))
         self.assertTrue(models.Event2019.objects.filter(event_name="New Event").exists())
 
-    def test_cancel(self):
-        self.setup()
-
-        # Only POST should be permitted
-        self.assertOk(self.client.get(reverse("events:cancel", args=[self.e.pk])), 405)
-
-        # By default user should not have permission to cancel events
-        self.assertOk(self.client.post(reverse("events:cancel", args=[self.e.pk])), 403)
-
-        permission = Permission.objects.get(codename="cancel_event")
-        self.user.user_permissions.add(permission)
-
-        # Will also need view_event permissions for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertRedirects(self.client.post(reverse("events:cancel", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.refresh_from_db()
-        self.assertTrue(self.e.cancelled)
-
-        # Test with event contact
-        self.e.contact = self.user
-        self.e.save()
-        self.assertRedirects(self.client.post(reverse("events:cancel", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        # Redirects to detail page if already closed
-        self.e.closed = True
-        self.e.save()
-        self.assertRedirects(self.client.post(reverse("events:cancel", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-    def test_deny(self):
-        self.setup()
-
-        # By default should not have permission to deny events
-        self.assertOk(self.client.get(reverse("events:deny", args=[self.e.pk])), 403)
-
-        permission = Permission.objects.get(codename="decline_event")
-        self.user.user_permissions.add(permission)
-
-        # Will need view_event for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("events:deny", args=[self.e.pk])))
-
-        # If event has been closed or cancelled, redirect to detail page
-        self.e.closed = True
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:deny", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.closed = False
-        self.e.cancelled = True
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:deny", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.cancelled = False
-        self.e.save()
-
-        # Test POST
-        self.assertRedirects(self.client.post(reverse("events:deny", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.refresh_from_db()
-        self.assertTrue(self.e.closed)
-        self.assertTrue(self.e.cancelled)
-
-        # Check with email
-        self.e.cancelled = False
-        self.e.closed = False
-        self.e.contact = self.user
-        self.e.save()
-        self.assertRedirects(self.client.post(reverse("events:deny", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-    def test_close(self):
-        self.setup()
-
-        # Only POST should be permitted
-        self.assertOk(self.client.get(reverse("events:close", args=[self.e.pk])), 405)
-
-        # User should not have permission to close an event by default
-        self.assertOk(self.client.post(reverse("events:close", args=[self.e.pk])), 403)
-
-        permission = Permission.objects.get(codename="close_event")
-        self.user.user_permissions.add(permission)
-
-        # Will also need view_event permissions for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertRedirects(self.client.post(reverse("events:close", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.refresh_from_db()
-        self.assertTrue(self.e.closed)
-
-    def test_reopen(self):
-        self.setup()
-
-        self.e.closed = True
-
-        # Only POST should be permitted
-        self.assertOk(self.client.get(reverse("events:reopen", args=[self.e.pk])), 405)
-
-        # By default, user should not have permission to reopen events
-        self.assertOk(self.client.post(reverse("events:reopen", args=[self.e.pk])), 403)
-
-        permission = Permission.objects.get(codename="reopen_event")
-        self.user.user_permissions.add(permission)
-
-        # Will also need view_event permission for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertRedirects(self.client.post(reverse("events:reopen", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.refresh_from_db()
-        self.assertFalse(self.e.closed)
-
     def test_approve_does_not_name_sensitive_unbilled_events(self):
         """ The approval page warns about a client's unpaid bills without naming hidden events (#426). """
         import datetime
@@ -602,147 +476,6 @@ class EventBasicViewTest(ViewTestCase):
         page = self.client.get(reverse("events:approve", args=[self.e3.pk]))
         self.assertContains(page, "Unpaid 2019 Show")
         self.assertNotContains(page, "Settled 2019 Show")
-
-    def test_approve(self):
-        self.setup()
-        # By default, should not have permission to approve events
-        self.assertOk(self.client.get(reverse("events:approve", args=[self.e3.pk])), 403)
-
-        permission = Permission.objects.get(codename="approve_event")
-        self.user.user_permissions.add(permission)
-
-        # You'll also need view_event for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("events:approve", args=[self.e3.pk])))
-
-        # If event is closed or has already been approved, redirect to event detail page
-        self.e3.closed = True
-        self.e3.save()
-        self.assertRedirects(self.client.get(reverse("events:approve", args=[self.e3.pk])),
-                             reverse("events:detail", args=[self.e3.pk]))
-
-        self.e3.closed = False
-        self.e3.approved = True
-        self.e3.save()
-        self.assertRedirects(self.client.get(reverse("events:approve", args=[self.e3.pk])),
-                             reverse("events:detail", args=[self.e3.pk]))
-
-        self.e3.approved = False
-        self.e3.save()
-
-        # Bad input
-        invalid_data = {
-            "serviceinstance_set-TOTAL_FORMS": 1,
-            "serviceinstance_set-INITIAL_FORMS": 0,
-            "serviceinstance_set-MIN_NUM_FORMS": 0,
-            "serviceinstance_set-MAX_NUM_FORMS": 1000,
-            "serviceinstance_set-0-service": 1,
-            "serviceinstance_set-0-detail": 1,
-        }
-        self.assertOk(self.client.post(reverse("events:approve", args=[self.e3.pk]), invalid_data))
-
-        # Valid data
-        category = models.Category.objects.create(name="Lighting")
-        models.Service.objects.create(shortname="L1", longname="Lighting", base_cost=10.00, addtl_cost=5.00,
-                                      category=category)
-
-        valid_data = {
-            "description": "An event for testing stuff",
-            "internal_notes": "",
-            "datetime_start_0": timezone.now().date(),
-            "datetime_start_1": timezone.now().time(),
-            "datetime_end_0": timezone.now().date(),
-            "datetime_end_1": timezone.now().time(),
-            "org": "",
-            "billing_org": "",
-            "billed_in_bulk": False,
-            "datetime_setup_complete_0": timezone.now().date(),
-            "datetime_setup_complete_1": timezone.now().time(),
-            "serviceinstance_set-TOTAL_FORMS": 1,
-            "serviceinstance_set-INITIAL_FORMS": 0,
-            "serviceinstance_set-MIN_NUM_FORMS": 0,
-            "serviceinstance_set-MAX_NUM_FORMS": 1000,
-            "serviceinstance_set-0-service": 1,
-            "serviceinstance_set-0-detail": "I need some speakers",
-            "save": "Approve Event"
-        }
-        self.assertRedirects(self.client.post(reverse("events:approve", args=[self.e3.pk]), valid_data),
-                             reverse("events:detail", args=[self.e3.pk]))
-
-        self.e3.refresh_from_db()
-        self.assertTrue(self.e3.approved)
-
-        self.e3.approved = False
-        self.e3.contact = self.user
-        org = OrgFactory.create(name="LNL")
-        org.delinquent = True
-        valid_data['org'] = str(org.pk)
-        self.e3.save()
-
-        Billing(date_billed=timezone.now().date(), event=self.e2, amount=100000.00)
-        self.e2.org.add(org)
-
-        # Check for unbilled events or delinquency
-        self.assertOk(self.client.get(reverse("events:approve", args=[self.e2.pk])))
-
-        # Approving never adds the contact to the client; an officer does that by hand
-        self.assertRedirects(self.client.post(reverse("events:approve", args=[self.e3.pk]), valid_data),
-                             reverse("events:detail", args=[self.e3.pk]))
-
-        self.e3.refresh_from_db()
-        self.assertNotIn(self.user, self.e3.org.get().associated_users.all())
-
-    def test_review(self):
-        self.setup()
-
-        # By default, user should not have permission to review events
-        self.assertOk(self.client.get(reverse("events:review", args=[self.e.pk])), 403)
-
-        permission = Permission.objects.get(codename="review_event")
-        self.user.user_permissions.add(permission)
-
-        # Will need view_event for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("events:review", args=[self.e.pk])))
-
-        # If event has already been closed or reviewed, redirect to detail page
-        self.e.closed = True
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:review", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.closed = False
-        self.e.reviewed = True
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:review", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.reviewed = False
-        self.e.save()
-
-        # Check that we get form back on invalid data
-        self.assertOk(self.client.post(reverse("events:review", args=[self.e.pk])))
-
-        # Check with valid data
-        valid_data = {
-            "internal_notes": "",
-            "org": str(OrgFactory.create(name="LNL").pk),
-            "billing_org": "",
-            "save": "Yes!"
-        }
-        self.assertRedirects(self.client.post(reverse("events:review", args=[self.e.pk]), valid_data),
-                             reverse("events:detail", args=[self.e.pk]) + "#billing")
-
-        self.e.refresh_from_db()
-        self.assertTrue(self.e.reviewed)
-
-        # Check with 2019 Event
-        self.assertRedirects(self.client.post(reverse("events:review", args=[self.e3.pk]), valid_data),
-                             reverse("events:detail", args=[self.e3.pk]) + "#billing")
 
     def test_reviewremind(self):
         self.setup()
@@ -917,7 +650,7 @@ class EventBasicViewTest(ViewTestCase):
         # Should display the Too Late error
         self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])))
 
-        # Should redirect to detail page if event is closed
+        # A closed event still takes hours
         self.e.datetime_end = timezone.now()
         self.e.closed = True
         self.e.save()
@@ -926,8 +659,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.assertRedirects(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
+        self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])))
 
         self.e.closed = False
         self.e.save()
@@ -2408,7 +2140,7 @@ class OneEventListTests(ViewTestCase):
     """ The old lists' addresses land on the matching view of /db/events/. """
 
     def test_old_address_redirects_to_status(self):
-        self.assertRedirects(self.client.get(reverse('events:incoming')), reverse('events:list') + '?status=incoming',
+        self.assertRedirects(self.client.get(reverse('events:incoming')), reverse('events:list') + '?status=accepted',
                              fetch_redirect_response=False)
 
     def test_old_dates_become_filters(self):

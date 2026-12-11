@@ -30,6 +30,7 @@ from django_ical.views import ICalFeed
 
 
 from events.models import (BaseEvent, CalendarNote, EventOccurrence, events_with_projection, projection_filter)
+from events.states import UNDECIDED
 from events.visibility import Visibility, public, visible_to
 from meetings.models import Meeting
 from helpers.mixins import HasPermMixin
@@ -141,13 +142,20 @@ class FindChiefCalJsonView(BaseCalJsonView):
         return super(FindChiefCalJsonView, self).get(request, queryset)
 
 
-class IncomingCalJsonView(BaseCalJsonView):
-    """Events waiting for approval."""
+class StateCalJsonView(BaseCalJsonView):
+    """The events with one of these statuses, beside the list of the same."""
+    states = ()
+
+    def get(self, request, *args, **kwargs):
+        return super().get(request, BaseEvent.objects.filter(state__in=self.states))
+
+
+class NeverSettledCalJsonView(BaseCalJsonView):
+    """Requests whose date passed without an answer."""
     perms = ['events.approve_event']
 
     def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(approved=False).exclude(Q(closed=True) | Q(cancelled=True)).distinct()
-        return super(IncomingCalJsonView, self).get(request, queryset)
+        return super().get(request, BaseEvent.objects.filter(state__in=UNDECIDED, datetime_end__lt=timezone.now()))
 
 
 class OpenCalJsonView(BaseCalJsonView):

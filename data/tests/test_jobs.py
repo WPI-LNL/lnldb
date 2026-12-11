@@ -1,0 +1,108 @@
+"""The scheduler: what is due, one failure not stopping the rest, one run at a time, and noticing when it stops."""
+import datetime
+from io import StringIO
+from unittest import mock
+
+from django.core.management import CommandError, call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from data import jobs
+from data.models import JobRun
+from data.tests.util import ViewTestCase
+
+
+def at(year, month, day, hour, minute=0):
+    return timezone.make_aware(datetime.datetime(year, month, day, hour, minute))
+
+
+class DueTests(TestCase):
+    def setUp(self):
+        self.ran = []
+        own = mock.patch.dict(jobs._jobs, clear=True)
+        own.start()
+        self.addCleanup(own.stop)
+        nothing = mock.patch.object(jobs, 'autodiscover_modules')
+        nothing.start()
+        self.addCleanup(nothing.stop)
+
+    def run_at(self, now):
+        self.ran.clear()
+        jobs.run_due(now)
+        return list(self.ran)
+
+    def test_every_so_often(self):
+        jobs.every('often', minutes=15)(lambda: self.ran.append('often'))
+        start = at(2027, 1, 4, 9)
+        self.assertEqual(self.run_at(start), ['often'])
+        self.assertEqual(self.run_at(start + datetime.timedelta(minutes=5)), [])
+        # A run that starts a few seconds early still counts
+        self.assertEqual(self.run_at(start + datetime.timedelta(minutes=14, seconds=58)), ['often'])
+
+    def test_once_a_week_after_its_time(self):
+        jobs.weekly('digest', weekday=0, hour=8)(lambda: self.ran.append('digest'))
+        # 2027-01-04 is a Monday. Seeing the job for the first time on a Wednesday sends nothing for that Monday.
+        self.assertEqual(self.run_at(at(2027, 1, 6, 12)), [])
+        self.assertEqual(self.run_at(at(2027, 1, 11, 7, 45)), [])
+        self.assertEqual(self.run_at(at(2027, 1, 11, 8)), ['digest'])
+        self.assertEqual(self.run_at(at(2027, 1, 11, 8, 15)), [])
+        self.assertEqual(self.run_at(at(2027, 1, 17, 23)), [])
+        # The server was off on Monday morning: it runs once, on the first run afterwards
+        self.assertEqual(self.run_at(at(2027, 1, 19, 10)), ['digest'])
+        self.assertEqual(self.run_at(at(2027, 1, 19, 10, 15)), [])
+
+    def test_one_that_fails_does_not_stop_the_others(self):
+        def broken():
+            raise ValueError('no such thing')
+        jobs.every('a-broken', minutes=15)(broken)
+        jobs.every('b-fine', minutes=15)(lambda: self.ran.append('fine') or 'Did one.')
+        with self.assertLogs('data.jobs', 'ERROR'):
+            self.assertEqual(self.run_at(at(2027, 1, 4, 9)), ['fine'])
+        failed, fine = JobRun.objects.get(name='a-broken'), JobRun.objects.get(name='b-fine')
+        self.assertTrue(failed.failed)
+        self.assertIn('no such thing', failed.message)
+        self.assertEqual((fine.failed, fine.message), (False, 'Did one.'))
+
+    def test_quiet(self):
+        now = at(2027, 1, 4, 9)
+        self.assertEqual(jobs.quiet_since(now), 'never')
+        jobs.run_due(now)
+        self.assertIsNone(jobs.quiet_since(now + datetime.timedelta(minutes=50)))
+        self.assertEqual(jobs.quiet_since(now + datetime.timedelta(hours=2)), now)
+
+
+class CommandTests(ViewTestCase):
+    def call(self, *args):
+        out = StringIO()
+        call_command('run_scheduled_jobs', *args, stdout=out)
+        return out.getvalue()
+
+    def test_lists_the_sites_jobs(self):
+        names = self.call('--list')
+        for name in ('mark-events-happened', 'close-events-with-no-bill', 'billing-digest'):
+            self.assertIn(name, names)
+        self.assertFalse(JobRun.objects.exists())
+
+    def test_runs(self):
+        self.call()
+        self.assertTrue(JobRun.objects.get(name='mark-events-happened').finished)
+        self.assertIsNone(JobRun.objects.get(name='billing-digest').finished)
+        self.assertIn('Nothing', self.call('--only', 'billing-digest'))
+        with self.assertRaises(CommandError):
+            self.call('--only', 'nothing-like-it')
+
+    def test_a_second_run_stops_quietly(self):
+        with jobs.OneAtATime() as first:
+            self.assertTrue(first.held)
+            self.assertEqual(self.call(), '')
+        self.assertFalse(JobRun.objects.exists())
+
+    def test_the_admin_says_when_they_stop(self):
+        self.user.is_superuser = True
+        self.user.save()
+        self.assertContains(self.client.get(reverse('admin:index')), 'have never run here')
+        self.call()
+        self.assertNotContains(self.client.get(reverse('admin:data_jobrun_changelist')), 'scheduled jobs last ran')
+        JobRun.objects.filter(name=jobs.HEARTBEAT).update(started=timezone.now() - datetime.timedelta(hours=3))
+        self.assertContains(self.client.get(reverse('admin:index')), 'scheduled jobs last ran')

@@ -9,6 +9,8 @@ from django.db.models import Count
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
+from events.states import State
+
 
 def _plural(n, word):
     return '%d %s%s' % (n, word, '' if n == 1 else 's')
@@ -40,37 +42,42 @@ def tab_flags(event, now=None):
     times, as ``next_step`` says in its sentence.
     """
     now = now or timezone.now()
-    if event.cancelled or event.closed or not event.approved:
+    if event.state not in (State.CONFIRMED, State.HAPPENED):
         return {}
     if event.datetime_end > now:
         missing = chiefs_missing(event)
         return {'crew': '%d needed' % missing} if missing else {}
-    if not event.reviewed:
-        missing = event.num_crew_needing_reports
-        return {'reports': '%d due' % missing} if missing else {}
-    return {}
+    missing = event.num_crew_needing_reports
+    return {'reports': '%d due' % missing} if missing else {}
 
 
 def next_step(event, now=None):
     """ ``(tone, sentence)``; tone is one of done, waiting, attention, for the label's colour. """
     now = now or timezone.now()
-    if event.cancelled:
+    if event.state == State.CANCELLED:
         return 'done', 'Cancelled.'
-    if event.closed:
+    if event.state == State.DECLINED:
+        return 'done', 'Declined.'
+    if event.state == State.CLOSED:
         return 'done', 'Closed. Nothing is left to do.'
-    if not event.approved:
-        return 'attention', 'Waiting for an officer to approve it.'
-    if event.datetime_end > now:
-        sentence = ('Approved. On now.' if event.datetime_start <= now
-                    else 'Approved. Starts in %s.' % timeuntil(event.datetime_start, now))
+    if event.state == State.EXPECTED:
+        return 'waiting', "Expected. The client hasn't asked yet."
+    if event.state == State.REQUESTED:
+        return 'attention', 'Requested. Waiting for an officer to answer.'
+    if event.state == State.ACCEPTED:
+        return 'waiting', 'Accepted. Waiting for the client to commit.'
+    if event.state == State.CONFIRMED and event.datetime_end > now:
+        sentence = ('Confirmed. On now.' if event.datetime_start <= now
+                    else 'Confirmed. Starts in %s.' % timeuntil(event.datetime_start, now))
         missing = chiefs_missing(event)
         if missing:
             sentence += ' Needs %s.' % _plural(missing, 'more crew chief')
             return 'attention', sentence
         return 'waiting', sentence
-    if not event.reviewed:
+    if event.state in (State.CONFIRMED, State.HAPPENED):
         missing = event.num_crew_needing_reports
-        sentence = 'Ended %s ago. Waiting for billing review.' % timesince(event.datetime_end, now)
+        sentence = ('Ended %s ago. Waiting for billing review.' % timesince(event.datetime_end, now)
+                    if event.datetime_end < now else 'Over. Waiting for billing review.')
         if missing:
             sentence += ' %s still to come.' % _plural(missing, 'crew chief report')
         return 'attention', sentence
@@ -81,4 +88,6 @@ def next_step(event, now=None):
         # other stage is the club's next move.
         tone = 'waiting' if stage in (WAITING_ON_CLIENT, WAITING_ON_APPROVAL) else 'attention'
         return tone, STAGE_HELP[stage]
+    if not event.kind.billable:
+        return 'waiting', "Reviewed. It isn't billed, so it closes by itself."
     return 'waiting', 'Reviewed for billing.'

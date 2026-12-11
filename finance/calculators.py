@@ -446,6 +446,7 @@ EVENT_FLAGS = OrderedDict((
 #: Where an event's bill stands, as the P&L and the event page say it.
 PAYMENT_STATES = {
     'not_billed': 'Not billed',
+    'not_billable': 'Not billable',
     'no_bill_needed': 'No bill needed',
     'awaiting': 'Billed, nothing received',
     'part': 'Part received',
@@ -772,7 +773,12 @@ def _event_figures(event, sums, multibill_cache=None, books_start=None, today=No
         else:
             # The Treasurer decided it is not billed, which is different from
             # not having got round to it.
-            state = 'no_bill_needed' if no_bill_needed_for(event) is not None else 'not_billed'
+            # A training or a placeholder is never billed at all, so it isn't
+            # revenue that went missing either.
+            if not event.kind.billable:
+                state = 'not_billable'
+            else:
+                state = 'no_bill_needed' if no_bill_needed_for(event) is not None else 'not_billed'
     elif received <= 0:
         state = 'awaiting'
     elif received < billed:
@@ -913,7 +919,7 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
 
         billed = BaseEvent.objects.filter(
             Q(billings__isnull=False) | Q(multibillings__isnull=False),
-            cancelled=False, kind__counts_in_stats=True)
+            Q(cancelled=False) | Q(costs_billed=True), kind__counts_in_stats=True)
         billed = billed.filter(started_between(start, end), started_between(since))
         event_ids.update(billed.values_list('pk', flat=True))
 

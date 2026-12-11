@@ -8,6 +8,10 @@
 {% block page_sub %}{{ event.location }} · {{ event.datetime_start|daterange:event.datetime_end }}{% endblock %}
 
 {% block page %}
+{% include 'partials/_cautions.html' %}
+{% if free %}
+    <div class="alert alert-info" role="alert">This event comes to $0. {% if cancelled %}With nothing owed, it stays cancelled.{% else %}It will be marked No bill needed and closed. If that isn't right, fix its services and charges first.{% endif %}</div>
+{% endif %}
 <table class="table lnl-facts-table lnl-form-page">
     <tr>
         <th>Contact</th>
@@ -64,7 +68,7 @@
                         {% if hour.hours is None %}
                             Pending
                             <span class="bi bi-question-circle"
-                                title="A number of hours has not yet been entered by the crew chief. If you review the event for billing now, this record will be deleted and the person will likely never get hours for this event."></span>
+                                title="No hours have been entered for this person yet. Reviewing removes this empty record; their hours can still be added afterwards."></span>
                         {% else %}
                             {{ hour.hours }}
                         {% endif %}

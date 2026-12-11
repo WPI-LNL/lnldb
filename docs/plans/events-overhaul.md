@@ -762,3 +762,11 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The old "full" calendar feed has no login and used to include unapproved events. It now gives the same as the public feed.
   - Meeting notices list only Public events, because each notice has a web page with no login.
   - The migration marks Movies (every service is projection), tests and the rest as planned. Likely rentals, internal events, placeholders and mixed projection events are a filter on the admin's event list, with an action to change their kind.
+- **1.2** built 2026-12-11: the nine statuses in `state`, the status log, `events/workflow.py`, a page for each move (`events/views/steps.py`), the scheduler (`data/jobs.py`, `run_scheduled_jobs`), the $0 review, closing by itself, and finance's side of it. The migration rehearses both ways on a copy of production. Differs or added:
+  - Unreview and "Bill cancellation costs" use `review_event`, as the moves table says, not permissions of their own. Going back a step, Expected to Requested and marking an event Happened by hand use the existing `edit_event_status`. The only new permission is `accept_event`.
+  - "Confirmed on an estimate" doesn't warn yet, because nothing records a quote's acceptance until 1.6.
+  - Code that still sets an old flag (the admin, an import command) moves the status with it and is logged as "Changed outside the event page". The admin shows the status fields and can't edit them.
+  - Cancel, Decline, Reopen and the rest are pages instead of dialogs, so each has room for its warnings, a reason and who called it off.
+  - The "Status" choice in people's notification preferences no longer does anything, because the status isn't a field on the edit form any more. 2.7 makes status notices declarative.
+  - The clean-up list is the event list's "Never settled".
+  - Production still needs: the crontab line, then `close_finished_events --dry-run` and `close_finished_events` (M12), and the Treasurer told that M11 takes old 2012 events off "Billed, not paid".

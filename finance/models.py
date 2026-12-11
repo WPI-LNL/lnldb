@@ -4642,13 +4642,15 @@ class MultiBillingEmail(models.Model):
 @reversion.register()
 class NoBillNeeded(models.Model):
     """
-    The Treasurer's decision that an event reviewed for billing will not be
-    billed, and why.
+    The decision that an event reviewed for billing will not be billed, and
+    why.
 
-    An SGA-funded show with no rentals or one-off charges comes to $0, so the
-    Billing page suggests this for it, with SGA-funded as the reason. It is
-    only ever made by the Treasurer. Undoing it deletes the record, and the
-    event is ready to bill again.
+    The Treasurer makes it on the Billing page. An event that comes to $0 when
+    it is reviewed gets it without being asked (:func:`finance.billing.record_free_event`),
+    because the review is the check and the Treasurer doesn't want a second
+    look at each; those are marked ``automatic``, and undoing the review takes
+    them back. Undoing it deletes the record, and the event is ready to bill
+    again.
     """
     SGA_FUNDED, NOT_APPLICABLE, LNL_EVENT, OTHER = 'sga-funded', 'not-applicable', 'lnl', 'other'
     REASONS = (
@@ -4664,6 +4666,9 @@ class NoBillNeeded(models.Model):
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='+')
     decided_on = models.DateTimeField(default=timezone.now)
+    automatic = models.BooleanField(
+        default=False, editable=False,
+        help_text="Recorded by the site, not chosen by the Treasurer.")
 
     class Meta:
         verbose_name = "No bill needed"

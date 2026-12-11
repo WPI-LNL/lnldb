@@ -14,10 +14,12 @@ from django.db.models import Count, F, Q
 from django.http.response import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls.base import reverse
+from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.timezone import make_aware
 
-from events.models import BaseEvent, projection_filter
+from events.models import BaseEvent, EventKind, projection_filter
+from events.states import UNDECIDED, State
 from events.visibility import public, visible_to
 
 DEFAULT_ENTRY_COUNT = 40
@@ -209,213 +211,116 @@ def set_projection_filter_cookie(request, response):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
     return response
 
+def _year_around(start, end):
+    """The dates a list by status covers when none are asked for: a year either side of today."""
+    if start or end:
+        return start, end
+    today, year = datetime.date.today(), datetime.timedelta(days=365.25)
+    return (today - year).strftime('%Y-%m-%d'), (today + year).strftime('%Y-%m-%d')
+
+
+def _by_state(request, events, title, start, end, name):
+    """One list of events still being settled: ``name`` is its old address, which the page's links use."""
+    if (not request.GET.get('projection') and request.COOKIES.get('projection')
+            and request.COOKIES['projection'] != 'show'):
+        return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
+    unspecified = not start and not end
+    start, end = _year_around(start, end)
+    context = {}
+    events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')
+    context.update({
+        'h2': title, 'events': events, 'baseurl': reverse('events:' + name),
+        'calurl': reverse('events:%s-cal' % name), 'takes_param_projection': True,
+        'pdfurl_workorders': reverse('events:pdf-multi'), 'pdfurl_bills': reverse('events:bill-pdf-multi'),
+        'cols': ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
+                 'submitted_on', FakeExtendedField('datetime_start', verbose_name="Starts At"),
+                 FakeField('service_categories', verbose_name="Services", sortable=False)]})
+    return generate_response(request, context, start, end, unspecified)
+
+
+def _state_cal(request, title, name, endpoint):
+    """The calendar beside ``_by_state``'s list."""
+    context = {'h2': title, 'listurl': reverse('events:' + name), 'bootcal_endpoint': reverse('cal:' + endpoint)}
+    return set_projection_filter_cookie(request, render(request, 'events_cal.html', context))
+
+
 # The status views. Each takes the request and optional start and end days.
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def prerequest(request, start=None, end=None):
-    """ Lists all prerequest events (client hasn't reached out yet) """
-    context = {}
+    """ Expected events (the client hasn't asked yet) """
+    return _by_state(request, BaseEvent.objects.filter(state=State.EXPECTED), "Expected events", start, end,
+                     'prerequest')
 
-    if not start and request.COOKIES.get('start'):
-        if not end and request.COOKIES.get('end'):
-            return HttpResponseRedirect(reverse('events:prerequest', args=(request.COOKIES.get('start'),
-                                                                         request.COOKIES.get('end'))))
-        else:
-            return HttpResponseRedirect(reverse('events:prerequest', args=(request.COOKIES.get('start'), end)))
-    elif not end and request.COOKIES.get('end'):
-        return HttpResponseRedirect(reverse('events:prerequest', args=(start, request.COOKIES.get('end'))))
-    time_range_unspecified = not start and not end
-    if not start and not end:
-        today = datetime.date.today()
-        start = today - datetime.timedelta(days=365.25)
-        start = start.strftime('%Y-%m-%d')
-        end = today + datetime.timedelta(days=365.25)
-        end = end.strftime('%Y-%m-%d')
-
-    if (not request.GET.get('projection') and request.COOKIES.get('projection')
-            and request.COOKIES['projection'] != 'show'):
-        return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
-
-    events = BaseEvent.objects.filter(event_status="Pre-Request").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
-    events, context = filter_events(request, context, events, start, end, sort='datetime_start')
-
-    context['h2'] = "Pre-requests"
-    context['events'] = events
-    context['baseurl'] = reverse("events:prerequest")
-    context['pdfurl_workorders'] = reverse('events:pdf-multi')
-    context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
-    context['calurl'] = reverse('events:prerequest-cal')
-    context['takes_param_projection'] = True
-    context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
-                       'submitted_on', FakeExtendedField('datetime_start', verbose_name="Starts At"),
-                       FakeField('service_categories', verbose_name="Services", sortable=False)]
-    response = generate_response(request, context, start, end, time_range_unspecified)
-    return response
 
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def prerequest_cal(request, start=None, end=None):
-    """ Calendar view of prerequests """
-    context = {'h2': "Pre-requests", 'listurl': reverse('events:prerequest'),
-               'bootcal_endpoint': reverse('cal:api-prerequest')}
-    response = render(request, 'events_cal.html', context)
-    return set_projection_filter_cookie(request, response)
+    """ Calendar view of expected events """
+    return _state_cal(request, "Expected events", 'prerequest', 'api-prerequest')
+
 
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def prospective(request, start=None, end=None):
-    """ Lists all prospective events (not yet accepted) """
-    context = {}
+    """ Requested events (the client has asked; LNL hasn't answered) """
+    return _by_state(request, BaseEvent.objects.filter(state=State.REQUESTED), "Requested events", start, end,
+                     'prospective')
 
-    if not start and request.COOKIES.get('start'):
-        if not end and request.COOKIES.get('end'):
-            return HttpResponseRedirect(reverse('events:prospective', args=(request.COOKIES.get('start'),
-                                                                         request.COOKIES.get('end'))))
-        else:
-            return HttpResponseRedirect(reverse('events:prospective', args=(request.COOKIES.get('start'), end)))
-    elif not end and request.COOKIES.get('end'):
-        return HttpResponseRedirect(reverse('events:prospective', args=(start, request.COOKIES.get('end'))))
-    time_range_unspecified = not start and not end
-    if not start and not end:
-        today = datetime.date.today()
-        start = today - datetime.timedelta(days=365.25)
-        start = start.strftime('%Y-%m-%d')
-        end = today + datetime.timedelta(days=365.25)
-        end = end.strftime('%Y-%m-%d')
-
-    if (not request.GET.get('projection') and request.COOKIES.get('projection')
-            and request.COOKIES['projection'] != 'show'):
-        return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
-
-    events = BaseEvent.objects.filter(event_status="Prospective").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
-    events, context = filter_events(request, context, events, start, end, sort='datetime_start')
-
-    context['h2'] = "Prospective events"
-    context['events'] = events
-    context['baseurl'] = reverse("events:prospective")
-    context['pdfurl_workorders'] = reverse('events:pdf-multi')
-    context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
-    context['calurl'] = reverse('events:prospective-cal')
-    context['takes_param_projection'] = True
-    context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
-                       'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
-                       FakeExtendedField('datetime_end', verbose_name="Ends At"),
-                       FakeField('service_categories', verbose_name="Services", sortable=False), FakeField('approval')]
-    response = generate_response(request, context, start, end, time_range_unspecified)
-    return response
 
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def prospective_cal(request, start=None, end=None):
-    """ Calendar view of prospective events """
-    context = {'h2': "Prospective events", 'listurl': reverse('events:prospective'),
-               'bootcal_endpoint': reverse('cal:api-prospective')}
-    response = render(request, 'events_cal.html', context)
-    return set_projection_filter_cookie(request, response)
+    """ Calendar view of requested events """
+    return _state_cal(request, "Requested events", 'prospective', 'api-prospective')
+
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def incoming(request, start=None, end=None):
-    """ Lists all incoming events (accepted, but client has not confirmed yet) """
-    context = {}
+    """ Accepted events (LNL will do it; the client hasn't committed yet) """
+    return _by_state(request, BaseEvent.objects.filter(state=State.ACCEPTED), "Accepted events", start, end,
+                     'incoming')
 
-    if not start and request.COOKIES.get('start'):
-        if not end and request.COOKIES.get('end'):
-            return HttpResponseRedirect(reverse('events:incoming', args=(request.COOKIES.get('start'),
-                                                                         request.COOKIES.get('end'))))
-        else:
-            return HttpResponseRedirect(reverse('events:incoming', args=(request.COOKIES.get('start'), end)))
-    elif not end and request.COOKIES.get('end'):
-        return HttpResponseRedirect(reverse('events:incoming', args=(start, request.COOKIES.get('end'))))
-    time_range_unspecified = not start and not end
-    if not start and not end:
-        today = datetime.date.today()
-        start = today - datetime.timedelta(days=365.25)
-        start = start.strftime('%Y-%m-%d')
-        end = today + datetime.timedelta(days=365.25)
-        end = end.strftime('%Y-%m-%d')
-
-    if (not request.GET.get('projection') and request.COOKIES.get('projection')
-            and request.COOKIES['projection'] != 'show'):
-        return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
-
-    events = BaseEvent.objects.filter(event_status="Incoming").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
-    events, context = filter_events(request, context, events, start, end, sort='datetime_start')
-
-    context['h2'] = "Incoming events"
-    context['events'] = events
-    context['baseurl'] = reverse("events:incoming")
-    context['pdfurl_workorders'] = reverse('events:pdf-multi')
-    context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
-    context['calurl'] = reverse('events:incoming-cal')
-    context['takes_param_projection'] = True
-    context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
-                       'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
-                       FakeExtendedField('datetime_end', verbose_name="Ends At"),
-                       FakeField('service_categories', verbose_name="Services", sortable=False), FakeField('approval')]
-    response = generate_response(request, context, start, end, time_range_unspecified)
-    return response
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def incoming_cal(request, start=None, end=None):
-    """ Calendar view of incoming events """
-    context = {'h2': "Incoming events", 'listurl': reverse('events:incoming'),
-               'bootcal_endpoint': reverse('cal:api-incoming')}
-    response = render(request, 'events_cal.html', context)
-    return set_projection_filter_cookie(request, response)
+    """ Calendar view of accepted events """
+    return _state_cal(request, "Accepted events", 'incoming', 'api-incoming')
+
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def confirmed(request, start=None, end=None):
-    """ Lists all confirmed events (client has confirmed the quote) """
-    context = {}
+    """ Confirmed events that haven't happened yet """
+    return _by_state(request, BaseEvent.objects.filter(state=State.CONFIRMED), "Confirmed events", start, end,
+                     'confirmed')
 
-    if not start and request.COOKIES.get('start'):
-        if not end and request.COOKIES.get('end'):
-            return HttpResponseRedirect(reverse('events:confirmed', args=(request.COOKIES.get('start'),
-                                                                         request.COOKIES.get('end'))))
-        else:
-            return HttpResponseRedirect(reverse('events:confirmed', args=(request.COOKIES.get('start'), end)))
-    elif not end and request.COOKIES.get('end'):
-        return HttpResponseRedirect(reverse('events:confirmed', args=(start, request.COOKIES.get('end'))))
-    time_range_unspecified = not start and not end
-    if not start and not end:
-        today = datetime.date.today()
-        start = today - datetime.timedelta(days=365.25)
-        start = start.strftime('%Y-%m-%d')
-        end = today + datetime.timedelta(days=365.25)
-        end = end.strftime('%Y-%m-%d')
-
-    if (not request.GET.get('projection') and request.COOKIES.get('projection')
-            and request.COOKIES['projection'] != 'show'):
-        return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
-
-    events = BaseEvent.objects.filter(event_status="Confirmed").exclude(Q(closed=True) | Q(cancelled=True)).distinct()
-    events, context = filter_events(request, context, events, start, end, sort='datetime_start')
-
-    context['h2'] = "Confirmed events"
-    context['events'] = events
-    context['baseurl'] = reverse("events:confirmed")
-    context['pdfurl_workorders'] = reverse('events:pdf-multi')
-    context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
-    context['calurl'] = reverse('events:confirmed-cal')
-    context['takes_param_projection'] = True
-    context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
-                       'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
-                       FakeExtendedField('datetime_end', verbose_name="Ends At"),
-                       FakeField('service_categories', verbose_name="Services", sortable=False)]
-    response = generate_response(request, context, start, end, time_range_unspecified)
-    return response
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def confirmed_cal(request, start=None, end=None):
     """ Calendar view of confirmed events """
-    context = {'h2': "Confirmed events", 'listurl': reverse('events:confirmed'),
-               'bootcal_endpoint': reverse('cal:api-confirmed')}
-    response = render(request, 'events_cal.html', context)
-    return set_projection_filter_cookie(request, response)
+    return _state_cal(request, "Confirmed events", 'confirmed', 'api-confirmed')
+
+
+@login_required
+@permission_required('events.approve_event', raise_exception=True)
+def never_settled(request, start=None, end=None):
+    """ Requests whose date has passed without an answer, for an officer to cancel or catch up by hand. Events that
+    turned out not to be LNL's work are left out. """
+    events = BaseEvent.objects.filter(state__in=UNDECIDED, datetime_end__lt=timezone.now()) \
+        .exclude(kind__purpose=EventKind.Purpose.NOT_OURS)
+    return _by_state(request, events, "Past requests never settled", start, end or None, 'never-settled')
+
+
+@login_required
+@permission_required('events.approve_event', raise_exception=True)
+def never_settled_cal(request, start=None, end=None):
+    """ Calendar view of past requests never settled """
+    return _state_cal(request, "Past requests never settled", 'never-settled', 'api-never-settled')
+
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
@@ -490,7 +395,7 @@ def findchief(request, start=None, end=None):
             and request.COOKIES['projection'] != 'show'):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
-    events = needs_chief(BaseEvent.objects.filter(Q(event_status="Incoming") | Q(event_status="Confirmed"))
+    events = needs_chief(BaseEvent.objects.filter(state__in=(State.ACCEPTED, State.CONFIRMED))
                          .exclude(Q(closed=True) | Q(cancelled=True)))
 
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')
@@ -502,14 +407,14 @@ def findchief(request, start=None, end=None):
     context['pdfurl_workorders'] = reverse('events:pdf-multi')
     context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
     context['calurl'] = reverse('events:findchief-cal')
-    context['cols'] = ['event_name', 'org', 'location', 'event_status', FakeField('lnl_contact', verbose_name='LNL Contact'),
+    context['cols'] = ['event_name', 'org', 'location', FakeField('state', verbose_name='Status'), FakeField('lnl_contact', verbose_name='LNL Contact'),
                        'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
                        FakeExtendedField('datetime_end', verbose_name="Ends At"),
                        'num_ccs', FakeField('eventcount', verbose_name="# Services"),
                        FakeField('service_categories', verbose_name="Services", sortable=False),FakeField('approval')]
     # #804 asks for name, client, location, LNL contact, chiefs, times and services here; the
     # rest start hidden and are one click away in the Columns menu.
-    context['hidden_cols'] = ['event_status', 'num_ccs', 'eventcount', 'approval']
+    context['hidden_cols'] = ['state', 'num_ccs', 'eventcount', 'approval']
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -658,7 +563,7 @@ def all(request, start=None, end=None):
     context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
     context['calurl'] = reverse('events:all-cal')
     context['takes_param_projection'] = True
-    context['cols'] = ['event_name', 'org', 'location', 'event_status', FakeField('lnl_contact', verbose_name='LNL Contact'), 'crew_chief',
+    context['cols'] = ['event_name', 'org', 'location', FakeField('state', verbose_name='Status'), FakeField('lnl_contact', verbose_name='LNL Contact'), 'crew_chief',
                        FakeExtendedField('datetime_start', verbose_name="Event Start"),
                        FakeExtendedField('datetime_end', verbose_name="Event End"),
                        FakeField('service_categories', verbose_name="Services", sortable=False)]
@@ -709,7 +614,7 @@ def allfuture(request, start=None, end=None):
     context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
     context['calurl'] = reverse('events:all-future-cal')
     context['takes_param_projection'] = True
-    context['cols'] = ['event_name', 'org', 'location', 'event_status', FakeField('lnl_contact', verbose_name='LNL Contact'), 'crew_chief',
+    context['cols'] = ['event_name', 'org', 'location', FakeField('state', verbose_name='Status'), FakeField('lnl_contact', verbose_name='LNL Contact'), 'crew_chief',
                        FakeExtendedField('datetime_start', verbose_name="Event Start"),
                        FakeExtendedField('datetime_end', verbose_name="Event End"),
                        FakeField('service_categories', verbose_name="Services", sortable=False)]
@@ -757,15 +662,19 @@ def public_facing(request):
 STATUSES = {
     'upcoming': (allfuture, allfuture_cal),
     'needs-chief': (findchief, findchief_cal),
-    'pre-request': (prerequest, prerequest_cal),
-    'prospective': (prospective, prospective_cal),
-    'incoming': (incoming, incoming_cal),
+    'expected': (prerequest, prerequest_cal),
+    'requested': (prospective, prospective_cal),
+    'accepted': (incoming, incoming_cal),
     'confirmed': (confirmed, confirmed_cal),
     'open': (openworkorders, openworkorders_cal),
     'pending-review': (unreviewed, unreviewed_cal),
     'closed': (closed, closed_cal),
     'all': (all, all_cal),
+    'never-settled': (never_settled, never_settled_cal),
 }
+
+#: What three statuses were called before, in bookmarks and old emails.
+RENAMED = {'pre-request': 'expected', 'prospective': 'requested', 'incoming': 'accepted'}
 
 _DAY = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
@@ -791,7 +700,7 @@ def event_list(request):
     somewhere useful.
     """
     from data.navigation import EVENT_VIEWS, _allowed
-    status = request.GET.get('status')
+    status = RENAMED.get(request.GET.get('status'), request.GET.get('status'))
     allowed = [v.query['status'] for v in EVENT_VIEWS if _allowed(request.user, v.perm)]
     if status not in STATUSES or status not in allowed:
         if status in STATUSES:

@@ -11,6 +11,7 @@ from django.utils import timezone
 from data.models import HomeSection
 from events import home
 from events.models import CCReport, CrewAttendanceRecord, Hours
+from events.states import State
 from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
@@ -106,7 +107,7 @@ class HomeTests(TestCase):
         response = self.client.get('/db/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Your next events')
-        self.assertContains(response, 'Waiting for approval')
+        self.assertContains(response, 'Requests waiting for an answer')
 
 
 class HomeSectionAdminTests(TestCase):
@@ -234,8 +235,9 @@ class HiddenEventTests(TestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)
 
     def test_needs_a_chief_and_waiting_for_approval(self):
-        self._three(event_status='Confirmed', datetime_start=self.now + timedelta(days=2),
-                    datetime_end=self.now + timedelta(days=2, hours=3))
+        for state in (State.CONFIRMED, State.REQUESTED):
+            self._three(state=state, datetime_start=self.now + timedelta(days=2),
+                        datetime_end=self.now + timedelta(days=2, hours=3))
         for key in ('chief', 'approve'):
             with self.subTest(section=key):
                 section = _section(self.user, key)
@@ -266,7 +268,7 @@ class NeedsChiefTests(TestCase):
 
     def setUp(self):
         self.now = timezone.now()
-        self.event = Event2019Factory(event_name='Half staffed', event_status='Confirmed', approved=True,
+        self.event = Event2019Factory(event_name='Half staffed', state=State.CONFIRMED,
                                       datetime_start=self.now + timedelta(days=3),
                                       datetime_end=self.now + timedelta(days=3, hours=3))
         ServiceInstanceFactory(event=self.event)
@@ -300,14 +302,14 @@ class NeedsChiefTests(TestCase):
         self.assertEqual(tab_flags(self.event, self.now), {})
         after = self.now + timedelta(days=5)
         self.assertEqual(tab_flags(self.event, after), {'reports': '2 due'})
-        self.event.reviewed = True
+        self.event.state = State.REVIEWED
         self.assertEqual(tab_flags(self.event, after), {})
 
     def test_an_event_nobody_is_working_on_has_nothing_missing(self):
-        for field, value in (('approved', False), ('cancelled', True), ('closed', True)):
+        for state in (State.REQUESTED, State.ACCEPTED, State.CANCELLED, State.CLOSED):
             event = BaseEvent.objects.get(pk=self.event.pk)
-            setattr(event, field, value)
-            self.assertEqual(tab_flags(event, self.now), {}, field)
+            event.state = state
+            self.assertEqual(tab_flags(event, self.now), {}, state)
 
     def test_the_event_page_shows_it_on_the_tab(self):
         self.client.force_login(_member('view_events'))

@@ -13,9 +13,10 @@ views ask the second, and many ask both with ``or``.
 Who gets what on an event (``BaseEvent``):
 
 - crew chiefs (``ccinstances__crew_chief``): view, edit text and times, attachments, reports, hours, billing
-  details, charges, sensitive notes, and cancel;
+  details, charges and sensitive notes;
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
-  attachments, reports, fund and billing details, and cancel;
+  attachments, reports, and fund and billing details;
+- the contact and the client's people, not the person who submitted it: cancel, until the event has happened;
 - the client's owner: everything the client's people get, plus changing the contact and client;
 - anyone with hours on it (``hours__user``): view, add a report, upload images;
 - the people of the client being billed: bill it, edit the client's billing, view it.
@@ -83,7 +84,7 @@ class AssocUsersCustomPermissionLogic(PermissionLogic):
 
 class CrewChiefPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'ccinstances__crew_chief'
-    perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
+    perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
@@ -107,7 +108,7 @@ class EventContactPermLogic(AssocUsersCustomPermissionLogic):
 
 class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'submitted_by'
-    perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
+    perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',

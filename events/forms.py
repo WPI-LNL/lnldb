@@ -33,7 +33,8 @@ from events.models import (BaseEvent,
                            EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, Organization, OrganizationTransfer,
                            OrgBillingVerificationEvent, Projection, Service, ServiceInstance,
-                           Sound, PostEventSurvey, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
+                           Sound, StatusChange, PostEventSurvey, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
+from events.states import State
 from events.visibility import Visibility
 from events.widgets import ValueSelectField
 from helpers.form_text import markdown_at_msgs
@@ -312,7 +313,7 @@ class IOrgVerificationForm(forms.ModelForm):
 
 
 class EventApprovalForm(forms.ModelForm):
-    """What the VP can change while approving: description, notes, times, clients and bulk billing, plus the
+    """What the VP can change while confirming: description, notes, times, clients and bulk billing, plus the
     service levels on a 2012 event. A 2019 event's services are a formset beside this form."""
 
     def __init__(self, *args, **kwargs):
@@ -375,23 +376,83 @@ class EventApprovalForm(forms.ModelForm):
     datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup completed")
 
 
+class StepForm(forms.Form):
+    """What moving an event to another status asks for: a note for the status log, required when a warning asks for a
+    reason. Confirming also offers to keep the event hidden."""
+    note = forms.CharField(widget=forms.Textarea(attrs={'rows': 3}), required=False, label="Reason or note",
+                           help_text="Kept in the event's status log.")
+    keep_hidden = forms.BooleanField(required=False, label="Keep it hidden for now")
+
+    def __init__(self, *args, cautions=(), reason_required=False, confirming=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if reason_required or any(caution.reason for caution in cautions):
+            # While confirming, the client can still be filled in on the same page, so the view asks again on save.
+            self.fields['note'].required = confirming is None
+            self.fields['note'].label = "Reason"
+        if confirming is None or confirming.visibility_by_hand:
+            del self.fields['keep_hidden']
+        else:
+            self.fields['keep_hidden'].help_text = "Otherwise who can see it becomes: %s." % \
+                Visibility(confirming.default_visibility).label.lower()
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned.setdefault('keep_hidden', False)
+        return cleaned
+
+    def needs_reason(self, cautions):
+        """Whether these warnings ask for a reason that wasn't given. Adds the error if so."""
+        if any(caution.reason for caution in cautions) and not self.cleaned_data.get('note'):
+            self.add_error('note', "Say why it should go ahead anyway.")
+            return True
+        return False
+
+
+class CancelForm(StepForm):
+    """Cancel an event: who called it off, why, and whether to email the contact. Someone cancelling their own event is
+    only asked why."""
+    called_off_by = forms.ChoiceField(label="Who called it off?", widget=forms.RadioSelect,
+                                      choices=((StatusChange.CLIENT, "The client"), (StatusChange.LNL, "LNL")))
+    notify = forms.BooleanField(required=False, label="Email the event's contact")
+    field_order = ['called_off_by', 'note', 'notify']
+
+    def __init__(self, *args, officer, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not officer:
+            del self.fields['called_off_by'], self.fields['notify']
+
+
+class ReopenForm(StepForm):
+    """Reopen an event: why, and which status to go back to when there is a choice."""
+    to = forms.ChoiceField(label="Goes back to")
+    field_order = ['to', 'note']
+
+    def __init__(self, *args, choices, **kwargs):
+        super().__init__(*args, reason_required=True, **kwargs)
+        self.fields['to'].choices = [(state.value, state.label) for state in choices]
+        self.fields['to'].initial = choices[0].value
+
+
 class EventDenialForm(forms.ModelForm):
-    """Deny an event: an optional reason, and whether to email it to the contact."""
+    """Decline a request: an optional reason, and whether to email it to the contact."""
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
-            Field('cancelled_reason', label="Reason for cancellation (optional)", css_class="col-md-6"),
+            Field('cancelled_reason', label="Reason (optional)", css_class="col-md-6"),
             Field('send_email', css_class=""),
-            HTML('Please note that the reason will be included in the cancellation email to the event contact. <p />'),
+            HTML('Please note that the reason will be included in the email to the event contact. <p />'),
             FormActions(
-                Submit('save', 'Deny event'),
+                Submit('save', 'Decline event'),
             ),
         )
         super(EventDenialForm, self).__init__(*args, **kwargs)
 
-    send_email = forms.BooleanField(required=False, label="Send cancellation email to event contact")
+    send_email = forms.BooleanField(required=False, label="Email the event contact")
 
     class Meta:
         model = BaseEvent
@@ -492,7 +553,6 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
                 'Name and location',
                 'event_name',
                 DynamicFieldContainer('kind', 'subtype', 'visibility'),
-                'event_status',
                 'location',
                 'lnl_contact',
                 Field('description'),
@@ -605,14 +665,10 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
             enable=('lnl_contact',)
         )
         
-        change_event_status = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_status', instance),
-            enable=('event_status',)
-        )
 
     class Meta:
         model = Event
-        fields = ('event_name', 'event_status', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org', 'billed_in_bulk', 'contact',
+        fields = ('event_name', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org', 'billed_in_bulk', 'contact',
                   'org', 'datetime_setup_complete', 'datetime_start', 'datetime_end', 'lighting', 'lighting_reqs',
                   'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices', 'otherservice_reqs', 'kind',
                   'subtype', 'visibility')
@@ -658,12 +714,14 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
 
     def __init__(self, request_user, *args, **kwargs):
         super(InternalEventForm2019, self).__init__(request_user, *args, **kwargs)
+        if self.instance.pk:
+            self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
         tabs = (
             Tab(
                 'Name and location',
                 'event_name',
                 DynamicFieldContainer('kind', 'subtype', 'visibility'),
-                'event_status',
+                DynamicFieldContainer('starts_as'),
                 'location',
                 'lnl_contact',
                 'pricelist',
@@ -718,6 +776,11 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
         self.helper.layout = Layout(*tabs)
 
 
+    def _post_clean(self):
+        super()._post_clean()
+        if self.instance.pk is None and self.cleaned_data.get('starts_as'):
+            self.instance.state = self.cleaned_data['starts_as']
+
     class FieldAccess(KindAccess):
         def __init__(self):
             pass
@@ -769,10 +832,8 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
             enable=('lnl_contact',)
         )
         
-        change_event_status = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_status', instance),
-            enable=('event_status',)
-        )
+        starts_as = FieldAccessLevel(lambda user, instance: instance is None, enable=('starts_as',))
+        started = FieldAccessLevel(lambda user, instance: instance is not None, exclude=('starts_as',))
 
         change_entered_into_workday = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.bill_event', instance),
@@ -796,7 +857,7 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
 
     class Meta:
         model = Event2019
-        fields = ('event_name', 'event_status', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org',
+        fields = ('event_name', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org',
                   'billed_in_bulk', 'contact', 'org', 'datetime_setup_complete', 'datetime_start',
                   'datetime_end', 'kind', 'subtype', 'visibility',
                   'entered_into_workday', 'send_survey', 'max_crew','cancelled_reason',
@@ -820,6 +881,9 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
                                    help_text="Starts as officers only and opens up by kind when the event is "
                                              "approved. Choose one here to keep it.")
     contact = AutoCompleteSelectField('Users', required=False)
+    starts_as = forms.ChoiceField(
+        label="Has the client asked?", required=False, initial=State.REQUESTED.value,
+        choices=((State.REQUESTED.value, "Yes, it is requested"), (State.EXPECTED.value, "Not yet, but we expect it")))
     lnl_contact = AutoCompleteSelectField('Members', label="LNL contact", required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Client to bill")
@@ -844,15 +908,18 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
 
 
 class EventReviewForm(forms.ModelForm):
-    """Review for billing: confirm the clients, the client to bill and the internal notes."""
+    """Review for billing: confirm the clients, the client to bill and the internal notes. The note goes in the status
+    log, and is required when a warning asks for a reason."""
 
     def __init__(self, *args, **kwargs):
         event = kwargs.pop('event')
+        cautions = kwargs.pop('cautions', ())
         self.helper = FormHelper()
         self.helper.layout = Layout(
             'org',
             'billing_org',
             Field('internal_notes', css_class="col-md-6", size="15"),
+            'note',
             FormActions(
                 HTML('<h4> Does this look good to you?</h4>'),
                 Submit('save', 'Yes!', css_class='btn btn-primary'),
@@ -862,6 +929,11 @@ class EventReviewForm(forms.ModelForm):
             ),
         )
         super(EventReviewForm, self).__init__(*args, **kwargs)
+        # An event that is never billed, such as a training, may have no client.
+        self.fields['org'].required = event.kind.billable
+        if any(caution.reason for caution in cautions):
+            self.fields['note'].required = True
+            self.fields['note'].label = "Reason"
 
     class Meta:
         model = Event
@@ -871,6 +943,8 @@ class EventReviewForm(forms.ModelForm):
         }
 
     org = AutoCompleteSelectMultipleField('Orgs', required=True, label="Client(s)")
+    note = forms.CharField(widget=forms.Textarea(attrs={'rows': 2}), required=False, label="Note",
+                           help_text="Kept in the event's status log.")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Client to bill")
 
 

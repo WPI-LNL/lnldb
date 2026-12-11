@@ -1,11 +1,15 @@
 """Admin for Home's quick links and sections, redirects and website notices."""
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.redirects.models import Redirect as BaseRedirect
 from django import forms
 from django.db.models import Case, IntegerField, When
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html
 
-from .models import HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, Notification, QuickLink, ResizedRedirect
+from .jobs import all_jobs, quiet_since
+from .models import (HOME_SECTIONS, HOME_SECTION_PLACES, HomeSection, JobRun, Notification, QuickLink,
+                     ResizedRedirect)
 
 
 class RedirectAdmin(admin.ModelAdmin):
@@ -87,3 +91,49 @@ class HomeSectionAdmin(admin.ModelAdmin):
     @admin.display(description='Seen by')
     def seen_by(self, section):
         return ', '.join(g.name for g in section.groups.all()) or 'Everyone it is for'
+
+
+def warn_if_jobs_stopped(request):
+    """Say so when the scheduled jobs haven't run for an hour, so a cron line that stops is noticed."""
+    last = quiet_since()
+    if last == 'never':
+        messages.warning(request, 'The scheduled jobs have never run here. See "Scheduled jobs" in '
+                                  'docs/develop/deploy.rst.')
+    elif last is not None:
+        messages.warning(request, 'The scheduled jobs last ran on %s. The server should run them every 15 minutes; '
+                                  'check its crontab.' % date_format(timezone.localtime(last), 'DATETIME_FORMAT'))
+
+
+@admin.register(JobRun)
+class JobRunAdmin(admin.ModelAdmin):
+    """When each scheduled job last ran, and what it said. To read; the jobs are in code (data/jobs.py)."""
+    list_display = ('name', 'due', 'started', 'went_well', 'message')
+    readonly_fields = ('name', 'started', 'finished', 'failed', 'message')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description='Due')
+    def due(self, record):
+        return next((job.schedule for job in all_jobs() if job.name == record.name), 'every 15 minutes')
+
+    @admin.display(boolean=True, description='Went well')
+    def went_well(self, record):
+        return not record.failed
+
+    def changelist_view(self, request, extra_context=None):
+        warn_if_jobs_stopped(request)
+        return super().changelist_view(request, extra_context)
+
+
+def index(request, extra_context=None, _index=admin.site.index):
+    """The admin's front page, with the same warning."""
+    if request.user.is_superuser:
+        warn_if_jobs_stopped(request)
+    return _index(request, extra_context)
+
+
+admin.site.index = index

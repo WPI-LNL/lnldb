@@ -54,7 +54,7 @@ from events.visibility import visible_to
 from finance.calculators import bill_payments, days_owed, latest_bill, received_by_event
 from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings,
                             local_day,
-                            fiscal_year_for, money, no_bill_needed_for)
+                            NoBillNeeded, fiscal_year_for, money, no_bill_needed_for)
 
 READY = 'ready'
 NO_BILL_NEEDED = 'no-bill-needed'
@@ -451,13 +451,13 @@ def _date_from_history(items):
 
 def _billing_events(user=None):
     """
-    Every event that has a stage: reviewed for billing and not yet closed,
-    with what working out its stage reads. Hidden and test events are left out
+    Every event that has a stage: of a kind that can be billed, reviewed for
+    billing and not yet closed, with what working out its stage reads. Hidden and test events are left out
     for a ``user`` who may not see them, as every event list does.
     """
     from events.models import BaseEvent
 
-    events = (BaseEvent.objects.filter(reviewed=True, closed=False)
+    events = (BaseEvent.objects.filter(reviewed=True, closed=False, kind__billable=True)
               .select_related('billing_org', 'contact')
               .prefetch_related('org', 'no_bill_needed__decided_by', 'billings__billingemail_set',
                                 'multibillings__org__user_in_charge', 'multibillings__events',
@@ -489,9 +489,10 @@ def billing_items(user=None):
 def item_for_event(event):
     """
     The item an event is part of, with its stage, or ``None`` when it has no
-    stage: not yet reviewed for billing, or closed.
+    stage: not yet reviewed for billing, closed, or of a kind that is never
+    billed.
     """
-    if event.closed or not event.reviewed:
+    if event.closed or not event.reviewed or not event.kind.billable:
         return None
     bill = latest_bill(event)
     item = multibill_item(bill) if isinstance(bill, MultiBilling) else event_item(event, bill)
@@ -504,7 +505,7 @@ def stage_of(event, bill=None):
     The stage an event's bill is at, or ``None`` when it has none. ``bill``
     saves looking it up again when the caller already has it.
     """
-    if event.closed or not event.reviewed:
+    if event.closed or not event.reviewed or not event.kind.billable:
         return None
     bill = bill if bill is not None else latest_bill(event)
     if isinstance(bill, MultiBilling):
@@ -784,12 +785,14 @@ def close_refusal(item):
 def close_item(item, user):
     """
     Close every event on ``item`` that is still open, as the event page's
-    Close button does: marked closed, by ``user``, now. The caller names the
-    change "Closed" in the events' history. Returns the events closed.
+    Close button does (:func:`events.workflow.move`). The caller names the
+    change "Closed" in the events' history. Returns the events closed. One on
+    a multi-bill that isn't reviewed is left as it is.
     """
     from events.models import BaseEvent
+    from events.states import State
+    from events.workflow import move, moves
 
-    now = timezone.now()
     closed = []
     # Fetched again through the polymorphic manager, as the event page fetches
     # the event it closes, so each is saved, and kept in its history, as the
@@ -797,12 +800,28 @@ def close_item(item, user):
     events = (BaseEvent.objects.filter(pk__in=[event.pk for event in item.events], closed=False)
               .order_by('datetime_start', 'pk'))
     for event in events:
-        event.closed = True
-        event.closed_by = user
-        event.closed_on = now
-        event.save()
-        closed.append(event)
+        if State.CLOSED in moves(event):
+            move(event, State.CLOSED, user)
+            closed.append(event)
     return closed
+
+
+def record_free_event(event, user, note=''):
+    """
+    Record *No bill needed* for an event that has just been reviewed and comes
+    to $0, with the reason it does. Returns the record, or ``None`` when the
+    event is billed, costs something, is never billed, or already has one.
+
+    The review is the check on the price, so nobody is asked again.
+    """
+    if not event.kind.billable or no_bill_needed_for(event) is not None or latest_bill(event) is not None:
+        return None
+    if money(event.cost_total) != ZERO:
+        return None
+    sga = getattr(event, 'is_sga_funded', False) and money(event.lnl_services_subtotal) != ZERO
+    return NoBillNeeded.objects.create(
+        event=event, reason=NoBillNeeded.SGA_FUNDED if sga else NoBillNeeded.NOT_APPLICABLE,
+        note=note, decided_by=user, automatic=True)
 
 
 # ---------------------------------------------------------------------------

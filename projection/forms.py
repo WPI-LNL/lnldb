@@ -13,6 +13,8 @@ from django.utils import timezone
 
 from events.fields import GroupedModelChoiceField
 from events.models import Event2019, EventKind, Location, Service
+from events.states import State
+from events.workflow import move
 from projection.models import PitInstance, PITLevel, Projectionist, PitRequest
 
 
@@ -236,13 +238,6 @@ class DateEntryFormSetBase(forms.Form):
             'billing_org': org,
             'send_survey': False
         }
-        # Approve here, since there is no way to approve many events at once.
-        if approve and user.has_perm('events.approve_event'):
-            kwargs['event_status'] = 'Confirmed'
-            kwargs['approved_by'] = user
-            kwargs['approved_on'] = timezone.now()
-            kwargs['approved'] = True
-
         date = self.cleaned_data['date']
 
         # Saturday's showing, at the Movie kind's usual times (set in the admin). Other showings are offsets from it.
@@ -266,6 +261,9 @@ class DateEntryFormSetBase(forms.Form):
             e = Event2019.objects.create(**kwargs)
             e.org.add(org)
             e.serviceinstance_set.create(service=service)
+            # Confirmed here, since there is no way to confirm many events at once.
+            if approve and user.has_perm('events.approve_event'):
+                move(e, State.CONFIRMED, user, note='Added by the bulk movie form.')
             out.append(e)
         return out
 

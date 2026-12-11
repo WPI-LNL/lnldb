@@ -1,7 +1,6 @@
-"""An event's life after it is requested: the steps, the crew, and the event page itself.
+"""An event after it is requested: the crew, the details, and the event page itself. The pages that change its status
+are in ``steps.py``.
 
-- **Steps:** approve, deny, review for billing, close, cancel, reopen. Each sets its flag on ``BaseEvent`` with who
-  and when, and records a reversion comment.
 - **Crew:** crew chiefs (``assigncc``), hours (``hours_bulk_admin``, ``hours_prefill_self``), check-in and check-out
   (``checkin``, ``checkout``, ``bulk_checkin`` for ID swipes), and crew chief report reminders.
 - **Details:** attachments, extras, one-offs, rentals, occurrences, crew chief reports (``CCRCreate`` and friends)
@@ -10,7 +9,7 @@
 - **The client's Workday form** (``WorkdayEntry``), where a client tells LNL which fund and worktag to charge.
 
 Most views check an object permission (``request.user.has_perm('events.x', event)``); the rules behind those are in
-``events/perms.py``. A closed event refuses every change.
+``events/perms.py``. A closed event refuses every change except hours and reports.
 """
 from datetime import timedelta
 from decimal import Decimal
@@ -38,14 +37,13 @@ from emails.generators import (ReportReminderEmailGenerator, EventEmailGenerator
 from slack.views import cc_report_reminder
 from slack.api import lookup_user, slack_post
 from events.forms import (
-    AttachmentForm, CCIForm, CrewAssign, EventApprovalForm,
-                          EventDenialForm, EventReviewForm, ExtraForm, InternalReportForm, MKHoursForm,
+    AttachmentForm, CCIForm, CrewAssign, ExtraForm, InternalReportForm, MKHoursForm,
                           ServiceInstanceForm, WorkdayForm, CrewCheckinForm,
                           CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventOccurrenceForm, HoursFormSet
 )
 from events import checkin as checkin_rules
 from events.progress import next_step, tab_flags
-from events.visibility import can_view, is_hidden
+from events.visibility import can_view
 from events.models import (BaseEvent, Category, CCReport, Event,
                            Event2019, EventArbitrary, EventAttachment, EventCCInstance, ExtraInstance, Hours,
                            ReportReminder, ServiceInstance, PostEventSurvey, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
@@ -55,6 +53,7 @@ from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 from pdfs.views import generate_pdfs_standalone
+from .steps import buttons
 from ..cal import generate_ics
 
 
@@ -63,172 +62,6 @@ def check_can_view(user, event):
     everything that shows the same details."""
     if not can_view(user, event):
         raise PermissionDenied
-
-
-@login_required
-@permission_required('events.approve_event', raise_exception=True)
-def approval(request, id):
-    """ Approve an event (agree to provide services for the event) """
-    context = {'msg': "Approve event"}
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.approve_event', event):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if event.approved:
-        messages.add_message(request, messages.INFO, 'Event has already been approved!')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    is_event2019 = isinstance(event, Event2019)
-    context['is_event2019'] = is_event2019
-    if is_event2019:
-        mk_serviceinstance_formset = inlineformset_factory(BaseEvent, ServiceInstance, extra=3, exclude=[])
-        mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=event)
-
-    if request.method == 'POST':
-        form = EventApprovalForm(request.POST, instance=event)
-        if is_event2019:
-            services_formset = mk_serviceinstance_formset(request.POST, request.FILES, instance=event)
-        if form.is_valid() and (not is_event2019 or services_formset.is_valid()):
-            e = form.save(commit=False)
-            e.approved = True
-            e.approved_on = timezone.now()
-            e.approved_by = request.user
-            e.event_status = "Confirmed"
-            e.publish()
-            e.save()
-            form.save_m2m()
-            if is_event2019:
-                services_formset.save()
-            set_revision_comment("Approved", form)
-
-            # Tell the officer, and email the VP. The client is no longer emailed automatically.
-            messages.add_message(request, messages.INFO, 'Approved Event: No longer auto notifying clients. Please give them the good news!')
-            email_body = '"%s" has been approved!' % event.event_name
-            email = DLEG(subject="Event Approved", to_emails=[settings.EMAIL_TARGET_VP_DB], body=email_body)
-            email.send()
-
-            return HttpResponseRedirect(reverse('events:detail', args=(e.id,)))
-        else:
-            context['form'] = form
-            if is_event2019:
-                context['services_formset'] = services_formset
-    else:
-        # Warn about the client's other events that were billed and never paid (and aren't closed or cancelled).
-        unbilled_events = BaseEvent.objects.filter(org__in=event.org.all())\
-                                       .exclude(billings__date_paid__isnull=False)\
-                                       .filter(billings__date_billed__isnull=False)\
-                                       .filter(closed=False)\
-                                       .filter(cancelled=False)\
-                                       .filter(kind__counts_in_stats=True)\
-                                       .distinct()
-        # Name only the events this officer may see; the rest are counted, not named (#426).
-        named, hidden = [], 0
-        for unbilled in unbilled_events:
-            if is_hidden(unbilled) and not request.user.has_perm('events.view_hidden_event', unbilled):
-                hidden += 1
-            else:
-                named.append(str(unbilled))
-        if hidden:
-            named.append("%d hidden event%s" % (hidden, "" if hidden == 1 else "s"))
-        if event.org.exists() and named:
-            messages.add_message(request, messages.WARNING, "Organization has unbilled events: %s" % ", ".join(
-                named))
-        for org in event.org.filter(delinquent=True):
-            messages.add_message(request, messages.WARNING, "The client '%s' has been marked as delinquent. \
-                    This means that the client has one or more long-outstanding bills which they should be required to \
-                    pay before you approve this event." % org)
-        context['form'] = EventApprovalForm(instance=event)
-        if is_event2019:
-            context['services_formset'] = mk_serviceinstance_formset(instance=event)
-    return render(request, 'form_crispy_approval.html', context)
-
-
-@login_required
-def denial(request, id):
-    """ Deny an prospective event (LNL will not provide services for the event) """
-    context = {'msg': "Deny event"}
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.decline_event', event):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if event.cancelled:
-        messages.add_message(request, messages.INFO, 'Event has already been cancelled!')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-    if request.method == 'POST':
-        form = EventDenialForm(request.POST, instance=event)
-        if form.is_valid():
-            set_revision_comment("Denied", form)
-            e = form.save(commit=False)
-            e.cancelled = True
-            e.cancelled_by = request.user
-            e.cancelled_on = timezone.now()
-            e.closed = True
-            e.closed_by = request.user
-            e.closed_on = timezone.now()
-            e.save()
-            messages.add_message(request, messages.INFO, 'Denied Event')
-            if e.contact and e.contact.email and form.cleaned_data['send_email']:
-                email_body = 'Sorry, but your event "%s" has been denied. \n Reason: "%s"' % (
-                    event.event_name, event.cancelled_reason)
-                email = DLEG(subject="Event Denied", to_emails=[e.contact.email], body=email_body,
-                             bcc=[settings.EMAIL_TARGET_VP_DB])
-                email.send()
-            elif (not e.contact or not e.contact.email):
-                messages.add_message(request, messages.INFO,
-                                     'Event Denied. No contact info on file for denial. Please give them the bad news.')
-            else:
-                messages.add_message(request, messages.INFO, 'Event Denied. No email sent.')
-            return HttpResponseRedirect(reverse('events:detail', args=(e.id,)))
-    form = EventDenialForm(instance=event)
-    context['form'] = form
-    return render(request, 'form_crispy.html', context)
-
-
-@login_required
-def review(request, id):
-    """ Review an event for billing """
-    context = {'h2': "Review event for billing"}
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.review_event', event):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if event.reviewed:
-        messages.add_message(request, messages.INFO, 'Event has already been reviewed!')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-    context['event'] = event
-
-    if request.method == 'POST':
-        form = EventReviewForm(request.POST, instance=event, event=event)
-        if form.is_valid():
-            set_revision_comment("Reviewed for billing", form)
-            e = form.save(commit=False)
-            e.reviewed = True
-            e.reviewed_on = timezone.now()
-            e.reviewed_by = request.user
-            e.event_status = "Post Event"
-            e.save()
-            form.save_m2m()
-            # Drop the empty hours rows check-in made for people who never filled them in.
-            Hours.objects.filter(event=e, hours__isnull=True).delete()
-            # Anyone still checked in is checked in no longer.
-            if isinstance(e, Event2019):
-                e.crew_attendance.filter(active=True).update(active=False)
-            messages.add_message(request, messages.INFO, 'Event has been reviewed and is ready for billing!')
-
-            return HttpResponseRedirect(reverse('events:detail', args=(e.id,)) + "#billing")
-        else:
-            context['formset'] = form
-    else:
-        form = EventReviewForm(instance=event, event=event)
-        context['formset'] = form
-    return render(request, 'event_review.html', context)
 
 
 @login_required
@@ -326,74 +159,6 @@ def remindall(request, id):
 
 
 @login_required
-@require_POST
-def close(request, id):
-    """ Close an event (not to be confused with cancel). POST only. """
-    set_revision_comment("Closed", None)
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.close_event', event):
-        raise PermissionDenied
-    event.closed = True
-    event.closed_by = request.user
-    event.closed_on = timezone.now()
-
-    event.save()
-
-    return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-
-@login_required
-@require_POST
-def cancel(request, id):
-    """ Cancel an event (LNL will no longer provide services for this event). POST only. """
-    set_revision_comment("Cancelled", None)
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.cancel_event', event):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    event.cancelled = True
-    event.cancelled_by = request.user
-    event.cancelled_on = timezone.now()
-    event.save()
-
-    if request.POST.get('notify', '') == "on":
-        if event.contact and event.contact.email:
-            targets = [event.contact.email]
-            email_body = 'The event "%s" has been cancelled by %s. If this is incorrect, please contact our vice president ' \
-                    'at lnl-vp@wpi.edu.' % (event.event_name, str(request.user))
-            if request.user.email:
-                email_body = email_body[:-1]
-                email_body += " or try them at %s." % request.user.email
-            email = DLEG(subject="Event Cancelled", to_emails=targets, body=email_body, bcc=[settings.EMAIL_TARGET_VP])
-            email.send()
-            messages.add_message(request, messages.INFO, 'Event Closed and Client Notification Sent')
-        else:
-            messages.add_message(request, messages.INFO, 'Event Closed. Client email not found. Client has not been notified.')
-    else:
-        messages.add_message(request, messages.INFO, 'Event Closed. Client has not been notified.')
-    return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-
-@login_required
-@require_POST
-def reopen(request, id):
-    """ Reopen an event that has already been closed. POST only. """
-    set_revision_comment("Reopened", None)
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.reopen_event', event):
-        raise PermissionDenied
-    event.closed = False
-    event.closed_by = None
-    event.closed_on = None
-
-    event.save()
-
-    return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-
-@login_required
 def rmcrew(request, id, user):
     """
     Remove a user from the list of crew members who attended an event (pre-2019 events only)
@@ -456,9 +221,7 @@ def hours_bulk_admin(request, id):
     if not (request.user.has_perm('events.edit_event_hours') or
             request.user.has_perm('events.edit_event_hours', event)):
         raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    # A closed event still takes hours: it may have closed by itself before everyone's were in.
     context['event'] = event
     context['oldevent'] = isinstance(event, Event)
 
@@ -1026,6 +789,7 @@ def viewevent(request, id):
 
     context['event'] = event
     context['next_step'] = next_step(event)
+    context['steps'] = buttons(request.user, event)
     context['tab_flags'] = tab_flags(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)

@@ -262,7 +262,7 @@ def hours_bulk(request, eventid):
 
 
 class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
-    """The post-event survey a client gets by email. Open for an approved, finished, unclosed event, for 60 days
+    """The post-event survey a client gets by email. Open once an event LNL did is over, closed or not, for 60 days
     after it ends, once per person."""
     model = PostEventSurvey
     form_class = PostEventSurveyForm
@@ -272,7 +272,7 @@ class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
         kwargs = super(PostEventSurveyCreate, self).get_form_kwargs()
         now = timezone.now()
         kwargs['event'] = get_object_or_404(
-            BaseEvent.objects.exclude(closed=True).filter(approved=True, datetime_end__lt=now),
+            BaseEvent.objects.filter(approved=True, cancelled=False, datetime_end__lt=now),
             pk=self.kwargs['eventid']
         )
         return kwargs
@@ -283,7 +283,7 @@ class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
         context['CCSS'] = 'survey'
         context['NO_FOOT'] = True
         context['event'] = get_object_or_404(
-            BaseEvent.objects.exclude(closed=True).filter(approved=True, datetime_end__lt=now),
+            BaseEvent.objects.filter(approved=True, cancelled=False, datetime_end__lt=now),
             pk=self.kwargs['eventid']
         )
         return context
@@ -299,7 +299,7 @@ class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
                 'NO_FOOT': True
             }, request))
         event = get_object_or_404(
-            BaseEvent.objects.exclude(closed=True).filter(approved=True, datetime_end__lt=timezone.now()),
+            BaseEvent.objects.filter(approved=True, cancelled=False, datetime_end__lt=timezone.now()),
             pk=kwargs['eventid']
         )
         if event.datetime_end <= (timezone.now() - timezone.timedelta(days=60)):

@@ -131,24 +131,42 @@ class EventOccurrenceInline(admin.TabularInline):
     model = models.EventOccurrence
 
 
+#: Shown, never edited: the status changes on the event's own page, which checks the move and logs it.
+STATUS_FIELDS = ['state', 'event_status', 'approved', 'approved_on', 'approved_by', 'reviewed', 'reviewed_on',
+                 'reviewed_by', 'closed', 'closed_on', 'closed_by', 'cancelled', 'cancelled_on', 'cancelled_by']
+
+
+class StatusChangeInline(admin.TabularInline):
+    """The status log, to read."""
+    model = models.StatusChange
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
 class EventAdmin(PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
-    inlines = [EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline]
+    inlines = [EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
     filter_horizontal = ('crew', 'crew_chief', 'org')
     search_fields = ['event_name']
-    readonly_fields = ['submitted_on']
+    readonly_fields = ['submitted_on', *STATUS_FIELDS]
 
 
 class Event2019Admin(PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
-    inlines = [ServiceInstanceInline, EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline]
+    inlines = [ServiceInstanceInline, EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
     filter_horizontal = ('org', 'applied_fees', 'applied_discounts')
     search_fields = ['event_name']
-    readonly_fields = ['submitted_on']
+    readonly_fields = ['submitted_on', *STATUS_FIELDS]
 
 
 class LooksLikeAnotherKind(admin.SimpleListFilter):
@@ -199,8 +217,8 @@ def change_kind(kind):
 class BaseEventAdmin(VersionAdmin, PolymorphicParentModelAdmin):
     """The admin's event list. Opening an event shows the admin for its own model, 2012 or 2019."""
     child_models = models.Event, models.Event2019
-    list_display = ('event_name', 'kind', 'visibility', 'datetime_start')
-    list_filter = ('kind', LooksLikeAnotherKind, 'visibility')
+    list_display = ('event_name', 'kind', 'state', 'visibility', 'datetime_start')
+    list_filter = ('state', 'kind', LooksLikeAnotherKind, 'visibility')
     search_fields = ['event_name']
 
     def get_actions(self, request):

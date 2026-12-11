@@ -35,17 +35,65 @@ subclasses through django-polymorphic:
 ``isinstance(event, Event2019)``: pricing, the Workday fields, check-in, occurrences. Everything that points at an
 event (crew chiefs, hours, reports, attachments, bills) points at ``BaseEvent``.
 
+Statuses
+--------
+
+``BaseEvent.state`` is where an event stands. The statuses are fixed in ``events/states.py``, because the workflow, the
+scheduled jobs and finance depend on exactly these.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Status
+     - Meaning
+     - Can become
+   * - Expected
+     - We know it is coming; the client hasn't asked yet
+     - Requested, Accepted, Confirmed, Cancelled
+   * - Requested
+     - The client has asked; LNL hasn't answered
+     - Accepted, Confirmed, Declined, Cancelled
+   * - Accepted
+     - LNL will do it; the client hasn't committed
+     - Confirmed, Cancelled, back to Requested
+   * - Confirmed
+     - Both sides are committed
+     - Happened, Reviewed (early, with a reason), Cancelled, back to Accepted
+   * - Happened
+     - Over; waiting on reports, hours and review
+     - Reviewed, back to Confirmed
+   * - Reviewed
+     - Finance's to bill
+     - Closed, or back to before the review while it has no bill
+   * - Closed
+     - Paid, or nothing owed. Locked, except for reports and hours
+     - Reviewed (reopen)
+   * - Declined
+     - LNL said no before saying yes
+     - The status it had, or an earlier one (reopen)
+   * - Cancelled
+     - Called off by either side
+     - The same, or Reviewed to bill costs still owed
+
+**Every change goes through** ``events.workflow.move``, which checks the move exists, keeps the old flags in step and
+writes a ``StatusChange`` (who, when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is the table.
+``events/views/steps.py`` has the pages, and ``steps.buttons`` decides what the event page offers. Warnings (no client,
+a missing report, an event that isn't over) never stop a move. Some ask for a reason, which goes in the log.
+
+The old fields (``approved``, ``reviewed``, ``closed``, ``cancelled``, each with who and when, and ``event_status``)
+follow the status until every reader has moved. Code that still sets one moves the status with it, but nothing in the
+site does.
+
 An event's life
 ---------------
 
-1. **Requested.** An officer makes it with *New event* (``events.views.mkedrm.eventnew``), or the client asks by
-   email or the workorder (the workorder is being rebuilt with the events overhaul). ``event_status`` is a free label
-   (Pre-Request, Prospective, Incoming, Confirmed, Post Event; ``EVENT_STATUSES`` in settings) that only sorts the
-   lists.
-2. **Approved** or **denied** by the VP (``flow.approval``, ``flow.denial``). Until then only officers and the people
-   tied to it see it; approving shows it to whoever its kind says (see "Who can see an event"). Approving can change the services and
-   times, warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the
-   contact to the client; an officer does that on the client's page. Denying cancels and closes the event, and can email the reason to the contact.
+1. **Requested.** An officer makes it with *New event* (``events.views.mkedrm.eventnew``), as Requested, or Expected if
+   the client hasn't asked yet.
+2. **Accepted**, **confirmed** or **declined.** Only officers and the people tied to it see it until it is confirmed
+   (``steps.approval``), which shows it to whoever its kind says (see "Who can see an event") unless the officer keeps
+   it hidden. Confirming can change the services and times, warns about the client's unpaid bills and delinquent
+   clients, and emails the VP list. It never adds the contact to the client; an officer does that on the client's page.
+   Declining can email the reason to the contact.
 3. **Crewed.** Crew chiefs are added per category (``flow.assigncc``); each is told by email, Slack or both
    (``events/signals.py``), as their preferences say. Crew check in and out (``flow.checkin``, ``flow.checkout``,
    or ID swipes at the door with ``flow.bulk_checkin``), and checking out records their hours. Check-in is on the
@@ -54,17 +102,25 @@ An event's life
    in to it; a chief's own setup time and place are optional.
 4. **Reported.** Each chief writes a CC report, until ``CCR_DAY_DELTA`` days (30) after the event ends. Officers can
    remind one chief or all of them (``flow.reviewremind``, ``flow.remindall``).
-5. **Reviewed for billing** (``flow.review``): the clients and client to bill are confirmed. Empty hours rows are
-   dropped, and anyone still checked in is checked out.
-6. **Billed and paid.** From here finance takes over: the Billing page, bills, multi-bills, the client's Workday form
+5. **Happened.** A scheduled job sets this once the end has passed (``events/jobs.py``).
+6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Empty hours rows are
+   dropped, and anyone still checked in is checked out. An event that comes to $0 gets *No bill needed* here.
+7. **Billed and paid.** Finance takes over: the Billing page, bills, multi-bills, the client's Workday form
    (``flow.WorkdayEntry``) and payments. See :doc:`finance`.
-7. **Closed** (``flow.close``): done and locked. A closed event refuses every change until it is reopened
-   (``flow.reopen``). **Cancelled** (``flow.cancel``) can happen at any point before.
+8. **Closed**, by the Treasurer from the Billing page, or by the scheduled job when there is nothing to bill.
 
-``BaseEvent.status`` turns the flags and bills into the one word lists show (Awaiting Approval, Approved, Awaiting
-Review, To Be Billed, Awaiting Payment, Paid, Closed, Cancelled). ``events.progress.next_step`` says the same thing as
-a sentence for the top of the event page, including who it is waiting on. ``events.progress.tab_flags`` puts the same
-thing on the tab it concerns: crew chiefs still needed on Crew before the event, reports still due on Reports after it.
+**Cancelled** can happen any time before it has happened. Officers can cancel any event; the contact and the client's
+people can cancel their own, and the VP is told. Whoever is assigned to it is told, and again if it is reopened.
+
+**Not ours, keep on calendar** is for an event that still happens without LNL. It becomes a Placeholder on the same row,
+keeps its status, shows to members, and drops out of the crew and billing lists.
+
+*Never settled*, in the event list, is the clean-up list: requests whose date passed without an answer.
+
+``BaseEvent.status`` is the word pages and calendars show: the status, and once the event is reviewed, where its bill is
+(To Be Billed, Awaiting Payment, Paid). ``events.progress.next_step`` says what happens next as a sentence for the top of the
+event page. ``events.progress.tab_flags`` puts the same thing on the tab it concerns: crew chiefs still needed on Crew
+before the event, reports still due on Reports after it.
 
 Price
 -----
@@ -106,9 +162,10 @@ The ties, in short:
    * - Person
      - Gets on that event or client
    * - Crew chief
-     - View, edit text and times, attachments, reports, hours, billing details, charges, sensitive notes, cancel
+     - View, edit text and times, attachments, reports, hours, billing details, charges, sensitive notes
    * - Contact, submitter, client's associated people
-     - View, edit text and times, attachments, reports, fund and billing details, cancel
+     - View, edit text and times, attachments, reports, fund and billing details. The contact and the client's people
+       can also cancel it until it has happened; the submitter can't
    * - Client's owner
      - The above, plus changing the contact and client
    * - Anyone with hours on it
@@ -142,7 +199,7 @@ admin. Code reads a kind's boxes, never its name:
    * - Box
      - What reads it
    * - ``billable``
-     - Nothing yet; finance's Billing page from stage 1.2 of the overhaul
+     - Finance's Billing page and figures, the $0 review, and closing by itself
    * - ``needs_crew``
      - *Needs a chief*, on the list, Home and the event page
    * - ``client_facing``
@@ -156,7 +213,7 @@ admin. Code reads a kind's boxes, never its name:
    * - ``needs_cc_report``
      - Which chiefs owe a report
    * - ``default_visibility``
-     - Who can see one once it is approved; a sub-type can have its own
+     - Who can see one once it is confirmed; a sub-type can have its own
    * - ``default_location``, ``default_start``, ``default_end``
      - A new event's place and times, and the bulk movie form's
 
@@ -186,7 +243,7 @@ Who can see an event
    * - Officers only
      - The same. Every event starts here
 
-Approving an event moves it to its kind's visibility, unless an officer (``events.edit_event_visibility``) chose one,
+Confirming an event moves it to its kind's visibility, unless an officer (``events.edit_event_visibility``) chose one,
 which then stays. People tied to an event see its page whatever the visibility. A cancelled event drops off the public
 list, calendar, feeds and API, and stays on members' pages.
 
@@ -213,6 +270,9 @@ Pages
    * - ``/db/events/view/<id>/``
      - The event page (template ``uglydetail.html``)
      - ``flow.viewevent``
+   * - ``/db/events/status/<id>/<to>/`` and ``approve``, ``deny``, ``review``, ``cancel``, ``reopen``
+     - One status change each
+     - ``views/steps.py``
    * - ``/db/events/mk/``, ``/db/events/edit/<id>/``
      - New and edit
      - ``views/mkedrm.py``
@@ -281,8 +341,20 @@ Models
 
 -----
 
+Workflow
+--------
+.. automodule:: events.workflow
+    :members:
+
+.. automodule:: events.states
+    :members:
+
 Views
 -----
+.. automodule:: events.views.steps
+    :members:
+    :undoc-members:
+
 .. automodule:: events.views.flow
     :members:
     :undoc-members:
