@@ -190,7 +190,7 @@ Headings, buttons and labels are in sentence case. Names keep their capitals: LN
 
 Every members' page has the same frame: the navbar of areas, the open area's tabs, sometimes a row of views, then the page header with its title on the left and its actions on the right. The tab row is for going somewhere. The page header is for doing something.
 
-Filters sit in one grey bar above the list they change. Lists are tables or row lists at full width. A page that is one form is kept narrow enough to read.
+Filters sit in one grey bar above the list they change. Lists are tables or row lists at full width. A page that is one form is kept narrow enough to read. A long form is one page in sections, in the order the person has the answers, never tabs that hide required boxes. When it is long enough to need it, its sections are listed at the left, marking the one on screen and how many boxes in each need fixing, and Save stays at the foot of the screen.
 
 Below 768px the event list becomes a stack of labelled lines. Tabs and views scroll sideways and never wrap.
 
@@ -210,6 +210,7 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 - **Buttons:** blue for the one main action of a group, soft blue for changing what is on the page (*Edit*, *Edit schedule*, *Add report*), soft grey for any other, a link for quiet ones, a red link for removing, and solid red only on the last step of a delete. The grey one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert.
 - **Tables and row lists:** column names in small capitals on a grey band, and every second row lightly tinted. Filling a whole row with colour is for a problem (an expired or delinquent record), never for a category.
 - **A record's tabs:** the event page's. Every tab starts with a section heading, its Edit button at the right. A tab's name can carry a count of what is in it, or an amber tag for what is missing (*4 needed*, *1 due*), never both.
+- **A folded section:** a part of a form whose defaults are nearly always right (the event form's Billing), closed under one line that says what it holds, with *Change* to open it. It opens by itself when something in it is wrong.
 - **What happens next:** one sentence under an event's facts, tinted in its status label's colour, with an icon.
 - **Tags:** small, square and tinted by meaning. The event status label has the same shape.
 - **The partition switch, the Projection bar and the Projection tag:** see *The two sides*.

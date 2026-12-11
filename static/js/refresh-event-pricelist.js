@@ -11,13 +11,18 @@ document.addEventListener('DOMContentLoaded', function () {
         // Someone who can't change the event's charges sees the services as plain text.
         if (!servicesContainer) return;
         const fields = servicesContainer.querySelectorAll('select[id$="-service"]');
+        // Each box keeps its own empty choice ("Choose a service").
+        const blank = field => {
+            const first = field.querySelector('option[value=""]');
+            field.replaceChildren(new Option(first ? first.textContent : '---------', '', true, true));
+        };
         if (!serviceList) {
-            fields.forEach(field => field.innerHTML = '<option value selected>---------</option>');
+            fields.forEach(blank);
             return;
         }
         fields.forEach(field => {
             const preserveValue = field.value;
-            field.innerHTML = '<option value selected>---------</option>';
+            blank(field);
             serviceList.forEach(item => {
                 const option = document.createElement('option');
                 option.value = item.id;

@@ -13,24 +13,29 @@ Using the Event Editor
 To access the event editor, start from the `LNLDB <https://lnl.wpi.edu/db/>`_, then select `Events` in the
 navigation bar and click `Add event` on the right.
 
-#. **Name and Location:** All the basic information for the event goes here. This includes the event name, location, and
-   description. Check the help text below each field for additional information and clarification on what each option
-   does.
-#. **Contact:** Three boxes say who the event is for. The *requester* is the one person LNL talks to about it, and the
-   client emails go to them. The *clients* are the organizations it is for. The *payer* is the organization that is
-   billed, which can be different from the clients. Left empty, a new event gets the payer its program or kind names, if
-   there is one. Type a name in a box and pick it from the results. If the requester
-   isn't a member of one of the clients, you are asked after saving whether to add them. Only do that for someone who
-   should see that client's events and billing.
-#. **Scheduling:** The start and end. If only the date is known, tick `Time not known yet`; pages then show the date
-   with "time TBD". Fill in `Setup complete by` only when the client gave a real deadline. Plan LNL's own setup as an
-   occurrence named "Setup" on the event's `Schedule` tab, so setup crew can check in to it.
-#. **Services:** This is where you select which services LNL is providing for the event.
+The editor is one page, in the order a request usually comes in. The list at the left jumps to each part, and if
+something needs fixing when you save, it says which part it is in. Check the help text under each box for what it does.
 
-.. tip::
-    If you need to add more than 3 services to an event, start by filling out the first three form fields then click
-    the `Save Changes` button at the bottom of the page. You’ll then be brought to the event page. Once you’re there,
-    click `Edit` to go back and add the additional services.
+#. **Event:** The name, the kind of event, and whether the client has asked for it yet or LNL only expects them to. An
+   event in a group or a program says so here. The description is what the client asked for, in their words.
+#. **When and where:** The start, end and location. Changing the start date moves the end date with it. If only the
+   date is known, tick `Time not known yet`; pages then show the date with "time TBD". Fill in `Setup complete by` only
+   when the client gave a real deadline. Plan LNL's own setup as an occurrence named "Setup" on the event's `Schedule`
+   tab, so setup crew can check in to it. The 25Live reference code is on the event's 25Live page.
+#. **People:** The *requester* is the one person LNL talks to about the event, and the client emails go to them. The
+   *clients* are the organizations it is for. The *LNL contact* is responsible for it overall; left empty, a new event
+   gets the officer its kind names. Type a name in a box and pick it from the results. If the requester isn't a member
+   of one of the clients, you are asked after saving whether to add them. Only do that for someone who should see that
+   client's events and billing.
+#. **Services:** What LNL is providing, one row each. `Add a service` adds another row, and the X at the end of a row
+   removes it.
+#. **Billing:** On a new event this is folded under one line saying what it will use, because the usual choices are
+   nearly always right. Click `Change` to open it. The *payer* is the organization that is billed, which can be
+   different from the clients; left empty, a new event gets the payer its program or kind names, if there is one.
+#. **Visibility and notes:** Who can see the event, whether the requester gets the survey afterwards, and internal notes
+   the client never sees.
+
+Click `Create event` (or `Save changes` when editing) at the bottom of the screen.
 
 -----
 

@@ -514,7 +514,8 @@ Pages
      - One status change each
      - ``views/steps.py``
    * - ``/db/events/mk/``, ``/db/events/edit/<id>/``
-     - New and edit
+     - New and edit, one page in sections (template ``event_form.html``; a 2012 event keeps ``form_crispy_event.html``).
+       Billing is folded on a new event. ``?group=`` or ``?program=`` starts the event in one, and Cancel goes back to it.
      - ``views/mkedrm.py``
    * - ``/db/events/duplicate/<id>/``, ``/db/events/groups/duplicate/<id>/``
      - Duplicating an event or a group

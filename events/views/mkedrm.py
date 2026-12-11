@@ -1,7 +1,8 @@
 """Making and editing events.
 
 ``eventnew`` is both the New and the Edit page. New events are always 2019 events (``events/making.py`` has what each starts
-with). Each field on the form opens by permission, and an event's services, which set its price, need
+with). A 2019 event's page is ``event_form.html``, one page in the sections ``InternalEventForm2019.SECTIONS`` lists; a
+2012 event keeps its tabs (``form_crispy_event.html``). Each field on the form opens by permission, and an event's services, which set its price, need
 ``adjust_event_charges`` like its other charges. Editing emails the VP (and the Head Projectionist if the event has
 projection), the Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a
 test event. Duplicating is in ``copies.py``.
@@ -40,8 +41,8 @@ def eventnew(request, id=None):
 
 
 def _services_formset(event):
-    """The formset class for an event's services, or a new event's with None."""
-    made = inlineformset_factory(BaseEvent, ServiceInstance, extra=3, exclude=[])
+    """The formset class for an event's services, or a new event's with None. One blank row; "Add a service" adds more."""
+    made = inlineformset_factory(BaseEvent, ServiceInstance, extra=1, exclude=[])
     made.form = curry_class(ServiceInstanceForm, event=event)
     return made
 
@@ -123,16 +124,54 @@ def _starting_values(request):
 
 def _page(request, form, services, event=None):
     """The New or Edit page. ``services`` is None for someone who may not change them, who sees them as text."""
-    if services is not None and services.is_bound and not services.is_valid():
-        messages.error(request, "Whoops! There was an error updating the services for this event.")
     is_event2019 = event is None or isinstance(event, Event2019)
-    context = {'form': form, 'msg': "Edit event" if event else "New event", 'new': event is None,
+    context = {'form': form, 'msg': "Edit event" if event else "New event", 'new': event is None, 'event': event,
                'is_event2019': is_event2019, 'kinds': _kinds(new=event is None)}
     if services is not None:
         context['services_formset'] = services
     elif is_event2019:
         context['services_read_only'] = event.serviceinstance_set.select_related('service')
-    return render(request, 'form_crispy_event.html', context, status=400 if request.method == 'POST' else 200)
+    status = 400 if request.method == 'POST' else 200
+    if not is_event2019:
+        if services is not None and services.is_bound and not services.is_valid():
+            messages.error(request, "Whoops! There was an error updating the services for this event.")
+        return render(request, 'form_crispy_event.html', context, status=status)
+    context['sections'] = _sections(form, services)
+    context['trouble'] = [section for section in context['sections'] if section['errors']]
+    context['to_fix'] = sum(section['errors'] for section in context['trouble'])
+    if event:
+        context['back_url'], context['back_label'] = event.get_absolute_url(), event.event_name
+    else:
+        context['back_url'], context['back_label'] = _back_from_new(request)
+    return render(request, 'event_form.html', context, status=status)
+
+
+def _sections(form, services):
+    """The page's sections that have something in them for this person, each with how many of its boxes need fixing.
+    Billing is folded away on a new event, where its defaults are nearly always right, unless something in it is wrong."""
+    sections = []
+    for key, title, names in InternalEventForm2019.SECTIONS:
+        present = [name for name in names if name in form.fields]
+        if key == 'services':
+            errors = 0
+            if services is not None and services.is_bound:
+                errors = len(services.non_form_errors()) + sum(1 for row in services.errors if row)
+        elif not present:
+            continue
+        else:
+            errors = sum(1 for name in present if form.errors.get(name))
+        sections.append({'key': key, 'title': title, 'errors': errors})
+    return sections
+
+
+def _back_from_new(request):
+    """Where Cancel goes on a new event, and its name: the group or program it was started from, else the event list."""
+    for name, model, url in (('group', EventGroup, 'events:group'), ('program', Program, 'events:program')):
+        started_from = model.objects.filter(pk=request.GET[name]).first() \
+            if request.GET.get(name, '').isdigit() else None
+        if started_from is not None:
+            return reverse(url, args=[started_from.pk]), str(started_from)
+    return reverse('events:list'), "Events"
 
 
 def _kinds(new):

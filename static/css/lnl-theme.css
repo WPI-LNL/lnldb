@@ -1345,6 +1345,85 @@ label, .form-label { font-weight: 700; }
     padding: 1rem 0 0;
     border-top: 1px solid var(--bs-border-color);
 }
+/* Save and Cancel stay in view at the foot of the screen on a long form (the event form). */
+.lnl-form-actions-sticky {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: 1rem;
+    padding: .75rem 0;
+    background: var(--bs-body-bg);
+}
+
+/* ---- A long form with its sections listed beside it (the event form) -------------
+   From 992px up the list stays in view at the left while the form scrolls, marks the
+   section on screen, and says which sections need fixing. Narrower, it is put away and
+   the form has the width. */
+.lnl-form-with-nav { max-width: 64rem; }
+.lnl-form-nav { display: none; }
+.lnl-form-with-nav .lnl-form-section { scroll-margin-top: 1rem; }
+@media (min-width: 992px) {
+    .lnl-form-with-nav { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 2.5rem; max-width: 76rem; }
+    .lnl-form-nav { display: block; }
+    .lnl-form-nav ul { position: sticky; top: 1rem; margin: 0; padding: 0; list-style: none; }
+}
+.lnl-form-nav a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem .5rem;
+    padding: .35rem .6rem;
+    border-radius: var(--bs-border-radius);
+    color: var(--lnl-text-soft);
+    font-size: var(--lnl-fs-body);
+    text-decoration: none;
+}
+.lnl-form-nav a:hover { background: var(--lnl-surface-soft); color: var(--bs-emphasis-color); }
+.lnl-form-nav a[aria-current] { background: var(--lnl-surface-tint); color: var(--bs-emphasis-color); font-weight: 600; }
+.lnl-form-nav .lnl-tag { font-weight: 600; }
+
+/* A section folded under one line that says what is in it (the event form's Billing):
+   the line and a Change link to open it, Hide once it is open. */
+.lnl-fold > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem 1rem;
+    padding: .55rem .75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--lnl-surface-faint);
+    cursor: pointer;
+    list-style: none;
+}
+.lnl-fold > summary::-webkit-details-marker { display: none; }
+.lnl-fold > summary:hover { background: var(--lnl-surface-soft); }
+.lnl-fold-sum { flex: 1 1 20rem; min-width: 0; }
+.lnl-fold-show, .lnl-fold-hide { color: var(--bs-link-color); font-weight: 600; }
+.lnl-fold[open] .lnl-fold-show, .lnl-fold:not([open]) .lnl-fold-hide { display: none; }
+.lnl-fold-body { padding-top: 1rem; }
+
+/* The event form's services: each row's boxes start at the top. On a phone each row is a
+   stack, the service over its detail, with the X at the top corner. */
+.lnl-event-form #services td { vertical-align: top; }
+@media (max-width: 767.98px) {
+    .lnl-event-form #services thead { display: none; }
+    .lnl-event-form #services :is(table, tbody, tr, td) { display: block; width: 100%; }
+    .lnl-event-form #services tr { position: relative; padding: .5rem 2.5rem .75rem 0; border-bottom: 1px solid var(--bs-border-color); }
+    .lnl-event-form #services td { padding: .25rem 0; border: 0; background: none; }
+    .lnl-event-form #services td.lnl-row-remove { position: absolute; top: .5rem; right: 0; width: auto; }
+    .lnl-event-form #services td:nth-child(2)::before {
+        content: "Detail";
+        display: block;
+        margin-bottom: .25rem;
+        font-weight: 600;
+    }
+}
+
+/* Two or three choices side by side under their question (the event form's "Has the client asked?"). */
+.lnl-radio-row .form-check { display: inline-block; margin-right: 1.5rem; }
+
 .lnl-repeat-dates { margin-top: .75rem; }
 .lnl-repeat-count { margin-bottom: .4rem; font-weight: 600; }
 .lnl-repeat-list {

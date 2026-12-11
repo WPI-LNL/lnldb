@@ -151,6 +151,41 @@ class EventFormTests(ViewTestCase):
         event, _ = self.make(group=group.pk)
         self.assertEqual((event.group, event.billing_org, event.location), (group, group.payer, self.location))
 
+    def test_the_page_is_one_page_in_sections(self):
+        """Every part is on the page, with nothing a new event can't have yet and no time chosen for it."""
+        page = self.client.get(reverse('events:new'))
+        self.assertEqual([section['key'] for section in page.context['sections']],
+                         ['event', 'when', 'people', 'services', 'billing', 'notes'])
+        form = page.context['form']
+        self.assertNotIn('cancelled_reason', form.fields)
+        self.assertNotIn('entered_into_workday', form.fields)
+        self.assertIsNone(form['datetime_start'].value())
+        self.assertContains(page, 'Create event')
+        self.assertNotContains(page, 'nav-tabs')
+        self.assertContains(page, '<details class="lnl-fold">')  # billing folded on a new event
+        event, _ = self.make()
+        page = self.client.get(reverse('events:edit', args=[event.pk]))
+        self.assertIn('entered_into_workday', page.context['form'].fields)
+        self.assertContains(page, '<details class="lnl-fold" open>')
+
+    def test_the_page_says_where_to_fix(self):
+        response = self.client.post(reverse('events:new'), self.data(datetime_start_0='', location='',
+                                                                     reference_code='not a code'))
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual({section['key']: section['errors'] for section in response.context['trouble']}, {'when': 3})
+        self.assertContains(response, '3 boxes need fixing', status_code=400)
+        # A mistake in billing opens it
+        response = self.client.post(reverse('events:new'), self.data(pricelist='999'))
+        self.assertContains(response, '<details class="lnl-fold" open>', status_code=400)
+
+    def test_cancel_goes_back_where_the_event_was_started(self):
+        group = EventGroup.objects.create(name='NSO')
+        page = self.client.get(reverse('events:new'), {'group': group.pk})
+        self.assertEqual((page.context['back_url'], page.context['back_label']),
+                         (reverse('events:group', args=[group.pk]), 'NSO'))
+        page = self.client.get(reverse('events:new'))
+        self.assertEqual(page.context['back_url'], reverse('events:list'))
+
     def test_a_new_25live_code_lets_go_of_the_old_link(self):
         event, _ = self.make(reference_code='2030-ABCDEF')
         Event2019.objects.filter(pk=event.pk).update(event_id=42)

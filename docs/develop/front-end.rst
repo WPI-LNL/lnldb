@@ -282,9 +282,21 @@ Form pages
 ----------
 
 A page that is only a form needs no template of its own. The view renders ``form_crispy.html`` with the ``form`` and its
-title as ``msg``, and ``helper`` when the layout isn't the form's own (a formset). An event's form in tabs is
-``form_crispy_tabs.html``, extended by the page that edits an event and the one that approves it: each lists its tabs in
-``form_tabs`` and names its button in ``form_save``.
+title as ``msg``, and ``helper`` when the layout isn't the form's own (a formset). The approval form and a 2012 event's
+edit form are in tabs, in ``form_crispy_tabs.html``: each lists its tabs in ``form_tabs`` and names its button in
+``form_save``.
+
+A long form is one page in sections instead (``lnl-form-section``, an ``h2.lnl-section-title`` each), as on the meeting
+form (``meeting_form.html``) and the event form (``event_form.html``). The event form adds two pieces a long form can
+use:
+
+- ``lnl-form-with-nav`` around an ``nav.lnl-form-nav`` and the form: from 992px up, the list of sections stays at the left,
+  each link a ``data-section`` naming its section's id, with an ``lnl-tag-danger`` saying how many boxes need fixing.
+  ``static/js/event-form.js`` marks the one on screen with ``aria-current``.
+- ``details.lnl-fold``, a section folded under one line (``lnl-fold-sum``) with *Change* and *Hide*
+  (``lnl-fold-show``, ``lnl-fold-hide``). Give it ``open`` when something in it has an error.
+
+``lnl-form-actions-sticky`` keeps Save and Cancel at the foot of the screen.
 
 A box for a phone number takes ``data-lnl-phone``: ``lnl.js`` tidies a US number to "(508) 555 0100" when the person
 leaves the box, and leaves anything else, such as an extension, as typed.

@@ -734,71 +734,40 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
 
 class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services are a formset
-    beside it.
+    beside it. The page (``site_tmpl/event_form.html``) draws the fields itself, one section after another as
+    ``SECTIONS`` lists them, so the form has no layout of its own.
 
     Fields open up by permission (``FieldAccess``): the kind, visibility, price list, fees, discounts and SGA-funded for
     officers, times and the 25Live code with ``edit_event_times``, the payer with ``edit_event_fund``, the Workday flag with ``bill_event``, the survey switch until the
     survey is sent, and the cancellation reason once the event is cancelled.
     """
 
+    # The sections of the page (site_tmpl/event_form.html), in order, and the fields in each. The page draws them; the
+    # view counts each section's errors from this, so the list beside the form can say where to look.
+    SECTIONS = (
+        ('event', "Event", ('event_name', 'kind', 'subtype', 'starts_as', 'group', 'program', 'description',
+                            'cancelled_reason')),
+        ('when', "When and where", ('datetime_start', 'datetime_end', 'time_unknown', 'datetime_setup_complete',
+                                    'location', 'reference_code')),
+        ('people', "People", ('contact', 'org', 'lnl_contact')),
+        ('services', "Services", ()),
+        ('billing', "Billing", ('billing_org', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded',
+                                'lnl_own', 'billed_in_bulk', 'entered_into_workday')),
+        ('notes', "Visibility and notes", ('visibility', 'send_survey', 'internal_notes')),
+    )
+
     def __init__(self, request_user, *args, **kwargs):
         super(InternalEventForm2019, self).__init__(request_user, *args, **kwargs)
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
+        else:
+            self.fields.pop('entered_into_workday', None)  # only the Treasurer's, once there is a bill
+        if not self.instance.cancelled:
+            self.fields.pop('cancelled_reason', None)
         if self.instance.group_id:
             # The group decides these for all its events.
             for name in ('billing_org', 'billed_in_bulk', 'lnl_own', 'program'):
                 self.fields.pop(name, None)
-        tabs = (
-            Tab(
-                'Name and location',
-                'event_name',
-                DynamicFieldContainer('kind', 'subtype', 'visibility'),
-                DynamicFieldContainer('starts_as'),
-                'location',
-                'lnl_contact',
-                DynamicFieldContainer('group', 'program'),
-                'pricelist',
-                'applied_fees',
-                'applied_discounts',
-                'is_sga_funded',
-                DynamicFieldContainer('lnl_own'),
-                'reference_code',
-                Field('description'),
-                DynamicFieldContainer('internal_notes'),
-                'cancelled_reason',
-                DynamicFieldContainer('billed_in_bulk'),
-                'entered_into_workday',
-                'send_survey',
-                active=True
-            ),
-            Tab(
-                'Contact',
-                'contact',
-                'org',
-                DynamicFieldContainer('billing_org'),
-            ),
-            Tab(
-                'Scheduling',
-                'time_unknown',
-                Div(
-                    Div(Field('datetime_start', css_class='dtp'), css_class="padleft"),
-                ),
-                Div(
-                    HTML(
-                        '<div class="float-start pushdown"><br />'
-                        '<a class="btn btn-primary" href="#" id="samedate2" title="Cascade Dates">'
-                        '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
-                        '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
-                    Div(Field('datetime_end', css_class='dtp'), css_class="padleft"),
-                ),
-                Div(Field('datetime_setup_complete', css_class='dtp', title="Setup Completed By"), css_class="padleft"),
-            ),
-        )
-        self.helper = FormHelper()
-        self.helper.form_tag = False
-        self.helper.include_media = False
-        self.helper.layout = Layout(*tabs)
 
 
     def clean(self):
@@ -928,6 +897,20 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             'internal_notes': EasyMDEEditor(),
             'cancelled_reason': TextInput(),
         }
+        labels = {
+            'event_name': "Name",
+            'pricelist': "Price list",
+            'is_sga_funded': "SGA-funded",
+            'entered_into_workday': "Entered into Workday",
+            'send_survey': "Send the survey",
+        }
+        help_texts = {
+            'pricelist': "The prices this event is charged at.",
+            'is_sga_funded': "SGA pays for all of it, so the client is charged $0.",
+            'billed_in_bulk': "Held back to go on one bill with other events, instead of a bill of its own.",
+            'entered_into_workday': "The Treasurer has made this event's Internal Service Delivery in Workday.",
+            'send_survey': "Email the requester the client survey after the event.",
+        }
 
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True),
@@ -944,30 +927,36 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     contact = AutoCompleteSelectField('Users', required=False, label="Requester", show_help_text=False,
                                       help_text="The one person LNL talks to about the event.")
     starts_as = forms.ChoiceField(
-        label="Has the client asked?", required=False, initial=State.REQUESTED.value,
+        label="Has the client asked?", required=False, initial=State.REQUESTED.value, widget=forms.RadioSelect,
         choices=((State.REQUESTED.value, "Yes, it is requested"), (State.EXPECTED.value, "Not yet, but we expect it")))
     lnl_contact = AutoCompleteSelectField(
         'Members', label="LNL contact", required=False, show_help_text=False,
         help_text="Responsible for the event overall. Left empty on a new event, it goes to the officer its kind names.")
-    org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
+    org = CustomAutoCompleteSelectMultipleField(
+        'Orgs', required=False, label="Clients", show_help_text=False,
+        help_text="The organizations it is for. Type a name and pick it from the list.")
     billing_org = AutoCompleteSelectField(
         'Orgs', required=False, label="Payer", show_help_text=False,
-        help_text="Left empty on a new event, it goes to the payer its program or kind names, if there is one.")
+        help_text="Who is billed, if not the client. Left empty on a new event, it goes to the payer its program or kind "
+                  "names, if there is one.")
     datetime_setup_complete = forms.SplitDateTimeField(
         required=False, label="Setup complete by",
         help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
+    # No starting value: a new event's times are chosen, never "now" because nobody changed them.
+    datetime_start = forms.SplitDateTimeField(label="Starts")
+    datetime_end = forms.SplitDateTimeField(label="Ends")
     cancelled_reason = forms.CharField(label="Reason for cancellation", required=False)
     # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
-    reference_code = forms.CharField(validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}")], required = False)
+    reference_code = forms.CharField(
+        validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}", message="A 25Live code looks like 2026-ABCDEF.")],
+        required=False, label="25Live reference code", help_text="On the event's 25Live page, like 2026-ABCDEF.")
     applied_fees = ModelMultipleChoiceField(
-        queryset=Fee.objects.all(),
+        queryset=Fee.objects.all(), label="Fees",
         widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
         required=False
     )
     applied_discounts = ModelMultipleChoiceField(
-        queryset=Discount.objects.all(),
+        queryset=Discount.objects.all(), label="Discounts",
         widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
         required=False
     )
@@ -1772,7 +1761,8 @@ class ServiceInstanceForm(forms.ModelForm):
             'detail': EasyMDEEditor(attrs={"show_preview":False}),
         }
 
-    service = ModelChoiceField(queryset=Service.objects.filter(enabled_event2019=True))
+    service = ModelChoiceField(queryset=Service.objects.filter(enabled_event2019=True), empty_label="Choose a service",
+                               widget=forms.Select(attrs={'class': 'form-select'}))
 
 class EventOccurrenceForm(forms.ModelForm):
     """One part of a multi-part event: name, start, end, and whether it shows on calendars."""

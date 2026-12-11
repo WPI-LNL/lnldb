@@ -1,0 +1,174 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags %}
+{% load lnldb_tags %}
+{% load static %}
+{% comment %}
+    New event and Edit event (events.views.mkedrm), for a 2019 event. One page, no tabs, in the order a request comes
+    in: the event, when and where, people, services, billing, then who can see it and the notes. Each field is here only
+    if the person may see it (the form's FieldAccess), and a section with nothing in it isn't drawn. The list at the
+    left jumps to a section and says which ones need fixing. Billing is folded on a new event, under a line saying what
+    it will use (static/js/event-form.js writes that line). A 2012 event keeps form_crispy_event.html.
+{% endcomment %}
+
+{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}
+    <a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>
+{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
+
+{% block page %}
+<div class="lnl-form-with-nav">
+    <nav class="lnl-form-nav" aria-label="Parts of this form">
+        <ul>
+            {% for section in sections %}
+                <li><a href="#{{ section.key }}" data-section="{{ section.key }}">{{ section.title }}{% if section.errors %}
+                    <span class="lnl-tag lnl-tag-danger">{{ section.errors }} to fix</span>{% endif %}</a></li>
+            {% endfor %}
+        </ul>
+    </nav>
+
+    <form method="post" class="lnl-event-form" novalidate{% if new %} data-new{% endif %}>
+        {% csrf_token %}
+        {% if to_fix or form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">
+                <strong>The event isn't saved yet.</strong>
+                {% if to_fix %}
+                    {{ to_fix }} box{{ to_fix|pluralize:"es" }} need{{ to_fix|pluralize:"s," }} fixing, in
+                    {% for section in trouble %}{% if not forloop.first %}{% if forloop.last %} and {% else %}, {% endif %}{% endif %}<a href="#{{ section.key }}" class="alert-link">{{ section.title }}</a>{% endfor %}.
+                {% endif %}
+                {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+            </div>
+        {% endif %}
+
+        {% if form.cancelled_reason %}
+            <section class="lnl-form-section" aria-labelledby="cancelled-title">
+                <h2 class="lnl-section-title" id="cancelled-title">Cancelled</h2>
+                {{ form.cancelled_reason|as_crispy_field }}
+            </section>
+        {% endif %}
+
+        <section class="lnl-form-section" id="event" aria-labelledby="event-title">
+            <h2 class="lnl-section-title" id="event-title">Event</h2>
+            {{ form.event_name|as_crispy_field }}
+            {% if form.kind %}
+                <div class="row g-3">
+                    <div class="col-sm-6">{{ form.kind|as_crispy_field }}</div>
+                    <div class="col-sm-6">{{ form.subtype|as_crispy_field }}</div>
+                </div>
+            {% endif %}
+            {% if form.starts_as %}<div class="lnl-radio-row">{{ form.starts_as|as_crispy_field }}</div>{% endif %}
+            {% if form.group or form.program %}
+                <div class="row g-3">
+                    {% if form.group %}<div class="col-sm-6">{{ form.group|as_crispy_field }}</div>{% endif %}
+                    {% if form.program %}<div class="col-sm-6">{{ form.program|as_crispy_field }}</div>{% endif %}
+                </div>
+            {% endif %}
+            {{ form.description|as_crispy_field }}
+        </section>
+
+        <section class="lnl-form-section" id="when" aria-labelledby="when-title">
+            <h2 class="lnl-section-title" id="when-title">When and where</h2>
+            <div class="row g-3">
+                <div class="col-md-6">{{ form.datetime_start|as_crispy_field }}</div>
+                <div class="col-md-6">{{ form.datetime_end|as_crispy_field }}</div>
+            </div>
+            {{ form.time_unknown|as_crispy_field }}
+            <div class="row g-3">
+                <div class="col-md-6">{{ form.datetime_setup_complete|as_crispy_field }}</div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-7">{{ form.location|as_crispy_field }}</div>
+                <div class="col-md-5">{{ form.reference_code|as_crispy_field }}</div>
+            </div>
+        </section>
+
+        <section class="lnl-form-section" id="people" aria-labelledby="people-title">
+            <h2 class="lnl-section-title" id="people-title">People</h2>
+            <div class="row g-3">
+                <div class="col-md-6">{{ form.contact|as_crispy_field }}</div>
+                <div class="col-md-6">{{ form.lnl_contact|as_crispy_field }}</div>
+            </div>
+            {{ form.org|as_crispy_field }}
+        </section>
+
+        <section class="lnl-form-section" id="services" aria-labelledby="services-title"
+                 data-load-pricelist-url="{% url 'events:load-pricelist' %}">
+            <h2 class="lnl-section-title" id="services-title">Services</h2>
+            {% if services_formset %}
+                <p class="lnl-section-note">What LNL is providing, one row each, with anything the crew should know about it. Extras, rentals and other charges are added on the event's page once it is saved.</p>
+                {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
+            {% else %}
+                {# Someone who can edit the event but not its charges sees the services without boxes. #}
+                <ul class="list-unstyled">
+                    {% for booked in services_read_only %}
+                        <li><strong>{{ booked.service }}</strong>{% if booked.detail %}: {{ booked.detail }}{% endif %}</li>
+                    {% empty %}
+                        <li class="lnl-empty">No services yet.</li>
+                    {% endfor %}
+                </ul>
+                <p class="lnl-section-note">Only an officer or the event's crew chiefs can change services.</p>
+            {% endif %}
+        </section>
+
+        {% for section in sections %}{% if section.key == 'billing' %}
+            <section class="lnl-form-section" id="billing" aria-labelledby="billing-title">
+                <h2 class="lnl-section-title" id="billing-title">Billing</h2>
+                <details class="lnl-fold"{% if not new or section.errors %} open{% endif %}>
+                    <summary>
+                        <span class="lnl-fold-sum" id="billing-summary">Price list, payer, fees and discounts</span>
+                        <span class="lnl-fold-show">Change</span><span class="lnl-fold-hide">Hide</span>
+                    </summary>
+                    <div class="lnl-fold-body">
+                        {% if form.billing_org or form.pricelist %}
+                            <div class="row g-3">
+                                {% if form.billing_org %}<div class="col-md-6">{{ form.billing_org|as_crispy_field }}</div>{% endif %}
+                                {% if form.pricelist %}<div class="col-md-6">{{ form.pricelist|as_crispy_field }}</div>{% endif %}
+                            </div>
+                        {% endif %}
+                        {% if form.applied_fees or form.applied_discounts %}
+                            <div class="row g-3">
+                                {% if form.applied_fees %}<div class="col-md-6">{{ form.applied_fees|as_crispy_field }}</div>{% endif %}
+                                {% if form.applied_discounts %}<div class="col-md-6">{{ form.applied_discounts|as_crispy_field }}</div>{% endif %}
+                            </div>
+                        {% endif %}
+                        <div class="row g-3 lnl-flags">
+                            {% if form.is_sga_funded %}<div class="col-md-6">{{ form.is_sga_funded|as_crispy_field }}</div>{% endif %}
+                            {% if form.lnl_own %}<div class="col-md-6">{{ form.lnl_own|as_crispy_field }}</div>{% endif %}
+                            {% if form.billed_in_bulk %}<div class="col-md-6">{{ form.billed_in_bulk|as_crispy_field }}</div>{% endif %}
+                            {% if form.entered_into_workday %}<div class="col-md-6">{{ form.entered_into_workday|as_crispy_field }}</div>{% endif %}
+                        </div>
+                    </div>
+                </details>
+            </section>
+        {% endif %}{% endfor %}
+
+        {% if form.visibility or form.send_survey or form.internal_notes %}
+            <section class="lnl-form-section" id="notes" aria-labelledby="notes-title">
+                <h2 class="lnl-section-title" id="notes-title">Visibility and notes</h2>
+                {% if form.visibility or form.send_survey %}
+                    <div class="row g-3">
+                        {% if form.visibility %}<div class="col-md-6">{{ form.visibility|as_crispy_field }}</div>{% endif %}
+                        {% if form.send_survey %}<div class="col-md-6 lnl-flags">{{ form.send_survey|as_crispy_field }}</div>{% endif %}
+                    </div>
+                {% endif %}
+                {% if form.internal_notes %}{{ form.internal_notes|as_crispy_field }}{% endif %}
+            </section>
+        {% endif %}
+
+        <div class="lnl-form-actions lnl-form-actions-sticky">
+            <button type="submit" name="save" class="btn btn-primary">{% if new %}Create event{% else %}Save changes{% endif %}</button>
+            {% include "partials/_form_cancel.html" %}
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extras %}
+    {{ form.media }}
+    {% if services_formset %}{{ services_formset.media }}{% endif %}
+    {{ kinds|json_script:"event-kinds" }}
+    <script src="{% static 'js/event-times.js' %}"></script>
+    <script src="{% static 'js/event-kind.js' %}"></script>
+    <script src="{% static 'js/refresh-event-pricelist.js' %}"></script>
+    <script src="{% static 'js/event-form.js' %}"></script>
+{% endblock %}
