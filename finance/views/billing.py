@@ -95,6 +95,10 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
             messages.error(request, "%s is marked No bill needed (%s). Undo that first to bill it."
                            % (self.event.event_name, decided.get_reason_display()))
             return HttpResponseRedirect(reverse('events:detail', args=(self.kwargs['event'],)) + "#billing")
+        if self.event.group_id:
+            messages.error(request, "%s is in the group %s, so it is billed with the rest of the group."
+                           % (self.event.event_name, self.event.group))
+            return HttpResponseRedirect(reverse('events:group', args=(self.event.group_id,)))
         # Its own bill would stand for it in finance while its share of the
         # multi-bill's payment still counted, so it would look billed twice.
         multibill = self.event.multibillings.order_by('-date_billed', '-pk').first()

@@ -37,6 +37,7 @@ add.
   continue.
 - **Payer:** The organization that will be billed. Not needed for LNL's own movies.
 - **SGA-funded:** Tick this when SGA covers another organization's showings in full.
+- **Program:** The term these movies belong to, such as *C27 Films*. Each week's showings are grouped under it.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
 - **Service:** The projection service each movie will be billed for, when another organization is showing them. It also starts as the one used last time.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included

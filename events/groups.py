@@ -1,0 +1,137 @@
+"""Programs and Groups: a Group's shared fields, reviewing it, and what its page adds up.
+
+The levels are fixed: Program, Group, Event, Occurrence. Both upper ones are optional tables of their own, so nothing
+that lists events ever meets one. A Group has exactly one payer, and its events are billed together on one multi-bill.
+
+What a Group's events share is copied onto each of them (``apply``), so everything that reads an event reads the event.
+An event's payer always matches its Group's (``BaseEvent.save`` sees to that). Its place can differ.
+"""
+from collections import Counter
+
+from django.db import transaction
+from django.utils import timezone
+
+from events.models import BaseEvent
+from events.states import State
+from events.visibility import can_view, visible_to
+from events.workflow import Caution, Refused, is_billed, move, warnings_for
+
+#: The statuses left out of a Group's review and its price.
+OFF = (State.CANCELLED, State.DECLINED)
+
+
+def visible_events_of(user, parent):
+    """The events under a Program or Group that this person can see, tied to them or not."""
+    events = parent.events.select_related('location', 'kind').order_by('datetime_start')
+    listed = set(visible_to(user, parent.events.all()).values_list('pk', flat=True)) \
+        if user.has_perm('events.view_events') else set()
+    return [event for event in events if event.pk in listed or can_view(user, event)]
+
+
+def can_open(user, parent):
+    """A Program or Group's page is for anyone who can see one of its events, and for those who edit them."""
+    return user.has_perm('events.edit_event_groups') or bool(visible_events_of(user, parent))
+
+
+def summary(events):
+    """Where a Program or Group's events stand, such as "2 confirmed, 1 requested", since it has no status itself."""
+    counts = Counter(event.state for event in events)
+    return ', '.join('%d %s' % (counts[state], state.label.lower()) for state in State if counts[state]) or 'no events'
+
+
+def why_not_join(event, group):
+    """Why an event can't join a Group, as a sentence, or None."""
+    if is_billed(event):
+        return "%s has a bill already." % event.event_name
+    if group.is_billed:
+        return "%s has its bill already." % group
+    return None
+
+
+def join(event, group, user):
+    """Put an event in a Group, or take it out (``group`` None). Joining copies what the Group's events share."""
+    from finance.billing import sync_lnl_own
+
+    if group is not None:
+        refusal = why_not_join(event, group)
+        if refusal:
+            raise Refused(refusal)
+        if group.location_id:
+            event.location = group.location
+        event.lnl_own = group.lnl_own
+    elif event.group_id and is_billed(event):
+        raise Refused("%s is on its group's bill." % event.event_name)
+    event.group = group
+    event.billed_in_bulk = bool(group is not None and event.kind.billable and not group.lnl_own)
+    event.save()
+    sync_lnl_own(event, user)
+
+
+def apply(group, user, old_location=None):
+    """Copy a changed Group onto its events: the payer and LNL's own always, and the place to those still at
+    ``old_location``, when that is given."""
+    from finance.billing import sync_lnl_own
+
+    for event in group.events.all():
+        if old_location is not None and group.location_id and event.location_id == old_location:
+            event.location = group.location
+        event.lnl_own = group.lnl_own
+        event.billed_in_bulk = event.kind.billable and not group.lnl_own
+        event.save()
+        sync_lnl_own(event, user)
+
+
+def total(events):
+    """What a Group's events come to together."""
+    return sum(event.cost_total for event in events if event.state not in OFF and event.kind.billable)
+
+
+def to_review(group):
+    """``(event, cautions)`` for each event a Group's review would review, and the ones it can't as plain cautions."""
+    found, waiting = [], []
+    for event in group.events.order_by('datetime_start'):
+        if event.state in (State.CONFIRMED, State.HAPPENED):
+            found.append((event, warnings_for(event, State.REVIEWED)))
+        elif event.state not in (State.REVIEWED, State.CLOSED, *OFF):
+            waiting.append(Caution("%s is only %s, so it can't be reviewed. Confirm, decline or cancel it first." % (
+                event.event_name, event.get_state_display().lower()), False))
+    return found, waiting
+
+
+def review(group, user, note=''):
+    """Review a Group for billing, in one step with its events. Events still to come are reviewed early and billed with
+    the rest; cancelled and declined ones are left out. If it all comes to $0, each event needs no bill."""
+    from finance.billing import record_free_event
+
+    events, waiting = to_review(group)
+    if waiting:
+        raise Refused(waiting[0].text)
+    with transaction.atomic():
+        said = 'Reviewed with the group "%s".%s' % (group, ' ' + note if note else '')
+        for event, _ in events:
+            move(event, State.REVIEWED, user, note=said)
+        group.reviewed_on, group.reviewed_by = timezone.now(), user
+        group.save()
+        reviewed = list(group.events.filter(state=State.REVIEWED))
+        if total(reviewed) == 0:
+            for event in reviewed:
+                record_free_event(event, user, note)
+    return [event for event, _ in events]
+
+
+def bill_address(group):
+    """Finance's new multi-bill page with this Group's events ticked, or None before it is reviewed or once billed."""
+    from django.urls import reverse
+    from finance.billing_forms import billable_events
+
+    if not group.reviewed_on or group.is_billed:
+        return None
+    events = billable_events(include_unmarked=True).filter(group=group).values_list('pk', flat=True)
+    return reverse('finance:multibill-new') + '?' + '&'.join('events=%d' % pk for pk in events) if events else None
+
+
+def own_or_visible(user, queryset):
+    """Filter Programs or Groups to the ones whose page this person can open from a list."""
+    if user.has_perm('events.edit_event_groups') or user.has_perm('events.view_hidden_event'):
+        return queryset
+    return queryset.filter(events__in=visible_to(user, BaseEvent.objects.all())).distinct()

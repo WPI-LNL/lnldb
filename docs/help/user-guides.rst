@@ -52,6 +52,7 @@ Events
     events/cc-report
     events/event-attachments
     events/statuses
+    events/programs-and-groups
     events/create-bill
 
 Finance (Treasurer)

@@ -2,5 +2,5 @@
 {% load lnldb_tags %}
 
 {% block list_table %}
-    {% formset_table formset add_label="Add an occurrence" name="Name" start="Start" end="End" display_on_cal="Display on calendar" %}
+    {% formset_table formset add_label="Add an occurrence" name="Name" start="Start" end="End" location="Place, if elsewhere" display_on_cal="Display on calendar" %}
 {% endblock %}

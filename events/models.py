@@ -391,6 +391,62 @@ class CalendarNote(models.Model):
         return 'calendarnote' + str(self.id) + '@lnldb'
 
 
+@reversion.register()
+class Program(models.Model):
+    """A set of groups and events that belong together, such as New Student Orientation or a term's films. It only holds
+    them: it is never staffed, billed, reviewed or checked in to, and has no status of its own (``events/groups.py``)."""
+    name = models.CharField(max_length=128)
+    lnl_contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                    verbose_name="LNL contact", related_name='programs')
+    default_payer = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True,
+                                      related_name='+', help_text="Filled in on a new event straight under it.")
+    funding_request = models.CharField(max_length=64, blank=True, help_text="The SGA request that pays for it, if any.")
+    notes = models.TextField(blank=True)
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_on', 'name']
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse('events:program', args=[self.pk])
+
+
+@reversion.register()
+class EventGroup(models.Model):
+    """Events that share a payer, and usually a place, rig and crew: the shows of one weekend, with their setup and
+    strike. They are reviewed together and billed on one multi-bill. Shared costs go on one of its events, because a
+    group has no charges of its own. ``events/groups.py`` has the rules."""
+    name = models.CharField(max_length=128)
+    program = models.ForeignKey(Program, on_delete=models.PROTECT, null=True, blank=True, related_name='groups')
+    payer = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+                              help_text="Pays for every event in the group. A show with another payer goes elsewhere.")
+    lnl_own = models.BooleanField("LNL's own events", default=False, help_text="Nobody is billed for any of them.")
+    location = models.ForeignKey('Location', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+                                 help_text="Where its events are, unless one says otherwise.")
+    notes = models.TextField(blank=True)
+    reviewed_on = models.DateTimeField(null=True, blank=True, editable=False)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                    editable=False, related_name='+')
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_on', 'name']
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse('events:group', args=[self.pk])
+
+    @property
+    def is_billed(self):
+        """Whether a multi-bill covers any of its events."""
+        return self.events.filter(multibillings__isnull=False).exists()
+
+
 @reversion.register(follow=['extrainstance_set', 'arbitraryfees'])
 class BaseEvent(PolymorphicModel):
     """What every event has, whichever model it is: name, client, contact, place, times, flags and status.
@@ -421,6 +477,9 @@ class BaseEvent(PolymorphicModel):
     submitted_on = models.DateTimeField(auto_now_add=True, db_index=True)
 
     event_name = models.CharField(max_length=128, db_index=True)
+    group = models.ForeignKey(EventGroup, on_delete=models.PROTECT, null=True, blank=True, related_name='events')
+    program = models.ForeignKey(Program, on_delete=models.PROTECT, null=True, blank=True, related_name='events',
+                                help_text="For an event in a group, the group's.")
     event_status = models.CharField(max_length=20, choices=settings.EVENT_STATUSES, default='Prospective')
     description = models.TextField(null=True, blank=True)
     location = models.ForeignKey('Location', on_delete=models.PROTECT)
@@ -566,13 +625,22 @@ class BaseEvent(PolymorphicModel):
             self.datetime_start = start.replace(hour=0, minute=0, second=0, microsecond=0)
             self.datetime_end = end.replace(hour=23, minute=59, second=0, microsecond=0)
 
+    def _settle_group(self):
+        """An event in a group always has the group's payer and program."""
+        if self.group_id:
+            self.program_id = self.group.program_id
+            if self.group.payer_id or self.group.lnl_own:
+                self.billing_org_id = self.group.payer_id
+
     def save(self, *args, **kwargs):
         self._settle_times()
+        self._settle_group()
         moved_from = self._settle_status()
         self._settle_kind_and_visibility()
         if kwargs.get('update_fields') is not None:
             kwargs['update_fields'] = {*kwargs['update_fields'], 'kind', 'visibility', 'visibility_by_hand',
-                                       'sensitive', 'test_event', 'state', *self.OLD_STATUS}
+                                       'sensitive', 'test_event', 'state', *self.OLD_STATUS, 'program',
+                                       'billing_org'}
         super().save(*args, **kwargs)
         self._remember()
         if moved_from:
@@ -793,6 +861,7 @@ class BaseEvent(PolymorphicModel):
             ("approve_event", "Confirm an event"),
             ("accept_event", "Accept an event: say LNL will do it"),
             ("call_rain_plan", "Move an event to its rain location, and back"),
+            ("edit_event_groups", "Make programs and groups, and put events in them"),
             ("decline_event", "Decline an event"),
             ("can_chief_event", "Can crew chief an event"),
             ("review_event", "Review an event for billing"),
@@ -2072,6 +2141,8 @@ class EventOccurrence(models.Model):
     name = models.CharField(max_length=64)
     start = models.DateTimeField()
     end = models.DateTimeField()
+    location = models.ForeignKey(Location, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+                                 help_text="Only if it isn't where the event is.")
     display_on_cal = models.BooleanField(default=True)
 
     # Calendar entry for this part (see BaseEvent's cal_* methods).
@@ -2084,8 +2155,8 @@ class EventOccurrence(models.Model):
         return self.event.cal_desc()
 
     def cal_location(self):
-        """The event's location."""
-        return self.event.location
+        """Its own location, or the event's."""
+        return self.location or self.event.location
 
     def cal_start(self):
         """When this part starts."""

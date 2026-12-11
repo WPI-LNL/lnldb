@@ -1,0 +1,18 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}{{ title }} | Lens and Lights at WPI{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        {% crispy form %}
+        <div class="mb-3">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}
+
+{% block extras %}{{ form.media }}{% endblock %}

@@ -5,7 +5,7 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, flow as flow_views, steps as step_views, mkedrm as mkedrm_views, indices
+from ..views import list as list_views, groups as group_views, flow as flow_views, steps as step_views, mkedrm as mkedrm_views, indices
 from pdfs import views as pdf_views
 
 
@@ -110,6 +110,16 @@ urlpatterns = [
     re_path(r'^rentals/(?P<id>[0-9a-f]+)/$', flow_views.rentals, name="rentals"),
     re_path(r'^occurrences/(?P<id>[0-9a-f]+)/$', flow_views.occurrences, name="occurrences"),
     re_path(r'^places/(?P<id>[0-9]+)/$', flow_views.places, name="places"),
+    re_path(r'^programs/$', group_views.program_list, name="programs"),
+    re_path(r'^programs/new/$', group_views.edit_program, name="program-new"),
+    re_path(r'^programs/(?P<id>[0-9]+)/$', group_views.program, name="program"),
+    re_path(r'^programs/(?P<id>[0-9]+)/edit/$', group_views.edit_program, name="program-edit"),
+    re_path(r'^groups/new/$', group_views.edit_group, name="group-new"),
+    re_path(r'^groups/(?P<id>[0-9]+)/$', group_views.group, name="group"),
+    re_path(r'^groups/(?P<id>[0-9]+)/edit/$', group_views.edit_group, name="group-edit"),
+    re_path(r'^groups/(?P<id>[0-9]+)/add/$', group_views.add_to_group, name="group-add"),
+    re_path(r'^groups/(?P<id>[0-9]+)/review/$', group_views.review_group, name="group-review"),
+    re_path(r'^groups/leave/(?P<id>[0-9]+)/$', group_views.leave_group, name="group-leave"),
     re_path(r'^rain-plan/(?P<id>[0-9]+)/$', flow_views.rain_plan, name="rain-plan"),
     re_path(r'^add-to-clients/(?P<id>[0-9]+)/$', mkedrm_views.add_to_clients, name="add-to-clients"),
     re_path(r'^enter-worktag/(?P<pk>[0-9a-f]+)/$', flow_views.WorkdayEntry.as_view(), name="worktag-form"),

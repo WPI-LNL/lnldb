@@ -114,7 +114,8 @@ def billable_events(bill=None, include_unmarked=False):
 
     Of a kind that can be billed, reviewed, still open, with no bill of their own, on no other multi-bill
     (an event on two bills would be billed twice), and not marked *No bill
-    needed*. Only events marked to be billed in bulk unless
+    needed*, and, for an event in a group, once the whole group has been
+    reviewed. Only events marked to be billed in bulk unless
     ``include_unmarked``. The events already on ``bill`` are always offered,
     so editing it can keep them.
     """
@@ -123,7 +124,8 @@ def billable_events(bill=None, include_unmarked=False):
         others = others.exclude(pk=bill.pk)
     events = (BaseEvent.objects.filter(closed=False, reviewed=True, kind__billable=True, billings__isnull=True,
                                        no_bill_needed__isnull=True)
-              .exclude(multibillings__in=others))
+              .exclude(multibillings__in=others)
+              .exclude(group__isnull=False, group__reviewed_on__isnull=True))
     if not include_unmarked:
         events = events.filter(billed_in_bulk=True)
     if bill is not None and bill.pk:

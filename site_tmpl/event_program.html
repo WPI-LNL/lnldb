@@ -1,0 +1,32 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags markdown_deux_tags %}
+
+{% block title %}{{ program }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:programs' %}">&larr; Programs</a>{% endblock %}
+{% block page_title %}{{ program }}{% endblock %}
+{% block page_sub %}Program · {{ summary }}{% endblock %}
+{% block page_actions %}
+    {% if edits %}
+        <a class="btn btn-outline-primary" href="{% url 'events:program-edit' program.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="btn btn-outline-secondary" href="{% url 'events:group-new' %}?program={{ program.pk }}">Add a group</a>
+        <a class="btn btn-outline-secondary" href="{% url 'events:new' %}?program={{ program.pk }}">Add an event</a>
+    {% endif %}
+{% endblock %}
+
+{% block page %}
+    <table class="lnl-facts-table table lnl-form-page">
+        <tr><th>LNL contact</th><td>{{ program.lnl_contact|or_dash }}</td></tr>
+        {% if program.funding_request %}<tr><th>Funding request</th><td>{{ program.funding_request }}</td></tr>{% endif %}
+        {% if edits and program.notes %}<tr><th>Notes</th><td>{{ program.notes|markdown }}</td></tr>{% endif %}
+    </table>
+    {% for group, shown, where in groups %}
+        <div class="lnl-section-head">
+            <h2 class="lnl-section-title"><a href="{{ group.get_absolute_url }}">{{ group }}</a> <span class="text-body-secondary fw-normal">{{ where }}</span></h2>
+        </div>
+        {% include 'partials/_event_rows.html' with events=shown only %}
+    {% endfor %}
+    {% if events or not groups %}
+        <div class="lnl-section-head"><h2 class="lnl-section-title">{% if groups %}Events outside a group{% else %}Events{% endif %}</h2></div>
+        {% include 'partials/_event_rows.html' with events=events only %}
+    {% endif %}
+{% endblock %}

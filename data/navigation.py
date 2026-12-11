@@ -184,6 +184,11 @@ AREAS = [
     Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/'), tabs=[
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection', 'view'), modes='view',
             paths=('/db/events/view/', '/db/events/edit/')),
+        Tab('Programs', 'events:programs', 'events.view_events',
+            paths=('/db/events/programs/', '/db/events/groups/'), actions=[
+                Link('New program', 'events:program-new', 'events.edit_event_groups', icon='plus-lg'),
+                Link('New group', 'events:group-new', 'events.edit_event_groups', icon='plus-lg'),
+            ]),
         Tab('Clients', 'orgs:list', 'events.view_org', paths=('/db/clients/',), actions=[
             Link('Add client', 'orgs:add', ADD_CLIENT, icon='plus-lg'),
             # Someone who may see clients but not add one asks for one, as before.

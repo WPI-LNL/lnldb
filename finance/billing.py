@@ -462,6 +462,9 @@ def _billing_events(user=None):
               .prefetch_related('org', 'no_bill_needed__decided_by', 'billings__billingemail_set',
                                 'multibillings__org__user_in_charge', 'multibillings__events',
                                 'multibillings__multibillingemail_set'))
+    # A group is billed together, so none of its events is ready until the whole group has been reviewed.
+    events = events.exclude(group__isnull=False, group__reviewed_on__isnull=True, billings__isnull=True,
+                            multibillings__isnull=True)
     if user is not None:
         events = visible_to(user, events)
     return events

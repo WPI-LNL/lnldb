@@ -12,7 +12,7 @@ from django.forms.models import inlineformset_factory
 from django.utils import timezone
 
 from events.fields import GroupedModelChoiceField
-from events.models import Event2019, EventKind, Location, Service
+from events.models import Event2019, EventGroup, EventKind, Location, Service
 from events.states import State
 from events.workflow import move
 from finance.billing import sync_lnl_own
@@ -141,6 +141,7 @@ class BulkCreateForm(forms.Form):
                 Field('contact'),
                 Field('billing'),
                 Field('sga_funded'),
+                Field('program'),
                 Field('location'),
                 Field('service'),
                 Field('date_first', css_class="datepick", ),
@@ -157,6 +158,7 @@ class BulkCreateForm(forms.Form):
                 Field('contact'),
                 Field('billing'),
                 Field('sga_funded'),
+                Field('program'),
                 Field('location'),
                 Field('service'),
                 Field('date_first', css_class="datepick", ),
@@ -190,6 +192,8 @@ class BulkCreateForm(forms.Form):
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
     contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
+    program = forms.CharField(label="Program", required=False, max_length=128,
+                              help_text="The term's program, such as C27 Films. It is made if there isn't one yet.")
     sga_funded = forms.BooleanField(label="SGA-funded", required=False,
                                     help_text="For another organization whose showings SGA covers in full.")
     billing = AutoCompleteSelectField('Orgs', required=False, label="Payer", help_text="Not needed for LNL's own.", plugin_options={
@@ -240,10 +244,11 @@ class DateEntryFormSetBase(forms.Form):
     sunday = forms.BooleanField(required=False, initial=True)
 
     def save_objects(self, user, contact, org, location, service, ip=None, approve=False, lnl_own=False,
-                     sga_funded=False):
+                     sga_funded=False, program=None):
         """Make a 2019 event for each ticked showing at ``location``, confirmed if asked and allowed. ``lnl_own`` makes
         them LNL's own, with nobody billed and no service. Otherwise they are billed in bulk to ``org`` with ``service``
-        booked. A week with no film name makes nothing."""
+        booked. The week's showings go in a group named for the film, under ``program`` if there is one. A week with no
+        film name makes nothing."""
         out = []
         tz = timezone.get_current_timezone()
         if not self.is_valid():
@@ -259,7 +264,7 @@ class DateEntryFormSetBase(forms.Form):
             'submitted_ip': ip,
             'location': location,
             'billed_in_bulk': not lnl_own,
-            'billing_org': org,
+            'billing_org': org if not lnl_own else None,
             'lnl_own': lnl_own,
             'is_sga_funded': sga_funded and not lnl_own,
             'lnl_contact': movie.default_lnl_contact() if movie else None,
@@ -275,9 +280,14 @@ class DateEntryFormSetBase(forms.Form):
         if dt_end <= dt_start:
             dt_end += datetime.timedelta(days=1)  # a showing that ends after midnight
 
+        group = None
         for offset_name in self.time_offsets.keys():
             if not self.cleaned_data[offset_name]:
                 continue
+            if group is None:
+                group = EventGroup.objects.create(name=self.cleaned_data['name'], program=program, payer=None if lnl_own else org,
+                                                  lnl_own=lnl_own, location=location)
+            kwargs['group'] = group
 
             offset = self.time_offsets[offset_name]
             kwargs['datetime_start'] = dt_start.astimezone(tz) + offset

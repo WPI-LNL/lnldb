@@ -785,3 +785,9 @@ The maintainer asked for every stage to be built in order without stopping for r
   - A question that has been answered can't be reworded in the admin, only retired.
   - The missing-payer notice is one weekly email to the VP list covering the next three weeks, not one per event.
   - The link's key is worked out from the event, so there is no token column to store.
+- **1.4** built 2026-12-11: Programs, Groups, an occurrence's own place, the group review and the group's bill. Leads and positions on a Group come with 1.5, its costs from finance with 1.6. Differs or added:
+  - A group needs a payer, or the "LNL's own events" tick, before it can be saved.
+  - An event still at Requested, Accepted or Expected holds up its group's review, since it can't be reviewed itself.
+  - A $0 event in a group is not marked No bill needed by itself; only a group that comes to $0 altogether is.
+  - The bulk movie form makes a group for each week's film and has a box for the term's program.
+  - One new permission, `edit_event_groups`, granted to Officer.

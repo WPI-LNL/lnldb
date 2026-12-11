@@ -1,0 +1,35 @@
+===================
+Programs and Groups
+===================
+
+Use a **group** when several events belong together and one client pays for all of them, such as five orientation shows
+sharing one rig. Use a **program** to hold groups and events that belong together but have different payers, such as all
+of orientation, or a term's films.
+
+Making them
+-----------
+
+Go to `Events` > `Programs` and click `New program` or `New group`. A group needs a payer, or a tick that its events are
+LNL's own. Then, on the group's page:
+
+- `New event in it` starts an event with the group's payer and place filled in.
+- `Add existing events` puts events you already made in the group. They take its payer and its place.
+
+Every event in a group has the group's payer. If one show has a different payer, put it in another group, or straight
+under the program.
+
+Setup and strike that several shows share are events of their own: make them as *Internal* events, with the sub-type
+*Setup* or *Strike*, inside the group. Crew check in to them like any other event.
+
+One event or a group?
+---------------------
+
+If a show over several days is one job, with the same crew and the rig left up, make it one event with an occurrence for
+each day. If the days differ, make a group with an event for each day.
+
+Reviewing and billing
+---------------------
+
+A group is reviewed all at once: click `Review group for billing` on its page. It shows every event's price and what is
+missing. Shows still to come can be included if you say why. An event that is only requested or accepted has to be
+confirmed, declined or cancelled first. The Treasurer then makes one bill for the whole group from its page.

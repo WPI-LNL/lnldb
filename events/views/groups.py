@@ -1,0 +1,167 @@
+"""The pages for Programs and Groups (``events/groups.py`` has the rules). Anyone who can see one of their events can open
+them, and sees only the events they can see. Changing them takes ``events.edit_event_groups``, and reviewing a Group
+for billing takes ``events.review_event``, as reviewing an event does."""
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from events import groups
+from events.forms import EventGroupForm, ProgramForm, StepForm
+from events.models import BaseEvent, EventGroup, Program
+from events.workflow import Refused
+from helpers.revision import set_revision_comment
+
+
+@login_required
+@permission_required('events.view_events', raise_exception=True)
+def program_list(request):
+    """Every program, and the groups that stand alone."""
+    programs = groups.own_or_visible(request.user, Program.objects.all())
+    alone = groups.own_or_visible(request.user, EventGroup.objects.filter(program__isnull=True))
+    show = [(title, [(item, groups.visible_events_of(request.user, item)) for item in items])
+            for title, items in (('Programs', programs), ('Groups on their own', alone))]
+    return render(request, 'event_programs.html', {'sections': show})
+
+
+def _open(request, model, pk):
+    item = get_object_or_404(model, pk=pk)
+    if not groups.can_open(request.user, item):
+        raise PermissionDenied
+    return item
+
+
+@login_required
+def program(request, id):
+    """One program: its groups and the events straight under it."""
+    item = _open(request, Program, id)
+    events = groups.visible_events_of(request.user, item)
+    by_group = [(group, [event for event in events if event.group_id == group.pk]) for group in item.groups.all()]
+    edits = request.user.has_perm('events.edit_event_groups')
+    return render(request, 'event_program.html', {
+        'program': item, 'summary': groups.summary(events), 'edits': edits,
+        'groups': [(group, shown, groups.summary(shown)) for group, shown in by_group if shown or edits],
+        'events': [event for event in events if event.group_id is None]})
+
+
+@login_required
+def group(request, id):
+    """One group: what its events share, where each stands, and reviewing and billing them together."""
+    item = _open(request, EventGroup, id)
+    events = groups.visible_events_of(request.user, item)
+    user = request.user
+    sees_money = user.has_perm('events.view_event_billing')
+    return render(request, 'event_group.html', {
+        'group': item, 'events': events, 'summary': groups.summary(events),
+        'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
+        'sees_money': sees_money, 'total': groups.total(events) if sees_money else None,
+        'can_review': user.has_perm('events.review_event') and not item.reviewed_on and events,
+        'bill_url': groups.bill_address(item) if user.has_perm('events.bill_event') else None})
+
+
+def _edit(request, form, title, item, back):
+    """The one page both forms use."""
+    return render(request, 'event_group_form.html', {
+        'form': form, 'title': title, 'item': item,
+        'back_url': reverse(back, args=[item.pk]) if item else reverse('events:programs')})
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+def edit_program(request, id=None):
+    """Make or change a program."""
+    item = get_object_or_404(Program, pk=id) if id else None
+    form = ProgramForm(request.POST or None, instance=item)
+    if request.method == 'POST' and form.is_valid():
+        item = form.save()
+        return HttpResponseRedirect(reverse('events:program', args=[item.pk]))
+    return _edit(request, form, "Edit program" if id else "New program", item, 'events:program')
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+def edit_group(request, id=None):
+    """Make or change a group. Its events take a new payer at once, and a new place if the box says so."""
+    item = get_object_or_404(EventGroup, pk=id) if id else None
+    if item is not None and item.is_billed:
+        messages.error(request, "This group has its bill, so it can't be changed.")
+        return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+    old_location = item.location_id if item else None
+    form = EventGroupForm(request.POST or None, instance=item, initial={'program': request.GET.get('program')})
+    if request.method == 'POST' and form.is_valid():
+        item = form.save()
+        if id:
+            set_revision_comment('Changed with the group "%s"' % item, None)
+            moved = form.cleaned_data.get('move_events') and 'location' in form.changed_data
+            groups.apply(item, request.user, old_location=old_location if moved else None)
+        return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+    return _edit(request, form, "Edit group" if id else "New group", item, 'events:group')
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+def add_to_group(request, id):
+    """Put existing events in a group."""
+    item = get_object_or_404(EventGroup, pk=id)
+    soon = BaseEvent.objects.filter(group__isnull=True, closed=False, cancelled=False).exclude(
+        billings__isnull=False).exclude(multibillings__isnull=False).order_by('-datetime_start')
+    asked = request.GET.get('q', '').strip()
+    found = soon.filter(event_name__icontains=asked)[:30] if asked else soon[:30]
+    if request.method == 'POST':
+        added = 0
+        for event in BaseEvent.objects.filter(pk__in=request.POST.getlist('events')):
+            try:
+                set_revision_comment('Added to the group "%s"' % item, None)
+                groups.join(event, item, request.user)
+                added += 1
+            except Refused as refusal:
+                messages.error(request, str(refusal))
+        if added:
+            messages.info(request, "Added %d event%s." % (added, '' if added == 1 else 's'))
+        return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+    return render(request, 'event_group_add.html', {'group': item, 'events': found, 'asked': asked})
+
+
+@login_required
+@permission_required('events.edit_event_groups', raise_exception=True)
+@require_POST
+def leave_group(request, id):
+    """Take an event out of its group. It keeps its place and payer."""
+    event = get_object_or_404(BaseEvent, pk=id)
+    item = event.group
+    if item is None:
+        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
+    try:
+        set_revision_comment('Taken out of the group "%s"' % item, None)
+        groups.join(event, None, request.user)
+    except Refused as refusal:
+        messages.error(request, str(refusal))
+    return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+
+
+@login_required
+@permission_required('events.review_event', raise_exception=True)
+def review_group(request, id):
+    """Review a group for billing, in one step with every event in it."""
+    item = get_object_or_404(EventGroup, pk=id)
+    back = HttpResponseRedirect(reverse('events:group', args=[item.pk]))
+    if item.reviewed_on:
+        messages.info(request, "This group has already been reviewed.")
+        return back
+    events, waiting = groups.to_review(item)
+    cautions = [caution for _, found in events for caution in found]
+    form = StepForm(request.POST or None, cautions=cautions)
+    if request.method == 'POST' and form.is_valid() and not waiting:
+        set_revision_comment('Reviewed for billing with the group "%s"' % item, None)
+        try:
+            groups.review(item, request.user, form.cleaned_data['note'])
+            messages.info(request, "The group has been reviewed and is ready for billing!")
+        except Refused as refusal:
+            messages.error(request, str(refusal))
+        return back
+    ready = [event for event, _ in events] + list(item.events.filter(state='reviewed'))
+    return render(request, 'event_group_review.html', {
+        'group': item, 'events': events, 'waiting': waiting, 'form': form, 'total': groups.total(ready)})

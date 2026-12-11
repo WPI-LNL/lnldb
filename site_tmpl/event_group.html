@@ -1,0 +1,32 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags markdown_deux_tags finance_extras %}
+
+{% block title %}{{ group }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if group.program %}<a class="lnl-page-back" href="{{ group.program.get_absolute_url }}">&larr; {{ group.program }}</a>{% else %}<a class="lnl-page-back" href="{% url 'events:programs' %}">&larr; Programs</a>{% endif %}{% endblock %}
+{% block page_title %}{{ group }}{% endblock %}
+{% block page_sub %}Group · {{ summary }}{% endblock %}
+{% block page_actions %}
+    {% if bill_url %}<a class="btn btn-primary" href="{{ bill_url }}">Create the group's bill</a>{% endif %}
+    {% if can_review %}<a class="btn btn-primary" href="{% url 'events:group-review' group.pk %}">Review group for billing</a>{% endif %}
+    {% if edits %}
+        <a class="btn btn-outline-primary" href="{% url 'events:group-edit' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="btn btn-outline-secondary" href="{% url 'events:group-add' group.pk %}">Add existing events</a>
+        <a class="btn btn-outline-secondary" href="{% url 'events:new' %}?group={{ group.pk }}">New event in it</a>
+    {% endif %}
+{% endblock %}
+
+{% block page %}
+    <table class="lnl-facts-table table lnl-form-page">
+        {% if sees_money or edits %}
+            <tr><th>Payer</th><td>{% if group.lnl_own %}Nobody: LNL's own events{% else %}{{ group.payer.retname|or_dash }}{% endif %}</td></tr>
+        {% endif %}
+        <tr><th>Place</th><td>{{ group.location|or_dash }}</td></tr>
+        {% if sees_money %}
+            <tr><th>Comes to</th><td>{{ total|money }}</td></tr>
+            <tr><th>Reviewed for billing</th><td>{% if group.reviewed_on %}{{ group.reviewed_on|when }} by {{ group.reviewed_by }}{% else %}Not yet{% endif %}</td></tr>
+        {% endif %}
+        {% if edits and group.notes %}<tr><th>Notes</th><td>{{ group.notes|markdown }}</td></tr>{% endif %}
+    </table>
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Events</h2></div>
+    {% include 'partials/_event_rows.html' with events=events leave=edits csrf_token=csrf_token only %}
+{% endblock %}

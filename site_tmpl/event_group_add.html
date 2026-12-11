@@ -1,0 +1,28 @@
+{% extends 'base_admin.html' %}
+
+{% block title %}Add events to {{ group }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% endblock %}
+{% block page_title %}Add events{% endblock %}
+{% block page_sub %}They take the group's payer{% if group.location %} and place{% endif %}{% endblock %}
+
+{% block page %}
+    <form method="get" class="lnl-filter-bar mb-3">
+        <label for="q">Name</label>
+        <input class="form-control w-auto d-inline-block" type="search" name="q" id="q" value="{{ asked }}">
+        <button class="btn btn-outline-secondary" type="submit">Find</button>
+    </form>
+    <form method="post">
+        {% csrf_token %}
+        <ul class="list-unstyled">
+            {% for event in events %}
+                <li class="form-check">
+                    <input class="form-check-input" type="checkbox" name="events" value="{{ event.pk }}" id="event-{{ event.pk }}">
+                    <label class="form-check-label" for="event-{{ event.pk }}">{{ event.event_name }} <span class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</span></label>
+                </li>
+            {% empty %}
+                <li class="text-body-secondary">No event without a group or a bill matches.</li>
+            {% endfor %}
+        </ul>
+        {% if events %}<button class="btn btn-primary" type="submit">Add the ticked events</button>{% endif %}
+    </form>
+{% endblock %}

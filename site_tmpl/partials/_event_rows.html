@@ -1,0 +1,35 @@
+{% comment %}
+    A short table of events for a program or group page: when, what, where it stands. Pass events, and leave=True to
+    offer taking each out of its group.
+{% endcomment %}
+{% load lnldb_tags projection_marks %}
+<div class="lnl-table-wrap">
+    <table class="table lnl-table lnl-stack-table">
+        <thead><tr>
+            <th scope="col">Event</th>
+            <th scope="col">When</th>
+            <th scope="col">Place</th>
+            <th scope="col">Status</th>
+            {% if leave %}<th></th>{% endif %}
+        </tr></thead>
+        <tbody>
+        {% projection_rows events as films %}
+        {% for event in events %}
+            <tr class="{{ event|projection_class:films }}">
+                <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.subtype|default:event.kind }}</span>{% endif %}{{ event|projection_word:films }}</td>
+                <td data-label="When">{{ event.datetime_nice }}</td>
+                <td data-label="Place">{{ event.location }}</td>
+                <td data-label="Status">{{ event.status }}</td>
+                {% if leave %}
+                    <td class="text-end" data-label="">
+                        <form method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}
+                            <button class="btn btn-link" type="submit" onclick="return confirm('Take {{ event.event_name|escapejs }} out of the group? It keeps its payer and place.');">Take out</button></form>
+                    </td>
+                {% endif %}
+            </tr>
+        {% empty %}
+            <tr><td colspan="5" class="text-body-secondary">No events yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

@@ -166,6 +166,35 @@ position *stands in for* that one comes first (``Officer.acting``). It never cha
 (``finance.billing.sync_lnl_own``) and finance files the event as LNL's own. The kind can tick it on new events, as
 Movie does. It can't be ticked once there is a bill.
 
+Programs and groups
+-------------------
+
+Four fixed levels, the upper two optional: Program, Group, Event, Occurrence.
+
+- A **Program** (``Program``) holds groups and events that belong together, such as orientation or a term's films. It is
+  never staffed, billed or reviewed.
+- A **Group** (``EventGroup``) is events that share a payer, and usually a place, rig and crew: one weekend's shows, with
+  their setup and strike as Internal events inside it. It has exactly one payer and no charges of its own; a shared cost
+  goes on one of its events.
+- An **Event** is what is quoted, staffed, checked in to and reported on.
+- An **Occurrence** is a part of an event (setup, sound check, strike) with its own time, and its own place if it is
+  elsewhere.
+
+Programs and groups are tables of their own, so nothing that lists events ever meets one. What a group's events share is
+copied onto them (``events/groups.py``): an event's payer and program always match its group's (``BaseEvent.save``), and
+its place is filled in when it joins. Neither level has a status; their pages say where their events stand. A page shows
+only the events its reader can see, and nobody else can open it.
+
+A group is **reviewed in one step** with its events (``groups.review``). Events still to come are reviewed early, with a
+reason. One LNL hasn't agreed to yet holds it up, and cancelled and declined ones are left out. Until the whole group is
+reviewed, finance doesn't list any of its events as ready. Its bill is then a multi-bill over them, and an event in a
+group can't be billed on its own. If the group comes to $0, each of its events needs no bill.
+
+Making and changing them takes ``events.edit_event_groups``.
+
+A show over several days can be one event with an occurrence a day, when it is one job with the same crew and rig, or a
+group with an event a day when the days differ.
+
 Price
 -----
 
@@ -325,6 +354,9 @@ Pages
    * - ``/db/events/mk/``, ``/db/events/edit/<id>/``
      - New and edit
      - ``views/mkedrm.py``
+   * - ``/db/events/programs/``, ``/db/events/groups/``
+     - Programs and groups
+     - ``views/groups.py``
    * - ``/db/clients/``
      - Clients: list, page, forms, transfers, billing checks
      - ``views/orgs.py``

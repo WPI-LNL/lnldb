@@ -2743,6 +2743,13 @@ looking at whatever client it is on, so one of LNL's movies on a student
 organization's client doesn't count as a $0 student organization show. It is
 left out of the external wear percentage.
 
+**Groups.** Events in a group (``events.EventGroup``) have one payer and are
+billed together on one multi-bill, which the group's page starts with its
+events ticked. None of them is at *Ready to bill*, or offered to a multi-bill
+(:func:`~finance.billing_forms.billable_events`), until the whole group has been
+reviewed, and ``BillingCreate`` refuses one on its own. Their payments and costs
+are followed event by event, as for any multi-bill.
+
 **Kinds that are never billed.** An event whose kind has *billable* off (a
 training, a placeholder, a test) has no stage, never appears on the Billing
 page, can't go on a multi-bill, and reads *Not billable* instead of *Not

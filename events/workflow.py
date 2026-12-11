@@ -160,7 +160,8 @@ def _after_review(event, user, note):
     event.hours.filter(hours__isnull=True).delete()
     if hasattr(event, 'crew_attendance'):
         event.crew_attendance.filter(active=True).update(active=False)
-    record_free_event(event, user, note)
+    if event.group_id is None:
+        record_free_event(event, user, note)  # a group's review looks at what all its events come to
 
 
 def _undo_review(event):
@@ -170,6 +171,9 @@ def _undo_review(event):
 
     if not event.lnl_own:
         NoBillNeeded.objects.filter(event=event, automatic=True).delete()
+    if event.group_id and event.group.reviewed_on:
+        event.group.reviewed_on = event.group.reviewed_by = None
+        event.group.save()
 
 
 def can_become_not_ours(event):

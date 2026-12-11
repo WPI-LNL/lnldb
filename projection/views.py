@@ -20,7 +20,7 @@ from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBa
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
 from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
 from emails.generators import GenericEmailGenerator
-from events.models import BaseEvent, HAS_PROJECTION
+from events.models import BaseEvent, HAS_PROJECTION, Program
 from events.views.list import paginate_helper
 from events.visibility import visible_to
 
@@ -236,6 +236,10 @@ def bulk_projection(request):
         filled = formset(request.POST, initial=weeks)
         if filled.is_valid():
             out = []
+            name = basicinfoform.cleaned_data.get('program')
+            program = None
+            if name:
+                program = Program.objects.filter(name=name).first() or Program.objects.create(name=name)
             for form in filled:
                 out.extend(form.save_objects(
                     user=request.user,
@@ -246,7 +250,8 @@ def bulk_projection(request):
                     ip=request.META['REMOTE_ADDR'],
                     approve=basicinfoform.cleaned_data.get('auto_approve'),
                     lnl_own=basicinfoform.cleaned_data.get('showing') == BulkCreateForm.LNL,
-                    sga_funded=basicinfoform.cleaned_data.get('sga_funded')
+                    sga_funded=basicinfoform.cleaned_data.get('sga_funded'),
+                    program=program
                 ))
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)

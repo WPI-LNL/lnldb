@@ -1,0 +1,32 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags finance_extras %}
+
+{% block title %}Review {{ group }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% endblock %}
+{% block page_title %}Review group for billing{% endblock %}
+{% block page_sub %}{{ group }}{% if group.payer %} · billed to {{ group.payer.retname }}{% endif %}{% endblock %}
+
+{% block page %}
+    {% for caution in waiting %}<div class="alert alert-danger" role="alert">{{ caution.text }}</div>{% endfor %}
+    {% for event, cautions in events %}
+        <div class="lnl-section-head"><h2 class="lnl-section-title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a> <span class="text-body-secondary fw-normal">{{ event.datetime_nice }}</span></h2></div>
+        {% include 'partials/_cautions.html' %}
+        {% if event.kind.billable %}
+            {% include 'price_breakdown.html' with event=event condensed=True only %}
+        {% else %}
+            <p class="text-body-secondary">Not billed. It closes by itself once reviewed.</p>
+        {% endif %}
+    {% empty %}
+        <p class="lnl-empty">Every event in this group has been reviewed, cancelled or declined.</p>
+    {% endfor %}
+    <p class="fs-5">Together the group comes to <strong>{{ total|money }}</strong>.</p>
+    {% if total == 0 %}<div class="alert alert-info" role="alert">The group comes to $0. Its events will be marked No bill needed and closed.</div>{% endif %}
+    {% if not waiting %}
+        <form method="post" class="lnl-form-page">
+            {% csrf_token %}
+            {% crispy form %}
+            <button type="submit" class="btn btn-primary">Review them all</button>
+            <a class="btn btn-outline-secondary" href="{{ group.get_absolute_url }}">Go back</a>
+        </form>
+    {% endif %}
+{% endblock %}

@@ -131,6 +131,11 @@
         "baseevent"
       ],
       [
+        "edit_event_groups",
+        "events",
+        "baseevent"
+      ],
+      [
         "call_rain_plan",
         "events",
         "baseevent"

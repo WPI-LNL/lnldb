@@ -16,6 +16,7 @@
 {% block page_sub %}
     {{ event.datetime_nice }}
     · {{ event.location }}
+    {% if event.group %}· <a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
     · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
     <p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>
 {% endblock %}
@@ -23,7 +24,7 @@
     {% for step in steps.main %}
         <a class="btn {{ step.style }}" href="{{ step.url }}">{{ step.label }}</a>
     {% endfor %}
-    {% if event.state == 'reviewed' and event.kind.billable and not event.multibillings.exists %}
+    {% if event.state == 'reviewed' and event.kind.billable and not event.group and not event.multibillings.exists %}
         {% comment %}
             The site-wide permission, which the bill pages check: a client's billing contacts hold it for their own
             events only. An event on a multi-bill is billed there.
@@ -299,7 +300,7 @@
                         {% for occurrence in event.occurrences.all %}
                             <tr>
                                 <th>{{ occurrence.name }}</th>
-                                <td>{{ occurrence.start|daterange:occurrence.end }}</td>
+                                <td>{{ occurrence.start|daterange:occurrence.end }}{% if occurrence.location %} <span class="text-body-secondary">in {{ occurrence.location }}</span>{% endif %}</td>
                             </tr>
                         {% endfor %}
                         {% for cc in event.chiefs_by_setup %}{% if cc.setup_start %}

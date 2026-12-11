@@ -250,6 +250,11 @@ class EventKindAdmin(admin.ModelAdmin):
     )
 
 
+class GroupAdmin(VersionAdmin):
+    """Programs and groups, for repairs. The site's own pages copy a group's payer and place onto its events."""
+    search_fields = ['name']
+
+
 class LocationRoleAdmin(admin.ModelAdmin):
     """What a place can be to an event: main, rain, load-in and so on."""
     list_display = ('name', 'order', 'purpose')
@@ -421,6 +426,8 @@ admin.site.register(models.Pricelist, PricelistAdmin)
 admin.site.register(models.Fee)
 admin.site.register(models.Discount)
 admin.site.register(models.EventKind, EventKindAdmin)
+admin.site.register(models.Program, GroupAdmin)
+admin.site.register(models.EventGroup, GroupAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Quote)

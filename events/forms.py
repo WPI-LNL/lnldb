@@ -30,10 +30,10 @@ from easymde.widgets import EasyMDEEditor
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent,
-                           Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, EventKind, EventLocation,
+                           Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, EventGroup, EventKind, EventLocation,
                            EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
-                           OrgBillingVerificationEvent, Projection, Service, ServiceInstance,
+                           OrgBillingVerificationEvent, Program, Projection, Service, ServiceInstance,
                            Sound, StatusChange, SurveyAnswer, SurveyResponse, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
 from events.states import State
 from events.visibility import Visibility
@@ -447,6 +447,58 @@ class AddToClientsForm(forms.Form):
         self.helper.form_tag = False
 
 
+class ProgramForm(forms.ModelForm):
+    """A program: its name, who answers for it, and what pays for it."""
+    lnl_contact = AutoCompleteSelectField('Members', required=False, label="LNL contact")
+    default_payer = AutoCompleteSelectField('Orgs', required=False, label="Usual payer",
+                                            help_text="Filled in on a new event straight under the program.")
+
+    class Meta:
+        model = Program
+        fields = ('name', 'lnl_contact', 'default_payer', 'funding_request', 'notes')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+
+
+class EventGroupForm(forms.ModelForm):
+    """A group: its one payer, and the place its events share."""
+    payer = AutoCompleteSelectField('Orgs', required=False,
+                                    help_text="Pays for every event in the group. A show with another payer goes in "
+                                              "another group.")
+    location = GroupedModelChoiceField(
+        queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), required=False,
+        group_by_field="building", group_label=lambda group: group.name)
+    move_events = forms.BooleanField(required=False, initial=True, label="Move its events too",
+                                     help_text="Events still at the group's old place go to the new one.")
+
+    class Meta:
+        model = EventGroup
+        fields = ('name', 'program', 'payer', 'lnl_own', 'location', 'notes')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            del self.fields['move_events']
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+        names = [name for name in ('name', 'program', 'payer', 'lnl_own', 'location', 'move_events', 'notes')
+                 if name in self.fields]
+        self.helper.layout = Layout(*names)
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('lnl_own') and cleaned.get('payer'):
+            self.add_error('payer', "Nobody pays for LNL's own events. Leave this empty, or untick the box.")
+        elif not cleaned.get('lnl_own') and not cleaned.get('payer') and 'payer' not in self.errors:
+            self.add_error('payer', "Choose who pays for these events, or tick that they are LNL's own.")
+        return cleaned
+
+
 class EventLocationForm(forms.ModelForm):
     """Another place an event uses, and what for."""
     location = GroupedModelChoiceField(
@@ -787,6 +839,10 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         super(InternalEventForm2019, self).__init__(request_user, *args, **kwargs)
         if self.instance.pk:
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
+        if self.instance.group_id:
+            # The group decides these for all its events.
+            for name in ('billing_org', 'lnl_own', 'program'):
+                self.fields.pop(name, None)
         tabs = (
             Tab(
                 'Name and location',
@@ -795,6 +851,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
                 DynamicFieldContainer('starts_as'),
                 'location',
                 'lnl_contact',
+                DynamicFieldContainer('group', 'program'),
                 'pricelist',
                 'applied_fees',
                 'applied_discounts',
@@ -843,6 +900,14 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
 
     def clean(self):
         cleaned = super().clean()
+        group = self.cleaned_data.get('group')
+        if 'group' in self.changed_data:
+            from events.groups import why_not_join
+            refusal = why_not_join(self.instance, group) if group else None
+            if group is None and self.instance.pk and self.instance.multibillings.exists():
+                refusal = "This event is on its group's bill."
+            if refusal:
+                self.add_error('group', refusal)
         if self.cleaned_data.get('lnl_own') and 'lnl_own' in self.changed_data and self.instance.pk:
             from finance.calculators import latest_bill
             if latest_bill(self.instance) is not None:
@@ -907,6 +972,11 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             enable=('lnl_contact',)
         )
         
+        group_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_groups'),
+                                      enable=('group', 'program'))
+        group_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.edit_event_groups'),
+                                      exclude=('group', 'program'))
+
         # LNL's own event is never billed, so like the kind it takes the site-wide permission.
         own_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_flags'),
                                     enable=('lnl_own',))
@@ -940,7 +1010,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         model = Event2019
         fields = ('event_name', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org',
                   'billed_in_bulk', 'contact', 'org', 'datetime_setup_complete', 'datetime_start',
-                  'datetime_end', 'time_unknown', 'lnl_own', 'kind', 'subtype', 'visibility',
+                  'datetime_end', 'time_unknown', 'lnl_own', 'group', 'program', 'kind', 'subtype', 'visibility',
                   'entered_into_workday', 'send_survey', 'max_crew','cancelled_reason',
                   'reference_code', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
         widgets = {
@@ -1498,10 +1568,13 @@ class EventOccurrenceForm(forms.ModelForm):
 
     class Meta:
         model = EventOccurrence
-        fields = ('name', 'start', 'end', 'display_on_cal')
+        fields = ('name', 'start', 'end', 'location', 'display_on_cal')
 
     start = forms.SplitDateTimeField()
     end = forms.SplitDateTimeField()
+    location = GroupedModelChoiceField(
+        queryset=Location.objects.filter(Q(show_in_wo_form=True) | Q(setup_only=True)).select_related('building'),
+        required=False, group_by_field="building", group_label=lambda group: group.name)
 
 
 # Views build the crew chief formset themselves:

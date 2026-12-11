@@ -20,7 +20,8 @@ from emails.generators import EventEmailGenerator
 from slack.views import event_edited_notification
 from slack.api import slack_post, lookup_user
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
-from events.models import BaseEvent, Event2019, EventKind, Organization, ServiceInstance, Pricelist, Discount, Fee, Service
+from events.groups import join
+from events.models import BaseEvent, Event2019, EventGroup, EventKind, Organization, Program, ServiceInstance, Pricelist, Discount, Fee, Service
 from events.views.flow import check_can_view
 from finance.billing import sync_lnl_own
 from helpers.revision import set_revision_comment
@@ -98,6 +99,8 @@ def eventnew(request, id=None, initial=None):
                 set_revision_comment('Edited', form)
 
                 obj = form.save()
+                if 'group' in form.changed_data:
+                    join(obj, obj.group, request.user)
                 sync_lnl_own(obj, request.user)
                 if 'reference_code' in form.changed_data:
                     obj.event_id = None  # a scheduled job finds the new code's event in 25Live
@@ -158,6 +161,8 @@ def eventnew(request, id=None, initial=None):
                     obj.lnl_contact = obj.kind.default_lnl_contact()
                 obj.save()
                 form.save_m2m()
+                if obj.group is not None:
+                    join(obj, obj.group, request.user)
                 sync_lnl_own(obj, request.user)
                 if is_event2019:
                     mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=obj)
@@ -185,10 +190,20 @@ def eventnew(request, id=None, initial=None):
                     initial['pricelist'] = Pricelist.objects.get(is_default_pricelist=True)
                 except (Pricelist.DoesNotExist, Pricelist.MultipleObjectsReturned):
                     initial['pricelist'] = Pricelist.objects.last()
+            if not instance and request.GET.get('group'):
+                group = EventGroup.objects.filter(pk=request.GET['group']).first()
+                if group is not None:
+                    initial.update(group=group, location=group.location_id, lnl_own=group.lnl_own)
+            if not instance and request.GET.get('program'):
+                program = Program.objects.filter(pk=request.GET['program']).first()
+                if program is not None:
+                    initial.update(program=program, billing_org=program.default_payer_id,
+                                   lnl_contact=program.lnl_contact_id)
             if not instance and 'lnl_own' not in initial:
                 kind = initial.get('kind') or EventKind.for_purpose(EventKind.Purpose.DEFAULT)
                 initial['lnl_own'] = kind.default_lnl_own
-                initial.setdefault('billing_org', kind.default_payer_id)
+                if not initial.get('billing_org'):
+                    initial['billing_org'] = kind.default_payer_id
             context['form'] = InternalEventForm2019(request_user=request.user, instance=instance, initial=initial)
             if edits_services:
                 context['services_formset'] = mk_serviceinstance_formset(instance=instance,
