@@ -262,16 +262,50 @@ A 2019 event's price comes from, in order:
 - discounts and fees. Old events use one rule: 15% off lighting, sound, rigging and power services plus all extras,
   when lighting and sound are both booked. Events with ``uses_new_discounts`` (every event made since) use
   ``applied_discounts`` and ``applied_fees`` instead, each at the price list's percentage, on the categories it
-  names. Saving an event adds any discount whose ``required_categories`` it now has
-  (``mkedrm.check_automatic_discounts``);
+  names. Saving an event adds any discount whose ``required_categories`` it now has, and takes back one it got that way
+  and no longer earns (``pricing.apply_automatic_discounts``). One an officer ticked by hand stays;
 - rentals, plus the price list's rental fee (15% by default) on those marked for it;
 - one-offs.
 
 ``Event2019.is_sga_funded`` charges the client only for rentals (without the fee) and one-offs: LNL's own services come
-to $0. Prices are read live from the price list, so editing one changes every event on it, billed ones included. The
-admin warns when a price list is used by billed events, and takes a tick to change it anyway; *Save as new* makes a
-copy with the new prices instead. ``cost_total`` is the figure billed. Finance reads ``cost_total`` and its parts, so changing any of these
-properties changes bills.
+to $0. ``cost_total`` is the figure billed. Finance reads it and its parts, and works the same sums out in bulk in
+``finance/activity.py``, so a change to any of these properties changes bills and has to be made in both.
+
+**Prices freeze** (``events/pricing.py``) when a quote is sent, or else when the event is billed, alone or on a multi-bill.
+Each service, extra, fee and discount keeps its price or percentage on its own row, and the rental fee's percentage goes on
+the event, so a price list can change without touching it. Before that, prices are read live from the list. A line added or
+changed after the freeze takes today's price until the next quote or bill, and the Billing tab names it. *Reprice* lets go
+of every frozen price, with a reason. ``manage.py price_drift`` lists the billed events that had moved away from their bill
+before prices were frozen.
+
+**A price that can't be worked out says so.** A fee or discount with no percentage on the event's price list, or an event
+with no price list, shows an error on the Billing tab (``pricing.problems``). Sending a quote or reviewing the event then
+needs a reason.
+
+Quotes and estimates
+--------------------
+
+``events/documents.py`` has the rules. A quote or an estimate is made when it is sent, for an event or for a whole group: the
+PDF, the total and who it went to are kept as a ``Document`` that never changes. Sending again makes the next version, and
+only the latest of its kind counts. The bill a client is emailed is kept the same way. An estimate is the quote with
+another word in its corner, and freezes nothing. A group's is one PDF, a page listing its events and then each event's own
+pages, and a quote freezes every event in it.
+
+Officers with ``events.send_event_documents`` send them, preview them, and record that the client accepted a quote. That
+tells exec and confirms nothing; confirming an event with no accepted quote warns. Before review, a client who opens the
+event's quote gets the latest one they were sent.
+
+``Quote`` rows are the HTML of quotes and bills from before this. They can still be opened, and nothing makes new ones.
+
+Services, rentals and costs
+---------------------------
+
+Drag an event's services into order on its Services tab (``lines.order_lines``); quotes, bills and workorders follow it. A
+service can have questions for the client (``ServicePrompt``, edited on the service in the admin), answered on *What's
+needed* with a box for anything else. Rentals can name the company they come from (``Vendor``, in the admin).
+
+Officers who can see billing but not the subledger see *Costs from finance* on the event's and its group's page: what has
+been paid for it and what is encumbered, such as a film's rights.
 
 Who can do what
 ---------------
@@ -416,6 +450,9 @@ Pages
    * - ``/db/events/crewchief/<id>/``, ``/db/events/crew/...``, ``/my/calls/``
      - Positions, checking in and out, and where a person is expected
      - ``views/crew.py``
+   * - ``/db/events/send/...``, ``/db/events/document/<id>/``, ``/db/events/reprice/<id>/``
+     - Sending quotes and estimates, reading one, recording an answer, and repricing
+     - ``views/documents.py``
    * - ``/db/events/programs/``, ``/db/events/groups/``
      - Programs and groups
      - ``views/groups.py``
@@ -436,9 +473,6 @@ Every list marks an event that has a projection service with a purple bar at its
 (``models.events_with_projection``), and so do the calendars.
 
 Who may open each list status is set by ``EVENT_VIEWS`` in ``data/navigation.py``, which also draws the tab row.
-
-Before review, the event page's Billing tab offers the bill as a quote or as an estimate. They are the same document
-with a different word in the corner (``pdfs.views.document_word``); after review it is the invoice.
 
 Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
 order set on the categories in the admin. A service's short name (L1, S2) is an old code and is never shown.
@@ -503,6 +537,14 @@ Workflow
     :members:
 
 .. automodule:: events.states
+    :members:
+
+Pricing and documents
+---------------------
+.. automodule:: events.pricing
+    :members:
+
+.. automodule:: events.documents
     :members:
 
 Report rules

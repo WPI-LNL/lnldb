@@ -171,17 +171,21 @@ def _percent_of(total, percent):
 
 
 def _lines_2019(event, book):
-    """ A 2019 event's services and extras, priced and with discounts and fees shared out. """
+    """ A 2019 event's services and extras, priced and with discounts and fees shared out. A frozen price wins. """
     pricelist = event.pricelist_id
     lines = []
     for instance in event.serviceinstance_set.all():
         service = instance.service
-        cost = book.services.get((service.pk, pricelist)) if pricelist else None
+        cost = instance.frozen_unit_price
+        if cost is None and pricelist:
+            cost = book.services.get((service.pk, pricelist))
         lines.append(Line(Line.SERVICE, service, service.category, 1,
                           service.base_cost if cost is None else cost))
     for instance in event.extrainstance_set.all():
         extra = instance.extra
-        cost = book.extras.get((extra.pk, pricelist)) if pricelist else None
+        cost = instance.frozen_unit_price
+        if cost is None and pricelist:
+            cost = book.extras.get((extra.pk, pricelist))
         cost = extra.cost if cost is None else cost
         lines.append(Line(Line.EXTRA, extra, extra.category, instance.quant,
                           instance.quant * cost))
@@ -198,11 +202,13 @@ def _lines_2019(event, book):
         return lines
 
     # Event2019.get_discount_values and get_fee_values: each one only with a
-    # price list that gives it a rate, over the categories it names.
-    for adjustments, rates, sign in ((event.applied_discounts.all(), book.discounts, -1),
-                                     (event.applied_fees.all(), book.fees, 1)):
-        for adjustment in adjustments:
-            percent = rates.get((adjustment.pk, pricelist)) if pricelist else None
+    # frozen rate or a price list that gives it one, over the categories it names.
+    for rows, rates, sign in ((event.discount_rows.all(), book.discounts, -1),
+                              (event.fee_rows.all(), book.fees, 1)):
+        for row in rows:
+            adjustment, percent = row.item, row.frozen_percent
+            if percent is None and pricelist:
+                percent = rates.get((adjustment.pk, pricelist))
             if percent is None:
                 continue
             categories = {category.pk for category in adjustment.categories.all()}
@@ -343,7 +349,7 @@ def _rental_fee(event, rentals):
     """
     if not hasattr(event, 'pricelist_id'):
         return ZERO
-    percent = event.pricelist.rental_fee_percentage if event.pricelist_id else 15
+    percent = event.rental_fee_percent
     applicable = sum((decimal.Decimal(rental.totalcost) for rental in rentals
                       if rental.rental_fee_applied), ZERO)
     return (applicable * decimal.Decimal(percent) / 100).quantize(CENT, rounding=decimal.ROUND_DOWN)
@@ -374,7 +380,7 @@ def load_work(first=None, last=None, today=None):
 
     cache, out = {}, []
     for event in shows(Event2019, 'serviceinstance_set__service__category',
-                       'applied_discounts__categories', 'applied_fees__categories',
+                       'discount_rows__discount__categories', 'fee_rows__fee__categories',
                        select=('pricelist',)):
         out.append(Work(event, _lines_2019(event, book), event_billed(event, cache)[0]))
     for event in shows(Event, 'otherservices__category',

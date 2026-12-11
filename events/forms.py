@@ -20,7 +20,7 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import (HTML, Div, Field, Hidden, Layout, Submit)
 from django import forms
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import RegexValidator, validate_email
 from django.db import transaction
 from django.db.models import Model, Q
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, ModelForm, SelectDateWidget, TextInput
@@ -33,8 +33,8 @@ from events.models import (BaseEvent,
                            Category, CCReport, Event, Event2019, CrewNote, CrewRole, CrewSignup, EventAttachment, EventGroup, EventKind, EventLocation,
                            EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
-                           OrgBillingVerificationEvent, Position, Program, Projection, Service, ServiceInstance,
-                           Sound, StatusChange, SurveyAnswer, SurveyResponse, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
+                           OrgBillingVerificationEvent, Position, Program, Projection, Service, ServiceAnswer, ServiceInstance,
+                           Sound, StatusChange, SurveyAnswer, SurveyResponse, OfficeHour, Fee, Discount, EventOccurrence, Pricelist, Rental, Vendor)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -1476,22 +1476,106 @@ class SignupForm(forms.ModelForm):
         self.helper.form_tag = False
 
 
-class AreaNotesForm(forms.Form):
-    """The notes on an event's services in one person's area, a box for each."""
+class RequestsForm(forms.Form):
+    """What the client needs from each booked service: a box for each of its questions (``ServicePrompt``), and one for
+    anything else. A retired question stays while it has an answer."""
 
     def __init__(self, *args, services, **kwargs):
         super().__init__(*args, **kwargs)
         self.services = {'service_%d' % booked.pk: booked for booked in services}
+        self.prompts = {}
+        layout = []
         for name, booked in self.services.items():
-            self.fields[name] = forms.CharField(label=str(booked.service), initial=booked.detail, required=False,
-                                                widget=forms.Textarea(attrs={'rows': 4}))
+            answers = {answer.prompt_id: answer.text for answer in booked.answers.all()}
+            boxes = []
+            for prompt in booked.service.prompts.all():
+                if prompt.active or prompt.pk in answers:
+                    box = 'answer_%d_%d' % (booked.pk, prompt.pk)
+                    self.prompts[box] = (booked, prompt)
+                    self.fields[box] = forms.CharField(label=prompt.question, initial=answers.get(prompt.pk, ''),
+                                                       required=False, max_length=255)
+                    boxes.append(box)
+            self.fields[name] = forms.CharField(label="Anything else" if boxes else "Notes", initial=booked.detail,
+                                                required=False, widget=forms.Textarea(attrs={'rows': 3}))
+            layout += [HTML('<h2 class="lnl-section-title mt-4">{{ form.services.%s.service }}</h2>'
+                            '<p class="text-body-secondary">{{ form.services.%s.service.help_desc|default:"" }}</p>' % (
+                                name, name)), *boxes, name]
         self.helper = FormHelper()
         self.helper.form_tag = False
+        self.helper.layout = Layout(*layout)
 
     def save(self):
         for name in self.changed_data:
-            self.services[name].detail = self.cleaned_data[name]
-            self.services[name].save()
+            if name in self.services:
+                booked = self.services[name]
+                booked.detail = self.cleaned_data[name]
+                booked.save()
+            else:
+                booked, prompt = self.prompts[name]
+                if self.cleaned_data[name]:
+                    ServiceAnswer.objects.update_or_create(line=booked, prompt=prompt,
+                                                           defaults={'text': self.cleaned_data[name]})
+                else:
+                    ServiceAnswer.objects.filter(line=booked, prompt=prompt).delete()
+
+
+class SendDocumentForm(forms.Form):
+    """Who an estimate or a quote goes to, and what the email says. With nobody picked it is only kept."""
+    to = forms.MultipleChoiceField(widget=forms.CheckboxSelectMultiple, required=False, label="Email it to")
+    others = forms.CharField(required=False, label="Other addresses", help_text="Separate them with commas. With nobody "
+                             "picked, it is kept for you to download and hand over.")
+    message = forms.CharField(widget=forms.Textarea(attrs={'rows': 7}), required=False)
+    reason = forms.CharField(required=False, label="Reason", help_text="Kept in the event's history.")
+
+    def __init__(self, *args, about, kind, recipients, reason_required=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['to'].choices = [(address, '%s (%s)' % (address, who)) for address, who in recipients]
+        self.fields['to'].initial = [address for address, _ in recipients]
+        if not recipients:
+            del self.fields['to']
+        self.fields['message'].initial = (
+            'Hello,\n\nAttached is our %s for %s.%s\n\nWPI Lens and Lights' % (
+                kind, about, ' Reply to this email to accept it, or if anything needs to change.' if kind == 'quote'
+                else ' You can attach it to a funding request. Reply to this email with any questions.'))
+        if reason_required:
+            self.fields['reason'].required = True
+        else:
+            del self.fields['reason']
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+    def clean_others(self):
+        self.more = [address.strip() for address in self.cleaned_data['others'].replace(';', ',').split(',')
+                     if address.strip()]
+        for address in self.more:
+            validate_email(address)
+        return self.cleaned_data['others']
+
+    @property
+    def addresses(self):
+        return list(dict.fromkeys([*self.cleaned_data.get('to', []), *self.more]))
+
+
+class AcceptQuoteForm(forms.Form):
+    """Who said yes to a quote, and anything they added."""
+    who = forms.CharField(max_length=128, label="Who accepted it?")
+    note = forms.CharField(max_length=255, required=False, label="What they said",
+                           help_text="For example \"by email, if we can start at 6\".")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+
+class RepriceForm(forms.Form):
+    """Why an event is being priced again."""
+    reason = forms.CharField(max_length=255, help_text="Kept in the event's history.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
 
 
 class AttachmentForm(forms.ModelForm):
@@ -1529,6 +1613,18 @@ class AttachmentForm(forms.ModelForm):
     class Meta:
         model = EventAttachment
         fields = ('for_service', 'attachment', 'note')
+
+
+class RentalForm(forms.ModelForm):
+    """One rental row. A vendor that is no longer used stays on the rentals that have it."""
+
+    class Meta:
+        model = Rental
+        fields = ('name', 'cost', 'quantity', 'rental_fee_applied', 'vendor')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['vendor'].queryset = Vendor.objects.filter(Q(active=True) | Q(pk=self.instance.vendor_id))
 
 
 class ExtraForm(forms.ModelForm):

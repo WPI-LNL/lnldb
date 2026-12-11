@@ -180,14 +180,14 @@
             <tr>
                 <td>-</td>
                 <td>LNL Rental Fee</td>
-                <td>{{ event.pricelist.rental_fee_percentage|floatformat }}%</td>
+                <td>{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
             </tr>
             {% if event.is_sga_funded %}
             <tr class="sga-funded">
                 <td>-</td>
                 <td>SGA-funded Student Organization [Applies to Rental Fee]</td>
-                <td>-{{ event.pricelist.rental_fee_percentage|floatformat }}%</td>
+                <td>-{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
             </tr>
             {% endif %}

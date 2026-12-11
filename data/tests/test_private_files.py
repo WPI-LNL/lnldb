@@ -158,7 +158,7 @@ class MoveCommandTests(TwoFolders, TestCase):
 class PrivateSettingTests(TwoFolders, TestCase):
     def test_every_restricted_upload_is_private(self):
         self.assertEqual({'%s.%s' % (model._meta.label, field.name) for model, field in private_fields()},
-                         {'events.EventAttachment.attachment', 'meetings.MtgAttachment.file',
+                         {'events.EventAttachment.attachment', 'events.Document.file', 'meetings.MtgAttachment.file',
                           'finance.Encumbrance.receipt_file', 'finance.ParsedTransaction.receipt_file'})
 
     def test_deploy_check_warns_about_a_public_folder(self):

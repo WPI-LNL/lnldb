@@ -13,7 +13,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -102,7 +102,7 @@ def get_category_data(event):
     return event_data
 
 
-def get_quote_data(event):
+def get_quote_data(event, document=None):
     """What a quote or bill template needs: the event, and its services, extras, discounts and fees by category
     (new discount system) or its extras by category (old). A quote is good for 7 days."""
     is_event2019 = isinstance(event, Event2019)
@@ -111,7 +111,7 @@ def get_quote_data(event):
         'extras': {},
         'categories': [],
         'is_event2019': is_event2019,
-        'document': document_word(event),
+        'document': document or document_word(event),
         'expiry_date': timezone.now() + datetime.timedelta(days=7)
     }
     if is_event2019 and event.uses_new_discounts:
@@ -214,23 +214,70 @@ def document_word(event, estimate=False):
     return 'ESTIMATE' if estimate else 'QUOTE'
 
 
+def _event_html(event, document=None, request=None):
+    """An event's quote, estimate or invoice as HTML. Events on the new discount system use the 2025 template; older ones
+    the old template."""
+    new = isinstance(event, Event2019) and event.uses_new_discounts
+    return render_to_string('pdf_templates/bill-itemized%s.html' % ('-2025' if new else ''),
+                            context=get_quote_data(event, document), request=request)
+
+
+def _event_pdf(event, document=None, request=None):
+    """The same as a PDF, in a ``BytesIO``, drawn with the tool each template was made for."""
+    return _draw(event, _event_html(event, document, request))
+
+
+def _draw(event, html):
+    pdf_file = BytesIO()
+    if isinstance(event, Event2019) and event.uses_new_discounts:
+        write_weasyprint_pdf(html, pdf_file)
+    else:
+        pisa.CreatePDF(html, dest=pdf_file, link_callback=link_callback)
+    return pdf_file
+
+
+def draw_document(about, kind, preview=False):
+    """An estimate or a quote for an event or a group, as bytes (``events/documents.py`` sends and keeps it). A group's is
+    a page listing its events and their total, then each event's own pages. A preview says so in its corner."""
+    from events.documents import events_of, total_of
+
+    word = ('PREVIEW: ' if preview else '') + kind.upper()
+    if isinstance(about, BaseEvent):
+        return _event_pdf(about, word).getvalue()
+    events = events_of(about)
+    html = render_to_string('pdf_templates/group-document.html', {
+        'group': about, 'document': word, 'events': events, 'total': total_of(about),
+        'has_sga_funded': any(event.is_sga_funded for event in events)})
+    writer = PdfWriter()
+    writer.append(write_weasyprint_pdf(html, BytesIO()))
+    for event in events:
+        writer.append(_event_pdf(event, word))
+    joined = BytesIO()
+    writer.write(joined)
+    return joined.getvalue()
+
+
 @login_required
 def generate_event_bill_pdf(request, event):
-    """Draw an event's quote (before review) or invoice (after), save it as a ``Quote`` so the document sent is
-    kept, and show it. ``?estimate=1`` prints ESTIMATE in the quote's corner instead; nothing else changes. Events on the new discount system use the 2025 template and WeasyPrint; older ones the old
-    template and xhtml2pdf."""
+    """An event's quote (before review) or invoice (after), drawn as it stands now. Nothing is kept: what a client was
+    sent is a ``Document``. ``?estimate=1`` prints ESTIMATE in the quote's corner, and ``?raw=1`` gives the HTML. Before
+    review, a client gets the latest document they were sent, if there is one, so nobody reads a price LNL hasn't sent."""
     event = get_object_or_404(BaseEvent, pk=event)
+    if not event.reviewed and not request.user.has_perm('events.view_event_billing') \
+            and request.user.has_perm('events.view_event_billing', event):
+        from events.documents import history
+        sent = next((document for document in history(event) if document.counts), None)
+        if sent is not None:
+            return HttpResponseRedirect(sent.private_file_url())
     check_can_view_bill(request.user, event)
-    data = get_quote_data(event)
-    data['document'] = document_word(event, estimate=bool(request.GET.get('estimate')))
-
-    if isinstance(event, Event2019) and event.uses_new_discounts:
-        html = render_to_string('pdf_templates/bill-itemized-2025.html', context=data, request=request)
-    else:
-        html = render_to_string('pdf_templates/bill-itemized.html', context=data, request=request)
-    quote = Quote.objects.create(event=event, html=html, is_invoice=event.reviewed)
-
-    return view_quote(request, quote.pk)
+    word = document_word(event, estimate=bool(request.GET.get('estimate')))
+    html = _event_html(event, word, request)
+    if request.GET.get('raw'):
+        return HttpResponse(html)
+    resp = HttpResponse(_draw(event, html).getvalue(), content_type='application/pdf')
+    resp['Content-Disposition'] = 'inline; filename="%s-%s.pdf"' % (
+        slugify(event.event_name), 'bill' if word == 'INVOICE' else word.lower())
+    return resp
 
 
 def write_weasyprint_pdf(html, pdf_file):
@@ -271,34 +318,17 @@ def write_weasyprint_pdf(html, pdf_file):
     return pdf_file
 
 
-def render_quote_to_pdf(quote) -> BytesIO:
-    """A saved quote as a PDF, drawn with the same tool it was designed for."""
-    pdf_file = BytesIO()
-
-    if isinstance(quote.event, Event2019) and quote.event.uses_new_discounts:
-        write_weasyprint_pdf(quote.html, pdf_file)
-    else:
-        pisa.CreatePDF(quote.html, dest=pdf_file, link_callback=link_callback)
-
-    return pdf_file
-
 @login_required
 def view_quote(request, id):
-    """A saved quote or invoice, as it was when it was made."""
+    """A quote or invoice saved before documents were, as it was when it was made."""
     quote = get_object_or_404(Quote, pk=id)
-    html = quote.html
-
     if not request.user.has_perm('events.view_event_billing', quote.event):
         raise PermissionDenied
-
     if 'raw' in request.GET and bool(request.GET['raw']):
-        resp = HttpResponse(html)
-    else:
-        pdf_file = render_quote_to_pdf(quote)
-        resp = HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
-
-    word = 'bill' if quote.is_invoice else 'estimate' if request.GET.get('estimate') else 'quote'
-    resp['Content-Disposition'] = 'inline; filename="%s-%s.pdf"' % (slugify(quote.event.event_name), word)
+        return HttpResponse(quote.html)
+    resp = HttpResponse(_draw(quote.event, quote.html).getvalue(), content_type='application/pdf')
+    resp['Content-Disposition'] = 'inline; filename="%s-%s.pdf"' % (
+        slugify(quote.event.event_name), 'bill' if quote.is_invoice else 'quote')
     return resp
 
 
@@ -308,18 +338,8 @@ def generate_event_bill_pdf_standalone(event, request=None, return_stream=False)
 
     :returns: PDF file
     """
-    data = get_quote_data(event)
-    if isinstance(event, Event2019) and event.uses_new_discounts:
-        html = render_to_string('pdf_templates/bill-itemized-2025.html', context=data, request=request)
-    else:
-        html = render_to_string('pdf_templates/bill-itemized.html', context=data, request=request)
-    quote = Quote.objects.create(event=event, html=html, is_invoice=event.reviewed)
-
-    pdf_file = render_quote_to_pdf(quote)
-
-    if return_stream:
-        return pdf_file
-    return pdf_file.getvalue()
+    pdf_file = _event_pdf(event, request=request)
+    return pdf_file if return_stream else pdf_file.getvalue()
 
 
 def generate_pdfs_standalone(ids=None):
@@ -374,9 +394,9 @@ def generate_event_pdf_multi(request, ids=None):
 
 @login_required
 def generate_event_bill_pdf_multi(request, ids=None):
-    """Bills for several events in one PDF, each saved as its own ``Quote``.
+    """Bills for several events in one PDF.
 
-    Each event needs the permission its own bill needs. One refusal refuses them all, before any quote is saved.
+    Each event needs the permission its own bill needs. One refusal refuses them all.
     """
     if not ids:
         return HttpResponse("Should probably give some ids to return pdfs for.")

@@ -53,6 +53,7 @@ Events
     events/event-attachments
     events/statuses
     events/programs-and-groups
+    events/quotes
     events/create-bill
 
 Finance (Treasurer)

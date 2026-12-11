@@ -56,6 +56,7 @@
                             {% if category_data %}
                                 {% for serviceinstance_data in category_data.serviceinstances_data %}
                                     <b>{{ serviceinstance_data.serviceinstance.service.longname }}</b> <br />
+                                    {% for answer in serviceinstance_data.serviceinstance.answers.all %}<p>{{ answer.prompt }} <b>{{ answer.text }}</b></p>{% endfor %}
                                     {% if serviceinstance_data.serviceinstance.detail %}
                                         {{ serviceinstance_data.serviceinstance.detail | markdown }}
                                     {% else %}

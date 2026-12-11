@@ -19,6 +19,7 @@ from accounts.models import UserPreferences
 from emails.generators import EventEmailGenerator
 from slack.views import event_edited_notification
 from slack.api import slack_post, lookup_user
+from events import pricing
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
 from events.groups import join
 from events.models import BaseEvent, Event2019, EventGroup, EventKind, Organization, Program, ServiceInstance, Pricelist, Discount, Fee, Service
@@ -27,16 +28,6 @@ from finance.billing import sync_lnl_own
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 
-
-def check_automatic_discounts(event):
-    """Add every discount whose required categories the event now has. Only adds; a discount no longer earned
-    stays until someone removes it."""
-    if isinstance(event, Event2019) and event.uses_new_discounts:
-        for discount in Discount.objects.all():
-            if discount.required_categories.exists() and \
-                all(event.serviceinstance_set.filter(service__category__name=category).exists() 
-                    for category in discount.required_categories.all()):
-                event.applied_discounts.add(discount)
 
 @login_required
 def eventnew(request, id=None, initial=None):
@@ -108,7 +99,7 @@ def eventnew(request, id=None, initial=None):
                 if edits_services:
                     services_formset.save()
 
-                    check_automatic_discounts(obj)
+                    pricing.apply_automatic_discounts(obj)
                     obj.save()
 
                 if should_send_notification:
@@ -170,7 +161,7 @@ def eventnew(request, id=None, initial=None):
                     services_formset.is_valid()
                     services_formset.save()
 
-                    check_automatic_discounts(obj)
+                    pricing.apply_automatic_discounts(obj)
                     obj.save()
             if {'contact', 'org'} & set(form.changed_data) and clients_to_ask_about(request.user, obj):
                 return HttpResponseRedirect(reverse('events:add-to-clients', args=(obj.id,)))

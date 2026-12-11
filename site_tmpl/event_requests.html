@@ -1,0 +1,20 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}What {{ event }} needs | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}What's needed from each service{% endblock %}
+{% block page_sub %}{{ event }}{% endblock %}
+
+{% block page %}
+    {% if form.services %}
+        <form method="post" class="lnl-form-page">
+            {% csrf_token %}
+            {% crispy form %}
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#services">Go back</a>
+        </form>
+    {% else %}
+        <p class="lnl-empty">No services yet.</p>
+    {% endif %}
+{% endblock %}

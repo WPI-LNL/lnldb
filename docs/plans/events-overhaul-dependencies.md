@@ -44,7 +44,7 @@ Finance code (and the event page template) reads these from an event, so a new e
 | `organization.workday_fund`, `organization.worktag` | `Organization` | Client type when the event has no fund; pre-filling the client's worktag form. |
 | `billed_in_bulk` | `BaseEvent` | Which events are offered for a multi-bill. |
 | `is_sga_funded` | `Event2019` | Billing rules and SGA-funded revenue split. |
-| `pricelist`, `uses_new_discounts`, `serviceinstance_set`, `extrainstance_set`, `applied_discounts`, `applied_fees`, `rentals`, `arbitraryfees` | `Event2019` | Pricing each event in memory (next section). |
+| `pricelist`, `uses_new_discounts`, `serviceinstance_set`, `extrainstance_set`, `applied_discounts` and `applied_fees` (read through `discount_rows` and `fee_rows`, which hold the frozen percentages), `frozen_unit_price` on the lines, `rental_fee_percent`, `rentals`, `arbitraryfees` | `Event2019` | Pricing each event in memory (next section). |
 | `lighting`, `sound`, `projection`, `otherservices` | legacy `Event` | Pricing 2012-era events; Projection vs Event Production split. |
 | `ServicePrice`, `ExtraPrice`, `DiscountPrice`, `FeePrice`, `Pricelist.rental_fee_percentage` | events price tables | Loaded once into `PriceBook`. |
 | `Category` names (`Projection`, `Lighting`, `Sound`, `Misc`) | `events.Category` | Splitting money between Projection and Event Production; dashboard charts. |

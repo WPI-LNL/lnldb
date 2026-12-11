@@ -29,11 +29,11 @@ from accounts.models import UserPreferences
 from data.views import serve_file
 from emails.generators import (EventEmailGenerator)
 from events.forms import (
-    AttachmentForm, CrewAssign, ExtraForm, MKHoursForm,
+    AttachmentForm, CrewAssign, ExtraForm, RentalForm, MKHoursForm,
                           WorkdayForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
-from events import crew, reports, surveys
+from events import crew, documents, pricing, reports, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
@@ -334,7 +334,7 @@ def rentals(request, id):
         messages.add_message(request, messages.ERROR, "Can't add rentals to an event that doesn't have the new discounts and fees enabled")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
-    mk_rental_formset = inlineformset_factory(BaseEvent, Rental, extra=3, exclude=[])
+    mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, extra=3)
 
     if request.method == 'POST':
         set_revision_comment("Edited rental charges", None)
@@ -444,6 +444,7 @@ def viewevent(request, id):
     context['history'] = Version.objects.get_for_object(event)
     context['positions'] = event.positions.select_related('role', 'person').prefetch_related('occurrences')
     context['signups'] = event.signups.select_related('person').prefetch_related('occurrences')
+    context['orders_lines'] = not event.closed and request.user.has_perm('events.adjust_event_charges', event)
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
     context['my_areas'] = crew.areas_of(request.user, event)
@@ -479,6 +480,14 @@ def viewevent(request, id):
         from finance.calculators import event_entries, event_financials
         context['finance'] = event_financials(event)
         context['finance_entries'] = event_entries(event)
+    elif request.user.has_perm('events.view_event_billing'):
+        from finance.calculators import costs_of
+        context['costs'] = costs_of([event])
+    if request.user.has_perm('events.view_event_billing', event):
+        context['documents'] = documents.history(event)
+        context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
+        context['price_problems'] = pricing.problems(event)
+        context['loose_lines'] = pricing.loose_lines(event)
 
     return render(request, 'uglydetail.html', context)
 

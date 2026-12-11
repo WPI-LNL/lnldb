@@ -32,7 +32,7 @@ from pypdf import PdfReader, PdfWriter
 from weasyprint import HTML
 
 from data.tests.util import ViewTestCase
-from events.models import EventArbitrary, Organization, Pricelist, Quote
+from events.models import Document, EventArbitrary, Organization, Pricelist
 from events.tests.generators import Event2019Factory, EventFactory, OrgFactory, UserFactory
 from finance.billing_forms import MultiBillChargeForm, MultiBillForm, billable_events
 from finance.calculators import event_financials, revenue_by_client
@@ -861,7 +861,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
     def test_the_bills_own_page_alone_unless_it_says_otherwise(self):
         pages = PdfReader(BytesIO(self.pdf().content)).pages
         self.assertEqual(len(pages), 1)
-        self.assertFalse(Quote.objects.exists())
+        self.assertFalse(Document.objects.exists())
         self.assertNotContains(self.html(), 'itemized invoice follows')
 
     def test_each_events_invoice_follows_when_asked(self):
@@ -874,9 +874,6 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         self.assertEqual(len(pages), 3)
         self.assertIn('Film One', pages[1].extract_text())
         self.assertIn('Film Two', pages[2].extract_text())
-        # Each made as billing the event alone makes it, which keeps a copy on the event
-        self.assertEqual(sorted(Quote.objects.values_list('event', 'is_invoice')),
-                         [(self.first.pk, True), (self.second.pk, True)])
 
     def test_the_file_is_named_after_the_bill(self):
         self.assertEqual(self.pdf()['Content-Disposition'], 'inline; filename="fall-films-bill.pdf"')

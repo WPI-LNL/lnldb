@@ -1,0 +1,11 @@
+{% load finance_extras %}
+{% comment %}
+    "Costs from finance": what an event or a group has cost, read from the subledger. Display only. Takes `costs`
+    (finance.calculators.costs_of).
+{% endcomment %}
+{% if costs %}
+    <div class="lnl-section-head"><h2 class="lnl-section-title">Costs from finance</h2></div>
+    <ul class="list-unstyled">
+        {% for entry in costs %}<li>{{ entry.description|default:"(untitled)" }}, {{ entry.amount|money }}{% if not entry.parent_transaction_id %}, encumbered{% endif %}{% if several %} <span class="text-body-secondary">{{ entry.linked_event.event_name }}</span>{% endif %}</li>{% endfor %}
+    </ul>
+{% endif %}

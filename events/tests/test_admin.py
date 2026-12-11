@@ -73,25 +73,15 @@ class BilledPricelistTests(ViewTestCase):
         return response
 
     def test_a_list_no_bill_uses_changes_freely(self):
-        self.assertNotContains(self.client.get(self.url), "billed event")
         self.assertEqual(self.save(cost=120).status_code, 302)
         self.assertEqual(self.price.cost, 120)
 
-    def test_a_billed_list_warns_and_refuses(self):
+    def test_billed_events_keep_their_prices(self):
         self.bill()
-        self.assertContains(self.client.get(self.url), "used by 1 billed event,")
-        self.assertContains(self.save(cost=120), "Save as new")
-        self.assertContains(self.save(fee=20), "Save as new")
-        self.assertEqual((self.price.cost, self.pricelist.rental_fee_percentage), (100, 15))
-
-    def test_other_changes_still_save(self):
-        self.bill()
-        self.assertEqual(self.save(name="FY27 (old)").status_code, 302)
-
-    def test_the_tick_changes_it_anyway(self):
-        self.bill()
-        self.assertEqual(self.save(cost=120, fee=20, change_billed_events='on').status_code, 302)
+        was = self.event.cost_total
+        self.assertEqual(self.save(cost=120, fee=20).status_code, 302)
         self.assertEqual((self.price.cost, self.pricelist.rental_fee_percentage), (120, 20))
+        self.assertEqual(type(self.event).objects.get(pk=self.event.pk).cost_total, was)
 
     def test_save_as_new_leaves_the_old_list_alone(self):
         self.bill()

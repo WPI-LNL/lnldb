@@ -236,6 +236,9 @@ td .wmd-input { height: 100px; }
 .lnl-pref-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
 
 /* Check-in and check-out: one column, boxes big enough for a thumb. */
+.lnl-drag-col { width: 2.5rem; }
+.lnl-drag { cursor: grab; touch-action: none; }
+.lnl-dragging { opacity: .6; }
 .lnl-checkin-form { max-width: 28rem; margin: 0 auto; padding: 1rem; }
 .lnl-checkin-form .btn, .lnl-kiosk .btn { min-height: 3rem; display: inline-flex; align-items: center; justify-content: center; }
 .lnl-checkin-form .form-check { padding-top: .6rem; padding-bottom: .6rem; }

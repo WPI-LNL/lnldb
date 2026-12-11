@@ -1,4 +1,5 @@
 {% extends 'base_admin.html' %}
+{% load static %}
 {% load lnldb_tags %}
 {% load markdown_deux_tags %}
 {% load permissionif %}
@@ -57,6 +58,8 @@
         </ul>
     </div>
 {% endblock %}
+
+{% block extras %}{{ block.super }}{% if orders_lines %}<script src="{% static 'js/line_order.js' %}"></script>{% endif %}{% endblock %}
 
 {% block page %}
     {% comment %}
@@ -277,8 +280,8 @@
                                     </tr>
                                     {% if event.pricelist %}
                                         <tr>
-                                            <th>Pricelist</th>
-                                            <td>{{ event.pricelist }}</td>
+                                            <th>Price list</th>
+                                            <td>{{ event.pricelist }}{% if event.prices_frozen_on %} <span class="text-body-secondary">prices fixed {{ event.prices_frozen_on|when }}</span>{% endif %}</td>
                                         </tr>
                                     {% endif %}
                                 </table>
@@ -351,6 +354,9 @@
                             {% permission request.user has 'events.adjust_event_charges' of event %}
                                 <a class="btn btn-outline-primary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
                             {% endpermission %}
+                            {% if event.serviceinstance_set.exists %}{% permission request.user has 'events.edit_event_text' of event %}
+                                <a class="btn btn-outline-secondary" href="{% url 'events:requests' event.id %}">What's needed</a>
+                            {% endpermission %}{% endif %}
                         {% endif %}
                     </div>
                     {# A 2012 event keeps one service of each kind on itself; every event since has service lines, in the table below. #}
@@ -381,24 +387,27 @@
 
                     {% if categorized_services_and_extras %}
                         <div class="table-responsive">
-                            <table class="table">
+                            <table class="table"{% if orders_lines %} data-order-lines="{% url 'events:order-lines' event.id %}" data-token="{{ csrf_token }}"{% endif %}>
                                 <thead>
                                     <tr>
+                                        {% if orders_lines %}<th class="lnl-drag-col"><span class="visually-hidden">Move</span></th>{% endif %}
                                         <th>Service</th>
                                         <th>Requirements</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for category_name, services_and_extras in categorized_services_and_extras.items %}
-                                        <tr class="lnl-row-apart lnl-row-group"><th colspan="2" scope="colgroup">{{ category_name }}</th></tr>
+                                        <tr class="lnl-row-apart lnl-row-group"><th colspan="{% if orders_lines %}3{% else %}2{% endif %}" scope="colgroup">{{ category_name }}</th></tr>
                                         {% for service_instance in services_and_extras.0 %}
-                                            <tr>
-                                                <td>{{ service_instance.service }}</td>
-                                                <td>{% if service_instance.detail %}{{ service_instance.detail | markdown }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                                            <tr data-line="service-{{ service_instance.pk }}" data-among="{{ category_name }}-services">
+                                                {% if orders_lines %}<td class="lnl-drag-col"><button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ service_instance.service }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></td>{% endif %}
+                                                <td>{{ service_instance.service }}{% if service_instance.service.help_desc %}<div class="small text-body-secondary">{{ service_instance.service.help_desc }}</div>{% endif %}</td>
+                                                <td>{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail | markdown }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                                             </tr>
                                         {% endfor %}
                                         {% for extra_instance in services_and_extras.1 %}
-                                            <tr>
+                                            <tr data-line="extra-{{ extra_instance.pk }}" data-among="{{ category_name }}-extras">
+                                                {% if orders_lines %}<td class="lnl-drag-col"><button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ extra_instance.extra }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></td>{% endif %}
                                                 <td>{{ extra_instance }} <strong>x{{ extra_instance.quant }}</strong> <span class="lnl-tag">Extra</span></td>
                                                 <td><span class="lnl-na" title="None">&mdash;</span></td>
                                             </tr>
@@ -407,6 +416,7 @@
                                 </tbody>
                             </table>
                         </div>
+                        {% if orders_lines %}<p id="order-status" class="small text-body-secondary" role="status"></p>{% endif %}
                     {% elif not event.lighting and not event.sound and not event.projection and not event.otherservices.exists %}
                         <p class="lnl-empty">No services yet.</p>
                     {% endif %}
@@ -583,6 +593,7 @@
                         </p>
                     {% endif %}
 
+                    {% for problem in price_problems %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endfor %}
                     {% include "price_breakdown.html" with event=event only %}
 
                     {% if not event.approved %}
@@ -591,21 +602,27 @@
                             the information on this page reflects the information entered into the website by the client and has not been reviewed by Lens and Lights for accuracy.
                         </p>
                     {% endif %}
+                    {% if loose_lines %}<div class="alert alert-info" role="status">Added or changed since the prices were fixed {{ event.prices_frozen_on|when }}, so at today's price: {{ loose_lines|join:", " }}.</div>{% endif %}
                     {% if event.reviewed %}
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download invoice</a>
+                    {% elif sends_documents %}
+                        <a class="btn btn-primary" href="{% url 'events:send-document' 'quote' event.id %}">Send a quote</a>
+                        <a class="btn btn-outline-secondary" href="{% url 'events:send-document' 'estimate' event.id %}">Send an estimate</a>
+                        <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% url 'events:preview-document' 'quote' event.id %}">Preview</a>
                     {% elif event.approved %}
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
-                        <a class="btn btn-outline-secondary" href="{% url "events:bills:pdf" event.id %}?estimate=1">Download as estimate</a>
-                    {% else %}
-                        {% permission request.user has 'events.bill_event' of event %}
-                            <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
-                            <a class="btn btn-outline-secondary" href="{% url "events:bills:pdf" event.id %}?estimate=1">Download as estimate</a>
-                        {% endpermission %}
+                    {% endif %}
+                    {% if event.prices_frozen_on and not event.closed %}{% permission request.user has 'events.adjust_event_charges' of event %}
+                        <a class="btn btn-outline-secondary" href="{% url 'events:reprice' event.id %}">Reprice</a>
+                    {% endpermission %}{% endif %}
+                    {% if documents %}
+                        <div class="lnl-section-head" id="documents"><h2 class="lnl-section-title">Sent to the client</h2></div>
+                    {% include 'partials/_documents.html' with about=event sends=sends_documents %}
                     {% endif %}
 
                     {% permission request.user has 'events.bill_event' of event %}
                         {% if event.quotes.exists %}
-                            <div class="lnl-section-head"><h2 class="lnl-section-title">Previous quotes</h2></div>
+                            <div class="lnl-section-head"><h2 class="lnl-section-title">Older quotes</h2></div>
                             <table class="table">
                                 {% for quote in event.quotes.all %}
                                     <tr>
@@ -714,6 +731,7 @@
                         billed amount is the latest bill rather than the sum of
                         them, are finance.calculators.event_financials.
                     {% endcomment %}
+                    {% include 'partials/_event_costs.html' %}
                     {% if finance %}
                         <div class="lnl-section-head">
                             <h2 class="lnl-section-title">Finance</h2>

@@ -1,0 +1,29 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags finance_extras %}
+{% comment %}
+    Sending an estimate or a quote for an event or a group (events/views/documents.py).
+{% endcomment %}
+
+{% block title %}Send {{ kind.label|lower }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{% include 'partials/_back_to_event.html' %}{% endif %}{% endblock %}
+{% block page_title %}Send {% if kind == 'estimate' %}an estimate{% else %}a quote{% endif %}{% endblock %}
+{% block page_sub %}{{ about }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% if group %}{% url 'events:group-preview-document' kind group.pk %}{% else %}{% url 'events:preview-document' kind event.pk %}{% endif %}">Preview the PDF</a>{% endblock %}
+
+{% block page %}
+    {% include 'partials/_cautions.html' %}
+    {% for each in events %}
+        {% if group %}<h2 class="lnl-section-title mt-4">{{ each.event_name }} <span class="text-body-secondary fw-normal">{{ each.datetime_nice }}</span></h2>{% endif %}
+        {% include 'price_breakdown.html' with event=each condensed=True only %}
+    {% endfor %}
+    {% if group %}<p class="fs-5">Together they come to <strong>{{ total|money }}</strong>.</p>{% endif %}
+    {% if kind == 'quote' %}
+        <p>Sending a quote fixes these prices, so the bill matches what the client accepts. A later change to the price list won't move them.</p>
+    {% endif %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">Send {{ kind.label|lower }}</button>
+        <a class="btn btn-outline-secondary" href="{% if group %}{{ group.get_absolute_url }}{% else %}{% url 'events:detail' event.pk %}#billing{% endif %}">Go back</a>
+    </form>
+{% endblock %}

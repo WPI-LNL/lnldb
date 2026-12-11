@@ -1,15 +1,15 @@
 """
 App configuration for the financial subledger.
 
-The only real work here is wiring up cache invalidation; see
-:meth:`FinanceConfig.ready` for why the settings tables are cached at all.
+Wires up cache invalidation (see :meth:`FinanceConfig.ready` for why the settings tables are cached at all) and
+fixes an event's prices when it is billed.
 """
 from django.apps import AppConfig
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import m2m_changed, post_delete, post_save
 
 
 class FinanceConfig(AppConfig):
-    """ Registers the finance app and its cache-invalidation signals. """
+    """ Registers the finance app, its cache-invalidation signals, and the one that fixes a billed event's prices. """
     name = 'finance'
     verbose_name = "Financial Subledger"
     default_auto_field = 'django.db.models.AutoField'
@@ -64,3 +64,20 @@ class FinanceConfig(AppConfig):
                               dispatch_uid='finance.cache_save.%s' % model_name)
             post_delete.connect(_invalidate, sender=model, weak=False,
                                 dispatch_uid='finance.cache_delete.%s' % model_name)
+
+        # Billing an event fixes its prices, however the bill was made: a page, the admin or a multi-bill
+        # (events/pricing.py).
+        from events.pricing import freeze
+
+        def freeze_billed(sender, instance, created, raw=False, **kwargs):
+            if created and not raw:
+                freeze(instance.event)
+
+        def freeze_multibilled(sender, instance, action, pk_set, reverse=False, **kwargs):
+            if action == 'post_add' and not reverse:
+                for event in instance.events.filter(pk__in=pk_set):
+                    freeze(event)
+
+        post_save.connect(freeze_billed, sender=finance_models.Billing, weak=False, dispatch_uid='finance.freeze')
+        m2m_changed.connect(freeze_multibilled, sender=finance_models.MultiBilling.events.through, weak=False,
+                            dispatch_uid='finance.freeze_multi')

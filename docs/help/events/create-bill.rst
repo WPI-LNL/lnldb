@@ -14,8 +14,8 @@ automatically generates an email to send to the client for gathering their Workd
 Generate an Invoice
 -------------------
 
-You can generate an invoice or quote for an event at any time on the event detail page. Select the `Billing` tab, then
-under `Bills` click the blue `Download Invoice` or `Download Quote` button.
+Once an event has been reviewed, open its `Billing` tab and click `Download invoice`. To send a price before the event, see
+:doc:`quotes`.
 
 -----
 

@@ -37,6 +37,17 @@
     </ul>
     <div class="lnl-section-head"><h2 class="lnl-section-title">Events</h2></div>
     {% include 'partials/_event_rows.html' with events=events leave=edits csrf_token=csrf_token only %}
+    {% if sends or documents %}
+        <div class="lnl-section-head" id="documents">
+            <h2 class="lnl-section-title">Quotes and estimates for the whole group</h2>
+            {% if sends %}
+                <a class="btn btn-outline-primary" href="{% url 'events:group-send-document' 'quote' group.pk %}">Send a quote</a>
+                <a class="btn btn-outline-secondary" href="{% url 'events:group-send-document' 'estimate' group.pk %}">Send an estimate</a>
+            {% endif %}
+        </div>
+        {% if documents %}{% include 'partials/_documents.html' with about=group %}{% else %}<p class="lnl-empty">Nothing sent yet.</p>{% endif %}
+    {% endif %}
+    {% include 'partials/_event_costs.html' %}
     {% if sees_reports or my_report_url %}
         <div class="lnl-section-head" id="reports">
             <h2 class="lnl-section-title">Reports on the whole group</h2>

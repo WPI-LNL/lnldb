@@ -15,6 +15,7 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **Closing goes through `events.workflow.move`**, never by setting `closed`. Kinds with `billable` off never reach the Billing page.
 - **Costs linked to an event wait** in "Event costs awaiting payment", outside Legacy, until the event is paid, marked No bill needed, or closed. Costs on SGA-paid funds don't wait. New Legacy figures must follow the same rule.
 - **Revenue can link to a multi-bill; expenses can't.** Any per-event revenue figure must include the `calculators.multibill_income` shares.
+- **Billing an event freezes its prices** (`events/pricing.py`, connected in `finance/apps.py`), and `finance/activity.py` reads the frozen price first. A correction bill freezes what changed since.
 - **A second bill for an event is always a correction.** Payments are measured against `latest_bill`.
 - `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it. An event ticked "LNL's own event" is `ClientType.INTERNAL` whatever client it is on.
 

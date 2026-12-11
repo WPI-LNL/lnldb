@@ -15,8 +15,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from events import checkin as checkin_rules
 from events import crew
-from events.forms import (AreaNotesForm, AttachmentForm, BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm,
-                          CrewCheckoutForm, PositionForm, SignupForm)
+from events.forms import (AttachmentForm, BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm,
+                          CrewCheckoutForm, PositionForm, RequestsForm, SignupForm)
 from events.models import (BaseEvent, CrewAttendanceRecord, CrewSignup, Event2019, EventAttachment, EventGroup,
                            Position)
 from events.states import State
@@ -92,7 +92,7 @@ def my_area(request, id):
         messages.error(request, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     services = event.serviceinstance_set.filter(service__category__in=areas).select_related('service')
-    notes = AreaNotesForm(request.POST or None, services=services)
+    notes = RequestsForm(request.POST or None, services=services)
     mk = inlineformset_factory(BaseEvent, EventAttachment, extra=1, exclude=[])
     mk.form = curry_class(AttachmentForm, event=event, categories=areas)
     mine = EventAttachment.objects.filter(for_service__category__in=areas).distinct()

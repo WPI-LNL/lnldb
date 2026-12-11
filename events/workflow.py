@@ -86,6 +86,8 @@ def allowed(user, event, to):
 
 def warnings_for(event, to):
     """What to say before a move. It can always go ahead; some ask why."""
+    from events import pricing
+    from events.documents import accepted_quote
     found = []
     if to == State.CONFIRMED and event.state in (*UNDECIDED, State.CANCELLED, State.DECLINED):
         if event.kind.billable and not event.billing_org_id and not event.lnl_own:
@@ -94,7 +96,10 @@ def warnings_for(event, to):
             found.append(Caution("Its times aren't known yet.", True))
         if event.lnl_contact_id is None and event.kind.needs_crew:
             found.append(Caution('It has no LNL contact.', True))
+        if event.kind.billable and not event.lnl_own and not accepted_quote(event):
+            found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate.", False))
     if to == State.REVIEWED and event.state != State.CLOSED:
+        found += [Caution(problem, True) for problem in pricing.problems(event)]
         if event.state == State.CANCELLED:
             found.append(Caution("It was cancelled. Only what is still owed belongs on the bill: remove the rest "
                                  "first.", True))

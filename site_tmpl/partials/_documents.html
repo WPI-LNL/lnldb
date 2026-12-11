@@ -1,0 +1,24 @@
+{% load finance_extras lnldb_tags %}
+{% comment %}
+    The estimates, quotes and invoices sent for an event or a group, newest first. Takes `documents`
+    (events.documents.history), `about`, and `sends` when the person can record an answer.
+{% endcomment %}
+{% if documents %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th scope="col">Document</th><th scope="col">Sent</th><th scope="col" class="text-end">Total</th><th scope="col">Answer</th></tr></thead>
+            {% for document in documents %}
+                <tr{% if not document.counts %} class="text-body-secondary"{% endif %}>
+                    <td><a href="{{ document.file.url }}">{{ document.get_kind_display }} {{ document.version }}</a>{% if document.about != about %} for {{ document.about }}{% endif %}{% if not document.counts %} <span class="lnl-tag">Replaced</span>{% endif %}</td>
+                    <td>{{ document.sent_on|when }}{% if document.sent_to %}<div class="small text-body-secondary">{{ document.sent_to }}</div>{% else %}<div class="small text-body-secondary">Not emailed</div>{% endif %}</td>
+                    <td class="lnl-num">{{ document.total|money }}</td>
+                    <td>
+                        {% if document.accepted_on %}Accepted by {{ document.accepted_by }}, {{ document.accepted_on|when }}{% if document.accepted_note %}<div class="small text-body-secondary">{{ document.accepted_note }}</div>{% endif %}
+                        {% elif document.kind == 'quote' and document.counts %}{% if sends %}<a class="btn btn-outline-primary" href="{% url 'events:accept-quote' document.pk %}">They accepted it</a>{% else %}Waiting{% endif %}
+                        {% else %}<span class="lnl-na" title="Does not apply">&mdash;</span>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    </div>
+{% endif %}

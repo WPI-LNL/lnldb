@@ -500,7 +500,7 @@ def event_prices(event_ids, prices=None):
     shows = list(Event2019.objects.filter(pk__in=wanted).select_related('pricelist')
                  .prefetch_related('serviceinstance_set__service__category',
                                    'extrainstance_set__extra__category',
-                                   'applied_discounts__categories', 'applied_fees__categories',
+                                   'discount_rows__discount__categories', 'fee_rows__fee__categories',
                                    'rentals', 'arbitraryfees'))
     shows += list(Event.objects.filter(pk__in=wanted)
                   .select_related('lighting', 'sound', 'projection')
@@ -870,6 +870,17 @@ def event_entries(event):
              in multibill_income(entries.filter(linked_multibill__events=event))
              if shown.pk == event.pk]
     return sorted(rows, key=lambda row: (row[0].effective_date or datetime.date.min, row[0].pk))
+
+
+def costs_of(events):
+    """
+    What these events have cost, as entries: what has been paid, and what is
+    encumbered and not charged yet, oldest first. For the event and group
+    pages, which show it to officers who can't open the subledger.
+    """
+    return list(ParsedTransaction.objects.filter(linked_event__in=[event.pk for event in events])
+                .filter(_EVENT_COST | _EVENT_RESERVED)
+                .select_related('parent_transaction', 'linked_event').order_by('effective_date', 'pk'))
 
 
 def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False, since=None,

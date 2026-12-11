@@ -858,6 +858,7 @@ class BaseEvent(PolymorphicModel):
             ("decline_event", "Decline an event"),
             ("can_chief_event", "Can crew chief an event"),
             ("review_event", "Review an event for billing"),
+            ("send_event_documents", "Send quotes and estimates, and record that a quote was accepted"),
             ("adjust_event_charges", "Add charges and change event type"),
             ("bill_event", "Send bills and mark event paid"),
             ("close_event", "Lock an event after everything is done."),
@@ -1214,7 +1215,8 @@ class Event2019(BaseEvent):
 
     Services are ``ServiceInstance`` rows (each with the client's notes for it). The price comes from:
 
-    - each service and extra at the event's ``pricelist`` price, or the item's own price if the list has none;
+    - each service and extra at the event's ``pricelist`` price, or the item's own price if the list has none. Once
+      prices are frozen (``events/pricing.py``), a line keeps its own price and the list no longer matters to it;
     - discounts and fees: the old rule (15% off lighting, sound, rigging and power plus extras when lighting and sound
       are both booked) unless ``uses_new_discounts`` is set, in which case ``applied_discounts`` and
       ``applied_fees`` apply at the price list's percentages to the categories each one names;
@@ -1261,8 +1263,13 @@ class Event2019(BaseEvent):
     pricelist = models.ForeignKey("Pricelist", null=True, blank=True, on_delete=models.PROTECT, help_text="Which pricelist this event will be billed using.")
 
     uses_new_discounts = models.BooleanField(default=False, help_text="Whether or not this event uses the new discount system.")
-    applied_fees = models.ManyToManyField("Fee", blank=True, help_text="Which fees will be applied to this event.")
-    applied_discounts = models.ManyToManyField("Discount", blank=True, help_text="Which discounts will be applied to this event.")
+    applied_fees = models.ManyToManyField("Fee", through='EventFee', blank=True, help_text="Which fees will be applied to this event.")
+    applied_discounts = models.ManyToManyField("Discount", through='EventDiscount', blank=True, help_text="Which discounts will be applied to this event.")
+
+    # Set when a quote is sent or the event is billed (events/pricing.py).
+    prices_frozen_on = models.DateTimeField(null=True, blank=True, editable=False)
+    frozen_rental_fee_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True,
+                                                    editable=False)
 
     is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded", help_text="Whether or not this event is fully funded by SGA and the client should be charged $0.")
 
@@ -1274,7 +1281,7 @@ class Event2019(BaseEvent):
     @property
     def eventservices(self):
         """The booked services, as ``Service`` rows."""
-        return Service.objects.filter(serviceinstance__in=self.serviceinstance_set.all())
+        return Service.objects.filter(serviceinstance__in=self.serviceinstance_set.order_by())
 
     @property
     def categories(self):
@@ -1298,10 +1305,16 @@ class Event2019(BaseEvent):
         return sum(ei.totalcost for ei in self.extrainstance_set.all())
 
     @property
+    def rental_fee_percent(self):
+        """The rental fee: the frozen one, else the price list's, else 15%."""
+        if self.frozen_rental_fee_percent is not None:
+            return self.frozen_rental_fee_percent
+        return self.pricelist.rental_fee_percentage if self.pricelist else decimal.Decimal(15)
+
+    @property
     def rental_fee_total(self):
-        """The price list's rental fee (15% with no price list) on the rentals marked for it, rounded down to the
-        cent."""
-        percent = self.pricelist.rental_fee_percentage if self.pricelist else 15
+        """The rental fee on the rentals marked for it, rounded down to the cent."""
+        percent = self.rental_fee_percent
         applicable_total = sum(decimal.Decimal(rental.totalcost) for rental in self.rentals.filter(rental_fee_applied=True))
         total = applicable_total * decimal.Decimal(percent) / decimal.Decimal("100")
         return total.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
@@ -1344,72 +1357,37 @@ class Event2019(BaseEvent):
         else:
             return decimal.Decimal("0.0")
 
-    def get_discount_values(self, category=None):
-        """Each applied discount's amount, keyed by ``(discount, percent)``, optionally for one category only.
-
-        A discount counts only if the event's price list has a percentage for it, and only when it comes to more than
-        $0. Empty under the old discount system. ``discount_values`` is the same for all categories.
-        """
+    def _percentages_of(self, rows, category=None):
+        """What each of the event's discounts or fees comes to, keyed by ``(item, percent)``, optionally for one category
+        only. ``rows`` are its ``EventDiscount`` or ``EventFee`` rows. One with no percentage, or that comes to $0, is
+        left out; ``pricing.problems`` is what says a percentage is missing."""
         if not self.uses_new_discounts:
             return {}
-
         values = {}
-        for discount in self.applied_discounts.all():
-            if self.pricelist and DiscountPrice.objects.filter(discount=discount, pricelist=self.pricelist).exists():
-                percentage = DiscountPrice.objects.get(pricelist=self.pricelist, discount=discount).percent
-                if category:
-                    discountable_total = sum(decimal.Decimal(si.cost)
-                                                for si in self.serviceinstance_set.filter(
-                                                    service__category__in=discount.categories.all(),
-                                                    service__category=category))
-                    discountable_total += sum(decimal.Decimal(ei.totalcost)
-                                                for ei in self.extrainstance_set.filter(
-                                                    extra__category__in=discount.categories.all(),
-                                                    extra__category=category))
-                else:
-                    discountable_total = sum(decimal.Decimal(si.cost)
-                                                for si in self.serviceinstance_set.filter(
-                                                    service__category__in=discount.categories.all()))
-                    discountable_total += sum(decimal.Decimal(ei.totalcost)
-                                                for ei in self.extrainstance_set.filter(
-                                                    extra__category__in=discount.categories.all()))
-                if discountable_total == 0:
-                    continue
-                discount_value = discountable_total * decimal.Decimal(percentage) / decimal.Decimal("100")
-                values[(discount, percentage)] = discount_value.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
+        for row in rows:
+            percent = row.percent
+            if percent is None:
+                continue
+            covered = row.item.categories.all()
+            services = self.serviceinstance_set.filter(service__category__in=covered)
+            extras = self.extrainstance_set.filter(extra__category__in=covered)
+            if category:
+                services, extras = services.filter(service__category=category), extras.filter(extra__category=category)
+            total = sum(decimal.Decimal(line.cost) for line in services) \
+                + sum(decimal.Decimal(line.totalcost) for line in extras)
+            if total:
+                amount = total * decimal.Decimal(percent) / decimal.Decimal("100")
+                values[(row.item, percent)] = amount.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
         return values
+
+    def get_discount_values(self, category=None):
+        """Each applied discount's amount, keyed by ``(discount, percent)``. Empty under the old discount system."""
+        return self._percentages_of(self.discount_rows.select_related('discount'), category)
     discount_values = property(get_discount_values)
 
     def get_fee_values(self, category=None):
-        """Each applied fee's amount, keyed by ``(fee, percent)``; works like ``get_discount_values``."""
-        if not self.uses_new_discounts:
-            return {}
-
-        values = {}
-        for fee in self.applied_fees.all():
-            if self.pricelist and FeePrice.objects.filter(fee=fee, pricelist=self.pricelist).exists():
-                percentage = FeePrice.objects.get(pricelist=self.pricelist, fee=fee).percent
-                if category:
-                    applicable_total = sum(decimal.Decimal(si.cost)
-                                            for si in self.serviceinstance_set.filter(
-                                                service__category__in=fee.categories.all(),
-                                                service__category=category))
-                    applicable_total += sum(decimal.Decimal(ei.totalcost)
-                                            for ei in self.extrainstance_set.filter(
-                                                extra__category__in=fee.categories.all(),
-                                                extra__category=category))
-                else:
-                    applicable_total = sum(decimal.Decimal(si.cost)
-                                            for si in self.serviceinstance_set.filter(
-                                                service__category__in=fee.categories.all()))
-                    applicable_total += sum(decimal.Decimal(ei.totalcost)
-                                            for ei in self.extrainstance_set.filter(
-                                                extra__category__in=fee.categories.all()))
-                if applicable_total == 0:
-                    continue
-                value = applicable_total * decimal.Decimal(percentage) / decimal.Decimal("100")
-                values[(fee, percentage)] = value.quantize(decimal.Decimal('.01'), rounding=decimal.ROUND_DOWN)
-        return values
+        """Each applied fee's amount, keyed by ``(fee, percent)``."""
+        return self._percentages_of(self.fee_rows.select_related('fee'), category)
     fee_values = property(get_fee_values)
 
     @property
@@ -1563,12 +1541,75 @@ class EventLocation(models.Model):
         return '%s: %s' % (self.role, self.location)
 
 
+class EventFee(models.Model):
+    """A fee on an event, with its percentage once the event's prices are frozen."""
+    event = models.ForeignKey(Event2019, on_delete=models.CASCADE, db_column='event2019_id', related_name='fee_rows')
+    fee = models.ForeignKey('Fee', on_delete=models.CASCADE)
+    frozen_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+
+    class Meta:
+        db_table = 'events_event2019_applied_fees'
+        unique_together = ('event', 'fee')
+
+    def __str__(self):
+        return '%s on %s' % (self.fee, self.event)
+
+    @property
+    def item(self):
+        return self.fee
+
+    @property
+    def percent(self):
+        """The percentage that applies: the frozen one, else the event's price list's, else None."""
+        return self.frozen_percent if self.frozen_percent is not None else FeePrice.objects.filter(
+            fee=self.fee_id, pricelist=self.event.pricelist_id).values_list('percent', flat=True).first()
+
+
+class EventDiscount(models.Model):
+    """A discount on an event, with its percentage once the event's prices are frozen. ``automatic`` ones came from what
+    is booked, and go when it no longer earns them (``pricing.apply_automatic_discounts``)."""
+    event = models.ForeignKey(Event2019, on_delete=models.CASCADE, db_column='event2019_id',
+                              related_name='discount_rows')
+    discount = models.ForeignKey('Discount', on_delete=models.CASCADE)
+    frozen_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+    automatic = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        db_table = 'events_event2019_applied_discounts'
+        unique_together = ('event', 'discount')
+
+    def __str__(self):
+        return '%s on %s' % (self.discount, self.event)
+
+    @property
+    def item(self):
+        return self.discount
+
+    @property
+    def percent(self):
+        """The percentage that applies: the frozen one, else the event's price list's, else None."""
+        return self.frozen_percent if self.frozen_percent is not None else DiscountPrice.objects.filter(
+            discount=self.discount_id, pricelist=self.event.pricelist_id).values_list('percent', flat=True).first()
+
+
 @reversion.register()
 class ExtraInstance(models.Model):
-    """An extra booked on an event, with how many."""
+    """An extra booked on an event, with how many. On a 2019 event whose prices are frozen it keeps its own price."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE)
     extra = models.ForeignKey('Extra', on_delete=models.PROTECT)
     quant = models.PositiveIntegerField()
+    order = models.PositiveIntegerField(default=0, editable=False)
+    frozen_unit_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ['order', 'pk']
+
+    def save(self, *args, **kwargs):
+        """Changing the extra or how many reads its price again."""
+        if self.pk and self.frozen_unit_price is not None and not ExtraInstance.objects.filter(
+                pk=self.pk, extra=self.extra_id, quant=self.quant).exists():
+            self.frozen_unit_price = None
+        super().save(*args, **kwargs)
 
     @property
     def totalcost(self):
@@ -1577,7 +1618,9 @@ class ExtraInstance(models.Model):
 
     @property
     def cost(self):
-        """The price for one: the event's price list price if it has one, otherwise the extra's own."""
+        """The price for one: the frozen price, else the event's price list's, else the extra's own."""
+        if self.frozen_unit_price is not None:
+            return self.frozen_unit_price
         if isinstance(self.event, Event2019) and self.event.pricelist and ExtraPrice.objects.filter(extra=self.extra, pricelist=self.event.pricelist).exists():
             return ExtraPrice.objects.get(extra=self.extra, pricelist=self.event.pricelist).cost
         return self.extra.cost
@@ -1612,6 +1655,19 @@ class Extra(models.Model):
             return forms.IntegerField(min_value=0, ),
 
 
+class Vendor(models.Model):
+    """A company LNL hires gear or gets film rights from. Edited in the admin."""
+    name = models.CharField(max_length=64, unique=True)
+    notes = models.TextField(blank=True, help_text="Who to call, account numbers, what they're good for.")
+    active = models.BooleanField(default=True, help_text="Untick to stop offering it. Rentals already from it keep it.")
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
 class Rental(models.Model):
     """Gear LNL hires from outside for an event and passes on to the client. ``rental_fee_applied`` adds the price
     list's rental fee to it."""
@@ -1620,6 +1676,7 @@ class Rental(models.Model):
     cost = models.DecimalField(max_digits=8, decimal_places=2)
     quantity = models.PositiveSmallIntegerField(default=1)
     rental_fee_applied = models.BooleanField(default=True)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, null=True, blank=True, related_name='rentals')
 
     @property
     def totalcost(self):
@@ -1666,7 +1723,7 @@ class Service(models.Model):
     category = models.ForeignKey('Category', models.PROTECT)
 
     # What the service includes, shown to clients when they choose services.
-    help_desc = models.TextField(null=True, blank=True)
+    help_desc = models.TextField("What it includes", null=True, blank=True, help_text="For clients, in plain words.")
 
     # Which event models can book it.
     enabled_event2012 = models.BooleanField(default=False, verbose_name='Enabled for 2012 Events')
@@ -1674,6 +1731,20 @@ class Service(models.Model):
 
     def __str__(self):
         return self.longname
+
+
+class ServicePrompt(models.Model):
+    """A question to ask whoever books a service, such as "How many microphones?". Edited on the service in the admin."""
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name='prompts')
+    question = models.CharField(max_length=128)
+    order = models.PositiveIntegerField(default=0)
+    active = models.BooleanField(default=True, help_text="Untick to stop asking. Answers already given stay.")
+
+    class Meta:
+        ordering = ['order', 'pk']
+
+    def __str__(self):
+        return self.question
 
 
 class Fee(models.Model):
@@ -1689,7 +1760,8 @@ class Fee(models.Model):
 class Discount(models.Model):
     """A percentage taken off some categories' services and extras. Its percentage comes from the price list
     (``DiscountPrice``). When an event on the new system is saved with every one of ``required_categories``
-    booked, the discount is added to it (``events.views.mkedrm.check_automatic_discounts``)."""
+    booked, the discount is added to it, and it goes again when they no longer are
+    (``events.pricing.apply_automatic_discounts``)."""
     name = models.CharField(max_length=64)
     categories = models.ManyToManyField(Category, related_name="possible_discounts", help_text="Which categories this discount applies to")
     required_categories = models.ManyToManyField(Category, blank=True, related_name="discounts_that_require_this_category", help_text="Which categories must exist in an event for this discount to automatically apply")
@@ -1805,14 +1877,29 @@ class Projection(Service):
 
 
 class ServiceInstance(models.Model):
-    """A service booked on a 2019 event, with what the client asked for (``detail``)."""
+    """A service booked on a 2019 event: the client's answers to the service's questions (``ServiceAnswer``), and
+    anything else they asked for (``detail``). Once the event's prices are frozen it keeps its own."""
     service = models.ForeignKey('Service', on_delete=models.PROTECT)
     event = models.ForeignKey('BaseEvent', on_delete=models.CASCADE)
     detail = models.TextField(blank=True)
+    order = models.PositiveIntegerField(default=0, editable=False)
+    frozen_unit_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ['order', 'pk']
+
+    def save(self, *args, **kwargs):
+        """Changing the service reads its price again."""
+        if self.pk and self.frozen_unit_price is not None and not ServiceInstance.objects.filter(
+                pk=self.pk, service=self.service_id).exists():
+            self.frozen_unit_price = None
+        super().save(*args, **kwargs)
 
     @property
     def cost(self):
-        """The event's price list price for the service, or its base cost."""
+        """The frozen price, else the event's price list's, else the service's base cost."""
+        if self.frozen_unit_price is not None:
+            return self.frozen_unit_price
         if isinstance(self.event, Event2019) and self.event.pricelist and ServicePrice.objects.filter(service=self.service, pricelist=self.event.pricelist).exists():
             return ServicePrice.objects.get(service=self.service, pricelist=self.event.pricelist).cost
         return self.service.base_cost
@@ -1821,8 +1908,76 @@ class ServiceInstance(models.Model):
         return '{} for {}'.format(str(self.service), str(self.event))
 
 
+class ServiceAnswer(models.Model):
+    """What the client said to one of a booked service's questions."""
+    line = models.ForeignKey(ServiceInstance, on_delete=models.CASCADE, related_name='answers')
+    prompt = models.ForeignKey(ServicePrompt, on_delete=models.PROTECT, related_name='answers')
+    text = models.CharField(max_length=255)
+
+    class Meta:
+        ordering = ['prompt__order', 'prompt']
+        unique_together = ('line', 'prompt')
+
+    def __str__(self):
+        return '%s: %s' % (self.prompt, self.text)
+
+
+def document_file_name(instance, filename):
+    """Where a sent document is stored: a name nobody can guess."""
+    return 'eventdocuments/' + random_file_name(filename)
+
+
+class Document(models.Model):
+    """An estimate, quote or invoice as it was sent, for an event or a whole group. Never changes once made: a revision
+    is a new version, and the latest of its kind is the one that counts. ``events/documents.py`` makes them."""
+    class Kind(models.TextChoices):
+        ESTIMATE = 'estimate', 'Estimate'
+        QUOTE = 'quote', 'Quote'
+        INVOICE = 'invoice', 'Invoice'
+
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name='documents')
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='documents')
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    version = models.PositiveIntegerField()
+    total = models.DecimalField(max_digits=10, decimal_places=2)
+    file = PrivateFileField(upload_to=document_file_name)
+    sent_on = models.DateTimeField(default=timezone.now)
+    sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                related_name='+')
+    sent_to = models.TextField(blank=True, help_text="The addresses it was emailed to. Empty if it was handed over.")
+
+    # When the client said yes to a quote, and who recorded it.
+    accepted_on = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.CharField(max_length=128, blank=True, help_text="Who said yes for the client.")
+    accepted_note = models.CharField(max_length=255, blank=True)
+    accepted_recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                             related_name='+')
+
+    class Meta:
+        ordering = ['-sent_on', '-pk']
+
+    def __str__(self):
+        return '%s %d for %s' % (self.get_kind_display(), self.version, self.about)
+
+    @property
+    def about(self):
+        """The event or group it is for."""
+        return self.event or self.group
+
+    @property
+    def is_latest(self):
+        return not Document.objects.filter(event=self.event_id, group=self.group_id, kind=self.kind,
+                                           version__gt=self.version).exists()
+
+    def private_file_url(self):
+        return reverse('events:document', args=[self.pk])
+
+
+delete_files_with_rows(Document, 'file')
+
+
 class Quote(models.Model):
-    """A quote or invoice as it was sent: the rendered HTML is kept, so a later price change doesn't rewrite it."""
+    """A quote or invoice from before ``Document``, kept as HTML. Only read; nothing makes new ones."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="quotes")
     date_generated = models.DateTimeField(default=timezone.now)
     html = models.TextField()

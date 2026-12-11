@@ -5,7 +5,7 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, groups as group_views, crew as crew_views, flow as flow_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
+from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, flow as flow_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
 from pdfs import views as pdf_views
 
 
@@ -129,6 +129,18 @@ urlpatterns = [
 
     re_path(r'^(?P<pk>[0-9a-f]+)/download/ics/$', flow_views.download_ics, name="ics"),
 
+    re_path(r'^send/(?P<kind>estimate|quote)/(?P<id>[0-9]+)/$', document_views.send_document, name="send-document"),
+    re_path(r'^groups/send/(?P<kind>estimate|quote)/(?P<id>[0-9]+)/$', document_views.send_document, {'group': True},
+            name="group-send-document"),
+    re_path(r'^preview/(?P<kind>estimate|quote)/(?P<id>[0-9]+)/$', document_views.preview_document,
+            name="preview-document"),
+    re_path(r'^groups/preview/(?P<kind>estimate|quote)/(?P<id>[0-9]+)/$', document_views.preview_document,
+            {'group': True}, name="group-preview-document"),
+    re_path(r'^document/(?P<document_id>[0-9]+)/$', document_views.read_document, name="document"),
+    re_path(r'^document/(?P<document_id>[0-9]+)/accept/$', document_views.accept_document, name="accept-quote"),
+    re_path(r'^reprice/(?P<id>[0-9]+)/$', document_views.reprice, name="reprice"),
+    re_path(r'^requests/(?P<id>[0-9]+)/$', line_views.requests, name="requests"),
+    re_path(r'^order-lines/(?P<id>[0-9]+)/$', line_views.order_lines, name="order-lines"),
     re_path(r'^note/(?P<id>[0-9]+)/$', report_views.crew_note, name="note"),
     re_path(r'^note/(?P<id>[0-9]+)/(?P<note_id>[0-9]+)/$', report_views.crew_note, name="note-edit"),
 

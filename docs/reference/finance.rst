@@ -2560,9 +2560,8 @@ under the events, rentals with LNL's fee, and one-offs as additional fees.
 ``multibill_invoice_pdf`` makes the PDF for the download and the email alike.
 When the bill's ``attach_event_invoices`` is set, it appends each event's own
 invoice made by ``pdfs.views.generate_event_bill_pdf_standalone``, old style
-or 2025 style as the event's pricing calls for. That function saves a
-``Quote`` on the event each time it runs, as the pdfs app's download of bills
-for several events always has.
+or 2025 style as the event's pricing calls for. Nothing is kept when one is
+drawn. The bill emailed for a single event is kept as an ``events.Document``.
 
 Two pieces stay in the pdfs app, because the single-event invoice uses them
 too and copies would drift apart:
@@ -3172,8 +3171,8 @@ What the work was worth
 app, not the ledger. From FY27 an SGA-funded show is charged only for its
 rentals and one-off charges, so the ledger sees little or nothing of it, but
 it is the same work, on the same gear. These two reports price every
-approved show that has run, at its own price list, whether or not anybody was
-billed. Cancelled and test events, and shows still to come, are left out. The
+approved show that has run, at its own prices (frozen once it was quoted or
+billed, its price list's otherwise), whether or not anybody was billed. Cancelled and test events, and shows still to come, are left out. The
 Event Production / Projection switch does not apply; films count under the
 Projection service.
 

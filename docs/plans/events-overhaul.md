@@ -809,3 +809,14 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The contact, the client's people and whoever entered the event lose the right to add a crew chief report. Crew with hours get a note instead.
   - Home lists what is owed until the event is reviewed, with no date limit. The reminders, the person's profile and the Hall of Shame carry on after that.
   - Rolling 0038 back moves a Group's report onto its first event.
+- **1.6** built 2026-12-11: frozen prices, drag order, questions for each service, vendors, quotes and estimates as sent documents, recording an answer, both discount bugs, and "Costs from finance". Finance's suite passes, and on a copy of real rows freezing changed no event's total. Differs or added:
+  - The freeze of events already billed is finance migration 0013, because the bills are finance's. `manage.py price_drift` lists the bills whose event had already moved; the Treasurer can run it at any time, since freezing keeps the difference as it was.
+  - A wrong price (a discount or fee with no percentage on the price list, or no price list) is an error on the page and needs a reason to quote or review. It doesn't stop the page from drawing a total.
+  - A discount the event earned by what is booked goes when it no longer earns it. One ticked by hand stays, which takes a new `automatic` mark on each event's discount.
+  - "Confirmed on an estimate" warns without asking for a reason, since most events have no accepted quote.
+  - New permission `send_event_documents` (Officer). Crew chiefs can still change charges, but not send a quote.
+  - Rentals still take `adjust_event_charges`, not "anyone who can edit the event" (M4): a client can edit their own event, and rentals set what they pay.
+  - The bill emailed for one event is kept as a document. A multi-bill's isn't, because finance's bills are left as they are.
+  - A Group's quote is a page listing its events, then each event's own pages.
+  - The questions start empty, like the services' descriptions. They are written in the admin.
+  - WeasyPrint can't run on the machine this was built on. Its drawing of a Group's page was checked as HTML only, so look at one before relying on it.

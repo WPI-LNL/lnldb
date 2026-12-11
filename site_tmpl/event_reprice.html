@@ -1,0 +1,22 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags finance_extras lnldb_tags %}
+
+{% block title %}Reprice {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}Reprice from the price list{% endblock %}
+{% block page_sub %}Prices fixed {{ event.prices_frozen_on|when }}{% if event.pricelist %} · {{ event.pricelist }}{% endif %}{% endblock %}
+
+{% block page %}
+    {% if quote.accepted_on %}<div class="alert alert-warning" role="alert">The client accepted quote {{ quote.version }} at {{ quote.total|money }}. Send a new one if the price changes.</div>{% elif quote %}<div class="alert alert-warning" role="alert">Quote {{ quote.version }} was sent at {{ quote.total|money }}. Send a new one if the price changes.</div>{% endif %}
+    {% if event.billings.exists or event.multibillings.exists %}<div class="alert alert-warning" role="alert">This event has been billed. A change in its price needs a corrected bill.</div>{% endif %}
+    <table class="lnl-facts-table table lnl-form-page">
+        <tr><th>It comes to</th><td>{{ was|money }}</td></tr>
+        <tr><th>Repriced today</th><td>{{ now|money }}</td></tr>
+    </table>
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">Reprice</button>
+        <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#billing">Go back</a>
+    </form>
+{% endblock %}

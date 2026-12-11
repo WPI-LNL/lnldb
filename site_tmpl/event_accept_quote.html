@@ -1,0 +1,16 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags finance_extras %}
+
+{% block title %}Quote accepted | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{% include 'partials/_back_to_event.html' %}{% endif %}{% endblock %}
+{% block page_title %}The client accepted the quote{% endblock %}
+{% block page_sub %}Quote {{ document.version }} for {{ document.about }} · {{ document.total|money }}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        <p>Exec are told. The event isn't confirmed until an officer confirms it.</p>
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">Record it</button>
+    </form>
+{% endblock %}

@@ -41,7 +41,8 @@ from django.views.generic import CreateView, DeleteView, UpdateView
 from pypdf import PdfWriter
 
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
-from events.models import BaseEvent
+from events.documents import keep
+from events.models import BaseEvent, Document
 from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, STAGE_HELP, STAGES,
                              WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_payments, billing_items,
                              by_stage, closable_items, close_item, event_item, filter_items, ready_sections,
@@ -352,6 +353,8 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         email.send()
         i.sent_at = timezone.now()
         i.save()
+        # Kept as it was sent, with the event's quotes and estimates
+        keep(event, Document.Kind.INVOICE, pdf_handle, self.billing.amount, self.request.user, to)
         return response
 
     def get_success_url(self):
@@ -1158,9 +1161,7 @@ def multibill_invoice_pdf(multibilling, request=None):
     says so) by each event's invoice, earliest event first.
 
     Each event's invoice is the one it would get billed alone: the 2025 style,
-    or the old style for an event priced before the 2025 pricelists. Making
-    one saves a copy on its event, every time, as billing the event alone
-    does.
+    or the old style for an event priced before the 2025 pricelists.
     """
     data = get_multibill_data(multibilling)
     html = render_to_string('finance/multibill_invoice.html', data, request=request)

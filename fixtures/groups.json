@@ -136,6 +136,11 @@
         "baseevent"
       ],
       [
+        "send_event_documents",
+        "events",
+        "baseevent"
+      ],
+      [
         "edit_event_groups",
         "events",
         "baseevent"

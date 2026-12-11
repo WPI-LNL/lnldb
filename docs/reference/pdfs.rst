@@ -10,8 +10,8 @@ How it works
   events on the new discount system (the 2025 invoice template, ``pdf_templates/bill-itemized-2025.html``) and
   finance's multi-bills, through ``write_weasyprint_pdf``. WeasyPrint needs cairo and pango, which most Windows
   machines don't have, so local tests mock it and only CI runs it for real.
-- **Quotes are kept.** Drawing a bill saves the HTML as an ``events.Quote`` (an invoice once the event is reviewed), so
-  the document a client was sent stays the same after prices change. ``view_quote`` shows a saved one.
+- **Looking keeps nothing.** A quote, estimate or bill is kept only when it is sent (``events/documents.py``, which draws
+  it with ``draw_document``). ``view_quote`` shows the ones saved as HTML before that.
 - **Checking a layout.** Add ``?raw=1`` to a PDF address to get the HTML instead.
 - **Local files only.** ``link_callback`` and ``url_fetcher`` let the engines read static and media files and nothing
   from the internet.

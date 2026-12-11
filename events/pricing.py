@@ -1,0 +1,100 @@
+"""Frozen prices, and the checks and repairs around them.
+
+An event is priced from its price list until a quote for it is sent or it is billed. Then ``freeze`` copies each price and
+percentage onto the event, so the client pays what they agreed to and a price list can change without touching it. A line
+added or changed afterwards is priced from the list until the next freeze: a revised quote or a correction bill.
+``reprice`` undoes it all on purpose.
+
+The sums themselves are ``Event2019.cost_total`` and its parts, which read a frozen price when there is one. Finance works
+the same sums out in bulk in ``finance/activity.py``, so a change to one is a change to both.
+"""
+from django.db import transaction
+from django.utils import timezone
+
+from events.models import Discount, Event2019, EventDiscount
+
+
+def priced(event):
+    """Whether this kind of event has prices to freeze. 2012 events are history and never change."""
+    return isinstance(event, Event2019)
+
+
+def _lines(event):
+    return [*event.serviceinstance_set.select_related('service'), *event.extrainstance_set.select_related('extra')]
+
+
+def freeze(event):
+    """Fix every price on the event that isn't fixed yet."""
+    if not priced(event):
+        return
+    with transaction.atomic():
+        for line in _lines(event):
+            if line.frozen_unit_price is None:
+                type(line).objects.filter(pk=line.pk).update(frozen_unit_price=line.cost)
+        for row in [*event.discount_rows.select_related('discount'), *event.fee_rows.select_related('fee')]:
+            if row.frozen_percent is None and row.percent is not None:
+                type(row).objects.filter(pk=row.pk).update(frozen_percent=row.percent)
+        event.frozen_rental_fee_percent = event.rental_fee_percent
+        event.prices_frozen_on = timezone.now()
+        Event2019.objects.filter(pk=event.pk).update(
+            frozen_rental_fee_percent=event.frozen_rental_fee_percent, prices_frozen_on=event.prices_frozen_on)
+
+
+def reprice(event):
+    """Let go of every frozen price, so the event is priced from its price list again."""
+    with transaction.atomic():
+        event.serviceinstance_set.update(frozen_unit_price=None)
+        event.extrainstance_set.update(frozen_unit_price=None)
+        event.discount_rows.update(frozen_percent=None)
+        event.fee_rows.update(frozen_percent=None)
+        event.frozen_rental_fee_percent = event.prices_frozen_on = None
+        Event2019.objects.filter(pk=event.pk).update(frozen_rental_fee_percent=None, prices_frozen_on=None)
+
+
+def price_after_repricing(event):
+    """What the event would come to if it were repriced now."""
+    with transaction.atomic():
+        reprice(event)
+        total = Event2019.objects.get(pk=event.pk).cost_total
+        transaction.set_rollback(True)
+    event.refresh_from_db(fields=['frozen_rental_fee_percent', 'prices_frozen_on'])
+    return total
+
+
+def loose_lines(event):
+    """What was added or changed since the event's prices were frozen, so it is at today's price: the names."""
+    if not priced(event) or event.prices_frozen_on is None:
+        return []
+    return [str(getattr(line, 'service', None) or line.extra) for line in _lines(event)
+            if line.frozen_unit_price is None] \
+        + [str(row.item) for row in [*event.discount_rows.all(), *event.fee_rows.all()] if row.frozen_percent is None]
+
+
+def problems(event):
+    """What stops the event's price from being right, as sentences. The total leaves these out, so nothing goes to a
+    client until they are put right."""
+    if not priced(event) or not event.uses_new_discounts:
+        return []
+    found = []
+    if event.pricelist_id is None and (event.serviceinstance_set.exists() or event.extrainstance_set.exists()) \
+            and event.prices_frozen_on is None:
+        found.append('It has no price list, so its services are at their old base prices.')
+    for row in [*event.discount_rows.select_related('discount'), *event.fee_rows.select_related('fee')]:
+        if row.percent is None:
+            found.append('The price list %s has no percentage for "%s", so it counts for nothing.' % (
+                event.pricelist or '(none)', row.item))
+    return found
+
+
+def apply_automatic_discounts(event):
+    """Give the event each discount that what is booked earns it, and take back the ones it no longer does. One an officer
+    ticked by hand stays."""
+    if not priced(event) or not event.uses_new_discounts:
+        return
+    booked = {category.pk for category in event.categories}
+    for discount in Discount.objects.prefetch_related('required_categories'):
+        needs = {category.pk for category in discount.required_categories.all()}
+        if needs and needs <= booked:
+            EventDiscount.objects.get_or_create(event=event, discount=discount, defaults={'automatic': True})
+        elif needs:
+            event.discount_rows.filter(discount=discount, automatic=True).delete()

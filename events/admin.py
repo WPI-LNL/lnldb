@@ -7,7 +7,6 @@ import datetime
 
 from django import forms
 from django.contrib import admin, messages
-from django.core.exceptions import ValidationError
 from django.db.models import Q
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 from reversion.admin import VersionAdmin
@@ -74,58 +73,41 @@ class EventHoursInline(admin.TabularInline):
     model = models.Hours
 
 
+#: Shown on an event's fees and discounts, and set only by ``events/pricing.py``.
+FROZEN_PERCENT = ['frozen_percent']
+
+
 class ServiceInstanceInline(admin.TabularInline):
     model = models.ServiceInstance
 
 
-def billed_events_using(pricelist):
-    """How many events on this price list already have a bill. Prices are read live, so changing one changes what
-    those events come to."""
-    if pricelist is None or pricelist.pk is None:
-        return 0
-    return models.Event2019.objects.filter(pricelist=pricelist).filter(
-        Q(billings__isnull=False) | Q(multibillings__isnull=False)).distinct().count()
+class EventFeeInline(admin.TabularInline):
+    model = models.EventFee
+    extra = 0
+    readonly_fields = FROZEN_PERCENT
 
 
-CHANGE_BILLED = 'change_billed_events'
-USE_A_COPY = ('This price list is used by %d billed event%s, and changing it changes what they come to. Use "Save as '
-              'new" to make a copy with the new prices, or tick "Change billed events too".')
-
-
-def refuse_changing_billed_events(pricelist):
-    """Raise unless no billed event uses the price list."""
-    count = billed_events_using(pricelist)
-    if count:
-        raise ValidationError(USE_A_COPY % (count, '' if count == 1 else 's'))
-
-
-class PriceFormSet(forms.BaseInlineFormSet):
-    """Prices on one price list. A change to a list that billed events use needs the tick box on the list's form."""
-
-    def clean(self):
-        super().clean()
-        if self.has_changed() and not self.data.get(CHANGE_BILLED):
-            refuse_changing_billed_events(self.instance)
+class EventDiscountInline(admin.TabularInline):
+    model = models.EventDiscount
+    extra = 0
+    readonly_fields = FROZEN_PERCENT
 
 
 class ServicePriceInline(admin.TabularInline):
     model = models.ServicePrice
-    formset = PriceFormSet
 
 
 class ExtraPriceInline(admin.TabularInline):
     model = models.ExtraPrice
-    formset = PriceFormSet
 
 
 class FeePriceInline(admin.TabularInline):
     model = models.FeePrice
-    formset = PriceFormSet
 
 
 class DiscountPriceInline(admin.TabularInline):
     model = models.DiscountPrice
-    formset = PriceFormSet
+
 
 class EventOccurrenceInline(admin.TabularInline):
     model = models.EventOccurrence
@@ -163,8 +145,8 @@ class Event2019Admin(PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
-    inlines = [ServiceInstanceInline, EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
-    filter_horizontal = ('org', 'applied_fees', 'applied_discounts')
+    inlines = [ServiceInstanceInline, EventFeeInline, EventDiscountInline, EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
+    filter_horizontal = ('org',)
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
 
@@ -312,38 +294,30 @@ class CalendarNoteAdmin(admin.ModelAdmin):
         messages.success(request, "Copied %d notes a year forward. Check their dates against WPI's calendar." % made)
 
 
-class PricelistForm(forms.ModelForm):
-    change_billed_events = forms.BooleanField(
-        required=False, label="Change billed events too",
-        help_text="Saves new prices on this list even though billed events use it.")
-
-    def clean(self):
-        cleaned = super().clean()
-        if 'rental_fee_percentage' in self.changed_data and not cleaned.get(CHANGE_BILLED):
-            refuse_changing_billed_events(self.instance)
-        return cleaned
-
-
 class PricelistAdmin(admin.ModelAdmin):
-    """A price list with its prices for services, extras, fees and discounts on one page.
-
-    Until prices are frozen on each event, changing a list changes the total of every event on it. So a list that
-    billed events use warns when opened, offers "Save as new", and takes a tick to change anyway."""
-    form = PricelistForm
+    """A price list with its prices for services, extras, fees and discounts on one page. A change reaches the events on
+    the list whose prices aren't frozen yet: ones not quoted or billed."""
     inlines = [ServicePriceInline, ExtraPriceInline, FeePriceInline, DiscountPriceInline]
     search_fields = ['name']
     save_as = True
 
-    def get_fields(self, request, obj=None):
-        fields = [name for name in super().get_fields(request, obj) if name != CHANGE_BILLED]
-        return fields + [CHANGE_BILLED] if billed_events_using(obj) else fields
 
-    def change_view(self, request, object_id, form_url='', extra_context=None):
-        if request.method == 'GET':
-            count = billed_events_using(self.get_object(request, object_id))
-            if count:
-                messages.warning(request, USE_A_COPY % (count, '' if count == 1 else 's'))
-        return super().change_view(request, object_id, form_url, extra_context)
+class ServicePromptInline(admin.TabularInline):
+    model = models.ServicePrompt
+    extra = 1
+
+
+class ServiceAdmin(admin.ModelAdmin):
+    """A service, what it includes in words for clients, and what to ask whoever books it."""
+    list_display = ('longname', 'category', 'base_cost', 'enabled_event2019')
+    list_filter = ('category', 'enabled_event2019')
+    search_fields = ['longname']
+    inlines = [ServicePromptInline]
+
+
+class VendorAdmin(admin.ModelAdmin):
+    list_display = ('name', 'active')
+    search_fields = ['name']
 
 
 class CategoryAdmin(admin.ModelAdmin):
@@ -423,7 +397,8 @@ admin.site.register(models.Lighting)
 admin.site.register(models.Sound)
 admin.site.register(models.Projection)
 admin.site.register(models.Category, CategoryAdmin)
-admin.site.register(models.Service)
+admin.site.register(models.Service, ServiceAdmin)
+admin.site.register(models.Vendor, VendorAdmin)
 admin.site.register(models.PostEventSurvey, ReadOnlyAdmin)
 admin.site.register(models.SurveyResponse, ReadOnlyAdmin)
 admin.site.register(models.SurveyQuestion, SurveyQuestionAdmin)

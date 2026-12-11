@@ -124,7 +124,7 @@
                     {% endif %}
                 {% endfor %}
                 <tr>
-                    <td>LNL rental fee ({{ event.pricelist.rental_fee_percentage|floatformat }}%)</td>
+                    <td>LNL rental fee ({{ event.rental_fee_percent|floatformat }}%)</td>
                     <td class="lnl-num">${{ event.rental_fee_total|floatformat:2}}</td>
                 </tr>
             {% endif %}
