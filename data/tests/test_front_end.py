@@ -9,6 +9,7 @@ import os
 import re
 
 from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.test import RequestFactory, SimpleTestCase
 from django.views.defaults import server_error
 
@@ -155,6 +156,16 @@ class FrontEndTests(SimpleTestCase):
                     found.append(rel)
         self.assertEqual(found, [])
 
+    def test_every_static_file_a_template_names_exists(self):
+        """ A deleted script fails quietly: the page still opens, without what the script did. """
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                for name in re.findall(r"""\{%\s*static\s+['"]([^'"]+)['"]""", f.read()):
+                    if not finders.find(name):
+                        found.append('%s: %s' % (rel, name))
+        self.assertEqual(found, [])
+
     def test_no_semantic_ui_form_layouts(self):
         """ Forms lay themselves out with crispy's FormHelper; django-semanticui-forms is gone. """
         found = []
@@ -223,6 +234,22 @@ class DesignRuleTests(SimpleTestCase):
                 if size.search(value):
                     found.append('%s: %s' % (rel, value))
         self.assertEqual(found, [], 'size classes: the theme sizes a button by where it sits')
+
+    def test_a_table_wider_than_the_phone_scrolls_in_its_box(self):
+        """ Words for screen readers are positioned, so they hang outside a box that isn't, and the page slides. """
+        with open(os.path.join(REPO, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
+            self.assertIn('.lnl-table-wrap, .table-responsive { position: relative; }', f.read())
+
+    def test_a_stacked_tables_cells_say_what_they_are(self):
+        """ On a phone the column names are gone, so a cell names itself or is one the theme places by data-col. """
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+            for table in re.findall(r'<table\b[^>]*lnl-stack-table.*?</table>', text, re.DOTALL):
+                found += ['%s: %s' % (rel, cell) for cell in re.findall(r'<td\b[^>]*', table)
+                          if not re.search(r'\b(?:data-label|data-col|colspan)=', cell)]
+        self.assertEqual(found, [])
 
     def test_row_stripes_come_from_the_theme(self):
         """ The theme tints every second row; Bootstrap's class tints the other ones too, so no row would stand out. """

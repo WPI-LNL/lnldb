@@ -1,53 +1,7 @@
-{% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
-{% load lnldb_tags %}
+{% extends 'form_crispy_tabs.html' %}
 
-{% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
-{% block page_title %}{{ msg }}{% endblock %}
-
-{% block page %}
-    <div class="row">
-        <div class="col-md-12">
-            <form method="post" class="lnl-form-page">
-                <ul class="nav nav-tabs">
-                    <li class="nav-item"><a class="nav-link active" href="#standard-fields" data-bs-toggle="tab">Standard fields</a></li>
-                    <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
-                </ul>
-                <div class="tab-content card-body">
-                    {% crispy form %}
-                    {% if is_event2019 %}
-                        <div id="services" class="tab-pane">
-                            {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
-                        </div>
-                    {% endif %}
-                </div>
-                <div class="mb-3">
-                    <input name="save" value="Approve Event" class="btn btn-primary" type="submit">
-                    {% include "partials/_form_cancel.html" %}
-                </div>
-            </form>
-        </div>
-    </div>
+{% block form_tabs %}
+    <li class="nav-item"><a class="nav-link active" href="#standard-fields" data-bs-toggle="tab">Standard fields</a></li>
+    <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
 {% endblock %}
-
-{% block extras %}
-    {{ form.media }}
-    {{ services_formset.media }}
-    {% include "js_phonelimit.tmpl" %}
-    <script>
-        $(document).ready(function () {
-            $("#samedate1").click(function(){
-                var date = $("#id_datetime_setup_complete_0").val();
-                $("#id_datetime_start_0").val(date);
-                var time = $("#id_datetime_setup_complete_1").val();
-                $("#id_datetime_start_1").val(time);
-            });
-            $("#samedate2").click(function(){
-                var date = $("#id_datetime_start_0").val();
-                $("#id_datetime_end_0").val(date);
-                var time = $("#id_datetime_start_1").val();
-                $("#id_datetime_end_1").val(time);
-            });
-        });
-    </script>
-{% endblock %}
+{% block form_save %}Approve Event{% endblock %}

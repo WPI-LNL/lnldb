@@ -160,7 +160,7 @@ class ProjectionCreate(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Create
 
 class BulkUpdateView(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, FormView):
     """ Update a PIT for multiple projectionists at the same time """
-    template_name = "form_crispy_cbv.html"
+    template_name = "form_crispy.html"
     msg = "Bulk Update Projectionists"
     form_class = BulkUpdateForm
     perms = 'projection.edit_pits'

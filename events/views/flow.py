@@ -1179,7 +1179,7 @@ class CCRCreate(SetFormMsgMixin, HasPermOrTestMixin, ConditionalFormMixin, Login
     """ Create a new crew chief report """
     model = CCReport
     form_class = InternalReportForm
-    template_name = "form_crispy_cbv.html"
+    template_name = "form_crispy.html"
     msg = "New Crew Chief Report"
     perms = 'events.add_event_report'
 
@@ -1207,7 +1207,7 @@ class CCRUpdate(SetFormMsgMixin, HasPermOrTestMixin, ConditionalFormMixin, Login
     """ Update an existing crew chief report """
     model = CCReport
     form_class = InternalReportForm
-    template_name = "form_crispy_cbv.html"
+    template_name = "form_crispy.html"
     msg = "Update Crew Chief Report"
     perms = 'events.change_ccreport'
 

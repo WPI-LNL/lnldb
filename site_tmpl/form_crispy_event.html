@@ -1,49 +1,23 @@
-{% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
-{% load lnldb_tags %}
+{% extends 'form_crispy_tabs.html' %}
 {% load static %}
 
-{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
-{% block page_title %}{{ msg }}{% endblock %}
-
-{% block page %}
-    <div class="row">
-        <div class="col-md-12">
-            <form method="post" class="lnl-form-page">
-                <ul class="nav nav-tabs">
-                    <li class="nav-item"><a class="nav-link active" href="#name-and-location" data-bs-toggle="tab">Name and location</a></li>
-                    <li class="nav-item"><a class="nav-link" href="#contact" data-bs-toggle="tab">Contact</a></li>
-                    <li class="nav-item"><a class="nav-link" href="#scheduling" data-bs-toggle="tab">Scheduling</a></li>
-                    {% if is_event2019 %}
-                        <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
-                    {% else %}
-                        <li class="nav-item"><a class="nav-link" href="#lighting" data-bs-toggle="tab">Lighting</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#sound" data-bs-toggle="tab">Sound</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#projection" data-bs-toggle="tab">Projection</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#other-services" data-bs-toggle="tab">Other services</a></li>
-                    {% endif %}
-                </ul>
-                <div class="tab-content card-body">
-                    {% crispy form %}
-                    {% if is_event2019 %}
-                        <div id="services" class="tab-pane" data-load-pricelist-url="{% url 'events:load-pricelist' %}">
-                            {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
-                        </div>
-                    {% endif %}
-                </div>
-                <div class="mb-3">
-                    <input name="save" value="Save changes" class="btn btn-primary" type="submit">
-                    {% include "partials/_form_cancel.html" %}
-                </div>
-            </form>
-        </div>
-    </div>
+{% block form_tabs %}
+    <li class="nav-item"><a class="nav-link active" href="#name-and-location" data-bs-toggle="tab">Name and location</a></li>
+    <li class="nav-item"><a class="nav-link" href="#contact" data-bs-toggle="tab">Contact</a></li>
+    <li class="nav-item"><a class="nav-link" href="#scheduling" data-bs-toggle="tab">Scheduling</a></li>
+    {% if is_event2019 %}
+        <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
+    {% else %}
+        <li class="nav-item"><a class="nav-link" href="#lighting" data-bs-toggle="tab">Lighting</a></li>
+        <li class="nav-item"><a class="nav-link" href="#sound" data-bs-toggle="tab">Sound</a></li>
+        <li class="nav-item"><a class="nav-link" href="#projection" data-bs-toggle="tab">Projection</a></li>
+        <li class="nav-item"><a class="nav-link" href="#other-services" data-bs-toggle="tab">Other services</a></li>
+    {% endif %}
 {% endblock %}
 
 {% block extras %}
-    {{ form.media }}
-    {{ services_formset.media }}
-    {% include "js_phonelimit.tmpl" %}
+    {{ block.super }}
+    {# The two buttons beside the dates, which copy one date and time into the next. #}
     <script>
         $(document).ready(function () {
             $("#samedate1").click(function(){

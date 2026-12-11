@@ -255,8 +255,32 @@ holds, back to 2001.
 
 The table sorts by clicking a column name (again to reverse). Its Columns menu (``data-lnl-columns`` in
 ``static/js/lnl.js``) hides columns per list, remembered in the browser; a view lists the columns that start hidden in
-``context['hidden_cols']``. Below 768px wide each event is drawn as a stack of labelled lines (``lnl-stack-table``,
-with ``data-label`` on every cell), so nothing scrolls sideways on a phone.
+``context['hidden_cols']``.
+
+Tables on a phone
+-----------------
+
+A table wider than the phone scrolls inside its ``lnl-table-wrap`` (or ``table-responsive``), and the page stays still.
+For a list of events or the like, add ``lnl-stack-table``: below 768px wide each row becomes a stack of labelled lines,
+so nothing scrolls sideways. Every cell then says what it is:
+
+- ``data-label="Location"`` draws that name in front of the value.
+- ``data-col="event_name"`` is the row's title and has no label.
+- ``data-col="actions"`` holds the row's buttons, on a line of their own.
+
+The event lists, the Movies page and My workorders use it. A grid, like the projectionists by PIT, reads better
+scrolled.
+
+Form pages
+----------
+
+A page that is only a form needs no template of its own. The view renders ``form_crispy.html`` with the ``form`` and its
+title as ``msg``, and ``helper`` when the layout isn't the form's own (a formset). An event's form in tabs is
+``form_crispy_tabs.html``, extended by the page that edits an event and the one that approves it: each lists its tabs in
+``form_tabs`` and names its button in ``form_save``.
+
+A box for a phone number takes ``data-lnl-phone``: ``lnl.js`` tidies a US number to "(508) 555 0100" when the person
+leaves the box, and leaves anything else, such as an extension, as typed.
 
 Leaving a form
 --------------
@@ -264,7 +288,7 @@ Leaving a form
 Every form page offers a way out without saving: ``partials/_form_cancel.html`` draws a Cancel link, and ``lnl.js``
 moves it beside the form's Save button. It goes to the ``back_url`` the view puts in the context, else the page of the
 record being edited (``lnldb_tags.form_back``); a brand-new record has no page yet, so no Cancel is drawn. The shared
-form wrappers (``form_crispy*.html``) include it already.
+form pages above include it already.
 
 Pages of a long list
 --------------------

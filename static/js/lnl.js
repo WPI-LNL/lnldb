@@ -385,6 +385,22 @@
         }
     }
 
+    /* ---- Phone numbers ----------------------------------------------------------
+       A US number typed into a [data-lnl-phone] box is tidied to "(508) 555 0100"
+       when the person leaves the box. Anything else (an extension, a number from
+       abroad, "n/a") stays as typed, and opening a form never changes what it holds. */
+    function tidyPhone(text) {
+        var digits = text.replace(/\D/g, '');
+        var plain = /^\s*(\+\s*1)?[\d\s().-]+$/.test(text);
+        if (digits.length === 11 && digits.charAt(0) === '1') { digits = digits.slice(1); }
+        if (!plain || digits.length !== 10) { return text; }
+        return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + ' ' + digits.slice(6);
+    }
+
+    document.addEventListener('change', function (e) {
+        if (e.target.matches && e.target.matches('[data-lnl-phone]')) { e.target.value = tidyPhone(e.target.value); }
+    });
+
     /* ---- On load ---------------------------------------------------------- */
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());

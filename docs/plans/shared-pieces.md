@@ -27,7 +27,7 @@ A new page matches the rest of the site without its author copying anything, and
 
 - Every page that could be opened (90) was photographed before and after each step, in light mode at 1400px, then checked at phone width and in dark mode. What changed on purpose: the header's line runs the full width on the few pages that kept it inside a column, the client survey sits in the site's form width, finance's tags are 2px shorter so its tables are slightly denser, and red and green figures in tiles use the shades tables already used (3.2:1 before in dark mode).
 
-## Left for later
-
-- The ten `form_crispy*.html` wrappers still mostly repeat each other.
-- `mywo.html` and `projectionlist_detail.html` scroll sideways on a phone. They did before this work.
+- Afterwards, the two things first left for later:
+  - **Form pages.** `form_crispy_cbv.html` and `form_crispy_meetings.html` are gone into `form_crispy.html`, and the event and approval forms share `form_crispy_tabs.html`. The meeting notices and attachments now sit in the site's form width. The survey, bill payment, projectionist and public forms and the list of added movies keep their own templates: they are different pages whose names happen to match.
+  - **Sideways scrolling on a phone.** Words for screen readers hung outside the box the table scrolls in and stretched the page. The box is positioned now, for every table. `mywo.html` also stacks like the event list.
+  - **Phone numbers.** The cleanup had deleted the script that formatted them on the client forms, while the pages still asked for it. It is not back as it was: it rewrote the number as soon as a form opened, which saved an empty one as "(" and broke up extensions. `data-lnl-phone` in `lnl.js` tidies only a full US number, after it is typed. A test now fails when a template names a static file that isn't there.

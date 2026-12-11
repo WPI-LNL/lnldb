@@ -218,7 +218,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
     """Record that a client's billing details were checked."""
     model = OrgBillingVerificationEvent
     form_class = IOrgVerificationForm
-    template_name = "form_crispy_cbv.html"
+    template_name = "form_crispy.html"
     msg = "Mark Client billing as valid"
     perms = ('events.create_verifications',)
 

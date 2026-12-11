@@ -187,7 +187,7 @@ class IOrgForm(FieldAccessForm):
                 Field('name', css_class=read_only),
                 'exec_email',
                 'address',
-                Field('phone', css_class="bfh-phone", data_format="(ddd) ddd dddd"),
+                Field('phone', data_lnl_phone="true"),
             ),
             Tab(
                 'Options',
@@ -889,7 +889,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
         self.helper.layout = Layout(
             'exec_email',
             'address',
-            Field('phone', css_class="bfh-phone", data_format="(ddd) ddd dddd"),
+            Field('phone', data_lnl_phone="true"),
             'associated_users',
             'workday_fund',
             Field('worktag', placeholder='e.g. 1234-CC'),
@@ -972,7 +972,7 @@ class SelfServiceOrgRequestForm(forms.Form):
             Field('client_name', help_text_inline=True),
             'email',
             'address',
-            Field('phone', css_class="bfh-phone", data_format="(ddd) ddd dddd"),
+            Field('phone', data_lnl_phone="true"),
             FormActions(
                 Submit('save', 'Submit request'),
             )

@@ -52,6 +52,16 @@ class MyViewTest(ViewTestCase):
         self.assertContains(response, self.e.event_name)
         # I see the events I submitted
 
+    def test_my_wo_says_when_the_event_ends(self):
+        """ An event still to come counts down; it does not read as over "0 minutes ago". """
+        now = timezone.now()
+        for hours, words in ((-49, '2\xa0days, 1\xa0hour ago'), (50, 'in 2\xa0days, 1\xa0hour')):
+            Event2019Factory.create(event_name="Timed", submitted_by=self.user,
+                                    datetime_start=now + timezone.timedelta(hours=hours - 1),
+                                    datetime_end=now + timezone.timedelta(hours=hours))
+            self.assertContains(self.client.get(reverse("my:workorders")), words)
+        self.assertNotContains(self.client.get(reverse("my:workorders")), '0\xa0minutes')
+
     def test_my_events(self):
         self.e.submitted_by = self.user
         self.e.save()

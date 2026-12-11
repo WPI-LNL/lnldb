@@ -50,7 +50,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
     slug_url_kwarg = "username"
     model = get_user_model()
     form_class = forms.UserEditForm
-    template_name = "form_crispy_cbv.html"
+    template_name = "form_crispy.html"
     perms = 'accounts.change_user'
 
     def user_passes_test(self, request, *args, **kwargs):

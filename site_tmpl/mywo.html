@@ -10,11 +10,11 @@
 {% for org, events in events.items %}
     <h2 class="lnl-section-title{% if not forloop.first %} mt-4{% endif %}">{{ org }}</h2>
     <div class="lnl-table-wrap">
-        <table class="table lnl-table">
+        <table class="table lnl-table lnl-stack-table">
             <thead>
             <tr>
                 <th scope="col">Event</th>
-                <th scope="col">Ended</th>
+                <th scope="col">End</th>
                 <th scope="col">Location</th>
                 <th scope="col">Status</th>
                 <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -24,11 +24,11 @@
             {% projection_rows events as films %}
             {% for event in events %}
                 <tr class="{{ event|projection_class:films }}">
-                    <td>{{ event.event_name }}{{ event|projection_word:films }}{% if event.test_event %} <span class="lnl-tag">Test</span>{% endif %}</td>
-                    <td title="{{ event.datetime_end|when }}">{{ event.datetime_end|timesince }} ago</td>
-                    <td>{{ event.location }}</td>
-                    <td>{{ event.status }}</td>
-                    <td class="text-end text-nowrap">
+                    <td data-col="event_name">{{ event.event_name }}{{ event|projection_word:films }}{% if event.test_event %} <span class="lnl-tag">Test</span>{% endif %}</td>
+                    <td data-label="End" title="{{ event.datetime_end|when }}">{% if event.over %}{{ event.datetime_end|timesince }} ago{% else %}in {{ event.datetime_end|timeuntil }}{% endif %}</td>
+                    <td data-label="Location">{{ event.location }}</td>
+                    <td data-label="Status">{{ event.status }}</td>
+                    <td data-col="actions" class="text-md-end text-nowrap">
                         {% if not event.closed and not event.cancelled and not event.over %}
                             <a class="btn btn-outline-secondary" href="{% url "my:event-attach" event.id %}"><i class="bi bi-paperclip" aria-hidden="true"></i> Attachments</a>
                         {% endif %}

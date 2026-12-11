@@ -1190,6 +1190,9 @@ label, .form-label { font-weight: 700; }
    Columns menu (lnl.js) hides what you don't need. On a phone each event becomes a
    short stack of labelled lines instead of a table you scroll sideways (#398). */
 .lnl-table-wrap { overflow-x: auto; }
+/* Words for screen readers are positioned, so without this they hang outside the box that scrolls
+   and make the whole page slide sideways on a phone. */
+.lnl-table-wrap, .table-responsive { position: relative; }
 .lnl-table-wrap > .lnl-table, .card-body > .lnl-table:last-child { margin-bottom: 0; }
 .lnl-table > thead th { white-space: nowrap; vertical-align: bottom; }
 .lnl-sort { color: inherit; text-decoration: none; }
@@ -1227,6 +1230,7 @@ label, .form-label { font-weight: 700; }
     }
     .lnl-stack-table > tbody > tr > td[data-col="event_name"] { font-size: var(--lnl-fs-panel); padding-left: 0; padding-bottom: .2rem; }
     .lnl-stack-table > tbody > tr > td[data-col="event_name"]::before { display: none; }
+    .lnl-stack-table > tbody > tr > td[data-col="actions"] { padding: .4rem 0 .2rem; }
     .lnl-stack-table > tbody > tr > td.d-none { display: none; }
     /* Here a row is a block and its cells are positioned, so the row draws its own Projection bar. */
     .lnl-stack-table tr.lnl-row-projection > *::after { content: none; }
