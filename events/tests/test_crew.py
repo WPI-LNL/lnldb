@@ -93,7 +93,7 @@ class PositionTests(Categories, TestCase):
         for permission in ('events.assign_positions', 'events.edit_event_hours', 'events.adjust_event_charges'):
             self.assertTrue(lead.has_perm(permission, self.event))
             self.assertFalse(engineer.has_perm(permission, self.event))
-        self.assertEqual([c.crew_chief for c in self.event.crew_needing_reports], [lead])
+        self.assertEqual([c.person for c in self.event.crew_needing_reports], [lead])
 
     def test_one_lead_is_enough_unless_more_are_open(self):
         def short():

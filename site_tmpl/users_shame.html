@@ -1,31 +1,29 @@
 {% extends 'base_admin.html' %}
 {% block title %}Hall of Shame | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Hall of shame{% endblock %}
+{% block page_sub %}Active members who owe crew chief reports on events that are over. A report for a whole group counts once.{% endblock %}
 
 {% block page %}
-<div class="row">
-    <div class="col-sm-6">
-        <div class="card">
-            <div class="card-header">
-                <h3 class="card-title">Worst active members at doing CC reports</h3>
-            </div>
+    {% if members %}
+        <div class="table-responsive">
             <table class="table">
                 <thead><tr>
-                    <th>Name</th>
-                    <th>Events CCd</th>
-                    <th>Failed to do CC report</th>
-                    <th>Fail rate</th>
+                    <th scope="col">Name</th>
+                    <th scope="col" class="text-end">Reports due</th>
+                    <th scope="col" class="text-end">Missing</th>
+                    <th scope="col" class="text-end">Share missing</th>
                 </tr></thead>
-                {% for member in worst_cc_report_forgetters %}
+                {% for member in members %}
                     <tr>
-                        <td>{{ member }}</td>
-                        <td>{{ member.ccinstances__count }}</td>
-                        <td>{{ member.failed_to_do_ccreport_count }}</td>
-                        <td>{{ member.failed_to_do_ccreport_percent }}%</td>
+                        <td><a href="{% url 'accounts:detail' member.person.pk %}">{{ member.person }}</a></td>
+                        <td class="text-end">{{ member.led }}</td>
+                        <td class="text-end">{{ member.missing }}</td>
+                        <td class="text-end">{{ member.percent }}%</td>
                     </tr>
                 {% endfor %}
             </table>
         </div>
-    </div>
-</div>
+    {% else %}
+        <p class="lnl-empty">No active member has led an event that needs a report.</p>
+    {% endif %}
 {% endblock %}

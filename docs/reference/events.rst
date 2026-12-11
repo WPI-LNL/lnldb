@@ -19,7 +19,7 @@ Words used here
 - **Position**: one job on an event (``Position``), with a role (``CrewRole``) and a person, or nobody while it is open.
 - **Crew chief** (CC), or **lead**: someone in charge of an event, in a position whose role is a lead.
 - **Walk-up crew**: anyone else who checks in. They have no position.
-- **CC report**: a crew chief's write-up after the event (``CCReport``).
+- **CC report**: a crew chief's write-up after the event (``CCReport``). A **crew note** (``CrewNote``) is anyone else's.
 - **Occurrence**: one part of a multi-part event, such as a rehearsal, with its own times (``EventOccurrence``).
 
 Two event models
@@ -97,8 +97,7 @@ An event's life
    clients, and emails the VP list. It never adds the contact to the client; an officer does that on the client's page.
    Declining can email the reason to the contact.
 3. **Crewed.** Positions are filled, members sign up, and crew check in and out on the day. See "Crew" below.
-4. **Reported.** Each chief writes a CC report, until ``CCR_DAY_DELTA`` days (30) after the event ends. Officers can
-   remind one chief or all of them (``flow.reviewremind``, ``flow.remindall``).
+4. **Reported.** Each crew chief writes a report. See "Reports" below.
 5. **Happened.** A scheduled job sets this once the end has passed (``events/jobs.py``).
 6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Anyone still
    checked in is marked as having forgotten to check out, which only warns. An event that comes to $0 gets *No bill needed* here.
@@ -156,6 +155,29 @@ in. An ID card swiped at the door can't ask, so it files to that category, or to
 **Forgetting to check out** stops nothing. Once check-in closes, a scheduled job closes the check-in and emails the person
 to ask when they left. They can answer, and so can the event's leads, who see the list on the Crew tab. Hours typed by a
 lead say who typed them, and count the same.
+
+Reports
+-------
+
+``events/reports.py`` has the rules, ``views/reports.py`` the pages.
+
+Each lead on an event whose kind asks for reports owes one of their own. A lead who was put on a whole group, and is still
+the lead there, owes one for the group instead, due once its last event is over. ``reports.duties`` works out who owes
+what, for Home, a person's profile, the reminders and the Hall of Shame; ``BaseEvent.crew_needing_reports`` is the same
+for one event.
+
+A report saves itself as a draft while it is written (``static/js/report_draft.js``). Only its author sees a draft, and it
+counts as missing. A report can be written or changed at any time, on a closed event too. Officers with
+``events.add_event_report`` can add one for somebody else, and only an open event's reports can be deleted.
+
+Anyone who was on the crew can leave a note for next time. It is never owed. The event page also links what was written
+the last time: the latest event for the same client with the same name apart from the year (``reports.last_time``).
+
+A scheduled job reminds whoever owes a report, or whose event has no hours, the day after the event and then weekly for
+three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand.
+
+The **Hall of Shame** (``accounts.views.shame``) lists active members by the share of their reports that are missing. It
+counts events that are over, leaves out cancelled ones, and counts a group once.
 
 When, where and who
 -------------------
@@ -274,14 +296,14 @@ The ties, in short:
    * - Anyone else in a position
      - View, and the files and service notes of their role's category
    * - Contact, submitter, client's associated people
-     - View, edit text and times, attachments, reports, fund and billing details. The contact and the client's people
+     - View, edit text and times, attachments, fund and billing details. The contact and the client's people
        can also cancel it until it has happened; the submitter can't
    * - Client's owner
      - The above, plus changing the contact and client
    * - LNL contact
      - View it, and call its rain plan
    * - Anyone with hours on it
-     - View, add a report, upload images
+     - View, leave a note for next time, upload images
    * - People of the client being billed
      - Bill it, edit the client's billing, view it
    * - Client's associated people (on the client)
@@ -483,6 +505,11 @@ Workflow
 .. automodule:: events.states
     :members:
 
+Report rules
+------------
+.. automodule:: events.reports
+    :members:
+
 Crew rules
 ----------
 .. automodule:: events.crew
@@ -491,6 +518,10 @@ Crew rules
 Views
 -----
 .. automodule:: events.views.steps
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.reports
     :members:
     :undoc-members:
 

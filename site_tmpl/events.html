@@ -161,7 +161,7 @@
                                 {% if event.approved %}
                                     <span class="crewtask"><a href="{% url "events:add-crew" event.id %}">Crew</a></span>
                                 {% endif %}
-                                {% if event.approved and not event.reviewed and event.crew_needing_reports %}
+                                {% if event.approved and not event.reviewed and event.crew_needing_reports.exists %}
                                     {% permission request.user has 'events.review_event' of event %}
                                         <form class="lnl-form-inline" action="{% url 'events:remindall' event.id %}?next={{ request.get_full_path }}" method="post">
                                             {% csrf_token %}

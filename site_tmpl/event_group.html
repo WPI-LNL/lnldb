@@ -37,4 +37,14 @@
     </ul>
     <div class="lnl-section-head"><h2 class="lnl-section-title">Events</h2></div>
     {% include 'partials/_event_rows.html' with events=events leave=edits csrf_token=csrf_token only %}
+    {% if sees_reports or my_report_url %}
+        <div class="lnl-section-head" id="reports">
+            <h2 class="lnl-section-title">Reports on the whole group</h2>
+            {% if my_report_url %}<a class="btn btn-outline-primary" href="{{ my_report_url }}"><i class="bi bi-pencil" aria-hidden="true"></i> Your report</a>{% endif %}
+        </div>
+        {% if sees_reports %}
+            {% include 'partials/_reports.html' with reports=reports event=None %}
+            {% if owing %}<p>Still owed by {% for duty in owing %}{{ duty.person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+        {% endif %}
+    {% endif %}
 {% endblock %}

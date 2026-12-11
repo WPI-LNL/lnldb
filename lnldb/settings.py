@@ -470,9 +470,6 @@ SPECTACULAR_SETTINGS = {
 # How far ahead Home's "coming up" section looks, in hours.
 LANDING_TIMEDELTA = 72
 
-# Days after an event ends that crew chief reports can still be written or edited.
-CCR_DAY_DELTA = 30
-
 # Email addresses the site sends from and to.
 DEFAULT_TO_ADDR = "lnl@wpi.edu"
 DEFAULT_FROM_ADDR = 'WPI Lens and Lights <lnl@wpi.edu>'

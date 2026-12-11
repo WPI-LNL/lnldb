@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.template import loader
 
 from emails.generators import generate_selfservice_notice_email
-from events.forms import (EditHoursForm, HoursFormSet, InternalReportForm, MKHoursForm,
+from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
 from events import surveys
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
@@ -90,7 +90,7 @@ def myevents(request):
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
                'ccinstances': request.user.ccinstances.select_related('event__location')
                                          .order_by('-event__datetime_start'),
-               'did_cc_report': request.user.ccinstances.filter(event__ccreport__crew_chief=request.user.pk).all(),
+               'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related('events__location'),
                'submitted_events': request.user.submitter.select_related('location').all(),
                'hours': request.user.hours.select_related('event__location').all()}
@@ -104,44 +104,6 @@ def myevents(request):
 def eventfiles(request, eventid):
     """Old address for an event's files; sends people to the Files part of the event page."""
     return redirect('/db/events/view/' + eventid + '/#files')
-
-
-@login_required
-def ccreport(request, eventid):
-    """Write or edit your crew chief report for an event you chief. One report per chief and event."""
-    context = {}
-
-    user = request.user
-
-    uevent = user.ccinstances.filter(event__pk=eventid)
-    if not uevent:
-        return HttpResponse("This event must not have been yours, or is closed")
-
-    event = uevent[0].event
-
-    x = event.ccinstances.filter(crew_chief=user)
-    context['msg'] = "Crew Chief Report for '<em>%s</em>' (%s)" % (event, ",".join([str(i.category) for i in x]))
-
-    # Edit the chief's existing report if there is one.
-    try:
-        report = CCReport.objects.get(event=event, crew_chief=user)
-    except CCReport.DoesNotExist:
-        report = None
-
-    if request.method == 'POST':
-        formset = InternalReportForm(data=request.POST, event=event, request_user=user, instance=report)
-        if formset.is_valid():
-            formset.save()
-            return HttpResponseRedirect(reverse("my:events"))
-        else:
-            context['formset'] = formset
-
-    else:
-        formset = InternalReportForm(event=event, request_user=user, instance=report)
-
-        context['formset'] = formset
-
-    return render(request, 'mycrispy.html', context)
 
 
 @login_required

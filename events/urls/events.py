@@ -5,7 +5,7 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, groups as group_views, crew as crew_views, flow as flow_views, steps as step_views, mkedrm as mkedrm_views, indices
+from ..views import list as list_views, groups as group_views, crew as crew_views, flow as flow_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
 from pdfs import views as pdf_views
 
 
@@ -87,8 +87,8 @@ urlpatterns = [
     re_path(r'^deny/(?P<id>[0-9a-f]+)/$', step_views.denial, name="deny"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/$', step_views.review, name="review"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/remind/(?P<uid>[0-9a-f]+)/$',
-        flow_views.reviewremind, name="remind"),
-    re_path(r'^review/(?P<id>[0-9a-f]+)/remind/$', flow_views.remindall, name="remindall"),
+        report_views.reviewremind, name="remind"),
+    re_path(r'^review/(?P<id>[0-9a-f]+)/remind/$', report_views.remindall, name="remindall"),
     re_path(r'^close/(?P<id>[0-9a-f]+)/$', step_views.close, name="close"),
     re_path(r'^cancel/(?P<id>[0-9a-f]+)/$', step_views.cancel, name="cancel"),
     re_path(r'^reopen/(?P<id>[0-9a-f]+)/$', step_views.reopen, name="reopen"),
@@ -129,6 +129,9 @@ urlpatterns = [
 
     re_path(r'^(?P<pk>[0-9a-f]+)/download/ics/$', flow_views.download_ics, name="ics"),
 
+    re_path(r'^note/(?P<id>[0-9]+)/$', report_views.crew_note, name="note"),
+    re_path(r'^note/(?P<id>[0-9]+)/(?P<note_id>[0-9]+)/$', report_views.crew_note, name="note-edit"),
+
     # Pages that belong to one event, under /db/events/view/<id>/.
     re_path(r'^view/(?P<event>[0-9]+)/', include([
         # Bills themselves are created and paid in the finance app; the event's invoice is drawn here,
@@ -137,9 +140,9 @@ urlpatterns = [
             re_path(r'^pdf/$', pdf_views.generate_event_bill_pdf, name="pdf"),
         ], 'lnldb'), namespace="bills")),
         re_path(r'^report/', view=include(([
-            re_path(r'^mk/$', flow_views.CCRCreate.as_view(), name="new"),
-            re_path(r'^update/(?P<pk>[0-9]+)/$', flow_views.CCRUpdate.as_view(), name="edit"),
-            re_path(r'^rm/(?P<pk>[0-9]+)/$', flow_views.CCRDelete.as_view(), name="remove")
+            re_path(r'^mk/$', report_views.CCRCreate.as_view(), name="new"),
+            re_path(r'^update/(?P<pk>[0-9]+)/$', report_views.CCRUpdate.as_view(), name="edit"),
+            re_path(r'^rm/(?P<pk>[0-9]+)/$', report_views.CCRDelete.as_view(), name="remove")
         ], 'lnldb'), namespace="reports")),
     ])),
     # Multi-bills moved to the finance app; the old list address still takes you there

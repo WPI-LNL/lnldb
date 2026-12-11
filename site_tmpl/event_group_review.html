@@ -8,6 +8,7 @@
 
 {% block page %}
     {% for caution in waiting %}<div class="alert alert-danger" role="alert">{{ caution.text }}</div>{% endfor %}
+    {% if owing %}<div class="alert alert-warning" role="alert">The report on the whole group is still missing from {% for person in owing %}{{ person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
     {% for event, cautions in events %}
         <div class="lnl-section-head"><h2 class="lnl-section-title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a> <span class="text-body-secondary fw-normal">{{ event.datetime_nice }}</span></h2></div>
         {% include 'partials/_cautions.html' %}

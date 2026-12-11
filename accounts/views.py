@@ -23,7 +23,9 @@ from django_saml2_auth.views import signin as saml_login
 
 from data.forms import form_footer
 from emails.generators import DefaultLNLEmailGenerator
-from events.models import Category, Event2019, Hours, OfficeHour, CCReport
+from events import reports
+from events.models import Category, Event2019, Hours, OfficeHour
+from events.states import State
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
 from slack.api import lookup_user, user_profile, check_presence, user_add, user_kick
@@ -146,14 +148,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
             context['slack_username'] = slack_profile['user']['name']
             context['slack_active'] = check_presence(slack_id)
 
-        pending_reports = []
-        for instance in context['ccs']:
-            if not CCReport.objects.all().filter(crew_chief=u, event=instance.event).exists():
-                event = instance.event
-                if event.datetime_end < timezone.now() and not event.reviewed and not event.closed and \
-                        not event.cancelled:
-                    pending_reports.append(instance)
-        context['pending_reports'] = pending_reports
+        context['pending_reports'] = reports.missing(person=u, event__state=State.HAPPENED)
 
         context['active'] = self.get_object().is_active
 
@@ -492,19 +487,10 @@ def secretary_dashboard(request):
 @permission_required('accounts.view_member', raise_exception=True)
 def shame(request):
     """
-    The LNL Crew Chief Report Hall of Shame. Tracks members who fail to complete event reports and lists the top 10
-    on a leaderboard.
+    The Hall of Shame: active members who owe crew chief reports on events that are over (``events.reports.shame``).
     """
     context = {}
-    worst_cc_report_forgetters = get_user_model().objects.filter(groups__name='Active').annotate(Count('ccinstances', distinct=True)).annotate(
-        did_ccreport_count=Count(Case(When(ccinstances__event__ccreport__crew_chief=F('pk'), then=F('ccinstances'))),
-                                 distinct=True)).annotate(
-        failed_to_do_ccreport_count=(F('ccinstances__count') - F('did_ccreport_count'))).annotate(
-        failed_to_do_ccreport_percent=(F('failed_to_do_ccreport_count') * 100 / F('ccinstances__count'))).order_by(
-        '-failed_to_do_ccreport_percent', '-failed_to_do_ccreport_count')
-
-    context['worst_cc_report_forgetters'] = worst_cc_report_forgetters
-
+    context['members'] = reports.shame()
     return render(request, 'users_shame.html', context)
 
 

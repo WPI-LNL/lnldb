@@ -22,11 +22,12 @@
                 {% if s.key == 'owed' %}
                     <li class="lnl-row {{ row|projection_class:films }}">
                         <div class="lnl-row-main">
-                            <a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}
-                            <div class="lnl-row-meta">Ended {{ row.event.datetime_end|timesince }} ago · can be written until {{ row.due|date:"M j" }}</div>
+                            {% if row.group %}<a class="lnl-row-title" href="{{ row.group.get_absolute_url }}">{{ row.group }}</a>
+                            {% else %}<a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}{% endif %}
+                            <div class="lnl-row-meta">Ended {{ row.ended|timesince }} ago{% if row.group %} · one report for the group{% endif %}</div>
                         </div>
                         <div class="lnl-row-actions">
-                            {% if row.report %}<a class="btn btn-primary" href="{% url 'my:report' row.event.pk %}">Write report</a>{% endif %}
+                            {% if row.report %}<a class="btn btn-primary" href="{{ row.report }}">Write report</a>{% endif %}
                             {% if row.hours %}<a class="btn btn-outline-secondary" href="{% url 'my:hours-list' row.event.pk %}">Enter crew hours</a>{% endif %}
                         </div>
                     </li>

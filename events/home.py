@@ -9,7 +9,7 @@ and test events show only to those the event lists would show them to
 
 * Everyone in LNL: a check-in bar while an event is on, the events they are
   crewing or chiefing next, what they owe after an event they chiefed (a crew
-  chief report, crew hours) while it can still be written, their next meeting,
+  chief report, crew hours) until it is reviewed, their next meeting,
   their own tally for the term, and what the club has on in the next few days.
 * Anyone who may chief: upcoming events that still need a chief.
 * Officers who approve events: events waiting for approval, soonest first,
@@ -31,7 +31,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.models import HOME_SECTIONS, HomeSection
-from events.models import BaseEvent, CCR_DELTA, CCReport
+from events import reports
+from events.models import BaseEvent
 from events.views.list import events_url, needs_chief
 from events.states import State
 from events.visibility import visible_to
@@ -87,26 +88,20 @@ def _my_next_events(user, now):
 
 def _owed_after_events(user, now):
     """
-    Events this person chiefed that have ended, are not closed, and still need
-    their report or their crew's hours: only while a report can still be
-    written (CCR_DELTA days), after which nothing here can be done about it.
+    What this person still owes the events they led, oldest first: a report, or
+    their crew's hours. One report for a group is one row. An event leaves the
+    list once it is reviewed, when the reminders and their own page are enough.
     """
-    window = now - datetime.timedelta(days=CCR_DELTA)
-    events = BaseEvent.objects.filter(LIVE, approved=True, reviewed=False,
-                                      datetime_end__lt=now, datetime_end__gte=window,
-                                      ccinstances__crew_chief=user).distinct()\
-        .annotate(hour_rows=Count('hours', distinct=True),
-                  hours_blank=Count('hours', filter=Q(hours__hours__isnull=True), distinct=True))\
-        .order_by('datetime_end')
-    reported = set(CCReport.objects.filter(crew_chief=user, event__in=events).values_list('event_id', flat=True))
-    rows = []
-    for event in events:
-        report = event.pk not in reported
-        hours = event.hour_rows == 0 or event.hours_blank > 0
-        if report or hours:
-            rows.append({'event': event, 'report': report, 'hours': hours,
-                         'due': event.datetime_end + datetime.timedelta(days=CCR_DELTA)})
-    return rows
+    rows = {}
+    for duty in reports.missing(person=user, event__state=State.HAPPENED):
+        rows[duty.event.pk if duty.event else duty.group] = {'event': duty.event, 'group': duty.group, 'report': duty.url, 'hours': False,
+                            'ended': duty.ended}
+    led = BaseEvent.objects.filter(state=State.HAPPENED, positions__role__is_lead=True, positions__person=user) \
+        .annotate(worked=Count('hours', filter=Q(hours__hours__gt=0), distinct=True)).filter(worked=0).distinct()
+    for event in led:
+        rows.setdefault(event.pk, {'event': event, 'group': None, 'report': None, 'ended': event.datetime_end})
+        rows[event.pk]['hours'] = True
+    return sorted(rows.values(), key=lambda row: row['ended'])
 
 
 def _needs_chief(user, now):

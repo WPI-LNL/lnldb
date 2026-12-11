@@ -634,17 +634,21 @@ class Reports(Kind):
 
     def search(self, user, query_words, filters):
         from events.models import CCReport
-        qs = CCReport.objects.filter(event__in=Events().visible(user).values('pk'))
+        events = Events().visible(user)
+        qs = CCReport.objects.filter(
+            Q(event__in=events.values('pk')) | Q(group__in=events.filter(group__isnull=False).values('group')),
+            draft=False)
         rows = []
-        for pk, event, start, first, last, nick in qs.values_list(
-                'pk', 'event__event_name', 'event__datetime_start',
+        for pk, event, group, start, written, first, last, nick in qs.values_list(
+                'pk', 'event__event_name', 'group__name', 'event__datetime_start', 'created_on',
                 'crew_chief__first_name', 'crew_chief__last_name', 'crew_chief__nickname'):
-            rows.append((pk, words_of(event, first, last, nick, 'report'), start, event or ''))
+            about = event or group or ''
+            rows.append((pk, words_of(about, first, last, nick, 'report'), start or written, about))
         return self.ranked(user, query_words, rows, qs)
 
     def objects(self, pks):
         from events.models import CCReport
-        qs = CCReport.objects.filter(pk__in=pks).select_related('event', 'crew_chief')
+        qs = CCReport.objects.filter(pk__in=pks).select_related('event', 'group', 'crew_chief')
         return {r.pk: r for r in qs}
 
 

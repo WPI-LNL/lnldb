@@ -1,34 +1,34 @@
 ===========================
-Writing a Crew Chief Report
+Writing a crew chief report
 ===========================
 
-Crew chief reports (CC reports) are important records for future crew chiefs of similar events. These reports should be
-written not long after the event ends by each of the crew chiefs. This guide will explain where and how to write one.
+Every crew chief writes a report after their event. It tells next year's crew chiefs what worked and what to look out for,
+and it tells whoever bills the event what was really used. A paragraph or two is plenty.
 
-.. tip::
-    **Officers:** Need to remind someone to complete their CC report? Use the `Remind All` button under the `Reports`
-    tab on the event detail page.
+Writing it
+----------
 
+1. After the event, go to `Home` and click `Write report` beside it. It's also under `My events`, and on the event's
+   `Reports` tab.
+2. Say how it was set up and roughly with what, what changed or went wrong, and whether it was the size it was booked as.
+   If the event has been done before, a link shows what was written last time.
+3. Click `Submit report`.
 
-Where to Write the Report
--------------------------
+What you write is saved as a draft every few seconds, so you can leave and come back. Only you can see a draft, and it
+counts as missing until you submit it. You can change a report at any time afterwards.
 
-Reports are stored alongside events in the LNL Database (LNLDB), which can be accessed at
-`lnl.wpi.edu/db <https://lnl.wpi.edu>`_. The easiest way to access the events you have been a crew chief for is by
-selecting `Home` > `My events` from the navigation bar, which should take you to a list with a section titled
-`Events as Crew Chief`. From here you can select the blue `CC Report` button in the right column to write your report.
+If you're crew chief of a whole group of events, you write one report for the group, once its last event is over.
 
-You can also get to it from the event detail page under the `Reports` tab. Click the `New` button to add a report.
+Reminders
+---------
 
-.. important::
-    You will only have 14 days after the event to write your report so please be prompt and do not put it off!
+You're reminded the day after the event and then once a week for three weeks, until your report and your crew's hours are
+in. Choose email or Slack in your preferences.
 
+Officers can send a reminder from the event's `Reports` tab with `Remind all`.
 
-What to Include in the Report
------------------------------
+Notes from the crew
+-------------------
 
-On the report page there are some questions to answer and two boxes. The left box is where you type your report,
-answering the listed questions. The right box will show a preview of the report, with formatting applied. When you have
-completed your report, click the `Save Changes` button and you are done!
-
-`Last Modified: May 3, 2021`
+You don't have to be a crew chief to leave something for next time. If you worked an event, open its `Crew` tab and click
+`Leave a note for next time`.

@@ -36,12 +36,6 @@ from data.storage import PrivateFileField, delete_files_with_rows, random_file_n
 from events.states import State, from_old_fields, set_old_fields
 from events.visibility import LISTED, Visibility
 
-# Days after an event ends that crew chief reports can still be written or edited (BaseEvent.reports_editable).
-if settings.CCR_DAY_DELTA:
-    CCR_DELTA = settings.CCR_DAY_DELTA
-else:
-    CCR_DELTA = 30
-
 PROJECTIONS = (
     ('16', '16mm'),
     ('35', '35mm'),
@@ -709,23 +703,21 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def crew_needing_reports(self):
-        """The crew chief assignments (``EventCCInstance``) whose chief hasn't written a report yet. None on a kind that
-        doesn't ask for reports."""
-        if not self.kind.needs_cc_report:
-            return self.ccinstances.none()
-        reports = self.ccreport_set.all().values_list('crew_chief', flat=True)
-        return self.ccinstances.exclude(crew_chief__in=reports)
+        """The lead positions whose person still owes this event a report."""
+        from events.reports import missing_on
+        return missing_on(self)
+
+    @property
+    def submitted_reports(self):
+        """The reports that have been handed in, and its group's. Drafts are only for their authors."""
+        return CCReport.objects.filter(
+            models.Q(event=self) | models.Q(group=self.group_id, group__isnull=False), draft=False) \
+            .select_related('crew_chief', 'group')
 
     @property
     def num_crew_needing_reports(self):
         """How many crew chief reports are still missing."""
         return len(self.crew_needing_reports)
-
-    @property
-    def reports_editable(self):
-        """True until ``CCR_DELTA`` days (30 by default) after the event ends; reports lock after that."""
-        end_plus_time = self.datetime_end + datetime.timedelta(days=CCR_DELTA)
-        return timezone.now() < end_plus_time
 
     @property
     def status(self):
@@ -1844,26 +1836,50 @@ class Quote(models.Model):
 
 
 class CCReport(models.Model):
-    """A crew chief's report after an event: what happened, for the services in ``for_service_cat``.
-
-    Each chief on an event owes one (``BaseEvent.crew_needing_reports``), and it can be edited until
-    ``BaseEvent.reports_editable`` turns false.
+    """A crew chief's report on an event, or on a whole group (then ``event`` is empty). ``events/reports.py`` says who owes
+    one. While it is a ``draft`` only its author sees it and it counts as not written. It never locks.
     """
     icon = 'chat'
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE)
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True)
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True)
+    draft = models.BooleanField(default=False)
     report = models.TextField(validators=[MinLengthValidator(20)])
     created_on = models.DateTimeField(auto_now_add=True)
     updated_on = models.DateTimeField(auto_now=True)
     for_service_cat = models.ManyToManyField(Category, verbose_name="Services", blank=True)
 
     def __str__(self):
-        return u'%s - %s' % (self.event, self.crew_chief)
+        return u'%s - %s' % (self.about, self.crew_chief)
+
+    def clean(self):
+        if (self.event is None) == (self.group is None):
+            raise ValidationError('A report is for an event or for a group.')
+
+    @property
+    def about(self):
+        """The event or group it is for."""
+        return self.event or self.group
 
     @property
     def pretty_cat_list(self):
         """The report's service categories, comma-separated."""
         return ", ".join([x.name for x in self.for_service_cat.all()])
+
+
+class CrewNote(models.Model):
+    """Something a crew member wants remembered about an event: what broke, what to bring next time. Never required."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='crew_notes')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='crew_notes')
+    text = models.TextField()
+    written_on = models.DateTimeField(auto_now_add=True)
+    updated_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['written_on']
+
+    def __str__(self):
+        return '%s on %s' % (self.author, self.event)
 
 
 class Organization(models.Model):
@@ -2171,8 +2187,10 @@ class EventCCInstance(models.Model):
 
 
 class ReportReminder(models.Model):
-    """A log of crew chief report reminders sent by email. The reminder email is built from this row."""
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="ccreportreminders")
+    """A log of the reminders about reports and hours, for an event or a group. The email is built from this row."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="ccreportreminders")
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ccreportreminders")
     sent = models.DateTimeField(auto_now_add=True)
 

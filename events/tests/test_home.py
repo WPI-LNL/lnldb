@@ -61,19 +61,19 @@ class HomeTests(TestCase):
 
     def test_report_owed_until_written(self):
         user = _member()
-        event = Event2019Factory(event_name='Done', approved=True,
+        event = Event2019Factory(event_name='Done', state=State.HAPPENED,
                                  datetime_start=self.now - timedelta(days=2),
                                  datetime_end=self.now - timedelta(days=2) + timedelta(hours=3))
         CCInstanceFactory(event=event, crew_chief=user)
         Hours.objects.create(event=event, user=user, hours=3)
         owed = [s for s in home.build(user) if s.key == 'owed'][0].rows
-        self.assertEqual([(r['event'].event_name, r['report'], r['hours']) for r in owed], [('Done', True, False)])
+        self.assertEqual([(r['event'].event_name, bool(r['report']), r['hours']) for r in owed], [('Done', True, False)])
         CCReport.objects.create(event=event, crew_chief=user, report='Everything went to plan tonight.')
         self.assertNotIn('owed', _keys(user))
 
-    def test_nothing_owed_once_the_report_window_has_passed(self):
+    def test_nothing_owed_once_it_is_reviewed(self):
         user = _member()
-        event = Event2019Factory(approved=True, datetime_start=self.now - timedelta(days=200),
+        event = Event2019Factory(state=State.REVIEWED, datetime_start=self.now - timedelta(days=200),
                                  datetime_end=self.now - timedelta(days=200) + timedelta(hours=3))
         CCInstanceFactory(event=event, crew_chief=user)
         self.assertNotIn('owed', _keys(user))

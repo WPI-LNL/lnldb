@@ -489,24 +489,13 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        # If event has been closed or reviewed already, redirect to detail page
-        self.e.closed = True
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.reviewed = True
-        self.e.closed = False
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
         self.e.approved = True
         self.e.reviewed = False
         self.e.save()
 
-        # If for some reason no CC instance is found, result should have a status of 200, but display "Bad Call" message
-        self.assertOk(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])))
+        # Someone who isn't a crew chief of it isn't reminded
+        self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk]))
+        self.assertFalse(models.ReportReminder.objects.exists())
 
         # Add CC
         CCInstanceFactory.create(crew_chief=self.user, event=self.e)
@@ -531,25 +520,13 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        # If event has been closed or reviewed already, redirect to detail page
-        self.e.closed = True
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.closed = False
-        self.e.reviewed = True
-        self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
         self.e.reviewed = False
         self.e.approved = True
         self.e.save()
 
         # All crew chiefs have already submitted reports
         self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
-                             reverse("events:review", args=[self.e.pk]))
+                             reverse("events:detail", args=[self.e.pk]) + "#reports")
 
         # Add CC
         building = models.Building.objects.create(name="New Academic Building Next to the Library", shortname="NABNTTL")
@@ -558,7 +535,7 @@ class EventBasicViewTest(ViewTestCase):
         CCInstanceFactory.create(crew_chief=self.user, event=self.e, setup_location=location)
 
         self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
+                             reverse("events:detail", args=[self.e.pk]) + "#reports")
 
         # Supply next URL
         self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk]), {'next': reverse("home")}),
@@ -957,7 +934,7 @@ class EventBasicViewTest(ViewTestCase):
             "save": "Save Changes"
         }
         self.assertRedirects(self.client.post(reverse("events:reports:new", args=[self.e.pk]), valid_data),
-                             reverse("events:detail", args=[self.e.pk]))
+                             reverse("events:detail", args=[self.e.pk]) + "#reports")
 
     def test_ccr_edit(self):
         self.setup()
@@ -985,7 +962,7 @@ class EventBasicViewTest(ViewTestCase):
             "save": "Save Changes"
         }
         self.assertRedirects(self.client.post(reverse("events:reports:edit", args=[self.e.pk, self.report.pk]),
-                                              valid_data), reverse("events:detail", args=[self.e.pk]))
+                                              valid_data), reverse("events:detail", args=[self.e.pk]) + "#reports")
 
     def test_ccr_delete(self):
         self.setup()
@@ -1002,20 +979,18 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])))
 
-        # Check that we get error if event is closed
+        # A closed event keeps its reports
         self.e.closed = True
         self.e.save()
 
-        with self.assertRaises(ValidationError):
-            logging.disable(logging.ERROR)
-            self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk]))
+        self.assertOk(self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])), 403)
 
         self.e.closed = False
         self.e.save()
 
         # Check that report is deleted successfully
         self.assertRedirects(self.client.post(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
+                             reverse("events:detail", args=[self.e.pk]) + "#reports")
         self.assertFalse(models.CCReport.objects.filter(event=self.e.pk, crew_chief=self.user).exists())
 
     def _billed_for_worktag(self, **fields):

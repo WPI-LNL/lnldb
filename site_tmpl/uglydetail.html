@@ -457,6 +457,7 @@
                             {% empty %}<li class="text-body-secondary">Nobody yet. Anyone can also just turn up.</li>{% endfor %}
                         </ul>
                     {% endif %}
+                    {% if can_note %}<p><a href="{% if my_note %}{% url 'events:note-edit' event.id my_note.pk %}{% else %}{% url 'events:note' event.id %}{% endif %}">{% if my_note %}Your note for next time{% else %}Leave a note for next time{% endif %}</a></p>{% endif %}
                     {% permission request.user has 'events.edit_event_hours' of event %}
                         {% if forgotten %}
                             <div class="lnl-section-head"><h2 class="lnl-section-title">Never checked out <span class="lnl-count">{{ forgotten|length }}</span></h2></div>
@@ -482,27 +483,16 @@
                 <div id="reports" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Reports</h2>
-                            {% permission request.user has 'events.add_event_report' of event %}
-                                <a class="btn btn-outline-primary" href="{% url "events:reports:new" event.id%}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add report</a>
+                            {% if my_report_url %}
+                                <a class="btn btn-outline-primary" href="{{ my_report_url }}"><i class="bi bi-pencil" aria-hidden="true"></i> Your report</a>
+                            {% endif %}
+                            {% permission request.user has 'events.add_event_report' %}
+                                <a class="btn btn-outline-secondary" href="{% url "events:reports:new" event.id%}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add report</a>
                             {% endpermission %}
                     </div>
-                    {% for report in event.ccreport_set.all %}
-                        <h3 class="lnl-subsection-title">Report by {{ report.crew_chief }}</h3>
-                        <div class="small text-body-secondary">
-                            Posted {{ report.created_on }}{% if report.created_on != report.updated_on %} &middot; updated {{ report.updated_on }}{% endif %}
-                            {% permission request.user has 'events.change_ccreport' of report %}
-                                &middot; <a href="{% url "events:reports:edit" event.id report.id %}">Edit</a>
-                            {% endpermission %}
-                            {% if not event.closed %}
-                                {% permission request.user has 'events.delete_ccreport' of report %}
-                                    &middot; <a class="text-danger" href="{% url "events:reports:remove" event.id report.id %}">Delete</a>
-                                {% endpermission %}
-                            {% endif %}
-                        </div>
-                        <blockquote class="mt-2">{{ report.report|markdown }}</blockquote>
-                    {% empty %}
-                        <p class="lnl-empty">No reports yet.</p>
-                    {% endfor %}
+                    {% include 'partials/_reports.html' with reports=event.submitted_reports %}
+                    {% if last_time %}<p><i class="bi bi-clock-history" aria-hidden="true"></i> <a href="{% url 'events:detail' last_time.pk %}#reports">What was written last time: {{ last_time }}</a></p>{% endif %}
+                    {% if group_reports %}<p>Still owed for the whole group: {% for duty in group_reports %}{{ duty.person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
                     {% if event.crew_needing_reports %}
                         <div class="lnl-section-head">
                             <h2 class="lnl-section-title">Crew chiefs needing reports</h2>
@@ -512,7 +502,7 @@
                         </div>
                         <ul>
                         {% for crew in event.crew_needing_reports %}
-                            <li><a href="{% url "accounts:detail" crew.crew_chief.id %}">{{ crew.crew_chief }}</a></li>
+                            <li><a href="{% url "accounts:detail" crew.person.id %}">{{ crew.person }}</a></li>
                         {% endfor %}
                         </ul>
                     {% endif %}

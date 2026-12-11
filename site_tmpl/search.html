@@ -137,9 +137,9 @@
                                     {% if r.location %}<div class="lnl-row-meta">{{ r.location }}</div>{% endif %}
                                 </div>
                             {% elif s.key == 'reports' %}
-                                <div class="lnl-row-when"><span class="lnl-day">{{ r.event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ r.event.datetime_start|date:"M j" }}</span></div>
+                                <div class="lnl-row-when">{% with day=r.event.datetime_start|default:r.created_on %}<span class="lnl-day">{{ day|date:"Y" }}</span><span class="lnl-date">{{ day|date:"M j" }}</span>{% endwith %}</div>
                                 <div class="lnl-row-main">
-                                    <a class="lnl-row-title" href="{% url 'events:detail' r.event_id %}#reports">{{ r.event.event_name }}</a>{{ h|projection_word:films }}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
+                                    <a class="lnl-row-title" href="{% if r.event_id %}{% url 'events:detail' r.event_id %}{% else %}{{ r.group.get_absolute_url }}{% endif %}#reports">{{ r.about }}</a>{{ h|projection_word:films }}{% if h.close %}<span class="lnl-tag">close match</span>{% endif %}
                                     <div class="lnl-row-meta">Report by {{ r.crew_chief }}</div>
                                 </div>
                             {% endif %}

@@ -801,3 +801,11 @@ The maintainer asked for every stage to be built in order without stopping for r
   - A position given on a Group sends one message about the Group, not one per event.
   - Rolling 0035 back brings `max_crew` back empty, since the field is dropped.
   - Check-out pages show the event's own categories, and General, which has no category.
+- **1.7b** built 2026-12-11: reports with drafts that save themselves, reports on a Group, crew notes, reminders, the Hall of Shame, and a link to what was written last time. Differs or added:
+  - A lead put on a Group is sent to the Group's report from any of its events. It is due once the Group's last event is over.
+  - "Last time" is the latest event for the same client with the same name apart from the year. 1.8 adds the event a duplicate was made from.
+  - The reminder also goes out when the report is in but the event has no hours.
+  - Reminders can be sent for a reviewed or closed event too, since a report never locks.
+  - The contact, the client's people and whoever entered the event lose the right to add a crew chief report. Crew with hours get a note instead.
+  - Home lists what is owed until the event is reviewed, with no date limit. The reminders, the person's profile and the Hall of Shame carry on after that.
+  - Rolling 0038 back moves a Group's report onto its first event.

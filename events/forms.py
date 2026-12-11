@@ -30,7 +30,7 @@ from easymde.widgets import EasyMDEEditor
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent,
-                           Category, CCReport, Event, Event2019, CrewRole, CrewSignup, EventAttachment, EventGroup, EventKind, EventLocation,
+                           Category, CCReport, Event, Event2019, CrewNote, CrewRole, CrewSignup, EventAttachment, EventGroup, EventKind, EventLocation,
                            EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
                            OrgBillingVerificationEvent, Position, Program, Projection, Service, ServiceInstance,
@@ -1088,9 +1088,38 @@ class EventReviewForm(forms.ModelForm):
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
 
 
+class MyReportForm(forms.ModelForm):
+    """Someone's own crew chief report (``events/views/reports.py``)."""
+
+    class Meta:
+        model = CCReport
+        fields = ('report',)
+        widgets = {'report': EasyMDEEditor()}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['report'].help_text = "A paragraph or two is plenty."
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+
+class CrewNoteForm(forms.ModelForm):
+    """A crew member's note about an event for next time."""
+
+    class Meta:
+        model = CrewNote
+        fields = ('text',)
+        labels = {'text': 'Note'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['text'].widget.attrs['rows'] = 5
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+
 class InternalReportForm(FieldAccessForm):
-    """A crew chief report. People with ``events.add_event_report`` can write one for any chief; everyone else
-    writes their own."""
+    """Any crew chief's report, for those with ``events.add_event_report``."""
     def __init__(self, event, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
@@ -1113,6 +1142,7 @@ class InternalReportForm(FieldAccessForm):
             )
         )
         super(InternalReportForm, self).__init__(*args, **kwargs)
+        self.instance.event = event
         if 'crew_chief' in self.fields and not self.fields['crew_chief'].initial:
             self.fields['crew_chief'].initial = self.user.pk
 
@@ -1120,7 +1150,6 @@ class InternalReportForm(FieldAccessForm):
         obj = super(InternalReportForm, self).save(commit=False)
         if 'crew_chief' not in self.cleaned_data:
             self.instance.crew_chief = self.user  # FieldAccessForm keeps the person filling it in as self.user
-        obj.event = self.event
         if commit:
             obj.save()
             self.save_m2m()

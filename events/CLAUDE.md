@@ -9,6 +9,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `models.py`: `BaseEvent` and its two subclasses, clients, services and price lists, crew chiefs, hours, reports, attachments, survey, office hours, check-in.
 - `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `views/steps.py`: the pages that make the moves.
 - `crew.py`: positions, sign-ups, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
+- `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.
 - `perms.py`: the object permission rules. `cal.py`: feeds, calendar JSON and invites. `signals.py`: the "you're a crew chief" notice.
@@ -26,6 +27,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - **A list of events marks the ones with projection** with the site's purple bar: the `projection_marks` template tags, which ask once for the whole list (`models.events_with_projection`). Calling `event.has_projection` in a loop is a query per row. The rules are in `DESIGN.md`, "The two sides".
 - **Someone's job on an event is a `Position`**, and its role's boxes say what that means (`CrewRole.is_lead`, `requires_active`, `category`). Never read a role's name. `EventCCInstance` rows follow the lead positions; don't write them in new code. "Needs a chief" is `views.list.needs_chief` and `progress.chiefs_missing`: no lead position, or an open one.
 - **Hours are written at check-out**, by `crew.file_hours`, one row per person, event and category. Checking in makes none. Use it rather than `Hours.objects.create`: the database can't enforce that rule for rows with no service.
+- **Leave drafts out of everything.** A `CCReport` with `draft` set belongs to its author alone and counts as missing. Use `event.submitted_reports`, or filter `draft=False`. A report can be on a group, with no event.
 - **Category names are looked up in code** (Lighting, Sound, Projection, Misc, Rigging, Power): the old discount, service icons, check-out hours. Renaming one in the admin changes prices and pages.
 - **Edits notify people.** Editing an event emails the VP list, the Head Projectionist for projection, the Treasurer once reviewed, and chiefs subscribed to the changed fields (`mkedrm.clear_to_send`, the person's Preferences). Test events notify nobody.
 - **Imports from finance go inside functions** (finance imports events at the top). `events/admin.py` is the one top-level exception.

@@ -173,7 +173,7 @@
             <h3 class="lnl-subsection-title">Reports to write</h3>
             <ul class="list-unstyled">
                 {% for report in pending_reports %}
-                    <li><a href="{% url "my:report" report.event.id %}">{{ report.event }}</a></li>
+                    <li><a href="{{ report.url }}">{{ report.about }}</a></li>
                 {% endfor %}
             </ul>
             {% endif %}

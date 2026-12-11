@@ -105,7 +105,7 @@ class EventContactPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'contact'
     perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
              'events.event_attachments', 'events.edit_event_times',
-             'events.add_event_report', 'events.edit_event_text',
+             'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
              'events.view_event_billing')
 
@@ -114,7 +114,7 @@ class EventCreatorPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'submitted_by'
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
-             'events.add_event_report', 'events.edit_event_text',
+             'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
              'events.view_event_billing')
 
@@ -123,7 +123,7 @@ class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'org__associated_users'
     perms = ('events.view_events', 'events.event_images', 'events.cancel_event',
              'events.event_attachments', 'events.edit_event_times',
-             'events.add_event_report', 'events.edit_event_text',
+             'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
              'events.view_event_billing')
 
@@ -141,7 +141,7 @@ class LNLContactPermLogic(AssocUsersCustomPermissionLogic):
 
 class WorkedAtEventPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'hours__user'
-    perms = ('events.view_events', 'events.add_event_report', 'events.event_images')
+    perms = ('events.view_events', 'events.event_images')
 
 
 class OrgMemberPermLogic(AssocUsersCustomPermissionLogic):

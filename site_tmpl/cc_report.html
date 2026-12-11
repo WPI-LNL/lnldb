@@ -1,0 +1,31 @@
+{% extends 'base_admin.html' %}
+{% load static crispy_forms_tags %}
+{% comment %}
+    Writing your own crew chief report on an event or a group (events/views/reports.py). A draft saves itself.
+{% endcomment %}
+
+{% block title %}Report on {{ about }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}<a class="lnl-page-back" href="{% url 'events:detail' about.pk %}">&larr; {{ about }}</a>{% endif %}{% endblock %}
+{% block page_title %}Crew chief report{% if draft and report.pk %} <span class="lnl-tag">Draft</span>{% endif %}{% endblock %}
+{% block page_sub %}{% if group %}One report for every event in {{ group }}{% else %}{{ about }}{% endif %}{% endblock %}
+
+{% block extras %}{% if draft %}<script src="{% static 'js/report_draft.js' %}"></script>{% endif %}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page"{% if draft %} data-autosave{% endif %}>
+        {% csrf_token %}
+        <p>What would help whoever does this next time, and whoever bills it?</p>
+        <ul>
+            <li>How was it set up, and roughly with what?</li>
+            <li>What changed at the last minute, and what went wrong?</li>
+            <li>Was it the size it was booked as?</li>
+        </ul>
+        {% if last_time %}<p><i class="bi bi-clock-history" aria-hidden="true"></i> <a href="{% url 'events:detail' last_time.pk %}#reports" target="_blank" rel="noopener">What was written last time: {{ last_time }}</a></p>{% endif %}
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">{% if draft %}Submit report{% else %}Save{% endif %}</button>
+        {% if draft %}
+            <button type="submit" name="save_draft" value="1" class="btn btn-outline-secondary" formnovalidate>Save draft</button>
+            <span id="draft-status" class="text-body-secondary ms-2" role="status"></span>
+        {% endif %}
+    </form>
+{% endblock %}

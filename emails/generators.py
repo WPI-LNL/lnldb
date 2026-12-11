@@ -295,7 +295,7 @@ class ReportReminderEmailGenerator(DefaultLNLEmailGenerator):
 
     def __init__(self,
                  reminder=None,
-                 subject="LNL Crew Chief Report Reminder Email",
+                 subject="Crew chief report reminder",
                  to_emails=None,
                  cc=None,
                  bcc=None,

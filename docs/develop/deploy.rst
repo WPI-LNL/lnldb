@@ -109,6 +109,10 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Closes check-ins nobody checked out of, and emails each person to ask when they left
      - Every 15 minutes
      - ``events/jobs.py``
+   * - ``report-reminders``
+     - Reminds crew chiefs who owe a report, or whose event has no hours, the day after it and weekly for three weeks
+     - Every day at 9 AM
+     - ``events/jobs.py``
    * - ``events-with-no-lead``
      - Emails the VP list the confirmed events a week away with no crew chief
      - Every day at 8 AM

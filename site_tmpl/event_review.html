@@ -35,20 +35,14 @@
 <div class="row mt-4">
     <div class="col-md-6">
         <h2 class="lnl-section-title">Reports</h2> 
-        {% for report in event.ccreport_set.all %}
-            <h3 class="lnl-subsection-title">Report by {{ report.crew_chief }}</h3>
-            <div class="small text-body-secondary">Posted {{ report.created_on }}{% if report.created_on != report.updated_on %} &middot; updated {{ report.updated_on }}{% endif %}</div>
-            <blockquote class="mt-2">{{ report.report|markdown }}</blockquote>
-        {% empty %}
-            <p class="lnl-empty">No reports yet.</p>
-        {% endfor %}
+        {% include 'partials/_reports.html' with reports=event.submitted_reports %}
         {% if event.crew_needing_reports %}
             <h3 class="lnl-subsection-title">Crew needing reports</h3>
             <table class="table">
             {% for crew in event.crew_needing_reports %}
                 <tr>
-                    <td>{{ crew.crew_chief.get_full_name }}</td>
-                    <td class="text-end"><a class="btn btn-outline-secondary" href="{% url 'events:remind' id=event.id uid=crew.crew_chief.id %}">Remind</a></td>
+                    <td>{{ crew.person.get_full_name }}</td>
+                    <td class="text-end"><a class="btn btn-outline-secondary" href="{% url 'events:remind' id=event.id uid=crew.person.id %}">Remind</a></td>
                 </tr>
             {% endfor %}
             </table>

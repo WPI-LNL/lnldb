@@ -10,9 +10,11 @@ from django.utils import timezone
 
 from data.jobs import daily, every, weekly
 from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
-from events import checkin, surveys
+from events import checkin, reports, surveys
 from events.live25 import LookupFailed, find_event_id
-from events.models import BaseEvent, CrewAttendanceRecord, Event2019, Position, get_host
+from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Position, ReportReminder,
+                           get_host)
+from events.reminders import remind
 from events.states import State
 from events.workflow import Refused, move
 
@@ -131,6 +133,41 @@ def no_lead():
         to_emails=[settings.EMAIL_TARGET_VP_DB],
         body='These events are a week away and nobody is in charge of them yet.\n\n' + lines).send()
     return '%d events have no lead.' % len(events)
+
+
+@daily('report-reminders', hour=9)
+def report_reminders():
+    """Crew chiefs who owe a report, or whose event has no hours, are reminded the day after it and then weekly for three
+    weeks."""
+    today = timezone.localdate()
+    since = today - datetime.timedelta(days=reports.REMIND_AFTER[-1] + 7)
+    owed = {}
+    for duty in reports.missing():
+        if not (duty.event and duty.event.is_test):
+            owed[duty.person, duty.event, duty.group] = [duty.ended, True, False]
+    quiet = BaseEvent.objects.filter(
+        state__in=reports.OVER, kind__needs_crew=True, costs_billed=False, datetime_end__date__gte=since).exclude(
+        pk__in=Hours.objects.filter(hours__gt=0).values('event')).prefetch_related('positions__role')
+    for event in quiet:
+        for position in event.positions.all():
+            if position.role.is_lead and position.person and not event.is_test:
+                owed.setdefault((position.person, event, None), [event.datetime_end, False, True])[2] = True
+    sent, problem = 0, None
+    for (person, event, group), (ended, report, hours) in owed.items():
+        ended = timezone.localtime(ended).date()
+        due = [ended + datetime.timedelta(days=days) for days in reports.REMIND_AFTER
+               if ended + datetime.timedelta(days=days) <= today]
+        if not due or ended < since or ReportReminder.objects.filter(
+                event=event, group=group, crew_chief=person, sent__date__gte=due[-1]).exists():
+            continue
+        try:
+            remind(person, event=event, group=group, report=report, hours=hours)
+            sent += 1
+        except Exception as error:
+            problem = error  # the others still go out; the log gets this one
+    if problem:
+        raise problem
+    return '%d reminders sent.' % sent if sent else ''
 
 
 @every('close-events-with-no-bill', minutes=15)

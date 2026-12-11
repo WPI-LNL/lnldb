@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from events import groups
+from events import groups, reports
 from events.forms import EventGroupForm, ProgramForm, StepForm
 from events.models import BaseEvent, EventGroup, Program
 from events.workflow import Refused
@@ -59,6 +59,10 @@ def group(request, id):
         'positions': item.positions.select_related('role', 'person'),
         'assigns': user.has_perm('events.assign_positions'),
         'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
+        'sees_reports': user.has_perm('events.view_event_reports'),
+        'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief'),
+        'owing': [duty for duty in reports.missing(over=False, event__group=item) if duty.group],
+        'my_report_url': reports.write_url(group=item) if reports.leads(user, item) else None,
         'sees_money': sees_money, 'total': groups.total(events) if sees_money else None,
         'can_review': user.has_perm('events.review_event') and not item.reviewed_on and events,
         'bill_url': groups.bill_address(item) if user.has_perm('events.bill_event') else None})
@@ -164,6 +168,7 @@ def review_group(request, id):
         except Refused as refusal:
             messages.error(request, str(refusal))
         return back
+    owing = [duty.person for duty in reports.missing(over=False, event__group=item) if duty.group]
     ready = [event for event, _ in events] + list(item.events.filter(state='reviewed'))
     return render(request, 'event_group_review.html', {
-        'group': item, 'events': events, 'waiting': waiting, 'form': form, 'total': groups.total(ready)})
+        'group': item, 'events': events, 'waiting': waiting, 'form': form, 'owing': owing, 'total': groups.total(ready)})

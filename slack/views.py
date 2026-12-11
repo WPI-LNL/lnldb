@@ -144,7 +144,7 @@ def cc_report_reminder(cci):
     Blocks for a missing crew chief report reminder
     Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
 
-    :param cci: EventCCInstance object
+    :param cci: a ``ReportReminder``, or anything with an ``event``
     """
 
     blocks = [

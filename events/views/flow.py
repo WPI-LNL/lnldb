@@ -14,40 +14,37 @@ Most views check an object permission (``request.user.has_perm('events.x', event
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import PermissionDenied
 from django.forms.models import inlineformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
+from django.utils import timezone
 from django.utils.html import escape
-from django.utils.text import slugify
-from django.views.generic import CreateView, DeleteView, UpdateView
+from django.views.generic import UpdateView
 from django.views.decorators.http import require_GET, require_POST
 from reversion.models import Version
 
 from accounts.models import UserPreferences
 from data.views import serve_file
-from emails.generators import (ReportReminderEmailGenerator, EventEmailGenerator)
-from slack.views import cc_report_reminder
-from slack.api import lookup_user, slack_post
+from emails.generators import (EventEmailGenerator)
 from events.forms import (
-    AttachmentForm, CrewAssign, ExtraForm, InternalReportForm, MKHoursForm,
+    AttachmentForm, CrewAssign, ExtraForm, MKHoursForm,
                           WorkdayForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
-from events import crew, surveys
+from events import crew, reports, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
 from events.visibility import can_view
-from events.models import (BaseEvent, Category, CCReport, Event,
+from events.models import (BaseEvent, Category, Event,
                            Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
-                           ReportReminder, Rental, EventOccurrence)
-from helpers.mixins import (ConditionalFormMixin, HasPermOrTestMixin,
-                            LoginRequiredMixin, SetFormMsgMixin)
+                           Rental, EventOccurrence)
+from helpers.mixins import (HasPermOrTestMixin,
+                            LoginRequiredMixin)
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
-from pdfs.views import generate_pdfs_standalone
 from .steps import buttons, tell_crew
 from ..cal import generate_ics
 
@@ -57,100 +54,6 @@ def check_can_view(user, event):
     everything that shows the same details."""
     if not can_view(user, event):
         raise PermissionDenied
-
-
-@login_required
-def reviewremind(request, id, uid):
-    """
-    Remind a crew chief to complete their CC report
-
-    :param id: The primary key value of the respective event
-    :param uid: The primary key value of the user to send a reminder to
-    """
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not (request.user.has_perm('events.review_event') or
-            request.user.has_perm('events.review_event', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if event.reviewed or not event.approved:
-        messages.add_message(request, messages.ERROR, 'You can only send reminders for an event that is approved and '
-                                                      'has not yet been reviewed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-    cci = event.ccinstances.filter(crew_chief_id=uid).first()
-    if cci:
-        # The chief's preferences say email, Slack or both. Nobody is reminded of something they just did themselves
-        # if they turned that off (ignore_user_action).
-        prefs, created = UserPreferences.objects.get_or_create(user=cci.crew_chief)
-        send_notification = True
-        if cci.crew_chief == request.user and prefs.ignore_user_action:
-            send_notification = False
-        if send_notification and prefs.cc_report_reminders in ['email', 'all']:
-            pdf_handle = generate_pdfs_standalone([event.id])
-            filename = "%s.workorder.pdf" % slugify(event.event_name)
-            attachments = [{"file_handle": pdf_handle, "name": filename}]
-
-            reminder = ReportReminder.objects.create(event=cci.event, crew_chief=cci.crew_chief)
-            email = ReportReminderEmailGenerator(reminder=reminder, attachments=attachments)
-            email.send()
-        if send_notification and prefs.cc_report_reminders in ['slack', 'all']:
-            message = "This is a reminder that you have a pending crew chief report for %s." % event.event_name
-            blocks = cc_report_reminder(cci)
-            slack_user = lookup_user(cci.crew_chief.email)
-            if slack_user:
-                slack_post(slack_user, text=message, content=blocks)
-        messages.add_message(request, messages.INFO, 'Reminder Sent')
-        return HttpResponseRedirect(reverse("events:review", args=(event.id,)))
-    else:
-        return HttpResponse("Bad Call")
-
-
-@login_required
-def remindall(request, id):
-    """ Remind any crew chiefs who have not yet completed a CC report for a particular event to do so """
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not (request.user.has_perm('events.review_event') or
-            request.user.has_perm('events.review_event', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if event.reviewed or not event.approved:
-        messages.add_message(request, messages.ERROR, 'Can only send reminders for an event that is approved and not '
-                                                      'reviewed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-    if event.num_crew_needing_reports == 0:
-        messages.add_message(request, messages.INFO, 'All crew chiefs have already submitted reports.')
-        return HttpResponseRedirect(reverse("events:review", args=(event.id,)))
-
-    pdf_handle = generate_pdfs_standalone([event.id])
-    filename = "%s.workorder.pdf" % slugify(event.event_name)
-    attachments = [{"file_handle": pdf_handle, "name": filename}]
-
-    for cci in event.crew_needing_reports:
-        prefs, created = UserPreferences.objects.get_or_create(user=cci.crew_chief)
-        if cci.crew_chief == request.user and prefs.ignore_user_action:
-            continue
-        if prefs.cc_report_reminders in ['email', 'all']:
-            reminder = ReportReminder.objects.create(event=event, crew_chief=cci.crew_chief)
-            email = ReportReminderEmailGenerator(reminder=reminder, attachments=attachments)
-            email.send()
-        if prefs.cc_report_reminders in ['slack', 'all']:
-            message = "This is a reminder that you have a pending crew chief report for %s." % event.event_name
-            blocks = cc_report_reminder(cci)
-            slack_user = lookup_user(cci.crew_chief.email)
-            if slack_user:
-                slack_post(slack_user, text=message, content=blocks)
-
-    messages.add_message(request, messages.INFO, 'Reminders sent to all crew chiefs needing reports for %s' %
-                         event.event_name)
-    if 'next' in request.GET:
-        return HttpResponseRedirect(request.GET['next'])
-    else:
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
 
 @login_required
@@ -544,6 +447,13 @@ def viewevent(request, id):
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
     context['my_areas'] = crew.areas_of(request.user, event)
+    if reports.leads(request.user, event):
+        context['my_report_url'] = reports.write_url(event=event)
+    context['can_note'] = reports.may_note(request.user, event)
+    context['my_note'] = event.crew_notes.filter(author=request.user).first()
+    context['last_time'] = reports.last_time(event, request.user)
+    if event.group_id and event.datetime_end < timezone.now():
+        context['group_reports'] = [duty for duty in reports.missing(event__group=event.group_id) if duty.group]
     if isinstance(event, Event2019):
         context['checked_in'] = event.crew_attendance.filter(active=True).select_related('user')
         context['forgotten'] = crew.forgotten(event)
@@ -571,83 +481,6 @@ def viewevent(request, id):
         context['finance_entries'] = event_entries(event)
 
     return render(request, 'uglydetail.html', context)
-
-
-class CCRCreate(SetFormMsgMixin, HasPermOrTestMixin, ConditionalFormMixin, LoginRequiredMixin, CreateView):
-    """ Create a new crew chief report """
-    model = CCReport
-    form_class = InternalReportForm
-    template_name = "form_crispy.html"
-    msg = "New Crew Chief Report"
-    perms = 'events.add_event_report'
-
-    def dispatch(self, request, *args, **kwargs):
-        self.event = get_object_or_404(BaseEvent, pk=kwargs['event'])
-        return super(CCRCreate, self).dispatch(request, *args, **kwargs)
-
-    def user_passes_test(self, request, *args, **kwargs):
-        return request.user.has_perm(self.perms, self.event)
-
-    def get_form_kwargs(self):
-        kwargs = super(CCRCreate, self).get_form_kwargs()
-        kwargs['event'] = self.event
-        return kwargs
-
-    def form_valid(self, form):
-        messages.success(self.request, "Crew Chief Report Created!", extra_tags='success')
-        return super(CCRCreate, self).form_valid(form)
-
-    def get_success_url(self):
-        return reverse("events:detail", args=(self.kwargs['event'],))
-
-
-class CCRUpdate(SetFormMsgMixin, HasPermOrTestMixin, ConditionalFormMixin, LoginRequiredMixin, UpdateView):
-    """ Update an existing crew chief report """
-    model = CCReport
-    form_class = InternalReportForm
-    template_name = "form_crispy.html"
-    msg = "Update Crew Chief Report"
-    perms = 'events.change_ccreport'
-
-    def user_passes_test(self, request, *args, **kwargs):
-        obj = self.get_object()
-        return obj.event.reports_editable and request.user.has_perm(self.perms, obj)
-
-    def get_form_kwargs(self):
-        kwargs = super(CCRUpdate, self).get_form_kwargs()
-        event = get_object_or_404(BaseEvent, pk=self.kwargs['event'])
-        kwargs['event'] = event
-        return kwargs
-
-    def form_valid(self, form):
-        messages.success(self.request, "Crew Chief Report Updated!", extra_tags='success')
-        return super(CCRUpdate, self).form_valid(form)
-
-    def get_success_url(self):
-        return reverse("events:detail", args=(self.kwargs['event'],))
-
-
-class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteView):
-    """ Delete a crew chief report """
-    model = CCReport
-    template_name = "form_delete_cbv.html"
-    msg = "Delete Crew Chief Report"
-    perms = 'events.delete_ccreport'
-
-    def user_passes_test(self, request, *args, **kwargs):
-        obj = self.get_object()
-        return obj.event.reports_editable and request.user.has_perm(self.perms, obj)
-
-    def get_object(self, queryset=None):
-        """ Hook to ensure object isn't closed """
-        obj = super(CCRDelete, self).get_object()
-        if obj.event.closed:
-            raise ValidationError("Event is closed")
-        else:
-            return obj
-
-    def get_success_url(self):
-        return reverse("events:detail", args=(self.kwargs['event'],))
 
 
 class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
