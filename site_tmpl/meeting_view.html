@@ -5,27 +5,24 @@
 {% load projection_marks %}
 {% load slack %}
 {% block title %}{{ m.meeting_type.name }} meeting, {{ m.datetime|day }} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            <a class="lnl-page-back" href="{% url 'meetings:list' %}">&larr; Meetings</a>
-            <h1 class="lnl-page-title">{{ m.meeting_type.name }} meeting</h1>
-            <div class="lnl-page-sub">{{ m.datetime | daterange:m.endtime }}{% if m.location %} · {{ m.location }}{% endif %}</div>
+{% block page_back %}<a class="lnl-page-back" href="{% url 'meetings:list' %}">&larr; Meetings</a>{% endblock %}
+{% block page_title %}{{ m.meeting_type.name }} meeting{% endblock %}
+{% block page_sub %}{{ m.datetime | daterange:m.endtime }}{% if m.location %} · {{ m.location }}{% endif %}{% endblock %}
+{% block page_actions %}
+    {% permission user has 'meetings.edit_mtg' of m %}
+        <a class="btn btn-outline-secondary" href="{% url "meetings:edit" m.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <div class="dropdown">
+            <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{% url "meetings:invite" m.id %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Calendar file (.ics)</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}"><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
+            </ul>
         </div>
-        <div class="lnl-page-actions d-print-none">
-            {% permission user has 'meetings.edit_mtg' of m %}
-                <a class="btn btn-outline-secondary" href="{% url "meetings:edit" m.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-                <div class="dropdown">
-                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="{% url "meetings:invite" m.id %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Calendar file (.ics)</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}"><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
-                    </ul>
-                </div>
-            {% endpermission %}
-        </div>
-    </div>
+    {% endpermission %}
+{% endblock %}
+
+{% block page %}
     <div class="row">
         <div class="col-md-2">
             <ul class="nav nav-pills flex-column" id="meetingtabs">

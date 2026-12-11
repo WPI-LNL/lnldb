@@ -1,8 +1,9 @@
 {% extends 'base_admin.html' %}
 
 {% block title %}My Client Organizations | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">My organizations</h1></div></div>
+{% block page_title %}My organizations{% endblock %}
+
+{% block page %}
 <p class="lead">
     All the organizations you are associated with. <a href="{% url 'my:org-request' %}">Create one?</a>
 </p>

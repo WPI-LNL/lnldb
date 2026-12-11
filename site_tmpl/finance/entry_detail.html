@@ -1,13 +1,13 @@
 {# Page 4: one ledger entry, its routing form and its audit trail. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
-{% block fin_title %}{{ entry.description|default:"(untitled)" }}{% endblock %}
-{% block fin_sub %}Entry &middot; {{ entry.effective_date|date:"M j, Y" }} &middot; {{ entry.amount|money }}{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>{% endblock %}
+{% block page_title %}{{ entry.description|default:"(untitled)" }}{% endblock %}
+{% block page_sub %}Entry &middot; {{ entry.effective_date|date:"M j, Y" }} &middot; {{ entry.amount|money }}{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         {# ---- LEFT: locked source record ---- #}
         <div class="col-md-5">
@@ -28,12 +28,12 @@
                 </div>
             {% endif %}
             {% if txn %}
-                <div class="fin-panel fin-immutable">
-                    <div class="fin-panel-head">
+                <div class="card fin-immutable">
+                    <div class="card-header">
                         <span><span class="bi bi-lock"></span> Workday record</span>
-                        <span class="fin-locked-note">read-only</span>
+                        <span class="lnl-card-note">read-only</span>
                     </div>
-                    <div class="fin-panel-body">
+                    <div class="card-body">
                         <dl class="fin-kv">
                             <dt>Operational transaction</dt>
                             <dd><a href="{% url 'finance:txn-detail' txn.pk %}"><code>{{ txn.reference }}</code></a></dd>
@@ -44,20 +44,20 @@
                             {% if txn.memo %}<dt>Memo</dt><dd>{{ txn.memo }}</dd>{% endif %}
                         </dl>
                         {% if txn.is_split %}
-                            <div class="alert alert-info fin-mb-0">
+                            <div class="alert alert-info mb-0">
                                 This Workday line is split across {{ txn.slices.count }} entries.
                                 <a href="{% url 'finance:txn-detail' txn.pk %}">View the whole split &rarr;</a>
                             </div>
                         {% endif %}
                         {% if entry.crosses_partition %}
-                            <div class="alert alert-warning fin-mb-0 fin-mt-8">
+                            <div class="alert alert-warning mb-0 mt-2">
                                 <span class="bi bi-arrow-left-right"></span>
                                 {{ entry.partition_note }}
                                 That is allowed — SGA reimburses one account for the other’s
                                 spending — but it is worth being sure it is deliberate.
                             </div>
                         {% elif txn.default_partition %}
-                            <div class="alert alert-info fin-mb-0 fin-mt-8">
+                            <div class="alert alert-info mb-0 mt-2">
                                 Paid out of <code>{{ txn.partition_code_label }}</code>, and counted
                                 on that side.
                             </div>
@@ -71,7 +71,7 @@
                     {% if worktags %}
                         <details class="fin-panel-fold">
                             <summary>Worktags</summary>
-                            <div class="fin-panel-body">
+                            <div class="card-body">
                                 <dl class="fin-kv">
                                     {% for key, value in worktags %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}
                                 </dl>
@@ -80,10 +80,10 @@
                     {% endif %}
                 </div>
             {% else %}
-                <div class="fin-panel fin-immutable">
-                    <div class="fin-panel-head"><span>Encumbrance</span></div>
-                    <div class="fin-panel-body">
-                        <p class="fin-muted">
+                <div class="card fin-immutable">
+                    <div class="card-header"><span>Encumbrance</span></div>
+                    <div class="card-body">
+                        <p class="text-body-secondary">
                             Logged before its Workday line arrived, so it stays Pending until it is
                             matched. Its line offers it in the <a href="{% url 'finance:queue' %}">queue</a>
                             under <em>Already encumbered?</em>.
@@ -94,26 +94,26 @@
 
             {# ---- A multi-bill's payment, and each event's share of it ---- #}
             {% if entry.linked_multibill %}
-                <div class="fin-panel">
-                    <div class="fin-panel-head">
+                <div class="card">
+                    <div class="card-header">
                         <span>Payment for a multi-bill</span>
                         <a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>
                     </div>
-                    <div class="fin-panel-body">
-                        <p class="fin-muted">Each event on the bill is credited with its share of this payment, by price, as the bill is split. Client type: {{ entry.client_type_display }}.</p>
+                    <div class="card-body">
+                        <p class="text-body-secondary">Each event on the bill is credited with its share of this payment, by price, as the bill is split. Client type: {{ entry.client_type_display }}.</p>
                     </div>
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table">
-                            <thead><tr><th>Event</th><th></th><th class="fin-num">Share</th></tr></thead>
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table">
+                            <thead><tr><th>Event</th><th></th><th class="lnl-num">Share</th></tr></thead>
                             <tbody>
                                 {% for event, share in multibill_shares %}
                                     <tr>
                                         <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></td>
-                                        <td class="fin-muted">{{ event.datetime_start|date:"M j, Y" }}</td>
-                                        <td class="fin-num">{{ share|money }}</td>
+                                        <td class="text-body-secondary">{{ event.datetime_start|date:"M j, Y" }}</td>
+                                        <td class="lnl-num">{{ share|money }}</td>
                                     </tr>
                                 {% empty %}
-                                    <tr><td colspan="3" class="fin-muted">The multi-bill has no events.</td></tr>
+                                    <tr><td colspan="3" class="text-body-secondary">The multi-bill has no events.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -123,12 +123,12 @@
 
             {# ---- Inherited event metadata ---- #}
             {% if entry.linked_event %}
-                <div class="fin-panel">
-                    <div class="fin-panel-head">
+                <div class="card">
+                    <div class="card-header">
                         <span>Inherited from the event</span>
-                        <span class="fin-locked-note">never re-keyed</span>
+                        <span class="lnl-card-note">never re-keyed</span>
                     </div>
-                    <div class="fin-panel-body">
+                    <div class="card-body">
                         <dl class="fin-kv">
                             <dt>Event</dt>
                             <dd><a href="{% url 'events:detail' entry.linked_event.pk %}">{{ entry.linked_event.event_name }}</a></dd>
@@ -142,14 +142,14 @@
 
         {# ---- RIGHT: editable metadata + audit trail ---- #}
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Subledger metadata</span>
                     <span>
                         {{ entry|entry_badge }} {{ entry|status_badge }}
                     </span>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% include 'finance/partials/_overrides_note.html' %}
                     {% if can_edit %}
                         <form method="post" enctype="multipart/form-data">
@@ -177,21 +177,21 @@
             </div>
 
             {# ---- Receipt ---- #}
-            <div class="fin-panel">
-                <div class="fin-panel-head">Receipt</div>
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-header">Receipt</div>
+                <div class="card-body">
                     {% if entry.receipt_file %}
                         {% if can_view_receipts %}
                             <a href="{{ entry.receipt_file.url }}" target="_blank" class="btn btn-outline-secondary">
                                 <span class="bi bi-paperclip"></span>
                                 View receipt
                             </a>
-                            <span class="fin-muted">{{ entry.receipt_file.name|cut:"finance/receipts/" }}</span>
+                            <span class="text-body-secondary">{{ entry.receipt_file.name|cut:"finance/receipts/" }}</span>
                         {% else %}
-                            <span class="fin-muted">A receipt is attached, but you don't have permission to view it.</span>
+                            <span class="text-body-secondary">A receipt is attached, but you don't have permission to view it.</span>
                         {% endif %}
                     {% else %}
-                        <span class="fin-muted">
+                        <span class="text-body-secondary">
                             No receipt attached.
                             {% if can_edit %}Use the field above to upload a PDF.{% endif %}
                         </span>
@@ -200,9 +200,9 @@
             </div>
 
             {# ---- Audit trail ---- #}
-            <div class="fin-panel">
-                <div class="fin-panel-head">Audit trail</div>
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-header">Audit trail</div>
+                <div class="card-body">
                     <ul class="fin-audit">
                         {% for item in audit_trail %}
                             <li>
@@ -212,7 +212,7 @@
                                         created this entry
                                     {% elif item.unreadable %}
                                         saved this entry
-                                        <span class="fin-muted">(recorded before a field changed shape &mdash; details unavailable)</span>
+                                        <span class="text-body-secondary">(recorded before a field changed shape &mdash; details unavailable)</span>
                                     {% elif item.changes %}
                                         changed
                                         {% for change in item.changes %}
@@ -232,7 +232,7 @@
                                 </div>
                             </li>
                         {% empty %}
-                            <li class="fin-muted">
+                            <li class="text-body-secondary">
                                 No recorded changes yet. Edits made from here on are tracked.
                             </li>
                         {% endfor %}

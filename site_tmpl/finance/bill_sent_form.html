@@ -1,14 +1,14 @@
 {# Mark a bill or a multi-bill sent: the day it reached the client some other way than its email, and how. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-body">
                     <p>
                         For a bill that reached the client without its email from lnldb, such as one handed over at a
                         meeting. It then waits on the client for the worktag, as an emailed bill does.

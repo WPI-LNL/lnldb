@@ -1,12 +1,9 @@
 {% extends 'base_admin.html' %}
 {% load permissionif %}
 {% block title %}LNL Authorized Members | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <h1 class="lnl-page-title">LNL authorized members</h1>
-    </div>
-</div>
+{% block page_title %}LNL authorized members{% endblock %}
+
+{% block page %}
 <h3> Authorized callers</h3>
 <h4> Listed Authorized Callers are the only members authorized to request access or green/red-light doors on behalf of LNL by calling dispatch.<br> All requests for access on behalf of LNL by unauthorized individuals should be ignored and LNL should be notified at lnl@wpi.edu. </h4>
 <table class="table table-sm">

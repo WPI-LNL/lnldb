@@ -1,50 +1,50 @@
 {# What each event made or lost: billed, received, direct costs and margin. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load projection_marks %}
 
-{% block fin_title %}Events{% endblock %}
+{% block page_title %}Events{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {% comment %}
         The year here is the year the event *ran*, and every entry linked to it
         counts whatever year it landed in; see finance.calculators. The Margin
         tile says so, as this is the one place in the app where the filter
         bar's year means something other than an entry's own date.
     {% endcomment %}
-    <div class="fin-stats">
-        <div class="fin-stat">
-            <div class="fin-stat-label">Received</div>
-            <div class="fin-stat-value {{ totals.received|money_class }}">{{ totals.received|money }}</div>
-            <div class="fin-stat-sub">
+    <div class="lnl-stats">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Received</div>
+            <div class="lnl-stat-value {{ totals.received|money_class }}">{{ totals.received|money }}</div>
+            <div class="lnl-stat-sub">
                 {{ totals.billed|money }} billed{% if totals.owed %} &middot;
                 <a href="?fy={{ filter_state.fiscal_year|default:'all' }}&amp;partition={{ filter_state.partition|default:'all' }}&amp;flag=billed_not_received&amp;show=all">{{ totals.owed|money }} still owed</a>{% endif %}
             </div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Direct costs</div>
-            <div class="fin-stat-value {{ totals.costs|negate|money_class }}">{{ totals.costs|negate|money }}</div>
-            <div class="fin-stat-sub">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Direct costs</div>
+            <div class="lnl-stat-value {{ totals.costs|negate|money_class }}">{{ totals.costs|negate|money }}</div>
+            <div class="lnl-stat-sub">
                 {% if totals.sga_funded %}{{ totals.sga_funded|money }} paid by SGA &middot; {% endif %}{{ totals.passthrough_cost|money }} passed through{% if totals.reserved %} &middot; {{ totals.reserved|money }} encumbered{% endif %}
             </div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Margin</div>
-            <div class="fin-stat-value {{ totals.margin|money_class }}">{{ totals.margin|money }}</div>
-            <div class="fin-stat-sub">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Margin</div>
+            <div class="lnl-stat-value {{ totals.margin|money_class }}">{{ totals.margin|money }}</div>
+            <div class="lnl-stat-sub">
                 {{ totals.events }} event{{ totals.events|pluralize }}
                 {% if filter_state.fiscal_year %}that ran in FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }}{% endif %}
             </div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Lost money</div>
-            <div class="fin-stat-value {% if totals.losses %}text-danger{% else %}text-muted{% endif %}">{{ totals.losses }}</div>
-            <div class="fin-stat-sub">events that cost more than they brought in</div>
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Lost money</div>
+            <div class="lnl-stat-value {% if totals.losses %}text-danger{% else %}text-muted{% endif %}">{{ totals.losses }}</div>
+            <div class="lnl-stat-sub">events that cost more than they brought in</div>
         </div>
     </div>
 
-    <div class="fin-panel">
-        <div class="fin-panel-body fin-filter-bar">
+    <div class="card">
+        <div class="card-body fin-filter-bar">
             <form method="get" class="lnl-form-inline">
                 <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                 <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
@@ -56,7 +56,7 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="lnl-check fin-ml-12">
+                <div class="lnl-check ms-3">
                     <label title="Events billed in lnldb with nothing linked to them yet -- mostly revenue still waiting in the queue.">
                         <input type="checkbox" name="show" value="all" {% if show_all %}checked{% endif %}
                                onchange="this.form.submit()">
@@ -66,17 +66,17 @@
                 <noscript><button type="submit" class="btn btn-outline-secondary">Apply</button></noscript>
             </form>
         </div>
-        <div class="fin-table-wrap">
-            <table class="table fin-table">
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">
                 <thead>
                     <tr>
                         <th>Event</th>
                         <th>Client</th>
-                        <th class="fin-num">Billed</th>
-                        <th class="fin-num">Received</th>
-                        <th class="fin-num">Direct costs</th>
-                        <th class="fin-num" title="What came in, less the costs LNL paid itself. A cost charged to a funding request or the SGA budget is paid by SGA, so it is not counted against the event.">Margin</th>
-                        <th class="fin-num" title="What the event billed its client for hired-in gear, plus LNL's rental fee, against what the hire actually cost">Rentals billed / cost</th>
+                        <th class="lnl-num">Billed</th>
+                        <th class="lnl-num">Received</th>
+                        <th class="lnl-num">Direct costs</th>
+                        <th class="lnl-num" title="What came in, less the costs LNL paid itself. A cost charged to a funding request or the SGA budget is paid by SGA, so it is not counted against the event.">Margin</th>
+                        <th class="lnl-num" title="What the event billed its client for hired-in gear, plus LNL's rental fee, against what the hire actually cost">Rentals billed / cost</th>
                         <th></th>
                         <th></th>
                     </tr>
@@ -87,59 +87,59 @@
                         <tr class="{{ row|projection_class:films }}">
                             <td>
                                 <a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}
-                                <div class="fin-muted">{{ row.event.datetime_start|date:"M j, Y" }}</div>
+                                <div class="text-body-secondary">{{ row.event.datetime_start|date:"M j, Y" }}</div>
                             </td>
                             <td>
                                 {{ row.client|or_dash }}
-                                <div class="fin-muted">{{ row.client_type }}</div>
+                                <div class="text-body-secondary">{{ row.client_type }}</div>
                             </td>
-                            <td class="fin-num">
+                            <td class="lnl-num">
                                 {% if row.billed is not None %}
                                     {{ row.billed|money }}
                                     {% if row.billed_source == 'multibill' %}
-                                        <div class="fin-muted" title="This event's share of one bill covering several events, split by what each would have cost on its own.">share of a multi-bill</div>
+                                        <div class="text-body-secondary" title="This event's share of one bill covering several events, split by what each would have cost on its own.">share of a multi-bill</div>
                                     {% endif %}
                                 {% elif row.payment_state == 'no_bill_needed' %}
-                                    <span class="fin-muted" title="You decided this event is not billed">no bill needed</span>
+                                    <span class="text-body-secondary" title="You decided this event is not billed">no bill needed</span>
                                 {% else %}
-                                    <span class="fin-muted">not billed</span>
+                                    <span class="text-body-secondary">not billed</span>
                                 {% endif %}
                             </td>
-                            <td class="fin-num">
+                            <td class="lnl-num">
                                 {{ row.received|money }}
                                 {% if row.owed %}
-                                    <div class="fin-muted" title="Billed and not yet received{% if row.days_owed is not None %}, {{ row.days_owed }} days since the bill went out{% endif %}">
+                                    <div class="text-body-secondary" title="Billed and not yet received{% if row.days_owed is not None %}, {{ row.days_owed }} days since the bill went out{% endif %}">
                                         {{ row.owed|money }} owed{% if row.days_owed is not None %} &middot; {{ row.days_owed }}d{% endif %}
                                     </div>
                                 {% elif row.bill_paid_on %}
-                                    <div class="fin-muted" title="The date lnldb has the bill marked paid">paid {{ row.bill_paid_on|date:"M j" }}</div>
+                                    <div class="text-body-secondary" title="The date lnldb has the bill marked paid">paid {{ row.bill_paid_on|date:"M j" }}</div>
                                 {% endif %}
                             </td>
-                            <td class="fin-num">
+                            <td class="lnl-num">
                                 {{ row.costs|negate|money }}
                                 {% if row.sga_funded %}
-                                    <div class="fin-muted" title="Charged to a funding request or the SGA budget, so SGA pays for it and it does not count against the margin">{{ row.sga_funded|money }} paid by SGA</div>
+                                    <div class="text-body-secondary" title="Charged to a funding request or the SGA budget, so SGA pays for it and it does not count against the margin">{{ row.sga_funded|money }} paid by SGA</div>
                                 {% endif %}
                                 {% if row.reserved %}
-                                    <div class="fin-muted" title="Encumbered for this event and not yet charged. Not counted in the cost or the margin.">+ {{ row.reserved|money }} encumbered</div>
+                                    <div class="text-body-secondary" title="Encumbered for this event and not yet charged. Not counted in the cost or the margin.">+ {{ row.reserved|money }} encumbered</div>
                                 {% endif %}
                             </td>
-                            <td class="fin-num {{ row.margin|money_class }}">
+                            <td class="lnl-num {{ row.margin|money_class }}">
                                 {{ row.margin|money }}
                                 {% if row.margin_percent is not None %}
-                                    <div class="fin-muted">{{ row.margin_percent }}%</div>
+                                    <div class="text-body-secondary">{{ row.margin_percent }}%</div>
                                 {% endif %}
                             </td>
-                            <td class="fin-num">
+                            <td class="lnl-num">
                                 {% if row.rentals_billed or row.passthrough_cost %}
                                     {{ row.rentals_recovered|money }} / {{ row.passthrough_cost|negate|money }}
                                 {% else %}
-                                    <span class="fin-na" title="No gear was hired in for this event">—</span>
+                                    <span class="lnl-na" title="No gear was hired in for this event">—</span>
                                 {% endif %}
                             </td>
                             <td>
                                 {% for key, label in row.flags %}
-                                    <span class="fin-tag {% if key == 'loss' or key == 'rental_under_billed' %}is-alert{% else %}is-warn{% endif %}">{{ label }}</span>
+                                    <span class="lnl-tag {% if key == 'loss' or key == 'rental_under_billed' %}lnl-tag-danger{% else %}lnl-tag-warn{% endif %}">{{ label }}</span>
                                 {% endfor %}
                                 {% comment %}
                                     The payment filed against the event covers the
@@ -166,7 +166,7 @@
                         </tr>
                     {% empty %}
                         <tr><td colspan="9">
-                            <div class="fin-empty">
+                            <div class="lnl-empty-state">
                                 <span class="bi bi-inbox"></span>
                                 <strong>No events here yet.</strong>
                                 <div>

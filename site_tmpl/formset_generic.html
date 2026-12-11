@@ -2,10 +2,11 @@
 {% load lnldb_tags %}
 
 {% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
-{% block content %}
+{% block page_title %}{{ msg }}{% endblock %}
+
+{% block page %}
     <div class="row">
         <div class="col-md-12">
-            <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">{{ msg }}</h1></div></div>
             {% if form.non_field_errors %}
                 <div class="alert alert-warning">
                     {% for e in form.non_field_errors %}

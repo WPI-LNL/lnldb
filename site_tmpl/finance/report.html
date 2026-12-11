@@ -1,11 +1,11 @@
 {# One report from finance.reports: headline figures, its tables and its notes. Prints as it reads. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
-{% block fin_head_class %}d-print-none{% endblock %}
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
-{% block fin_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}</span>{% endblock %}
-{% block fin_actions %}
+{% block page_head_class %}d-print-none{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:reports' %}?{{ filter_state.querystring }}">&larr; Reports</a>{% endblock %}
+{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}</span>{% endblock %}
+{% block page_actions %}
     {% if pdf_url and can_view_receipts %}
         <a href="{{ pdf_url }}" class="btn btn-primary" target="_blank">
             <span class="bi bi-file-earmark"></span> PDF for SGA
@@ -24,7 +24,7 @@
     </button>
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {% comment %}
         Shown only on paper, where the page around the report (the filter
         bar, the tabs) is gone, and a sheet has to say on its own what it is,
@@ -35,23 +35,23 @@
         <div>
             {{ report.period }}{% if report.dates and report.dates != report.period %} ({{ report.dates }}){% endif %}{% if partition_words %} &middot; {{ partition_words }}{% endif %}{% if fund %} &middot; {{ fund.name }} only{% endif %}
         </div>
-        <div class="fin-muted">
+        <div class="text-body-secondary">
             Printed {{ printed_on|date:"M j, Y" }}{% if request.user.get_full_name %} by {{ request.user.get_full_name }}{% endif %}
         </div>
     </div>
 
-    <div class="fin-panel fin-no-print">
-        <div class="fin-panel-body">
+    <div class="card d-print-none">
+        <div class="card-body">
             {% if takes == 'range' %}
                 <form method="get" class="lnl-form-inline">
                     <input type="hidden" name="fy" value="{{ filter_state.fiscal_year|default:'all' }}">
                     <input type="hidden" name="partition" value="{{ filter_state.partition|default:'all' }}">
                     <div class="mb-3">
-                        <label class="fin-regular" for="fin-report-from">From</label>
+                        <label class="fw-normal" for="fin-report-from">From</label>
                         <input type="date" id="fin-report-from" name="from" value="{{ range_from }}" class="form-control">
                     </div>
                     <div class="mb-3">
-                        <label class="fin-regular" for="fin-report-to">to</label>
+                        <label class="fw-normal" for="fin-report-to">to</label>
                         <input type="date" id="fin-report-to" name="to" value="{{ range_to }}" class="form-control">
                     </div>
                     {% if fund_choices %}
@@ -69,7 +69,7 @@
                         <a href="?{{ filter_state.querystring }}{% if fund %}&amp;fund={{ fund.slug }}{% endif %}" class="btn btn-link">Back to the fiscal year</a>
                     {% endif %}
                 </form>
-                <div class="fin-muted fin-mt-8">
+                <div class="text-body-secondary mt-2">
                     With no dates, the report covers the fiscal year chosen above.
                 </div>
             {% elif takes == 'trend' %}
@@ -92,7 +92,7 @@
                     </div>
                     <button type="submit" class="btn btn-outline-secondary">Apply</button>
                 </form>
-                <div class="fin-muted fin-mt-8">
+                <div class="text-body-secondary mt-2">
                     Ends with the fiscal year chosen above. The Event Production / Projection switch does not apply.
                 </div>
             {% elif takes == 'request' %}
@@ -113,7 +113,7 @@
                         {% endif %}
                     </form>
                 {% endif %}
-                <div class="fin-muted fin-mt-8">
+                <div class="text-body-secondary mt-2">
                     The fiscal year chosen above decides which requests are offered. The form covers all of
                     the request's spending, whenever it was.
                     {% if fr and not can_view_receipts %}
@@ -138,7 +138,7 @@
                         {% endif %}
                     </form>
                 {% endif %}
-                <div class="fin-muted fin-mt-8">
+                <div class="text-body-secondary mt-2">
                     One payment request a line item, with every purchase under it. Each line has its own PDF
                     for SGA, with its receipts in it.
                     {% if budget and not can_view_receipts %}
@@ -146,17 +146,17 @@
                     {% endif %}
                 </div>
             {% elif takes == 'year' %}
-                <p class="fin-muted fin-m-0">
+                <p class="text-body-secondary m-0">
                     For the fiscal year chosen above. The Event Production / Projection switch does not
                     apply: a fund's money is the account's, whatever it was spent on.
                 </p>
             {% else %}
-                <p class="fin-muted fin-m-0">
+                <p class="text-body-secondary m-0">
                     Always as of today, whichever year is chosen above.
                 </p>
             {% endif %}
             {% if period_error %}
-                <div class="alert alert-warning fin-m-0 fin-mt-12">{{ period_error }} Showing the fiscal year instead.</div>
+                <div class="alert alert-warning m-0 mt-3">{{ period_error }} Showing the fiscal year instead.</div>
             {% endif %}
         </div>
     </div>
@@ -170,14 +170,14 @@
     {% endif %}
 
     {% if report.stats %}
-        <div class="fin-stats">
+        <div class="lnl-stats">
             {% for stat in report.stats %}
-                <div class="fin-stat">
-                    <div class="fin-stat-label">{{ stat.label }}</div>
-                    <div class="fin-stat-value {{ stat.tone }}">
-                        {% if stat.value.is_unknown %}<span class="fin-unknown" title="Not known yet">?</span>{% elif stat.value is None %}<span class="fin-na" title="Does not apply here">&mdash;</span>{% elif stat.kind == 'money' %}{{ stat.value|money }}{% elif stat.kind == 'percent' %}{{ stat.value }}%{% else %}{{ stat.value }}{% endif %}
+                <div class="lnl-stat">
+                    <div class="lnl-stat-label">{{ stat.label }}</div>
+                    <div class="lnl-stat-value {{ stat.tone }}">
+                        {% if stat.value.is_unknown %}<span class="fin-unknown" title="Not known yet">?</span>{% elif stat.value is None %}<span class="lnl-na" title="Does not apply here">&mdash;</span>{% elif stat.kind == 'money' %}{{ stat.value|money }}{% elif stat.kind == 'percent' %}{{ stat.value }}%{% else %}{{ stat.value }}{% endif %}
                     </div>
-                    {% if stat.sub %}<div class="fin-stat-sub">{{ stat.sub }}</div>{% endif %}
+                    {% if stat.sub %}<div class="lnl-stat-sub">{{ stat.sub }}</div>{% endif %}
                 </div>
             {% endfor %}
         </div>
@@ -188,14 +188,14 @@
     {% endif %}
 
     {% for section in report.sections %}{% if not budget_form %}
-        <div class="fin-panel fin-report-section">
-            <div class="fin-panel-head"><span>{{ section.title }}</span></div>
-            <div class="fin-table-wrap">
-                <table class="table fin-table fin-report-table">
+        <div class="card fin-report-section">
+            <div class="card-header"><span>{{ section.title }}</span></div>
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table fin-report-table">
                     <thead>
                         <tr>
                             {% for column in section.columns %}
-                                <th class="{% if column.is_numeric %}fin-num{% endif %}" {% if column.title %}title="{{ column.title }}"{% endif %}>{{ column.label }}</th>
+                                <th class="{% if column.is_numeric %}lnl-num{% endif %}" {% if column.title %}title="{{ column.title }}"{% endif %}>{{ column.label }}</th>
                             {% endfor %}
                         </tr>
                     </thead>
@@ -203,15 +203,15 @@
                         {% for row, cells in section.lines %}
                             <tr {% if row.tone == 'muted' %}class="fin-report-muted"{% elif row.tone == 'danger' %}class="table-danger"{% endif %}>
                                 {% for column, value in cells %}
-                                    <td class="{% if column.is_numeric %}fin-num{% endif %} {% if column.wraps %}fin-wrap{% endif %} {% if column.coloured and value %}{{ value|money_class }}{% endif %}">
+                                    <td class="{% if column.is_numeric %}lnl-num{% endif %} {% if column.wraps %}fin-wrap{% endif %} {% if column.coloured and value %}{{ value|money_class }}{% endif %}">
                                         {% if column.key == row.link and row.url %}<a href="{{ row.url }}">{% include 'finance/_report_cell.html' %}</a>{% else %}{% include 'finance/_report_cell.html' %}{% endif %}
-                                        {% if column.key == row.link and row.note %}<div class="fin-muted">{{ row.note }}</div>{% endif %}
+                                        {% if column.key == row.link and row.note %}<div class="text-body-secondary">{{ row.note }}</div>{% endif %}
                                     </td>
                                 {% endfor %}
                             </tr>
                         {% empty %}
                             {% if section.empty %}
-                                <tr><td colspan="{{ section.columns|length }}" class="fin-muted">{{ section.empty }}</td></tr>
+                                <tr><td colspan="{{ section.columns|length }}" class="text-body-secondary">{{ section.empty }}</td></tr>
                             {% endif %}
                         {% endfor %}
                     </tbody>
@@ -219,7 +219,7 @@
                         <tfoot>
                             <tr class="fin-report-total lnl-row-apart">
                                 {% for column, value in section.total_cells %}
-                                    <td class="{% if column.is_numeric %}fin-num{% endif %} {% if column.coloured and value %}{{ value|money_class }}{% endif %}">
+                                    <td class="{% if column.is_numeric %}lnl-num{% endif %} {% if column.coloured and value %}{{ value|money_class }}{% endif %}">
                                         {% if column.is_numeric or value is not None and value != '' %}{% include 'finance/_report_cell.html' %}{% endif %}
                                     </td>
                                 {% endfor %}
@@ -232,9 +232,9 @@
     {% endif %}{% endfor %}
 
     {% if report.notes %}
-        <div class="fin-panel">
-            <div class="fin-panel-head"><span>How these figures are worked out</span></div>
-            <div class="fin-panel-body">
+        <div class="card">
+            <div class="card-header"><span>How these figures are worked out</span></div>
+            <div class="card-body">
                 <ul class="fin-report-notes">
                     {% for note in report.notes %}<li>{{ note }}</li>{% endfor %}
                 </ul>

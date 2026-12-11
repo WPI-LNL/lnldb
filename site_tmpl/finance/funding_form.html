@@ -1,14 +1,14 @@
 {# Edit a funding request or a budget: the header, a budget's categories, and the lines nested under them. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 {% load static %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}">&larr; {% if instance %}{{ instance.name }}{% else %}SGA Funding{% endif %}</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}">&larr; {% if instance %}{{ instance.name }}{% else %}SGA Funding{% endif %}</a>{% endblock %}
 
-{% block fin_content %}
-    <div class="fin-panel">
-        <div class="fin-panel-body">
+{% block page %}
+    <div class="card">
+        <div class="card-body">
             {% comment %}
                 is-budget / is-request decides which boxes and columns are on
                 screen: a budget has no request number, side or opening figure
@@ -22,7 +22,7 @@
 
                 {% include 'finance/partials/_override_box.html' %}
                 {% if existing_budget %}
-                    <p class="fin-small">
+                    <p class="small">
                         FY{{ existing_budget.fiscal_year|stringformat:"s"|slice:"2:" }}'s budget:
                         <a href="{% url 'finance:fr-edit' existing_budget.pk %}">edit {{ existing_budget.name }}</a>
                     </p>
@@ -31,7 +31,7 @@
                 {% crispy form %}
 
                 <div class="fin-panel-subhead">Lines</div>
-                <details class="fin-howto fin-mb-12">
+                <details class="fin-howto mb-3">
                     <summary>How lines work</summary>
                     <ul>
                         <li><strong>Approved:</strong> leave it blank while the line is <span class="fin-approval is-waiting">Pending SGA Approval</span>, and enter 0 if SGA <span class="fin-approval is-turned-down">Denied</span> it. Neither can be charged to.</li>
@@ -44,8 +44,8 @@
 
                 {{ formset.management_form }}
                 {{ categories.management_form }}
-                <div class="fin-table-wrap">
-                    <table class="table fin-table" id="fin-fr-lines">
+                <div class="lnl-table-wrap">
+                    <table class="table table-hover lnl-table" id="fin-fr-lines">
                         <thead>
                             <tr>
                                 <th class="fin-budget-only" style="width:110px;">Request ID</th>
@@ -74,7 +74,7 @@
                                     <tr class="fin-cat-row lnl-row-apart is-loose fin-budget-only">
                                         <td colspan="10">
                                             <span class="fin-cat-caret" aria-hidden="true">&#9662;</span>
-                                            <span class="fin-muted">No category</span>
+                                            <span class="text-body-secondary">No category</span>
                                             <button type="button" class="btn btn-outline-secondary fin-cat-add-line">
                                                 <span class="bi bi-plus-lg"></span> Line
                                             </button>
@@ -109,10 +109,10 @@
                     <button type="button" class="btn btn-outline-secondary fin-budget-only" id="fin-category-add">
                         <span class="bi bi-plus-lg"></span> Add category
                     </button>
-                    <span class="fin-muted fin-small">
+                    <span class="text-body-secondary small">
                         Blank lines are ignored when you save.
                     </span>
-                    <span class="fin-push">
+                    <span class="ms-auto">
                         <a href="{% if instance %}{% url 'finance:fr-detail' instance.pk %}{% else %}{% url 'finance:fr-list' %}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
                         <button type="submit" class="btn btn-primary">Save</button>
                     </span>

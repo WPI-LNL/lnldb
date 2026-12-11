@@ -3,10 +3,12 @@
 {% load gpa_scale_emoji %}
 
 {% block title %}Surveys | Lens and Lights at WPI{% endblock %}
-{% block content %}
+{% block page_title %}Surveys{% endblock %}
+{% block page_sub %}Clients rate each event from 0 to 4, like a grade point average; 4 is best.{% endblock %}
+
+{% block page %}
     <div class="row">
         <div class="col-md-6">
-            <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Surveys</h1><div class="lnl-page-sub">Clients rate each event from 0 to 4, like a grade point average; 4 is best.</div></div></div>
             <h2 class="lnl-section-title">Response rate</h2>
             <p>Of the {{ num_eligible_events }} events in the past year, {{ num_events }} ({{ response_rate|floatformat }}%) have at least one survey response.</p>
             {% if num_events > 0 %}
@@ -46,10 +48,10 @@
                             <tr>
                                 <td><a href="{% url 'events:detail' event.id %}#survey">{{ event.event_name }}</a></td>
                                 <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
-                                <td class="text-end lnl-num">{{ composites.vp|gpa_scale_clean }}</td>
-                                <td class="text-end lnl-num">{{ composites.crew|gpa_scale_clean }}</td>
-                                <td class="text-end lnl-num">{{ composites.pricelist|gpa_scale_clean }}</td>
-                                <td class="text-end lnl-num">{{ composites.overall|gpa_scale_clean }}</td>
+                                <td class="lnl-num">{{ composites.vp|gpa_scale_clean }}</td>
+                                <td class="lnl-num">{{ composites.crew|gpa_scale_clean }}</td>
+                                <td class="lnl-num">{{ composites.pricelist|gpa_scale_clean }}</td>
+                                <td class="lnl-num">{{ composites.overall|gpa_scale_clean }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

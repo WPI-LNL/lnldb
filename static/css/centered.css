@@ -1,7 +1,7 @@
 /* Full-screen centred pages (base_centered.html): onboarding screens, account and support forms. */
 
 .lnl-centered .lnl-centered-bar {
-    background-color: #1b1c1d;
+    background-color: var(--lnl-navbar);
     position: sticky;
     top: 0;
     z-index: 20;
@@ -13,8 +13,8 @@
 
 /* The dark screens keep the near-black they always had. */
 .lnl-centered[data-bs-theme="dark"] {
-    --bs-body-bg: #1b1c1d;
-    --bs-body-bg-rgb: 27, 28, 29;
+    --bs-body-bg: var(--lnl-navbar);
+    --bs-body-bg-rgb: 28, 28, 28;
 }
 
 /* The title screen and the one-page screens sit in the middle of the window. */

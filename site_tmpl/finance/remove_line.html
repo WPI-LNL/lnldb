@@ -1,14 +1,14 @@
 {# Removing a Workday line imported by mistake (finance.corrections): what goes with it, and why. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:txn-detail' txn.pk %}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:txn-detail' txn.pk %}">&larr; Back</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-body">
                     <dl class="fin-kv">
                         <dt>Date</dt><dd>{{ txn.accounting_date|date:"M j, Y" }}</dd>
                         <dt>Amount</dt><dd class="{{ txn.net_amount|money_class }}"><strong>{{ txn.net_amount|money }}</strong></dd>
@@ -31,7 +31,7 @@
                                 <li>{{ entry.description|default:"(untitled)" }} &middot; {{ entry.amount|money }}{% if entry.status == 'settled' %} &middot; settled{% endif %}{% if entry.encumbrance %} &middot; goes back on the encumbrance “{{ entry.encumbrance.description }}”{% endif %}</li>
                             {% endfor %}
                         </ul>
-                        <p class="fin-muted fin-small">A bill marked paid from this payment is marked unpaid again if what is left no longer covers it.</p>
+                        <p class="text-body-secondary small">A bill marked paid from this payment is marked unpaid again if what is left no longer covers it.</p>
                     {% endif %}
                     {% if plan.closed_year %}
                         <div class="alert alert-warning">

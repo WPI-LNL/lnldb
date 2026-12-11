@@ -1,12 +1,9 @@
 {% extends 'base_admin.html' %}
 {% block title %}Delete {{ training }} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <a class="lnl-page-back" href="{% url 'members:training:session' training.pk %}">&larr; {{ training }}</a>
-        <h1 class="lnl-page-title">Delete this training session?</h1>
-    </div>
-</div>
+{% block page_back %}<a class="lnl-page-back" href="{% url 'members:training:session' training.pk %}">&larr; {{ training }}</a>{% endblock %}
+{% block page_title %}Delete this training session?{% endblock %}
+
+{% block page %}
 <div class="lnl-form-page">
     <p>
         {{ training }} will be deleted, with the training record of

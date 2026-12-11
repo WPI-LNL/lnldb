@@ -2,17 +2,14 @@
 {% comment %}
     One of an event's lists, edited as a table of lines: its crew chiefs, hours,
     attachments or charges. A page extends this and fills in list_table with the
-    formset_table tag, and list_title and list_heading if the view sets no msg.
+    formset_table tag, and list_title and page_title if the view sets no msg.
 {% endcomment %}
 
 {% block title %}{% block list_title %}{{ msg }}{% endblock %} for "{{ event }}" | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            {% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}
-            <h1 class="lnl-page-title">{% block list_heading %}{{ msg }}{% endblock %}</h1>
-        </div>
-    </div>
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
+
+{% block page %}
     <form method="post" action="" class="lnl-form-inline" enctype="multipart/form-data">
         {% csrf_token %}
         {% block list_table %}{% endblock %}

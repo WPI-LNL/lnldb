@@ -3,9 +3,10 @@
 {% load lnldb_tags %}
 
 {% block title %}Schedule PITs | Lens and Lights at WPI{% endblock %}
-{% block content %}
-	<div class="container">
-		<div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Schedule PITs</h1></div></div>
+{% block page_title %}Schedule PITs{% endblock %}
+
+{% block page %}
+	<div>
 		<div>
 			{% permission request.user has 'projection.edit_pits' %}
 			<h3>Approved</h3>

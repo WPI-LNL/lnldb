@@ -1,8 +1,10 @@
 {% extends 'base_admin.html' %}
 
 {% block title %}My Hours for '{{event}}' | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">Crew hours</h1></div></div>
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}Crew hours{% endblock %}
+
+{% block page %}
     <table class="table">
         <thead>
         <tr>

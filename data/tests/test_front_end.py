@@ -58,6 +58,31 @@ def our_templates():
                 yield os.path.join(root, name), (name if rel_root == '.' else rel_root + '/' + name)
 
 
+def drawn_on_paper_or_in_email(rel):
+    """ PDFs and emails load none of our stylesheets, so they carry sizes and colours of their own. """
+    return rel.endswith('_pdf.html') or rel == 'finance/multibill_invoice.html' or '/emails/' in rel
+
+
+def extends(text):
+    """ The template this one extends, or None. """
+    found = re.search(r'\{%\s*extends\s+[\'"]([^\'"]+)[\'"]', text)
+    return found.group(1) if found else None
+
+
+def members_pages():
+    """ (name, text) of every template that ends up extending base_admin.html, however many steps away. """
+    texts = {}
+    for path, rel in our_templates():
+        with open(path, encoding='utf-8') as f:
+            texts[rel] = f.read()
+    for rel, text in sorted(texts.items()):
+        parent = extends(text)
+        while parent and parent != 'base_admin.html':
+            parent = extends(texts.get(parent, ''))
+        if parent:
+            yield rel, text
+
+
 def class_values(text):
     for value in CLASS_ATTR.findall(text):
         # Template tags inside a class attribute are not class names.
@@ -287,7 +312,7 @@ class DesignRuleTests(SimpleTestCase):
         allowed = {'finance/base_finance.html'}
         found = []
         for path, rel in our_templates():
-            if rel in allowed or rel.endswith('_pdf.html') or rel == 'finance/multibill_invoice.html':
+            if rel in allowed or drawn_on_paper_or_in_email(rel):
                 continue
             with open(path, encoding='utf-8') as f:
                 for block in re.findall(r'<style[^>]*>(.*?)</style>', f.read(), re.S):
@@ -295,18 +320,19 @@ class DesignRuleTests(SimpleTestCase):
                         found.append(rel)
         self.assertEqual(found, [])
 
-    def test_no_point_sizes(self):
-        """ Type comes from the scale (--lnl-fs-*), not from pt sizes picked page by page. """
+    def test_type_comes_from_the_scale(self):
+        """ A size is a step of the scale (--lnl-fs-*), or in rem or em, so it grows with a reader's larger default
+        font. A size in pt or px does neither. """
         found = []
         for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'public.css'):
             with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
-                if re.search(r'font-size:\s*[\d.]+pt', f.read()):
+                if re.search(r'font-size:\s*[\d.]+p[tx]', f.read()):
                     found.append(name)
         for path, rel in our_templates():
-            if rel.endswith('_pdf.html') or rel == 'finance/multibill_invoice.html':
+            if drawn_on_paper_or_in_email(rel):
                 continue
             with open(path, encoding='utf-8') as f:
-                if re.search(r'font-size:\s*[\d.]+pt', f.read()):
+                if re.search(r'font-size:\s*[\d.]+p[tx]', f.read()):
                     found.append(rel)
         self.assertEqual(found, [])
 
@@ -319,6 +345,96 @@ class DesignRuleTests(SimpleTestCase):
                 if literal.search(f.read()):
                     found.append(rel)
         self.assertEqual(found, [])
+
+
+class PageHeaderTests(SimpleTestCase):
+    """ base_admin.html draws every members' page's header. A page fills in its blocks (page_title and the rest). """
+
+    def test_no_page_takes_the_header_away(self):
+        """ A page that overrides "content" loses the header: its own part of the page is the block "page". """
+        found = [rel for rel, text in members_pages() if re.search(r'\{%\s*block\s+content\s*%\}', text)]
+        self.assertEqual(found, [], 'put the page in {% block page %}, under the header')
+
+    def test_no_page_draws_its_own_header(self):
+        """ Nor a second title: the header's is the page's only h1. """
+        found = []
+        for path, rel in our_templates():
+            if rel == 'base_admin.html':
+                continue
+            with open(path, encoding='utf-8') as f:
+                for value in class_values(f.read()):
+                    if re.search(r'(?<![\w-])lnl-page-(?:head|heading|title|sub|actions)(?![\w-])', value):
+                        found.append('%s: %s' % (rel, value))
+        found += ['%s: <h1>' % rel for rel, text in members_pages() if '<h1' in text]
+        self.assertEqual(found, [], 'fill in page_title, page_sub, page_back and page_actions')
+
+    def test_the_scan_sees_pages_several_steps_from_the_base(self):
+        pages = dict(members_pages())
+        for rel in ('events.html', 'formset_crispy_rentals.html', 'finance/ledger.html'):
+            self.assertIn(rel, pages)
+        self.assertNotIn('registration/login.html', pages)
+
+
+class ColourTests(SimpleTestCase):
+    """
+    Every colour on the members' pages is a token (DESIGN.md, "Colors"), written once at the top of lnl-theme.css with
+    its dark-mode pair. A colour written anywhere else stays the same in dark mode and drifts from the rest.
+    """
+
+    #: A hex colour, or rgb() and hsl() with figures in them. Black see-through shadows are the one kind left as figures.
+    WRITTEN = re.compile(r'#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|'
+                         r'(?:rgb|hsl)a?\(\s*(?!0\s*,\s*0\s*,\s*0\s*,)[\d.]', re.IGNORECASE)
+    #: public.css dresses the pages in the public website's frame, which have its look and no dark mode.
+    STYLESHEETS = ('local_styles.css', 'finance.css', 'centered.css', 'survey.css')
+
+    @staticmethod
+    def declarations(name):
+        """ (property, value) of every declaration in one of our stylesheets. """
+        with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
+            css = re.sub(r'/\*.*?\*/', ' ', f.read(), flags=re.S)
+        for body in re.findall(r'\{([^{}]*)\}', css):
+            for declaration in body.split(';'):
+                if ':' in declaration:
+                    prop, value = declaration.split(':', 1)
+                    yield prop.strip(), value.strip()
+
+    def test_page_stylesheets_use_the_tokens(self):
+        found = ['%s: %s: %s' % (name, prop, value) for name in self.STYLESHEETS
+                 for prop, value in self.declarations(name) if self.WRITTEN.search(value)]
+        self.assertEqual(found, [], 'use a --lnl-* token from lnl-theme.css, or add one there for both modes')
+
+    def test_the_theme_writes_a_colour_only_to_name_it(self):
+        found = ['%s: %s' % (prop, value) for prop, value in self.declarations('lnl-theme.css')
+                 if not prop.startswith('--') and self.WRITTEN.search(value)]
+        self.assertEqual(found, [], 'give the colour a --lnl-* name at the top of the file')
+
+    def test_no_colour_is_written_in_a_template(self):
+        attribute = re.compile(r'(?:\bstyle|\bfill|\bstroke|\bbgcolor|\bcolor)\s*=\s*"([^"]*)"')
+        found = []
+        for path, rel in our_templates():
+            if drawn_on_paper_or_in_email(rel):
+                continue
+            with open(path, encoding='utf-8') as f:
+                found += ['%s: %s' % (rel, value) for value in attribute.findall(f.read()) if self.WRITTEN.search(value)]
+        self.assertEqual(found, [], 'use var(--lnl-...) or a class')
+
+    def test_no_colour_is_written_in_our_scripts(self):
+        """ A script reads a token with lnlCssVar('--lnl-...'). """
+        found = []
+        for name in OWN_JS:
+            with open(os.path.join(STATIC_JS, name), encoding='utf-8') as f:
+                for text in re.findall(r"""'([^'\n]*)'|"([^"\n]*)\"""", f.read()):
+                    value = text[0] or text[1]
+                    if self.WRITTEN.fullmatch(value) or re.match(r'(?:rgb|hsl)a?\(', value):
+                        found.append('%s: %s' % (name, value))
+        self.assertEqual(found, [])
+
+    def test_the_rule_sees_every_way_of_writing_a_colour(self):
+        for text in ('#fff', '#FF8800', '1px solid #ccc', 'rgb(1, 2, 3)', 'rgba(50, 63, 75, .08)', 'hsl(20 10% 5%)'):
+            self.assertTrue(self.WRITTEN.search(text), text)
+        for text in ('var(--lnl-text)', 'rgba(0, 0, 0, .2)', 'rgba(var(--bs-danger-rgb), .25)', "url('#add-person')",
+                     'color-mix(in srgb, var(--lnl-accent) 12%, transparent)'):
+            self.assertIsNone(self.WRITTEN.search(text), text)
 
 
 class RemovingARowTests(SimpleTestCase):

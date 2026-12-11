@@ -1,8 +1,9 @@
 {% extends 'base_admin.html' %}
 
 {% block title %}Cancel PIT Request | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Cancel this training request?</h1></div></div>
+{% block page_title %}Cancel this training request?{% endblock %}
+
+{% block page %}
 <form action="" method="post">{% csrf_token %}
 <button class="btn btn-danger" type="submit">Cancel the request</button> <button class="btn btn-outline-secondary" type="button" onclick="window.history.go(-1);">Keep it</button>
 </form>

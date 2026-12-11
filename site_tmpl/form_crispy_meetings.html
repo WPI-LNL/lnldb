@@ -2,11 +2,12 @@
 {% load crispy_forms_tags %}
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
-{% block content %}
+{% block page_title %}{{ msg }}{% endblock %}
+
+{% block page %}
     <div class="row">
         <form method="post" action="" class="{{ form.helper.form_class }}" enctype="multipart/form-data">
             <div class="col-md-12 px-3">
-                <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">{{ msg }}</h1></div></div>
                 {% if helper %}
                     {% crispy form helper %}
                 {% else %}

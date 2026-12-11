@@ -52,7 +52,7 @@
 </tr>
 {% if form.errors %}
     <tr class="lnl-row-errors"><td colspan="9">
-        <div class="text-danger fin-small">
+        <div class="text-danger small">
             {% for field, errors in form.errors.items %}
                 {% for error in errors %}
                     <div>{{ field }}: {{ error }}</div>

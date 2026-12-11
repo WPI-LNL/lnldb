@@ -1,0 +1,2 @@
+{# The way back to an event from one of its forms. An event that isn't saved yet has no page to go to. #}
+{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}

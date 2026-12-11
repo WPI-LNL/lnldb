@@ -10,13 +10,8 @@
 {% include 'partials/_calendar_subscribe.html' %}
 {% endblock %}
 
-{% block content %}
+{% block page %}
 {# The views row above picks the list and the List/Calendar switch; this page only draws the calendar. #}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <h1 class="lnl-page-title">{{ h2 }}</h1>
-    </div>
-</div>
 <div class="lnl-filters d-print-none">
     <div class="lnl-filter">
         {% include 'partials/_projection_filter.html' %}

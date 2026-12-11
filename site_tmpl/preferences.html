@@ -7,15 +7,11 @@
     switch, not here.
 {% endcomment %}
 {% block title %}Preferences | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            <a class="lnl-page-back" href="{% url 'accounts:detail' request.user.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Your profile</a>
-            <h1 class="lnl-page-title">Preferences</h1>
-            <div class="lnl-page-sub">How LNLDB reaches you. Slack messages go to the Slack account with your email address, {{ request.user.email|default:"once you add one to your profile" }}.</div>
-        </div>
-    </div>
+{% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:detail' request.user.pk %}">&larr; Your profile</a>{% endblock %}
+{% block page_title %}Preferences{% endblock %}
+{% block page_sub %}How LNLDB reaches you. Slack messages go to the Slack account with your email address, {{ request.user.email|default:"once you add one to your profile" }}.{% endblock %}
 
+{% block page %}
     <form method="post" class="lnl-prefs" novalidate>
         {% csrf_token %}
         {% if form.errors %}

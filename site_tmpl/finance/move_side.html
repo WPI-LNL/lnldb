@@ -1,14 +1,14 @@
 {# Moving a funding request, or a budget line, to the other side with its money (finance.corrections). #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ back }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ back }}">&larr; Back</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-body">
                     <p>
                         {{ plan.name }} is {% if plan.now %}Projection{% else %}Event Production{% endif %}. Every entry
                         charged to it, or paid for it by SGA, took that side when it was saved, so the side can't

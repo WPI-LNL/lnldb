@@ -1,11 +1,11 @@
 {# Page 5; project tag explorer: the whole forest on the left, one branch on the right. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
 
-{% block fin_head_class %}d-print-none{% endblock %}
-{% block fin_title %}Projects{% endblock %}
-{% block fin_actions %}
+{% block page_head_class %}d-print-none{% endblock %}
+{% block page_title %}Projects{% endblock %}
+{% block page_actions %}
     {% permission request.user has 'finance.manage_projecttag' %}
         <a href="{% url 'finance:project-new' %}" class="btn btn-primary">
             <span class="bi bi-plus-lg"></span> New project
@@ -13,7 +13,7 @@
     {% endpermission %}
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="fin-print-header">
         <h3>
             {% if selected %}{{ selected.name }}{% else %}Project Ledger{% endif %}
@@ -27,8 +27,8 @@
 
     <div class="fin-explorer">
         {# ---- LEFT: hierarchical folder tree ---- #}
-        <div class="fin-tree d-print-none">
-            <div class="fin-panel-head">
+        <div class="card fin-tree d-print-none">
+            <div class="card-header">
                 <span>All projects</span>
             </div>
             {% for item in tree %}
@@ -37,17 +37,17 @@
                    style="padding-left:{{ item.depth|indent_px|add:10 }}px;">
                     <span>
                         {% if item.node.is_leaf_node %}
-                            <span class="bi bi-tag fin-muted"></span>
+                            <span class="bi bi-tag text-body-secondary"></span>
                         {% else %}
-                            <span class="bi bi-folder2-open fin-muted"></span>
+                            <span class="bi bi-folder2-open text-body-secondary"></span>
                         {% endif %}
                         {{ item.node.name }}
-                        {% if item.node.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
+                        {% if item.node.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
                     </span>
                     <span class="fin-tree-cost">{{ item.cost|money }}</span>
                 </a>
             {% empty %}
-                <div class="fin-empty">
+                <div class="lnl-empty-state">
                     <span class="bi bi-inbox"></span>
                     {% if archived %}Every project is archived.{% else %}No projects yet.{% endif %}
                 </div>
@@ -64,10 +64,10 @@
                         <a href="{% url 'finance:projects-detail' item.node.pk %}?{{ filter_state.querystring }}"
                            class="fin-tree-node {% if item.is_selected %}is-selected{% endif %} {% if item.node.is_projection %}lnl-row-projection{% endif %}">
                             <span>
-                                <span class="bi bi-tag fin-muted"></span>
+                                <span class="bi bi-tag text-body-secondary"></span>
                                 {{ item.node.name }}
-                                {% if item.node.parent %}<span class="fin-muted">in {{ item.node.parent.name }}</span>{% endif %}
-                                {% if item.node.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
+                                {% if item.node.parent %}<span class="text-body-secondary">in {{ item.node.parent.name }}</span>{% endif %}
+                                {% if item.node.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
                             </span>
                             <span class="fin-tree-cost">{{ item.cost|money }}</span>
                         </a>
@@ -79,14 +79,14 @@
         {# ---- RIGHT: the filtered ledger for the selected node ---- #}
         <div class="fin-explorer-main">
             {% if selected %}
-                <div class="fin-panel">
-                    <div class="fin-panel-head">
+                <div class="card">
+                    <div class="card-header">
                         <span>
                             {{ selected.name }}
-                            {% if selected.is_projection %}<span class="fin-tag is-projection">Projection</span>{% endif %}
-                            {% if selected.archived %}<span class="fin-tag">Archived</span>{% endif %}
+                            {% if selected.is_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
+                            {% if selected.archived %}<span class="lnl-tag">Archived</span>{% endif %}
                             {% if selected.parent %}
-                                <span class="fin-muted fin-panel-note">
+                                <span class="lnl-card-note">
                                     in <a href="{% url 'finance:projects-detail' selected.parent.pk %}">{{ selected.parent.name }}</a>
                                 </span>
                             {% endif %}
@@ -108,40 +108,40 @@
                             {% endpermission %}
                         </span>
                     </div>
-                    <div class="fin-panel-body">
+                    <div class="card-body">
                         {% if selected.description %}
-                            <p class="fin-muted">{{ selected.description }}</p>
+                            <p class="text-body-secondary">{{ selected.description }}</p>
                         {% endif %}
 
-                        <div class="fin-stats fin-mb-0">
-                            <div class="fin-stat">
-                                <div class="fin-stat-label">Total cost</div>
-                                <div class="fin-stat-value">{{ lifetime_cost|money }}</div>
-                                <div class="fin-stat-sub">
+                        <div class="lnl-stats mb-0">
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">Total cost</div>
+                                <div class="lnl-stat-value">{{ lifetime_cost|money }}</div>
+                                <div class="lnl-stat-sub">
                                     all fiscal years &middot;
                                     {% if include_children %}including sub-projects{% else %}this project only{% endif %}
                                 </div>
                             </div>
                             {% if filter_state.fiscal_year %}
-                                <div class="fin-stat">
-                                    <div class="fin-stat-label">
+                                <div class="lnl-stat">
+                                    <div class="lnl-stat-label">
                                         FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }} only
                                     </div>
-                                    <div class="fin-stat-value">{{ total_cost|money }}</div>
-                                    <div class="fin-stat-sub">matches the ledger below</div>
+                                    <div class="lnl-stat-value">{{ total_cost|money }}</div>
+                                    <div class="lnl-stat-sub">matches the ledger below</div>
                                 </div>
                             {% endif %}
-                            <div class="fin-stat">
-                                <div class="fin-stat-label">Entries</div>
-                                <div class="fin-stat-value">{{ entries|length }}</div>
-                                <div class="fin-stat-sub">
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">Entries</div>
+                                <div class="lnl-stat-value">{{ entries|length }}</div>
+                                <div class="lnl-stat-sub">
                                     {% if filter_state.fiscal_year %}in the current filter{% else %}all time{% endif %}
                                 </div>
                             </div>
                             {% if children %}
-                                <div class="fin-stat">
-                                    <div class="fin-stat-label">Sub-projects</div>
-                                    <div class="fin-stat-value">{{ children|length }}</div>
+                                <div class="lnl-stat">
+                                    <div class="lnl-stat-label">Sub-projects</div>
+                                    <div class="lnl-stat-value">{{ children|length }}</div>
                                 </div>
                             {% endif %}
                         </div>
@@ -149,17 +149,17 @@
                 </div>
 
                 {% if children %}
-                    <div class="fin-panel">
-                        <div class="fin-panel-head">Sub-projects</div>
-                        <div class="fin-table-wrap">
-                            <table class="table fin-table">
-                                <thead><tr><th>Project</th><th class="fin-num">Fully-loaded cost</th></tr></thead>
+                    <div class="card">
+                        <div class="card-header">Sub-projects</div>
+                        <div class="lnl-table-wrap">
+                            <table class="table table-hover lnl-table">
+                                <thead><tr><th>Project</th><th class="lnl-num">Fully-loaded cost</th></tr></thead>
                                 <tbody>
                                     {% for child in children %}
                                         <tr class="{% if child.node.is_projection %}lnl-row-projection{% endif %}">
                                             <td><a href="{% url 'finance:projects-detail' child.node.pk %}?{{ filter_state.querystring }}">
                                                 {{ child.node.name }}</a>{% if child.node.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}</td>
-                                            <td class="fin-num">{{ child.cost|money }}</td>
+                                            <td class="lnl-num">{{ child.cost|money }}</td>
                                         </tr>
                                     {% endfor %}
                                 </tbody>
@@ -168,17 +168,17 @@
                     </div>
                 {% endif %}
 
-                <div class="fin-panel">
-                    <div class="fin-panel-head">Entries</div>
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table">
+                <div class="card">
+                    <div class="card-header">Entries</div>
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table">
                             <thead>
                                 <tr>
                                     <th>Date</th>
                                     <th>FY</th>
                                     <th>Description</th>
                                     <th>Payee</th>
-                                    <th class="fin-num">Amount</th>
+                                    <th class="lnl-num">Amount</th>
                                     <th>Category</th>
                                     <th>Fund</th>
                                     <th>Project</th>
@@ -188,23 +188,23 @@
                             <tbody>
                                 {% for entry in entries %}
                                     <tr>
-                                        <td class="fin-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
+                                        <td class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                                         <td>FY{{ entry.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
                                         <td>
                                             <a href="{% url 'finance:entry-detail' entry.pk %}">
                                                 {{ entry.description|default:"(untitled)" }}</a>
-                                            {% if entry.refund_of %}<span class="fin-tag is-info">Refund</span>{% endif %}
+                                            {% if entry.refund_of %}<span class="lnl-tag lnl-tag-info">Refund</span>{% endif %}
                                         </td>
-                                        <td>{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="fin-muted">encumbrance</span>{% endif %}</td>
-                                        <td class="fin-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                                        <td>{% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}{% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}</td>
+                                        <td class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
                                         <td>{{ entry.lnl_spend_category|or_dash }}</td>
                                         <td>{{ entry.fund_source|or_dash }}</td>
                                         <td>{% if entry.project_tag %}{{ entry.project_tag.name }}{% endif %}</td>
-                                        <td>{% if entry.parent_transaction %}<code>{{ entry.parent_transaction.reference }}</code>{% else %}<span class="fin-na">—</span>{% endif %}</td>
+                                        <td>{% if entry.parent_transaction %}<code>{{ entry.parent_transaction.reference }}</code>{% else %}<span class="lnl-na">—</span>{% endif %}</td>
                                     </tr>
                                 {% empty %}
                                     <tr><td colspan="9">
-                                        <div class="fin-empty">
+                                        <div class="lnl-empty-state">
                                             <span class="bi bi-inbox"></span>
                                             Nothing tagged to this project in the current filter.
                                         </div>
@@ -215,7 +215,7 @@
                                 <tfoot>
                                     <tr>
                                         <th colspan="4" class="text-end">Total</th>
-                                        <th class="fin-num">{{ total_cost|money }}</th>
+                                        <th class="lnl-num">{{ total_cost|money }}</th>
                                         <th colspan="4"></th>
                                     </tr>
                                 </tfoot>
@@ -224,8 +224,8 @@
                     </div>
                 </div>
             {% else %}
-                <div class="fin-panel">
-                    <div class="fin-empty">
+                <div class="card">
+                    <div class="lnl-empty-state">
                         <span class="bi bi-inbox"></span>
                         <strong>Pick a project from the tree.</strong>
                                             </div>

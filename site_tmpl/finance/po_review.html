@@ -1,5 +1,5 @@
 {# Page 3: what an uploaded Purchase Order Status report would encumber, to check and apply in one go. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
 {% comment %}
@@ -10,20 +10,20 @@
     does on the encumbrance page.
 {% endcomment %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:queue' %}">&larr; Queue</a>{% endblock %}
-{% block fin_title %}Purchase orders{% endblock %}
-{% block fin_sub %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:queue' %}">&larr; Queue</a>{% endblock %}
+{% block page_title %}Purchase orders{% endblock %}
+{% block page_sub %}
     <code>{{ filename }}</code> &middot;
     {{ review.po_file|length }} line{{ review.po_file|length|pluralize }} on
     {{ review.po_file.orders|length }} purchase order{{ review.po_file.orders|length|pluralize }}
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {# novalidate: an unticked line may leave a required box empty, and only ticked lines are checked, on the server. #}
     <form method="post" id="fin-po-review" novalidate>
         {% csrf_token %}
 
-        <details class="fin-howto fin-mb-12">
+        <details class="fin-howto mb-3">
             <summary>How this works</summary>
             <ul>
                 <li>Each ticked line becomes an encumbrance line for what is still to be charged on it: the goods plus their share of freight, tax and other charges, less anything already in the ledger.</li>
@@ -43,24 +43,24 @@
                     {% for row_number, message in errors %}
                         <li>Row {{ row_number }}: {{ message }}</li>
                     {% endfor %}
-                    {% if more_errors %}<li class="fin-muted">&hellip;and {{ more_errors }} more.</li>{% endif %}
+                    {% if more_errors %}<li class="text-body-secondary">&hellip;and {{ more_errors }} more.</li>{% endif %}
                 </ul>
             </div>
         {% endif %}
 
         {% for kind, heading, explanation, groups in review.sections %}
-            <div class="fin-panel fin-po-section" id="fin-po-{{ kind }}">
-                <div class="fin-panel-body">
+            <div class="card fin-po-section" id="fin-po-{{ kind }}">
+                <div class="card-body">
                     <div class="fin-panel-subhead">
-                        {{ heading }} <span class="fin-muted">&middot; {{ groups|length }}</span>
+                        {{ heading }} <span class="text-body-secondary">&middot; {{ groups|length }}</span>
                     </div>
                     {% if kind == 'credited' %}
                         <p>On {% for number in review.credited_orders %}<code>{{ number }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
                             Ask procurement to close the order if it was cancelled.</p>
                     {% endif %}
 
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table fin-po-table">
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table fin-po-table">
                             <thead>
                                 {% if kind == 'changed' or kind == 'release' %}
                                     <tr>
@@ -99,8 +99,8 @@
                                                 <strong>{{ group.lines_label }}</strong>
                                             </label>
                                             <span class="fin-po-supplier">{{ group.order.supplier }}</span>
-                                            {% if group.account %}<span class="fin-tag">{{ group.account }}</span>{% endif %}
-                                            <span class="fin-muted fin-po-figures">
+                                            {% if group.account %}<span class="lnl-tag">{{ group.account }}</span>{% endif %}
+                                            <span class="text-body-secondary fin-po-figures">
                                                 {% if group.extras %}
                                                     {{ group.goods|money }} + {{ group.extras|money }} freight, tax and other
                                                 {% else %}
@@ -122,7 +122,7 @@
                                                 <div class="fin-po-note is-warn"><span class="bi bi-exclamation-triangle"></span> {{ warning }}</div>
                                             {% endfor %}
                                             {% for note in group.notes %}
-                                                <div class="fin-po-note fin-muted">{{ note }}</div>
+                                                <div class="fin-po-note text-body-secondary">{{ note }}</div>
                                             {% endfor %}
                                         </td>
                                     </tr>
@@ -130,9 +130,9 @@
                                         {% with entry=adjustment.entry %}
                                             <tr class="fin-po-line">
                                                 <td><a href="{% url 'finance:entry-detail' entry.pk %}">{{ entry.description|default:entry.encumbrance_label }}</a>
-                                                    {% if entry.encumbrance_id and entry.encumbrance.description != entry.description %}<div class="fin-muted fin-small">{{ entry.encumbrance.description }}</div>{% endif %}</td>
+                                                    {% if entry.encumbrance_id and entry.encumbrance.description != entry.description %}<div class="text-body-secondary small">{{ entry.encumbrance.description }}</div>{% endif %}</td>
                                                 <td>{{ entry.fund_source|or_dash }}</td>
-                                                <td>{% if entry.fr_line_target %}{{ entry.fr_line_target.label }}{% else %}<span class="fin-na">—</span>{% endif %}</td>
+                                                <td>{% if entry.fr_line_target %}{{ entry.fr_line_target.label }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
                                                 <td class="text-end">{{ adjustment.old|money }}</td>
                                                 <td class="text-end">{% if kind == 'release' %}{{ adjustment.old|money }}{% else %}{{ adjustment.new|money }}{% endif %}</td>
                                             </tr>
@@ -158,7 +158,7 @@
                                                         {{ form.fr_line_target }}
                                                         {% include 'finance/partials/_autofill_caption.html' with field=form.fr_line_target autofilled=form.autofilled.fr_line_target suggestion=row.suggestions.fr_line_target only %}
                                                     </div>
-                                                    <div class="lnl-check fin-cell-group fin-small fin-m-0">
+                                                    <div class="lnl-check fin-cell-group small m-0">
                                                         <label title="{{ form.allow_cross_year_fr.help_text }}">{{ form.allow_cross_year_fr }} Other year</label>
                                                     </div>
                                                 </td>
@@ -172,7 +172,7 @@
                                             {# Only ticked lines are checked, so only theirs are shown. #}
                                             {% if group.ticked and form.errors %}
                                                 <tr class="lnl-row-errors"><td colspan="8">
-                                                    <div class="text-danger fin-small">
+                                                    <div class="text-danger small">
                                                         {% for field, field_errors in form.errors.items %}
                                                             {% for error in field_errors %}
                                                                 <div>{% if field != '__all__' %}{{ field }}: {% endif %}{{ error }}</div>
@@ -190,8 +190,8 @@
                 </div>
             </div>
         {% empty %}
-            <div class="fin-panel">
-                <div class="fin-empty">
+            <div class="card">
+                <div class="lnl-empty-state">
                     <span class="bi bi-check-circle"></span>
                     <strong>Nothing to encumber.</strong>
                     <div>Every open line in this report is already encumbered or charged.</div>
@@ -212,7 +212,7 @@
             </div>
         {% endif %}
         {% if review.nothing_to_do %}
-            <p class="fin-muted">Nothing to do for the rest of the report: {{ review.nothing_to_do|join:", " }}.</p>
+            <p class="text-body-secondary">Nothing to do for the rest of the report: {{ review.nothing_to_do|join:", " }}.</p>
         {% endif %}
 
         {# As at the foot of the encumbrance page: Cancel, then the one primary action. #}

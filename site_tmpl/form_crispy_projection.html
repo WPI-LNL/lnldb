@@ -3,12 +3,11 @@
 {% load lnldb_tags %}
 
 {% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
-{% block content %}
+{% block page_title %}{{ msg }}{% endblock %}
+
+{% block page %}
     <div class="row">
         <div class="col-md-12">
-            {% if msg %}
-                <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">{{ msg }}</h1></div></div>
-            {% endif %}
                 <form method="post" action="" class="form-horizontal lnl-form-page">
                 {% crispy form %}
                 <hr>

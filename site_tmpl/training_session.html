@@ -2,23 +2,20 @@
 {% load permissionif %}
 {% load lnldb_tags %}
 {% block title %}{{ training }} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <a class="lnl-page-back" href="{% url 'members:training:sessions' %}">&larr; Training sessions</a>
-        <h1 class="lnl-page-title">{{ training.training_type }}</h1>
-        <div class="lnl-page-sub">{{ training.date }}{% if training.trainer %} · trained by {{ training.trainer }}{% elif training.training_type.external %} · external{% endif %}</div>
-    </div>
-    <div class="lnl-page-actions d-print-none">
-        {% permission request.user has 'members.change_training' %}
-            <a class="btn btn-primary" href="{% url 'members:training:session-add' training.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> Add people</a>
-            <a class="btn btn-outline-secondary" href="{% url 'members:training:session-edit' training.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        {% endpermission %}
-        {% permission request.user has 'members.delete_training' %}
-            <a class="btn btn-link text-danger" href="{% url 'members:training:session-delete' training.pk %}">Delete</a>
-        {% endpermission %}
-    </div>
-</div>
+{% block page_back %}<a class="lnl-page-back" href="{% url 'members:training:sessions' %}">&larr; Training sessions</a>{% endblock %}
+{% block page_title %}{{ training.training_type }}{% endblock %}
+{% block page_sub %}{{ training.date }}{% if training.trainer %} · trained by {{ training.trainer }}{% elif training.training_type.external %} · external{% endif %}{% endblock %}
+{% block page_actions %}
+    {% permission request.user has 'members.change_training' %}
+        <a class="btn btn-primary" href="{% url 'members:training:session-add' training.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> Add people</a>
+        <a class="btn btn-outline-secondary" href="{% url 'members:training:session-edit' training.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+    {% endpermission %}
+    {% permission request.user has 'members.delete_training' %}
+        <a class="btn btn-link text-danger" href="{% url 'members:training:session-delete' training.pk %}">Delete</a>
+    {% endpermission %}
+{% endblock %}
+
+{% block page %}
 <div class="row">
     <div class="col-lg-4">
         <h2 class="lnl-section-title">Session</h2>

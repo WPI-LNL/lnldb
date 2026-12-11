@@ -8,8 +8,10 @@
     else about it is in its More menu.
 {% endcomment %}
 {% block title %}My events | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">My events</h1>{% if totalhours %}<div class="lnl-page-sub">{{ totalhours|floatformat:"-1" }} hours worked in all</div>{% endif %}</div></div>
+{% block page_title %}My events{% endblock %}
+{% block page_sub %}{% if totalhours %}{{ totalhours|floatformat:"-1" }} hours worked in all{% endif %}{% endblock %}
+
+{% block page %}
     {% if ccinstances %}
         <section class="lnl-section" aria-labelledby="chiefed">
             <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ ccinstances|length }}</span></h2>
@@ -63,11 +65,11 @@
                                 <td><a href="{% url 'events:detail' instance.event.pk %}">{{ instance.event.event_name }}</a>{{ instance|projection_word:films }}</td>
                                 <td class="text-nowrap">{{ instance.event.datetime_start|date:"M j, Y" }}</td>
                                 <td>{{ instance.event.location }}</td>
-                                <td class="text-end lnl-num">{{ instance.hours|default_if_none:"—" }}</td>
+                                <td class="lnl-num">{{ instance.hours|default_if_none:"—" }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
-                    <tfoot><tr><th colspan="3">Total</th><th class="text-end lnl-num">{{ totalhours|floatformat:"-1" }}</th></tr></tfoot>
+                    <tfoot><tr><th colspan="3">Total</th><th class="lnl-num">{{ totalhours|floatformat:"-1" }}</th></tr></tfoot>
                 </table>
             </div>
         </section>

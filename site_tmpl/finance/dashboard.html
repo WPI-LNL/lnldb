@@ -1,12 +1,12 @@
 {# Page 1: executive dashboard. Every chart reads its data from a json_script block. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
 {% load static %}
 
-{% block fin_title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {# ---- Action banner: only shown when something needs a decision ---- #}
     {% if unreconciled_count %}
         <div class="fin-action-banner">
@@ -16,7 +16,7 @@
                 line{{ unreconciled_count|pluralize }} waiting to be settled,
                 covering <strong>{{ unreconciled_total|money }}</strong> of activity.
                 {% if pending_encumbrances %}
-                    <span class="fin-muted">
+                    <span class="text-body-secondary">
                         &middot; {{ pending_encumbrances }} pending encumbrance{{ pending_encumbrances|pluralize }}.
                     </span>
                 {% endif %}
@@ -40,48 +40,48 @@
     {% endif %}
 
     {# ---- Headline figures ---- #}
-    <div class="fin-stats">
-        <div class="fin-stat">
-            <div class="fin-stat-label">Revenue</div>
-            <div class="fin-stat-value {{ total_revenue|money_class }}">{{ total_revenue|money }}</div>
+    <div class="lnl-stats">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Revenue</div>
+            <div class="lnl-stat-value {{ total_revenue|money_class }}">{{ total_revenue|money }}</div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Expenses</div>
-            <div class="fin-stat-value {{ total_expense|negate|money_class }}">{{ total_expense|negate|money }}</div>
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Expenses</div>
+            <div class="lnl-stat-value {{ total_expense|negate|money_class }}">{{ total_expense|negate|money }}</div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Net position</div>
-            <div class="fin-stat-value {{ net_position|money_class }}">{{ net_position|money }}</div>
-            <div class="fin-stat-sub">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Net position</div>
+            <div class="lnl-stat-value {{ net_position|money_class }}">{{ net_position|money }}</div>
+            <div class="lnl-stat-sub">
                 {% if filter_state.fiscal_year %}FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }}{% else %}all years{% endif %}
                 &middot;
                 {% if filter_state.partition == 'projection' %}Projection{% elif filter_state.partition == 'event' %}Event Production{% else %}all partitions{% endif %}
             </div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Not settled</div>
-            <div class="fin-stat-value {% if unreconciled_count %}text-warning{% else %}text-muted{% endif %}">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Not settled</div>
+            <div class="lnl-stat-value {% if unreconciled_count %}text-warning{% else %}text-muted{% endif %}">
                 {{ unreconciled_count }}
             </div>
-            <div class="fin-stat-sub">{{ unreconciled_total|money }} in the queue</div>
+            <div class="lnl-stat-sub">{{ unreconciled_total|money }} in the queue</div>
         </div>
     </div>
 
     {# ---- Money in vs money out, by month ---- #}
-    <div class="fin-panel">
-        <div class="fin-panel-head">
+    <div class="card">
+        <div class="card-header">
             <span>Money in vs money out</span>
-            <span class="fin-muted fin-panel-note">
+            <span class="lnl-card-note">
                 {% if filter_state.fiscal_year %}
                     across FY{{ filter_state.fiscal_year|stringformat:"s"|slice:"2:" }}
                 {% else %}last 12 months{% endif %}
             </span>
         </div>
-        <div class="fin-panel-body">
+        <div class="card-body">
             {% if cash_flow_peak %}
                 <canvas id="fin-cashflow" height="80"></canvas>
             {% else %}
-                <div class="fin-empty">
+                <div class="lnl-empty-state">
                     <span class="bi bi-inbox"></span>
                     No activity recorded in this period yet.
                 </div>
@@ -92,12 +92,12 @@
     {# ---- Three doughnuts: where money goes, who it comes from, what we sold ---- #}
     <div class="row">
         <div class="col-md-4">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Spending by category</span>
-                    <span class="fin-muted fin-panel-note">{{ category_total|money }}</span>
+                    <span class="lnl-card-note">{{ category_total|money }}</span>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% url 'finance:ledger' as ledger_url %}
                     {% include 'finance/partials/_doughnut.html' with rows=categories canvas_id='fin-chart-categories' legend_link_prefix=ledger_url|add:"?category=" empty_text='No categorised spending in this period yet.' %}
                 </div>
@@ -105,14 +105,14 @@
         </div>
 
         <div class="col-md-4">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Department vs student org</span>
-                    <span class="fin-muted fin-panel-note">
+                    <span class="lnl-card-note">
                         {{ client_type_shows }} show{{ client_type_shows|pluralize }}
                     </span>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% include 'finance/partials/_doughnut.html' with rows=client_types canvas_id='fin-chart-clienttypes' empty_text='No event revenue linked yet.' %}
                     {% if client_types %}
                         <p class="fin-chart-note">
@@ -125,12 +125,12 @@
         </div>
 
         <div class="col-md-4">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Service mix</span>
-                    <span class="fin-muted fin-panel-note">{{ service_total|money }}</span>
+                    <span class="lnl-card-note">{{ service_total|money }}</span>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% include 'finance/partials/_doughnut.html' with rows=services canvas_id='fin-chart-services' empty_text='No services recorded on linked events yet.' %}
                     {% if services %}
                         <p class="fin-chart-note">
@@ -150,32 +150,32 @@
     {% endcomment %}
     <div class="row">
         <div class="col-md-6">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Revenue by source</span>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% for row in revenue_sources %}
                         <div class="fin-rank">
                             <div class="fin-rank-head">
                                 <span class="fin-rank-label" title="{{ row.label }}">{{ row.label }}</span>
                                 <span class="fin-rank-value">
                                     {{ row.amount|money }}
-                                    <span class="fin-muted">{{ row.percent }}%</span>
+                                    <span class="text-body-secondary">{{ row.percent }}%</span>
                                 </span>
                             </div>
                             <div class="fin-rank-track">
                                 <div class="fin-rank-fill" style="width:{{ row.bar }}%;background:{{ row.color }}"></div>
                             </div>
                             {% if row.taken_back %}
-                                <div class="fin-muted fin-small"
+                                <div class="text-body-secondary small"
                                      title="SGA reclaimed money it had paid -- a reimbursement made twice. It is netted off here because it undoes income rather than being spending.">
                                     net of {{ row.taken_back|money }} SGA took back
                                 </div>
                             {% endif %}
                         </div>
                     {% empty %}
-                        <div class="fin-empty">
+                        <div class="lnl-empty-state">
                             <span class="bi bi-inbox"></span>
                             No revenue recorded in this period yet.
                         </div>
@@ -185,58 +185,58 @@
         </div>
 
         <div class="col-md-6">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Event billing, kept</span>
                     <a href="{% url 'finance:events' %}?{{ filter_state.querystring }}"
-                       class="fin-muted fin-panel-note">Event P&amp;L &rarr;</a>
+                       class="lnl-card-note">Event P&amp;L &rarr;</a>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% comment %}
                         Hired-in gear billed to a client goes straight back out to
                         the rental house. Counting it as income makes LNL look like
                         a bigger business than it is.
                     {% endcomment %}
-                    <div class="fin-stats fin-mb-12">
-                        <div class="fin-stat">
-                            <div class="fin-stat-label">Billed and received</div>
-                            <div class="fin-stat-value">{{ billing_kept.gross|money }}</div>
+                    <div class="lnl-stats mb-3">
+                        <div class="lnl-stat">
+                            <div class="lnl-stat-label">Billed and received</div>
+                            <div class="lnl-stat-value">{{ billing_kept.gross|money }}</div>
                         </div>
-                        <div class="fin-stat">
-                            <div class="fin-stat-label">Passed through</div>
-                            <div class="fin-stat-value {{ billing_kept.passthrough|negate|money_class }}">{{ billing_kept.passthrough|negate|money }}</div>
-                            <div class="fin-stat-sub">to rental houses and vendors</div>
+                        <div class="lnl-stat">
+                            <div class="lnl-stat-label">Passed through</div>
+                            <div class="lnl-stat-value {{ billing_kept.passthrough|negate|money_class }}">{{ billing_kept.passthrough|negate|money }}</div>
+                            <div class="lnl-stat-sub">to rental houses and vendors</div>
                         </div>
-                        <div class="fin-stat">
-                            <div class="fin-stat-label">LNL kept</div>
-                            <div class="fin-stat-value {{ billing_kept.kept|money_class }}">{{ billing_kept.kept|money }}</div>
+                        <div class="lnl-stat">
+                            <div class="lnl-stat-label">LNL kept</div>
+                            <div class="lnl-stat-value {{ billing_kept.kept|money_class }}">{{ billing_kept.kept|money }}</div>
                             {% if billing_kept.kept_percent is not None %}
-                                <div class="fin-stat-sub">{{ billing_kept.kept_percent }}% of billing</div>
+                                <div class="lnl-stat-sub">{{ billing_kept.kept_percent }}% of billing</div>
                             {% endif %}
                         </div>
                     </div>
                     {% if retention %}
                         <div class="fin-panel-subhead">Clients this year</div>
-                        <div class="fin-stats fin-mb-4">
-                            <div class="fin-stat">
-                                <div class="fin-stat-label">Returning</div>
-                                <div class="fin-stat-value">{{ retention.returning.count }}</div>
-                                <div class="fin-stat-sub">{{ retention.returning.amount|money }}</div>
+                        <div class="lnl-stats mb-1">
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">Returning</div>
+                                <div class="lnl-stat-value">{{ retention.returning.count }}</div>
+                                <div class="lnl-stat-sub">{{ retention.returning.amount|money }}</div>
                             </div>
-                            <div class="fin-stat">
-                                <div class="fin-stat-label">New</div>
-                                <div class="fin-stat-value text-success">{{ retention.new.count }}</div>
-                                <div class="fin-stat-sub">{{ retention.new.amount|money }}</div>
+                            <div class="lnl-stat">
+                                <div class="lnl-stat-label">New</div>
+                                <div class="lnl-stat-value text-success">{{ retention.new.count }}</div>
+                                <div class="lnl-stat-sub">{{ retention.new.amount|money }}</div>
                             </div>
                         </div>
                         {% if retention.new_clients %}
-                            <div class="fin-muted fin-small"
+                            <div class="text-body-secondary small"
                                  title="Clients LNL had not worked a show for in any earlier fiscal year, by what they paid this year">
                                 New: {% for client in retention.new_clients %}{{ client.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </div>
                         {% endif %}
                     {% elif not filter_state.fiscal_year %}
-                        <div class="fin-muted fin-small">Pick a fiscal year to see which clients are new.</div>
+                        <div class="text-body-secondary small">Pick a fiscal year to see which clients are new.</div>
                     {% endif %}
                 </div>
             </div>
@@ -246,12 +246,12 @@
     {# ---- Clients and projects ---- #}
     <div class="row">
         <div class="col-md-6">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Revenue by client</span>
-                    <span class="fin-muted fin-panel-note">{{ client_total|money }}</span>
+                    <span class="lnl-card-note">{{ client_total|money }}</span>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% for row in clients %}
                         <div class="fin-rank">
                             <div class="fin-rank-head">
@@ -259,7 +259,7 @@
                                 <span class="fin-rank-label" title="{{ row.label }}">{{ row.label }}</span>
                                 <span class="fin-rank-value">
                                     {{ row.amount|money }}
-                                    <span class="fin-muted">{{ row.percent }}%</span>
+                                    <span class="text-body-secondary">{{ row.percent }}%</span>
                                 </span>
                             </div>
                             <div class="fin-rank-track">
@@ -268,7 +268,7 @@
                             </div>
                         </div>
                     {% empty %}
-                        <div class="fin-empty">
+                        <div class="lnl-empty-state">
                             <span class="bi bi-inbox"></span>
                             No revenue recorded in this period yet.
                         </div>
@@ -278,13 +278,13 @@
         </div>
 
         <div class="col-md-6">
-            <div class="fin-panel">
-                <div class="fin-panel-head">
+            <div class="card">
+                <div class="card-header">
                     <span>Project spending</span>
                     <a href="{% url 'finance:projects' %}?{{ filter_state.querystring }}"
-                       class="fin-muted fin-panel-note">Explore &rarr;</a>
+                       class="lnl-card-note">Explore &rarr;</a>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% for project in projects %}
                         <div class="fin-project">
                             <div class="fin-rank-head">
@@ -306,13 +306,13 @@
                                     <span class="fin-project-chip">
                                         <span class="fin-legend-swatch" style="background:{{ segment.color }}"></span>
                                         {{ segment.label }}
-                                        <span class="fin-muted">{{ segment.amount|money }}</span>
+                                        <span class="text-body-secondary">{{ segment.amount|money }}</span>
                                     </span>
                                 {% endfor %}
                             </div>
                         </div>
                     {% empty %}
-                        <div class="fin-empty">
+                        <div class="lnl-empty-state">
                             <span class="bi bi-inbox"></span>
                             Nothing tagged to a project in this period yet.
                         </div>
@@ -329,18 +329,18 @@
         figures that prove these.
     {% endcomment %}
     {% if funds_now.accounts %}
-        <div class="fin-panel">
-            <div class="fin-panel-head">
+        <div class="card">
+            <div class="card-header">
                 <span>What each fund holds today</span>
                 <a href="{% url 'finance:balances' %}?fy={{ current_fiscal_year }}&amp;partition={{ filter_state.partition|default:'all' }}"
-                   class="fin-muted fin-panel-note">Balances &rarr;</a>
+                   class="lnl-card-note">Balances &rarr;</a>
             </div>
-            <div class="fin-table-wrap">
-                <table class="table fin-table">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table">
                     {% for account in funds_now.accounts %}
                         <tr>
                             <th>{{ account.code }}</th>
-                            <th class="fin-num">
+                            <th class="lnl-num">
                                 {% if account.cash_known %}{{ account.closing_cash|money }}{% else %}<span class="fin-unknown" title="Not known yet: no Workday balance has been recorded">?</span>{% endif %}
                             </th>
                             <th></th>
@@ -348,15 +348,15 @@
                         {% for row in account.rows %}
                             <tr>
                                 <td>{{ row.name }}</td>
-                                <td class="fin-num {% if row.needs_attention %}text-danger{% endif %}">{{ row.closing|figure }}</td>
-                                <td class="fin-muted">{{ row.status }}</td>
+                                <td class="lnl-num {% if row.needs_attention %}text-danger{% endif %}">{{ row.closing|figure }}</td>
+                                <td class="text-body-secondary">{{ row.status }}</td>
                             </tr>
                         {% endfor %}
                         {% if account.unfiled_closing %}
                             <tr>
                                 <td><a href="{% url 'finance:queue' %}">Not settled yet</a></td>
-                                <td class="fin-num">{{ account.unfiled_closing|money }}</td>
-                                <td class="fin-muted">in no fund until it is settled</td>
+                                <td class="lnl-num">{{ account.unfiled_closing|money }}</td>
+                                <td class="text-body-secondary">in no fund until it is settled</td>
                             </tr>
                         {% endif %}
                     {% endfor %}
@@ -373,26 +373,26 @@
         that lists it.
     {% endcomment %}
     {% if owed_by_sga or owed_by_clients %}
-        <div class="fin-panel">
-            <div class="fin-panel-head">
+        <div class="card">
+            <div class="card-header">
                 <span>Owed to LNL</span>
-                <span class="fin-muted fin-panel-note">all years</span>
+                <span class="lnl-card-note">all years</span>
             </div>
-            <div class="fin-panel-body">
-                <div class="fin-stats fin-mb-0">
-                    <div class="fin-stat">
-                        <div class="fin-stat-label">By SGA</div>
-                        <div class="fin-stat-value {% if owed_by_sga %}text-warning{% else %}text-muted{% endif %}">
+            <div class="card-body">
+                <div class="lnl-stats mb-0">
+                    <div class="lnl-stat">
+                        <div class="lnl-stat-label">By SGA</div>
+                        <div class="lnl-stat-value {% if owed_by_sga %}text-warning{% else %}text-muted{% endif %}">
                             <a href="{% url 'finance:fr-list' %}?fy=all">{{ owed_by_sga|money }}</a>
                         </div>
-                        <div class="fin-stat-sub">not yet reimbursed</div>
+                        <div class="lnl-stat-sub">not yet reimbursed</div>
                     </div>
-                    <div class="fin-stat">
-                        <div class="fin-stat-label">By clients</div>
-                        <div class="fin-stat-value {% if owed_by_clients %}text-warning{% else %}text-muted{% endif %}">
+                    <div class="lnl-stat">
+                        <div class="lnl-stat-label">By clients</div>
+                        <div class="lnl-stat-value {% if owed_by_clients %}text-warning{% else %}text-muted{% endif %}">
                             <a href="{% url 'finance:events' %}?fy=all&amp;flag=billed_not_received&amp;show=all">{{ owed_by_clients|money }}</a>
                         </div>
-                        <div class="fin-stat-sub">
+                        <div class="lnl-stat-sub">
                             {{ owed_by_clients_count }} bill{{ owed_by_clients_count|pluralize }} not yet paid in full{% if oldest_bill_days %} &middot; oldest {{ oldest_bill_days }} days{% endif %}
                         </div>
                     </div>
@@ -407,27 +407,27 @@
         only what has been linked to the event ("Incurred for event") so an
         event missing from this list may simply have nothing linked to it yet.
     {% endcomment %}
-    <div class="fin-panel">
-        <div class="fin-panel-head">
+    <div class="card">
+        <div class="card-header">
             <span>Events that cost more than they brought in</span>
             <a href="{% url 'finance:events' %}?{{ filter_state.querystring }}"
-               class="fin-muted fin-panel-note">Every event &rarr;</a>
+               class="lnl-card-note">Every event &rarr;</a>
         </div>
-        <div class="fin-table-wrap">
-            <table class="table fin-table">
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">
                 {% for row in event_losses %}
                     <tr>
                         <td>
                             <a href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>
-                            <span class="fin-muted">{{ row.event.datetime_start|date:"M j, Y" }}</span>
+                            <span class="text-body-secondary">{{ row.event.datetime_start|date:"M j, Y" }}</span>
                         </td>
-                        <td class="fin-num">{{ row.received|money }} <span class="fin-muted">in</span></td>
-                        <td class="fin-num">{{ row.costs|negate|money }} <span class="fin-muted">out</span></td>
-                        <td class="fin-num {{ row.margin|money_class }}">{{ row.margin|money }}</td>
+                        <td class="lnl-num">{{ row.received|money }} <span class="text-body-secondary">in</span></td>
+                        <td class="lnl-num">{{ row.costs|negate|money }} <span class="text-body-secondary">out</span></td>
+                        <td class="lnl-num {{ row.margin|money_class }}">{{ row.margin|money }}</td>
                     </tr>
                 {% empty %}
                     <tr><td>
-                        <div class="fin-empty">
+                        <div class="lnl-empty-state">
                             <span class="bi bi-inbox"></span>
                             No event with linked costs lost money in this period.
                         </div>
@@ -438,13 +438,13 @@
     </div>
 
     {# ---- Funding request burndowns ---- #}
-    <div class="fin-panel">
-        <div class="fin-panel-head">
+    <div class="card">
+        <div class="card-header">
             <span>SGA funding burndown</span>
             <a href="{% url 'finance:fr-list' %}?{{ filter_state.querystring }}"
-               class="fin-muted fin-panel-note">View all &rarr;</a>
+               class="lnl-card-note">View all &rarr;</a>
         </div>
-        <div class="fin-panel-body fin-fr-list">
+        <div class="card-body fin-fr-list">
             {% for fr in funding_requests %}
                 {% comment %}
                     Collapsed by default: only the request's combined
@@ -458,17 +458,17 @@
                             <span class="fin-fr-caret bi bi-chevron-right"></span>
                             <strong>{{ fr.obj.name }}</strong>
                             {% if fr.obj.is_budget %}
-                                <span class="fin-tag">Budget</span>
+                                <span class="lnl-tag">Budget</span>
                             {% elif fr.obj.is_projection %}
-                                <span class="fin-tag is-projection">Projection</span>
+                                <span class="lnl-tag lnl-tag-projection">Projection</span>
                             {% endif %}
                         </span>
                         <span class="fin-fr-figures {% if fr.overspent %}text-danger{% endif %}">
                             {{ fr.spent|money }} of {{ fr.awarded|money }}
                             {% if fr.overspent %}
-                                <span class="fin-tag is-alert">Overspent</span>
+                                <span class="lnl-tag lnl-tag-danger">Overspent</span>
                             {% else %}
-                                <span class="fin-muted">({{ fr.remaining|money }} left)</span>
+                                <span class="text-body-secondary">({{ fr.remaining|money }} left)</span>
                             {% endif %}
                         </span>
                     </div>
@@ -488,22 +488,22 @@
                             <div class="fin-fr-line">
                                 <div class="fin-fr-line-head">
                                     <span>{{ line.label }}</span>
-                                    <span class="{% if line.is_overspent %}text-danger{% else %}fin-muted{% endif %}">
+                                    <span class="{% if line.is_overspent %}text-danger{% else %}text-body-secondary{% endif %}">
                                         {{ line.spent|money }} / {% approved line %}
                                         {% if line.is_overspent %}
-                                            <span class="fin-tag is-alert">Over</span>
+                                            <span class="lnl-tag lnl-tag-danger">Over</span>
                                         {% endif %}
                                     </span>
                                 </div>
                                 {% burndown_bar line.spent line.amount_awarded %}
                             </div>
                         {% empty %}
-                            <div class="fin-fr-line fin-muted">No line items on this request.</div>
+                            <div class="fin-fr-line text-body-secondary">No line items on this request.</div>
                         {% endfor %}
                     </div>
                 </div>
             {% empty %}
-                <div class="fin-empty">
+                <div class="lnl-empty-state">
                     <span class="bi bi-inbox"></span>
                     No open funding requests or budgets.
                     {% permission request.user has 'finance.manage_fundingrequest' %}

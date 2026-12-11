@@ -158,11 +158,11 @@ class BadgeTests(TestCase):
     def test_each_entry_type_gets_its_own_word_and_colour(self):
         expense = self._entry()
         self.assertIn('Expense', entry_badge(expense))
-        self.assertIn('lnl-tag fin-tag', entry_badge(expense))
+        self.assertIn('class="lnl-tag"', entry_badge(expense))
 
         encumbrance = self._entry(parent_transaction=None)
         self.assertIn('Encumbrance', entry_badge(encumbrance))
-        self.assertIn('is-warn', entry_badge(encumbrance))
+        self.assertIn('lnl-tag-warn', entry_badge(encumbrance))
 
         credit_txn = WorkdayTransaction.objects.create(
             operational_transaction='OT-T2', accounting_date=datetime.date(2025, 9, 20),
@@ -170,7 +170,7 @@ class BadgeTests(TestCase):
         refund = self._entry(parent_transaction=credit_txn, amount=Decimal('40.00'),
                              refund_of=expense)
         self.assertIn('Refund', entry_badge(refund))
-        self.assertIn('is-info', entry_badge(refund))
+        self.assertIn('lnl-tag-info', entry_badge(refund))
 
     def test_revenue_is_green(self):
         from finance.models import RevenueSource
@@ -182,7 +182,7 @@ class BadgeTests(TestCase):
             effective_date=income_txn.accounting_date,
             non_event_revenue_type=RevenueSource.objects.active().first())
         self.assertIn('Revenue', entry_badge(income))
-        self.assertIn('is-ok', entry_badge(income))
+        self.assertIn('lnl-tag-ok', entry_badge(income))
 
     def test_the_status_badge_distinguishes_settled_from_pending(self):
         entry = self._entry()
@@ -197,7 +197,7 @@ class OrDashTests(TestCase):
 
     def test_a_blank_is_the_grey_dash(self):
         for blank in ('', None):
-            self.assertEqual(or_dash(blank), '<span class="fin-na">—</span>')
+            self.assertIn('lnl-na', or_dash(blank))
 
 
 class SmallHelperTests(TestCase):

@@ -1,42 +1,42 @@
 {# Page 4: one bank line, its entries, and the modal that splits it. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
 {% load static %}
 
-{% block fin_back %}
+{% block page_back %}
     {% if can_edit and not txn.is_reconciled %}
         <a class="lnl-page-back d-print-none" href="{% url 'finance:queue' %}?{{ filter_state.querystring }}">&larr; Queue</a>
     {% else %}
         <a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}?{{ filter_state.querystring }}">&larr; Ledger</a>
     {% endif %}
 {% endblock %}
-{% block fin_title %}{{ txn.payee|default:"Workday line" }}{% endblock %}
-{% block fin_sub %}Workday line &middot; {{ txn.accounting_date|date:"M j, Y" }} &middot; {{ txn.net_amount|money }}{% endblock %}
+{% block page_title %}{{ txn.payee|default:"Workday line" }}{% endblock %}
+{% block page_sub %}Workday line &middot; {{ txn.accounting_date|date:"M j, Y" }} &middot; {{ txn.net_amount|money }}{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         {# ---- LEFT: immutable Workday truth ---- #}
         <div class="col-md-5">
-            <div class="fin-panel fin-immutable">
-                <div class="fin-panel-head">
+            <div class="card fin-immutable">
+                <div class="card-header">
                     <span>
                         <span class="bi bi-lock"></span> Workday record
                     </span>
-                    <span class="fin-locked-note">read-only</span>
+                    <span class="lnl-card-note">read-only</span>
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     <dl class="fin-kv">
                         <dt>Operational transaction</dt>
                         <dd>
                             {% if txn.operational_transaction %}
                                 <code>{{ txn.operational_transaction }}</code>
                             {% else %}
-                                <span class="fin-muted">none — journal entry</span>
+                                <span class="text-body-secondary">none — journal entry</span>
                                 {% if txn.journal_reference %}<code>{{ txn.journal_reference }}</code>{% endif %}
                             {% endif %}
                             {% if txn.fingerprint_ordinal > 1 %}
-                                <span class="fin-muted">&middot; occurrence {{ txn.fingerprint_ordinal }} of an identical pair</span>
+                                <span class="text-body-secondary">&middot; occurrence {{ txn.fingerprint_ordinal }} of an identical pair</span>
                             {% endif %}
                         </dd>
 
@@ -46,7 +46,7 @@
                         <dt>Net amount</dt>
                         <dd class="{{ txn.net_amount|money_class }}">
                             <strong>{{ txn.net_amount|money }}</strong>
-                            <span class="fin-muted">
+                            <span class="text-body-secondary">
                                 ({% if txn.net_amount > 0 %}revenue{% else %}expense{% endif %})
                             </span>
                         </dd>
@@ -62,12 +62,12 @@
                         <dd>
                             {{ txn.imported_on|date:"M j, Y · g:i A" }}
                             {% if txn.imported_by %}by {{ txn.imported_by }}{% endif %}
-                            {% if txn.source_file %}<br><span class="fin-muted">{{ txn.source_file }}</span>{% endif %}
+                            {% if txn.source_file %}<br><span class="text-body-secondary">{{ txn.source_file }}</span>{% endif %}
                         </dd>
                     </dl>
 
                     {% if txn.default_partition %}
-                        <div class="alert alert-info fin-mt-12 fin-mb-0">
+                        <div class="alert alert-info mt-3 mb-0">
                             <strong>{{ txn.partition_code_label }}.</strong>
                             Entries on this line start as
                             {% if txn.defaults_to_projection %}Projection{% else %}Event
@@ -87,7 +87,7 @@
                 {% if worktags %}
                     <details class="fin-panel-fold">
                         <summary>Worktags</summary>
-                        <div class="fin-panel-body">
+                        <div class="card-body">
                             <dl class="fin-kv">
                                 {% for key, value in worktags %}
                                     <dt>{{ key }}</dt><dd>{{ value }}</dd>
@@ -97,7 +97,7 @@
                     </details>
                 {% endif %}
                 {% if can_remove_line %}
-                    <div class="fin-panel-body fin-small fin-muted" id="fin-remove-line">
+                    <div class="card-body small text-body-secondary" id="fin-remove-line">
                         Imported by mistake? <a href="{% url 'finance:txn-remove' txn.pk %}" class="text-danger">Remove this line&hellip;</a>
                     </div>
                 {% endif %}
@@ -108,27 +108,27 @@
         <div class="col-md-7">
             <div class="fin-split-summary">
                 <span>
-                    <span class="fin-stat-label">Left to settle</span>
+                    <span class="lnl-stat-label">Left to settle</span>
                     <div class="fin-remainder {% if is_balanced %}is-balanced{% else %}is-unbalanced{% endif %}"
                          id="fin-remainder" data-target="{{ txn.net_amount }}">
                         {{ unallocated|money }}
                     </div>
                 </span>
                 <span class="text-end">
-                    <div class="fin-muted">
+                    <div class="text-body-secondary">
                         {{ txn.allocated_amount|money }} of {{ txn.net_amount|money }} in entries
                     </div>
                     {% if is_balanced and can_settle and not txn.is_reconciled %}
-                        <form class="fin-inline" method="post" action="{% url 'finance:settle' txn.pk %}">
+                        <form class="d-inline" method="post" action="{% url 'finance:settle' txn.pk %}">
                             {% csrf_token %}
                             <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                            <button type="submit" class="btn btn-primary fin-mt-8">
+                            <button type="submit" class="btn btn-primary mt-2">
                                 Mark settled
                             </button>
                         </form>
-                        <div class="fin-muted">Pending entries keep this line in the queue until it is settled.</div>
+                        <div class="text-body-secondary">Pending entries keep this line in the queue until it is settled.</div>
                     {% elif txn.is_reconciled %}
-                        <span class="fin-tag is-ok fin-mt-8 fin-block-inline">
+                        <span class="lnl-tag lnl-tag-ok mt-2 d-inline-block">
                             Settled
                         </span>
                     {% endif %}
@@ -137,14 +137,14 @@
 
             {# ---- Existing allocations ---- #}
             {% if slices %}
-                <div class="fin-panel">
-                    <div class="fin-panel-head">Entries ({{ slices|length }})</div>
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table">
+                <div class="card">
+                    <div class="card-header">Entries ({{ slices|length }})</div>
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table">
                             <thead>
                                 <tr>
                                     <th>Description</th>
-                                    <th class="fin-num">Amount</th>
+                                    <th class="lnl-num">Amount</th>
                                     <th>Routing</th>
                                     <th>Project</th>
                                     <th>Status</th>
@@ -156,17 +156,17 @@
                                     <tr>
                                         <td><a href="{% url 'finance:entry-detail' entry.pk %}">
                                             {{ entry.description|default:"(untitled)" }}</a></td>
-                                        <td class="fin-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                                        <td class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
                                         <td>
                                             {% if entry.is_revenue %}
                                                 {% if entry.linked_event %}{{ entry.linked_event.event_name }}
-                                                {% elif entry.linked_multibill %}<a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a> <span class="fin-tag">Multi-bill</span>
+                                                {% elif entry.linked_multibill %}<a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a> <span class="lnl-tag">Multi-bill</span>
                                                 {% else %}{{ entry.non_event_revenue_type }}{% endif %}
                                                 {% if entry.fund_source %}
-                                                    <span class="fin-muted">&middot; into {{ entry.fund_source }}</span>
+                                                    <span class="text-body-secondary">&middot; into {{ entry.fund_source }}</span>
                                                 {% endif %}
                                                 {% if entry.funding_request %}
-                                                    <span class="fin-muted">&middot; {% if entry.funding_request.is_budget %}deposit for{% else %}repays{% endif %}
+                                                    <span class="text-body-secondary">&middot; {% if entry.funding_request.is_budget %}deposit for{% else %}repays{% endif %}
                                                         <a href="{% url 'finance:fr-detail' entry.funding_request.pk %}">{{ entry.funding_request.reference|default:entry.funding_request.name }}</a></span>
                                                 {% endif %}
                                             {% elif entry.is_sga_return %}
@@ -175,14 +175,14 @@
                                             {% else %}
                                                 {{ entry.lnl_spend_category|or_dash }}
                                                 {% if entry.fr_line_target %}
-                                                    <span class="fin-muted">&middot; {{ entry.fr_line_target.label }}</span>
+                                                    <span class="text-body-secondary">&middot; {{ entry.fr_line_target.label }}</span>
                                                 {% endif %}
                                                 {% if entry.linked_event %}
-                                                    <span class="fin-muted">&middot; for {{ entry.linked_event.event_name }}</span>
+                                                    <span class="text-body-secondary">&middot; for {{ entry.linked_event.event_name }}</span>
                                                 {% endif %}
                                             {% endif %}
                                         </td>
-                                        <td>{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="fin-na">—</span>{% endif %}</td>
+                                        <td>{% if entry.project_tag %}{{ entry.project_tag.name }}{% else %}<span class="lnl-na">—</span>{% endif %}</td>
                                         <td>{{ entry|status_badge }}</td>
                                         <td class="text-end">
                                             {% if can_edit %}
@@ -202,7 +202,7 @@
                         confirmations and a chance to stop halfway.
                     {% endcomment %}
                     {% if can_edit %}
-                        <div class="fin-panel-body fin-panel-actions">
+                        <div class="card-body fin-panel-actions">
                             <form method="post" action="{% url 'finance:unreconcile' txn.pk %}"
                                   onsubmit="return confirm('Remove all {{ slices|length }} entr{{ slices|length|pluralize:'y,ies' }} and put this line back in the queue?{% if from_encumbrance %} The money that came from an encumbrance goes back on it.{% endif %} The Workday record itself is not touched.');">
                                 {% csrf_token %}
@@ -211,7 +211,7 @@
                                     <span class="bi bi-arrow-clockwise"></span>
                                     Undo settling
                                 </button>
-                                <span class="fin-muted">
+                                <span class="text-body-secondary">
                                     Returns this line to the queue with no entries.{% if from_encumbrance %}
                                     The money that came from an encumbrance goes back on it.{% endif %}
                                 </span>
@@ -227,9 +227,9 @@
 
     {# ---- Split interface ---- #}
     {% if can_edit %}
-        <div class="fin-panel">
-            <div class="fin-panel-head">Split this purchase</div>
-            <div class="fin-panel-body">
+        <div class="card">
+            <div class="card-header">Split this purchase</div>
+            <div class="card-body">
                 <form method="post" id="fin-split-form">
                     {% csrf_token %}
                     {{ formset.management_form }}
@@ -251,8 +251,8 @@
                         rental invoice covering two shows gets divided
                         between them.
                     {% endcomment %}
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table" id="fin-split-table">
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table" id="fin-split-table">
                             <thead>
                                 <tr>
                                     <th style="width:120px;">Amount</th>
@@ -291,7 +291,7 @@
                     {% endcomment %}
                     {% if bill_offer %}
                         <input type="hidden" name="bill_offered" value="{{ bill_offer.bill.pk }}">
-                        <div class="lnl-check fin-mark-paid fin-m-0 fin-mt-12">
+                        <div class="lnl-check fin-mark-paid m-0 mt-3">
                             <label title="The payments received for its events, this one included, add up to the bill of {{ bill_offer.owed|money }}. Untick to leave it unpaid.">
                                 <input type="checkbox" name="mark_bill_paid" value="{{ bill_offer.bill.pk }}" checked>
                                 Mark {{ bill_offer.bill.display_name }} paid on {{ bill_offer.paid_on|date:"M j, Y" }}
@@ -306,12 +306,12 @@
                         this is ticked, and the override goes in the history.
                     {% endcomment %}
                     {% if guard %}
-                        <div class="fin-po-note is-warn fin-mt-12">
+                        <div class="fin-po-note is-warn mt-3">
                             <span class="bi bi-exclamation-triangle"></span>
                             This is {{ guard.po_line.reference }}, which has {{ guard.encumbered|money }} encumbered.
                             Match it to that encumbrance in the <a href="{% url 'finance:queue' %}#txn-{{ txn.pk }}">queue</a> instead of splitting it here.
                         </div>
-                        <div class="lnl-check fin-m-0">
+                        <div class="lnl-check m-0">
                             <label>
                                 <input type="checkbox" name="settle_anyway" value="1">
                                 Settle anyway &mdash; this charge isn&rsquo;t that encumbrance
@@ -321,11 +321,11 @@
 
                     <div class="fin-form-row">
                         {% include 'partials/_row_add.html' with rows='#fin-split-table tbody' empty='#fin-split-empty' label='Add an entry' %}
-                        <span class="fin-muted" id="fin-split-hint">
+                        <span class="text-body-secondary" id="fin-split-hint">
                             The entries must add up to exactly {{ txn.net_amount|abs_value|money }}.
                         </span>
                         {# Disabled until the remainder is exactly $0.00 #}
-                        <button type="submit" class="btn btn-primary fin-push" id="fin-split-save" disabled>
+                        <button type="submit" class="btn btn-primary ms-auto" id="fin-split-save" disabled>
                             Save split
                         </button>
                     </div>

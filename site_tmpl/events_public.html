@@ -11,15 +11,10 @@
 {% block modals %}
 {% include 'partials/_calendar_subscribe.html' %}
 {% endblock %}
+{% block page_title %}Ongoing and future events{% endblock %}
+{% block page_sub %}Want to get involved in LNL? Come by any of these events and setups, say hi and ask questions!{% endblock %}
 
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <h1 class="lnl-page-title">Ongoing and future events</h1>
-        <div class="lnl-page-sub">Want to get involved in LNL? Come by any of these events and setups, say hi and ask questions!</div>
-    </div>
-</div>
-
+{% block page %}
 <div id="fullcalendar" class="lnl-calendar"></div>
 {% include 'partials/_calendar_key.html' %}
 

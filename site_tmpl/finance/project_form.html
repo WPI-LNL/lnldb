@@ -1,14 +1,14 @@
 {# Page 5: create or rename a project tag. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:projects' %}">&larr; Projects</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:projects' %}">&larr; Projects</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-body">
                     <form method="post">
                         {% csrf_token %}
                         {% crispy form %}
@@ -21,10 +21,10 @@
             </div>
         </div>
         <div class="col-md-5">
-            <div class="fin-panel">
-                <div class="fin-panel-head">Project tags</div>
-                <div class="fin-panel-body">
-                    <p class="fin-muted">
+            <div class="card">
+                <div class="card-header">Project tags</div>
+                <div class="card-body">
+                    <p class="text-body-secondary">
                         Tags nest: <em>New Equipment List 2026</em> holds the assets bought under it,
                         such as <em>D60 Lustrs</em>. A parent's cost includes everything beneath it,
                         across every fiscal year.

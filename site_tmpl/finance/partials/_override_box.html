@@ -14,9 +14,9 @@
         </ul>
         {{ override.tokens }}
         {% if fixes_needed %}
-            <p class="fin-small">Fix the problems marked in red first. Then you can save anyway, if this is right.</p>
+            <p class="small">Fix the problems marked in red first. Then you can save anyway, if this is right.</p>
         {% else %}
-            <p class="fin-small">If it's right anyway, tick <em>Save anyway</em> and say why. It's recorded on the page and on the Overrides report.</p>
+            <p class="small">If it's right anyway, tick <em>Save anyway</em> and say why. It's recorded on the page and on the Overrides report.</p>
             <div class="lnl-check">
                 <label for="{{ override.confirm.id_for_label }}">{{ override.confirm }} Save anyway</label>
             </div>

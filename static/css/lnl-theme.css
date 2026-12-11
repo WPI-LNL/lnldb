@@ -2,9 +2,9 @@
    Keep this to things that apply to every page: tokens, type, buttons, links, brand
    colours. Page-specific styles go in local_styles.css or a page's own CSS.
 
-   The look is finance's (finance.css), made the site's: one set of colour tokens, one
-   type scale, button size by position. finance.css names its tokens --fin-*; they are
-   the same values, aliased to the --lnl-* ones below. */
+   The look began as finance's and is now the site's: one set of colour tokens, one type
+   scale, button size by position, and one version of each shared piece (panel, tile,
+   table, tag). finance.css holds only what no other page has. */
 
 /* ---- Colour -----------------------------------------------------------------
    Every colour that carries words clears 4.5:1 against the surfaces it sits on, in
@@ -60,6 +60,27 @@
     --lnl-projection-bg: #f3effa;
     --lnl-projection-border: #e3d9f5;
     --lnl-on-partition: #fff;         /* words on solid purple or blue */
+
+    /* The brand: LNL yellow on near-black. The navbar, and the underline of the open tab, which is a darker
+       gold in light mode because the yellow can't be seen on white. */
+    --lnl-yellow: #ffe303;
+    --lnl-yellow-soft: #fff38a;
+    --lnl-navbar: #1c1c1c;
+    --lnl-navbar-edge: #000;
+    --lnl-navbar-quiet: #bbb;
+    --lnl-navbar-faint: #8a8a8a;      /* marks only, such as the search box's icon */
+    --lnl-tab-line: #8f7600;
+
+    /* The striped bar shown while an officer works as someone else: loud in both modes, on purpose. */
+    --lnl-hijack: #ffe761;
+    --lnl-hijack-edge: #ae9e49;
+
+    /* Words on a solid colour that is dark in both modes: the primary blue, a calendar event's status. */
+    --lnl-on-solid: #fff;
+
+    /* A dark strip laid over the page (finance's bulk bar, a chart's tooltip), and the words on it. */
+    --lnl-inverse: #323f4b;
+    --lnl-on-inverse: var(--lnl-on-solid);
 
     /* Chart colours: the same in both modes, so a chart means the same in either.
        Money in / good is green, money out / bad is red (finance's dashboard). */
@@ -125,6 +146,9 @@
     --lnl-projection-bg: #2c2540;
     --lnl-projection-border: #44385f;
     --lnl-on-partition: #1c1c1c;
+
+    --lnl-inverse: #3b4652;
+    --lnl-tab-line: var(--lnl-yellow);
 
     --lnl-highlight-bg: #5c4f12;
     --lnl-warning-row-bg: #4a2427;
@@ -286,7 +310,7 @@ code {
     --bs-btn-hover-color: var(--bs-emphasis-color);
     --bs-btn-hover-bg: var(--lnl-button-bg-hover);
     --bs-btn-hover-border-color: var(--lnl-button-border-hover);
-    --bs-btn-active-color: #fff;
+    --bs-btn-active-color: var(--lnl-on-solid);
     --bs-btn-active-bg: var(--lnl-button-chosen);
     --bs-btn-active-border-color: var(--lnl-button-chosen);
     --bs-btn-disabled-color: var(--bs-emphasis-color);
@@ -350,6 +374,8 @@ code {
     font-weight: 500;
 }
 .lnl-facts-table > tbody > tr > th { width: 13rem; }
+/* A column of figures, its heading included. */
+.table .lnl-num { text-align: right; white-space: nowrap; }
 
 /* Every second row is tinted, in every table, with no class to remember. Bootstrap lays
    --bs-table-bg-type over the cell's own background, so a row that already has a colour
@@ -362,35 +388,46 @@ code {
 .table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) + :is(.lnl-row-detail, .lnl-row-errors) > * {
     --bs-table-bg-type: var(--lnl-row-alt);
 }
+/* A heading, total or divider isn't a record to pick out, so it doesn't light up under the pointer. */
+.table-hover > tbody > tr.lnl-row-apart:hover > * { --bs-table-bg-state: initial; --bs-table-color-state: initial; }
 
 /* Bootstrap's link blue, red and green only just clear 4.5:1 on white, and fall under it on a
-   tinted row. In a table or a row list they are Bootstrap's next shade, on every row alike. */
-.table, .lnl-rows, .lnl-links {
+   tinted row or tile, further in dark mode. In a table, a row list or a tile they are Bootstrap's next
+   shade, on every row alike. */
+.table, .lnl-rows, .lnl-links, .lnl-stats {
     --lnl-row-red: #b02a37;
     --lnl-row-green: #146c43;
     --bs-link-color-rgb: 11, 94, 215;
     --bs-link-hover-color-rgb: 10, 88, 202;
 }
-[data-bs-theme="dark"] :is(.table, .lnl-rows, .lnl-links) {
+[data-bs-theme="dark"] :is(.table, .lnl-rows, .lnl-links, .lnl-stats) {
     --lnl-row-red: #ea868f;
     --lnl-row-green: #75b798;
     --bs-link-color-rgb: 110, 168, 254;
     --bs-link-hover-color-rgb: 139, 185, 254;
 }
-:is(.table, .lnl-rows, .lnl-links) .text-danger { color: var(--lnl-row-red) !important; }
-:is(.table, .lnl-rows, .lnl-links) .text-success { color: var(--lnl-row-green) !important; }
+:is(.table, .lnl-rows, .lnl-links, .lnl-stats) .text-danger { color: var(--lnl-row-red) !important; }
+:is(.table, .lnl-rows, .lnl-links, .lnl-stats) .text-success { color: var(--lnl-row-green) !important; }
 
 /* ---- Stat tiles --------------------------------------------------------------------
-   Finance's tile: a figure with its label in small capitals and a line of context under it. */
+   A figure with its label in small capitals and a line of context under it. Inside a panel,
+   above the table they sum up, tiles are smaller and have no gap below them: the panel's own
+   padding gives one. */
 .lnl-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
-.lnl-stat { flex: 1 1 150px; padding: 10px 14px; border: 1px solid var(--lnl-border); border-radius: var(--bs-border-radius); background: var(--lnl-surface); }
+.lnl-stat { flex: 1 1 160px; padding: 12px 14px; border: 1px solid var(--lnl-border); border-radius: var(--bs-border-radius); background: var(--lnl-surface); }
 .lnl-stat:only-child { flex: 0 1 320px; }
 .lnl-stat-label { margin-bottom: 4px; font-size: var(--lnl-fs-label); font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--bs-secondary-color); }
 .lnl-stat-value { font-size: 1.5714rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.lnl-stat-value.is-text { font-size: var(--lnl-fs-panel); line-height: 1.6; }  /* words, not a figure: who a bill went to */
 .lnl-stat-sub { margin-top: 2px; font-size: var(--lnl-fs-caption); color: var(--bs-secondary-color); }
+.card-body .lnl-stats { margin-bottom: 0; }
+.card-body .lnl-stat { padding: 10px 12px; background: var(--lnl-surface-faint); }
+.card-body .lnl-stat-value:not(.is-text) { font-size: 1.3571rem; }
+.card-body .lnl-stat-value a { color: inherit; }
 
 /* ---- Panels (cards) -----------------------------------------------------------
-   Finance's panel: a thin border, a quiet heading, no shadow. */
+   A thin border, a quiet heading, no shadow. The heading is a row: its title at the left,
+   and a note (lnl-card-note), a link or a compact button at the right. */
 .card {
     --bs-card-border-color: var(--lnl-border);
     --bs-card-border-radius: var(--bs-border-radius);
@@ -402,7 +439,18 @@ code {
     --bs-card-spacer-x: 14px;
     --bs-card-bg: var(--lnl-surface);
 }
-.card-header { border-bottom-color: var(--lnl-border-soft); font-size: var(--lnl-fs-panel); font-weight: 600; }
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom-color: var(--lnl-border-soft);
+    font-size: var(--lnl-fs-panel);
+    font-weight: 600;
+}
+.card-header code { font-weight: 400; }
+/* What follows the title is a quiet caption, whichever markup wrote it, so a heading never carries it in bold. */
+.lnl-card-note, .card-header .text-body-secondary { font-size: var(--lnl-fs-caption); font-weight: 400; color: var(--bs-secondary-color); }
 .card-header .card-title { font-size: var(--lnl-fs-panel); font-weight: 600; }
 .card-footer { background: var(--lnl-surface-soft); }
 
@@ -415,20 +463,20 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 
 /* ---- Navbar: dark, with LNL yellow ------------------------------------------ */
 .navbar.lnl-navbar {  /* .navbar. to outrank Bootstrap's .navbar[data-bs-theme=dark] */
-    --bs-navbar-color: #ffe303;
-    --bs-navbar-hover-color: #fff38a;
-    --bs-navbar-active-color: #ffffff;
-    --bs-navbar-brand-color: #ffe303;
-    --bs-navbar-brand-hover-color: #fff38a;
-    --bs-navbar-toggler-border-color: rgba(255, 227, 3, .4);
-    background-color: #1c1c1c;
-    border-bottom: 1px solid #000;
+    --bs-navbar-color: var(--lnl-yellow);
+    --bs-navbar-hover-color: var(--lnl-yellow-soft);
+    --bs-navbar-active-color: var(--lnl-on-solid);
+    --bs-navbar-brand-color: var(--lnl-yellow);
+    --bs-navbar-brand-hover-color: var(--lnl-yellow-soft);
+    --bs-navbar-toggler-border-color: color-mix(in srgb, var(--lnl-yellow) 40%, transparent);
+    background-color: var(--lnl-navbar);
+    border-bottom: 1px solid var(--lnl-navbar-edge);
 }
-.lnl-navbar .navbar-text { color: #bbb; }
-.lnl-navbar .navbar-text a { color: #ffe303; }
+.lnl-navbar .navbar-text { color: var(--lnl-navbar-quiet); }
+.lnl-navbar .navbar-text a { color: var(--lnl-yellow); }
 /* Log out is a form button (Django 5 only logs out on a POST), drawn like the links beside it. */
 .lnl-navbar .navbar-text .lnl-navbar-link-button {
-    color: #ffe303;
+    color: var(--lnl-yellow);
     padding: 0;
     border: 0;
     font-size: inherit;
@@ -442,7 +490,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
    rows never wrap: on a narrow screen they scroll sideways, so every page keeps one
    line of navigation rather than a stack of them. */
 .lnl-navbar .navbar-nav .nav-link { padding-left: .75rem; padding-right: .75rem; }
-.lnl-navbar .navbar-nav .nav-link.active { box-shadow: inset 0 -3px 0 #ffe303; }
+.lnl-navbar .navbar-nav .nav-link.active { box-shadow: inset 0 -3px 0 var(--lnl-yellow); }
 @media (max-width: 991.98px) {
     .lnl-navbar .navbar-nav .nav-link.active { box-shadow: none; font-weight: 700; }
 }
@@ -450,7 +498,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-search { position: relative; }
 .lnl-search > .bi {
     position: absolute; left: .6rem; top: 50%; transform: translateY(-50%);
-    color: #8a8a8a; pointer-events: none;
+    color: var(--lnl-navbar-faint); pointer-events: none;
 }
 .lnl-search .form-control { padding-left: 1.9rem; min-width: 14rem; }
 
@@ -478,8 +526,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     flex-wrap: nowrap;
     white-space: nowrap;
 }
-.lnl-tabs .nav-link.active { border-bottom-color: #8f7600; }
-[data-bs-theme="dark"] .lnl-tabs .nav-link.active { border-bottom-color: #ffe303; }
+.lnl-tabs .nav-link.active { border-bottom-color: var(--lnl-tab-line); }
 .lnl-area-actions { flex: 0 0 auto; display: flex; gap: .4rem; }
 
 .lnl-viewbar {
@@ -516,8 +563,8 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 }
 
 /* ---- Page header: where you are, what this is, and what you can do from here ------
-   The same header on every page, finance's included (finance/base_titled.html draws it
-   from its own blocks). See docs/develop/front-end.rst, "Page headers". */
+   base_admin.html draws it for every page, finance's included, and a page fills in its
+   blocks. See docs/develop/front-end.rst, "Page headers". */
 .lnl-page-head {
     display: flex;
     flex-wrap: wrap;
@@ -532,7 +579,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-page-back { display: inline-block; margin-bottom: .15rem; font-size: var(--lnl-fs-caption); }
 .lnl-page-title { margin: 0; font-size: var(--lnl-fs-title); font-weight: 600; line-height: 1.25; }
 .lnl-page-sub { margin-top: .15rem; color: var(--bs-secondary-color); }
-.lnl-page-sub:empty { display: none; }
+.lnl-page-sub:empty, .lnl-page-actions:empty { display: none; }
 .lnl-page-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
 
 /* ---- Sections and row lists (Home, and any page that lists things to act on) ------
@@ -727,13 +774,12 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-filter { display: flex; align-items: center; gap: .4rem; }
 .lnl-filter > label, .lnl-filter-label { margin: 0; font-weight: 600; font-size: var(--lnl-fs-body); }
 .lnl-filter .form-control { width: auto; }
-.lnl-empty-state {
-    padding: 2rem 1rem;
-    border: 1px dashed var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    color: var(--bs-secondary-color);
-    text-align: center;
-}
+/* A list with nothing in it. On the page it is a dashed box; inside a panel or a table, which has edges of
+   its own, it is only the words. */
+.lnl-empty-state { color: var(--bs-secondary-color); text-align: center; }
+.lnl-empty-state:not(td) { padding: 2rem 1rem; border: 1px dashed var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.card .lnl-empty-state:not(td) { margin-bottom: 0; padding: 24px 20px; border: 0; }
+.lnl-empty-state > .bi { display: block; margin-bottom: 8px; font-size: 1.7143rem; opacity: .5; }
 /* ---- Pager: the same under every long list (site_tmpl/partials/_pager.html) ------
    Pages on the left, "Go to page __ of N" on the right, so the far end of a long
    list is one step away, not a hundred. */
@@ -774,12 +820,12 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
     white-space: nowrap;
 }
 .lnl-page-title .lnl-status, .lnl-page-title .lnl-tag { vertical-align: .3em; }
-/* Alone in a table cell (a status column) a tag lines up with the column. */
-.table td > .lnl-tag:only-child, .table td > .lnl-status:only-child { margin-left: 0; }
+/* First in a table cell (a status column) a tag lines up with the column. */
+.table td > .lnl-tag:first-child, .table td > .lnl-status:first-child { margin-left: 0; }
 .lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
 .lnl-status-waiting { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
 .lnl-status-done { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); }
-.lnl-next-step { margin: .4rem 0 0; max-width: 70ch; }
+.lnl-next-step { margin: .4rem 0 0; max-width: 70ch; color: var(--bs-body-color); }
 .lnl-event-head { align-items: flex-start; padding-bottom: 1rem; border-bottom: 1px solid var(--bs-border-color); }
 .lnl-event-head .lnl-page-actions { padding-top: .25rem; }
 
@@ -788,6 +834,7 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 
 /* A small word next to a name: Personal, Delinquent, Test. */
 /* (Shape shared with .lnl-status, above.) */
+.lnl-tag[title] { cursor: help; }
 .lnl-tag-danger { border-color: var(--lnl-alert-border); background: var(--lnl-alert-bg); color: var(--lnl-alert); }
 .lnl-tag-warn { border-color: var(--lnl-warn-border); background: var(--lnl-warn-bg); color: var(--lnl-warn); }
 .lnl-tag-ok { border-color: var(--lnl-ok-border); background: var(--lnl-ok-bg); color: var(--lnl-ok); }
@@ -834,7 +881,6 @@ tr.lnl-row-projection > *::after {
     --bs-badge-border-radius: var(--bs-border-radius);
     letter-spacing: .2px;
 }
-.lnl-num { font-variant-numeric: tabular-nums; }
 .lnl-filter .lnl-find { width: 100%; max-width: 28rem; }
 .lnl-filter:has(> .lnl-find) { flex: 0 1 28rem; }
 /* Links to the sections of a page, side by side, divided by a dot. */
@@ -901,8 +947,7 @@ label, .form-label { font-weight: 700; }
 .card-header .card-title { margin-bottom: 0; }
 .card > .table, .card > .table-responsive > .table, .card > .list-group { margin-bottom: 0; }
 .card > .table > :not(caption) > tr:first-child > * { border-top-width: 0; }
-/* Panels had a 20px gap below them; cards keep it. */
-.card { margin-bottom: 1.43rem; }
+.card { margin-bottom: 18px; }
 .card .card:last-child, .modal .card:last-child { margin-bottom: 0; }
 
 /* A stack of folding cards (Bootstrap 3's panel-group) sits close together. */
@@ -965,7 +1010,7 @@ label, .form-label { font-weight: 700; }
 .ui-menu .ui-menu-item-wrapper.ui-state-active, .ui-menu .ui-menu-item a.ui-state-active {
     background: var(--bs-primary);
     border-color: var(--bs-primary);
-    color: #fff;
+    color: var(--lnl-on-solid);
 }
 
 /* EasyMDE (meeting minutes, agendas) */
@@ -1020,7 +1065,7 @@ label, .form-label { font-weight: 700; }
     font-size: var(--lnl-fs-body);
 }
 .fc .fc-button { padding: 5px 10px; font-size: var(--lnl-fs-caption); font-weight: 600; border-radius: var(--bs-border-radius); }
-.fc .fc-button-primary:not(:disabled).fc-button-active, .fc .fc-button-primary:not(:disabled):active { color: #fff; }
+.fc .fc-button-primary:not(:disabled).fc-button-active, .fc .fc-button-primary:not(:disabled):active { color: var(--lnl-on-solid); }
 .fc .fc-toolbar-title { font-size: var(--lnl-fs-section); font-weight: 600; }
 .fc .fc-daygrid-block-event .fc-event-time, .fc .fc-daygrid-block-event .fc-event-title { padding-left: 5px; }
 .lnl-calendar .fc-view-harness.fc-view-harness-active { overflow: visible; height: 70vh !important; }
@@ -1035,7 +1080,7 @@ label, .form-label { font-weight: 700; }
 .cal-status-other { background-color: var(--lnl-cal-other); border-color: var(--lnl-cal-other); }
 /* The key under a calendar: one chip per colour. */
 .lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }
-.lnl-cal-key .lnl-tag { margin: 0; border: 0; color: #fff; }
+.lnl-cal-key .lnl-tag { margin: 0; border: 0; color: var(--lnl-on-solid); }
 /* A calendar event's fill is its status, so projection is the same purple bar at its left, with a hairline of the
    page's background between the two colours. */
 .fc .cal-projection {
@@ -1097,8 +1142,8 @@ label, .form-label { font-weight: 700; }
 /* The top bar's box: a drop-down of pages and records while you type. */
 .lnl-search kbd {
     position: absolute; right: .5rem; top: 50%; transform: translateY(-50%);
-    padding: 0 .35rem; border: 1px solid rgba(255, 255, 255, .35); border-radius: .25rem;
-    background: transparent; color: rgba(255, 255, 255, .7); font-size: var(--lnl-fs-label); line-height: 1.4;
+    padding: 0 .35rem; border: 1px solid color-mix(in srgb, var(--lnl-on-solid) 35%, transparent); border-radius: .25rem;
+    background: transparent; color: color-mix(in srgb, var(--lnl-on-solid) 70%, transparent); font-size: var(--lnl-fs-label); line-height: 1.4;
     pointer-events: none;
 }
 .lnl-search .form-control:focus ~ kbd, .lnl-search .form-control:not(:placeholder-shown) ~ kbd { display: none; }
@@ -1145,7 +1190,7 @@ label, .form-label { font-weight: 700; }
    Columns menu (lnl.js) hides what you don't need. On a phone each event becomes a
    short stack of labelled lines instead of a table you scroll sideways (#398). */
 .lnl-table-wrap { overflow-x: auto; }
-.lnl-table-wrap > .lnl-table { margin-bottom: 0; }
+.lnl-table-wrap > .lnl-table, .card-body > .lnl-table:last-child { margin-bottom: 0; }
 .lnl-table > thead th { white-space: nowrap; vertical-align: bottom; }
 .lnl-sort { color: inherit; text-decoration: none; }
 .lnl-sort:hover, .lnl-sort:focus-visible { color: var(--bs-emphasis-color); text-decoration: underline; }
@@ -1193,7 +1238,7 @@ label, .form-label { font-weight: 700; }
         left: 0;
         border-left: 3px solid var(--lnl-projection);
     }
-    .lnl-table-wrap { overflow-x: visible; }
+    .lnl-table-wrap:has(> .lnl-stack-table) { overflow-x: visible; }
 }
 
 /* Cancel sits beside Save (lnl.js puts it there). */
@@ -1207,14 +1252,14 @@ label, .form-label { font-weight: 700; }
 .btn.lnl-x {
     min-width: 24px;
     padding: 2px 6px;
-    font-size: 16px;
+    font-size: var(--lnl-fs-section);
     font-weight: 600;
     line-height: 1;
     text-decoration: none;
 }
 .btn.lnl-x:hover,
 .btn.lnl-x:focus { background: var(--lnl-alert-bg); text-decoration: none; }
-.btn.lnl-x .bi { font-size: 12px; }
+.btn.lnl-x .bi { font-size: var(--lnl-fs-caption); }
 .lnl-x-col { width: 40px; }
 .lnl-row-flag { display: none; }
 .lnl-row-remove { text-align: right; }
@@ -1279,8 +1324,9 @@ label, .form-label { font-weight: 700; }
     white-space: nowrap;
 }
 
-/* Nothing here: the grey dash (lnldb_tags or_dash; finance's .fin-na is the same mark). */
-.lnl-na, .fin-na { color: var(--lnl-faint); }
+/* Nothing here, or a figure that doesn't apply: the grey dash (lnldb_tags or_dash). */
+.lnl-na { color: var(--lnl-faint); }
+.lnl-na[title] { cursor: help; }
 
 /* A readable column for a page that is a short message (signed out, access denied, onboarding). */
 .lnl-measure { max-width: 650px; margin-left: auto; margin-right: auto; }

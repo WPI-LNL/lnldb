@@ -6,6 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
+| [shared-pieces.md](shared-pieces.md): one page header for the whole site, finance on the shared panels, tiles, tables and tags, and tests that notice a page that drifts | All steps built, waiting for review, on `claudes-plan` |
 | [documentation.md](documentation.md): audit of missing and confusing docs, docstrings across every app, an architecture page, a CLAUDE.md per area, and every comment in the maintainer's style | All phases built, waiting for review, on `claudes-plan` |
 | [home-and-preferences.md](home-and-preferences.md): quick links edited in the admin and shown by group, Home sections chosen in the admin, new Home sections, a rebuilt Preferences page | Done (409ba2a..6ffb802), on `home-quicklinks` |
 | [trainings-cleanup.md](trainings-cleanup.md): per-person training expiry, editing trainings in the site, revoke with a reason and undo, above-stage flag on the type | Done (f252d43..phase 3), on `trainings-cleanup` |

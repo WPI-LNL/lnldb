@@ -143,7 +143,7 @@
                     data: spec.data,
                     backgroundColor: spec.colors,
                     borderWidth: 1,
-                    borderColor: token('--fin-surface') || '#fff'
+                    borderColor: token('--lnl-surface')
                 }]
             },
             options: {
@@ -182,13 +182,13 @@
                     {
                         label: 'Money in',
                         data: data.cash_flow.revenue,
-                        backgroundColor: '#59A14F',
+                        backgroundColor: token('--lnl-ok-strong'),
                         borderWidth: 0
                     },
                     {
                         label: 'Money out',
                         data: data.cash_flow.expense,
-                        backgroundColor: '#E15759',
+                        backgroundColor: token('--lnl-alert-strong'),
                         borderWidth: 0
                     }
                 ]
@@ -212,7 +212,7 @@
                             fontSize: 11,
                             callback: function (value) { return compact(value); }
                         },
-                        gridLines: { color: token('--fin-border-soft') || '#eceff1' }
+                        gridLines: { color: token('--lnl-border-soft') }
                     }]
                 },
                 tooltips: {
@@ -239,9 +239,9 @@
     document.addEventListener('lnl:theme', function () {
         charts.forEach(function (chart) {
             if (chart.config.type === 'doughnut') {
-                chart.data.datasets[0].borderColor = token('--fin-surface');
+                chart.data.datasets[0].borderColor = token('--lnl-surface');
             } else if (chart.options.scales) {
-                chart.options.scales.yAxes[0].gridLines.color = token('--fin-border-soft');
+                chart.options.scales.yAxes[0].gridLines.color = token('--lnl-border-soft');
             }
             chart.update();
         });

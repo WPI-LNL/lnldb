@@ -1,11 +1,12 @@
 {% extends 'base_admin.html' %}
 {% load static %}
 {% load crispy_forms_tags %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
 
-{% block content %}
+{% block page %}
     <div class="row">
         <div class="col-md-12">
-                <div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ msg }}</h1></div></div>
                 <h4>Current crew </h4>
                 <table class="table">
                     {% for crew in event.crew.all %}

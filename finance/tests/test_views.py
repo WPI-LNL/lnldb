@@ -167,7 +167,7 @@ class PermissionTests(FinanceViewTestCase):
         queue = reverse('finance:queue')
         self.assertContains(self.client.get(queue), 'fin-import-panel is-folded')
         response = self.client.get(queue + '?import=1')
-        self.assertContains(response, 'class="fin-panel fin-import-panel"')
+        self.assertContains(response, 'class="card fin-import-panel"')
         self.assertContains(response, 'aria-expanded="true"')
 
     def test_import_link_shows_no_panel_to_someone_who_cannot_import(self):
@@ -974,7 +974,7 @@ class ProjectExplorerTests(FinanceViewTestCase):
         ProjectTag.objects.filter(pk=self.child.pk).update(archived=True)
         response = self.client.get(reverse('finance:projects-detail', args=[self.child.pk]))
         self.assertContains(response, '<details class="fin-panel-fold" open>')
-        self.assertContains(response, '<span class="fin-tag">Archived</span>')
+        self.assertContains(response, '<span class="lnl-tag">Archived</span>')
 
     def test_a_projection_project_has_the_projection_bar(self):
         ProjectTag.objects.filter(pk=self.parent.pk).update(is_projection=True)

@@ -1,27 +1,27 @@
 {# Every multi-bill, newest first: what each covers, what it comes to, and where it stands. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:billing' %}">&larr; Billing</a>{% endblock %}
-{% block fin_title %}Multi-bills{% endblock %}
-{% block fin_actions %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:billing' %}">&larr; Billing</a>{% endblock %}
+{% block page_title %}Multi-bills{% endblock %}
+{% block page_actions %}
     <a href="{% url 'finance:multibill-new' %}" class="btn btn-primary">
         <span class="bi bi-plus-lg"></span> New multi-bill
     </a>
 {% endblock %}
 
-{% block fin_content %}
-    <div class="fin-panel">
+{% block page %}
+    <div class="card">
         {% if page.object_list %}
-            <div class="fin-table-wrap">
-                <table class="table fin-table">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table">
                     <thead>
                     <tr>
                         <th>Multi-bill</th>
                         <th>Bill to</th>
                         <th>Events</th>
                         <th>Billed</th>
-                        <th class="fin-num">Total</th>
+                        <th class="lnl-num">Total</th>
                         <th>Last sent</th>
                         <th>Paid</th>
                         <th></th>
@@ -31,21 +31,21 @@
                     {% for bill in page.object_list %}
                         <tr>
                             <td><a href="{% url 'finance:multibill-detail' bill.pk %}">{{ bill.display_name }}</a></td>
-                            <td>{% if bill.org %}{{ bill.org.retname }}{% else %}<span class="fin-muted">not set</span>{% endif %}</td>
+                            <td>{% if bill.org %}{{ bill.org.retname }}{% else %}<span class="text-body-secondary">not set</span>{% endif %}</td>
                             <td>
                                 {% for event in bill.events.all %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </td>
                             <td>{{ bill.date_billed|date:"M j, Y" }}</td>
-                            <td class="fin-num">{{ bill.amount|money }}</td>
+                            <td class="lnl-num">{{ bill.amount|money }}</td>
                             <td>
-                                {% if bill.last_sent %}{{ bill.last_sent|date:"M j, Y" }}{% if bill.sent_by_hand %} <small class="fin-muted">not by email</small>{% endif %}
+                                {% if bill.last_sent %}{{ bill.last_sent|date:"M j, Y" }}{% if bill.sent_by_hand %} <small class="text-body-secondary">not by email</small>{% endif %}
                                 {% else %}<span class="text-warning">Never</span>{% endif %}
                             </td>
                             <td>
                                 {% if bill.date_paid %}{{ bill.date_paid|date:"M j, Y" }}
-                                {% else %}<span class="fin-muted">Unpaid</span>{% endif %}
+                                {% else %}<span class="text-body-secondary">Unpaid</span>{% endif %}
                             </td>
-                            <td class="text-end fin-nowrap">
+                            <td class="text-end text-nowrap">
                                 <a href="{% url 'finance:multibill-email' bill.pk %}" class="btn btn-outline-secondary">Email client</a>
                                 {% if not bill.date_paid and not bill.closed_events %}
                                     <a href="{% url 'finance:multibill-paid' bill.pk %}?next={{ request.get_full_path|urlencode }}"
@@ -59,10 +59,10 @@
                 </table>
             </div>
             {% if page.has_other_pages %}
-                <div class="fin-panel-body">{% pager page %}</div>
+                <div class="card-body">{% pager page %}</div>
             {% endif %}
         {% else %}
-            <div class="fin-empty">
+            <div class="lnl-empty-state">
                 <span class="bi bi-inbox"></span>
                 No multi-bills yet. A multi-bill covers several events with one invoice, such as a term of films.
             </div>

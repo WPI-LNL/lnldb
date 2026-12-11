@@ -9,23 +9,17 @@
     drawn on screen (#1034). meetings.forms.MeetingAdditionForm has the rules.
 {% endcomment %}
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            {% if meeting %}
-                <a class="lnl-page-back" href="{{ back_url }}">&larr; {{ meeting.name }}</a>
-            {% else %}
-                <a class="lnl-page-back" href="{{ back_url }}">&larr; Meetings</a>
-            {% endif %}
-            <h1 class="lnl-page-title">{{ msg }}</h1>
-            {% if meeting %}
-                <div class="lnl-page-sub lnl-jumps">
-                    <a href="#when">When and where</a><a href="#attendance">Attendance</a><a href="#agenda-section">Agenda</a><a href="#minutes-section">Minutes</a><a href="#files">Files</a>
-                </div>
-            {% endif %}
-        </div>
-    </div>
+{% block page_back %}
+    {% if meeting %}
+        <a class="lnl-page-back" href="{{ back_url }}">&larr; {{ meeting.name }}</a>
+    {% else %}
+        <a class="lnl-page-back" href="{{ back_url }}">&larr; Meetings</a>
+    {% endif %}
+{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}{% if meeting %}<span class="lnl-jumps"><a href="#when">When and where</a><a href="#attendance">Attendance</a><a href="#agenda-section">Agenda</a><a href="#minutes-section">Minutes</a><a href="#files">Files</a></span>{% endif %}{% endblock %}
 
+{% block page %}
     <form method="post" enctype="multipart/form-data" class="lnl-form-page lnl-meeting-form" novalidate
           data-defaults-id="meeting-defaults">
         {% csrf_token %}

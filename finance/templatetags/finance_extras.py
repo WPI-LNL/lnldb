@@ -20,6 +20,7 @@ from django.contrib.staticfiles.storage import staticfiles_storage
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
+from data.templatetags.lnldb_tags import or_dash
 from finance.models import dollars
 
 register = template.Library()
@@ -74,7 +75,7 @@ def money(value, show_sign=False):
     yet) is ``?``. Plain text, so it is safe inside an attribute or an email.
 
     A figure that does not apply to its row is not a value at all, so the
-    template writes the grey dash for it (``.fin-na``).
+    template writes the grey dash for it (``.lnl-na``).
     """
     if value is None or value == '':
         return '?'
@@ -315,12 +316,11 @@ def sort_indicator(context, column):
     return mark_safe('<span class="fin-sort-arrow">%s</span>' % arrow)
 
 
-# The site's tag (lnl-theme.css), so the event page, which does not load
-# finance.css, draws the same mark; fin-tag and its is-* tone on a finance page.
-BADGE_PLAIN = 'lnl-tag fin-tag'
-BADGE_OK = 'lnl-tag lnl-tag-ok fin-tag is-ok'
-BADGE_WARN = 'lnl-tag lnl-tag-warn fin-tag is-warn'
-BADGE_INFO = 'lnl-tag lnl-tag-info fin-tag is-info'
+#: The site's tag (lnl-theme.css), and its tones.
+BADGE_PLAIN = 'lnl-tag'
+BADGE_OK = 'lnl-tag lnl-tag-ok'
+BADGE_WARN = 'lnl-tag lnl-tag-warn'
+BADGE_INFO = 'lnl-tag lnl-tag-info'
 
 
 @register.filter
@@ -337,13 +337,8 @@ def entry_badge(entry):
                        mapping.get(entry.entry_type, BADGE_PLAIN), entry.get_entry_type_display())
 
 
-@register.filter
-def or_dash(value):
-    """
-    The value, or the grey dash of something that does not apply to this row:
-    the same mark a figure gets, so a blank reads the same across a table.
-    """
-    return value if value else mark_safe('<span class="fin-na">—</span>')
+#: The site's grey dash for a blank, under the same name, so a finance template need not load both libraries.
+register.filter('or_dash', or_dash)
 
 
 @register.filter

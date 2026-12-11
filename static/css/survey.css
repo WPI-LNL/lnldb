@@ -1,9 +1,9 @@
 .striped .line:nth-child(odd){
-	background-color: #e2e2e2;
+	background-color: var(--lnl-row-alt);
 }
 
 .striped .form-group:nth-child(odd){
-	background-color: #e2e2e2;
+	background-color: var(--lnl-row-alt);
 	padding-top: 1%;
 }
 

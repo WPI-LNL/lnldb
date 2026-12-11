@@ -1,14 +1,14 @@
 {# The Billing page: every bill by the stage it is at, longest-waiting first, with the next thing to do about it. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load projection_marks %}
 
-{% block fin_title %}Billing{% endblock %}
-{% block fin_actions %}
+{% block page_title %}Billing{% endblock %}
+{% block page_actions %}
     <a href="{% url 'finance:multibill-list' %}" class="btn btn-outline-secondary">All multi-bills</a>
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <ul class="nav nav-tabs fin-subnav d-print-none">
         {% for tab in tabs %}
             <li class="nav-item">
@@ -17,7 +17,7 @@
         {% endfor %}
     </ul>
 
-    <p class="fin-muted">
+    <p class="text-body-secondary">
         {{ stage_help }}
         {% if elsewhere %}
             <a href="{% filter_url fiscal_year='' %}&amp;stage={{ stage }}">{{ elsewhere }} more from other years.</a>
@@ -44,17 +44,17 @@
         {% endcomment %}
         <form method="get" action="{% url 'finance:multibill-new' %}">
             {% if ready.not_sent %}
-                <div class="fin-panel">
-                    <div class="fin-panel-head"><span>Bills made but never sent</span></div>
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table">
+                <div class="card">
+                    <div class="card-header"><span>Bills made but never sent</span></div>
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table">
                             <thead>
                             <tr>
                                 <th>Bill</th>
                                 <th>Client</th>
                                 <th>Made</th>
-                                <th class="fin-num">Amount</th>
-                                <th class="fin-num" title="Days since the bill was made">Days</th>
+                                <th class="lnl-num">Amount</th>
+                                <th class="lnl-num" title="Days since the bill was made">Days</th>
                                 <th></th>
                             </tr>
                             </thead>
@@ -64,14 +64,14 @@
                                 <tr class="{{ item|projection_class:films }}">
                                     <td>
                                         <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
-                                        <span class="fin-tag is-warn">Not sent</span>
-                                        {% if item.is_multibill %}<span class="fin-tag">Multi-bill</span>{% endif %}
+                                        <span class="lnl-tag lnl-tag-warn">Not sent</span>
+                                        {% if item.is_multibill %}<span class="lnl-tag">Multi-bill</span>{% endif %}
                                     </td>
                                     <td>{{ item.client.retname|or_dash }}</td>
-                                    <td class="fin-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
-                                    <td class="fin-num">{{ item.amount|money }}</td>
-                                    <td class="fin-num">{{ item.days }}</td>
-                                    <td class="text-end fin-nowrap">
+                                    <td class="text-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
+                                    <td class="lnl-num">{{ item.amount|money }}</td>
+                                    <td class="lnl-num">{{ item.days }}</td>
+                                    <td class="text-end text-nowrap">
                                         {% comment %}
                                             Emailing is the usual next step, not the only one: a bill
                                             handed over some other way can be marked sent, take the
@@ -94,19 +94,19 @@
                 </div>
             {% endif %}
 
-            <div class="fin-panel">
-                <div class="fin-panel-head"><span>Bill on its own</span></div>
+            <div class="card">
+                <div class="card-header"><span>Bill on its own</span></div>
                 {% if ready.alone %}
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table">
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table">
                             <thead>
                             <tr>
                                 <th style="width:1%;"></th>
                                 <th>Event</th>
                                 <th>Client</th>
                                 <th>Event date</th>
-                                <th class="fin-num" title="What the event would be billed today">Price</th>
-                                <th class="fin-num" title="Days since the event was reviewed for billing">Days</th>
+                                <th class="lnl-num" title="What the event would be billed today">Price</th>
+                                <th class="lnl-num" title="Days since the event was reviewed for billing">Days</th>
                                 <th></th>
                             </tr>
                             </thead>
@@ -118,14 +118,14 @@
                                     <td>
                                         <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         {% if item.suggest_no_bill %}
-                                            <span class="fin-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
+                                            <span class="lnl-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                         {% endif %}
                                     </td>
                                     <td>{{ item.client.retname|or_dash }}</td>
-                                    <td class="fin-nowrap">{{ item.date|date:"M j, Y" }}</td>
-                                    <td class="fin-num">{{ item.price_now|money }}</td>
-                                    <td class="fin-num">{{ item.days }}</td>
-                                    <td class="text-end fin-nowrap">
+                                    <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
+                                    <td class="lnl-num">{{ item.price_now|money }}</td>
+                                    <td class="lnl-num">{{ item.days }}</td>
+                                    <td class="text-end text-nowrap">
                                         {% if item.suggest_no_bill %}
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-primary">No bill needed</a>
                                             <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill</a>
@@ -140,22 +140,22 @@
                         </table>
                     </div>
                 {% else %}
-                    <div class="fin-empty"><span class="bi bi-inbox"></span>No event is waiting to be billed on its own.</div>
+                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>No event is waiting to be billed on its own.</div>
                 {% endif %}
             </div>
 
-            <div class="fin-panel" id="bulk">
-                <div class="fin-panel-head"><span>Bill in bulk</span></div>
+            <div class="card" id="bulk">
+                <div class="card-header"><span>Bill in bulk</span></div>
                 {% if ready.bulk %}
-                    <div class="fin-table-wrap">
-                        <table class="table fin-table">
+                    <div class="lnl-table-wrap">
+                        <table class="table table-hover lnl-table">
                             <thead>
                             <tr>
                                 <th style="width:1%;"></th>
                                 <th>Event</th>
                                 <th>Event date</th>
-                                <th class="fin-num" title="What the event would be billed today">Price</th>
-                                <th class="fin-num" title="Days since the event was reviewed for billing">Days</th>
+                                <th class="lnl-num" title="What the event would be billed today">Price</th>
+                                <th class="lnl-num" title="Days since the event was reviewed for billing">Days</th>
                                 <th></th>
                             </tr>
                             </thead>
@@ -164,9 +164,9 @@
                                 <tr class="table-active">
                                     <td colspan="3">
                                         <strong>{{ group.client.retname|default:"No client on file" }}</strong>
-                                        <span class="fin-muted">&middot; {{ group.items|length }} event{{ group.items|length|pluralize }}</span>
+                                        <span class="text-body-secondary">&middot; {{ group.items|length }} event{{ group.items|length|pluralize }}</span>
                                     </td>
-                                    <td class="fin-num"><strong>{{ group.total|money }}</strong></td>
+                                    <td class="lnl-num"><strong>{{ group.total|money }}</strong></td>
                                     <td></td>
                                     <td class="text-end">
                                         <a href="{% url 'finance:multibill-new' %}?{% for item in group.items %}events={{ item.event.pk }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}"
@@ -180,13 +180,13 @@
                                         <td>
                                             <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                             {% if item.suggest_no_bill %}
-                                                <span class="fin-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
+                                                <span class="lnl-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                             {% endif %}
                                         </td>
-                                        <td class="fin-nowrap">{{ item.date|date:"M j, Y" }}</td>
-                                        <td class="fin-num">{{ item.price_now|money }}</td>
-                                        <td class="fin-num">{{ item.days }}</td>
-                                        <td class="text-end fin-nowrap">
+                                        <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
+                                        <td class="lnl-num">{{ item.price_now|money }}</td>
+                                        <td class="lnl-num">{{ item.days }}</td>
+                                        <td class="text-end text-nowrap">
                                             <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn {% if item.suggest_no_bill %}btn-primary{% else %}btn-link{% endif %}">No bill needed</a>
                                             <a href="{% url 'finance:bill-new' item.event.pk %}" class="btn btn-link">Bill on its own</a>
                                         </td>
@@ -197,21 +197,21 @@
                         </table>
                     </div>
                 {% else %}
-                    <div class="fin-empty"><span class="bi bi-inbox"></span>No event marked to be billed in bulk is waiting.</div>
+                    <div class="lnl-empty-state"><span class="bi bi-inbox"></span>No event marked to be billed in bulk is waiting.</div>
                 {% endif %}
             </div>
 
             {% if ready.alone or ready.bulk %}
-                <div class="text-end d-print-none fin-mb-20">
+                <div class="text-end d-print-none mb-4">
                     <button type="submit" class="btn btn-primary">Make a multi-bill of the ticked events</button>
                 </div>
             {% endif %}
         </form>
 
     {% elif stage == 'no-bill-needed' and rows %}
-        <div class="fin-panel">
-            <div class="fin-table-wrap">
-                <table class="table fin-table">
+        <div class="card">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table">
                     <thead>
                     <tr>
                         {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every event"></th>{% endif %}
@@ -220,7 +220,7 @@
                         <th>Event date</th>
                         <th>Why</th>
                         <th>Decided</th>
-                        <th class="fin-num" title="Days since the decision">Days</th>
+                        <th class="lnl-num" title="Days since the decision">Days</th>
                         <th></th>
                     </tr>
                     </thead>
@@ -231,19 +231,19 @@
                             {% if can_close %}<td><input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}"></td>{% endif %}
                             <td><a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}</td>
                             <td>{{ item.client.retname|or_dash }}</td>
-                            <td class="fin-nowrap">{{ item.date|date:"M j, Y" }}</td>
+                            <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
                             <td>
                                 {{ item.no_bill.get_reason_display }}
-                                {% if item.no_bill.note %}<br><small class="fin-muted">{{ item.no_bill.note }}</small>{% endif %}
+                                {% if item.no_bill.note %}<br><small class="text-body-secondary">{{ item.no_bill.note }}</small>{% endif %}
                             </td>
-                            <td class="fin-nowrap">
+                            <td class="text-nowrap">
                                 {{ item.no_bill.decided_on|date:"M j, Y" }}
-                                {% if item.no_bill.decided_by %}<br><small class="fin-muted">{{ item.no_bill.decided_by.get_full_name|default:item.no_bill.decided_by.username }}</small>{% endif %}
+                                {% if item.no_bill.decided_by %}<br><small class="text-body-secondary">{{ item.no_bill.decided_by.get_full_name|default:item.no_bill.decided_by.username }}</small>{% endif %}
                             </td>
-                            <td class="fin-num">{{ item.days }}</td>
-                            <td class="text-end fin-nowrap">
+                            <td class="lnl-num">{{ item.days }}</td>
+                            <td class="text-end text-nowrap">
                                 <a href="{% url 'finance:no-bill-needed' item.event.pk %}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
-                                <form class="fin-inline" method="post" action="{% url 'finance:no-bill-needed-undo' item.event.pk %}">
+                                <form class="d-inline" method="post" action="{% url 'finance:no-bill-needed-undo' item.event.pk %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="next" value="{{ here }}">
                                     <button type="submit" class="btn btn-outline-secondary"><span class="bi bi-arrow-clockwise"></span> Undo</button>
@@ -260,37 +260,37 @@
             </div>
         </div>
         {% if can_close %}
-            <div class="text-end d-print-none fin-mb-20">
+            <div class="text-end d-print-none mb-4">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" onclick="return confirm('Close the ticked events? Closing locks each event for edits, and cannot be easily undone.');">Close the ticked events</button>
             </div>
         {% endif %}
 
     {% elif rows %}
-        <div class="fin-panel">
-            <div class="fin-table-wrap">
-                <table class="table fin-table">
+        <div class="card">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table">
                     <thead>
                     <tr>
                         {% if can_close %}<th style="width:1%;"><input type="checkbox" class="fin-close-all" aria-label="Tick every bill"></th>{% endif %}
                         <th>Bill</th>
                         <th>Client</th>
                         {% if stage == 'create-isd' %}
-                            <th class="fin-num">Amount</th>
+                            <th class="lnl-num">Amount</th>
                             <th>Worktag</th>
                             <th>Fund</th>
                             <th>Requester</th>
                             <th>Memo</th>
                         {% else %}
                             <th>Billed</th>
-                            <th class="fin-num">Amount</th>
+                            <th class="lnl-num">Amount</th>
                             {% if stage == 'waiting-on-client' %}<th>Last sent</th>{% endif %}
                             {% if stage == 'waiting-on-approval' %}<th>ISD</th><th>Worktag</th>{% endif %}
                             {% if stage == 'paid' %}<th>Paid</th>{% endif %}
                         {% endif %}
                         {% if stage != 'paid' %}
-                            <th class="fin-num" title="What is still owed, and for how many days since it was billed: the same figures as the Owed to LNL report">Owed</th>
+                            <th class="lnl-num" title="What is still owed, and for how many days since it was billed: the same figures as the Owed to LNL report">Owed</th>
                         {% endif %}
-                        <th class="fin-num" title="Days at this stage">Days</th>
+                        <th class="lnl-num" title="Days at this stage">Days</th>
                         <th></th>
                     </tr>
                     </thead>
@@ -310,30 +310,30 @@
                             <td>
                                 <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                 {% if item.is_multibill %}
-                                    <span class="fin-tag">Multi-bill</span>
-                                    <br><small class="fin-muted">{% for event in item.events %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+                                    <span class="lnl-tag">Multi-bill</span>
+                                    <br><small class="text-body-secondary">{% for event in item.events %}{{ event.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
                                 {% endif %}
                             </td>
                             <td>{{ item.client.retname|or_dash }}</td>
                             {% if stage == 'create-isd' %}
-                                <td class="fin-num fin-nowrap">
+                                <td class="lnl-num text-nowrap">
                                     {{ item.amount|money }}
                                     <button type="button" class="btn btn-link fin-copy" data-copy="{{ item.amount }}">Copy</button>
                                     {% if item.price_differs %}
-                                        <br><span class="fin-tag is-warn" title="The bill was made before the price changed. The ISD should charge what the client was billed, unless you send a new bill.">Now {{ item.price_now|money }}</span>
+                                        <br><span class="lnl-tag lnl-tag-warn" title="The bill was made before the price changed. The ISD should charge what the client was billed, unless you send a new bill.">Now {{ item.price_now|money }}</span>
                                     {% endif %}
                                 </td>
-                                <td class="fin-nowrap">
+                                <td class="text-nowrap">
                                     {{ item.worktag }}
                                     <button type="button" class="btn btn-link fin-copy" data-copy="{{ item.worktag }}">Copy</button>
                                     {% if item.worktag_disagrees %}
-                                        <br><span class="fin-tag is-warn" title="You recorded {{ item.bill.worktag_charged }} on the bill; the client's form says {{ item.client_worktag.0 }}">Form says {{ item.client_worktag.0 }}</span>
+                                        <br><span class="lnl-tag lnl-tag-warn" title="You recorded {{ item.bill.worktag_charged }} on the bill; the client's form says {{ item.client_worktag.0 }}">Form says {{ item.client_worktag.0 }}</span>
                                     {% endif %}
                                     {% if not item.is_multibill and item.event.workday_form_comments %}
-                                        <br><small class="fin-muted" title="What the client wrote with the worktag">&ldquo;{{ item.event.workday_form_comments }}&rdquo;</small>
+                                        <br><small class="text-body-secondary" title="What the client wrote with the worktag">&ldquo;{{ item.event.workday_form_comments }}&rdquo;</small>
                                     {% endif %}
                                 </td>
-                                <td class="fin-nowrap">
+                                <td class="text-nowrap">
                                     {{ item.fund|or_dash }}
                                     {% if item.fund %}<button type="button" class="btn btn-link fin-copy" data-copy="{{ item.fund }}">Copy</button>{% endif %}
                                 </td>
@@ -342,9 +342,9 @@
                                         {% if person %}
                                             {{ person.get_full_name|default:person.username }}
                                             <button type="button" class="btn btn-link fin-copy" data-copy="{{ person.get_full_name|default:person.username }}">Copy</button>
-                                            {% if person.email %}<br><small class="fin-muted">{{ person.email }}</small>{% endif %}
+                                            {% if person.email %}<br><small class="text-body-secondary">{{ person.email }}</small>{% endif %}
                                         {% else %}
-                                            <span class="fin-muted">No contact on file</span>
+                                            <span class="text-body-secondary">No contact on file</span>
                                         {% endif %}
                                     {% endwith %}
                                 </td>
@@ -353,40 +353,40 @@
                                     <button type="button" class="btn btn-link fin-copy" data-copy="{{ item.memo }}">Copy</button>
                                 </td>
                             {% else %}
-                                <td class="fin-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
-                                <td class="fin-num">
+                                <td class="text-nowrap">{{ item.bill.date_billed|date:"M j, Y" }}</td>
+                                <td class="lnl-num">
                                     {{ item.amount|money }}
                                     {% if item.isd_differs %}
-                                        <br><span class="fin-tag is-alert" title="The ISD was created for a different amount from what the bill now comes to. Change the ISD in Workday, then record the new amount.">ISD {{ item.bill.isd_amount|money }}</span>
+                                        <br><span class="lnl-tag lnl-tag-danger" title="The ISD was created for a different amount from what the bill now comes to. Change the ISD in Workday, then record the new amount.">ISD {{ item.bill.isd_amount|money }}</span>
                                     {% elif item.price_differs %}
-                                        <br><span class="fin-tag is-warn" title="A price changed after the bill was made.">Now {{ item.price_now|money }}</span>
+                                        <br><span class="lnl-tag lnl-tag-warn" title="A price changed after the bill was made.">Now {{ item.price_now|money }}</span>
                                     {% endif %}
                                 </td>
                                 {% if stage == 'waiting-on-client' %}
-                                    <td class="fin-nowrap">{{ item.last_sent|date:"M j, Y" }}{% if item.sent_by_hand %}<br><small class="fin-muted">Not by email{% if item.bill.sent_note %}: {{ item.bill.sent_note }}{% endif %}. <a href="{{ item.sent_url }}?next={{ here|urlencode }}">Change</a></small>{% endif %}</td>
+                                    <td class="text-nowrap">{{ item.last_sent|date:"M j, Y" }}{% if item.sent_by_hand %}<br><small class="text-body-secondary">Not by email{% if item.bill.sent_note %}: {{ item.bill.sent_note }}{% endif %}. <a href="{{ item.sent_url }}?next={{ here|urlencode }}">Change</a></small>{% endif %}</td>
                                 {% endif %}
                                 {% if stage == 'waiting-on-approval' %}
-                                    <td class="fin-nowrap">
+                                    <td class="text-nowrap">
                                         {% if item.bill.isd_number %}
                                             {{ item.bill.isd_number }}
-                                            <br><small class="fin-muted">{{ item.bill.isd_entered_on|date:"M j, Y" }}</small>
+                                            <br><small class="text-body-secondary">{{ item.bill.isd_entered_on|date:"M j, Y" }}</small>
                                         {% else %}
-                                            <span class="fin-muted" title="Marked entered into Workday before ISD numbers were recorded">not recorded</span>
+                                            <span class="text-body-secondary" title="Marked entered into Workday before ISD numbers were recorded">not recorded</span>
                                         {% endif %}
                                     </td>
-                                    <td class="fin-nowrap">{{ item.worktag|or_dash }}{% if item.fund %} <small class="fin-muted">{{ item.fund }}</small>{% endif %}</td>
+                                    <td class="text-nowrap">{{ item.worktag|or_dash }}{% if item.fund %} <small class="text-body-secondary">{{ item.fund }}</small>{% endif %}</td>
                                 {% endif %}
                                 {% if stage == 'paid' %}
-                                    <td class="fin-nowrap">
+                                    <td class="text-nowrap">
                                         {{ item.bill.date_paid|date:"M j, Y" }}
-                                        {% if item.bill.paid_note %}<br><small class="fin-muted">{{ item.bill.paid_note }}</small>{% endif %}
+                                        {% if item.bill.paid_note %}<br><small class="text-body-secondary">{{ item.bill.paid_note }}</small>{% endif %}
                                         {% if item.owed %}
                                             {% comment %}
                                                 Marked paid, but the payments filed from Workday come to
                                                 less than the bill: money still owed, as the Owed to LNL
                                                 report counts it, so it is not closed from here.
                                             {% endcomment %}
-                                            <br><span class="fin-tag is-warn" title="Marked paid, but the payments received come to {{ item.received|money }} of the {{ item.amount|money }} billed">{{ item.owed|money }} not received</span>
+                                            <br><span class="lnl-tag lnl-tag-warn" title="Marked paid, but the payments received come to {{ item.received|money }} of the {{ item.amount|money }} billed">{{ item.owed|money }} not received</span>
                                         {% endif %}
                                     </td>
                                 {% endif %}
@@ -396,20 +396,20 @@
                                     What is still owed and for how long, counted as the
                                     Owed to LNL report counts it, so the two agree.
                                 {% endcomment %}
-                                <td class="fin-num fin-nowrap">
+                                <td class="lnl-num text-nowrap">
                                     {% if item.owed is None %}
                                         <span class="fin-unknown" title="Not known: the event is from before the books start, so its payments were never imported.">?</span>
                                     {% elif item.covered %}
-                                        <span class="fin-tag is-ok" title="The payments received for it add up to the bill, the last on {{ item.last_payment|date:'M j, Y' }}.">Received in full</span>
+                                        <span class="lnl-tag lnl-tag-ok" title="The payments received for it add up to the bill, the last on {{ item.last_payment|date:'M j, Y' }}.">Received in full</span>
                                     {% else %}
                                         {{ item.owed|money }}
-                                        {% if item.received %}<br><small class="fin-muted">{{ item.received|money }} received</small>{% endif %}
-                                        {% if item.days_owed is not None %}<br><small class="fin-muted">{{ item.days_owed }} day{{ item.days_owed|pluralize }}</small>{% endif %}
+                                        {% if item.received %}<br><small class="text-body-secondary">{{ item.received|money }} received</small>{% endif %}
+                                        {% if item.days_owed is not None %}<br><small class="text-body-secondary">{{ item.days_owed }} day{{ item.days_owed|pluralize }}</small>{% endif %}
                                     {% endif %}
                                 </td>
                             {% endif %}
-                            <td class="fin-num" title="{% if item.since %}Since {{ item.since|date:'M j, Y' }}{% endif %}">{% if item.days is None %}<span class="fin-unknown" title="Not known: there is no record of when it reached this step">?</span>{% else %}{{ item.days }}{% endif %}</td>
-                            <td class="text-end fin-nowrap">
+                            <td class="lnl-num" title="{% if item.since %}Since {{ item.since|date:'M j, Y' }}{% endif %}">{% if item.days is None %}<span class="fin-unknown" title="Not known: there is no record of when it reached this step">?</span>{% else %}{{ item.days }}{% endif %}</td>
+                            <td class="text-end text-nowrap">
                                 {% if item.covered %}
                                     {% comment %}
                                         The money is in, whatever stage the bill was left at.
@@ -428,7 +428,7 @@
                                         Recording the ISD takes what this row shows. To charge
                                         anything else, Change opens the whole form.
                                     {% endcomment %}
-                                    <form method="post" action="{{ item.isd_url }}" class="lnl-form-inline fin-inline">
+                                    <form method="post" action="{{ item.isd_url }}" class="lnl-form-inline d-inline">
                                         {% csrf_token %}
                                         <input type="hidden" name="next" value="{{ here }}">
                                         <input type="hidden" name="worktag" value="{{ item.worktag }}">
@@ -462,26 +462,26 @@
             </div>
         </div>
         {% if stage == 'paid' and can_close %}
-            <div class="text-end d-print-none fin-mb-12">
+            <div class="text-end d-print-none mb-3">
                 <button type="submit" form="fin-close-form" class="btn btn-primary" onclick="return confirm('Close the ticked events? Closing locks each event for edits, and cannot be easily undone.');">Close the ticked events</button>
             </div>
-            <p class="fin-muted">
+            <p class="text-body-secondary">
                 Closing a multi-bill's row closes each of its events. A bill with less received in Workday than it was
                 billed for is not closed here: settle the payment in the queue, or close the event from its own page.
             </p>
         {% elif stage == 'create-isd' %}
-            <p class="fin-muted">
+            <p class="text-body-secondary">
                 Keep the memo as it is: the queue reads the event back out of it when the payment arrives. Then enter
                 the ISD's number and click <em>Record ISD</em>, which also stops the client changing the worktag.
             </p>
         {% elif stage == 'waiting-on-client' %}
-            <p class="fin-muted">
+            <p class="text-body-secondary">
                 If a client emails the worktag instead of using the bill's form, click <em>Enter worktag</em>.
                 A multi-bill has no form, so its worktag is always entered here.
             </p>
         {% endif %}
     {% else %}
-        <div class="fin-panel"><div class="fin-empty"><span class="bi bi-inbox"></span>Nothing is at this stage.</div></div>
+        <div class="card"><div class="lnl-empty-state"><span class="bi bi-inbox"></span>Nothing is at this stage.</div></div>
     {% endif %}
 {% endblock %}
 

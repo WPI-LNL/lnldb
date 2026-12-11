@@ -1,15 +1,15 @@
 {# Mark a bill or a multi-bill paid: on the day the money arrived, and how, when not through Workday. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-body">
                     <p>
                         {{ received|money }} of the {{ owed|money }} billed has been received for
                         {% if is_multibill %}these events{% else %}this event{% endif %}.
@@ -20,7 +20,7 @@
                         {% endif %}
                     </p>
                     {% if before_books and not covered %}
-                        <p class="fin-muted">
+                        <p class="text-body-secondary">
                             The books start on {{ books_start|date:"M j, Y" }}, after this bill's
                             event{% if is_multibill %}s{% endif %}, so a payment for it was never imported.
                         </p>

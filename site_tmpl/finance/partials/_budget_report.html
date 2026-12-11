@@ -9,19 +9,19 @@
 {% endcomment %}
 {% with can_save=can_edit_lines %}
 {% if budget_form.unspent %}
-    <div class="fin-panel fin-report-section">
-        <div class="fin-panel-head">
+    <div class="card fin-report-section">
+        <div class="card-header">
             <span class="text-danger">Nothing spent yet: SGA cuts these lines from next year's budget</span>
         </div>
-        <div class="fin-table-wrap">
-            <table class="table fin-table fin-report-table">
-                <thead><tr><th>Request ID</th><th>Line</th><th class="fin-num">Approved</th></tr></thead>
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table fin-report-table">
+                <thead><tr><th>Request ID</th><th>Line</th><th class="lnl-num">Approved</th></tr></thead>
                 <tbody>
                     {% for item in budget_form.unspent %}
                         <tr class="table-danger">
-                            <td>{% if item.line.number %}<code>{{ item.line.number }}</code>{% else %}<span class="fin-na">&mdash;</span>{% endif %}</td>
-                            <td>{{ item.line.name }}{% if item.line.category %} <span class="fin-muted">({{ item.line.category.name }})</span>{% endif %}</td>
-                            <td class="fin-num">{{ item.line.amount_awarded|money }}</td>
+                            <td>{% if item.line.number %}<code>{{ item.line.number }}</code>{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>
+                            <td>{{ item.line.name }}{% if item.line.category %} <span class="text-body-secondary">({{ item.line.category.name }})</span>{% endif %}</td>
+                            <td class="lnl-num">{{ item.line.amount_awarded|money }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -33,35 +33,35 @@
 <form method="post" action="{% url 'finance:budget-report-save' budget.pk %}" id="fin-brf-form">
     {% csrf_token %}
     {% if can_save and budget_form.spent_lines %}
-        <div class="fin-brf-save fin-no-print">
+        <div class="fin-brf-save d-print-none">
             <button type="submit" class="btn btn-primary">Save answers</button>
-            <span class="fin-muted">How many undergraduates each line served.</span>
+            <span class="text-body-secondary">How many undergraduates each line served.</span>
         </div>
     {% endif %}
 
     {% for item in budget_form.lines %}
         {% if item.purchases %}
-            <div class="fin-panel fin-report-section fin-brf-line" id="brf-line-{{ item.line.pk }}">
-                <div class="fin-panel-head">
+            <div class="card fin-report-section fin-brf-line" id="brf-line-{{ item.line.pk }}">
+                <div class="card-header">
                     <span>
                         {% if item.line.number %}<code>{{ item.line.number }}</code>{% endif %}
                         {{ item.line.name }}
-                        {% if item.line.category %}<span class="fin-muted">({{ item.line.category.name }})</span>{% endif %}
+                        {% if item.line.category %}<span class="text-body-secondary">({{ item.line.category.name }})</span>{% endif %}
                     </span>
                     {% if can_view_receipts %}
-                        <a href="?{{ budget_query }}&amp;format=pdf&amp;line={{ item.line.pk }}" class="btn btn-outline-secondary fin-no-print" target="_blank">
+                        <a href="?{{ budget_query }}&amp;format=pdf&amp;line={{ item.line.pk }}" class="btn btn-outline-secondary d-print-none" target="_blank">
                             <span class="bi bi-file-earmark"></span> PDF for SGA
                         </a>
                     {% endif %}
                 </div>
-                <div class="fin-panel-body">
+                <div class="card-body">
                     {% comment %} SGA's questions for the line, in the order its form asks them. {% endcomment %}
                     <dl class="fin-brf-facts">
                         <div><dt>Used for</dt><dd>{{ item.used_for|or_dash }}</dd></div>
                         <div><dt>Type</dt><dd>Expense</dd></div>
-                        <div><dt>SGA money</dt><dd><strong>{{ item.sga|money }}</strong>{% if item.line.amount_awarded is not None %} <span class="fin-muted">of {{ item.line.amount_awarded|money }} approved</span>{% endif %}</dd></div>
+                        <div><dt>SGA money</dt><dd><strong>{{ item.sga|money }}</strong>{% if item.line.amount_awarded is not None %} <span class="text-body-secondary">of {{ item.line.amount_awarded|money }} approved</span>{% endif %}</dd></div>
                         <div><dt>Group funds</dt><dd>{{ item.group|money }}</dd></div>
-                        <div><dt>Date spent</dt><dd>{% if item.last_date %}{{ item.last_date|date:"M j, Y" }}{% if item.purchases|length > 1 %} <span class="fin-muted">(the last day)</span>{% endif %}{% else %}<span class="fin-na">&mdash;</span>{% endif %}</dd></div>
+                        <div><dt>Date spent</dt><dd>{% if item.last_date %}{{ item.last_date|date:"M j, Y" }}{% if item.purchases|length > 1 %} <span class="text-body-secondary">(the last day)</span>{% endif %}{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</dd></div>
                         <div><dt><label for="undergraduates-{{ item.line.pk }}">Undergraduates</label></dt><dd>
                             {% if can_edit_lines %}
                                 <input type="number" min="0" step="1" class="form-control fin-brf-count"
@@ -72,43 +72,43 @@
                         </dd></div>
                     </dl>
                 </div>
-                <div class="fin-table-wrap">
-                    <table class="table fin-table fin-report-table">
+                <div class="lnl-table-wrap">
+                    <table class="table table-hover lnl-table fin-report-table">
                         <thead>
                             <tr>
-                                <th class="fin-num">Receipt</th>
+                                <th class="lnl-num">Receipt</th>
                                 <th>Date</th>
                                 <th>Paid to</th>
                                 <th>Description</th>
                                 <th>Workday</th>
-                                <th class="fin-num">SGA money</th>
-                                <th class="fin-num" title="The rest of the same Workday line, charged to money that carries forward (Legacy, the mandatory transfer)">Group funds</th>
+                                <th class="lnl-num">SGA money</th>
+                                <th class="lnl-num" title="The rest of the same Workday line, charged to money that carries forward (Legacy, the mandatory transfer)">Group funds</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for purchase in item.purchases %}
                                 <tr {% if purchase.receipt is None and not purchase.is_refund %}class="table-danger"{% endif %}>
-                                    <td class="fin-num">{{ purchase.receipt.number|default:"" }}</td>
+                                    <td class="lnl-num">{{ purchase.receipt.number|default:"" }}</td>
                                     <td>{{ purchase.date|date:"M j, Y" }}</td>
                                     <td>{{ purchase.payee }}</td>
                                     <td>
                                         <a href="{{ purchase.entry.get_absolute_url }}">{{ purchase.description|default:"(no description)" }}</a>
-                                        {% if purchase.is_refund %}<div class="fin-muted">Refund</div>
-                                        {% elif purchase.receipt is None %}<div class="fin-muted">No receipt</div>
-                                        {% elif purchase.receipt.from_encumbrance %}<div class="fin-muted">Receipt from the encumbrance: check it isn't a quote</div>{% endif %}
-                                        {% if purchase.receipt and purchase.charged_elsewhere %}<div class="fin-muted">The receipt is for {{ purchase.receipt_total|money }}: {{ purchase.charged_elsewhere|money }} of it is charged elsewhere</div>{% endif %}
+                                        {% if purchase.is_refund %}<div class="text-body-secondary">Refund</div>
+                                        {% elif purchase.receipt is None %}<div class="text-body-secondary">No receipt</div>
+                                        {% elif purchase.receipt.from_encumbrance %}<div class="text-body-secondary">Receipt from the encumbrance: check it isn't a quote</div>{% endif %}
+                                        {% if purchase.receipt and purchase.charged_elsewhere %}<div class="text-body-secondary">The receipt is for {{ purchase.receipt_total|money }}: {{ purchase.charged_elsewhere|money }} of it is charged elsewhere</div>{% endif %}
                                     </td>
                                     <td>{{ purchase.workday }}</td>
-                                    <td class="fin-num">{{ purchase.sga|money }}</td>
-                                    <td class="fin-num">{{ purchase.group|money }}</td>
+                                    <td class="lnl-num">{{ purchase.sga|money }}</td>
+                                    <td class="lnl-num">{{ purchase.group|money }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
                         <tfoot>
                             <tr class="fin-report-total lnl-row-apart">
                                 <td colspan="5">{{ item.line.label }}</td>
-                                <td class="fin-num">{{ item.sga|money }}</td>
-                                <td class="fin-num">{{ item.group|money }}</td>
+                                <td class="lnl-num">{{ item.sga|money }}</td>
+                                <td class="lnl-num">{{ item.group|money }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -118,7 +118,7 @@
     {% endfor %}
 
     {% if can_save and budget_form.spent_lines %}
-        <div class="fin-brf-save fin-no-print">
+        <div class="fin-brf-save d-print-none">
             <button type="submit" class="btn btn-primary">Save answers</button>
         </div>
     {% endif %}

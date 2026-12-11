@@ -39,7 +39,7 @@
     </td>
 </tr>
 {% if f.errors %}
-    <tr class="fin-fr-errors lnl-row-errors"><td colspan="10" class="text-danger fin-small">
+    <tr class="fin-fr-errors lnl-row-errors"><td colspan="10" class="text-danger small">
         {% for field, errors in f.errors.items %}
             {% for error in errors %}<div>{{ field }}: {{ error }}</div>{% endfor %}
         {% endfor %}

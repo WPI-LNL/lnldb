@@ -4,10 +4,10 @@
 {% load lnldb_tags %}
 
 {% block title %}{{ h2 }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_sub %}{{ event.location }} · {{ event.datetime_start|daterange:event.datetime_end }}{% endblock %}
 
-{% block content %}
-<div class="lnl-page-head"><div class="lnl-page-heading">{% if event.pk %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}">&larr; {{ event }}</a>{% else %}<span class="lnl-page-back text-body-secondary">{{ event }}</span>{% endif %}<h1 class="lnl-page-title">{{ h2 }}</h1><div class="lnl-page-sub">{{ event.location }} · {{ event.datetime_start|daterange:event.datetime_end }}</div></div></div>
-
+{% block page %}
 <table class="table lnl-facts-table lnl-form-page">
     <tr>
         <th>Contact</th>
@@ -60,7 +60,7 @@
             {% for hour in event.hours.all %}
                 <tr>
                     <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user.get_full_name }}</a></td>
-                    <td class="text-end lnl-num">
+                    <td class="lnl-num">
                         {% if hour.hours is None %}
                             Pending
                             <span class="bi bi-question-circle"

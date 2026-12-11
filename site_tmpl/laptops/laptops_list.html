@@ -5,8 +5,9 @@
     password, its admin password, or who looked them up.
 {% endcomment %}
 {% block title %}Laptops | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">Laptops</h1></div></div>
+{% block page_title %}Laptops{% endblock %}
+
+{% block page %}
     {% if laptops %}
         <ul class="lnl-rows">
             {% for laptop in laptops %}

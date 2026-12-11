@@ -6,13 +6,9 @@
     first, ten to a page.
 {% endcomment %}
 {% block title %}Meetings | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            <h1 class="lnl-page-title">Meetings</h1>
-        </div>
-    </div>
+{% block page_title %}Meetings{% endblock %}
 
+{% block page %}
     <section class="lnl-section" aria-labelledby="mtg-next">
         <h2 class="lnl-section-title" id="mtg-next">Coming up</h2>
         {% if future %}
@@ -50,8 +46,8 @@
                             <tr>
                                 <td><a href="{% url "meetings:detail" m.id %}">{{ m.datetime|date:"D, M j, Y" }}</a></td>
                                 <td>{{ m.meeting_type }}</td>
-                                <td class="text-end lnl-num">{{ m.num_attendees }}</td>
-                                <td class="text-end lnl-num">{{ m.num_active }}</td>
+                                <td class="lnl-num">{{ m.num_attendees }}</td>
+                                <td class="lnl-num">{{ m.num_active }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

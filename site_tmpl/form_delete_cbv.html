@@ -1,8 +1,9 @@
 {% extends 'base_admin.html' %}
 
 {% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">{{ msg }}</h1></div></div>
+{% block page_title %}{{ msg }}{% endblock %}
+
+{% block page %}
 <p>Delete <strong>{{ object }}</strong>? This cannot be undone.</p>
 <form action="" method="post">{% csrf_token %}
 <button class="btn btn-danger" type="submit">Delete</button> <button class="btn btn-outline-secondary" type="button" onclick="window.history.go(-1);">Keep it</button>

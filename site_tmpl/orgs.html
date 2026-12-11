@@ -6,14 +6,10 @@
     True / False column.
 {% endcomment %}
 {% block title %}Clients | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            <h1 class="lnl-page-title">Clients</h1>
-            <div class="lnl-page-sub"><span id="client-count">{{ orgs|length }}</span> client{{ orgs|length|pluralize }}, not counting archived ones</div>
-        </div>
-    </div>
+{% block page_title %}Clients{% endblock %}
+{% block page_sub %}<span id="client-count">{{ orgs|length }}</span> client{{ orgs|length|pluralize }}, not counting archived ones{% endblock %}
 
+{% block page %}
     {% if orgs %}
         <div class="lnl-filters d-print-none">
             <div class="lnl-filter flex-grow-1">

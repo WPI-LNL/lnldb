@@ -234,11 +234,11 @@
         });
         $('<input type="hidden">').attr('name', name('tokens')).val(checks.tokens).appendTo($box);
         if (checks.fixes_needed) {
-            $('<p class="fin-small"></p>')
+            $('<p class="small"></p>')
                 .text('Fix the problems marked in red first. Then you can save anyway, if this is right.')
                 .appendTo($box);
         } else {
-            $('<p class="fin-small"></p>')
+            $('<p class="small"></p>')
                 .text("If it's right anyway, tick Save anyway and say why. It's recorded on the entry and on the Overrides report.")
                 .appendTo($box);
             $('<label class="fin-inline-check"></label>')
@@ -259,7 +259,7 @@
     }
 
     function updateCounts(delta) {
-        var $count = $('.fin-stat-value').first();
+        var $count = $('.lnl-stat-value').first();
         var current = parseInt($count.text().replace(/[^0-9-]/g, ''), 10);
         if (!isNaN(current)) {
             var next = Math.max(0, current + delta);

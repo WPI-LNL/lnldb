@@ -1176,7 +1176,7 @@ class BalancePageTests(LedgerFixture, FinanceViewTestCase):
         table = response.content.decode().split('<tbody>')[1].split('</tbody>')[0]
         cells = table.split('SGA Funding Request')[1].split('</tr>')[0].split('</td>')
         # A funding request starts the year with nothing owed on it, and no transfer.
-        self.assertIn('fin-na', cells[1])
+        self.assertIn('lnl-na', cells[1])
         self.assertIn('—', cells[1])
         self.assertTrue(cells[4].strip().endswith('>$0'), cells[4])
         self.assertNotIn('fin-unknown', table)
@@ -1203,7 +1203,7 @@ class BalancePageTests(LedgerFixture, FinanceViewTestCase):
         response = self.client.get(reverse('finance:balances'), {'fy': FY26})
         row = response.content.decode().split('Waits for each event')[1].split('</tr>')[0]
         self.assertIn('($1,500.00)', row)
-        self.assertIn('fin-na', row.split('</td>')[2], 'only costs wait, so Came in does not apply')
+        self.assertIn('lnl-na', row.split('</td>')[2], 'only costs wait, so Came in does not apply')
 
     def test_an_account_with_no_workday_balance_still_adds_up_what_moved(self):
         self.year_end.delete()

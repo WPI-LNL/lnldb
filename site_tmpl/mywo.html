@@ -3,13 +3,10 @@
 {% load projection_marks %}
 
 {% block title %}My workorders | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <h1 class="lnl-page-title">My workorders</h1>
-        <div class="lnl-page-sub">Events of the clients you belong to</div>
-    </div>
-</div>
+{% block page_title %}My workorders{% endblock %}
+{% block page_sub %}Events of the clients you belong to{% endblock %}
+
+{% block page %}
 {% for org, events in events.items %}
     <h2 class="lnl-section-title{% if not forloop.first %} mt-4{% endif %}">{{ org }}</h2>
     <div class="lnl-table-wrap">

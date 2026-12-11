@@ -285,16 +285,20 @@ Where                                        What it holds
 Page layout
 ~~~~~~~~~~~
 
-``finance/base_finance.html`` draws the filter bar. Every page extends
-``finance/base_titled.html`` on top of it, which draws the site's page header
-(``lnl-page-head``, the same as every other page's): ``fin_back`` is the way back
-from a record or a form (an ``lnl-page-back`` link), ``fin_title`` the title (an
-``h1``), and ``fin_actions`` the buttons on the right. ``fin_sub`` is a line under the title for facts about this period or
-record, such as its date and amount. It never says what the page is for: a tab
-has no ``fin_sub`` unless it has a fact to give. How a page works goes in the
-help pages, or, if it has to be on the page, folded away in a ``fin-howto``
-``<details>`` so the page opens on its figures. A page with its own printed
-heading sets ``fin_head_class`` to ``d-print-none``.
+Every page extends ``finance/base_finance.html``, which draws the filter bar above
+the site's page header. A page fills in the header's blocks like any other page of
+the site ("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the
+way back from a record or a form, ``page_title`` the title, ``page_actions`` the
+buttons on the right, and ``page`` everything below. ``page_sub`` is a line under
+the title for facts about this period or record, such as its date and amount. It
+never says what the page is for: a tab has no ``page_sub`` unless it has a fact to
+give. How a page works goes in the help pages, or, if it has to be on the page,
+folded away in a ``fin-howto`` ``<details>`` so the page opens on its figures. A
+page with its own printed heading sets ``page_head_class`` to ``d-print-none``.
+
+Panels, stat tiles, tables, tags, empty states and the grey dash are the site's
+("Shared pieces" in ``docs/develop/front-end.rst``). ``finance.css`` holds only what
+no other page has, under names that start ``fin-``.
 
 A button's size comes from where it sits, in ``lnl-theme.css`` for the whole
 site, not from a class: 30px by default, and 24px in a table row, a card header
@@ -314,20 +318,18 @@ encumbrance, ``scissors`` to split, and ``lock`` for anything locked, closed or
 read-only. An empty state is ``inbox``, ``search`` or ``check-circle``.
 
 A bar on the page takes its colours from the charts. A burndown uses those of
-*Money in vs money out*, ``--fin-alert-strong`` for spent and ``--fin-ok-strong``
-for what is left, and the darker ``--fin-alert`` when it is overspent. Every bar
+*Money in vs money out*, ``--lnl-alert-strong`` for spent and ``--lnl-ok-strong``
+for what is left, and the darker ``--lnl-alert`` when it is overspent. Every bar
 is ``--fin-bar-height`` tall.
 
-The colours are the site's tokens, set once for light mode and again under
-``[data-bs-theme="dark"]`` at the top of ``lnl-theme.css``; the top of
-``finance.css`` names them ``--fin-*`` and holds finance's type scale. A page's white
-surfaces are ``--fin-surface``, never a written ``#fff``. Any colour that
-carries words clears 4.5:1 against what it sits on, in both modes, and ``--fin-faint`` is for
-marks, never words. A Projection row has the class ``lnl-row-projection``, the
+The colours and type sizes are the site's tokens, set at the top of
+``lnl-theme.css``, the colours once for each mode. A page's white surfaces are
+``--lnl-surface``, never a written ``#fff``. Any colour that carries words clears
+4.5:1 against what it sits on, in both modes, and ``--lnl-faint`` is for marks,
+never words. A Projection row has the class ``lnl-row-projection``, the
 site's thin purple bar, and the partition switch is the site's ``lnl-partition`` (``DESIGN.md``, "The two sides").
-Status badges are ``fin-tag``; the badge filters also give them the site's ``lnl-tag``, so they look the same on the event page, which does not load ``finance.css``. Spacing that a component does
-not set itself uses the small ``fin-m*`` classes at the end of the file; inline
-styles are left only for table column widths and for what a script toggles or a
+Spacing that a component does not set itself uses Bootstrap's utilities (``mt-2``,
+``mb-3``); inline styles are left only for table column widths and for what a script toggles or a
 value decides.
 
 How it was built
@@ -2280,7 +2282,7 @@ here and on every finance page (see *How a figure is written* under the reports
 below). The page renders figures with the ``figure`` filter, which marks up the
 ``?`` of a figure not known yet (``None``, e.g. cash with no Workday balance);
 zero is ``$0``. A figure that does not apply to the row is a grey dash
-(``.fin-na``), written by the template. ``FundRow.has_opening`` is false for a budget or
+(``.lnl-na``), written by the template. ``FundRow.has_opening`` is false for a budget or
 funding request that starts the year empty, so its Opening is a dash, though
 one still owed from last year shows its figure. ``FundRow.takes_income`` is
 false for the waiting row, which holds only costs. The *Not settled yet* row's

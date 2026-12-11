@@ -11,7 +11,7 @@
             {% for item in overrides %}
                 <li>
                     {% if label_entries and item.content_type.model == 'parsedtransaction' %}<a href="{% url 'finance:entry-detail' item.object_id %}">Entry #{{ item.object_id }}</a>: {% endif %}{{ item.message }}
-                    <br><span class="fin-small">“{{ item.reason }}” — {{ item.created_by.get_full_name|default:item.created_by|default:"someone" }}, {{ item.created_on|date:"M j, Y" }}</span>
+                    <br><span class="small">“{{ item.reason }}” — {{ item.created_by.get_full_name|default:item.created_by|default:"someone" }}, {{ item.created_on|date:"M j, Y" }}</span>
                 </li>
             {% endfor %}
         </ul>

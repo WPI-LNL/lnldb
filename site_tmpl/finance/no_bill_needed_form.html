@@ -1,17 +1,17 @@
 {# Decide an event reviewed for billing will not be billed, and why. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Back</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-body">
                     {% if decided %}
-                        <p class="fin-muted">
+                        <p class="text-body-secondary">
                             Decided{% if decided.decided_by %} by {{ decided.decided_by.get_full_name|default:decided.decided_by.username }}{% endif %}
                             on {{ decided.decided_on|date:"M j, Y" }}. Change the reason below, or undo it on the Billing
                             page.
@@ -29,9 +29,9 @@
             </div>
         </div>
         <div class="col-md-5">
-            <div class="fin-panel">
-                <div class="fin-panel-head">The event</div>
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-header">The event</div>
+                <div class="card-body">
                     <dl class="fin-kv">
                         <dt>Event</dt>
                         <dd><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></dd>
@@ -44,7 +44,7 @@
                         <dt>SGA-funded</dt>
                         <dd>{% if event.is_sga_funded %}Yes{% else %}No{% endif %}</dd>
                     </dl>
-                    <p class="fin-muted fin-m-0 fin-mt-8">
+                    <p class="text-body-secondary m-0 mt-2">
                         The event leaves <em>Ready to bill</em> and waits under <em>No bill needed</em> until you close
                         it. Undo it there if it should be billed after all.
                     </p>

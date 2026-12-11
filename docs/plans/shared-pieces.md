@@ -1,0 +1,33 @@
+# One copy of each shared piece
+
+Status: all four steps built, waiting for review, on `claudes-plan`.
+
+## Goal
+
+A new page matches the rest of the site without its author copying anything, and the tests notice when it doesn't. An audit on 2026-12-10 found that the site's look was documented and mostly shared, with these gaps: 54 templates each wrote out the page header, finance kept its own panel, tile, table, tag and utilities under `fin-*` names (a leftover of the order the apps were built in), all 72 of finance's font sizes were in px, and no test noticed a written colour or a missing header.
+
+## Decisions
+
+- **The header is blocks in `base_admin.html`, not an include or a tag.** Finance had done it this way in `base_titled.html` and it held up. Blocks let a page put buttons, permission checks and forms in its header, and a page that has nothing to say leaves the block out. `base_titled.html` is gone: finance's pages extend `base_finance.html` and fill in the same blocks as everyone.
+- **A panel is Bootstrap's `card`.** The theme already drew it as finance's panel, so a separate `lnl-panel` (planned in `ui-cleanup.md`) would have been a second name for one thing.
+- **The shared tag and tile won where the two had drifted,** except the tile's padding, where finance's was kept because finance has most of the tiles. Finance's utilities (`fin-mt-8`, `fin-nowrap`) became Bootstrap's, which differ by 2px at most.
+- **The `--fin-*` colour names are gone.** They were aliases kept so finance's stylesheet could stay untouched during the cleanup.
+- **`fin-*` names that are left are finance's alone:** the queue, the burndown, the bulk bar, the import panel and so on.
+- **The tests allow no exceptions in the members' pages.** The few colours still written outside the tokens were given names instead of being listed as allowed.
+- **Emails and PDFs keep their own styles.** They can't read the site's. `DESIGN.md` now says which base each one starts from.
+
+## Steps
+
+1. The page header, once, in `base_admin.html`. Built.
+2. Finance onto the shared pieces, colours and type scale. Built.
+3. Tests for a written colour, a px size, a hand-made or missing header, and finance's old classes coming back. Built.
+4. `AGENTS.md`, and *Emails and PDFs* in `DESIGN.md`. Built.
+
+## Progress
+
+- Every page that could be opened (90) was photographed before and after each step, in light mode at 1400px, then checked at phone width and in dark mode. What changed on purpose: the header's line runs the full width on the few pages that kept it inside a column, the client survey sits in the site's form width, finance's tags are 2px shorter so its tables are slightly denser, and red and green figures in tiles use the shades tables already used (3.2:1 before in dark mode).
+
+## Left for later
+
+- The ten `form_crispy*.html` wrappers still mostly repeat each other.
+- `mywo.html` and `projectionlist_detail.html` scroll sideways on a phone. They did before this work.

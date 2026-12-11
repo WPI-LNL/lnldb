@@ -8,18 +8,14 @@
 {% include 'js_event_checkboxes.tmpl' %}
 {% endblock %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <h1 class="lnl-page-title">{{ h2 }}</h1>
-        <div class="lnl-page-sub">{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}</div>
-    </div>
-    <div class="lnl-page-actions d-print-none">
-        <a href="#" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF select</a>
-        <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders">Get workorders</a>
-        <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills">Get bills</a>
-    </div>
-</div>
+{% block page_sub %}{% if events.paginator %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }}{% endif %}{% endblock %}
+{% block page_actions %}
+    <a href="#" class="btn btn-outline-secondary" id="showselect"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF select</a>
+    <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-workorders">Get workorders</a>
+    <a href="#" class="btn d-none btn-outline-secondary eventselect" id="submitselect-bills">Get bills</a>
+{% endblock %}
+
+{% block page %}
 {% comment %}
     The filters are on show, not folded away: narrowing by date is how most
     people use a long list. They are a plain GET form, so the result is an

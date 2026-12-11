@@ -139,48 +139,44 @@ td.checkbox {
     display: table-cell; /* keep a checkbox column a table cell, whatever a .checkbox class elsewhere sets */
 }
 
+/* The bar along the bottom while an officer works as someone else (django-hijack draws it, with styles of its own). */
 body>.djhj>.djhj-notification {
-    height: 35px;
-    background-size: 50px 50px;
-    background-color: #ffe761;
-    color: #000;
-    background-image: linear-gradient(135deg, rgba(0, 0, 0, .04) 25%, transparent 25%, transparent 50%, rgba(0, 0, 0, .04) 50%, rgba(0, 0, 0, .04) 75%, transparent 75%, transparent);
-
-    z-index: 1000000;
-    font-weight: 600;
-    text-align: center;
-    position:fixed;
-    min-height: 50px;
-    height: auto;
+    position: fixed;
     bottom: 0;
+    z-index: 1000000;
     width: 100%;
     max-width: 100%;
-    border-bottom: 2px solid #ae9e49;
-    font-size: 12px;
-    font-family: sans-serif;
+    height: auto;
+    min-height: 50px;
     margin: 0 25px 25px 0;
     border-radius: 0;
+    border-bottom: 2px solid var(--lnl-hijack-edge);
+    background-color: var(--lnl-hijack);
+    background-image: linear-gradient(135deg, rgba(0, 0, 0, .04) 25%, transparent 25%, transparent 50%, rgba(0, 0, 0, .04) 50%, rgba(0, 0, 0, .04) 75%, transparent 75%, transparent);
+    background-size: 50px 50px;
+    color: var(--lnl-navbar-edge);
+    font-family: sans-serif;
+    font-size: var(--lnl-fs-caption);
+    font-weight: 600;
+    text-align: center;
 }
 
-body>.djhj>.djhj-notification>.djhj-actions {
-    display: block;
-}
+body>.djhj>.djhj-notification>.djhj-actions { display: block; }
 
 body>.djhj>.djhj-notification>.djhj-actions>.djhj-button {
-	box-shadow:inset 0px 1px 0px 0px #ffffff;
-	background:linear-gradient(to bottom, #ffffff 5%, #f6f6f6 100%);
-	background-color:#ffffff;
-	border-radius:6px;
-	border:1px solid #dcdcdc;
-	display:inline-block;
-	cursor:pointer;
-	color:#666666;
-	font-family:inherit;
-	font-size:11px;
-	font-weight:bold;
-	padding:3px 12px;
-	text-decoration:none;
-	text-shadow:0px 1px 0px #ffffff;
+    display: inline-block;
+    padding: 3px 12px;
+    border: 1px solid var(--lnl-hijack-edge);
+    border-radius: var(--bs-border-radius);
+    background: var(--lnl-on-solid);
+    box-shadow: none;
+    color: var(--lnl-navbar);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: var(--lnl-fs-label);
+    font-weight: bold;
+    text-decoration: none;
+    text-shadow: none;
 }
 
 .djhj {

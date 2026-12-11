@@ -2,14 +2,14 @@
 <tr class="fin-encumbrance-line"{% if line.instance.pk %} data-saved{% endif %}>
     {{ line.id }}
     <td>{{ line.amount }}</td>
-    <td>{{ line.description }}{% if line.instance.po_line_id %}<div class="fin-muted fin-small">{{ line.instance.po_line.reference }}</div>{% endif %}</td>
+    <td>{{ line.description }}{% if line.instance.po_line_id %}<div class="text-body-secondary small">{{ line.instance.po_line.reference }}</div>{% endif %}</td>
     <td>{{ line.fund_source }}</td>
     <td>{{ line.lnl_spend_category }}</td>
     <td>
         {# The request box narrows the line picker under it, as on a queue row; the line is what is saved. #}
         <div class="mb-3 fin-cell-group">{{ line.fr_request }}</div>
         <div class="mb-3 fin-cell-group">{{ line.fr_line_target }}</div>
-        <div class="lnl-check fin-cell-group fin-small fin-m-0">
+        <div class="lnl-check fin-cell-group small m-0">
             <label title="{{ line.allow_cross_year_fr.help_text }}">{{ line.allow_cross_year_fr }} Other year</label>
         </div>
     </td>
@@ -20,7 +20,7 @@
 </tr>
 {% if line.errors %}
     <tr class="lnl-row-errors"><td colspan="9">
-        <div class="text-danger fin-small">
+        <div class="text-danger small">
             {% for field, errors in line.errors.items %}
                 {% for error in errors %}
                     <div>{% if field != '__all__' %}{{ field }}: {% endif %}{{ error }}</div>

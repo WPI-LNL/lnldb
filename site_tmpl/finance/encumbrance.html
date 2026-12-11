@@ -1,21 +1,21 @@
 {# Page 3; add or change an encumbrance: money set aside for a purchase that has not reached Workday yet. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}">&larr; Ledger</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{% url 'finance:ledger' %}">&larr; Ledger</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-12">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
-                    <details class="fin-howto fin-mb-12">
+            <div class="card">
+                <div class="card-body">
+                    <details class="fin-howto mb-3">
                         <summary>How this works</summary>
                         <ul>
                             <li>An encumbrance sets money aside against a budget now, before the charge reaches Workday.</li>
                             <li>Give it a line for each fund the purchase is charged to. A line with no description uses the encumbrance's.</li>
-                            <li>It stays <span class="fin-tag is-warn">Pending</span> until its Workday line is imported. That line then offers it in the <a href="{% url 'finance:queue' %}">queue</a> under <em>Already encumbered?</em>. Match it there: settling the line the ordinary way charges the budget twice.</li>
+                            <li>It stays <span class="lnl-tag lnl-tag-warn">Pending</span> until its Workday line is imported. That line then offers it in the <a href="{% url 'finance:queue' %}">queue</a> under <em>Already encumbered?</em>. Match it there: settling the line the ordinary way charges the budget twice.</li>
                         </ul>
                     </details>
                     {% include 'finance/partials/_overrides_note.html' with label_entries=True %}
@@ -37,8 +37,8 @@
                             and saved over the line, as the split table warns.
                         {% endcomment %}
                         <div class="fin-panel-subhead">Lines</div>
-                        <div class="fin-table-wrap">
-                            <table class="table fin-table" id="fin-encumbrance-lines">
+                        <div class="lnl-table-wrap">
+                            <table class="table table-hover lnl-table" id="fin-encumbrance-lines">
                                 <thead>
                                     <tr>
                                         <th style="width:110px;">Amount</th>
@@ -66,7 +66,7 @@
 
                         <div class="fin-form-row">
                             {% include 'partials/_row_add.html' with rows='#fin-encumbrance-lines tbody' empty='#fin-encumbrance-empty' label='Add a line' %}
-                            <span class="fin-muted">Total <strong id="fin-encumbrance-total">$0.00</strong></span>
+                            <span class="text-body-secondary">Total <strong id="fin-encumbrance-total">$0.00</strong></span>
                         </div>
 
                         <div class="text-end">
@@ -94,13 +94,13 @@
                         {% with order=workday.order %}
                             <hr>
                             <p id="fin-po-status"><strong>In Workday</strong>
-                                <span class="fin-muted">&middot; {{ order.number }}, {{ order.status|default:"no status" }}{% if order.document_date %}, raised {{ order.document_date|date:"M j, Y" }}{% endif %}{% if order.last_seen_on %}, as of the report uploaded {{ order.last_seen_on|date:"M j, Y" }}{% endif %}</span></p>
+                                <span class="text-body-secondary">&middot; {{ order.number }}, {{ order.status|default:"no status" }}{% if order.document_date %}, raised {{ order.document_date|date:"M j, Y" }}{% endif %}{% if order.last_seen_on %}, as of the report uploaded {{ order.last_seen_on|date:"M j, Y" }}{% endif %}</span></p>
                             {% if order.is_finished and workday.held %}
                                 <div class="fin-po-note is-warn"><span class="bi bi-exclamation-triangle"></span>
                                     Workday has {{ order.status|lower }} this order, so the {{ workday.held|money }} still encumbered will never be charged. Remove the lines above, or upload the report again to release it.</div>
                             {% endif %}
-                            <div class="fin-table-wrap">
-                                <table class="table fin-table">
+                            <div class="lnl-table-wrap">
+                                <table class="table table-hover lnl-table">
                                     <thead>
                                         <tr>
                                             <th>Line</th>
@@ -116,7 +116,7 @@
                                     <tbody>
                                         {% for line, held in workday.rows %}
                                             <tr>
-                                                <td class="fin-nowrap">{{ line.line_number }}</td>
+                                                <td class="text-nowrap">{{ line.line_number }}</td>
                                                 <td>{{ line.memo|default:line.item }}</td>
                                                 <td class="text-end">{{ line.obligation|money }}</td>
                                                 <td class="text-end">{{ line.invoiced|money }}</td>
@@ -135,8 +135,8 @@
                     {% if matched %}
                         <hr>
                         <p><strong>Already matched to Workday</strong></p>
-                        <p class="fin-muted">Open one to change it.</p>
-                        <table class="table fin-table">
+                        <p class="text-body-secondary">Open one to change it.</p>
+                        <table class="table table-hover lnl-table">
                             <tbody>
                                 {% for entry in matched %}
                                     <tr>

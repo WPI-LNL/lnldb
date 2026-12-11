@@ -2,11 +2,12 @@
 {% load crispy_forms_tags %}
 
 {% block title %}{{title}} | Lens and Lights at WPI{% endblock %}
-{% block content %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block page %}
     <div class="row">
         <div class="col-md-6">
             {% if title %}
-                <div class="lnl-page-head"><div class="lnl-page-heading"><h1 class="lnl-page-title">{{ title }}</h1></div></div>
                 <p>{{ desc }}</p>
             {% endif %}
             <div class="container col-md-12">

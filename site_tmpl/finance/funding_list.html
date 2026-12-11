@@ -1,10 +1,10 @@
 {# The SGA Funding tab: what SGA still owes, the year's funding requests and its budget, each with its burndown. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
 
-{% block fin_title %}SGA Funding{% endblock %}
-{% block fin_actions %}
+{% block page_title %}SGA Funding{% endblock %}
+{% block page_actions %}
     {% comment %}
         The one button for both kinds of SGA funding: it belongs to this page
         alone, so it is here rather than in the finance bar every page shares.
@@ -23,31 +23,31 @@
     {% endpermission %}
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {% comment %}
         What SGA owes LNL across every year, not only the one selected: a
         request is reimbursed after its spending, often in the next fiscal
         year. See finance.calculators.sga_receivables.
     {% endcomment %}
     {% if receivables.rows %}
-        <div class="fin-panel">
-            <div class="fin-panel-head">
+        <div class="card">
+            <div class="card-header">
                 <span>Owed by SGA</span>
-                <span class="fin-locked-note">
+                <span class="lnl-card-note">
                     spent in Workday, less what SGA has paid &middot; all years
                 </span>
             </div>
-            <div class="fin-panel-body">
-                <div class="fin-stats fin-mb-12">
-                    <div class="fin-stat">
-                        <div class="fin-stat-label">SGA owes LNL</div>
-                        <div class="fin-stat-value {% if receivables.owed %}text-warning{% else %}text-muted{% endif %}">{{ receivables.owed|money }}</div>
+            <div class="card-body">
+                <div class="lnl-stats mb-3">
+                    <div class="lnl-stat">
+                        <div class="lnl-stat-label">SGA owes LNL</div>
+                        <div class="lnl-stat-value {% if receivables.owed %}text-warning{% else %}text-muted{% endif %}">{{ receivables.owed|money }}</div>
                     </div>
                     {% if receivables.overpaid %}
-                        <div class="fin-stat">
-                            <div class="fin-stat-label">SGA overpaid</div>
-                            <div class="fin-stat-value text-danger">{{ receivables.overpaid|money }}</div>
-                            <div class="fin-stat-sub">LNL may be asked to return it</div>
+                        <div class="lnl-stat">
+                            <div class="lnl-stat-label">SGA overpaid</div>
+                            <div class="lnl-stat-value text-danger">{{ receivables.overpaid|money }}</div>
+                            <div class="lnl-stat-sub">LNL may be asked to return it</div>
                         </div>
                     {% endif %}
                 </div>
@@ -67,14 +67,14 @@
                     </div>
                 {% endif %}
             </div>
-            <div class="fin-table-wrap">
-                <table class="table fin-table">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table">
                     <thead>
                         <tr>
                             <th>Request</th><th>FY</th>
-                            <th class="fin-num">Spent in Workday</th>
-                            <th class="fin-num">Reimbursed</th>
-                            <th class="fin-num">Owed</th>
+                            <th class="lnl-num">Spent in Workday</th>
+                            <th class="lnl-num">Reimbursed</th>
+                            <th class="lnl-num">Owed</th>
                             <th title="The oldest spending SGA has not yet paid for">Oldest unpaid</th>
                         </tr>
                     </thead>
@@ -83,21 +83,21 @@
                             <tr class="{% if row.request.is_projection %}lnl-row-projection{% endif %}">
                                 <td>
                                     <a href="{% url 'finance:fr-detail' row.request.pk %}">{{ row.request.name }}</a>{% if row.request.is_projection %} <span class="visually-hidden">(Projection)</span>{% endif %}
-                                    {% if row.request.reference %}<code class="fin-muted">{{ row.request.reference }}</code>{% endif %}
-                                    {% if row.request.closed %}<span class="fin-tag">Closed</span>{% endif %}
+                                    {% if row.request.reference %}<code class="text-body-secondary">{{ row.request.reference }}</code>{% endif %}
+                                    {% if row.request.closed %}<span class="lnl-tag">Closed</span>{% endif %}
                                 </td>
                                 <td>FY{{ row.request.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
-                                <td class="fin-num">{{ row.request.total_charged|money }}</td>
-                                <td class="fin-num">{{ row.request.total_received|money }}</td>
-                                <td class="fin-num {% if row.awaiting < 0 %}text-danger{% endif %}">
-                                    {{ row.awaiting|money }}{% if row.awaiting < 0 %}<div class="fin-muted">overpaid</div>{% endif %}
+                                <td class="lnl-num">{{ row.request.total_charged|money }}</td>
+                                <td class="lnl-num">{{ row.request.total_received|money }}</td>
+                                <td class="lnl-num {% if row.awaiting < 0 %}text-danger{% endif %}">
+                                    {{ row.awaiting|money }}{% if row.awaiting < 0 %}<div class="text-body-secondary">overpaid</div>{% endif %}
                                 </td>
                                 <td>
                                     {% if row.since %}
                                         {{ row.since|date:"M j, Y" }}
-                                        <span class="fin-muted">&middot; {{ row.days }} day{{ row.days|pluralize }}</span>
+                                        <span class="text-body-secondary">&middot; {{ row.days }} day{{ row.days|pluralize }}</span>
                                     {% elif row.awaiting > 0 %}<span class="fin-unknown" title="Not known yet">?</span>
-                                    {% else %}<span class="fin-na" title="Nothing is owed, so there is no date">—</span>{% endif %}
+                                    {% else %}<span class="lnl-na" title="Nothing is owed, so there is no date">—</span>{% endif %}
                                 </td>
                             </tr>
                         {% endfor %}
@@ -107,19 +107,19 @@
         </div>
     {% endif %}
 
-    <div class="fin-panel">
-        <div class="fin-panel-head">
+    <div class="card">
+        <div class="card-header">
             <span>Funding requests</span>
         </div>
-        <div class="fin-table-wrap">
-            <table class="table fin-table">
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">
                 <thead>
                     <tr>
                         <th>Name</th><th>Reference</th><th>FY</th>
-                        <th class="fin-num">Requested</th><th class="fin-num">Approved</th>
-                        <th class="fin-num">Spent</th><th class="fin-num">Remaining</th>
+                        <th class="lnl-num">Requested</th><th class="lnl-num">Approved</th>
+                        <th class="lnl-num">Spent</th><th class="lnl-num">Remaining</th>
                         <th style="width:180px;">Burndown</th>
-                        <th class="fin-num" title="What SGA has paid back, and what it still owes, for spending that has reached Workday">Reimbursed</th>
+                        <th class="lnl-num" title="What SGA has paid back, and what it still owes, for spending that has reached Workday">Reimbursed</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -128,7 +128,7 @@
                         {% include 'finance/partials/_funding_request_row.html' %}
                     {% empty %}
                         <tr><td colspan="10">
-                            <div class="fin-empty">
+                            <div class="lnl-empty-state">
                                 <span class="bi bi-inbox"></span>
                                 {% if closed_requests %}No open funding requests in this filter.{% else %}No funding requests in this filter.{% endif %}
                             </div>
@@ -165,22 +165,22 @@
         line figures count that side's lines only; the deposit is the whole
         budget's. See finance.views.projects.budget_rows.
     {% endcomment %}
-    <div class="fin-panel">
-        <div class="fin-panel-head">
+    <div class="card">
+        <div class="card-header">
             <span>Budget</span>
             {% if filter_state.projection_flag is not None and budgets %}
-                <span class="fin-locked-note">line figures for this side only; deposits are the whole budget's</span>
+                <span class="lnl-card-note">line figures for this side only; deposits are the whole budget's</span>
             {% endif %}
         </div>
-        <div class="fin-table-wrap">
-            <table class="table fin-table">
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">
                 <thead>
                     <tr>
                         <th>Name</th><th>FY</th>
-                        <th class="fin-num">Requested</th><th class="fin-num">Approved</th>
-                        <th class="fin-num">Spent</th><th class="fin-num">Remaining</th>
+                        <th class="lnl-num">Requested</th><th class="lnl-num">Approved</th>
+                        <th class="lnl-num">Spent</th><th class="lnl-num">Remaining</th>
                         <th style="width:180px;">Burndown</th>
-                        <th class="fin-num" title="What SGA has deposited for the budget, and what has gone back">Deposited</th>
+                        <th class="lnl-num" title="What SGA has deposited for the budget, and what has gone back">Deposited</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -189,26 +189,26 @@
                         <tr>
                             <td>
                                 <a href="{% url 'finance:fr-detail' row.budget.pk %}">{{ row.budget.name }}</a>
-                                {% if row.budget.closed %}<span class="fin-tag">Closed</span>{% endif %}
-                                <div class="fin-muted">{{ row.totals.line_count }} line{{ row.totals.line_count|pluralize }}</div>
+                                {% if row.budget.closed %}<span class="lnl-tag">Closed</span>{% endif %}
+                                <div class="text-body-secondary">{{ row.totals.line_count }} line{{ row.totals.line_count|pluralize }}</div>
                             </td>
                             <td>FY{{ row.budget.fiscal_year|stringformat:"s"|slice:"2:" }}</td>
-                            <td class="fin-num">{% requested row.totals %}</td>
-                            <td class="fin-num">{% approved row.totals %}</td>
-                            <td class="fin-num {% if row.totals.total_spent %}text-danger{% endif %}">{{ row.totals.total_spent|negate|money }}</td>
-                            <td class="fin-num {{ row.totals.total_remaining|money_class }}">
+                            <td class="lnl-num">{% requested row.totals %}</td>
+                            <td class="lnl-num">{% approved row.totals %}</td>
+                            <td class="lnl-num {% if row.totals.total_spent %}text-danger{% endif %}">{{ row.totals.total_spent|negate|money }}</td>
+                            <td class="lnl-num {{ row.totals.total_remaining|money_class }}">
                                 {{ row.totals.total_remaining|money }}
                             </td>
                             <td>{% if row.totals.approved_known %}{% burndown_bar row.totals.total_spent row.totals.total_awarded %}{% endif %}</td>
-                            <td class="fin-num">
+                            <td class="lnl-num">
                                 {{ row.budget.total_deposited|money }}
-                                <div class="fin-muted">{{ row.budget.deposit_status }}</div>
+                                <div class="text-body-secondary">{{ row.budget.deposit_status }}</div>
                             </td>
                             <td><a href="{% url 'finance:fr-detail' row.budget.pk %}" class="btn btn-outline-secondary">&rsaquo;</a></td>
                         </tr>
                     {% empty %}
                         <tr><td colspan="9">
-                            <div class="fin-empty">
+                            <div class="lnl-empty-state">
                                 <span class="bi bi-inbox"></span>
                                 No budget in this filter.
                             </div>

@@ -24,19 +24,19 @@
                             {{ row.label }}
                         {% endif %}
                         {% if row.shows %}
-                            <span class="fin-muted">&middot; {{ row.shows }} show{{ row.shows|pluralize }}</span>
+                            <span class="text-body-secondary">&middot; {{ row.shows }} show{{ row.shows|pluralize }}</span>
                         {% endif %}
                     </span>
                     <span class="fin-legend-value">
                         {{ row.amount|money }}
-                        <span class="fin-muted">({{ row.percent }}%)</span>
+                        <span class="text-body-secondary">({{ row.percent }}%)</span>
                     </span>
                 </div>
             {% endfor %}
         </div>
     </div>
 {% else %}
-    <div class="fin-empty">
+    <div class="lnl-empty-state">
         <span class="bi bi-inbox"></span>
         {{ empty_text|default:"Nothing recorded in this period yet." }}
     </div>

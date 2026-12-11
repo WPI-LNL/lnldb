@@ -513,9 +513,9 @@ class ReportCellTests(TestCase):
 
     def test_does_not_apply_is_a_grey_dash(self):
         for value in (None, ''):
-            self.assertIn('fin-na', self.cell(value))
+            self.assertIn('lnl-na', self.cell(value))
             self.assertIn('>—</span>', self.cell(value))
-        self.assertIn('fin-na', self.cell(None, kind=Column.PERCENT))
+        self.assertIn('lnl-na', self.cell(None, kind=Column.PERCENT))
 
 
 # ---------------------------------------------------------------------------

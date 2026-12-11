@@ -1,11 +1,11 @@
 {# Page 3; ingestion queue: upload, reconcile one line, or reconcile a batch. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
 {% load static %}
 
-{% block fin_title %}Queue{% endblock %}
-{% block fin_actions %}
+{% block page_title %}Queue{% endblock %}
+{% block page_actions %}
     {% comment %}
         Suggestions are worked out afresh every time the page is loaded, so a
         request, project or event added since the export was imported is used
@@ -33,24 +33,24 @@
     {% endif %}
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {# ---- Summary ---- #}
-    <div class="fin-stats">
-        <div class="fin-stat">
-            <div class="fin-stat-label">Waiting to be settled</div>
-            <div class="fin-stat-value {% if queue_count %}text-warning{% else %}text-success{% endif %}">
+    <div class="lnl-stats">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Waiting to be settled</div>
+            <div class="lnl-stat-value {% if queue_count %}text-warning{% else %}text-success{% endif %}">
                 {{ queue_count }}
             </div>
-            <div class="fin-stat-sub">{{ queue_total|money }} in the queue</div>
+            <div class="lnl-stat-sub">{{ queue_total|money }} in the queue</div>
         </div>
 
         {% if can_edit %}
-            <div class="fin-stat">
-                <div class="fin-stat-label">Filled in for you</div>
-                <div class="fin-stat-value {% if autofilled_count %}text-success{% endif %}">
+            <div class="lnl-stat">
+                <div class="lnl-stat-label">Filled in for you</div>
+                <div class="lnl-stat-value {% if autofilled_count %}text-success{% endif %}">
                     {{ autofilled_count }}
                 </div>
-                <div class="fin-stat-sub">boxes on this page</div>
+                <div class="lnl-stat-sub">boxes on this page</div>
             </div>
         {% endif %}
     </div>
@@ -64,8 +64,8 @@
         queue itself.
     {% endcomment %}
     {% if can_import %}
-        <div class="fin-panel fin-import-panel{% if not import_open %} is-folded{% endif %}" id="fin-import-panel">
-            <div class="fin-panel-body">
+        <div class="card fin-import-panel{% if not import_open %} is-folded{% endif %}" id="fin-import-panel">
+            <div class="card-body">
                 <form method="post" action="{% url 'finance:upload' %}"
                       enctype="multipart/form-data" id="fin-upload-form">
                     {% csrf_token %}
@@ -102,36 +102,36 @@
         settle would. Only exact matches are listed (decision 4).
     {% endcomment %}
     {% if po_ready %}
-        <form method="post" action="{% url 'finance:bulk-match-purchase-orders' %}" class="fin-panel fin-po-ready">
+        <form method="post" action="{% url 'finance:bulk-match-purchase-orders' %}" class="card fin-po-ready">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
             <input type="hidden" name="selected" value="{% for txn, match in po_ready %}{{ txn.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">
-            <div class="fin-panel-head">
+            <div class="card-header">
                 <span>
                     <span class="bi bi-bookmark"></span>
                     {% with count=po_ready|length %}{{ count }} line{{ count|pluralize }} on {{ count|pluralize:"its,their" }} purchase order{{ count|pluralize }}, with the money encumbered{% endwith %}
                 </span>
                 <button type="submit" class="btn btn-primary">Match &amp; settle all</button>
             </div>
-            <div class="fin-table-wrap">
-                <table class="table fin-table fin-m-0">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table m-0">
                     <thead>
                         <tr>
                             <th>Date</th>
                             <th>Workday line</th>
                             <th>PO line</th>
-                            <th class="fin-num">Charged</th>
-                            <th class="fin-num">Encumbered</th>
+                            <th class="lnl-num">Charged</th>
+                            <th class="lnl-num">Encumbered</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for txn, match in po_ready %}
                             <tr>
                                 <td>{{ txn.accounting_date|date:"M j, Y" }}</td>
-                                <td><a href="#txn-{{ txn.pk }}">{{ txn.reference }}</a> <span class="fin-muted">{{ txn.memo|truncatechars:60 }}</span></td>
-                                <td>{{ match.po_line.reference }} <span class="fin-muted">{{ match.po_line.supplier }}</span></td>
-                                <td class="fin-num">{{ txn.unallocated_amount|money }}</td>
-                                <td class="fin-num">{{ match.encumbered|money }}</td>
+                                <td><a href="#txn-{{ txn.pk }}">{{ txn.reference }}</a> <span class="text-body-secondary">{{ txn.memo|truncatechars:60 }}</span></td>
+                                <td>{{ match.po_line.reference }} <span class="text-body-secondary">{{ match.po_line.supplier }}</span></td>
+                                <td class="lnl-num">{{ txn.unallocated_amount|money }}</td>
+                                <td class="lnl-num">{{ match.encumbered|money }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -182,18 +182,18 @@
                         spending. See finance.models.PartitionCode.
                     {% endcomment %}
                     {% if row.txn.default_partition %}
-                        <span class="fin-tag{% if row.txn.defaults_to_projection %} is-projection{% endif %}"
+                        <span class="lnl-tag{% if row.txn.defaults_to_projection %} lnl-tag-projection{% endif %}"
                               title="Paid out of {{ row.txn.partition_code_label }}. That sets the starting side; change Projection under More if the money was really for the other one.">
                             {{ row.txn.partition_code_label }}
                         </span>
                     {% endif %}
 
                     {% if row.partially_allocated and row.txn.is_fully_allocated %}
-                        <span class="fin-tag is-warn" title="Its entries add up to the line, but are still Pending.">
+                        <span class="lnl-tag lnl-tag-warn" title="Its entries add up to the line, but are still Pending.">
                             Ready to settle
                         </span>
                     {% elif row.partially_allocated %}
-                        <span class="fin-tag is-warn" title="Part of this line already has entries.">
+                        <span class="lnl-tag lnl-tag-warn" title="Part of this line already has entries.">
                             {{ row.txn.unallocated_amount|money }} left
                         </span>
                     {% endif %}
@@ -208,7 +208,7 @@
                         Treasurer can say which.
                     {% endcomment %}
                     {% if row.suggestions.warning %}
-                        <span class="fin-tag is-alert" title="{{ row.suggestions.warning }}">
+                        <span class="lnl-tag lnl-tag-danger" title="{{ row.suggestions.warning }}">
                             <span class="bi bi-exclamation-triangle"></span>
                             {% if row.suggestions.near_miss %}
                                 {{ row.suggestions.memo.reference }} or {{ row.suggestions.near_miss.reference }}?
@@ -222,7 +222,7 @@
                         {% endcomment %}
                         {% if can_add_request and row.suggestions.unknown_budget %}
                             {% with year=row.suggestions.unknown_budget.fiscal_year %}
-                                <a class="fin-tag" href="{% url 'finance:fr-new' %}?kind=budget&amp;fiscal_year={{ year }}&amp;next={{ request.get_full_path|urlencode }}%23txn-{{ row.txn.pk }}"
+                                <a class="lnl-tag" href="{% url 'finance:fr-new' %}?kind=budget&amp;fiscal_year={{ year }}&amp;next={{ request.get_full_path|urlencode }}%23txn-{{ row.txn.pk }}"
                                    title="Enter the year's SGA budget in lnldb">
                                     <span class="bi bi-plus-lg"></span> Add budget
                                 </a>
@@ -236,7 +236,7 @@
                         {% endcomment %}
                         {% if can_add_request and row.suggestions.unknown_request %}
                             {% with new=row.suggestions.unknown_request %}
-                                <a class="fin-tag" href="{% url 'finance:fr-new' %}?reference={{ new.reference|urlencode }}&amp;name={{ new.name|urlencode }}&amp;fiscal_year={{ new.fiscal_year }}&amp;next={{ request.get_full_path|urlencode }}%23txn-{{ row.txn.pk }}"
+                                <a class="lnl-tag" href="{% url 'finance:fr-new' %}?reference={{ new.reference|urlencode }}&amp;name={{ new.name|urlencode }}&amp;fiscal_year={{ new.fiscal_year }}&amp;next={{ request.get_full_path|urlencode }}%23txn-{{ row.txn.pk }}"
                                    title="Enter {{ new.reference }} in lnldb, pre-filled from this line">
                                     <span class="bi bi-plus-lg"></span> Add {{ new.reference }}
                                 </a>
@@ -253,7 +253,7 @@
                     {% endcomment %}
                     {% if row.suggestions.multibill %}
                         {% with mb=row.suggestions.multibill %}
-                            <a class="fin-tag" href="{% url 'finance:txn-detail' row.txn.pk %}?multibill={{ mb.multibill.pk }}"
+                            <a class="lnl-tag" href="{% url 'finance:txn-detail' row.txn.pk %}?multibill={{ mb.multibill.pk }}"
                                title="{{ mb.reason }}. Linking it to the multi-bill credits each event with its share; split it instead to give each event an entry of its own.">
                                 <span class="bi bi-scissors"></span>
                                 Or split across its {{ mb.multibill.events.all|length }} events
@@ -268,12 +268,12 @@
                         in the picker further down.
                     {% endcomment %}
                     {% if row.guarded %}
-                        <span class="fin-tag is-warn"
+                        <span class="lnl-tag lnl-tag-warn"
                               title="{{ row.po_match.caption }} Match it below: settling it the ordinary way charges the budget line twice.">
                             <span class="bi bi-bookmark"></span> On {{ row.po_match.po_line.reference }}
                         </span>
                     {% elif row.close_encumbrance %}
-                        <span class="fin-tag is-warn"
+                        <span class="lnl-tag lnl-tag-warn"
                               title="A pending encumbrance of about this amount is open. Match it below rather than settling the line the ordinary way, or the budget line is charged twice.">
                             <span class="bi bi-bookmark"></span> Maybe encumbered
                         </span>
@@ -287,7 +287,7 @@
                         noticed there.
                     {% endcomment %}
                     {% if row.needs_event %}
-                        <span class="fin-tag is-warn"
+                        <span class="lnl-tag lnl-tag-warn"
                               title="{% if row.is_revenue %}LNL billing -- an Internal Service Delivery -- that names no event lnldb has. Link the event so its P&amp;L counts this money.{% else %}This looks like a cost passed through to one event. Name the event under More so it counts against that show.{% endif %}">
                             <span class="bi bi-calendar"></span> Which event?
                         </span>
@@ -516,8 +516,8 @@
             {% endif %}
         </div>
     {% empty %}
-        <div class="fin-panel">
-            <div class="fin-empty">
+        <div class="card">
+            <div class="lnl-empty-state">
                 <span class="bi bi-check-circle"></span>
                 <strong>Queue is clear.</strong>
                 <div>Every imported Workday line is settled.</div>

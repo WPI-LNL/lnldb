@@ -15,7 +15,7 @@ TEMPLATES = os.path.join(str(settings.TEMPLATES[0]['DIRS'][0]), 'finance')
 
 #: A tag coloured as Projection, whatever else is in its class, and its words.
 A_PROJECTION_TAG = re.compile(
-    r'class="[^"]*\bfin-tag\b[^"]*\bis-projection\b[^"]*"[^>]*>([^<]*)<')
+    r'class="[^"]*\blnl-tag-projection\b[^"]*"[^>]*>([^<]*)<')
 
 
 @functools.lru_cache(maxsize=None)
@@ -44,7 +44,22 @@ class HeaderTests(SimpleTestCase):
     def test_a_tab_does_not_describe_itself(self):
         pages = dict(templates())
         for tab in self.TABS:
-            self.assertNotIn('block fin_sub', pages['%s.html' % tab], tab)
+            self.assertNotIn('block page_sub', pages['%s.html' % tab], tab)
+
+
+class SharedPiecesTests(SimpleTestCase):
+    """ Finance uses the site's panel, tile, table, tag and utilities. Its own copies drifted, so they were removed. """
+
+    REMOVED = re.compile(r'(?<![\w-])fin-(?:panel(?:-head|-body|-note)?|stats?|stat-(?:label|value|sub)|tag|table(?:-wrap)?|'
+                         r'num|na|empty|muted|small|nowrap|inline|regular|push|page|m[tblrxy]?-\d+|p[tblrxy]?-\d+)(?![\w-])')
+
+    def test_the_copies_stay_gone(self):
+        for path, text in templates():
+            self.assertEqual(self.REMOVED.findall(text), [], path)
+        stylesheet = os.path.join(TEMPLATES, '..', '..', 'static', 'css', 'finance.css')
+        with io.open(stylesheet, encoding='utf-8') as source:
+            self.assertEqual(self.REMOVED.findall(source.read()), [],
+                             'use card, lnl-stat, lnl-table, lnl-tag and Bootstrap\'s utilities')
 
 
 class ColourTests(SimpleTestCase):
@@ -67,5 +82,5 @@ class ColourTests(SimpleTestCase):
 
     def test_the_projection_rule_sees_a_tag_with_more_classes(self):
         self.assertEqual(
-            A_PROJECTION_TAG.findall('<span class="fin-tag is-projection fin-ml-4">PROJ</span>'),
+            A_PROJECTION_TAG.findall('<span class="lnl-tag lnl-tag-projection ms-1">PROJ</span>'),
             ['PROJ'])

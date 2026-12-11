@@ -1,10 +1,10 @@
 {# Closing a finished fiscal year: what is still open, what needs squaring, and the record. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}
     <div class="row">
         <div class="col-md-7">
@@ -14,28 +14,28 @@
                     <div class="alert alert-danger">{{ form.non_field_errors }}</div>
                 {% endif %}
 
-                <div class="fin-panel">
-                    <div class="fin-panel-head">1. Still open in FY{{ short }}</div>
-                    <div class="fin-panel-body">
-                        <ul class="list-unstyled fin-m-0">
+                <div class="card">
+                    <div class="card-header">1. Still open in FY{{ short }}</div>
+                    <div class="card-body">
+                        <ul class="list-unstyled m-0">
                             {% for ok, text, link in checklist %}
-                                <li class="fin-mb-4">
+                                <li class="mb-1">
                                     <span class="bi {% if ok %}bi-check-lg text-success{% else %}bi-exclamation-triangle text-warning{% endif %}"></span>
                                     {{ text }}
                                     {% if link %}<a href="{{ link }}">Look</a>{% endif %}
                                 </li>
                             {% endfor %}
                         </ul>
-                        <p class="fin-muted fin-small fin-m-0 fin-mt-8">
+                        <p class="text-body-secondary small m-0 mt-2">
                             None of these stops the close. Workday keeps posting into a year for weeks
                             after it ends; if something changes afterwards, the balance page says so.
                         </p>
                     </div>
                 </div>
 
-                <div class="fin-panel">
-                    <div class="fin-panel-head">2. What Workday says on {{ year.last|date:"M j, Y" }}</div>
-                    <div class="fin-panel-body">
+                <div class="card">
+                    <div class="card-header">2. What Workday says on {{ year.last|date:"M j, Y" }}</div>
+                    <div class="card-body">
                         {% for account, field in form.workday_rows %}
                             <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
                                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -49,21 +49,21 @@
                     </div>
                 </div>
 
-                <div class="fin-panel">
-                    <div class="fin-panel-head">3. Balances that cannot just carry forward</div>
-                    <div class="fin-panel-body">
+                <div class="card">
+                    <div class="card-header">3. Balances that cannot just carry forward</div>
+                    <div class="card-body">
                         {% for proposal in proposals %}
                             {% with field=proposal.bound_field row=proposal.row %}
                                 <div class="mb-3{% if field.errors %} lnl-has-error{% endif %}">
                                     {% if proposal.kind == 'cover' %}
-                                        <p class="fin-mb-4">
+                                        <p class="mb-1">
                                             <strong>{{ row.name }}</strong> ({{ proposal.account.code }}) was overspent by
                                             {{ proposal.amount|money }}. SGA does not cover that, so it comes out of money
                                             that carries forward.
                                         </p>
                                         <label class="fin-inline-check">{{ field }} {{ field.label }}</label>
                                     {% else %}
-                                        <p class="fin-mb-4">
+                                        <p class="mb-1">
                                             <strong>{{ row.name }}</strong> ({{ proposal.account.code }}) is still awaiting
                                             {{ proposal.amount|money }} from SGA. That carries into next year and stays
                                             owed to LNL. If SGA has refused some of it, write that much off to
@@ -77,14 +77,14 @@
                                 </div>
                             {% endwith %}
                         {% empty %}
-                            <p class="fin-muted fin-m-0">
+                            <p class="text-body-secondary m-0">
                                 Nothing to square. No budget is overspent and SGA owes nothing.
                             </p>
                         {% endfor %}
                         {% for account in year.accounts %}
                             {% for row in account.rows %}
                                 {% if row.fund.returns_to_sga and row.closing > 0 %}
-                                    <p class="fin-muted">
+                                    <p class="text-body-secondary">
                                         {{ row.name }} has {{ row.closing|money }} unspent, which goes back to SGA.
                                         No transfer is needed: when SGA's Workday line taking it back arrives, settle
                                         it with the fund set to {{ row.name }} and the balance comes to zero.
@@ -95,9 +95,9 @@
                     </div>
                 </div>
 
-                <div class="fin-panel">
-                    <div class="fin-panel-head">4. Close</div>
-                    <div class="fin-panel-body">
+                <div class="card">
+                    <div class="card-header">4. Close</div>
+                    <div class="card-body">
                         <div class="mb-3">
                             <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
                             {{ form.notes }}
@@ -115,31 +115,31 @@
         </div>
 
         <div class="col-md-5">
-            <div class="fin-panel">
-                <div class="fin-panel-head">FY{{ short }} as it stands</div>
-                <div class="fin-table-wrap">
-                    <table class="table fin-table">
+            <div class="card">
+                <div class="card-header">FY{{ short }} as it stands</div>
+                <div class="lnl-table-wrap">
+                    <table class="table table-hover lnl-table">
                         <tbody>
                             {% for account in year.accounts %}
                                 <tr><th colspan="2">{{ account.code }}</th></tr>
                                 {% for row in account.rows %}
                                     <tr>
-                                        <td>{{ row.name }}<div class="fin-muted">{{ row.status }}</div></td>
-                                        <td class="fin-num {{ row.closing|money_class }}">{{ row.closing|figure }}</td>
+                                        <td>{{ row.name }}<div class="text-body-secondary">{{ row.status }}</div></td>
+                                        <td class="lnl-num {{ row.closing|money_class }}">{{ row.closing|figure }}</td>
                                     </tr>
                                 {% endfor %}
                                 {% if account.unfiled_closing %}
                                     <tr>
                                         <td>Not settled yet</td>
-                                        <td class="fin-num">{{ account.unfiled_closing|money }}</td>
+                                        <td class="lnl-num">{{ account.unfiled_closing|money }}</td>
                                     </tr>
                                 {% endif %}
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-                <div class="fin-panel-body">
-                    <p class="fin-muted fin-m-0">
+                <div class="card-body">
+                    <p class="text-body-secondary m-0">
                         Closing locks nothing. It records these figures, makes the transfers you choose
                         above on {{ year.last|date:"M j, Y" }}, and from then on the balance page warns if
                         anything in FY{{ short }} changes. Reopening takes the transfers back.

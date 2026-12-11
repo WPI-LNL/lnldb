@@ -2,13 +2,9 @@
 {% extends 'base_admin.html' %}
 {% load permissionif %}
 {% block title %}{{h2}} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading"><h1 class="lnl-page-title">{{ h2 }}</h1></div>
-    <div class="lnl-page-actions d-print-none">
-        <a class="btn btn-outline-secondary" href="{% url "projection:pdf" %}"><i class="bi bi-printer" aria-hidden="true"></i> PDF</a>
-    </div>
-</div>
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url "projection:pdf" %}"><i class="bi bi-printer" aria-hidden="true"></i> PDF</a>{% endblock %}
+
+{% block page %}
 <div class="lnl-filters d-print-none">
     <div class="lnl-filter flex-grow-1">
         <label for="projectionist-table-find" class="visually-hidden">Find a projectionist</label>

@@ -9,18 +9,10 @@
     data/search.py decides what matches and who may see what.
 {% endcomment %}
 {% block title %}{% if query %}{{ query }} | {% endif %}Search | Lens and Lights at WPI{% endblock %}
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            <h1 class="lnl-page-title">{% if query %}Results for &ldquo;{{ query }}&rdquo;{% else %}Search{% endif %}</h1>
-            {% if query %}
-                <div class="lnl-page-sub">
-                    {% if found %}{{ found }} found{% if kind %} in {{ kind.title|lower }}{% endif %}.{% if close_only %} Nothing matched exactly; these are close spellings.{% endif %}{% endif %}
-                </div>
-            {% endif %}
-        </div>
-    </div>
+{% block page_title %}{% if query %}Results for &ldquo;{{ query }}&rdquo;{% else %}Search{% endif %}{% endblock %}
+{% block page_sub %}{% if query and found %}{{ found }} found{% if kind %} in {{ kind.title|lower }}{% endif %}.{% if close_only %} Nothing matched exactly; these are close spellings.{% endif %}{% endif %}{% endblock %}
 
+{% block page %}
     <form class="lnl-searchpage d-print-none" method="get" action="{% url 'search' %}" role="search">
         {% if scope != 'all' %}<input type="hidden" name="in" value="{{ scope }}">{% endif %}
         <div class="lnl-searchpage-box">

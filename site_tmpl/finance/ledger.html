@@ -1,11 +1,11 @@
 {# Page 2: spreadsheet ledger, column picker and bulk action bar. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
 {% load static %}
 
-{% block fin_title %}Ledger{% endblock %}
-{% block fin_actions %}
+{% block page_title %}Ledger{% endblock %}
+{% block page_actions %}
     {% comment %}
         Every row the filters select, not only this page of
         them, with every column whether it is showing or not.
@@ -34,7 +34,7 @@
     </div>
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {% comment %}
         One event's entries. Said out loud, because it is the one filter that
         sets the fiscal year aside; see the event filter in views/ledger.py.
@@ -58,30 +58,30 @@
     {% endif %}
 
     {# ---- Totals ---- #}
-    <div class="fin-stats">
-        <div class="fin-stat">
-            <div class="fin-stat-label">Entries</div>
-            <div class="fin-stat-value">{{ result_count }}</div>
+    <div class="lnl-stats">
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Entries</div>
+            <div class="lnl-stat-value">{{ result_count }}</div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Revenue</div>
-            <div class="fin-stat-value {{ revenue_total|money_class }}">{{ revenue_total|money }}</div>
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Revenue</div>
+            <div class="lnl-stat-value {{ revenue_total|money_class }}">{{ revenue_total|money }}</div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Expenses</div>
-            <div class="fin-stat-value {{ expense_total|negate|money_class }}">{{ expense_total|negate|money }}</div>
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Expenses</div>
+            <div class="lnl-stat-value {{ expense_total|negate|money_class }}">{{ expense_total|negate|money }}</div>
             {# Every row that isn't Revenue, so Revenue and Expenses make Net. #}
-            <div class="fin-stat-sub">less refunds, with encumbrances</div>
+            <div class="lnl-stat-sub">less refunds, with encumbrances</div>
         </div>
-        <div class="fin-stat">
-            <div class="fin-stat-label">Net</div>
-            <div class="fin-stat-value {{ net_total|money_class }}">{{ net_total|money }}</div>
+        <div class="lnl-stat">
+            <div class="lnl-stat-label">Net</div>
+            <div class="lnl-stat-value {{ net_total|money_class }}">{{ net_total|money }}</div>
         </div>
     </div>
 
     {# ---- The spreadsheet, with the search and filters that drive it ---- #}
-    <div class="fin-panel">
-        <div class="fin-panel-body fin-filter-bar">
+    <div class="card">
+        <div class="card-body fin-filter-bar">
             <form method="get" class="lnl-form-inline" id="fin-ledger-filters">
                 {% comment %}
                     Written out explicitly so submitting the filter form keeps
@@ -153,8 +153,8 @@
 
             </form>
         </div>
-        <div class="fin-table-wrap">
-            <table class="table fin-table" id="fin-ledger-table">
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table" id="fin-ledger-table">
                 <thead>
                     <tr>
                         {% if can_edit %}
@@ -165,7 +165,7 @@
                         <th data-col="date"><a href="{% sort_url 'date' %}">Date{% sort_indicator 'date' %}</a></th>
                         <th data-col="description"><a href="{% sort_url 'description' %}">Description{% sort_indicator 'description' %}</a></th>
                         <th data-col="payee">Payee</th>
-                        <th data-col="amount" class="fin-num"><a href="{% sort_url 'amount' %}">Amount{% sort_indicator 'amount' %}</a></th>
+                        <th data-col="amount" class="lnl-num"><a href="{% sort_url 'amount' %}">Amount{% sort_indicator 'amount' %}</a></th>
                         <th data-col="type"><a href="{% sort_url 'type' %}">Type{% sort_indicator 'type' %}</a></th>
                         <th data-col="status"><a href="{% sort_url 'status' %}">Status{% sort_indicator 'status' %}</a></th>
                         <th data-col="partition">Partition</th>
@@ -188,7 +188,7 @@
                             {% if can_edit %}
                                 <td><input type="checkbox" class="fin-row-check" value="{{ entry.pk }}"></td>
                             {% endif %}
-                            <td data-col="date" class="fin-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
+                            <td data-col="date" class="text-nowrap">{{ entry.effective_date|date:"M j, Y" }}</td>
                             <td data-col="description">
                                 <a href="{% url 'finance:entry-detail' entry.pk %}">
                                     {{ entry.description|default:"(untitled)" }}
@@ -196,15 +196,15 @@
                             </td>
                             <td data-col="payee">
                                 {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|or_dash }}
-                                {% else %}<span class="fin-muted">encumbrance</span>{% endif %}
+                                {% else %}<span class="text-body-secondary">encumbrance</span>{% endif %}
                             </td>
-                            <td data-col="amount" class="fin-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
+                            <td data-col="amount" class="lnl-num {{ entry.amount|money_class }}">{{ entry.amount|money }}</td>
                             <td data-col="type">{{ entry|entry_badge }}</td>
                             <td data-col="status">{{ entry|status_badge }}</td>
                             <td data-col="partition">
                                 {% if entry.is_projection %}
-                                    <span class="fin-tag is-projection">Projection</span>
-                                {% else %}<span class="fin-muted">Event</span>{% endif %}
+                                    <span class="lnl-tag lnl-tag-projection">Projection</span>
+                                {% else %}<span class="text-body-secondary">Event</span>{% endif %}
                                 {% comment %}
                                     Filed on the opposite side from the account that
                                     paid. Legitimate, and the reason the column alone
@@ -221,13 +221,13 @@
                                     <a href="{% url 'events:detail' entry.linked_event.pk %}">{{ entry.linked_event.event_name }}</a>
                                 {% elif entry.linked_multibill %}
                                     <a href="{% url 'finance:multibill-detail' entry.linked_multibill.pk %}">{{ entry.linked_multibill.display_name }}</a>
-                                    <span class="fin-tag" title="A payment for a multi-bill: each of its events is credited with its share">Multi-bill</span>
+                                    <span class="lnl-tag" title="A payment for a multi-bill: each of its events is credited with its share">Multi-bill</span>
                                 {% elif entry.non_event_revenue_type %}
                                     {{ entry.non_event_revenue_type }}
-                                {% else %}<span class="fin-na">—</span>{% endif %}
+                                {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             <td data-col="client_type">
-                                {% if entry.linked_event or entry.linked_multibill %}{{ entry.client_type_display }}{% else %}<span class="fin-na">—</span>{% endif %}
+                                {% if entry.linked_event or entry.linked_multibill %}{{ entry.client_type_display }}{% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             <td data-col="services">
                                 {{ entry.event_services_display|or_dash }}
@@ -244,33 +244,33 @@
                                        title="{% if entry.funding_request.is_budget %}{% if entry.is_sga_return %}Money returned to SGA from this budget{% else %}SGA depositing this budget{% endif %}{% elif entry.is_sga_return %}Money SGA took back for this request{% else %}SGA reimbursing this request{% endif %}">
                                         {% if entry.funding_request.is_budget %}{% if entry.is_sga_return %}returned:{% else %}deposit for{% endif %}{% elif entry.is_sga_return %}taken back:{% else %}repays{% endif %}
                                         {{ entry.funding_request.reference|default:entry.funding_request.name }}</a>
-                                {% else %}<span class="fin-na">—</span>{% endif %}
+                                {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             <td data-col="project">
                                 {% if entry.project_tag %}
                                     <a href="{% url 'finance:projects-detail' entry.project_tag.pk %}">{{ entry.project_tag.name }}</a>
-                                {% else %}<span class="fin-na">—</span>{% endif %}
+                                {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
-                            <td data-col="workday_ref" class="fin-nowrap">
+                            <td data-col="workday_ref" class="text-nowrap">
                                 {% if entry.parent_transaction %}
                                     <a href="{% url 'finance:txn-detail' entry.parent_transaction.pk %}">
                                         {{ entry.parent_transaction.reference }}</a>
                                 {% elif entry.po_line_id and entry.encumbrance_id %}
                                     {# An encumbrance line still waiting for its charge: the order line it is for. #}
-                                    <a href="{% url 'finance:encumbrance-edit' entry.encumbrance_id %}" class="fin-muted"
+                                    <a href="{% url 'finance:encumbrance-edit' entry.encumbrance_id %}" class="text-body-secondary"
                                        title="The Workday purchase order line this is encumbered for">
                                         {{ entry.po_line.reference }}</a>
-                                {% else %}<span class="fin-na">—</span>{% endif %}
+                                {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             <td data-col="ledger_account">
-                                {% if entry.parent_transaction %}{{ entry.parent_transaction.ledger_account|or_dash }}{% else %}<span class="fin-na">—</span>{% endif %}
+                                {% if entry.parent_transaction %}{{ entry.parent_transaction.ledger_account|or_dash }}{% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             {% if perms.finance.view_subledger_receipts %}
                             <td data-col="receipt">
                                 {% if entry.receipt_file %}
                                     <a href="{{ entry.receipt_file.url }}" target="_blank" title="View receipt">
                                         <span class="bi bi-paperclip"></span></a>
-                                {% else %}<span class="fin-na">—</span>{% endif %}
+                                {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>
                             {% endif %}
                             <td>
@@ -281,7 +281,7 @@
                     {% empty %}
                         <tr>
                             <td colspan="20">
-                                <div class="fin-empty">
+                                <div class="lnl-empty-state">
                                     <span class="bi bi-search"></span>
                                     Nothing matches these filters.
                                 </div>

@@ -5,22 +5,18 @@
     short upper-case name each radio shows for that person.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block content %}
-<div class="lnl-page-head">
-    <div class="lnl-page-heading">
-        <h1 class="lnl-page-title">{{ h2 }}</h1>
-        <div class="lnl-page-sub">The ID each member's radio sends (MDC) and the name a radio shows for it.</div>
+{% block page_sub %}The ID each member's radio sends (MDC) and the name a radio shows for it.{% endblock %}
+{% block page_actions %}
+    <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i> Download for radios</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{% url "accounts:mdc_raw" %}">Motorola XTS/APX call list (.csv)</a></li>
+            <li><a class="dropdown-item" href="{% url "accounts:mdc_xpr_raw" %}">Motorola XPR contacts for CPS2 (.csv)</a></li>
+        </ul>
     </div>
-    <div class="lnl-page-actions d-print-none">
-        <div class="dropdown">
-            <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i> Download for radios</button>
-            <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="{% url "accounts:mdc_raw" %}">Motorola XTS/APX call list (.csv)</a></li>
-                <li><a class="dropdown-item" href="{% url "accounts:mdc_xpr_raw" %}">Motorola XPR contacts for CPS2 (.csv)</a></li>
-            </ul>
-        </div>
-    </div>
-</div>
+{% endblock %}
+
+{% block page %}
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="lnl-filters d-print-none">
@@ -38,7 +34,7 @@
                         <tr>
                             <td><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></td>
                             <td><code>{{ user.mdc_name }}</code></td>
-                            <td class="text-end lnl-num">{{ user.mdc }}</td>
+                            <td class="lnl-num">{{ user.mdc }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>

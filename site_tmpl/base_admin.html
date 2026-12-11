@@ -1,6 +1,33 @@
 {% extends 'base.html' %}
+{% comment %}
+    Every members' page: the navbar and tabs, the page header, then the page.
+    The header is drawn here and nowhere else, so it can't differ from page to
+    page. A page fills in these blocks and never overrides "content":
+
+    page_top         what comes before the header: a warning, finance's filter bar
+    page_back        the way back to the page above, an lnl-page-back link
+    page_title       the title, if the view's h2 is not it
+    page_sub         facts about this record or list: its date, place or count
+    page_actions     the buttons that do something to this page
+    page_head_class  a class for the header, for the rare page that needs one
+    page             everything under the header
+
+    data/tests/test_front_end.py fails on a header written by hand.
+{% endcomment %}
 
 {% block nav %}
     {% include 'admin.nav.html' %}
 {% endblock %}
 
+{% block content %}
+    {% block page_top %}{% endblock %}
+    <div class="lnl-page-head {% block page_head_class %}{% endblock %}">
+        <div class="lnl-page-heading">
+            {% block page_back %}{% endblock %}
+            <h1 class="lnl-page-title">{% block page_title %}{{ h2 }}{% endblock %}</h1>
+            <div class="lnl-page-sub">{% block page_sub %}{% endblock %}</div>
+        </div>
+        <div class="lnl-page-actions d-print-none">{% block page_actions %}{% endblock %}</div>
+    </div>
+    {% block page %}{% endblock %}
+{% endblock %}

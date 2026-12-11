@@ -1,4 +1,4 @@
-{# Shared chrome for every finance page: the nav tabs and the global filter bar. #}
+{# Every finance page: the site's page, with the global filter bar above its header. #}
 {% extends 'base_admin.html' %}
 {% load static %}
 {% load permissionif %}
@@ -71,7 +71,7 @@
     <script src="{% asset 'js/routing.js' %}"></script>
 {% endblock %}
 
-{% block content %}
+{% block page_top %}
     {# ---- Persistent filter bar: fiscal year + Event | Projection partition ---- #}
     <div class="fin-topbar {% if print_mode %}d-print-none{% endif %}">
         <div class="fin-topbar-inner">
@@ -125,9 +125,4 @@
             Read-only view. Contact the Treasurer to make changes.
         </div>
     {% endif %}
-
-    <div class="fin-page">
-        {% block fin_head %}{% endblock %}
-        {% block fin_content %}{% endblock %}
-    </div>
 {% endblock %}

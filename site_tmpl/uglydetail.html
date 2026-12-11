@@ -6,7 +6,78 @@
 {% load finance_extras %}
 
 {% block title %}{{event}} | Lens and Lights at WPI{% endblock %}
-{% block content %}
+{% block page_head_class %}lnl-event-head{% endblock %}
+{% block page_back %}{% back_to_tab %}{% endblock %}
+{% block page_title %}
+    {% if event.icon %}<span class="bi bi-{{ event.icon }} me-1" aria-hidden="true"></span>{% endif %}{{ event }}
+    <span class="lnl-status lnl-status-{{ next_step.0 }}">{{ event.status }}</span>
+    {% if event.has_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
+{% endblock %}
+{% block page_sub %}
+    {{ event.datetime_start|daterange:event.datetime_end }}
+    · {{ event.location }}
+    · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
+    <p class="lnl-next-step"><span class="visually-hidden">Next: </span>{{ next_step.1 }}</p>
+{% endblock %}
+{% block page_actions %}
+    {% if not event.closed and not event.cancelled %}
+        {% if not event.approved %}
+            {% permission request.user has 'events.approve_event' of event %}
+                <a class="btn btn-primary" href="{% url "events:approve" event.id %}">Approve</a>
+                <a class="btn btn-outline-danger" href="{% url "events:deny" event.id %}">Deny</a>
+            {% endpermission %}
+        {% elif not event.reviewed %}
+            {% permission request.user has 'events.review_event' of event %}
+                <a class="btn btn-primary" href="{% url "events:review" event.id %}">Review for billing</a>
+            {% endpermission %}
+        {% elif not event.multibillings.exists %}
+            {% comment %}
+                The site-wide permission, which the bill pages check: a
+                client's billing contacts hold it for their own events
+                only. An event on a multi-bill is billed there.
+            {% endcomment %}
+            {% permission request.user has 'events.bill_event' %}
+                <a class="btn btn-primary" href="{% url "finance:bill-new" event.id %}">Create bill</a>
+            {% endpermission %}
+        {% endif %}
+    {% endif %}
+    {% if not event.closed %}
+        {% if event.cancelled or event.approved and event.reviewed %}
+            {% permission request.user has 'events.close_event' of event %}
+                <a class="btn btn-outline-secondary" href="#closeModal" role="button" data-bs-toggle="modal">Close event</a>
+            {% endpermission %}
+        {% endif %}
+        {% permission request.user has 'events.edit_event_text' of event or request.user has 'events.edit_event_times' of event %}
+            <a class="btn btn-outline-secondary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        {% endpermission %}
+    {% endif %}
+    <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            {% permission request.user has 'events.view_event_reports' of event %}
+                <li><a class="dropdown-item" href="{% url "events:pdf" event.id %}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
+            {% endpermission %}
+            {% if event.reference_code %}
+                <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
+            {% endif %}
+            {% permission request.user has 'events.add_raw_event' %}
+                <li><a class="dropdown-item" href="{% url "events:duplicate" event.id %}"><i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate</a></li>
+            {% endpermission %}
+            {% if event.closed %}
+                {% permission request.user has 'events.reopen_event' of event %}
+                    <li><a class="dropdown-item" href="#reopenModal" role="button" data-bs-toggle="modal"><i class="bi bi-unlock me-2" aria-hidden="true"></i>Reopen</a></li>
+                {% endpermission %}
+            {% elif not event.cancelled and not event.reviewed %}
+                {% permission request.user has 'events.cancel_event' of event %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="#cancelModal" role="button" data-bs-toggle="modal"><i class="bi bi-x-circle me-2" aria-hidden="true"></i>Cancel event</a></li>
+                {% endpermission %}
+            {% endif %}
+        </ul>
+    </div>
+{% endblock %}
+
+{% block page %}
     {% comment %}
         The header: what the event is, where it stands and what happens next,
         then the one step that moves it on. The step is the same lifecycle
@@ -14,79 +85,6 @@
         shown to the same people; Edit sits beside it; everything done less
         often (PDF, 25Live, Duplicate, Cancel, Reopen) is under More.
     {% endcomment %}
-    <div class="lnl-page-head lnl-event-head">
-        <div class="lnl-page-heading">
-            {% back_to_tab %}
-            <h1 class="lnl-page-title">
-                {% if event.icon %}<span class="bi bi-{{ event.icon }} me-1" aria-hidden="true"></span>{% endif %}{{ event }}
-                <span class="lnl-status lnl-status-{{ next_step.0 }}">{{ event.status }}</span>
-                {% if event.has_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
-            </h1>
-            <div class="lnl-page-sub">
-                {{ event.datetime_start|daterange:event.datetime_end }}
-                · {{ event.location }}
-                · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
-            </div>
-            <p class="lnl-next-step"><span class="visually-hidden">Next: </span>{{ next_step.1 }}</p>
-        </div>
-        <div class="lnl-page-actions d-print-none">
-            {% if not event.closed and not event.cancelled %}
-                {% if not event.approved %}
-                    {% permission request.user has 'events.approve_event' of event %}
-                        <a class="btn btn-primary" href="{% url "events:approve" event.id %}">Approve</a>
-                        <a class="btn btn-outline-danger" href="{% url "events:deny" event.id %}">Deny</a>
-                    {% endpermission %}
-                {% elif not event.reviewed %}
-                    {% permission request.user has 'events.review_event' of event %}
-                        <a class="btn btn-primary" href="{% url "events:review" event.id %}">Review for billing</a>
-                    {% endpermission %}
-                {% elif not event.multibillings.exists %}
-                    {% comment %}
-                        The site-wide permission, which the bill pages check: a
-                        client's billing contacts hold it for their own events
-                        only. An event on a multi-bill is billed there.
-                    {% endcomment %}
-                    {% permission request.user has 'events.bill_event' %}
-                        <a class="btn btn-primary" href="{% url "finance:bill-new" event.id %}">Create bill</a>
-                    {% endpermission %}
-                {% endif %}
-            {% endif %}
-            {% if not event.closed %}
-                {% if event.cancelled or event.approved and event.reviewed %}
-                    {% permission request.user has 'events.close_event' of event %}
-                        <a class="btn btn-outline-secondary" href="#closeModal" role="button" data-bs-toggle="modal">Close event</a>
-                    {% endpermission %}
-                {% endif %}
-                {% permission request.user has 'events.edit_event_text' of event or request.user has 'events.edit_event_times' of event %}
-                    <a class="btn btn-outline-secondary" href="{% url "events:edit" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-                {% endpermission %}
-            {% endif %}
-            <div class="dropdown">
-                <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More</button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    {% permission request.user has 'events.view_event_reports' of event %}
-                        <li><a class="dropdown-item" href="{% url "events:pdf" event.id %}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
-                    {% endpermission %}
-                    {% if event.reference_code %}
-                        <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
-                    {% endif %}
-                    {% permission request.user has 'events.add_raw_event' %}
-                        <li><a class="dropdown-item" href="{% url "events:duplicate" event.id %}"><i class="bi bi-copy me-2" aria-hidden="true"></i>Duplicate</a></li>
-                    {% endpermission %}
-                    {% if event.closed %}
-                        {% permission request.user has 'events.reopen_event' of event %}
-                            <li><a class="dropdown-item" href="#reopenModal" role="button" data-bs-toggle="modal"><i class="bi bi-unlock me-2" aria-hidden="true"></i>Reopen</a></li>
-                        {% endpermission %}
-                    {% elif not event.cancelled and not event.reviewed %}
-                        {% permission request.user has 'events.cancel_event' of event %}
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item text-danger" href="#cancelModal" role="button" data-bs-toggle="modal"><i class="bi bi-x-circle me-2" aria-hidden="true"></i>Cancel event</a></li>
-                        {% endpermission %}
-                    {% endif %}
-                </ul>
-            </div>
-        </div>
-    </div>
     {% permission request.user has 'events.close_event' of event %}
     <!-- CloseModal -->
     <div id="closeModal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="closeModalLabel"

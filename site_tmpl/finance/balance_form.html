@@ -1,14 +1,14 @@
 {# One small input on the balance page: a Workday balance, or a transfer between funds. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load crispy_forms_tags %}
 
-{% block fin_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back d-print-none" href="{{ cancel_url }}">&larr; Balances</a>{% endblock %}
 
-{% block fin_content %}
+{% block page %}
     <div class="row">
         <div class="col-md-7">
-            <div class="fin-panel">
-                <div class="fin-panel-body">
+            <div class="card">
+                <div class="card-body">
                     <form method="post">
                         {% csrf_token %}
                         {% include 'finance/partials/_override_box.html' %}
@@ -22,10 +22,10 @@
             </div>
         </div>
         <div class="col-md-5">
-            <div class="fin-panel">
-                <div class="fin-panel-head">What this is for</div>
-                <div class="fin-panel-body">
-                    <p class="fin-muted fin-m-0">{{ intro }}</p>
+            <div class="card">
+                <div class="card-header">What this is for</div>
+                <div class="card-body">
+                    <p class="text-body-secondary m-0">{{ intro }}</p>
                 </div>
             </div>
         </div>

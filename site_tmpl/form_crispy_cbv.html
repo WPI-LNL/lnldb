@@ -2,14 +2,10 @@
 {% load crispy_forms_tags %}
 
 {% block title %}{{msg}} | Lens and Lights at WPI{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}{{ extra|default:'' }}{% endblock %}
 
-{% block content %}
-    <div class="lnl-page-head">
-        <div class="lnl-page-heading">
-            {% if msg %}<h1 class="lnl-page-title">{{ msg }}</h1>{% endif %}
-            <div class="lnl-page-sub">{% if extra %}{{ extra }}{% endif %}</div>
-        </div>
-    </div>
+{% block page %}
     <div class="lnl-form-page">
         {% crispy form %}
         {% include "partials/_form_cancel.html" %}

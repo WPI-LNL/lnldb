@@ -1,13 +1,13 @@
 {# What each fund holds, account by account, against what Workday says. #}
-{% extends 'finance/base_titled.html' %}
+{% extends 'finance/base_finance.html' %}
 {% load finance_extras %}
 {% load permissionif %}
 
-{% block fin_title %}Balances{% endblock %}
-{% block fin_sub %}
+{% block page_title %}Balances{% endblock %}
+{% block page_sub %}
     FY{{ year.fiscal_year|stringformat:"s"|slice:"2:" }}, {{ year.first|date:"M j, Y" }} &ndash; {{ year.last|date:"M j, Y" }}{% if not year.year_over %} (so far){% endif %}
 {% endblock %}
-{% block fin_actions %}
+{% block page_actions %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}
         {% permission request.user has 'finance.edit_subledger' %}
             <a href="{% url 'finance:checkpoint-new' %}" class="btn btn-outline-secondary">
@@ -28,11 +28,11 @@
     {% endwith %}
 {% endblock %}
 
-{% block fin_content %}
+{% block page %}
     {% with short=year.fiscal_year|stringformat:"s"|slice:"2:" %}
 
-    <div class="fin-panel">
-        <div class="fin-panel-body">
+    <div class="card">
+        <div class="card-body">
             {% comment %}
                 The page opens on the figures. What they mean, and how current
                 they are, is folded away under How to read this page.
@@ -40,7 +40,7 @@
             {% if year.books_start %}
                 <details class="fin-howto">
                     <summary>How to read this page</summary>
-                    <p class="fin-balance-intro fin-mt-8">
+                    <p class="fin-balance-intro mt-2">
                         {% if year.latest_line_date %}Counted up to <strong>{{ year.latest_line_date|date:"M j, Y" }}</strong>, the newest imported line.{% endif %}
                         The books start on {{ year.books_start|date:"M j, Y" }}.
                     </p>
@@ -49,7 +49,7 @@
                         Each fund's row adds up across: Opening + Came in + Spent + Transfers = {% if year.year_over %}Closing{% else %}Now{% endif %}.
                     </p>
                     <p class="fin-balance-intro">
-                        $0 is nothing, <span class="fin-unknown">?</span> is not known yet, and <span class="fin-na">—</span> means the figure does not apply to that row.
+                        $0 is nothing, <span class="fin-unknown">?</span> is not known yet, and <span class="lnl-na">—</span> means the figure does not apply to that row.
                     </p>
                     <ul>
                         <li><strong>After encumbrances</strong> is {% if year.year_over %}Closing{% else %}Now{% endif %} + Encumbered: what is left once the purchases logged in advance are charged. For a fund SGA reimburses it is below zero by what SGA will owe.</li>
@@ -60,19 +60,19 @@
                     </ul>
                 </details>
             {% else %}
-                <p class="fin-muted fin-m-0">Nothing has been imported yet. The books start with the fiscal year of the first Workday line.</p>
+                <p class="text-body-secondary m-0">Nothing has been imported yet. The books start with the fiscal year of the first Workday line.</p>
             {% endif %}
             {% if year.accounts|length > 1 or transfers %}
                 <nav class="fin-jump" aria-label="On this page">
                     <span class="fin-jump-label">On this page</span>
                     {% for account in year.accounts %}
-                        <a href="#fin-account-{{ account.code|slugify }}">{{ account.code }}{% if account.account.notes %} <span class="fin-muted">{{ account.account.notes }}</span>{% endif %}</a>
+                        <a href="#fin-account-{{ account.code|slugify }}">{{ account.code }}{% if account.account.notes %} <span class="text-body-secondary">{{ account.account.notes }}</span>{% endif %}</a>
                     {% endfor %}
                     {% if transfers %}<a href="#fin-transfers">Transfers between funds</a>{% endif %}
                 </nav>
             {% endif %}
             {% if year.unassigned_lines %}
-                <div class="alert alert-warning fin-m-0 fin-mt-12">
+                <div class="alert alert-warning m-0 mt-3">
                     {{ year.unassigned_lines }} imported line{{ year.unassigned_lines|pluralize }}
                     carr{{ year.unassigned_lines|pluralize:"ies,y" }} no account code that lnldb knows, so
                     {{ year.unassigned_lines|pluralize:"it is,they are" }} left out of every balance here.
@@ -89,7 +89,7 @@
             on {{ close.closed_on|date:"M j, Y" }}{% if close.closed_by %} by {{ close.closed_by.get_full_name|default:close.closed_by.username }}{% endif %}.
             {% if changes %}
                 It has changed since:
-                <ul class="fin-my-8">
+                <ul class="my-2">
                     {% for code, what, then, now in changes %}
                         <li>{{ code }} {{ what }}: {{ then|figure }} when closed, {{ now|figure }} now</li>
                     {% endfor %}
@@ -99,9 +99,9 @@
             {% else %}
                 Nothing has changed since.
             {% endif %}
-            {% if close.notes %}<div class="fin-muted fin-mt-4">{{ close.notes|linebreaksbr }}</div>{% endif %}
+            {% if close.notes %}<div class="text-body-secondary mt-1">{{ close.notes|linebreaksbr }}</div>{% endif %}
             {% permission request.user has 'finance.close_fiscalyear' %}
-                <form class="fin-inline" method="post" action="{% url 'finance:reopen-year' year.fiscal_year %}"
+                <form class="d-inline" method="post" action="{% url 'finance:reopen-year' year.fiscal_year %}"
                       onsubmit="return confirm('Reopen FY{{ short }}? Its year-end transfers are taken back. Workday balances stay.');">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-outline-secondary">Reopen</button>
@@ -111,7 +111,7 @@
     {% endif %}
 
     {% if year.before_books %}
-        <div class="fin-empty">
+        <div class="lnl-empty-state">
             <span class="bi bi-inbox"></span>
             <strong>FY{{ short }} is before the books start.</strong>
             <div>Balances count from {{ year.books_start|date:"M j, Y" }}. What the accounts held then is the opening balance of FY{{ books_start_year|stringformat:"s"|slice:"2:" }}.</div>
@@ -120,11 +120,11 @@
 
     {% for account in year.accounts %}
         {% with slug=account.code|slugify own=account.own_row waiting=account.waiting_row %}
-        <div class="fin-panel fin-anchor" id="fin-account-{{ slug }}">
-            <div class="fin-panel-head">
+        <div class="card fin-anchor" id="fin-account-{{ slug }}">
+            <div class="card-header">
                 <span>
                     {{ account.code }}
-                    {% if account.account.notes %}<span class="fin-muted">{{ account.account.notes }}</span>{% endif %}
+                    {% if account.account.notes %}<span class="text-body-secondary">{{ account.account.notes }}</span>{% endif %}
                 </span>
                 {% if account.unpaid_bills or account.checkpoints %}
                     <nav class="fin-jump" aria-label="{{ account.code }}">
@@ -135,57 +135,57 @@
             </div>
 
             {# The account's answer in a few figures, before the table that shows the working. #}
-            <div class="fin-panel-body">
-                <div class="fin-stats">
-                    <div class="fin-stat">
-                        <div class="fin-stat-label">Cash in Workday</div>
+            <div class="card-body">
+                <div class="lnl-stats">
+                    <div class="lnl-stat">
+                        <div class="lnl-stat-label">Cash in Workday</div>
                         {% if account.cash_known %}
-                            <div class="fin-stat-value">{{ account.closing_cash|figure }}</div>
-                            <div class="fin-stat-sub">on {{ account.last|date:"M j, Y" }} &middot; {{ account.opening_cash|figure }} on {{ account.first|date:"M j" }}</div>
+                            <div class="lnl-stat-value">{{ account.closing_cash|figure }}</div>
+                            <div class="lnl-stat-sub">on {{ account.last|date:"M j, Y" }} &middot; {{ account.opening_cash|figure }} on {{ account.first|date:"M j" }}</div>
                         {% else %}
-                            <div class="fin-stat-value"><span class="fin-unknown" title="Not known yet">?</span></div>
-                            <div class="fin-stat-sub">not known until a Workday balance is recorded</div>
+                            <div class="lnl-stat-value"><span class="fin-unknown" title="Not known yet">?</span></div>
+                            <div class="lnl-stat-sub">not known until a Workday balance is recorded</div>
                         {% endif %}
                     </div>
                     {% if own %}
-                        <div class="fin-stat">
-                            <div class="fin-stat-label">{{ own.name }} free to spend</div>
+                        <div class="lnl-stat">
+                            <div class="lnl-stat-label">{{ own.name }} free to spend</div>
                             {% if own.after_encumbrances is not None %}
-                                <div class="fin-stat-value {% if own.after_encumbrances < 0 %}text-danger{% endif %}">{{ own.after_encumbrances|figure }}</div>
-                                <div class="fin-stat-sub">{{ own.closing|figure }} now &middot; {{ own.encumbered|negate|figure }} encumbered</div>
+                                <div class="lnl-stat-value {% if own.after_encumbrances < 0 %}text-danger{% endif %}">{{ own.after_encumbrances|figure }}</div>
+                                <div class="lnl-stat-sub">{{ own.closing|figure }} now &middot; {{ own.encumbered|negate|figure }} encumbered</div>
                             {% else %}
-                                <div class="fin-stat-value"><span class="fin-unknown" title="Not known yet">?</span></div>
-                                <div class="fin-stat-sub">not known until a Workday balance is recorded</div>
+                                <div class="lnl-stat-value"><span class="fin-unknown" title="Not known yet">?</span></div>
+                                <div class="lnl-stat-sub">not known until a Workday balance is recorded</div>
                             {% endif %}
                         </div>
                     {% endif %}
                     {% if account.unpaid_bills %}
-                        <div class="fin-stat">
-                            <div class="fin-stat-label">Billed, not paid</div>
-                            <div class="fin-stat-value"><a href="#fin-unpaid-{{ slug }}">{{ account.billed|figure }}</a></div>
-                            <div class="fin-stat-sub">
+                        <div class="lnl-stat">
+                            <div class="lnl-stat-label">Billed, not paid</div>
+                            <div class="lnl-stat-value"><a href="#fin-unpaid-{{ slug }}">{{ account.billed|figure }}</a></div>
+                            <div class="lnl-stat-sub">
                                 {{ account.unpaid_bills|length }} bill{{ account.unpaid_bills|length|pluralize }}
                                 {% if own.free_once_paid is not None %}&middot; <span title="Free now, plus what these bills still owe, less the event costs and encumbrances waiting for the same events, which move into {{ own.name }} when each is paid">{{ own.free_once_paid|figure }} free once paid</span>{% endif %}
                             </div>
                         </div>
                     {% endif %}
                     {% if account.owed_by_sga is not None %}
-                        <div class="fin-stat">
-                            <div class="fin-stat-label">SGA will owe LNL</div>
-                            <div class="fin-stat-value">{{ account.owed_by_sga|figure }}</div>
-                            <div class="fin-stat-sub">once encumbered purchases are charged</div>
+                        <div class="lnl-stat">
+                            <div class="lnl-stat-label">SGA will owe LNL</div>
+                            <div class="lnl-stat-value">{{ account.owed_by_sga|figure }}</div>
+                            <div class="lnl-stat-sub">once encumbered purchases are charged</div>
                         </div>
                     {% endif %}
                 </div>
 
                 {% if not account.cash_known %}
-                    <div class="alert alert-info fin-m-0 fin-mt-12">
+                    <div class="alert alert-info m-0 mt-3">
                         lnldb does not know what {{ account.code }} holds yet, so
                         {% if account.own_fund %}{{ account.own_fund }}{% else %}its own money{% endif %}
                         shows only what moved. Copy any balance for it out of Workday
                         -- today's is fine -- and every other day is worked out from it.
                         {% permission request.user has 'finance.edit_subledger' %}
-                            <a href="{% url 'finance:checkpoint-new' %}?account={{ account.account.pk }}" class="btn btn-primary fin-ml-8"><span class="bi bi-piggy-bank"></span> Record a Workday balance</a>
+                            <a href="{% url 'finance:checkpoint-new' %}?account={{ account.account.pk }}" class="btn btn-primary ms-2"><span class="bi bi-piggy-bank"></span> Record a Workday balance</a>
                         {% endpermission %}
                     </div>
                 {% endif %}
@@ -203,18 +203,18 @@
                 be told apart.
             {% endcomment %}
             <div class="fin-panel-divider">Funds</div>
-            <div class="fin-table-wrap">
-                <table class="table fin-table fin-balance-table">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table fin-balance-table">
                     <thead>
                         <tr>
                             <th>Fund</th>
-                            <th class="fin-num">Opening<small>{{ account.first|date:"M j" }}</small></th>
-                            <th class="fin-num">Came in</th>
-                            <th class="fin-num">Spent</th>
-                            <th class="fin-num" title="Money moved between funds inside this account, and an event's costs moving into the fund they were charged to once the event is paid for. Workday never sees these: no cash moves.">Transfers</th>
-                            <th class="fin-num fin-col-key">{% if year.year_over %}Closing{% else %}Now{% endif %}<small>{{ account.last|date:"M j" }}</small></th>
-                            <th class="fin-num fin-col-sep" title="Purchases encumbered against this fund and not yet charged">Encumbered</th>
-                            <th class="fin-num" title="What the balance will be once the encumbered purchases are charged">After encumbrances</th>
+                            <th class="lnl-num">Opening<small>{{ account.first|date:"M j" }}</small></th>
+                            <th class="lnl-num">Came in</th>
+                            <th class="lnl-num">Spent</th>
+                            <th class="lnl-num" title="Money moved between funds inside this account, and an event's costs moving into the fund they were charged to once the event is paid for. Workday never sees these: no cash moves.">Transfers</th>
+                            <th class="lnl-num fin-col-key">{% if year.year_over %}Closing{% else %}Now{% endif %}<small>{{ account.last|date:"M j" }}</small></th>
+                            <th class="lnl-num fin-col-sep" title="Purchases encumbered against this fund and not yet charged">Encumbered</th>
+                            <th class="lnl-num" title="What the balance will be once the encumbered purchases are charged">After encumbrances</th>
                             <th class="fin-col-sep">What it means</th>
                         </tr>
                     </thead>
@@ -225,18 +225,18 @@
                                     {% if row.fund %}
                                         <a href="{% url 'finance:ledger' %}?fy={{ year.fiscal_year }}&amp;fund={{ row.fund.slug }}">{{ row.name }}</a>
                                     {% else %}{{ row.name }}{% endif %}
-                                    <div class="fin-muted">
+                                    <div class="text-body-secondary">
                                         {% if row.is_own %}{{ account.code }}'s own money &middot; {% endif %}{{ row.behaviour_label }}
                                         {% if row.events %}&middot; <span title="{% for event, amount in row.events %}{{ event }}{% if not forloop.last %}, {% endif %}{% endfor %}">{{ row.events|length }} event{{ row.events|length|pluralize }}</span>{% endif %}
                                     </div>
                                 </td>
-                                <td class="fin-num">{% if row.has_opening %}{{ row.opening|figure }}{% else %}<span class="fin-na" title="This fund starts each year with nothing in it">—</span>{% endif %}</td>
-                                <td class="fin-num">{% if row.takes_income %}{{ row.received|figure }}{% else %}<span class="fin-na" title="Only costs wait for an event's payment">—</span>{% endif %}</td>
-                                <td class="fin-num">{{ row.spent|negate|figure }}</td>
-                                <td class="fin-num">{{ row.transferred|figure }}</td>
-                                <td class="fin-num fin-col-key {% if row.needs_attention %}text-danger{% endif %}">{{ row.closing|figure }}</td>
-                                <td class="fin-num fin-col-sep">{{ row.encumbered|negate|figure }}</td>
-                                <td class="fin-num">{{ row.after_encumbrances|figure }}</td>
+                                <td class="lnl-num">{% if row.has_opening %}{{ row.opening|figure }}{% else %}<span class="lnl-na" title="This fund starts each year with nothing in it">—</span>{% endif %}</td>
+                                <td class="lnl-num">{% if row.takes_income %}{{ row.received|figure }}{% else %}<span class="lnl-na" title="Only costs wait for an event's payment">—</span>{% endif %}</td>
+                                <td class="lnl-num">{{ row.spent|negate|figure }}</td>
+                                <td class="lnl-num">{{ row.transferred|figure }}</td>
+                                <td class="lnl-num fin-col-key {% if row.needs_attention %}text-danger{% endif %}">{{ row.closing|figure }}</td>
+                                <td class="lnl-num fin-col-sep">{{ row.encumbered|negate|figure }}</td>
+                                <td class="lnl-num">{{ row.after_encumbrances|figure }}</td>
                                 <td class="fin-col-sep {% if row.needs_attention %}text-danger{% endif %}">{{ row.status }}</td>
                             </tr>
                         {% endfor %}
@@ -244,15 +244,15 @@
                             <tr>
                                 <td>
                                     <a href="{% url 'finance:queue' %}?fy={{ year.fiscal_year }}">Not settled yet</a>
-                                    <div class="fin-muted">lines in the queue, in no fund until they are settled</div>
+                                    <div class="text-body-secondary">lines in the queue, in no fund until they are settled</div>
                                 </td>
-                                <td class="fin-num">{{ account.unfiled_opening|figure }}</td>
-                                <td class="fin-num"><span class="fin-na" title="A line is in or out of the queue; it does not come in, go out or move between funds there">—</span></td>
-                                <td class="fin-num"><span class="fin-na" title="A line is in or out of the queue; it does not come in, go out or move between funds there">—</span></td>
-                                <td class="fin-num"><span class="fin-na" title="A line is in or out of the queue; it does not come in, go out or move between funds there">—</span></td>
-                                <td class="fin-num fin-col-key">{{ account.unfiled_closing|figure }}</td>
-                                <td class="fin-num fin-col-sep"><span class="fin-na" title="Nothing is encumbered against the queue">—</span></td>
-                                <td class="fin-num">{{ account.unfiled_closing|figure }}</td>
+                                <td class="lnl-num">{{ account.unfiled_opening|figure }}</td>
+                                <td class="lnl-num"><span class="lnl-na" title="A line is in or out of the queue; it does not come in, go out or move between funds there">—</span></td>
+                                <td class="lnl-num"><span class="lnl-na" title="A line is in or out of the queue; it does not come in, go out or move between funds there">—</span></td>
+                                <td class="lnl-num"><span class="lnl-na" title="A line is in or out of the queue; it does not come in, go out or move between funds there">—</span></td>
+                                <td class="lnl-num fin-col-key">{{ account.unfiled_closing|figure }}</td>
+                                <td class="lnl-num fin-col-sep"><span class="lnl-na" title="Nothing is encumbered against the queue">—</span></td>
+                                <td class="lnl-num">{{ account.unfiled_closing|figure }}</td>
                                 <td class="fin-col-sep">Settle these and the money moves into its funds</td>
                             </tr>
                         {% endif %}
@@ -260,14 +260,14 @@
                     {# Opening and closing are the account's cash, which the rows above add up to; without a Workday balance they are unknown, but the movements are not. #}
                     <tfoot>
                         <tr>
-                            <th>{{ account.code }} in total<div class="fin-muted">the account's cash</div></th>
-                            <th class="fin-num">{{ account.opening_cash|figure }}</th>
-                            <th class="fin-num">{{ account.received|figure }}</th>
-                            <th class="fin-num">{{ account.spent|negate|figure }}</th>
-                            <th class="fin-num">{{ account.transferred|figure }}</th>
-                            <th class="fin-num fin-col-key">{{ account.closing_cash|figure }}</th>
-                            <th class="fin-num fin-col-sep">{{ account.encumbered|negate|figure }}</th>
-                            <th class="fin-num">{{ account.after_encumbrances|figure }}</th>
+                            <th>{{ account.code }} in total<div class="text-body-secondary">the account's cash</div></th>
+                            <th class="lnl-num">{{ account.opening_cash|figure }}</th>
+                            <th class="lnl-num">{{ account.received|figure }}</th>
+                            <th class="lnl-num">{{ account.spent|negate|figure }}</th>
+                            <th class="lnl-num">{{ account.transferred|figure }}</th>
+                            <th class="lnl-num fin-col-key">{{ account.closing_cash|figure }}</th>
+                            <th class="lnl-num fin-col-sep">{{ account.encumbered|negate|figure }}</th>
+                            <th class="lnl-num">{{ account.after_encumbrances|figure }}</th>
                             <th class="fin-col-sep">
                                 {% if account.out_of_balance %}
                                     <span class="text-danger">The funds miss the cash by {{ account.out_of_balance|figure }}</span>
@@ -280,15 +280,15 @@
 
             {% if account.unpaid_bills %}
                 <div class="fin-panel-divider fin-anchor" id="fin-unpaid-{{ slug }}">Bills not yet paid</div>
-                <div class="fin-table-wrap">
-                    <table class="table fin-table fin-balance-table">
+                <div class="lnl-table-wrap">
+                    <table class="table table-hover lnl-table fin-balance-table">
                         <thead>
                             <tr>
                                 <th>Event</th>
                                 <th>Client</th>
                                 <th>Billed on</th>
                                 <th>Stage</th>
-                                <th class="fin-num">Still owed</th>
+                                <th class="lnl-num">Still owed</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -298,7 +298,7 @@
                                     <td>{{ unpaid.client|default:"No client on file" }}</td>
                                     <td>{{ unpaid.bill.date_billed|date:"M j, Y" }}</td>
                                     <td>{{ unpaid.stage }}</td>
-                                    <td class="fin-num">{{ unpaid.owed|figure }}</td>
+                                    <td class="lnl-num">{{ unpaid.owed|figure }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -307,10 +307,10 @@
                                 <th colspan="4">
                                     Billed, not paid
                                     {% if own.free_once_paid is not None %}
-                                        <div class="fin-muted">{{ own.name }} will have {{ own.free_once_paid|figure }} free once these are paid, as the costs waiting for the same events move in with them</div>
+                                        <div class="text-body-secondary">{{ own.name }} will have {{ own.free_once_paid|figure }} free once these are paid, as the costs waiting for the same events move in with them</div>
                                     {% endif %}
                                 </th>
-                                <th class="fin-num">{{ account.billed|figure }}</th>
+                                <th class="lnl-num">{{ account.billed|figure }}</th>
                             </tr>
                         </tfoot>
                     </table>
@@ -319,14 +319,14 @@
 
             {% if account.checkpoints %}
                 <div class="fin-panel-divider fin-anchor" id="fin-workday-{{ slug }}">Workday balances</div>
-                <div class="fin-table-wrap">
-                    <table class="table fin-table fin-balance-table">
+                <div class="lnl-table-wrap">
+                    <table class="table table-hover lnl-table fin-balance-table">
                         <thead>
                             <tr>
                                 <th>As of</th>
-                                <th class="fin-num">Workday</th>
-                                <th class="fin-num">Ledger</th>
-                                <th class="fin-num">Difference</th>
+                                <th class="lnl-num">Workday</th>
+                                <th class="lnl-num">Ledger</th>
+                                <th class="lnl-num">Difference</th>
                                 <th></th>
                                 <th></th>
                             </tr>
@@ -336,14 +336,14 @@
                                 <tr>
                                     <td>
                                         {{ row.checkpoint.as_of|date:"M j, Y" }}
-                                        {% if row.checkpoint.note %}<div class="fin-muted">{{ row.checkpoint.note }}</div>{% endif %}
+                                        {% if row.checkpoint.note %}<div class="text-body-secondary">{{ row.checkpoint.note }}</div>{% endif %}
                                     </td>
-                                    <td class="fin-num">{{ row.checkpoint.balance|figure }}</td>
-                                    <td class="fin-num">{{ row.computed|figure }}</td>
-                                    <td class="fin-num {% if row.difference and not row.is_anchor %}text-danger{% endif %}">
-                                        {% if row.is_anchor %}<span class="fin-na" title="Every other day is counted from this balance, so there is nothing to compare it with">—</span>{% else %}{{ row.difference|figure }}{% endif %}
+                                    <td class="lnl-num">{{ row.checkpoint.balance|figure }}</td>
+                                    <td class="lnl-num">{{ row.computed|figure }}</td>
+                                    <td class="lnl-num {% if row.difference and not row.is_anchor %}text-danger{% endif %}">
+                                        {% if row.is_anchor %}<span class="lnl-na" title="Every other day is counted from this balance, so there is nothing to compare it with">—</span>{% else %}{{ row.difference|figure }}{% endif %}
                                     </td>
-                                    <td class="fin-muted">
+                                    <td class="text-body-secondary">
                                         {% if row.is_anchor %}
                                             Everything is counted from this one.
                                         {% elif row.difference %}
@@ -371,7 +371,7 @@
         {% endwith %}
     {% empty %}
         {% if not year.before_books and year.books_start %}
-            <div class="fin-empty">
+            <div class="lnl-empty-state">
                 <span class="bi bi-inbox"></span>
                 <strong>No account has any money in FY{{ short }} yet.</strong>
                 <div>Set which account each fund is held in under Fund Sources in the admin.</div>
@@ -380,19 +380,19 @@
     {% endfor %}
 
     {% if transfers %}
-        <div class="fin-panel fin-anchor" id="fin-transfers">
-            <div class="fin-panel-head">
+        <div class="card fin-anchor" id="fin-transfers">
+            <div class="card-header">
                 <span>Transfers between funds</span>
-                <span class="fin-locked-note">no cash moves, so Workday never shows these</span>
+                <span class="lnl-card-note">no cash moves, so Workday never shows these</span>
             </div>
-            <div class="fin-table-wrap">
-                <table class="table fin-table fin-balance-table">
+            <div class="lnl-table-wrap">
+                <table class="table table-hover lnl-table fin-balance-table">
                     <thead>
                         <tr>
                             <th>Date</th>
                             <th>Account</th>
                             <th>From &rarr; to</th>
-                            <th class="fin-num">Amount</th>
+                            <th class="lnl-num">Amount</th>
                             <th>Why</th>
                             <th></th>
                         </tr>
@@ -402,11 +402,11 @@
                             <tr>
                                 <td>
                                     {{ transfer.date|date:"M j, Y" }}
-                                    {% if transfer.kind != 'transfer' %}<div class="fin-muted">{{ transfer.get_kind_display }}</div>{% endif %}
+                                    {% if transfer.kind != 'transfer' %}<div class="text-body-secondary">{{ transfer.get_kind_display }}</div>{% endif %}
                                 </td>
                                 <td>{{ transfer.account.code }}</td>
                                 <td>{{ transfer.from_fund }} &rarr; {{ transfer.to_fund }}</td>
-                                <td class="fin-num">{{ transfer.amount|figure }}</td>
+                                <td class="lnl-num">{{ transfer.amount|figure }}</td>
                                 <td>{{ transfer.description }}</td>
                                 <td class="text-end">
                                     {% if transfer.kind == 'transfer' %}

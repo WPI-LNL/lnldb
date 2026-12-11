@@ -2,7 +2,7 @@
 {% load lnldb_tags %}
 
 {% block list_title %}Attachments{% endblock %}
-{% block list_heading %}Attachments{% endblock %}
+{% block page_title %}Attachments{% endblock %}
 {% block list_table %}
     {% formset_table formset add_label="Add an attachment" for_service="For service" attachment="Attachment" note="Note" %}
 {% endblock %}

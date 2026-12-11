@@ -96,7 +96,7 @@ components:
 
 # Design System: LNLDB
 
-This file says what the site should look like and why. Read it before any change to a page. `docs/develop/front-end.rst` says how: which class, template tag or partial draws each piece. The values live in `static/css/lnl-theme.css`; if a value here disagrees with that file, the file is right and this one needs correcting.
+This file says what the site should look like and why, and what an email or a PDF from it looks like. Read it before any change to a page. `docs/develop/front-end.rst` says how: which class, template tag or partial draws each piece. The values live in `static/css/lnl-theme.css`; if a value here disagrees with that file, the file is right and this one needs correcting.
 
 ## Overview
 
@@ -128,7 +128,7 @@ There are three ways to show a side, and no others:
 
 1. **The switch** (`lnl-partition`) chooses a side: *All*, *Event Production*, *Projection*, in that order and in those words. The chosen side is solid in its colour. *All* is grey, because it is neither side.
 2. **The bar** (`lnl-row-projection`) marks a Projection row in a list: 3px of purple down its left edge, with no fill. The row keeps its stripe.
-3. **The tag** (`lnl-tag lnl-tag-projection`; `fin-tag is-projection` in finance) says *Projection* where there is no row to mark, such as an event's page header, or beside the bar where a page already names the side.
+3. **The tag** (`lnl-tag lnl-tag-projection`) says *Projection* where there is no row to mark, such as an event's page header, or beside the bar where a page already names the side.
 
 **The Unmarked Default Rule.** Event Production is most of what LNL does, so its rows carry no bar and no tag. Blue shows only on the switch. Marking every row would hide the ones that differ.
 
@@ -148,7 +148,7 @@ Two places keep other colours on purpose. The service mix chart uses chart colou
 - **Action blue** (#0d6efd, Bootstrap's primary): links and the one main button of a group. It is not Event Production's blue.
 - **Accent** (`--lnl-accent`): information, a selected row, "waiting" statuses. It has the same value as Event Production's blue. Use the `--lnl-production` name when the colour means the side, so either can change without the other.
 - **Green, amber, red** (`--lnl-ok`, `--lnl-warn`, `--lnl-alert`): done or paid, needs attention, wrong or overdue. Each has `-bg` and `-border`.
-- **LNL yellow** (#ffe303) on black (#1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages.
+- **LNL yellow** (`--lnl-yellow`, #ffe303) on near-black (`--lnl-navbar`, #1c1c1c): the navbar and the underline of the open tab. Nowhere else in the members' pages. The underline is a darker gold in light mode (`--lnl-tab-line`), where the yellow can't be seen on white.
 - **Neutrals:** `--lnl-text`, `--lnl-text-soft` and `--lnl-muted` for words, `--lnl-surface` to `--lnl-surface-tint` for backgrounds. `--lnl-faint` is for marks that say nothing on their own and never for words.
 
 **The Contrast Rule.** Any colour that carries words is at least 4.5:1 against what it sits on, in both modes.
@@ -167,6 +167,8 @@ One family, the reader's system font (Bootstrap's stack). `1rem` is 14px. Six si
 - **Label** (11px, `--lnl-fs-label`): column names and field labels, in small capitals.
 
 A stat tile's figure is 19px inside a panel and 22px on the page. Figures line up in columns (tabular numerals).
+
+The pixel sizes above are for a reader who has changed nothing. In the stylesheets a size is a `--lnl-fs-*` token or in rem, never px, so the whole site grows for someone who has set a larger default font.
 
 Headings, buttons and labels are in sentence case. Names keep their capitals: LNL, SGA, Workday, Event Production, Projection.
 
@@ -188,6 +190,9 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 
 ## Components
 
+- **Page header:** the way back, the title, a line of facts, and the actions on the right, over a thin line as wide as the page. `base_admin.html` draws it on every page.
+- **Panels:** a white box with a thin border, for a group of things that belong together. Its heading is a row: the title at the left, and a quiet note, a link or a compact button at the right.
+- **Stat tiles:** a label in small capitals, a figure, and a line of context under it. Red and green figures are money out and money in, or a bad and a good result.
 - **Buttons:** blue for the one main action of a group, soft grey for any other, a link for quiet ones, a red link for removing, and solid red only on the last step of a delete. The grey one has a fill, a border and full-strength semibold words, never an empty outline, which looks thin and unfinished. Size comes from where the button sits: 30px, or 24px in a table row, a list row, a card heading or an alert.
 - **Tables and row lists:** column names in small capitals on a grey band, and every second row lightly tinted. Filling a whole row with colour is for a problem (an expired or delinquent record), never for a category.
 - **Tags:** small, square and tinted by meaning. The event status label has the same shape.
@@ -195,19 +200,38 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 - **Removing a row:** an X at its end, never a box to tick.
 - **Empty values:** a grey dash for nothing here. Never `None` or `N/A`.
 
+## Emails and PDFs
+
+Neither can read the site's stylesheets, so each family has one base that holds its look, and a new one starts from that base. They are always light, and they write their own colours: black and greys on white.
+
+**Emails** all extend `site_tmpl/emails/email_base.html`. A black band with *WPI Lens and Lights* in yellow at the top, the message on white, and a black footer. The text is 13px Helvetica or Arial in dark grey under an 18px title, and links are blue. Two emails to clients, the bill and the survey, have one yellow button for the one thing the client is asked to do. The message is at most 680px across, and narrower on a phone. Its yellow (#ffff00) is brighter than the site's. That is how it has always been, not a rule. `docs/reference/emails.rst`, "Email layout", has the rules that keep it working in Outlook.
+
+**PDFs** come in three families:
+
+| Family | Base | For |
+|---|---|---|
+| Invoices | `pdf_templates/invoice-2025-style.html`, included by the event and multi-bill invoices | Clients |
+| Workorders, older bills, the projectionist list | `pdf_templates/pdf_base.html` | Crew and clients |
+| SGA's report forms | `finance/frrf_pdf.html` and `finance/brf_pdf.html`, each on its own | SGA |
+
+The LNL logo is on every bill and report form. Grey bands mark headings and every second row of an invoice, and green italics mark what SGA pays for, with the words beside it. Nothing else is coloured. Invoices write a credit as `-$25.00`, and SGA's forms show positive figures, as SGA's own do; the parentheses finance uses are for its pages only.
+
+A change to one document of a family is a change to all of them. Put it in the base.
+
 ## Do's and Don'ts
 
 ### Do:
 
 - **Do** use the `--lnl-*` tokens or Bootstrap's variables for every colour.
-- **Do** use the shared piece, and extend it for everyone if it falls short.
+- **Do** use the shared piece, and extend it for everyone if it falls short. Finance once kept its own panel, tile, table and tag, and they drifted from the site's.
 - **Do** mark Projection in any new list of events or money, with the bar.
 - **Do** look at the page in light and dark mode, and at phone width, before calling it done.
 - **Do** update this file in the same change when a rule here changes.
 
 ### Don't:
 
-- **Don't** write a hex colour in a template, or in any stylesheet but `lnl-theme.css`.
+- **Don't** write a colour (hex, `rgb()` or `hsl()`) in a template, a script, or any stylesheet but `lnl-theme.css`, and there only to name a token. Emails, PDFs and the public pages are the exceptions.
+- **Don't** write a page header in a page. Fill in the header's blocks.
 - **Don't** replace the purple bar with a tinted row. It was tried: a design checker objected to side bars, the rows were filled with purple instead, and the maintainer asked for the bar back because it is quieter and easier to read. The bar is the rule, and a checker that flags it is wrong here.
 - **Don't** use a coloured side bar for anything else, or put two on one row.
 - **Don't** use other words for the two sides in a filter, such as *Include* or *Leave out*.

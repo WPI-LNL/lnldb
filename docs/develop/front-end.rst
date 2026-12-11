@@ -45,8 +45,7 @@ Our own styles and scripts
 ==========================
 
 ``static/css/lnl-theme.css``
-    Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look, taken from
-    finance: the colour tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
+    Adjusts Bootstrap through its CSS variables rather than a Sass build. Its top holds the site's look: the colour tokens (``--lnl-*``, once per mode, with Bootstrap's own variables pointed at them), the type
     scale (``--lnl-fs-label`` 11px, ``-caption`` 12, ``-body`` 13, ``-panel`` 14, ``-section`` 16, ``-title`` 20),
     buttons sized by where they sit (30px, or 24px in a table row, a list row, a card heading or an alert, so
     ``btn-sm`` and ``btn-lg`` change nothing), flat alerts, dense tables with column names in small capitals, and quiet
@@ -55,7 +54,8 @@ Our own styles and scripts
     It also gives third-party widgets (jQuery UI, the Markdown editor, the calendar) their dark-mode colours.
 
 ``static/css/local_styles.css``, ``static/css/finance.css``, ``static/css/centered.css``
-    Page styles for the app, for finance and for ``base_centered.html``.
+    Page styles for the app, for finance and for ``base_centered.html``. ``finance.css`` holds only what no other page
+    has (the queue's rows, the burndown bars, the bulk bar); its panels, tiles, tables and tags are the shared ones.
 
 ``static/css/public.css``
     What LNLDB adds to the pages framed like the public website (``base_static.html`` and ``base_error.html``: the
@@ -78,10 +78,10 @@ To keep a page working in both modes:
 
 - Use Bootstrap's variables and utilities (``var(--bs-body-bg)``, ``text-body-secondary``, ``bg-body-tertiary``) instead
   of written colours such as ``#fff`` or ``#333``.
-- Our own colours are the ``--lnl-*`` tokens at the top of ``lnl-theme.css``, defined once for each mode. Finance's
-  ``--fin-*`` variables are the same tokens under finance's names.
-- A canvas or plugin that can't read CSS can listen for the ``lnl:theme`` event, which ``lnl.js`` sends on ``document``
-  whenever the mode changes.
+- Our own colours are the ``--lnl-*`` tokens at the top of ``lnl-theme.css``, defined once for each mode. If no token
+  fits, add one there with a value for both modes. A colour written anywhere else fails the tests.
+- A canvas or plugin that can't read CSS can ask for a token with ``lnlCssVar('--lnl-...')``, and listen for the
+  ``lnl:theme`` event, which ``lnl.js`` sends on ``document`` whenever the mode changes.
 - The public pages pass ``public=True`` to ``_vendor_assets.html`` and always stay light.
 
 
@@ -96,7 +96,7 @@ One way of writing each, everywhere but emails and client PDFs:
   ``Sun, Jun 9, 2019 · 1:00 PM`` and ``{{ value|day }}`` gives ``Sun, Jun 9, 2019``. A span is
   ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
   These are in ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``.
-- Nothing there: ``{{ value|or_dash }}`` gives the grey dash (``.lnl-na``, the same mark as finance's ``.fin-na``).
+- Nothing there: ``{{ value|or_dash }}`` gives the grey dash (``.lnl-na``).
   Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
   yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").
 - Labels, headings, column names, tabs and buttons are in sentence case ("Internal notes", "Save changes"), keeping
@@ -132,9 +132,40 @@ Page headers
 ------------
 
 A page starts with the shared header: an optional way back, the title, one line of key facts and the actions on the
-right. Write it as ``lnl-page-head`` markup: ``lnl-page-heading`` holding ``lnl-page-back`` (a link), an ``h1`` of
-class ``lnl-page-title`` and ``lnl-page-sub``, then ``lnl-page-actions``. The ``form_crispy`` templates already draw it,
-and so does finance's ``finance/base_titled.html``, from its own blocks.
+right. ``base_admin.html`` draws it, so a page never writes one. It fills in these blocks, and leaves out the ones it
+has nothing for:
+
+======================  =============================================================================================
+Block                   What goes in it
+======================  =============================================================================================
+``page_title``          The title. Left out, it is the view's ``h2``.
+``page_back``           The way back to the page above: ``<a class="lnl-page-back" href="...">&larr; Clients</a>``.
+                        An event's forms include ``partials/_back_to_event.html``.
+``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for.
+``page_actions``        The buttons that do something to this page, the main one first.
+``page_top``            What comes before the header: a warning, or finance's filter bar.
+``page_head_class``     A class for the header, for the rare page that needs one.
+``page``                Everything under the header.
+======================  =============================================================================================
+
+A new page is this, plus an entry in ``data/navigation.py``::
+
+    {% extends 'base_admin.html' %}
+    {% load lnldb_tags %}
+
+    {% block title %}Cables | Lens and Lights at WPI{% endblock %}
+    {% block page_title %}Cables{% endblock %}
+    {% block page_sub %}{{ cables|length }} cable{{ cables|length|pluralize }}{% endblock %}
+    {% block page_actions %}<a class="btn btn-primary" href="...">Add a cable</a>{% endblock %}
+
+    {% block page %}
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">...</table>
+        </div>
+    {% endblock %}
+
+A finance page extends ``finance/base_finance.html`` instead and fills in the same blocks. Don't override ``content``:
+that takes the header away, and the tests fail on it.
 
 Shared pieces
 -------------
@@ -142,17 +173,23 @@ Shared pieces
 Use these rather than a page's own version. A template never carries a ``<style>`` block or a ``style=""`` for
 something a class can say; the exceptions are a table column's width and what a script shows or hides.
 
-- **Tables:** ``table`` (add ``lnl-table`` for a list of records). Column names go in a ``<thead>``, which draws them in
-  small capitals on a quiet band; no cell borders. A table of labels and values (one ``th`` then ``td`` per row) is
-  ``table lnl-facts-table``: quiet labels in a steady column.
+- **Panels:** Bootstrap's ``card``, ``card-header`` and ``card-body``, which the theme draws flat. The header is a row, so
+  a second thing in it goes to the right: a link, a button, or a quiet note of class ``lnl-card-note``.
+- **Tables:** ``table`` (add ``table-hover lnl-table`` for a list of records, inside a ``lnl-table-wrap`` that scrolls
+  sideways on a narrow screen). Column names go in a ``<thead>``, which draws them in small capitals on a quiet band; no
+  cell borders. A column of figures has the class ``lnl-num`` on its heading and its cells, which sets it at the right. A
+  table of labels and values (one ``th`` then ``td`` per row) is ``table lnl-facts-table``: quiet labels in a steady
+  column.
 - **Striped rows:** every second row of every ``table`` is lightly tinted, and so are the row lists (``lnl-rows``,
   ``lnl-tally``, ``lnl-links``, ``list-group``). It needs no class, so don't add Bootstrap's ``table-striped``. The
   tint is ``--lnl-row-alt`` in ``lnl-theme.css``, and ``--lnl-row-hover`` is the row under the pointer. Both are
   see-through, so a row with a colour of its own keeps it. Give a heading, total or divider row in a ``tbody``
   ``lnl-row-apart``, so it is not counted, and a second row about the same record ``lnl-row-detail``, so the two share
   a tint.
-- **Stat tiles:** ``lnl-stats`` holding ``lnl-stat``\ s, each an ``lnl-stat-label``, an ``lnl-stat-value`` and an
-  optional ``lnl-stat-sub`` (finance's tile; the event page's Billing tab uses it).
+- **Stat tiles:** ``lnl-stats`` holding ``lnl-stat``\ s, each an ``lnl-stat-label``, an ``lnl-stat-value`` (add
+  ``is-text`` when it holds words) and an optional ``lnl-stat-sub``. Inside a panel they draw themselves smaller.
+- **Nothing to list:** ``lnl-empty-state``, a dashed box that says so and what to do about it. In a panel or a table cell
+  it is only the words. For one line in the middle of a page, ``lnl-empty``.
 - **Sections:** ``lnl-section-head`` with an ``h2.lnl-section-title`` and, at the right, a link or compact button.
 - **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
 - **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two
@@ -189,11 +226,19 @@ something a class can say; the exceptions are a table column's width and what a 
   ``<div id="fullcalendar" class="lnl-calendar">``, ``partials/_calendar_key.html`` for the colours and
   ``partials/_calendar_subscribe.html`` in the modals block.
 
-``data/tests/test_front_end.py`` (``DesignRuleTests``) fails on what a scan can catch: a size class (``btn-sm``,
-``form-control-sm``), a green or amber button outside the public pages, a Bootstrap badge instead of a tag,
-Projection's purple written anywhere but ``lnl-theme.css``, a Projection row filled with colour, a ``<style>`` block in a page template, a font size in points, a literal ``None``, ``True``, ``False`` or ``N/A`` in a
-table cell, and a library loaded from a CDN. ``RemovingARowTests`` there fails on a ``DELETE`` box drawn outside the
-shared X.
+``data/tests/test_front_end.py`` fails on what a scan can catch:
+
+- ``PageHeaderTests``: a page that overrides ``content``, writes its own header, or has a second ``h1``.
+- ``ColourTests``: a colour written in a template, a script or a page's stylesheet, or in ``lnl-theme.css`` anywhere but
+  as a token.
+- ``DesignRuleTests``: a size class (``btn-sm``, ``form-control-sm``), a green or amber button outside the public pages, a
+  Bootstrap badge instead of a tag, Projection's purple written anywhere but ``lnl-theme.css``, a Projection row filled
+  with colour, a ``<style>`` block in a page template, a font size in points or pixels, and a literal ``None``, ``True``,
+  ``False`` or ``N/A`` in a table cell.
+- ``RemovingARowTests``: a ``DELETE`` box drawn outside the shared X.
+- ``FrontEndTests``: Bootstrap 3 or 4 markup, and a library loaded from a CDN.
+
+A scan can't see everything. It won't notice a new list of events with no Projection bar, or a shadow on a panel.
 
 Lists that can be long carry a find box: ``<input data-lnl-find="#table-id">`` hides the rows that don't match as you
 type (``static/js/lnl.js``). Without JavaScript every row stays on screen.
