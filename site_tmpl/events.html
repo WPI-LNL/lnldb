@@ -37,14 +37,12 @@
     {% if request.GET.from or request.GET.to %}
         <a class="btn btn-link" href="{% append_to_get from=None to=None page=None %}">Clear dates</a>
     {% endif %}
-    {% if takes_param_projection %}
-        <div class="lnl-filter ms-md-auto">
-            {% include 'partials/_projection_filter.html' %}
-        </div>
-    {% endif %}
+    <div class="lnl-filter ms-md-auto">
+        {% include 'partials/_projection_filter.html' %}
+    </div>
     {# Which columns to show, remembered per list in this browser (#804). Drawn by lnl.js. #}
-    <div class="dropdown lnl-filter{% if not takes_param_projection %} ms-md-auto{% endif %}" data-lnl-columns="#event-table"
-         data-lnl-columns-key="events:{{ request.GET.status|default:'default' }}" data-lnl-columns-hidden="{{ hidden_cols|join:',' }}" hidden>
+    <div class="dropdown lnl-filter" data-lnl-columns="#event-table"
+         data-lnl-columns-key="events:{{ list_key }}" data-lnl-columns-hidden="{{ hidden_cols|join:',' }}" hidden>
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
                 data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-layout-three-columns" aria-hidden="true"></i> Columns</button>
         <div class="dropdown-menu dropdown-menu-end lnl-columns-menu"></div>
@@ -62,13 +60,12 @@
             <tr>
                 <th class="d-none eventselect"><span class="visually-hidden">Select</span></th>
                 {% for field in cols %}
-                    {% with label=field.verbose_name|capfirst|lnl_caps down='-'|add:field.name %}
+                    {% with down='-'|add:field.name %}
                     <th scope="col" data-col="{{ field.name }}"{% if request.GET.sort == field.name %} aria-sort="ascending"{% elif request.GET.sort == down %} aria-sort="descending"{% endif %}>
                         {% if field.sortable %}
                             {# One click sorts by the column, a second reverses it; the arrow shows which way. #}
-                            <a class="lnl-sort" href="{% if request.GET.sort == field.name %}{% append_to_get sort=down page=None %}{% else %}{% append_to_get sort=field.name page=None %}{% endif %}">{{ label }}{% if request.GET.sort == field.name %} <i class="bi bi-arrow-up" aria-label="(A to Z)"></i>{% elif request.GET.sort == down %} <i class="bi bi-arrow-down" aria-label="(Z to A)"></i>{% endif %}</a>
-                        {% else %}{{ label }}{% endif %}
-                        {% if field.favicon %}<span class="bi bi-{{ field.favicon }}" aria-hidden="true"></span>{% endif %}
+                            <a class="lnl-sort" href="{% if request.GET.sort == field.name %}{% append_to_get sort=down page=None %}{% else %}{% append_to_get sort=field.name page=None %}{% endif %}">{{ field.label }}{% if request.GET.sort == field.name %} <i class="bi bi-arrow-up" aria-label="(A to Z)"></i>{% elif request.GET.sort == down %} <i class="bi bi-arrow-down" aria-label="(Z to A)"></i>{% endif %}</a>
+                        {% else %}{{ field.label }}{% endif %}
                     </th>
                     {% endwith %}
                 {% endfor %}
@@ -84,23 +81,23 @@
                         </td>
                     {% for field in cols %}
                         {% if field.name == 'event_name' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-name"><a
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-name"><a
                                     href="{% url "events:detail" event.id %}">{{ event.event_name }}
                                 </a>{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.kind }}</span>{% endif %}{{ event|projection_word:films }}
                             </td>
 
                         {% elif field.name == 'org' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-orgs">
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-orgs">
                                 {% for org in event.org.all %}
                                     <a href="{% url "orgs:detail" org.id %}">{{ org.name }}</a>
                                 {% endfor %}
                             </td>
 
                         {% elif field.name == 'location' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-loc">{{ event.location }} ({{ event.location.building.shortname }})</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-loc">{{ event.location }} ({{ event.location.building.shortname }})</td>
 
                         {% elif field.name == 'crew_chief' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-cc">
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-cc">
                                 {% if event.crew_chief.exists %}
                                 {% for cc in event.crew_chief.all %}
                                     {% permission request.user has 'accounts.view_member' %}
@@ -121,43 +118,23 @@
                             </td>
 
                         {% elif field.name == 'lnl_contact' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-lnl_contact">
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-lnl_contact">
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} 
                                     <a href="{% url "accounts:detail" event.lnl_contact.id %}">
                                 {% endpermission %}{% endif %}
                                 {{ event.lnl_contact.get_full_name }}
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} </a>{% endpermission %}{% endif %}
                             </td>
-                        {% elif field.name == 'lighting' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-lighting">
-                                {% if event.lighting %} {{ event.lighting.longname }} {% endif %}
-                            </td>
-
-                        {% elif field.name == 'sound' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-sound">
-                                {% if event.sound %} {{ event.sound.longname }} {% endif %}
-                            </td>
-
-                        {% elif field.name == 'projection' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-proj">
-                                {% if event.projection %} {{ event.projection.longname }}  {% endif %}
-                            </td>
-
                         {% elif field.name == 'datetime_start' and event.time_unknown %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="datetime_start">{{ event.datetime_nice }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="datetime_start">{{ event.datetime_nice }}</td>
                         {% elif field.name == 'datetime_end' and event.time_unknown %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="datetime_end">{{ None|or_dash }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="datetime_end">{{ None|or_dash }}</td>
 
                         {% elif field.name == 'state' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name }}" class="event-state">{{ event.get_state_display }}</td>
-
-                        {% elif field.name == 'other_services' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-other-serv">
-                                {% if event.otherservices.count %} Y {% else %} N {% endif %}
-                            </td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="event-state">{{ event.get_state_display }}</td>
 
                         {% elif field.name == 'tasks' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="tasks">
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="tasks">
                                 {% if event.approved %}
                                     <span class="crewtask"><a href="{% url "events:add-crew" event.id %}">Crew</a></span>
                                 {% endif %}
@@ -175,18 +152,8 @@
                                     {% endpermission %}
                                 {% endif %}
                             </td>
-                        {% elif field.name == 'approval' %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="approval">
-                                {% if event.approved %}
-                                    <span class="bi bi-check-lg"></span>
-                                {% elif event.closed %}
-                                    <span class="bi bi-x-lg"></span>
-                                {% else %}
-                                    <span class="bi bi-dash-lg"></span>
-                                {% endif %}
-                            </td>
                         {% else %}
-                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="{{ field.name }}">{{ event|getattribute:field.name|when }}</td>
+                            <td data-col="{{ field.name }}" data-label="{{ field.label }}" class="{{ field.name }}">{{ event|getattribute:field.name|when }}</td>
                         {% endif %}
                     {% endfor %}
 

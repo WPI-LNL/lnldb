@@ -230,12 +230,25 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual([(d.version, d.counts) for d in documents.history(self.event)], [(2, True), (1, False)])
         self.assertContains(self.client.get(reverse('events:accept-quote', args=[first.pk]), follow=True), 'already')
 
+    def test_a_revised_quote_says_so_until_it_is_accepted(self):
+        self.allow()
+        detail = reverse('events:detail', args=[self.event.pk])
+        self.send()
+        self.assertNotContains(self.client.get(detail), 'Revised quote')  # the first one is only waiting
+        documents.accept(Document.objects.get(), 'Sam')
+        self.assertNotContains(self.client.get(detail), 'Revised quote')
+        self.send()
+        self.assertContains(self.client.get(detail), 'Revised quote not yet accepted')
+        documents.accept(Document.objects.get(version=2), 'Sam')
+        self.assertNotContains(self.client.get(detail), 'Revised quote')
+
     def test_accepting_tells_exec_and_confirms_nothing(self):
         self.allow()
         self.assertIn("hasn't accepted a quote", workflow.warnings_for(self.event, State.CONFIRMED)[-1].text)
         self.send()
         mail.outbox = []
-        self.client.post(reverse('events:accept-quote', args=[Document.objects.get().pk]), {'who': 'Sam Client'})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('events:accept-quote', args=[Document.objects.get().pk]), {'who': 'Sam Client'})
         document = Document.objects.get()
         self.assertEqual((document.accepted_by, document.accepted_recorded_by), ('Sam Client', self.user))
         self.assertIn('Sam Client accepted quote 1', mail.outbox[0].body)
@@ -370,7 +383,8 @@ class DocumentLinkTests(Priced, ViewTestCase):
         self.client_org.associated_users.add(self.user)
         self.assertContains(self.client.get(self.url), 'Accept for Spring Gala')
         mail.outbox = []
-        self.assertRedirects(self.client.post(self.url, {'note': 'See you there'}), self.url)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(self.url, {'note': 'See you there'}), self.url)
         self.quote.refresh_from_db()
         self.assertEqual((self.quote.accepted_recorded_by, self.quote.accepted_note), (self.user, 'See you there'))
         self.assertIn('See you there', mail.outbox[0].body)

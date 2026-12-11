@@ -21,9 +21,9 @@ You're in charge{% if position.note %} ({{ position.note }}){% endif %}.{% if po
 
                 <p><b>{{ event.event_name }}</b><br>
                 <i>{{ event.location }}</i><br>
-                Start: {{ event.datetime_start }}<br>
-                End: {{ event.datetime_end }}<br>
-                                {% if event.datetime_setup_complete %}Setup complete by: {{ event.datetime_setup_complete }}<br>{% endif %}
+                {% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}<br>
+                End: {{ event.datetime_end }}{% endif %}<br>
+                {% if event.datetime_setup_complete %}Setup complete by: {{ event.datetime_setup_complete }}<br>{% endif %}
                 {% for part in event.occurrences.all %}{{ part.name }}: {{ part.start }}<br>{% endfor %}</p>
 
                 <p>See full details of this event <a href="{% get_base_url %}{% url 'events:detail' event.id %}">here</a>.</p>

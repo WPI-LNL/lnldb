@@ -9,6 +9,9 @@
 
 {% block page %}
 {% include 'partials/_cautions.html' %}
+{% if event.group and event.kind.billable and not cancelled %}
+    <div class="alert alert-info" role="alert">This event is in the group <a class="alert-link" href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>, which is billed together.{% if not event.group.reviewed_on %} Reviewing it here leaves the rest to do. <a class="alert-link" href="{% url 'events:group-review' event.group_id %}">Review the whole group</a> instead?{% endif %}</div>
+{% endif %}
 {% if free %}
     <div class="alert alert-info" role="alert">This event comes to $0. {% if cancelled %}With nothing owed, it stays cancelled.{% else %}It will be marked No bill needed and closed. If that isn't right, fix its services and charges first.{% endif %}</div>
 {% endif %}

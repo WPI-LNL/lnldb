@@ -140,9 +140,8 @@ def _is_officer(user):
 # request to close, left to right, which is the officers' approval and billing
 # work; "All" is the archive. Needs a chief sits with Coming up because looking
 # for an event to chief is a crew member's question, not a stage.
-# Each view asks for exactly the permission its page checks (events/views/list.py),
-# so nobody is shown a list that then refuses them. The old menus used
-# events.view_event for most of these while the pages check events.view_events.
+# What each holds is in events/lists.py. Each asks for the permission its list does,
+# so nobody is shown a list that then refuses them.
 EVENT_VIEWS = [
     Link('Upcoming', 'events:list', 'events.view_events', query={'status': 'upcoming'}, group='soon'),
     Link('Needs a chief', 'events:list', 'events.view_events', query={'status': 'needs-chief'}, group='soon'),
@@ -153,6 +152,7 @@ EVENT_VIEWS = [
     Link('Open', 'events:list', 'events.view_events', query={'status': 'open'}, group='stage'),
     Link('Pending review', 'events:list', 'events.review_event', query={'status': 'pending-review'}, group='stage'),
     Link('Closed', 'events:list', 'events.view_events', query={'status': 'closed'}, group='stage'),
+    Link('Called off', 'events:list', 'events.view_events', query={'status': 'called-off'}, group='all'),
     Link('All', 'events:list', 'events.view_events', query={'status': 'all'}, group='all'),
     Link('Never settled', 'events:list', 'events.approve_event', query={'status': 'never-settled'}, group='all'),
 ]
@@ -503,7 +503,7 @@ def destinations(user):
     if user.is_authenticated:
         add('Profile', reverse('accounts:detail', args=[user.pk]), 'Account', 'Account')
         add('Preferences', reverse('accounts:preferences'), 'Account', 'Account')
-        if _is_officer(user):
+        if user.has_perm('events.manage_hours'):
             add('Office hours', reverse('my:office-hours'), 'Account', 'Account')
         if user.is_staff:
             add('Admin site', reverse('admin:index'), 'Account', 'Account')

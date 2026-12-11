@@ -5,7 +5,8 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
+from ..lists import LISTS
+from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, copies as copy_views
 from pdfs import views as pdf_views
 
 
@@ -16,6 +17,19 @@ def generate_date_patterns(func, name):
         re_path(r'^(?P<start>\d{4}-\d{2}-\d{2})/$', func, name=name),
         re_path(r'^(?P<start>\d{4}-\d{2}-\d{2})/(?P<end>\d{4}-\d{2}-\d{2})/$', func, name=name),
     ])
+
+
+def old_list_addresses():
+    """The addresses of the pages each list used to be (``EventList.old``), named as they were: the list, and its calendar
+    under ``calendar/``."""
+    found = []
+    for status, which in LISTS.items():
+        for name in which.old:
+            found += [
+                re_path(r'^%s/' % name, generate_date_patterns(list_views.old_list(status), name=name)),
+                re_path(r'^%s/calendar/' % name, generate_date_patterns(list_views.old_list(status, calendar=True),
+                                                                       name=name + '-cal'))]
+    return found
 
 
 def billing_tab(stage, anchor=''):
@@ -34,31 +48,8 @@ urlpatterns = [
     # The one event list; see events.views.list.event_list.
     re_path(r'^$', list_views.event_list, name="list"),
 
-    # The old lists' addresses, sent on to the matching view of the one list.
-    re_path(r'^findchief/', generate_date_patterns(list_views.old_list('needs-chief'), name="findchief")),
-    re_path(r'^prerequest/', generate_date_patterns(list_views.old_list('expected'), name="prerequest")),
-    re_path(r'^prospective/', generate_date_patterns(list_views.old_list('requested'), name="prospective")),
-    re_path(r'^incoming/', generate_date_patterns(list_views.old_list('accepted'), name="incoming")),
-    re_path(r'^never-settled/', generate_date_patterns(list_views.old_list('never-settled'), name="never-settled")),
-    re_path(r'^confirmed/', generate_date_patterns(list_views.old_list('confirmed'), name="confirmed")),
-    re_path(r'^open/', generate_date_patterns(list_views.old_list('open'), name="open")),
-    re_path(r'^unreviewed/', generate_date_patterns(list_views.old_list('pending-review'), name="unreviewed")),
-    re_path(r'^closed/', generate_date_patterns(list_views.old_list('closed'), name="closed")),
-    re_path(r'^all/', generate_date_patterns(list_views.old_list('all'), name="all")),
-    re_path(r'^allfuture/', generate_date_patterns(list_views.old_list('upcoming'), name="allfuture")),
-
-    # calendar views corresponding to the list views
-    re_path(r'^findchief/calendar/', generate_date_patterns(list_views.old_list('needs-chief', calendar=True), name="findchief-cal")),
-    re_path(r'^prerequest/calendar/', generate_date_patterns(list_views.old_list('expected', calendar=True), name="prerequest-cal")),
-    re_path(r'^prospective/calendar/', generate_date_patterns(list_views.old_list('requested', calendar=True), name="prospective-cal")),
-    re_path(r'^incoming/calendar/', generate_date_patterns(list_views.old_list('accepted', calendar=True), name="incoming-cal")),
-    re_path(r'^never-settled/calendar/', generate_date_patterns(list_views.old_list('never-settled', calendar=True), name="never-settled-cal")),
-    re_path(r'^confirmed/calendar/', generate_date_patterns(list_views.old_list('confirmed', calendar=True), name="confirmed-cal")),
-    re_path(r'^open/calendar/', generate_date_patterns(list_views.old_list('open', calendar=True), name="open-cal")),
-    re_path(r'^unreviewed/calendar/', generate_date_patterns(list_views.old_list('pending-review', calendar=True), name="unreviewed-cal")),
-    re_path(r'^closed/calendar/', generate_date_patterns(list_views.old_list('closed', calendar=True), name="closed-cal")),
-    re_path(r'^all/calendar/', generate_date_patterns(list_views.old_list('all', calendar=True), name="all-cal")),
-    re_path(r'^allfuture/calendar/', generate_date_patterns(list_views.old_list('upcoming', calendar=True), name="all-future-cal")),
+    # The old lists' addresses, and their calendars', sent on to the matching view of the one list.
+    *old_list_addresses(),
 
     # The billing lists, and their calendars, became the finance app's Billing page. Their old addresses, with or
     # without dates, open the matching tab.
@@ -82,15 +73,14 @@ urlpatterns = [
     re_path(r'^mk/$', mkedrm_views.eventnew, name="new"),
     re_path(r'^load-pricelist/', mkedrm_views.load_pricelist, name="load-pricelist"),
     re_path(r'^edit/(?P<id>[0-9a-f]+)/$', mkedrm_views.eventnew, name="edit"),
-    re_path(r'^duplicate/(?P<id>[0-9a-f]+)/$', mkedrm_views.duplicate_event, name="duplicate"),
-    re_path(r'^groups/duplicate/(?P<id>[0-9]+)/$', mkedrm_views.duplicate_group, name="group-duplicate"),
+    re_path(r'^duplicate/(?P<id>[0-9a-f]+)/$', copy_views.duplicate_event, name="duplicate"),
+    re_path(r'^groups/duplicate/(?P<id>[0-9]+)/$', copy_views.duplicate_group, name="group-duplicate"),
     re_path(r'^approve/(?P<id>[0-9a-f]+)/$', step_views.approval, name="approve"),
     re_path(r'^deny/(?P<id>[0-9a-f]+)/$', step_views.denial, name="deny"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/$', step_views.review, name="review"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/remind/(?P<uid>[0-9a-f]+)/$',
         report_views.reviewremind, name="remind"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/remind/$', report_views.remindall, name="remindall"),
-    re_path(r'^close/(?P<id>[0-9a-f]+)/$', step_views.close, name="close"),
     re_path(r'^cancel/(?P<id>[0-9a-f]+)/$', step_views.cancel, name="cancel"),
     re_path(r'^reopen/(?P<id>[0-9a-f]+)/$', step_views.reopen, name="reopen"),
     re_path(r'^status/(?P<id>[0-9]+)/(?P<to>[a-z]+)/$', step_views.step, name="step"),

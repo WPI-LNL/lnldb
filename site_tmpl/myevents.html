@@ -57,14 +57,14 @@
             <h2 class="lnl-section-title" id="worked">Hours you worked</h2>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle lnl-table">
-                    <thead><tr><th>Event</th><th>Date</th><th>Location</th><th class="text-end">Hours</th></tr></thead>
+                    <thead><tr><th>Event</th><th>Date</th><th>Worked on</th><th class="text-end">Hours</th></tr></thead>
                     <tbody>
                         {% projection_rows hours as films %}
                         {% for instance in hours %}
                             <tr class="{{ instance|projection_class:films }}">
                                 <td><a href="{% url 'events:detail' instance.event.pk %}">{{ instance.event.event_name }}</a>{{ instance|projection_word:films }}</td>
                                 <td class="text-nowrap">{{ instance.event.datetime_start|date:"M j, Y" }}</td>
-                                <td>{{ instance.event.location }}</td>
+                                <td>{% firstof instance.category instance.service.category "General" %}{% if instance.hours %} <a href="{% url 'my:share-hours' instance.event.pk %}">Change</a>{% endif %}</td>
                                 <td class="lnl-num">{{ instance.hours|default_if_none:"—" }}</td>
                             </tr>
                         {% endfor %}

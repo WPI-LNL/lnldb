@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
 from events import jobs, surveys
 from events.live25 import LookupFailed
@@ -43,7 +44,7 @@ class SendTests(TestCase):
     def test_sent_once_to_the_requester(self):
         event = past_event()
         mail.outbox = []
-        self.assertEqual(jobs.send_surveys(), '1 surveys sent.')
+        self.assertEqual(jobs.send_surveys(), '1 survey sent.')
         self.assertEqual(jobs.send_surveys(), '')
         self.assertEqual([m.to for m in mail.outbox], [['client@example.com']])
         self.assertIn('/survey/?key=' + surveys.key_for(event), mail.outbox[0].body)
@@ -62,7 +63,7 @@ class SendTests(TestCase):
         past_event(), past_event()
         with mock.patch('events.jobs.SurveyEmailGenerator') as email:
             email.return_value.send.side_effect = [OSError('mail is down'), None]
-            with self.assertRaises(OSError):
+            with self.assertRaisesMessage(SomeFailed, '1 worked and 1 failed'):
                 jobs.send_surveys()
         self.assertEqual(surveys.due().count(), 1)
 
@@ -115,6 +116,13 @@ class AnswerTests(ViewTestCase):
         self.assertEqual(response.answers.get(question=question('comments')).text, 'Thanks')
         self.assertEqual(response.answers.get(question=question('services_quality')).score, 3)
         self.assertContains(self.client.get(self.url), 'already taken this survey')
+
+    def test_sending_it_twice_at_once(self):
+        answers = self.answers()
+        self.client.post(self.url, answers)
+        with mock.patch('events.surveys.has_answered', return_value=False):  # the second one checked before the first saved
+            self.assertContains(self.client.post(self.url, answers), 'already taken this survey')
+        self.assertEqual(SurveyResponse.objects.count(), 1)
 
     def test_who_may(self):
         self.event.contact = UserFactory.create()
@@ -198,7 +206,7 @@ class OtherJobTests(TestCase):
         with mock.patch('events.jobs.find_event_id', side_effect=LookupFailed('slow')) as find:
             self.assertIn("didn't answer", jobs.find_25live_events())
         with mock.patch('events.jobs.find_event_id', return_value=42) as find:
-            self.assertEqual(jobs.find_25live_events(), '1 events found.')
+            self.assertEqual(jobs.find_25live_events(), '1 event found.')
             self.assertEqual(jobs.find_25live_events(), '')
         find.assert_called_once_with('2030-ABCDEF')
         self.assertEqual(Event2019.objects.get(pk=event.pk).event_id, 42)
@@ -215,7 +223,7 @@ class OtherJobTests(TestCase):
         event('Far Gala', datetime_start=soon + 30 * DAY, datetime_end=soon + 30 * DAY)
         event('Asked Gala', state=State.REQUESTED)
         mail.outbox = []
-        self.assertEqual(jobs.missing_payers(), '1 events have no payer.')
+        self.assertEqual(jobs.missing_payers(), '1 event with no payer.')
         body = mail.outbox[0].body
         self.assertIn('Unpaid Gala', body)
         for other in ('Paid Gala,', 'Our Movie', 'Far Gala', 'Asked Gala'):

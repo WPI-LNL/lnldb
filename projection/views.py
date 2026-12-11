@@ -206,9 +206,9 @@ def bulk_projection(request):
     """
     Add a term's film showings at once.
 
-    Step one (GET, no query) asks who is showing them, the requester, payer, place, service and dates. Step two shows one row
-    per week (by its Saturday) with a box for each showing time; saving makes an event for each ticked showing,
-    approved if asked.
+    Step one (GET, no query) asks who is showing them, the requester, payer, place, service, rights and dates. Step two shows
+    one row per week (by its Saturday) with a box for each showing time; saving makes an event for each ticked showing,
+    confirmed if asked.
     """
     context = {}
 
@@ -235,24 +235,12 @@ def bulk_projection(request):
     if request.POST:
         filled = formset(request.POST, initial=weeks)
         if filled.is_valid():
-            out = []
-            name = basicinfoform.cleaned_data.get('program')
-            program = None
-            if name:
-                program = Program.objects.filter(name=name).first() or Program.objects.create(name=name)
+            basics, out, program = basicinfoform.cleaned_data, [], None
+            if basics.get('program'):
+                program = Program.objects.filter(name=basics['program']).first() \
+                    or Program.objects.create(name=basics['program'])
             for form in filled:
-                out.extend(form.save_objects(
-                    user=request.user,
-                    contact=basicinfoform.cleaned_data.get('contact'),
-                    org=basicinfoform.cleaned_data.get('billing'),
-                    location=basicinfoform.cleaned_data.get('location'),
-                    service=basicinfoform.cleaned_data.get('service'),
-                    ip=request.META['REMOTE_ADDR'],
-                    approve=basicinfoform.cleaned_data.get('auto_approve'),
-                    lnl_own=basicinfoform.cleaned_data.get('showing') == BulkCreateForm.LNL,
-                    sga_funded=basicinfoform.cleaned_data.get('sga_funded'),
-                    program=program
-                ))
+                out.extend(form.save_objects(request.user, basics, ip=request.META['REMOTE_ADDR'], program=program))
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)
 

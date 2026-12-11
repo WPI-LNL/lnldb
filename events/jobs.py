@@ -1,6 +1,7 @@
 """The events app's scheduled jobs (``data/jobs.py`` runs them). Each change is logged in the event's status log with
 nobody as the person who made it."""
 import datetime
+from collections import namedtuple
 
 import reversion
 from django.conf import settings
@@ -8,29 +9,33 @@ from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 
-from data.jobs import daily, every, weekly
+from data.jobs import daily, each, every, weekly
 from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
 from events import checkin, clients, reports, surveys
 from events.live25 import LookupFailed, find_event_id
 from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Organization, Position, ReportReminder,
                            get_host)
 from events.reminders import remind
-from events.states import State
+from events.states import OVER, State
+from events.tell import line_about, tell_exec_now, tell_now
 from events.workflow import Refused, move
 
 
-def _move_each(events, to, comment):
-    """Move each event, in its own revision. One that can't go, because someone just changed it, is left."""
-    moved = 0
-    for event in events:
+def _plural(count, word):
+    return '%d %s%s' % (count, word, '' if count == 1 else 's')
+
+
+def _moving(to, comment):
+    """Moves one event, in its own revision. One that can't go, because someone just changed it, is left."""
+    def move_one(event):
         try:
             with reversion.create_revision():
                 move(event, to)
                 reversion.set_comment(comment)
-            moved += 1
         except Refused:
-            continue
-    return moved
+            return False
+        return True
+    return move_one
 
 
 @every('mark-events-happened', minutes=15)
@@ -38,28 +43,27 @@ def mark_happened():
     """Confirmed events whose end has passed become Happened."""
     now = timezone.now()
     over = BaseEvent.objects.filter(state=State.CONFIRMED, datetime_end__lt=now).exclude(occurrences__end__gte=now)
-    moved = _move_each(over, State.HAPPENED, 'Happened')
-    return '%d events happened.' % moved if moved else ''
+    moved = each(over, _moving(State.HAPPENED, 'Happened'))
+    return _plural(moved, 'event') + ' happened.' if moved else ''
 
 
 @every('send-surveys', minutes=15)
 def send_surveys():
     """The post-event survey goes to the requester once an event has happened."""
-    sent, problem = 0, None
-    for event in surveys.due():
+    def send(event):
         # Claimed first, so a run cut short can't send it twice. A send that fails is tried again next time.
         if not Event2019.objects.filter(pk=event.pk, survey_sent=False).update(survey_sent=True):
-            continue
+            return False
         try:
             SurveyEmailGenerator(event=event, subject='Post-event survey for {}'.format(event.event_name),
                                  to_emails=event.contact.email).send()
-            sent += 1
-        except Exception as error:
+        except Exception:
             Event2019.objects.filter(pk=event.pk).update(survey_sent=False)
-            problem = error  # the others still go out; the log gets this one
-    if problem:
-        raise problem
-    return '%d surveys sent.' % sent if sent else ''
+            raise
+        return True
+
+    sent = each(surveys.due(), send)
+    return _plural(sent, 'survey') + ' sent.' if sent else ''
 
 
 @every('find-25live-events', minutes=60)
@@ -75,7 +79,7 @@ def find_25live_events():
         if number:
             Event2019.objects.filter(pk=event.pk).update(event_id=number)
             found += 1
-    return '%d events found.' % found if found else ''
+    return _plural(found, 'event') + ' found.' if found else ''
 
 
 @weekly('missing-payers', weekday=0, hour=8)
@@ -87,52 +91,69 @@ def missing_payers():
         datetime_start__range=(now, now + datetime.timedelta(weeks=3))).order_by('datetime_start')
     if not events:
         return ''
-    lines = '\n'.join('- %s, %s: %s%s' % (event.event_name, event.datetime_nice, get_host(),
-                                          reverse('events:detail', args=[event.pk])) for event in events)
-    DefaultLNLEmailGenerator(
-        subject='%d event%s with no payer' % (len(events), '' if len(events) == 1 else 's'),
-        to_emails=[settings.EMAIL_TARGET_VP_DB],
-        body='These events are confirmed and happen in the next three weeks, but nobody is set to pay for them. Set the '
-             'payer on each one, or tick "LNL\'s own event".\n\n' + lines).send()
-    return '%d events have no payer.' % len(events)
+    tell_exec_now(
+        _plural(len(events), 'event') + ' with no payer',
+        'These events are confirmed and happen in the next three weeks, but nobody is set to pay for them. Set the payer on '
+        'each one, or tick "LNL\'s own event".\n\n' + '\n'.join(line_about(event) for event in events))
+    return _plural(len(events), 'event') + ' with no payer.'
 
 
 @every('close-check-ins', minutes=15)
 def close_check_ins():
     """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left."""
-    closed = 0
     now = timezone.now()
-    for record in CrewAttendanceRecord.objects.filter(active=True).select_related('event', 'user'):
+
+    def close(record):
         if record.event is not None and checkin.closes_at(record.event) > now:
-            continue
+            return False
         if not CrewAttendanceRecord.objects.filter(pk=record.pk, active=True).update(active=False, forgot=True):
-            continue
-        closed += 1
-        if record.event is not None and record.user.email:
-            DefaultLNLEmailGenerator(
-                subject="You didn't check out of %s" % record.event.event_name, to_emails=[record.user.email],
-                body='You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n'
-                     '%s%s' % (record.event.event_name, get_host(),
-                               reverse('events:fix-checkout', args=[record.pk]))).send()
-    return '%d check-ins closed.' % closed if closed else ''
+            return False
+        if record.event is not None:
+            tell_now([record.user], "You didn't check out of %s" % record.event.event_name,
+                     'You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n%s%s' % (
+                         record.event.event_name, get_host(), reverse('events:fix-checkout', args=[record.pk])))
+        return True
+
+    closed = each(CrewAttendanceRecord.objects.filter(active=True).select_related('event', 'user'), close)
+    return _plural(closed, 'check-in') + ' closed.' if closed else ''
 
 
 @daily('events-with-no-lead', hour=8)
 def no_lead():
-    """Exec hears about confirmed events a week away that still have nobody in charge."""
-    day = timezone.localdate() + datetime.timedelta(days=7)
+    """Exec hears every day about confirmed events in the next week that still have nobody in charge."""
+    now = timezone.now()
     events = BaseEvent.objects.filter(
-        state=State.CONFIRMED, kind__needs_crew=True, datetime_start__date=day).exclude(
-        pk__in=Position.objects.filter(role__is_lead=True, person__isnull=False, event__isnull=False).values('event'))
+        state=State.CONFIRMED, kind__needs_crew=True, datetime_start__gte=now,
+        datetime_start__date__lte=timezone.localdate() + datetime.timedelta(days=7)).exclude(
+        pk__in=Position.objects.filter(role__is_lead=True, person__isnull=False, event__isnull=False).values('event')) \
+        .order_by('datetime_start')
     if not events:
         return ''
-    lines = '\n'.join('- %s, %s: %s%s' % (event.event_name, event.datetime_nice, get_host(),
-                                          reverse('events:detail', args=[event.pk])) for event in events)
-    DefaultLNLEmailGenerator(
-        subject='%d event%s next week with no crew chief' % (len(events), '' if len(events) == 1 else 's'),
-        to_emails=[settings.EMAIL_TARGET_VP_DB],
-        body='These events are a week away and nobody is in charge of them yet.\n\n' + lines).send()
-    return '%d events have no lead.' % len(events)
+    tell_exec_now(
+        _plural(len(events), 'event') + ' in the next week with no crew chief',
+        'Nobody is in charge of these events yet, and they are a week away or less.\n\n'
+        + '\n'.join(line_about(event) for event in events))
+    return _plural(len(events), 'event') + ' with no lead.'
+
+
+#: Someone to remind about an event or a group: when it ended, and whether the report, the hours or both are missing.
+Owed = namedtuple('Owed', 'person event group ended report hours')
+
+
+def _owed(since):
+    """What to remind people of. One entry for each person and event (or group), about events that ended since a day."""
+    owed = {}
+    for duty in reports.missing():
+        if not (duty.event and duty.event.is_test):
+            owed[duty.person, duty.event, duty.group] = Owed(duty.person, duty.event, duty.group, duty.ended, True, False)
+    quiet = BaseEvent.objects.filter(
+        state__in=OVER, kind__needs_crew=True, costs_billed=False, datetime_end__date__gte=since).exclude(
+        pk__in=Hours.objects.filter(hours__gt=0).values('event')).prefetch_related('positions__role', 'positions__person')
+    for event in quiet:
+        for lead in event.leads if not event.is_test else ():
+            key = (lead.person, event, None)
+            owed[key] = owed.get(key, Owed(lead.person, event, None, event.datetime_end, False, True))._replace(hours=True)
+    return owed.values()
 
 
 @daily('report-reminders', hour=9)
@@ -141,67 +162,48 @@ def report_reminders():
     weeks."""
     today = timezone.localdate()
     since = today - datetime.timedelta(days=reports.REMIND_AFTER[-1] + 7)
-    owed = {}
-    for duty in reports.missing():
-        if not (duty.event and duty.event.is_test):
-            owed[duty.person, duty.event, duty.group] = [duty.ended, True, False]
-    quiet = BaseEvent.objects.filter(
-        state__in=reports.OVER, kind__needs_crew=True, costs_billed=False, datetime_end__date__gte=since).exclude(
-        pk__in=Hours.objects.filter(hours__gt=0).values('event')).prefetch_related('positions__role')
-    for event in quiet:
-        for position in event.positions.all():
-            if position.role.is_lead and position.person and not event.is_test:
-                owed.setdefault((position.person, event, None), [event.datetime_end, False, True])[2] = True
-    sent, problem = 0, None
-    for (person, event, group), (ended, report, hours) in owed.items():
-        ended = timezone.localtime(ended).date()
-        due = [ended + datetime.timedelta(days=days) for days in reports.REMIND_AFTER
-               if ended + datetime.timedelta(days=days) <= today]
+
+    def send(owed):
+        ended = timezone.localtime(owed.ended).date()
+        due = [day for day in (ended + datetime.timedelta(days=days) for days in reports.REMIND_AFTER) if day <= today]
         if not due or ended < since or ReportReminder.objects.filter(
-                event=event, group=group, crew_chief=person, sent__date__gte=due[-1]).exists():
-            continue
-        try:
-            remind(person, event=event, group=group, report=report, hours=hours)
-            sent += 1
-        except Exception as error:
-            problem = error  # the others still go out; the log gets this one
-    if problem:
-        raise problem
-    return '%d reminders sent.' % sent if sent else ''
+                event=owed.event, group=owed.group, crew_chief=owed.person, sent__date__gte=due[-1]).exists():
+            return False
+        remind(owed.person, event=owed.event, group=owed.group, report=owed.report, hours=owed.hours)
+        return True
+
+    sent = each(_owed(since), send)
+    return _plural(sent, 'reminder') + ' sent.' if sent else ''
 
 
 @weekly('client-checks', weekday=0, hour=9)
 def client_checks():
     """Whoever is in charge of a client with something coming up is asked to check its details, once a year."""
-    asked, problem = 0, None
-    for org in clients.to_ask():
+    def ask(org):
         to = [address for address in (org.user_in_charge.email, org.exec_email) if address]
         if not to:
-            continue
-        try:
-            DefaultLNLEmailGenerator(
-                subject="Are %s's details up to date?" % org.name, to_emails=list(dict.fromkeys(to)),
-                reply_to=[settings.EMAIL_TARGET_VP],
-                body='%s has something coming up with Lens and Lights. Once a year we ask whoever is in charge to check its '
-                     'email address, who can act for it, and the worktag it pays from.\n\n%s can do that here: %s%s\n\n'
-                     "If someone else is in charge now, transfer it to them from the client's page." % (
-                         org.name, org.user_in_charge, get_host(), reverse('orgs:check', args=[org.pk]))).send()
-        except Exception as error:
-            problem = error  # the others still go out; the log gets this one
-            continue
+            return False
+        DefaultLNLEmailGenerator(
+            subject="Are %s's details up to date?" % org.name, to_emails=list(dict.fromkeys(to)),
+            reply_to=[settings.EMAIL_TARGET_VP],
+            body='%s has something coming up with Lens and Lights. Once a year we ask whoever is in charge to check its '
+                 'email address, who can act for it, and the worktag it pays from.\n\n%s can do that here: %s%s\n\n'
+                 "If someone else is in charge now, transfer it to them from the client's page." % (
+                     org.name, org.user_in_charge, get_host(), reverse('orgs:check', args=[org.pk]))).send()
         Organization.objects.filter(pk=org.pk).update(asked_to_check_on=timezone.localdate())
-        asked += 1
-    if problem:
-        raise problem
-    return '%d clients asked.' % asked if asked else ''
+        return True
+
+    asked = each(clients.to_ask(), ask)
+    return _plural(asked, 'client') + ' asked.' if asked else ''
 
 
 @every('close-events-with-no-bill', minutes=15)
 def close_unbilled():
-    """Reviewed events that need no bill close: kinds that are never billed, and those marked No bill needed."""
-    candidates = BaseEvent.objects.filter(state=State.REVIEWED).filter(
-        Q(kind__billable=False) | Q(no_bill_needed__isnull=False)).filter(
-        billings__isnull=True, multibillings__isnull=True)
+    """Reviewed events that need no bill close once they are over: kinds that are never billed, and those marked No bill
+    needed. One reviewed early, such as with its group, waits until its crew have checked out."""
+    reviewed = BaseEvent.objects.filter(state=State.REVIEWED)
+    candidates = reviewed.filter(Q(kind__billable=False) | Q(no_bill_needed__isnull=False)).filter(
+        billings__isnull=True, multibillings__isnull=True).exclude(pk__in=checkin.not_over(reviewed).values('pk'))
     # Only ones a review put here. An event someone reopened from Closed waits for them, and one from before statuses
     # has no review in its log (close_finished_events deals with those).
     events = []
@@ -209,5 +211,5 @@ def close_unbilled():
         last = event.status_changes.filter(to_state=State.REVIEWED).exclude(from_state=F('to_state')).first()
         if last is not None and last.from_state not in ('', State.CLOSED):
             events.append(event)
-    moved = _move_each(events, State.CLOSED, 'Closed')
-    return '%d events closed.' % moved if moved else ''
+    moved = each(events, _moving(State.CLOSED, 'Closed'))
+    return _plural(moved, 'event') + ' closed.' if moved else ''

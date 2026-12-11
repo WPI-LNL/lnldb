@@ -1,23 +1,7 @@
-"""Form fields for events: a choice list grouped under headings (``GroupedModelChoiceField``), and the old
-workorder wizard's extras picker."""
-from __future__ import absolute_import
-
+"""Form fields for events: a choice list grouped under headings (``GroupedModelChoiceField``)."""
 from itertools import groupby
 
 from django import forms
-
-from .widgets import ExtraSelectorWidget
-
-
-class ExtraSelectorField(forms.MultiValueField):
-    """The old workorder wizard's extras picker. Unused."""
-
-    def __init__(self, *args, **kwargs):
-        fields = [forms.CharField(required=False) for _ in range(5)]
-
-        self.choices = kwargs.pop("choices")
-        super(ExtraSelectorField, self).__init__(fields, *args, **kwargs)
-        self.widget = ExtraSelectorWidget(choices=self.choices)
 
 
 # Based on http://djangosnippets.org/snippets/2622/, changed in two places: the iterator is
@@ -56,16 +40,3 @@ class GroupedModelChoiceIterator(forms.models.ModelChoiceIterator):
         for group, choices in groupby(self.queryset.all().order_by(self.field.group_by_field),
                                       key=lambda row: getattr(row, self.field.group_by_field)):
             yield (self.field.group_label(group), [self.choice(ch) for ch in choices])
-
-
-def get_key(row, field):
-    """Follow a ``__`` lookup (or call a function) on a row. Unused; meant for grouping by a related field."""
-    if callable(field):
-        return field(row)
-
-    for f in field.split("__"):
-        row = getattr(row, f)
-    # A related manager has to be called to give its value.
-    if callable(row):
-        row = row()
-    return row

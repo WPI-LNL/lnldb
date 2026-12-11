@@ -228,7 +228,15 @@
                     {% projection_rows rows as films %}
                     {% for item in rows %}
                         <tr class="{{ item|projection_class:films }}">
-                            {% if can_close %}<td><input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}"></td>{% endif %}
+                            {% if can_close %}
+                                <td>
+                                    {% if item.close_refusal %}
+                                        <input type="checkbox" disabled title="Not closed here: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be closed here">
+                                    {% else %}
+                                        <input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
+                                    {% endif %}
+                                </td>
+                            {% endif %}
                             <td><a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}</td>
                             <td>{{ item.client.retname|or_dash }}</td>
                             <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>
@@ -248,7 +256,7 @@
                                     <input type="hidden" name="next" value="{{ here }}">
                                     <button type="submit" class="btn btn-outline-secondary"><span class="bi bi-arrow-clockwise"></span> Undo</button>
                                 </form>
-                                {% if can_close %}
+                                {% if can_close and not item.close_refusal %}
                                     <button type="submit" form="fin-close-form" name="only" value="{{ item.key }}" class="btn btn-outline-secondary"
                                             onclick="return confirm('Close {% if item.is_multibill %}the events on {% endif %}{{ item.name|escapejs }}? Closing locks {% if item.is_multibill %}each{% else %}the{% endif %} event for edits, and cannot be easily undone.');">Close</button>
                                 {% endif %}
@@ -301,7 +309,7 @@
                             {% if can_close %}
                                 <td>
                                     {% if item.close_refusal %}
-                                        <input type="checkbox" disabled title="Money is still owed on it" aria-label="{{ item.name }} cannot be closed here">
+                                        <input type="checkbox" disabled title="Not closed here: {{ item.close_refusal }}" aria-label="{{ item.name }} cannot be closed here">
                                     {% else %}
                                         <input type="checkbox" name="close" value="{{ item.key }}" form="fin-close-form" aria-label="Close {{ item.name }}">
                                     {% endif %}
@@ -468,6 +476,7 @@
             <p class="text-body-secondary">
                 Closing a multi-bill's row closes each of its events. A bill with less received in Workday than it was
                 billed for is not closed here: settle the payment in the queue, or close the event from its own page.
+                Nor is an event that isn't over yet.
             </p>
         {% elif stage == 'create-isd' %}
             <p class="text-body-secondary">

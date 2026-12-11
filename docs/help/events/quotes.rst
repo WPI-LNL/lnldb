@@ -18,7 +18,8 @@ Sending one
 3. Pick who it goes to and change the message if you want to. To hand it over yourself, pick nobody: it's kept on the event
    for you to download.
 
-If something changed, send another. It becomes version 2 and replaces the first.
+If something changed, send another. It becomes version 2 and replaces the first. If the client had accepted the first, the
+event's page says *Revised quote not yet accepted* until they accept the new one. The event stays confirmed.
 
 For a group of events with one payer, send it from the group's page instead. One document covers them all.
 
@@ -30,13 +31,17 @@ in there and click `Accept`. If they say yes another way, click `They accepted i
 
 Exec are told either way. The event isn't confirmed until an officer confirms it.
 
-You can confirm an event without an accepted quote. The site points out that it's confirmed on an estimate.
+You can confirm an event without an accepted quote. The site points out that it's confirmed on an estimate and asks how the
+client agreed, such as by email or in person. The answer stays in the event's status log.
 
 After the prices are fixed
 --------------------------
 
 A quote fixes the prices, and so does a bill. If you add or change a service afterwards, it takes today's price, and the
 `Billing` tab tells you which ones. Send a new quote so the client sees the new total.
+
+Only officers can change an event's price list, fees, discounts or `SGA-funded`. Crew chiefs can change its services, extras,
+rentals and charges.
 
 `Reprice` prices the whole event from its price list again, such as when it moves to another year. It asks why.
 

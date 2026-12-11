@@ -1,6 +1,6 @@
 # Events overhaul
 
-Status: **built, waiting for review** on `events-overhaul` (from `claudes-plan`), one commit per item or stage; see Progress for what differs. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
+Status: **built and gone over against this plan, waiting for the maintainer's review** on `events-overhaul` (from `claudes-plan`), one commit per item or stage; see Progress for what differs and "Going over it" for what was corrected. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
 
 ## The private addendum
 
@@ -632,6 +632,11 @@ Added 2026-12-09.
 | V1 | Decided: moving back keeps the visibility as it is (it only changes automatically at Confirmed). A Cancelled event drops off the public calendar and the API, and stays on members' pages marked Cancelled. | 1.2 |
 | V1b | Decided: only the people who can see an Involved event (crew in positions, its client, officers who see hidden events) can check in to it; a lead can add hours for an extra helper afterwards. | 1.5 |
 | G10 | Decided: in a Group review, showings still to come are reviewed early, with the reason, and billed with the rest; Unreview covers a showing that is later cancelled. | 1.4 |
+| **From going over the build (2026-12-11)** | | |
+| P3 | Decided: the price list, fees, discounts and SGA-funded on an event are for officers (`edit_event_fund` for the whole site). Crew chiefs keep services, extras, rentals and one-offs. | 1.6 |
+| M15 | Decided: bulk movies for another organization go on the default price list, like every other new event, and the rights are a rental with no LNL fee on the first showing of each film. | 1.6 |
+| N2 | Decided: the public feed goes a year back and keeps an event once it is closed. Cancelled and declined ones still drop off. | 2.6 |
+| S7 | Decided: sending the Workday bill payment form adds nobody to the client, the same rule as S6. | 1.3 |
 
 ## Scope and order
 
@@ -792,8 +797,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The bulk movie form makes a group for each week's film and has a box for the term's program.
   - One new permission, `edit_event_groups`, granted to Officer.
 - **1.5** built 2026-12-11: roles and positions, sign-ups, "My calls", check-in by anyone who can see the event, hours written at check-out, forgotten check-outs, typed hours saying who typed them, positions on a Group, and the no-lead notice. Differs or added:
-  - The person picker doesn't list active members first. It looks people up as you type and can't know the row's role, so picking someone who isn't active asks for the reason instead.
-  - The nudge about a forgotten check-out is always an email. There is no preference for it yet.
+  - The person picker lists active members first for every role, since it looks people up as you type and can't know the row's role.
   - Cancel and Reopen notices also go to people who signed up.
   - The old page that removed a crew chief and the meeting page's own crew chief form are gone; both were replaced by the positions page. The meeting's button now needs `assign_positions`, the permission that page checks.
   - "Add me as crew", which made an empty hours row, is gone.
@@ -813,10 +817,10 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The freeze of events already billed is finance migration 0013, because the bills are finance's. `manage.py price_drift` lists the bills whose event had already moved; the Treasurer can run it at any time, since freezing keeps the difference as it was.
   - A wrong price (a discount or fee with no percentage on the price list, or no price list) is an error on the page and needs a reason to quote or review. It doesn't stop the page from drawing a total.
   - A discount the event earned by what is booked goes when it no longer earns it. One ticked by hand stays, which takes a new `automatic` mark on each event's discount.
-  - "Confirmed on an estimate" warns without asking for a reason, since most events have no accepted quote.
+  - "Confirmed on an estimate" asks how the client agreed, and the status log keeps the answer.
   - New permission `send_event_documents` (Officer). Crew chiefs can still change charges, but not send a quote.
   - Rentals still take `adjust_event_charges`, not "anyone who can edit the event" (M4): a client can edit their own event, and rentals set what they pay.
-  - The bill emailed for one event is kept as a document. A multi-bill's isn't, because finance's bills are left as they are.
+  - The bill emailed for one event is kept as a document, and a group's multi-bill is kept on the group. Every multi-bill also keeps each invoice beside the email that sent it (finance migration 0014), because one for events in no group has no page here to be kept on.
   - A Group's quote is a page listing its events, then each event's own pages.
   - The questions start empty, like the services' descriptions. They are written in the admin.
   - WeasyPrint can't run on the machine this was built on. Its drawing of a Group's page was checked as HTML only, so look at one before relying on it.
@@ -851,7 +855,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The kinds are edited in the admin, seeded with the six in the plan plus "Music or video" and "Other".
   - Anyone who worked the event can add photos, through the `event_images` permission they already had.
   - Anyone in a position can edit the patch and the pull list, not only their own area's.
-  - The patch and pull list aren't on the workorder PDF yet, because it prints a page for each service category.
+  - The patch and pull list are on a page of their own at the end of the workorder PDF, with the schedule and who does what, because the other pages are one for each service category.
   - The policy on what goes where is on the help page; nothing enforces it.
 - **2.6** built 2026-12-11: one place decides what is on every calendar, the Calendar page, and each person's own feeds. Differs or added:
   - Office hours are behind a tick box and in a feed of their own. With everything on one calendar they buried the events.
@@ -865,6 +869,43 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Only status changes are in the list. Edits, files, positions, reports and worktags keep the messages they had.
 - **Not built:** 2.4, the intake form, held as its own project; Phase 3 and Slack, deferred.
 
+### Going over it
+
+2026-12-11: the whole build was read against this plan, line by line, and corrected. One migration was added, finance 0014, for the invoices sent with multi-bills.
+
+Missing or not as planned, now done:
+
+- **1.2:** "Not ours, keep on calendar" never reached the members' calendar, which listed only confirmed events. The calendar now shows whatever members may see, whatever its status, and a cancelled event stays on it, marked. Not-ours events also leave the lists of requests and Home's "waiting for an answer". A new event made as a Placeholder is on the calendar at once, since nobody confirms what LNL isn't doing.
+- **1.2:** after a quote is revised, the event says "Revised quote not yet accepted" until the client says yes. Closing an event whose money isn't settled warns and asks why. The status log keeps what someone was warned about beside their reason. Cancelled and declined events have a list, "Called off".
+- **1.3:** a kind's usual payer fills in whichever kind is chosen, and a program's comes before it. "LNL's own event" is hidden on kinds that are never billed and greys out SGA-funded. Confirming an event with a changed client asks about adding the requester, as saving one does. Emails, workorders and bills printed midnight to 23:59 for an event with no times; they say "time TBD".
+- **1.4:** a closed or called-off event keeps its payer when its group's changes. An event that joins a reviewed group, or has its own review undone, sends the group back for review. Reviewing one event of a group says it is billed with the rest.
+- **1.5:** people can share their own hours out again after checking out. The forgotten check-out message follows their preference. The notice about events with no lead covers the whole week ahead, so one confirmed late is in it.
+- **1.1 and 1.6:** the bulk movie form asks whether LNL gets the rights, with the estimate.
+- **1.1:** a movie counts as projection whether or not a service is booked. LNL's own movies book none, so they were missing from the Movies page, the purple bar, finance's Projection side and the hours people could file.
+- **1.2 and G10:** an event that needs no bill closes only once it is over and its crew have had time to check out, so a group can be reviewed with showings still to come. The Billing page won't close one sooner, and the event's own page asks why. While it waits, its status says "No Bill Needed" instead of "To Be Billed".
+- **1.6:** confirming without an accepted quote asks how the client agreed. Every multi-bill keeps its invoice as it was sent.
+- **1.8:** the Duplicate page asks who can see the copy (decided 2026-12-11).
+- **2.3 and 1.4:** the payer's people, and whoever is in charge of it, can open the event they are asked to pay for before it is confirmed.
+- **R3:** the general body meeting walkthrough is `docs/help/events/whats-new.rst`.
+
+Also: a client's or an event's name on a few older form pages is shown as written, and a form whose labels sit above their boxes no longer pushes them to the right.
+
+Bugs fixed, each with a test: check-out ignored "Change the times" and brought back old ones; Reopen offered Reviewed for a cancelled event whose cost review was undone, and the crew were told twice; copying a group moved every event to the group's place; LNL's own event with no client couldn't be reviewed alone; a new 25Live code could keep the old link; asking to be crew chief could make a position on an event that wanted none; confirming didn't work the automatic discounts out again; the ID card page took any event; a series marked every copy as the replacement; a position kept its old reason; a survey sent twice, or a calendar date that made no sense, was a server error; so was adding a new event to a group from the New event form; running one scheduled job by hand before the first ordinary run stopped the daily and weekly ones for good; hours filed at check-out under someone's position couldn't be saved again on the typed form; "Never settled" hid requests more than a year old.
+
+The same rule was written in several places, so the structure changed:
+
+- `events/lists.py` defines each event list once. The list, the calendar beside it and Home read it, where each had its own copy and some disagreed. `views/list.py` went from 766 lines to about 160, and nine calendar views to one.
+- `events/tell.py` sends every message to the crew and exec, after the change is saved. Four modules had their own copy, and one that failed could stop a position being filled.
+- `events/making.py` is what every new event starts with. The New page, the bulk movie form and copying each did it their own way.
+- `data.jobs.each` runs a job over its rows, so one that fails doesn't stop the rest.
+- `crew.calls_of` is where someone is expected, for *My calls* and the calendar feed, and `crew.categories_on` is what hours on an event can go under, for check-out and the typed form.
+- `checkin.not_over` is whether closing an event would stop its crew checking out, for the scheduled job, the event page and finance.
+- The old workorder forms and widgets nothing used are gone.
+
+Decided by the maintainer on 2026-12-11: the Duplicate page asks who can see the copy. It starts as the original was if an officer had hidden it, and someone who can't choose who sees events gets a copy hidden the same way. The step in "Rolling the whole branch back" stays a step to run by hand.
+
+Decided while correcting, for the maintainer to overrule: only the first of a series replaces a cancelled event; the list of confirmed events with no lead goes out every day until each has one.
+
 ### Rolling the whole branch back
 
 Rehearsed 2026-12-11 on copies of the SQLite and the production MySQL data. Forward works in one go. Back needs one step by hand, because events 0046 makes the old crew chief rows again with no setup place, and before 0022 that column couldn't be empty:
@@ -873,4 +914,4 @@ Rehearsed 2026-12-11 on copies of the SQLite and the production MySQL data. Forw
 2. Run this on the database: `UPDATE events_eventccinstance SET setup_location_id = (SELECT location_id FROM events_baseevent WHERE events_baseevent.id = events_eventccinstance.event_id) WHERE setup_location_id IS NULL`
 3. `python manage.py migrate finance 0011`, then `meetings 0002`, `accounts 0015`, `data 0012` and `events 0020`.
 
-Putting that line in 0046's reverse would do the same, if the maintainer is fine with changing a migration that only these local commits have. A restored backup is the better way back on production, since the old status words and the services' codes don't come back.
+That line isn't in 0046's reverse because committed migrations are never edited (the maintainer kept it that way, 2026-12-11). A restored backup is the better way back on production, since the old status words and the services' codes don't come back.

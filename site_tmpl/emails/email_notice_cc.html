@@ -37,7 +37,7 @@
                     {% for e in object.reverse_ordered_events %}
                     <tr>
                         <td><strong>{{ e.event_name }}</strong></td>
-                        <td>Starting : {{ e.datetime_start|localtime }}</td>
+                        <td>{% if e.time_unknown %}{{ e.datetime_nice }}{% else %}Starting : {{ e.datetime_start|localtime }}{% endif %}</td>
                         <td colspan="2">{% if e.datetime_setup_complete %}Setup By: {{ e.datetime_setup_complete|localtime|time:"TIME_FORMAT" }}{% endif %}</td>
                         <td>{{ e.location }}</td>
                     </tr>

@@ -18,10 +18,8 @@ from django.utils import timezone
 
 from events import pricing
 from events.models import BaseEvent, Document, Event2019, Organization, get_host
-from events.states import State
-
-#: The statuses in which an event can still be quoted. After review it is billed instead.
-QUOTABLE = (State.EXPECTED, State.REQUESTED, State.ACCEPTED, State.CONFIRMED, State.HAPPENED)
+from events.states import BEFORE_REVIEW
+from events.tell import link_to, tell_exec
 
 
 def events_of(about):
@@ -29,7 +27,7 @@ def events_of(about):
     if isinstance(about, BaseEvent):
         return [about]
     return [event for event in about.events.filter(
-        state__in=QUOTABLE, kind__billable=True).order_by('datetime_start') if isinstance(event, Event2019)]
+        state__in=BEFORE_REVIEW, kind__billable=True).order_by('datetime_start') if isinstance(event, Event2019)]
 
 
 def can_quote(about):
@@ -37,7 +35,7 @@ def can_quote(about):
     if about.lnl_own:
         return False
     if isinstance(about, BaseEvent):
-        return isinstance(about, Event2019) and about.kind.billable and about.state in QUOTABLE
+        return isinstance(about, Event2019) and about.kind.billable and about.state in BEFORE_REVIEW
     return not about.reviewed_on and bool(events_of(about))
 
 
@@ -63,7 +61,7 @@ def history(about):
         key = (document.event_id, document.group_id, document.kind)
         newest[key] = max(newest.get(key, 0), document.version)
     for document in sent:
-        document.page = link_to(document) if document.lines else ''
+        document.page = page_for(document) if document.lines else ''
         document.counts = newest[document.event_id, document.group_id, document.kind] == document.version
     return sent
 
@@ -73,6 +71,18 @@ def accepted_quote(about):
     latest hasn't been, even if an older one was."""
     return next((document for document in history(about) if document.kind == Document.Kind.QUOTE and document.counts
                  and document.accepted_on), None)
+
+
+def revised_quote(event):
+    """An event's latest quote, while it waits for an answer and the client had accepted an earlier one. A change after they
+    said yes is normal and undoes nothing, but someone should know they haven't agreed to it. None otherwise, and once the
+    event is reviewed, when the bill is what counts."""
+    if event.state not in BEFORE_REVIEW:
+        return None
+    quotes = [document for document in history(event) if document.kind == Document.Kind.QUOTE]
+    accepted = {(document.event_id, document.group_id) for document in quotes if document.accepted_on}
+    return next((document for document in quotes if document.counts and not document.accepted_on
+                 and (document.event_id, document.group_id) in accepted), None)
 
 
 def clients_of(about):
@@ -141,7 +151,8 @@ def key_for(document):
     return Signer(salt='events.document').signature(str(document.pk))
 
 
-def link_to(document):
+def page_for(document):
+    """The address of a document's own page, with the key that opens it."""
     return get_host() + reverse('events:document-page', args=[document.pk, key_for(document)])
 
 
@@ -184,7 +195,7 @@ def send(about, kind, user, to=(), message=''):
     if to:
         DefaultLNLEmailGenerator(
             subject='%s for %s' % (document.get_kind_display(), about), to_emails=list(to),
-            body='%s\n\nSee it%s online: %s' % (message, ' and accept it' if kind == Document.Kind.QUOTE else '', link_to(document)),
+            body='%s\n\nSee it%s online: %s' % (message, ' and accept it' if kind == Document.Kind.QUOTE else '', page_for(document)),
             bcc=[settings.EMAIL_TARGET_VP_DB], reply_to=[settings.EMAIL_TARGET_VP],
             attachments=[{'file_handle': pdf, 'name': file_name(document)}]).send()
     return document
@@ -198,14 +209,9 @@ def file_name(document):
 def accept(document, who, user=None, note=''):
     """Record that the client said yes to a quote, and tell exec, who confirm the event themselves. ``user`` is whoever
     recorded it."""
-    from emails.generators import DefaultLNLEmailGenerator
-
     document.accepted_on, document.accepted_by, document.accepted_note = timezone.now(), who, note
     document.accepted_recorded_by = user
     document.save()
     about = document.about
-    path = about.get_absolute_url() if hasattr(about, 'get_absolute_url') else '/db/events/view/%d/' % about.pk
-    DefaultLNLEmailGenerator(
-        subject='Quote accepted: %s' % about, to_emails=[settings.EMAIL_TARGET_VP_DB],
-        body='%s accepted quote %d for %s.%s\n\nNothing is confirmed until an officer confirms it: %s%s' % (
-            who, document.version, about, ' They said: "%s"' % note if note else '', get_host(), path)).send()
+    tell_exec('Quote accepted: %s' % about, '%s accepted quote %d for %s.%s\n\nNothing is confirmed until an officer '
+              'confirms it: %s' % (who, document.version, about, ' They said: "%s"' % note if note else '', link_to(about)))

@@ -1,10 +1,8 @@
-"""An event after it is requested: the crew, the details, and the event page itself. The pages that change its status
-are in ``steps.py``.
+"""An event after it is requested: its details, hours, and the event page itself. The pages that change its status are in
+``steps.py``, positions and check-in in ``crew.py``, and reports in ``reports.py``.
 
-- **Crew:** crew chiefs (``assigncc``), hours (``hours_bulk_admin``, ``hours_prefill_self``), check-in and check-out
-  (``checkin``, ``checkout``, ``bulk_checkin`` for ID swipes), and crew chief report reminders.
-- **Details:** attachments, extras, one-offs, rentals, occurrences, crew chief reports (``CCRCreate`` and friends)
-  and the calendar file.
+- **Details:** files, extras, one-offs, rentals, occurrences, other places and the rain plan, and the calendar file.
+- **Hours** typed in by an officer or crew chief (``hours_bulk_admin``), and the crew list of a 2012 event.
 - **The event page** (``viewevent``, template ``uglydetail.html``).
 - **The client's Workday form** (``WorkdayEntry``), where a client tells LNL which fund and worktag to charge.
 
@@ -425,8 +423,8 @@ def rain_plan(request, id):
         now_in = call_rain_plan(event, request.user, on)
         tell_crew(event, "%s: %s" % ("Rain plan" if on else "Rain plan called off", event.event_name),
                   '"%s" is now in %s.' % (event.event_name, now_in))
-        messages.add_message(request, messages.INFO, "The event is now in %s. The crew have been emailed. The client "
-                                                     "hasn't, so please tell them." % now_in)
+        messages.add_message(request, messages.INFO, "The event is now in %s. The crew are being told. The client "
+                                                     "isn't, so please tell them." % now_in)
     return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
 
@@ -495,6 +493,7 @@ def viewevent(request, id):
         if payer is not None and event.kind.billable and not event.lnl_own:
             context['payer_check'] = {'latest': clients.last_check(payer), 'due': clients.is_due(payer)}
         context['documents'] = documents.history(event)
+        context['revised_quote'] = documents.revised_quote(event)
         context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
         context['price_problems'] = pricing.problems(event)
         context['loose_lines'] = pricing.loose_lines(event)
@@ -506,7 +505,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
     """The client's bill payment form: which Workday fund and worktag LNL should charge for an event.
 
     Open to anyone who may edit the client's billing, or to anyone with the link the bill email carries
-    (``?verification=`` plus ``Event2019.workday_form_hash``). Only for an event that is reviewed and billed, not yet
+    (``?verification=`` plus ``Event2019.workday_form_hash``). Sending it adds nobody to the client. Only for an event that is reviewed and billed, not yet
     paid, and not yet entered into Workday. Saving emails the Treasurer and updates the client's fund and worktag on
     file, unless the new fund would switch the client between student org and department.
     """
@@ -547,21 +546,21 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         self.is_update = is_update = bool(self.object.worktag)
         if self.object.closed:
             messages.add_message(request, messages.ERROR, 'Event is closed.')
-            return HttpResponseRedirect(reverse('events:detail', args=(self.object.pk,)))
+            return HttpResponseRedirect(self.get_success_url())
         if not self.object.reviewed:
             messages.add_message(request, messages.ERROR, 'Event has not been reviewed for billing.')
-            return HttpResponseRedirect(reverse('events:detail', args=(self.object.pk,)))
+            return HttpResponseRedirect(self.get_success_url())
         if not self.object.billings.exists():
             messages.add_message(request, messages.ERROR, 'Event has not yet been billed.')
-            return HttpResponseRedirect(reverse('events:detail', args=(self.object.pk,)))
+            return HttpResponseRedirect(self.get_success_url())
         if self.object.paid:
             messages.add_message(request, messages.ERROR, 'Event has already been paid.')
-            return HttpResponseRedirect(reverse('events:detail', args=(self.object.pk,)))
+            return HttpResponseRedirect(self.get_success_url())
         if self.object.entered_into_workday:
             messages.add_message(request, messages.ERROR, 'An Internal Service Delivery has already been created in '
                                                           'Workday for this event. The worktag to charge can no longer '
                                                           'be edited through this website.')
-            return HttpResponseRedirect(reverse('events:detail', args=(self.object.pk,)))
+            return HttpResponseRedirect(self.get_success_url())
         if is_update:
             messages.add_message(request, messages.INFO, 'This bill payment form has already been filled out by {}. '
                                                          'You are editing it.'.format(self.object.workday_entered_by))
@@ -571,14 +570,9 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         # Imported here rather than at the top: finance already imports the events models.
         from finance.models import changes_client_type
 
-        # Automatically add the user who submitted the workday form to the client
+        # Whoever sends it isn't added to the client: its people can see its billing, so that is always asked.
         org = self.object.org_to_be_billed
-        if org is not None and self.request.user not in org.associated_users.all():
-            set_revision_comment("Entered Workday billing info for {}. User automatically added to client.".format(
-                self.object.event_name), form)
-            org.associated_users.add(self.request.user)
-        else:
-            set_revision_comment("Entered Workday billing info", form)
+        set_revision_comment("Entered Workday billing info", form)
         # Keep the client's workday info on file current, so their next bill's form is pre-filled with what they
         # used last. Not when it is a fund of the other kind: the fund on file says whether the client is a student
         # org or a department, and one show paid from elsewhere must not change that. The event keeps what was sent.
@@ -624,4 +618,5 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         EventEmailGenerator(event=self.object, subject=subject, to_emails=settings.EMAIL_TARGET_T, body=body).send()
 
     def get_success_url(self):
-        return reverse("events:detail", args=(self.object.pk,))
+        """The event, or a page of their own for whoever was passed the link and can't open the event."""
+        return self.object.get_absolute_url() if can_view(self.request.user, self.object) else reverse('my:workorders')

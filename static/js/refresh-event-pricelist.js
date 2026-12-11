@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const servicesContainer = document.querySelector('#services tbody');
     const feesContainer = document.getElementById('div_id_applied_fees');
     const discountsContainer = document.getElementById('div_id_applied_discounts');
+    // Someone who can't see what the event costs has no price list to follow.
+    if (!pricelistSelect) return;
     const loadPricelistUrl = document.getElementById('services').dataset.loadPricelistUrl;
 
     function refreshServices(serviceList) {
@@ -29,9 +31,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function refreshCheckboxes(allowedList, container) {
+        if (!container) return;
         const checkboxes = container.querySelectorAll('input[type="checkbox"]');
         checkboxes.forEach(checkbox => {
-            console.log(allowedList);
             const isAllowed = allowedList.some(item => item.id === parseInt(checkbox.value, 10));
             const listItem = checkbox.closest('div');
 
@@ -58,7 +60,7 @@ document.addEventListener('DOMContentLoaded', function () {
         changePricelist(this.value);
     });
 
-    servicesContainer.addEventListener('formset:row-added', function () {
+    if (servicesContainer) servicesContainer.addEventListener('formset:row-added', function () {
         changePricelist(pricelistSelect.value);
     });
 

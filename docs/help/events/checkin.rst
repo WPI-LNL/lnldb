@@ -38,11 +38,14 @@ Check out
 
 Time is rounded down to the quarter hour.
 
+If you put the hours under the wrong thing, go to `My work` > `My events`, find the event under `Hours you worked` and click
+`Change`. You can share them out again, but the total stays the same. Ask a crew chief if that's wrong.
+
 If you forget to check out
 --------------------------
 
-The site closes your check-in once the event is over and emails you to ask when you left. Follow the link, or find it
-under `My calls`. A crew chief can answer for you.
+The site closes your check-in once the event is over and asks you when you left, by email or Slack, whichever you picked in
+your preferences. Follow the link, or find it under `My calls`. A crew chief can answer for you.
 
 For crew chiefs
 ---------------
@@ -73,4 +76,4 @@ On the check-in page, `Open bulk check-in` lets officers and the event's crew ch
 swiping their WPI ID. The first swipe checks them in, the next one checks them out. Nobody is asked how their hours split,
 so correct those afterwards if it matters.
 
-If it says `Invalid ID`, the person's ID number isn't on their profile.
+It only opens while the event's check-in is open. If it says `Invalid ID`, the person's ID number isn't on their profile.

@@ -1,6 +1,8 @@
 """Copying an event, or a whole group, to another date ("paste special"), once or as a series.
 
-Copies start again: a new status, today's price list, the kind's usual visibility, no hours, reports, documents or bills.
+Copies start again: a new status, today's price list, no hours, reports, documents or bills. Whoever can choose who sees an
+event chooses for the copy: the kind's usual, or anything else. The choice starts at the original's when an officer had
+hidden it, and that is what the copy gets from anyone who can't choose, so copying a surprise can't give it away by accident.
 What else comes along is ticked: times, other places, what is booked, positions (open, or with their people), files,
 notes and occurrences. Everything moves by the same number of days and keeps its time of day, so a 7 PM show stays at 7 PM
 across a clock change.
@@ -13,11 +15,14 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 
-from events import crew, pricing
+from events import crew
+from events.making import prepare, settle
 from events.models import (BaseEvent, Event2019, EventAttachment, EventGroup, EventLocation, EventOccurrence,
-                           EventArbitrary, ExtraInstance, Position, Pricelist, Rental, ServiceAnswer, ServiceInstance,
+                           EventArbitrary, ExtraInstance, Position, Rental, ServiceAnswer, ServiceInstance,
                            ServicePrice)
-from events.states import State
+from events.states import OFF, State
+from events.tell import link_to, tell as send
+from events.visibility import is_hidden
 from events.workflow import move
 
 #: The same weekday next year.
@@ -26,6 +31,9 @@ YEAR = datetime.timedelta(weeks=52)
 MOST = 30
 
 OPEN, WITH_PEOPLE = 'open', 'people'
+#: Who can see a copy, besides the visibilities themselves: hidden the way an officer hid the original and otherwise the
+#: usual, or the usual whatever the original was.
+AS_IT_WAS, USUAL = 'as-it-was', ''
 
 
 @dataclass
@@ -39,6 +47,7 @@ class What:
     notes: bool = True
     occurrences: bool = True
     starts_as: str = State.REQUESTED
+    visibility: str = AS_IT_WAS  # or USUAL, or one of events.visibility.Visibility
     ip: str = '0.0.0.0'  # where the person copying is
     people: dict = field(default_factory=dict)  # who was given a position on which copies, to tell them once
 
@@ -52,6 +61,11 @@ def shifted(moment, days):
                                                          local.time().replace(tzinfo=None)))
 
 
+def hidden_by_hand(event):
+    """How an officer hid this event, or ``USUAL`` if nobody did."""
+    return event.visibility if event.visibility_by_hand and is_hidden(event) else USUAL
+
+
 def first_day(about):
     """The day an event or a group starts on."""
     start = about.datetime_start if isinstance(about, BaseEvent) else \
@@ -61,12 +75,8 @@ def first_day(about):
 
 def events_to_copy(group):
     """A group's events that still mean something. Cancelled and declined ones stay behind."""
-    return Event2019.objects.filter(group=group).exclude(state__in=(State.CANCELLED, State.DECLINED)) \
+    return Event2019.objects.filter(group=group).exclude(state__in=OFF) \
         .order_by('datetime_start')
-
-
-def default_pricelist():
-    return Pricelist.objects.filter(is_default_pricelist=True).first() or Pricelist.objects.order_by('pk').last()
 
 
 def copy_event(event, days, what, user, name=None, location=None, group=None, rescheduled=False, positions_from=None):
@@ -77,12 +87,15 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             event_name=name or event.event_name, description=event.description, kind=event.kind, subtype=event.subtype,
             contact=event.contact, billing_org=event.billing_org, lnl_own=event.lnl_own, location=location or _home(event),
             lnl_contact=event.lnl_contact if rescheduled else event.kind.default_lnl_contact() or event.lnl_contact,
-            program=event.program, submitted_by=user, submitted_ip=what.ip,
+            program=event.program,
             datetime_start=shifted(event.datetime_start, days), datetime_end=shifted(event.datetime_end, days),
             datetime_setup_complete=shifted(event.datetime_setup_complete, days) if what.times else None,
             time_unknown=event.time_unknown or not what.times, send_survey=event.send_survey,
-            is_sga_funded=event.is_sga_funded, uses_new_discounts=True, pricelist=default_pricelist(),
-            copied_from=event, rescheduled=rescheduled)
+            is_sga_funded=event.is_sga_funded, copied_from=event, rescheduled=rescheduled)
+        prepare(copy, user, what.ip)
+        visibility = hidden_by_hand(event) if what.visibility == AS_IT_WAS else what.visibility
+        if visibility:
+            copy.set_visibility(visibility)
         if what.starts_as in (State.EXPECTED, State.REQUESTED):
             copy.state = what.starts_as
         if what.notes:
@@ -105,13 +118,7 @@ def copy_event(event, days, what, user, name=None, location=None, group=None, re
             _copy_positions(event, copy, days, what, parts, positions_from or {})
         if what.files:
             _copy_files(event, copy)
-        if group is not None:
-            from events.groups import join
-            join(copy, group, user)
-        else:
-            from finance.billing import sync_lnl_own
-            sync_lnl_own(copy, user)
-        pricing.apply_automatic_discounts(copy)
+        settle(copy, user, group)
         if what.starts_as == State.CONFIRMED:
             move(copy, State.CONFIRMED, user, note='Copied from %s.' % event, quiet=True)
     return copy
@@ -220,24 +227,9 @@ def not_on_the_list(event):
 
 def tell(people):
     """Tell each person once about the positions they were given on copies."""
-    from django.urls import reverse
-    from emails.generators import DefaultLNLEmailGenerator
-    from events.models import get_host
-    from events.signals import ways_to_tell
-    from slack.api import lookup_user, slack_post
-
     for person, given in people.items():
-        wants = ways_to_tell(person)
-        lines = ['%s for %s, %s: %s%s' % (role, event.event_name, event.datetime_nice, get_host(),
-                                          reverse('events:detail', args=[event.pk]))
+        lines = ['- %s for %s, %s: %s' % (role, event.event_name, event.datetime_nice, link_to(event))
                  for role, event in given if not event.is_test]
-        if not lines:
-            continue
-        words = 'You have been put down for:\n\n' + '\n'.join('- ' + line for line in lines)
-        if 'email' in wants and person.email:
-            DefaultLNLEmailGenerator(subject='You have a position on %d event%s' % (
-                len(lines), '' if len(lines) == 1 else 's'), to_emails=[person.email], body=words).send()
-        if 'slack' in wants:
-            slack_user = lookup_user(person.email)
-            if slack_user:
-                slack_post(slack_user, text=words)
+        if lines:
+            send([person], 'You have a position on %d event%s' % (len(lines), '' if len(lines) == 1 else 's'),
+                 'You have been put down for:\n\n' + '\n'.join(lines))

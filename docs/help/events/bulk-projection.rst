@@ -37,13 +37,18 @@ add.
   continue.
 - **Payer:** The organization that will be billed. Not needed for LNL's own movies.
 - **SGA-funded:** Tick this when SGA covers another organization's showings in full.
+- **LNL gets the rights:** For another organization's movies. Tick it when LNL is asking the rights company, and put the
+  estimate in `Rights for each film`. The organization pays what the rights cost, even when SGA covers the showing. Leave it
+  unticked when they get the rights themselves.
 - **Program:** The term these movies belong to, such as *C27 Films*. Each week's showings are grouped under it.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
-- **Service:** The projection service each movie will be billed for, when another organization is showing them. It also starts as the one used last time.
+- **Service:** The projection service each movie will be billed for, at today's price list, when another organization is
+  showing them. It also starts as the one used last time.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
 - **Date of last movie:** Enter the planned date for the final movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
+- **Confirm them now:** If you can confirm events, the movies are made Confirmed and go straight on the calendar.
 
 .. hint::
     There must be at least one Saturday between your selected start date and end date (inclusive). The form will
@@ -74,7 +79,11 @@ Once you have listed all of the movies you wish to add for the given time period
 summary of all the movies that have been added to the database. Clicking on any of these links will take you directly to
 the corresponding event detail page.
 
+Each film's showings are a group, so they are reviewed and billed together. The estimate for the rights is a rental on the
+first showing. When the rights company sends its invoice, change it there to what they charged, before the movies are reviewed
+for billing.
+
 The movies then appear under `Projection` > `Movies`, along with every other event that has projection, and on the
 event list.
 
-`Last Modified: December 10, 2026`
+`Last Modified: December 11, 2026`

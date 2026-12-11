@@ -10,7 +10,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from events.models import Event2019
-from events.states import UNDER_WAY
+from events.states import OFF, UNDER_WAY
 
 #: How long after the end crew can still check in or out.
 GRACE = datetime.timedelta(hours=5)
@@ -33,6 +33,17 @@ def closes_at(event):
     return last_end(event) + GRACE
 
 
+def _still_on(now):
+    """``closes_at`` hasn't come yet, as a filter."""
+    return Q(datetime_end__gt=now - GRACE) | Q(occurrences__end__gt=now - GRACE)
+
+
+def not_over(events, now=None):
+    """Of these events, the ones still to come, still going, or whose crew can still check out. Closing one would stop that.
+    An event that was called off is over whatever its date."""
+    return events.filter(_still_on(now or timezone.now()), costs_billed=False).exclude(state__in=OFF).distinct()
+
+
 def open_events(now=None):
     """The events with check-in open now. The same rule as ``opens_at`` and ``closes_at``, in one query. Who can check in
     to each is ``events.crew.may_check_in``."""
@@ -40,9 +51,7 @@ def open_events(now=None):
     return Event2019.objects.filter(
         Q(datetime_start__lte=now) | Q(occurrences__start__lte=now),
         UNDER_WAY, kind__checkin_allowed=True,
-    ).filter(
-        Q(datetime_end__gt=now - GRACE) | Q(occurrences__end__gt=now - GRACE)
-    ).distinct()
+    ).filter(_still_on(now)).distinct()
 
 
 def hours_between(start, end):

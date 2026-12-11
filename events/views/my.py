@@ -9,8 +9,9 @@ import datetime
 from itertools import chain
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError
 from django.db.models.aggregates import Sum
 from django.forms.models import inlineformset_factory, modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
@@ -25,6 +26,7 @@ from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
 from events import surveys
 from events.crew import led_event, leads_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
+from events.states import OVER
 from helpers.util import curry_class
 
 
@@ -93,7 +95,7 @@ def myevents(request):
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related('events__location'),
                'submitted_events': request.user.submitter.select_related('location').all(),
-               'hours': request.user.hours.select_related('event__location').all()}
+               'hours': request.user.hours.select_related('event__location', 'category', 'service__category')}
 
     context.update(request.user.hours.aggregate(totalhours=Sum('hours')))
 
@@ -222,20 +224,23 @@ def _survey_notice(request, title, message, address):
 def survey(request, eventid):
     """The post-event survey a client gets by email (``events/surveys.py``). Open once an event is over, closed or not,
     for 60 days, once per person, to the requester, the client's people and anyone with the emailed link."""
-    event = get_object_or_404(BaseEvent, pk=eventid, state__in=surveys.HAPPENED)
+    event = get_object_or_404(BaseEvent, pk=eventid, state__in=OVER)
     if not surveys.may_answer(request.user, event, request.GET.get('key', '')):
         raise PermissionDenied
+    already = ("You have already taken this survey", "If you believe that you are receiving this message in error, please "
+               "contact us at ", "lnl-vp@wpi.edu")
     if surveys.has_answered(request.user, event):
-        return _survey_notice(request, "You have already taken this survey",
-                              "If you believe that you are receiving this message in error, please contact us at ",
-                              "lnl-vp@wpi.edu")
+        return _survey_notice(request, *already)
     if not surveys.is_open(event):
         return _survey_notice(request, "Sorry, this link has expired",
                               "Unfortunately the survey for this event is no longer available. If you would still like "
                               "to share your feedback with us, email ", "lnl@wpi.edu")
     form = SurveyForm(surveys.questions_for(event), request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        form.save(event, request.user)
+        try:
+            form.save(event, request.user)
+        except IntegrityError:  # sent twice at once
+            return _survey_notice(request, *already)
         return HttpResponseRedirect(reverse("my:survey-success"))
     return render(request, 'form_crispy_survey.html', {'form': form, 'event': event, 'CCSS': 'survey',
                                                        'NO_FOOT': True})
@@ -255,8 +260,9 @@ def survey_success(request):
 
 
 @login_required
+@permission_required('events.manage_hours', raise_exception=True)
 def office_hours(request):
-    """Edit your own office hours slots."""
+    """Edit your own office hours slots. The club's website and calendars show them, so they are for officers."""
     context = {}
     user = request.user
 
@@ -268,7 +274,7 @@ def office_hours(request):
     formset = hour_formset(queryset=hours)
 
     if request.method == 'POST':
-        formset = hour_formset(request.POST)
+        formset = hour_formset(request.POST, queryset=hours)
         if formset.is_valid():
             for form in formset.forms:
                 form.instance.officer = user

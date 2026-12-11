@@ -6,8 +6,8 @@ from accounts.models import UserPreferences
 from emails.generators import ReportReminderEmailGenerator
 from events.models import ReportReminder, get_host
 from events.reports import write_url
+from events.tell import slack
 from pdfs.views import generate_pdfs_standalone
-from slack.api import lookup_user, slack_post
 from slack.views import cc_report_reminder
 
 
@@ -36,11 +36,9 @@ def _send(reminder, ways, report, hours):
             'about': about, 'event': event, 'report': report, 'hours': hours and event is not None,
             'write_url': write_url(event, group)}).send()
     if ways in ('slack', 'all'):
-        slack_user = lookup_user(person.email)
-        if slack_user:
-            if event is not None and report:
-                slack_post(slack_user, content=cc_report_reminder(reminder),
-                           text='This is a reminder that you have a pending crew chief report for %s.' % about)
-            else:
-                slack_post(slack_user, text='This is a reminder to finish the %s for %s: %s%s' % (
-                    'crew chief report' if report else 'crew hours', about, get_host(), write_url(event, group)))
+        if event is not None and report:
+            slack(person, 'This is a reminder that you have a pending crew chief report for %s.' % about,
+                  content=cc_report_reminder(reminder))
+        else:
+            slack(person, 'This is a reminder to finish the %s for %s: %s%s' % (
+                'crew chief report' if report else 'crew hours', about, get_host(), write_url(event, group)))

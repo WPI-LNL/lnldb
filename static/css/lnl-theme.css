@@ -981,8 +981,8 @@ label, .form-label { font-weight: 700; }
    crispy-bootstrap5 draws it at the top and on the left (col-form-label pt-0). */
 .form-horizontal .col-form-label.pt-0 { padding-top: calc(.375rem + var(--bs-border-width)) !important; }
 @media (min-width: 992px) {
-    /* Only a label that sits beside its box lines up with it; one above its box stays left. */
-    .form-horizontal .row > .col-form-label { text-align: right; }
+    /* Only a label that sits beside its box lines up with it; one above its box, with no width of its own, stays left. */
+    .form-horizontal .row > .col-form-label:is([class*="col-sm-"], [class*="col-md-"], [class*="col-lg-"]) { text-align: right; }
 }
 
 /* ---- Cards (Bootstrap 3's panels) -----------------------------------------------
@@ -1123,7 +1123,7 @@ label, .form-label { font-weight: 700; }
 .cal-status-expected, .cal-status-requested, .cal-status-accepted { background-color: var(--lnl-cal-approval) !important; border-color: var(--lnl-cal-approval) !important; }
 .cal-status-confirmed { background-color: var(--lnl-cal-approved) !important; border-color: var(--lnl-cal-approved) !important; }
 .cal-status-happened { background-color: var(--lnl-cal-review) !important; border-color: var(--lnl-cal-review) !important; }
-.cal-status-paid, .cal-status-cancelled, .cal-status-declined, .cal-status-closed, .cal-status-reviewed, .cal-status-awaiting-payment, .cal-status-to-be-billed {
+.cal-status-paid, .cal-status-cancelled, .cal-status-declined, .cal-status-closed, .cal-status-reviewed, .cal-status-awaiting-payment, .cal-status-to-be-billed, .cal-status-no-bill-needed {
     background-color: var(--lnl-cal-done) !important;
     border-color: var(--lnl-cal-done) !important;
 }

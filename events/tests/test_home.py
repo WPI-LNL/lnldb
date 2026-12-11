@@ -16,7 +16,7 @@ from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
 from events.tests.generators import LeadFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
-from events.views.list import needs_chief
+from events.lists import needs_chief
 
 
 def _member(*perms):

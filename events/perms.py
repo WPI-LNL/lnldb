@@ -22,7 +22,7 @@ Who gets what on an event (``BaseEvent``):
 - the client's owner: everything the client's people get, plus changing the contact and client;
 - the LNL contact: view it, and call its rain plan;
 - anyone with hours on it (``hours__user``): view, add a report, upload images;
-- the people of the client being billed: bill it, edit the client's billing, view it.
+- the people of the client being billed, and whoever is in charge of it: bill it, edit the client's billing, view it.
 
 On a client, its associated people can view it, its events and members, create events and start a transfer; its
 owner can also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
@@ -166,10 +166,13 @@ class OrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
     perms = OrgMemberPermLogic.perms + ('events.edit_org', 'events.edit_org_billing', 'events.edit_org_members',
                                         'events.deprecate_org', 'events.list_org_hidden_events')
 
+
 class BillingOrgPermLogic(AssocUsersCustomPermissionLogic):
-    field_name = 'billing_org__associated_users'
-    perms = ('events.bill_event', 'events.edit_org_billing',
-    'events.view_events')
+    """The payer's people, the one in charge of it included. They see an event nobody else can see yet, because they are
+    who accepts its quote."""
+    field_name = ['billing_org__associated_users', 'billing_org__user_in_charge']
+    perms = ('events.bill_event', 'events.edit_org_billing', 'events.view_events', 'events.view_hidden_event')
+
 
 class ReportAuthorPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'crew_chief'

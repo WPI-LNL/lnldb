@@ -17,7 +17,7 @@ OLD_MENU = [
     'my:events', 'events:new', 'events:prerequest', 'events:prospective', 'events:findchief',
     'events:incoming', 'events:confirmed', 'events:open', 'events:closed', 'events:all', 'events:allfuture',
     'events:prerequest-cal', 'events:prospective-cal', 'events:findchief-cal', 'events:incoming-cal',
-    'events:confirmed-cal', 'events:open-cal', 'events:closed-cal', 'events:all-cal', 'events:all-future-cal',
+    'events:confirmed-cal', 'events:open-cal', 'events:closed-cal', 'events:all-cal', 'events:allfuture-cal',
     'events:unreviewed', 'my:orgs', 'orgs:list', 'orgs:add', 'survey-dashboard',
     'accounts:officers', 'accounts:active', 'accounts:away', 'accounts:inactive', 'accounts:associate',
     'accounts:alumni', 'accounts:allmembers', 'accounts:limbo', 'accounts:mdc',

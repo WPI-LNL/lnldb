@@ -16,6 +16,7 @@ from events.charts import SurveyChart
 from data.models import QuickLink
 from events import home
 from events.models import BaseEvent, SurveyQuestion
+from events.states import OVER
 from helpers.challenges import is_officer
 from pages.models import OnboardingScreen, OnboardingRecord
 
@@ -88,7 +89,7 @@ def survey_dashboard(request):
     """ Dashboard for post-event survey results """
     now = timezone.now()
     eligible = BaseEvent.objects.filter(
-        state__in=surveys.HAPPENED, kind__counts_in_stats=True, kind__client_facing=True, lnl_own=False,
+        state__in=OVER, kind__counts_in_stats=True, kind__client_facing=True, lnl_own=False,
         datetime_start__gte=now - datetime.timedelta(days=365), datetime_end__lt=now)
     events = list(eligible.filter(Q(surveys__isnull=False) | Q(survey_responses__isnull=False)).distinct())
     answers = surveys.ratings(events)

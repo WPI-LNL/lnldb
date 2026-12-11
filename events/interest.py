@@ -1,6 +1,6 @@
 """Members saying they want an open position, and what exec sees when choosing between them.
 
-An event that needs crew but has no lead position at all still needs a crew chief (``needs_chief``), so it is offered as one
+An event that needs crew but has no lead position at all still needs a crew chief (``events.lists.needs_chief``), so it is offered as one
 too; the position is made when the first person says they are interested. Who is interested is for exec and AVPs
 (``events.see_crew_interest``). Everyone else sees only their own.
 """
@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from events.crew import assignment_cautions
 from events.models import BaseEvent, CrewRole, Position
-from events.states import AGREED, State
+from events.states import AGREED, OFF, State
 from events.visibility import visible_to
 
 
@@ -55,6 +55,12 @@ def is_open(position):
         and position.event.datetime_end >= timezone.now()
 
 
+def wants_lead(event):
+    """Whether someone can ask to be crew chief of an event that has no lead position yet: what ``openings`` offers."""
+    return event.state == State.CONFIRMED and event.kind.needs_crew and event.datetime_end >= timezone.now() \
+        and CrewRole.default_lead() is not None and not event.positions.filter(role__is_lead=True).exists()
+
+
 def missing_lead(event):
     """The open lead position of an event that has none, made now so someone can ask for it."""
     with transaction.atomic():
@@ -79,7 +85,7 @@ def candidates(position):
     for interest in position.interests.select_related('person'):
         person = interest.person
         others = person.positions.filter(event__datetime_start__range=week, event__isnull=False).exclude(
-            event=position.event_id).exclude(event__state__in=(State.CANCELLED, State.DECLINED))
+            event=position.event_id).exclude(event__state__in=OFF)
         found.append({
             'interest': interest, 'person': person, 'cautions': assignment_cautions(position.role, person),
             'times': person.positions.filter(role=position.role, event__state__in=AGREED,

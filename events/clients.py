@@ -33,6 +33,16 @@ def is_due(org):
     return not org.personal and not org.archived and (latest is None or latest.date < year_start())
 
 
+def not_members_of(event, user):
+    """The event's clients its requester isn't a member of, that ``user`` may add people to. Saving an event asks about
+    these (``views.mkedrm.add_to_clients``): nobody is ever added without being asked for, because a client's members can see
+    its billing."""
+    if event.contact is None:
+        return Organization.objects.none()
+    others = event.org.exclude(associated_users=event.contact).exclude(user_in_charge=event.contact)
+    return others.filter(pk__in=[org.pk for org in others if user.has_perm('events.edit_org_members', org)])
+
+
 def to_ask(today=None):
     """The clients to ask now: one with something coming up, this year's check not done, and not asked lately."""
     today = today or timezone.localdate()

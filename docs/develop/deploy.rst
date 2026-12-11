@@ -94,7 +94,7 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every 15 minutes
      - ``events/jobs.py``
    * - ``close-events-with-no-bill``
-     - Reviewed events that need no bill close
+     - Reviewed events that need no bill close, once they are over
      - Every 15 minutes
      - ``events/jobs.py``
    * - ``send-surveys``
@@ -106,7 +106,7 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every hour
      - ``events/jobs.py``
    * - ``close-check-ins``
-     - Closes check-ins nobody checked out of, and emails each person to ask when they left
+     - Closes check-ins nobody checked out of, and asks each person when they left, by email or Slack as they prefer
      - Every 15 minutes
      - ``events/jobs.py``
    * - ``report-reminders``
@@ -114,7 +114,7 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every day at 9 AM
      - ``events/jobs.py``
    * - ``events-with-no-lead``
-     - Emails the VP list the confirmed events a week away with no crew chief
+     - Emails the VP list the confirmed events in the next week with no crew chief
      - Every day at 8 AM
      - ``events/jobs.py``
    * - ``client-checks``

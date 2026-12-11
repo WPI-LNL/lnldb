@@ -25,7 +25,7 @@ from data.forms import form_footer
 from emails.generators import DefaultLNLEmailGenerator
 from events import reports
 from events.crew import leads_of
-from events.models import Category, Event2019, Hours, OfficeHour
+from events.models import Category, Event2019, Hours, OfficeHour, events_with_projection
 from events.states import State
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
@@ -153,11 +153,8 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
 
         context['active'] = self.get_object().is_active
 
-        moviesccd = Event2019.objects.filter(pk__in=leads_of(self.get_object()).values('event'),
-                                             kind__counts_in_stats=True,
-                                             serviceinstance__service__category__is_projection=True).distinct()
-
-        context['moviesccd'] = moviesccd.count()
+        chiefed = Event2019.objects.filter(pk__in=leads_of(self.get_object()).values('event'), kind__counts_in_stats=True)
+        context['moviesccd'] = len(events_with_projection(list(chiefed.values_list('pk', flat=True))))
 
         hours = OfficeHour.objects.filter(officer=u)
         output = []

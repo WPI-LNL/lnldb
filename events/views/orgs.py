@@ -118,8 +118,7 @@ def orgedit(request, id):
         orgs = Organization.objects.filter(user_in_charge=request.user)
 
     org = get_object_or_404(orgs, pk=id)
-    msg = "> Modify Organization"
-    context['msg'] = msg
+    context.update(msg="Edit %s" % org, back_url=reverse('orgs:detail', args=(org.pk,)), back_label=org)
 
     if request.method == 'POST':
         formset = ExternalOrgUpdateForm(request.POST, instance=org)
@@ -144,8 +143,7 @@ def org_mkxfer(request, id):
     org = get_object_or_404(Organization, pk=id)
     if not request.user.has_perm('events.transfer_org_ownership', org):
         raise PermissionDenied
-    context['msg'] = 'Orgs: <a href="%s">%s</a> &middot; Transfer Ownership' % (
-        reverse("orgs:detail", args=(org.id,)), org.name)
+    context.update(msg="Transfer ownership of %s" % org, back_url=reverse("orgs:detail", args=(org.id,)), back_label=org)
     user = request.user
     now = timezone.now()
     wfn = now + datetime.timedelta(days=7)

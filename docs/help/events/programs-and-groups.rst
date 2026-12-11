@@ -13,7 +13,10 @@ Go to `Events` > `Programs` and click `New program` or `New group`. A group need
 LNL's own. Then, on the group's page:
 
 - `New event in it` starts an event with the group's payer and place filled in.
-- `Add existing events` puts events you already made in the group. They take its payer and its place.
+- `Add existing events` puts events you already made in the group. They take its payer and its place. If the group had been
+  reviewed for billing, it has to be reviewed again.
+
+Changing the group changes its events, except ones that are already closed or called off.
 
 Every event in a group has the group's payer. If one show has a different payer, put it in another group, or straight
 under the program.
@@ -38,4 +41,5 @@ Reviewing and billing
 
 A group is reviewed all at once: click `Review group for billing` on its page. It shows every event's price and what is
 missing. Shows still to come can be included if you say why. An event that is only requested or accepted has to be
-confirmed, declined or cancelled first. The Treasurer then makes one bill for the whole group from its page.
+confirmed, declined or cancelled first. The Treasurer then makes one bill for the whole group from its page, and the bill is
+kept there once it's emailed.

@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import entries
-from events.models import CalendarNote, CrewRole, CrewSignup, OfficeHour, Position
+from events.models import CalendarNote, CrewRole, CrewSignup, EventKind, OfficeHour, Position
 from events.states import State
 from meetings.models import Meeting, MeetingType
 
@@ -31,6 +31,7 @@ class CalendarTests(ViewTestCase):
         self.show('Surprise', visibility='involved', visibility_by_hand=True)
         self.show('Maybe', state=State.REQUESTED, visibility='officers')
         self.show('Called off', state=State.CANCELLED)
+        self.show('Never agreed', state=State.CANCELLED, visibility='officers')
         Meeting.objects.create(meeting_type=MeetingType.objects.create(name='General'), datetime=self.start)
         today = timezone.localdate()
         CalendarNote.objects.create(title='No classes', start=today, end=today, audience='members')
@@ -56,7 +57,8 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(entries.for_members(self.user), [])
         self.allow('view_events')
         members = self.names(entries.for_members(self.user))
-        self.assertTrue({'Gala', 'Training', 'No classes'} <= members)
+        # A cancelled one stays on members' calendars, marked
+        self.assertTrue({'Gala', 'Training', 'No classes', 'Cancelled: Called off'} <= members)
         self.assertFalse(members & {'Surprise', 'Maybe', 'Called off'})
         self.assertFalse(any('General' in name for name in members))  # meetings are for those who can list them
         self.assertEqual(entries.for_exec(self.user), [])
@@ -64,8 +66,38 @@ class CalendarTests(ViewTestCase):
         self.allow('approve_event', 'view_hidden_event', 'list_mtgs')
         everything = self.names(entries.for_exec(self.user))
         self.assertTrue({'Gala', 'Training', 'Surprise', 'Maybe'} <= everything)
-        self.assertNotIn('Called off', everything)
+        self.assertNotIn('Cancelled: Never agreed', everything)
         self.assertTrue(any('General' in name for name in everything))
+
+    def test_a_closed_event_stays_on_the_public_feed_for_a_year(self):
+        for name, days in (('Last month', 30), ('Years ago', 800)):
+            start = timezone.now() - datetime.timedelta(days=days)
+            self.show(name, state=State.CLOSED, datetime_start=start, datetime_end=start + HOUR)
+        everyone = self.names(entries.for_everyone())
+        self.assertIn('Last month', everyone)
+        self.assertNotIn('Years ago', everyone)
+
+    def test_one_lnl_is_not_doing_is_not_coloured_as_waiting(self):
+        self.allow('view_events')
+        self.show('Band night', state=State.REQUESTED, kind=EventKind.for_purpose('not-ours'), visibility='members')
+        rows = json.loads(self.client.get(reverse('cal:api-everything')).content)
+        self.assertEqual({row['title']: row['className'] for row in rows}['Band night'], 'cal-status-other')
+
+    def test_an_event_shown_early_is_on_the_members_calendar(self):
+        self.allow('view_events')
+        self.show('Homecoming', state=State.EXPECTED, visibility='members', visibility_by_hand=True)
+        self.show('Said no', state=State.DECLINED, visibility='members', visibility_by_hand=True)
+        members = self.names(entries.for_members(self.user))
+        self.assertIn('Homecoming', members)
+        self.assertNotIn('Said no', members)
+
+    def test_the_page_and_the_feed_agree_about_a_call(self):
+        """ With no call time and no parts of their own, someone is expected from the event's first part. """
+        Position.objects.create(event=self.public, role=CrewRole.objects.get(name='A1'), person=self.user)
+        call, = self.client.get(reverse('my:calls')).context['calls']
+        entry, = entries.my_calls(self.user)
+        self.assertEqual((call.start, call.end), (entry.start, entry.end))
+        self.assertEqual(call.start, self.start - 3 * HOUR)
 
     def test_office_hours_fall_on_their_day_and_keep_their_hour(self):
         OfficeHour.objects.create(officer=UserFactory.create(), day=3, location=LocationFactory.create(),
@@ -133,7 +165,7 @@ class CalendarTests(ViewTestCase):
         first, last = (self.start + datetime.timedelta(days=days) for days in (-1, 1))
         ask = {'start': first.isoformat(), 'end': last.isoformat()}
         rows = json.loads(self.client.get(url, ask).content)
-        self.assertEqual({row['title'] for row in rows if 'Setup' not in row['title']}, {'Gala', 'Training'})
+        self.assertEqual({row['title'] for row in rows if 'Setup' not in row['title']}, {'Gala', 'Training', 'Cancelled: Called off'})
         self.assertEqual(next(row for row in rows if row['title'] == 'Gala')['url'],
                          reverse('events:detail', args=[self.public.pk]))
         OfficeHour.objects.create(officer=self.user, day=first.isoweekday() % 7, location=LocationFactory.create(),

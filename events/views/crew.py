@@ -1,6 +1,6 @@
 """The crew pages: who does what on an event, signing up, checking in and out, and a person's own calls. The rules are in
 ``events/crew.py``. The check-in pages are made for a phone first, since that is what crew have on them."""
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -17,15 +17,16 @@ from events import checkin as checkin_rules
 from events import crew
 from events.forms import (AttachmentForm, BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm,
                           CrewCheckoutForm, PositionForm, RequestsForm, SignupForm)
-from events.models import (BaseEvent, CrewAttendanceRecord, CrewSignup, Event2019, EventAttachment, EventGroup,
-                           Position)
-from events.states import State
+from events.models import BaseEvent, CrewAttendanceRecord, CrewSignup, EventAttachment, EventGroup, Position
 from events.workflow import Refused
 from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 from .files import uploaded
 
+#: How long step one's times wait for step two of checking out, and what stands for none kept.
+KEEP_TIMES = timedelta(minutes=30)
+EPOCH = '1970-01-01T00:00:00+00:00'
 #: What the check-in pages leave out, so they can run on a kiosk.
 KIOSK = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True, 'LIGHT_THEME': True}
 
@@ -52,7 +53,9 @@ def positions(request, id):
     mk.form = curry_class(PositionForm, parent=event)
     formset = mk(request.POST or None, instance=event)
     if request.method == 'POST' and formset.is_valid():
+        set_revision_comment('Edited positions', None)
         formset.save()
+        event.save()  # saving the event gives the change a revision in its history
         for sentence in crew.clashes(event.positions.prefetch_related('occurrences__location')):
             messages.warning(request, sentence)
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
@@ -75,8 +78,7 @@ def group_positions(request, id):
             position.save()
             crew.save_group_position(position, old_person=before.get(position.pk), new=new)
         for position in formset.deleted_objects:
-            position.copies.filter(person=before.get(position.pk)).delete()
-            position.delete()
+            crew.drop_group_position(position, old_person=before.get(position.pk))
         return HttpResponseRedirect(reverse('events:group', args=[group.pk]))
     return render(request, 'formset_crispy_positions.html', {
         'formset': formset, 'event': group, 'group': group, 'msg': "Positions for the whole group"})
@@ -130,28 +132,10 @@ def sign_up(request, id):
 @login_required
 def my_calls(request):
     """Where a person is expected, soonest first: their positions and what they signed up for."""
-    soon = timezone.now() - timedelta(hours=12)
-    coming = [State.CONFIRMED, State.HAPPENED]
-    calls = []
-    held = Position.objects.filter(person=request.user, event__state__in=coming, event__datetime_end__gte=soon) \
-        .select_related('event__location', 'role').prefetch_related('occurrences__location')
-    for position in held:
-        parts = list(position.occurrences.all()) or list(position.event.occurrences.all())
-        calls.append({'event': position.event, 'as': str(position.role), 'note': position.note,
-                      'at': position.call_time or min([part.start for part in parts] + [position.event.datetime_start]),
-                      'called': position.call_time is not None, 'parts': parts})
-    working = {position.event_id for position in held}
-    signups = CrewSignup.objects.filter(person=request.user, event__state__in=coming, event__datetime_end__gte=soon) \
-        .exclude(event__in=working).select_related('event__location').prefetch_related('occurrences__location')
-    for signup in signups:
-        parts = list(signup.occurrences.all())
-        calls.append({'event': signup.event, 'as': 'Signed up', 'note': signup.note, 'signup': True, 'parts': parts,
-                      'at': min([part.start for part in parts] or [checkin_rules.opens_at(signup.event)]),
-                      'called': False})
-    calls.sort(key=lambda call: call['at'])
     unfinished = CrewAttendanceRecord.objects.filter(user=request.user, forgot=True, checkout__isnull=True) \
         .select_related('event')
-    return render(request, 'mycalls.html', {'calls': calls, 'unfinished': unfinished,
+    return render(request, 'mycalls.html', {'calls': crew.calls_of(request.user, timezone.now() - timedelta(hours=12)),
+                                            'unfinished': unfinished,
                                             'checked_in': crew.current_check_in(request.user)})
 
 
@@ -187,23 +171,29 @@ def checkin(request):
 
 def _check_out(request, record, by=None):
     """The two steps of checking out: when you came and left, then how the time splits. ``by`` is a lead answering for
-    someone else."""
-    started = request.session.get('checkout_%d' % record.pk)
+    someone else.
+
+    What was posted says which step it answers: only step one sends the times. They are kept in the session for step two,
+    and forgotten after ``KEEP_TIMES``, so a check-out someone walked away from starts again."""
     key = 'checkout_%d' % record.pk
-    if started is None or (request.method == 'GET' and 'again' in request.GET):
-        left = checkin_rules.last_end(record.event) if record.forgot else timezone.now()
-        form = CrewCheckoutForm(request.POST or None, initial={'checkin': record.checkin, 'checkout': left})
-        if request.method != 'POST' or not form.is_valid():
+    if request.method == 'POST' and 'checkout_0' in request.POST:
+        form = CrewCheckoutForm(request.POST)
+        if not form.is_valid():
             return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
         came = max(form.cleaned_data['checkin'], checkin_rules.opens_at(record.event))
-        request.session[key] = [came.isoformat(), form.cleaned_data['checkout'].isoformat()]
-        started, posted = request.session[key], None
-    else:
-        posted = request.POST or None
-    came, left = (timezone.datetime.fromisoformat(moment) for moment in started)
+        request.session[key] = [moment.isoformat() for moment in (came, form.cleaned_data['checkout'], timezone.now())]
+        return HttpResponseRedirect(request.path)
+    if request.method == 'GET' and 'again' in request.GET:
+        request.session.pop(key, None)
+    came, left, kept = (datetime.fromisoformat(moment) for moment in request.session.get(key, [EPOCH] * 3))
+    if timezone.now() - kept > KEEP_TIMES:
+        left = checkin_rules.last_end(record.event) if record.forgot else timezone.now()
+        form = CrewCheckoutForm(initial={'checkin': record.checkin, 'checkout': left})
+        return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+    posted = request.POST if request.method == 'POST' else None
     total = checkin_rules.hours_between(came, left)
     categories, _ = crew.categories_for(record)
-    form = CheckoutHoursForm(posted, categories=categories, total_hrs=total,
+    form = CheckoutHoursForm(posted, categories=categories, total_hrs=total, retime=True,
                              split=crew.suggested_split(record, total))
     if posted is None or not form.is_valid():
         return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
@@ -236,6 +226,25 @@ def fix_checkout(request, record_id):
 
 
 @login_required
+def share_hours(request, id):
+    """ Say again what your hours on an event went on. The total is for a crew chief to change. """
+    event = get_object_or_404(BaseEvent, pk=id)
+    now = crew.split_of(request.user, event)
+    if not now:
+        return _notice(request, "You have no hours on this event")
+    form = CheckoutHoursForm(request.POST or None, categories=crew.categories_to_share(request.user, event),
+                             total_hrs=sum(now.values()), split=now)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            crew.share_out(event, request.user, form.split())
+        except Refused as refusal:  # a crew chief changed them while this page was open
+            return _notice(request, str(refusal))
+        messages.success(request, "Thanks, that's changed.")
+        return HttpResponseRedirect(reverse('my:events') + '#worked')
+    return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+
+
+@login_required
 @require_POST
 def remove_checkin(request, record_id):
     """ Take away a check-in that shouldn't be there. Hours already filed are corrected on the hours page. """
@@ -249,15 +258,15 @@ def remove_checkin(request, record_id):
 
 @login_required
 def bulk_checkin(request):
-    """ Scan or swipe ID cards to check people in and out at the door. Officers can open it for any event on now, and
-    leads for their own. """
+    """ Scan or swipe ID cards to check people in and out at the door, for an event with check-in open now. Officers can
+    open it for any, and leads for their own. """
     events = checkin_rules.open_events()
     if not is_officer(request.user):
         events = events.filter(pk__in=crew.leads_of(request.user).values('event'))
     if request.GET.get('id'):
-        event = get_object_or_404(Event2019, pk=request.GET['id'])
-        if not is_officer(request.user) and not crew.led_event(request.user, event.pk):
-            raise PermissionDenied
+        event = events.filter(pk=request.GET['id']).first() if request.GET['id'].isdigit() else None
+        if event is None:
+            return _notice(request, "Check-in isn't open for that event", "Either it isn't on now, or it isn't yours.")
         result, name = None, ""
         if request.method == 'POST' and BulkCheckinForm(request.POST, result=None, user_name=None,
                                                         event=event.event_name).is_valid():

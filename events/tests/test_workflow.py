@@ -3,8 +3,8 @@ import datetime
 import importlib
 from decimal import Decimal
 from io import StringIO
+from unittest import mock
 
-from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.management import call_command
@@ -12,23 +12,25 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
-from events import jobs, workflow
-from events.models import BaseEvent, Event2019, EventKind, StatusChange
+from events import entries, jobs, workflow
+from events.models import BaseEvent, Category, Discount, Event2019, EventKind, StatusChange
+from events.progress import next_step
 from events.states import State
 from finance.models import Billing, NoBillNeeded
 
-from .generators import (mark, LeadFactory, CCReportFactory, Event2019Factory, EventFactory, OrgFactory,
-                         ServiceInstanceFactory, UserFactory)
+from .generators import (LeadFactory, CCReportFactory, Event2019Factory, OrgFactory,
+                         ServiceFactory, ServiceInstanceFactory, UserFactory)
 
 HOUR = datetime.timedelta(hours=1)
 S = State
 
 
 def event_at(state, over=False, **values):
-    """An event with a status, yet to come unless it is ``over``."""
+    """An event with a status, yet to come unless it is ``over``, its crew checked out and all."""
     now = timezone.now()
-    start = now - 5 * HOUR if over else now + 24 * HOUR
+    start = now - 20 * HOUR if over else now + 24 * HOUR
     return Event2019Factory.create(**dict(dict(
         event_name='Spring Concert', state=state, datetime_start=start, datetime_end=start + 2 * HOUR), **values))
 
@@ -207,7 +209,7 @@ class JobTests(TestCase):
         over, coming = event_at(S.CONFIRMED, over=True), event_at(S.CONFIRMED)
         striking = event_at(S.CONFIRMED, over=True)
         striking.occurrences.create(name='Strike', start=timezone.now(), end=timezone.now() + HOUR)
-        self.assertEqual(jobs.mark_happened(), '1 events happened.')
+        self.assertEqual(jobs.mark_happened(), '1 event happened.')
         self.assertEqual(jobs.mark_happened(), '')
         for event, state in ((over, S.HAPPENED), (coming, S.CONFIRMED), (striking, S.CONFIRMED)):
             self.assertEqual(BaseEvent.objects.get(pk=event.pk).state, state)
@@ -227,6 +229,21 @@ class JobTests(TestCase):
         training = BaseEvent.objects.get(pk=training.pk)
         workflow.move(training, S.REVIEWED, user, note='Wrong hours')
         self.assertEqual(jobs.close_unbilled(), '')
+
+    def test_one_that_needs_no_bill_says_so(self):
+        user = UserFactory.create()
+        for over, words in ((True, 'it can be closed'), (False, "closes by itself once it's over")):
+            event = workflow.move(event_at(S.CONFIRMED, over=over), S.REVIEWED, user)
+            event = BaseEvent.objects.get(pk=event.pk)
+            self.assertEqual(event.status, 'No Bill Needed')
+            self.assertIn(words, next_step(event)[1])
+
+    def test_a_cancelled_event_whose_costs_came_to_nothing_closes_before_its_date(self):
+        user = UserFactory.create()
+        event = event_at(S.CONFIRMED)
+        workflow.move(event, S.CANCELLED, user)
+        workflow.move(event, S.REVIEWED, user)
+        self.assertEqual(jobs.close_unbilled(), '1 event closed.')
 
     def test_one_reviewed_before_statuses_existed_is_left(self):
         event = event_at(S.REVIEWED, over=True)
@@ -295,7 +312,7 @@ class StepPageTests(ViewTestCase):
         self.assertContains(response, 'becomes: public')
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(self.page('approve', event),
-                                        self.confirm_data(event, org=org.pk, billing_org=org.pk))
+                                        self.confirm_data(event, org=org.pk, billing_org=org.pk, note='Agreed by email'))
         self.assertRedirects(response, self.page('detail', event))
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.visibility, event.confirmed_change.by), (S.CONFIRMED, 'public', self.user))
@@ -314,7 +331,7 @@ class StepPageTests(ViewTestCase):
         self.client.post(url, self.confirm_data(event, note='Client signs up tomorrow', keep_hidden='on'))
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.visibility), (S.CONFIRMED, 'officers'))
-        self.assertEqual(event.status_changes.get().note, 'Client signs up tomorrow')
+        self.assertTrue(event.status_changes.get().note.startswith('Client signs up tomorrow\nWarned: It has no payer'))
 
     def test_decline_can_email_the_reason(self):
         self.allow('decline_event')
@@ -403,8 +420,9 @@ class StepPageTests(ViewTestCase):
         self.allow('close_event', 'reopen_event')
         event = priced(event_at(S.REVIEWED, over=True))
         bill(event, paid=True)
-        self.assertEqual(self.client.get(self.page('close', event)).status_code, 405)
-        self.client.post(self.page('close', event))
+        close = reverse('events:step', args=[event.pk, 'closed'])
+        self.assertContains(self.client.get(close), 'none of the $100.00 billed has been received')
+        self.client.post(close, {'note': 'Paid in cash'})
         self.assertEqual(self.state(event), S.CLOSED)
         self.assertContains(self.client.get(self.page('reopen', event)), 'paid bill')
         self.assertContains(self.client.post(self.page('reopen', event), {'to': 'reviewed'}), 'required')
@@ -450,6 +468,81 @@ class StepPageTests(ViewTestCase):
         page = self.client.get(self.page('detail', event))
         self.assertContains(page, 'Edit hours')
         self.assertContains(page, 'Add report')
+
+    def test_lnls_own_event_needs_no_client_to_be_reviewed(self):
+        self.allow('review_event')
+        event = event_at(S.HAPPENED, over=True, kind=EventKind.objects.get(name='Movie'), lnl_own=True)
+        self.client.post(self.page('review', event), {'org': '', 'billing_org': '', 'internal_notes': ''})
+        self.assertEqual(self.state(event), S.REVIEWED)
+        self.assertEqual(jobs.close_unbilled(), '1 event closed.')
+
+    def test_confirming_works_out_the_discounts_again(self):
+        self.allow('approve_event')
+        lighting, sound = (ServiceFactory.create(category=Category.objects.create(name=name))
+                           for name in ('Lighting', 'Sound'))
+        combo = Discount.objects.create(name='Both')
+        combo.required_categories.set([lighting.category, sound.category])
+        event = event_at(S.REQUESTED, uses_new_discounts=True)
+        line = event.serviceinstance_set.create(service=lighting)
+        data = self.confirm_data(event, note='Fine')
+        data.update({'serviceinstance_set-TOTAL_FORMS': 2, 'serviceinstance_set-INITIAL_FORMS': 1,
+                     'serviceinstance_set-0-id': line.pk, 'serviceinstance_set-0-service': lighting.pk,
+                     'serviceinstance_set-1-service': sound.pk})
+        self.client.post(self.page('approve', event), data)
+        self.assertEqual(self.state(event), S.CONFIRMED)
+        self.assertEqual([(row.discount, row.automatic) for row in event.discount_rows.all()], [(combo, True)])
+
+    def test_closing_an_event_that_is_not_over_asks_why(self):
+        self.allow('close_event')
+        event = event_at(S.REVIEWED, kind=EventKind.objects.get(name='Internal'))
+        url = reverse('events:step', args=[event.pk, 'closed'])
+        self.assertContains(self.client.get(url), 'nobody can sign up for it, check in or check out')
+        self.client.post(url, {'note': ''})
+        self.assertEqual(self.state(event), S.REVIEWED)
+        self.client.post(url, {'note': 'It moved to another night'})
+        self.assertEqual(self.state(event), S.CLOSED)
+
+    def test_closing_an_event_money_is_still_owed_on_asks_why(self):
+        self.allow('close_event', 'view_events')
+        settled = priced(event_at(S.REVIEWED, over=True))
+        NoBillNeeded.objects.create(event=settled, reason='lnl')
+        url = reverse('events:step', args=[settled.pk, 'closed'])
+        self.assertNotContains(self.client.get(url), 'needs a reason')
+        self.client.post(url, {'note': ''})
+        self.assertEqual(self.state(settled), S.CLOSED)
+        for paid, words in ((None, "been billed"), (False, "settled: it is not paid")):
+            event = priced(event_at(S.REVIEWED, over=True))
+            if paid is not None:
+                bill(event, paid=paid)
+            url = reverse('events:step', args=[event.pk, 'closed'])
+            self.assertContains(self.client.get(url), words)
+            self.client.post(url, {'note': ''})
+            self.assertEqual(self.state(event), S.REVIEWED)
+            self.client.post(url, {'note': 'Written off'})
+            self.assertEqual(self.state(event), S.CLOSED)
+            note = event.status_changes.first().note
+            self.assertTrue(note.startswith('Written off\nWarned: '), note)
+
+    def test_the_log_says_it_was_confirmed_on_an_estimate(self):
+        self.allow('approve_event')
+        event = event_at(S.REQUESTED, lnl_contact=self.user)
+        org = OrgFactory.create()
+        data = self.confirm_data(event, org=org.pk, billing_org=org.pk, lnl_contact=self.user.pk)
+        self.assertContains(self.client.post(self.page('approve', event), data), 'Say how they agreed')
+        self.assertEqual(self.state(event), S.REQUESTED)
+        self.client.post(self.page('approve', event), dict(data, note='They said yes by email'))
+        note = event.status_changes.get().note
+        self.assertIn('They said yes by email', note)
+        self.assertIn('confirmed on an estimate', note)
+
+    def test_confirming_with_a_new_client_asks_about_its_members(self):
+        self.allow('approve_event', 'edit_org_members')
+        org, asker = OrgFactory.create(), UserFactory.create()
+        event = event_at(S.REQUESTED, contact=asker)
+        response = self.client.post(self.page('approve', event), self.confirm_data(
+            event, org=org.pk, billing_org=org.pk, note='Fine'))
+        self.assertRedirects(response, reverse('events:add-to-clients', args=[event.pk]), fetch_redirect_response=False)
+        self.assertNotIn(asker, org.associated_users.all())
 
 
 class NewEventTests(ViewTestCase):
@@ -520,3 +613,67 @@ class ReportWarningTests(TestCase):
         LeadFactory.create(event=event, crew_chief=chief)
         CCReportFactory.create(event=event, crew_chief=chief, report='It all went very well indeed.')
         self.assertFalse(any('report' in caution.text for caution in workflow.warnings_for(event, S.REVIEWED)))
+
+
+class CancelledCostsTests(TestCase):
+    """ A cancelled event whose costs were reviewed, and the review then undone. """
+
+    def setUp(self):
+        self.user = UserFactory.create()
+        self.event = priced(event_at(S.CONFIRMED))
+        LeadFactory.create(event=self.event, crew_chief=UserFactory.create(email='cc@example.com'))
+        for state in (S.CANCELLED, S.REVIEWED, S.CANCELLED):
+            mail.outbox = []
+            with self.captureOnCommitCallbacks(execute=True):
+                workflow.move(self.event, state, self.user)
+
+    def test_reopening_goes_back_to_before_it_was_called_off(self):
+        self.assertEqual(workflow.reopen_choices(self.event), [S.CONFIRMED, S.ACCEPTED, S.REQUESTED, S.EXPECTED])
+
+    def test_the_crew_do_not_hear_again(self):
+        self.assertEqual(mail.outbox, [])
+
+
+class NotOursTests(ViewTestCase):
+    """ An event LNL isn't doing stays on the members' calendar, and nobody is asked to answer it. """
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            'view_events', 'approve_event', 'view_hidden_event', 'edit_event_flags', 'add_raw_event')))
+        self.event = event_at(S.REQUESTED, event_name='Band night', visibility='officers')
+        workflow.not_ours(self.event, self.user, 'They hired a DJ')
+
+    def test_it_is_on_the_members_calendar(self):
+        self.assertIn('Band night', [entry.cal_name() for entry in entries.for_members(self.user)])
+        self.assertNotIn('Band night', [entry.cal_name() for entry in entries.for_everyone()])
+
+    def test_nobody_has_to_answer_it(self):
+        page = self.client.get(reverse('events:list'), {'status': 'requested'})
+        self.assertNotContains(page, 'Band night')
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(page, 'LNL isn&#x27;t doing this one')
+        self.assertEqual(page.context['steps']['main'], [])
+        self.assertIn('Confirm', [step['label'] for step in page.context['steps']['more']])
+
+    def test_turning_out_to_be_ours_after_all_hides_it_again(self):
+        was, self.event.kind = self.event.kind, EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+        self.event.follow_kind(was)
+        self.assertEqual(self.event.visibility, 'officers')
+
+
+class OneBadRowTests(TestCase):
+    """ An event a job can't move doesn't hold up the ones after it. """
+
+    def test_the_rest_still_happen(self):
+        events = [event_at(S.CONFIRMED, over=True, event_name=name) for name in ('First', 'Broken', 'Last')]
+
+        def break_one(event, *args, **kwargs):
+            if event.event_name == 'Broken':
+                raise ValueError('bad row')
+            return workflow.move(event, *args, **kwargs)
+        with mock.patch('events.jobs.move', side_effect=break_one), self.assertLogs('data.jobs', 'ERROR'):
+            with self.assertRaisesMessage(SomeFailed, '2 worked and 1 failed'):
+                jobs.mark_happened()
+        self.assertEqual([BaseEvent.objects.get(pk=event.pk).state for event in events],
+                         [S.HAPPENED, S.CONFIRMED, S.HAPPENED])

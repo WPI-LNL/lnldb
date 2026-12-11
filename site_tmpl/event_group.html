@@ -7,7 +7,7 @@
 {% block page_sub %}Group · {{ summary }}{% endblock %}
 {% block page_actions %}
     {% if bill_url %}<a class="btn btn-primary" href="{{ bill_url }}">Create the group's bill</a>{% endif %}
-    {% if can_review %}<a class="btn btn-primary" href="{% url 'events:group-review' group.pk %}">Review group for billing</a>{% endif %}
+    {% if can_review %}<a class="btn {% if review_due %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'events:group-review' group.pk %}">Review group for billing</a>{% endif %}
     {% if edits %}
         <a class="btn btn-outline-primary" href="{% url 'events:group-edit' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         <a class="btn btn-outline-secondary" href="{% url 'events:group-add' group.pk %}">Add existing events</a>
@@ -42,10 +42,12 @@
     {% include 'partials/_event_rows.html' with events=events leave=edits csrf_token=csrf_token only %}
     {% if sends or documents %}
         <div class="lnl-section-head" id="documents">
-            <h2 class="lnl-section-title">Quotes and estimates for the whole group</h2>
+            <h2 class="lnl-section-title">Quotes, estimates and bills for the whole group</h2>
             {% if sends %}
-                <a class="btn btn-outline-primary" href="{% url 'events:group-send-document' 'quote' group.pk %}">Send a quote</a>
-                <a class="btn btn-outline-secondary" href="{% url 'events:group-send-document' 'estimate' group.pk %}">Send an estimate</a>
+                <div class="d-flex flex-wrap gap-1">
+                    <a class="btn btn-outline-primary" href="{% url 'events:group-send-document' 'quote' group.pk %}">Send a quote</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'events:group-send-document' 'estimate' group.pk %}">Send an estimate</a>
+                </div>
             {% endif %}
         </div>
         {% if documents %}{% include 'partials/_documents.html' with about=group %}{% else %}<p class="lnl-empty">Nothing sent yet.</p>{% endif %}

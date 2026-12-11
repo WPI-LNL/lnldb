@@ -18,7 +18,8 @@ navigation bar and click `Add event` on the right.
    does.
 #. **Contact:** Three boxes say who the event is for. The *requester* is the one person LNL talks to about it, and the
    client emails go to them. The *clients* are the organizations it is for. The *payer* is the organization that is
-   billed, which can be different from the clients. Type a name in a box and pick it from the results. If the requester
+   billed, which can be different from the clients. Left empty, a new event gets the payer its program or kind names, if
+   there is one. Type a name in a box and pick it from the results. If the requester
    isn't a member of one of the clients, you are asked after saving whether to add them. Only do that for someone who
    should see that client's events and billing.
 #. **Scheduling:** The start and end. If only the date is known, tick `Time not known yet`; pages then show the date
@@ -68,8 +69,8 @@ Rain Plans and Other Places
 ---------------------------
 
 On the event's `Schedule` tab, click `Edit other places` to add a rain location, or where load-in or storage is. If it
-rains, `Call the rain plan` moves the event there: every page and calendar follows, and the crew are emailed. The client
-is not emailed, so tell them yourself. Officers and the event's LNL contact can call it, and call it off again.
+rains, `Call the rain plan` moves the event there: every page and calendar follows, and the crew are told. The client
+isn't, so tell them yourself. Officers and the event's LNL contact can call it, and call it off again.
 
 -----
 

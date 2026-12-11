@@ -22,6 +22,10 @@
                 {% include 'pdf_templates/event-body.html' with event=event_data.event %}
             {% endfor %}
         {% endif %}
+        {% if event_data.has_crew_sheet %}
+            <div><pdf:nextpage /></div>
+            {% include 'pdf_templates/event-crew-sheet.html' with event=event_data.event %}
+        {% endif %}
         <div><pdf:nextpage /></div>
     {% endfor %}
 </div>

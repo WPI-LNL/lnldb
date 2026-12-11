@@ -24,8 +24,12 @@ PATH = (State.EXPECTED, State.REQUESTED, State.ACCEPTED, State.CONFIRMED, State.
 AGREED = (State.CONFIRMED, State.HAPPENED, State.REVIEWED, State.CLOSED)
 #: Called off.
 OFF = (State.CANCELLED, State.DECLINED)
+#: LNL did it and it is over, so its reports, hours and survey are due.
+OVER = (State.HAPPENED, State.REVIEWED, State.CLOSED)
 #: Takes no more changes, except hours and reports.
 LOCKED = (State.CLOSED, State.DECLINED)
+#: Nothing about it changes any more: closed, or called off. What a group's events share isn't copied onto one of these.
+SETTLED = (State.CLOSED, *OFF)
 #: Not reviewed for billing yet, and not called off.
 BEFORE_REVIEW = (*UNDECIDED, State.CONFIRMED, State.HAPPENED)
 

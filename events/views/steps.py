@@ -14,13 +14,12 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
 
-from events import workflow
+from events import clients, pricing, workflow
 from events.forms import (CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm,
                           ServiceInstanceForm, StepForm)
 from events.models import BaseEvent, Event2019, ServiceInstance, StatusChange
-from events.states import NOT_OFF, UNDECIDED, State
+from events.states import NOT_OFF, SETTLED, UNDECIDED, State
 from events.visibility import is_hidden
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
@@ -80,13 +79,14 @@ def buttons(user, event):
     can = {to for to in workflow.moves(event) if workflow.allowed(user, event, to)}
     state = event.state
     over = event.datetime_end < timezone.now()
+    answers = more if event.not_ours else main  # nobody is waiting for an answer about one LNL isn't doing
     if state in UNDECIDED and State.CONFIRMED in can:
-        main.append(button('Confirm', page('approve'), 'btn-primary'))
+        answers.append(button('Confirm', page('approve'), 'btn-primary'))
     if state in UNDECIDED and State.ACCEPTED in can:
-        main.append(button('Accept', reverse('events:step', args=[event.pk, State.ACCEPTED.value]),
-                           'btn-outline-primary'))
+        answers.append(button('Accept', reverse('events:step', args=[event.pk, State.ACCEPTED.value]),
+                              'btn-outline-primary'))
     if state == State.REQUESTED and State.DECLINED in can:
-        main.append(button('Decline', page('deny'), 'btn-outline-danger'))
+        answers.append(button('Decline', page('deny'), 'btn-outline-danger'))
     if state in (State.CONFIRMED, State.HAPPENED) and State.REVIEWED in can:
         if state == State.HAPPENED or over:
             main.append(button('Review for billing', page('review'), 'btn-primary'))
@@ -103,7 +103,7 @@ def buttons(user, event):
             more.append(button('Undo the review', reverse('events:step', args=[event.pk, before.pop().value])))
     if state == State.CANCELLED and State.REVIEWED in can:
         more.append(button('Bill cancellation costs', page('review')))
-    if state in (State.CLOSED, State.CANCELLED, State.DECLINED) and user.has_perm(workflow.REOPEN, event):
+    if state in SETTLED and user.has_perm(workflow.REOPEN, event):
         more.append(button('Reopen', page('reopen')))
     if workflow.can_become_not_ours(event) and user.has_perm('events.edit_event_flags'):
         more.append(button('Not ours, keep on calendar', page('not-ours')))
@@ -142,7 +142,8 @@ def approval(request, id):
                 form.save()
                 if services_formset is not None:
                     services_formset.save()
-                # Asked again now that the clients on the form are saved.
+                    pricing.apply_automatic_discounts(event)
+                # Asked again now that the clients and services on the form are saved.
                 cautions = workflow.warnings_for(event, State.CONFIRMED)
                 ask_why = step_form.needs_reason(cautions)
                 if ask_why:
@@ -150,12 +151,14 @@ def approval(request, id):
                 else:
                     set_revision_comment("Approved", form)
                     moved = _move(request, event, State.CONFIRMED, note=step_form.cleaned_data['note'],
-                                  keep_hidden=step_form.cleaned_data['keep_hidden'])
+                                  keep_hidden=step_form.cleaned_data['keep_hidden'], cautions=cautions)
             if not ask_why:
                 if moved:
                     # Exec are told (events/notices.py). The client isn't.
                     messages.info(request, "Confirmed. The client isn't told automatically, so please give them the "
                                            "good news!")
+                    if 'org' in form.changed_data and clients.not_members_of(event, request.user):
+                        return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
                 return _detail(event)
             context['cautions'] = cautions
     else:
@@ -220,7 +223,8 @@ def denial(request, id):
 @login_required
 def review(request, id):
     """Review an event for billing. Also reviews one before it is over, and bills what a cancelled one still owes;
-    both ask for a reason. An event that comes to $0 needs no bill and closes by itself."""
+    both ask for a reason. An event that comes to $0 needs no bill and closes by itself. One in a group is usually reviewed
+    with it, and is billed with it either way."""
     event = get_object_or_404(BaseEvent, pk=id)
     refused = _check(request, event, State.REVIEWED, workflow.REVIEW)
     if refused:
@@ -239,18 +243,20 @@ def review(request, id):
             form.save()
             set_revision_comment("Cancellation costs reviewed for billing" if cancelled else "Reviewed for billing",
                                  form)
-            moved = _move(request, event, State.REVIEWED, note=form.cleaned_data['note'])
+            moved = _move(request, event, State.REVIEWED, note=form.cleaned_data['note'], cautions=cautions)
         if moved:
-            if free:
-                messages.info(request, "Reviewed. It comes to $0, so it needs no bill and will close by itself.")
+            if event.group_id and event.kind.billable:
+                messages.info(request, "Reviewed. It is billed with its group, once the whole group is reviewed.")
+            elif free:
+                messages.info(request, "Reviewed. It comes to $0, so it needs no bill and will close by itself once it's over.")
             elif event.kind.billable:
                 messages.info(request, 'Event has been reviewed and is ready for billing!')
             else:
-                messages.info(request, "Reviewed. It isn't billed, so it will close by itself.")
+                messages.info(request, "Reviewed. It isn't billed, so it will close by itself once it's over.")
         return _detail(event, '#billing')
     return render(request, 'event_review.html', {
         'h2': "Bill cancellation costs" if cancelled else "Review event for billing", 'event': event,
-        'formset': form, 'cautions': cautions, 'free': free, 'cancelled': cancelled})
+        'formset': form, 'cautions': cautions, 'free': free and not event.group_id, 'cancelled': cancelled})
 
 
 @login_required
@@ -289,7 +295,7 @@ def reopen(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     if not request.user.has_perm(workflow.REOPEN, event):
         raise PermissionDenied
-    if event.state not in (State.CLOSED, State.CANCELLED, State.DECLINED):
+    if event.state not in SETTLED:
         messages.error(request, "Only a closed, cancelled or declined event can be reopened.")
         return _detail(event)
     was_closed = event.state == State.CLOSED
@@ -297,7 +303,8 @@ def reopen(request, id):
     form = ReopenForm(request.POST or None, choices=choices)
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Reopened", None)
-        if _move(request, event, form.cleaned_data['to'], note=form.cleaned_data['note']):
+        cautions = workflow.warnings_for(event, form.cleaned_data['to'])
+        if _move(request, event, form.cleaned_data['to'], note=form.cleaned_data['note'], cautions=cautions):
             messages.info(request, "Reopened. It is %s again." % event.get_state_display().lower())
         return _detail(event)
     return render(request, 'event_step.html', {
@@ -340,24 +347,11 @@ def step(request, id, to):
     form = StepForm(request.POST or None, cautions=cautions, reason_required=undoing)
     if request.method == 'POST' and form.is_valid():
         set_revision_comment("Closed" if to == State.CLOSED else "Status changed to %s" % to.label, None)
-        if _move(request, event, to, note=form.cleaned_data['note']):
+        if _move(request, event, to, note=form.cleaned_data['note'], cautions=cautions):
             messages.info(request, "It is now %s." % to.label.lower())
         return _detail(event)
     return render(request, 'event_step.html', {'title': title, 'sentence': sentence, 'event': event, 'form': form,
                                                'cautions': cautions, 'button': title})
-
-
-@login_required
-@require_POST
-def close(request, id):
-    """Close a reviewed event without the page in between. POST only."""
-    event = get_object_or_404(BaseEvent, pk=id)
-    refused = _check(request, event, State.CLOSED, workflow.CLOSE)
-    if refused:
-        return refused
-    set_revision_comment("Closed", None)
-    _move(request, event, State.CLOSED)
-    return _detail(event)
 
 
 @login_required

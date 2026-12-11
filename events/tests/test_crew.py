@@ -1,6 +1,7 @@
 """Crew: positions and who may have them, sign-ups, checking in and out, forgotten check-outs, and hours."""
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
@@ -15,7 +16,7 @@ from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewRole, 
                            EventGroup, EventKind, Hours, Position)
 from events.progress import chiefs_missing
 from events.states import State
-from events.views.list import needs_chief
+from events.lists import needs_chief
 from events.notices import tell_crew
 from events.workflow import Refused
 from members.models import Trainee, Training, TrainingType
@@ -135,20 +136,30 @@ class PositionTests(Categories, TestCase):
     def test_telling_a_crew_chief(self):
         mail.outbox = []
         chief = person(email='cc@example.com')
-        Position.objects.create(event=self.event, role=role('Crew chief'), person=chief)
+        with self.captureOnCommitCallbacks(execute=True):
+            Position.objects.create(event=self.event, role=role('Crew chief'), person=chief)
         self.assertEqual([m.to for m in mail.outbox], [['cc@example.com']])
         self.assertEqual(len(mail.outbox[0].attachments), 2)  # the workorder and the calendar invite
         chief.preferences.cc_add_subscriptions = []
         chief.preferences.save()
-        Position.objects.create(event=on_now(), role=role('Crew chief'), person=chief)
+        with self.captureOnCommitCallbacks(execute=True):
+            Position.objects.create(event=on_now(), role=role('Crew chief'), person=chief)
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_a_mail_server_that_is_down_does_not_stop_anyone_being_assigned(self):
+        with mock.patch('emails.generators.CcAddEmailGenerator.send', side_effect=OSError('unreachable')):
+            with self.assertLogs('django', 'ERROR'), self.captureOnCommitCallbacks(execute=True):
+                Position.objects.create(event=self.event, role=role('Crew chief'), person=person(email='cc@example.com'))
+        self.assertEqual(len(self.event.leads), 1)
 
     def test_telling_someone_in_a_named_position(self):
         mail.outbox = []
-        position = Position.objects.create(event=self.event, role=role('A1'), person=person(email='a1@example.com'))
+        with self.captureOnCommitCallbacks(execute=True):
+            position = Position.objects.create(event=self.event, role=role('A1'), person=person(email='a1@example.com'))
         self.assertEqual([m.to for m in mail.outbox], [['a1@example.com']])
         position.note = 'Bring the console files'
-        position.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            position.save()
         self.assertEqual(len(mail.outbox), 1)
 
 
@@ -157,7 +168,8 @@ class PositionTests(Categories, TestCase):
             Position.objects.create(event=self.event, role=role(name), person=person(email='%s@x.com' % name[:2]))
         CrewSignup.objects.create(event=self.event, person=person(email='helper@x.com'))
         mail.outbox = []
-        tell_crew(self.event, 'Off', 'It is off.')
+        with self.captureOnCommitCallbacks(execute=True):
+            tell_crew(self.event, 'Off', 'It is off.')
         self.assertEqual(mail.outbox[0].bcc, ['A1@x.com', 'Cr@x.com', 'helper@x.com'])
 
 
@@ -190,13 +202,27 @@ class GroupPositionTests(Categories, TestCase):
         self.assertEqual(self.people(), [[third], [other]])
 
 
+    def test_a_closed_event_keeps_who_it_had(self):
+        designer, other = person(), person()
+        position = Position.objects.create(group=self.group, role=role('LD'), person=designer)
+        for event in self.shows:
+            groups.join(event, self.group, self.user)
+        BaseEvent.objects.filter(pk=self.shows[0].pk).update(state=State.CLOSED)
+        position.person = other
+        position.save()
+        crew.save_group_position(position, old_person=designer)
+        self.assertEqual(self.people(), [[designer], [other]])
+        crew.drop_group_position(position, old_person=other)
+        self.assertEqual(self.people(), [[designer], []])
+
     def test_one_message_for_the_whole_group(self):
         for event in self.shows:
             groups.join(event, self.group, self.user)
         for name in ('Crew chief', 'LD'):
             mail.outbox = []
-            position = Position.objects.create(group=self.group, role=role(name), person=person(email='x@example.com'))
-            crew.save_group_position(position, new=True)
+            with self.captureOnCommitCallbacks(execute=True):
+                position = Position.objects.create(group=self.group, role=role(name), person=person(email='x@example.com'))
+                crew.save_group_position(position, new=True)
             self.assertEqual([m.subject for m in mail.outbox], ['%s for NSO' % name])
         self.assertEqual([len(event.leads) for event in self.shows], [1, 1])
 
@@ -299,7 +325,8 @@ class CheckInTests(Categories, ViewTestCase):
         left = timezone.localtime().replace(second=0, microsecond=0)
         came = left - hours_back * HOUR
         return self.client.post(self.checkout, {
-            'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(), 'checkout_1': left.time()})
+            'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(), 'checkout_1': left.time()},
+            follow=True)
 
     def test_a_new_student_can_check_in_to_a_public_event(self):
         self.assertFalse(self.user.groups.exists())
@@ -378,7 +405,7 @@ class SwipeTests(Categories, ViewTestCase):
         self.helper = person(student_id=123456789)
 
     def test_only_officers_and_the_events_leads(self):
-        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertContains(self.client.get(self.url), "open for that event")
         self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Hmm')
         LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertOk(self.client.get(self.url))
@@ -416,7 +443,7 @@ class ForgottenTests(Categories, ViewTestCase):
     def test_closed_once_and_asked_about(self):
         still_open = CrewAttendanceRecord.objects.create(user=person(), event=on_now())
         mail.outbox = []
-        self.assertEqual(jobs.close_check_ins(), '1 check-ins closed.')
+        self.assertEqual(jobs.close_check_ins(), '1 check-in closed.')
         self.assertEqual(jobs.close_check_ins(), '')
         self.record.refresh_from_db()
         self.assertEqual((self.record.active, self.record.forgot, self.record.checkout), (False, True, None))
@@ -485,6 +512,22 @@ class TypedHoursTests(Categories, ViewTestCase):
         self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), 'General')
 
 
+    def test_hours_filed_under_a_position_can_be_saved_again(self):
+        """ Check-out offers what someone's position is for, booked or not, so the typed form has to as well. """
+        event = on_now()
+        self.book(event, self.sound)
+        rigger = person()
+        Position.objects.create(event=event, role=role('LD'), person=rigger)
+        row = crew.file_hours(event, rigger, self.lighting, 2)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_event_hours')))
+        response = self.client.post(reverse('events:add-bulk-crew', args=[event.pk]), {
+            'hours-TOTAL_FORMS': 1, 'hours-INITIAL_FORMS': 1, 'hours-0-id': row.pk, 'hours-0-user': rigger.pk,
+            'hours-0-hours': 3, 'hours-0-category': self.lighting.pk})
+        self.assertEqual(response.status_code, 302)
+        row.refresh_from_db()
+        self.assertEqual((row.hours, row.category), (3, self.lighting))
+
+
 class NoLeadJobTests(TestCase):
     def test_exec_hears_a_week_ahead(self):
         noon = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
@@ -495,9 +538,111 @@ class NoLeadJobTests(TestCase):
         event('Nobody yet', week)
         Position.objects.create(event=event('Staffed', week), role=role('Crew chief'), person=person())
         event('Later', week + datetime.timedelta(days=1))
+        event('Confirmed late', noon + datetime.timedelta(days=2))
         event('A rental', week, kind=EventKind.objects.get(name='Rental'))
         mail.outbox = []
-        self.assertEqual(jobs.no_lead(), '1 events have no lead.')
+        self.assertEqual(jobs.no_lead(), '2 events with no lead.')
         self.assertIn('Nobody yet', mail.outbox[0].body)
+        self.assertIn('Confirmed late', mail.outbox[0].body)
         for other in ('Staffed', 'Later', 'A rental'):
             self.assertNotIn(other, mail.outbox[0].body)
+
+
+class CheckOutStepsTests(Categories, ViewTestCase):
+    """ The two steps of checking out: what was sent says which one it answers. """
+
+    def setUp(self):
+        super().setUp()
+        self.event = on_now()
+        self.url = reverse('events:crew-checkout')
+        crew.check_in(self.user, self.event)
+
+    def step_one(self, hours_back, url=None):
+        left = timezone.localtime().replace(second=0, microsecond=0)
+        came = left - hours_back * HOUR
+        return self.client.post(url or self.url, {
+            'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(), 'checkout_1': left.time()},
+            follow=True)
+
+    def test_changing_the_times(self):
+        self.assertContains(self.step_one(1), '<strong>1 hour</strong>')
+        self.assertContains(self.client.get(self.url + '?again=1'), 'name="checkout_0"')
+        self.assertContains(self.step_one(2, self.url + '?again=1'), '<strong>2 hours</strong>')
+        self.assertRedirects(self.client.post(self.url, {'hours_general': '2'}), reverse('events:crew-tracker'))
+        self.assertEqual(Hours.objects.get().hours, 2)
+
+    def test_a_check_out_someone_walked_away_from_starts_again(self):
+        self.step_one(1)
+        self.assertContains(self.client.get(self.url), '<strong>1 hour</strong>')
+        session = self.client.session
+        key = next(key for key in session.keys() if key.startswith('checkout_'))
+        came, left, kept = session[key]
+        session[key] = [came, left, (timezone.now() - datetime.timedelta(minutes=31)).isoformat()]
+        session.save()
+        self.assertContains(self.client.get(self.url), 'name="checkout_0"')
+        self.assertContains(self.client.post(self.url, {'hours_general': '1'}), 'name="checkout_0"')
+        self.assertFalse(Hours.objects.exists())
+
+    def test_checking_in_outside_the_window_is_refused(self):
+        over = on_now(datetime_start=timezone.now() - 48 * HOUR, datetime_end=timezone.now() - 40 * HOUR)
+        off = on_now(state=State.CANCELLED)
+        for event in (over, off):
+            with self.assertRaises(Refused):
+                crew.check_in(UserFactory.create(), event)
+            page = self.client.get(reverse('events:crew-bulk'), {'id': event.pk})
+            self.assertNotContains(page, 'swipe student ID')
+
+
+class ShareHoursTests(Categories, ViewTestCase):
+    """ After checking out, people can say again what their hours went on, but not how many there were. """
+
+    def setUp(self):
+        super().setUp()
+        self.event = on_now()
+        self.book(self.event, self.lighting)
+        self.book(self.event, self.sound)
+        self.url = reverse('my:share-hours', args=[self.event.pk])
+        self.boxes = ['hours_%d' % category.pk for category in (self.lighting, self.sound)]
+
+    def rows(self):
+        return sorted((str(row.category), row.hours) for row in Hours.objects.filter(user=self.user))
+
+    def test_sharing_them_out_again(self):
+        crew.file_hours(self.event, self.user, self.lighting, 3)
+        self.assertContains(self.client.get(reverse('my:events')), self.url)
+        self.assertEqual(self.client.get(self.url).context['form'].fields[self.boxes[0]].initial, 3)
+        self.assertContains(self.client.post(self.url, {self.boxes[0]: 4}), 'add up to 3 hours')
+        self.client.post(self.url, {self.boxes[0]: 1, self.boxes[1]: '1.5', 'hours_general': '0.5'})
+        self.assertEqual(self.rows(), [('Lighting', 1), ('None', Decimal('0.5')), ('Sound', Decimal('1.5'))])
+        self.client.post(self.url, {self.boxes[1]: 3})
+        self.assertEqual(self.rows(), [('Sound', 3)])
+
+    def test_only_your_own_and_only_when_there_are_some(self):
+        crew.file_hours(self.event, UserFactory.create(), self.lighting, 3)
+        self.assertContains(self.client.get(self.url), 'You have no hours')
+        with self.assertRaises(Refused):
+            crew.share_out(self.event, self.user, {self.sound: 1})
+        self.assertEqual(Hours.objects.get().hours, 3)
+
+    def test_hours_filed_by_service_count_under_its_category(self):
+        service = self.event.serviceinstance_set.filter(service__category=self.sound).get().service
+        Hours.objects.create(event=self.event, user=self.user, service=service, hours=2, typed_by=self.user)
+        self.assertEqual(crew.split_of(self.user, self.event), {self.sound: 2})
+        crew.share_out(self.event, self.user, {self.sound: 1, self.lighting: 1})
+        self.assertEqual({(row.service, row.hours, row.typed_by) for row in Hours.objects.all()},
+                         {(service, 1, self.user), (None, 1, self.user)})
+
+
+class ReasonTests(Categories, ViewTestCase):
+    def test_the_reason_goes_with_the_person_it_was_about(self):
+        from events.forms import PositionForm
+        Group.objects.create(name='Active')
+        outsider, member = UserFactory.create(), UserFactory.create()
+        member.groups.add(Group.objects.get(name='Active'))
+        event = on_now()
+        position = Position.objects.create(event=event, role=role('Crew chief'), person=outsider,
+                                           override_reason='Nobody else could')
+        form = PositionForm(event, data={'role': position.role_id, 'person': member.pk, 'note': '',
+                                         'override_reason': 'Nobody else could'}, instance=position)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().override_reason, '')

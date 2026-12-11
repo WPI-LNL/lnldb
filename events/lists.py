@@ -1,0 +1,136 @@
+"""The event lists: what each choice at ``/db/events/?status=`` holds, who may open it, and its columns.
+
+Each is one ``EventList`` in ``LISTS``, and everything that shows it reads that: the list, the calendar beside it
+(``events/views/list.py`` and ``events/cal.py``) and Home's counts. So a list and its calendar can't disagree. To add one, add
+it here and give it a link in ``EVENT_VIEWS`` in ``data/navigation.py`` with the same permission.
+
+An event that turned out not to be LNL's (``kind.purpose`` "not ours") keeps the status it had, but nobody has to answer it,
+so the lists of requests leave it out.
+"""
+import datetime
+from dataclasses import dataclass, field
+from typing import Callable
+
+from django.db.models import Count, Q
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import urlencode
+
+from events.models import BaseEvent, EventKind
+from events.states import OFF, UNDECIDED, UNDER_WAY, State
+
+VIEW, DECIDE, REVIEW = 'events.view_events', 'events.approve_event', 'events.review_event'
+
+
+@dataclass(frozen=True)
+class Column:
+    """One column of a list: a field or property of the event, and its heading. ``sortable`` ones sort by clicking it."""
+    name: str
+    label: str
+    sortable: bool = True
+
+
+NAME, CLIENT, PLACE = Column('event_name', 'Event'), Column('org', 'Client'), Column('location', 'Location')
+STARTS, ENDS = Column('datetime_start', 'Starts'), Column('datetime_end', 'Ends')
+ASKED = Column('submitted_on', 'Submitted on')
+STATUS, CONTACT = Column('state', 'Status', sortable=False), Column('lnl_contact', 'LNL contact', sortable=False)
+CHIEFS, SERVICES = Column('crew_chief', 'Crew chief', sortable=False), Column('service_categories', 'Services', sortable=False)
+REPORTS = Column('num_crew_needing_reports', 'Missing reports')
+CHIEF_COUNT = Column('num_ccs', 'Crew chiefs so far', sortable=False)
+TASKS, CONFIRMED = Column('tasks', 'Tasks', sortable=False), Column('approval', 'Confirmed', sortable=False)
+
+#: What most lists show.
+USUAL = (NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, SERVICES)
+#: The lists of requests and confirmed events.
+SETTLING = (NAME, CLIENT, PLACE, CONTACT, ASKED, STARTS, SERVICES)
+
+#: How far back and ahead a list looks when nobody picks dates. None is as far as there is.
+YEAR, TODAY = datetime.timedelta(days=366), datetime.timedelta(0)
+
+
+@dataclass(frozen=True)
+class EventList:
+    """One list. ``events`` makes its queryset, before it is cut down to what the person can see."""
+    title: str
+    events: Callable
+    perm: str = VIEW
+    columns: tuple = USUAL
+    #: Columns that start out hidden in the Columns menu.
+    hidden: tuple = ()
+    back: datetime.timedelta = None
+    ahead: datetime.timedelta = None
+    newest_first: bool = False
+    #: The old pages that were this list, whose addresses still work (``events/urls/events.py``).
+    old: tuple = field(default=())
+
+    def dates(self):
+        """The first and last day it covers when nobody picked any, as ``YYYY-MM-DD``, or None."""
+        today = timezone.localdate()
+        return (str(today - self.back) if self.back is not None else None,
+                str(today + self.ahead) if self.ahead is not None else None)
+
+    @property
+    def order(self):
+        return '-datetime_start' if self.newest_first else 'datetime_start'
+
+
+def needs_chief(events):
+    """The events with no lead position at all, or one that is still open. An event says how many chiefs it wants by having
+    that many positions. Kinds that need no crew, such as a rental, are left out."""
+    lead = Q(positions__role__is_lead=True)
+    return events.filter(kind__needs_crew=True).annotate(
+        num_ccs=Count('positions', filter=lead & Q(positions__person__isnull=False), distinct=True),
+        open_leads=Count('positions', filter=lead & Q(positions__person__isnull=True), distinct=True)) \
+        .filter(Q(num_ccs=0) | Q(open_leads__gt=0))
+
+
+def to_answer(events):
+    """Without the events LNL turned out not to be doing, which nobody has to answer."""
+    return events.exclude(kind__purpose=EventKind.Purpose.NOT_OURS)
+
+
+def _in(*states):
+    return lambda: BaseEvent.objects.filter(state__in=states)
+
+
+def _asked(state):
+    return lambda: to_answer(BaseEvent.objects.filter(state=state))
+
+
+#: Every list, by its ``?status=``.
+LISTS = {
+    'upcoming': EventList('Upcoming events', lambda: BaseEvent.objects.filter(datetime_end__gte=timezone.now()),
+                          old=('allfuture',)),
+    'needs-chief': EventList('Needs a chief', lambda: needs_chief(BaseEvent.objects.filter(state=State.CONFIRMED)),
+                             columns=(NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, CHIEF_COUNT, SERVICES),
+                             hidden=('state', 'num_ccs'), back=TODAY, old=('findchief',)),
+    'expected': EventList('Expected events', _asked(State.EXPECTED), DECIDE, SETTLING, back=YEAR, old=('prerequest',)),
+    'requested': EventList('Requested events', _asked(State.REQUESTED), DECIDE, SETTLING, back=YEAR, old=('prospective',)),
+    'accepted': EventList('Accepted events', _in(State.ACCEPTED), VIEW, SETTLING, back=YEAR, old=('incoming',)),
+    'confirmed': EventList('Confirmed events', _in(State.CONFIRMED), VIEW, SETTLING, back=YEAR, old=('confirmed',)),
+    'open': EventList('Open events', lambda: BaseEvent.objects.filter(UNDER_WAY),
+                      columns=(NAME, CLIENT, PLACE, CHIEFS, CONTACT, STARTS, SERVICES, TASKS), old=('open',)),
+    'pending-review': EventList(
+        'Pending billing review', lambda: BaseEvent.objects.filter(state__in=(State.CONFIRMED, State.HAPPENED),
+                                                                   datetime_end__lte=timezone.now()),
+        REVIEW, (NAME, CLIENT, PLACE, STARTS, CONTACT, CHIEFS, REPORTS, SERVICES, TASKS), old=('unreviewed',)),
+    'closed': EventList('Closed events', _in(State.CLOSED), columns=(NAME, CLIENT, PLACE, STARTS, CHIEFS, SERVICES),
+                        newest_first=True, old=('closed',)),
+    'called-off': EventList('Cancelled and declined events', _in(*OFF),
+                            columns=(NAME, CLIENT, PLACE, STATUS, STARTS, SERVICES), newest_first=True),
+    'all': EventList('All events', lambda: BaseEvent.objects.all(), newest_first=True, old=('all',)),
+    'never-settled': EventList(
+        'Past requests never settled', lambda: to_answer(BaseEvent.objects.filter(
+            state__in=UNDECIDED, datetime_end__lt=timezone.now())), DECIDE, (STATUS, *SETTLING), old=('never-settled',)),
+}
+
+#: What three lists were called before, in bookmarks and old emails.
+RENAMED = {'pre-request': 'expected', 'prospective': 'requested', 'incoming': 'accepted'}
+
+
+def events_url(status=None, **params):
+    """The address of an event list, with any other filters."""
+    if status:
+        params = dict(params, status=status)
+    query = urlencode({name: value for name, value in params.items() if value})
+    return reverse('events:list') + ('?' + query if query else '')

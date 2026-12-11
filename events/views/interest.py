@@ -42,11 +42,18 @@ def ask(request, position_id=None, event_id=None):
         position, event = None, get_object_or_404(BaseEvent, pk=event_id)
     if not can_view(request.user, event):
         raise PermissionDenied
-    position = position or interest.missing_lead(event)
     if 'withdraw' in request.POST:
         PositionInterest.objects.filter(position=position, person=request.user).delete()
         messages.info(request, "Taken back.")
-    elif not interest.is_open(position):
+        return HttpResponseRedirect(reverse('events:open-positions') + '#event-%d' % event.pk)
+    if position is None:
+        # Someone may have asked a moment ago, which made the position
+        position = event.positions.filter(role__is_lead=True, person__isnull=True).first()
+        if position is None and not interest.wants_lead(event):
+            messages.error(request, "%s isn't looking for a crew chief." % event)
+            return HttpResponseRedirect(reverse('events:open-positions'))
+        position = position or interest.missing_lead(event)
+    if not interest.is_open(position):
         messages.error(request, "That position has just been filled.")
     else:
         PositionInterest.objects.update_or_create(position=position, person=request.user,

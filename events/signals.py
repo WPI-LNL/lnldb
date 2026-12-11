@@ -5,31 +5,24 @@ from django.db.models.signals import post_save, pre_save
 from email.mime.base import MIMEBase
 from email.encoders import encode_base64
 from django.dispatch import receiver
-from django.urls import reverse
 from django.utils.text import slugify
 
-from accounts.models import UserPreferences
-from emails.generators import CcAddEmailGenerator, DefaultLNLEmailGenerator
-from events.models import Position, get_host
+from emails.generators import CcAddEmailGenerator
+from events.models import Position
 from events.cal import generate_ics, EventAttendee
+from events.tell import later, link_to, slack, tell, ways
 from pdfs.views import generate_pdfs_standalone
 from slack.views import cc_add_notification
-from slack.api import lookup_user, slack_post
 
 __all__ = [
     'tell_position',
 ]
 
 
-def ways_to_tell(user):
-    """How someone wants to hear about being put on an event: some of ``email`` and ``slack``."""
-    return UserPreferences.objects.get_or_create(user=user)[0].cc_add_subscriptions or []
-
-
 def tell_lead(position):
     """Tell someone they are an event's crew chief: an email with the workorder and a calendar invite, Slack, or both."""
     event, person = position.event, position.person
-    wants = ways_to_tell(person)
+    wants = ways(person)
     if 'email' in wants and person.email:
         attachments = [{"file_handle": generate_pdfs_standalone([event.id]),
                         "name": "%s.workorder.pdf" % slugify(event.event_name)}]
@@ -49,10 +42,8 @@ def tell_lead(position):
             pk=position.pk).exists()
         CcAddEmailGenerator(position=position, attachments=attachments, context={"is_new_cc": first}).send()
     if 'slack' in wants:
-        slack_user = lookup_user(person.email)
-        if slack_user:
-            slack_post(slack_user, text="You've been added as a crew chief for the event %s." % event.event_name,
-                       content=cc_add_notification(position))
+        slack(person, "You've been added as a crew chief for the event %s." % event.event_name,
+              content=cc_add_notification(position))
 
 
 @receiver(pre_save, sender=Position)
@@ -64,41 +55,20 @@ def remember_who_had_it(sender, instance, raw=False, **kwargs):
 
 @receiver(post_save, sender=Position)
 def tell_position(sender, instance, **kwargs):
-    """Tell someone they have been given a position, the way they asked to hear about being crew chief."""
+    """Tell someone they have been given a position, the way they asked to hear about being crew chief, once it is saved."""
     event, group = instance.event, instance.group
     if not getattr(instance, '_new_person', False) or getattr(instance, 'told_with_group', False) \
             or event is not None and event.is_test:
         return
     if event is not None and instance.role.is_lead:
-        tell_lead(instance)
+        later(lambda: tell_lead(instance))
         return
-    wants = ways_to_tell(instance.person)
     if event is not None:
-        what, path = event.event_name, reverse('events:detail', args=[event.pk])
+        what, page = event.event_name, event
         words = "You are %s for %s, on %s in %s." % (instance.role, what, event.datetime_nice, event.location)
     else:
-        what, path = group.name, group.get_absolute_url()
+        what, page = group.name, group
         words = "You are %s for every event in %s." % (instance.role, what)
     if instance.note:
         words += " " + instance.note
-    if 'email' in wants and instance.person.email:
-        DefaultLNLEmailGenerator(
-            subject="%s for %s" % (instance.role, what), to_emails=[instance.person.email],
-            body="%s\n\n%s%s" % (words, get_host(), path)).send()
-    if 'slack' in wants:
-        slack_user = lookup_user(instance.person.email)
-        if slack_user:
-            slack_post(slack_user, text=words)
-
-
-# @receiver(post_save, sender=settings.AUTH_USER_MODEL)
-# def initial_user_create_notify(sender, instance, created, raw=False, **kwargs):
-#     if created and not raw:
-#         i = instance
-#         email_body = """
-#         A new user has joined LNLDB:
-#         %s (%s)
-#         """ % (i.username, i.email)
-
-#         e = DLEG(subject="LNL User Joined", to_emails=[settings.EMAIL_TARGET_S], body=email_body)
-#         e.send()
+    tell([instance.person], "%s for %s" % (instance.role, what), "%s\n\n%s" % (words, link_to(page)))

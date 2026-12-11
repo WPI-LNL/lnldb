@@ -7,6 +7,7 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
+from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
 from events import clients, jobs
 from events.models import Organization, OrgBillingVerificationEvent
@@ -73,18 +74,18 @@ class ClientCheckTests(ViewTestCase):
         Event2019Factory.create(datetime_start=coming, datetime_end=coming, billing_org=done)
         self.checked(timezone.localdate(), done)
         mail.outbox = []
-        self.assertEqual(jobs.client_checks(), '1 clients asked.')
+        self.assertEqual(jobs.client_checks(), '1 client asked.')
         self.assertIn('masque@example.com', mail.outbox[0].to)
         self.assertIn(self.url, mail.outbox[0].body)
         self.assertEqual(jobs.client_checks(), '')
         Organization.objects.update(asked_to_check_on=timezone.localdate() - datetime.timedelta(days=31))
-        self.assertEqual(jobs.client_checks(), '1 clients asked.')
+        self.assertEqual(jobs.client_checks(), '1 client asked.')
 
     def test_one_that_fails_is_tried_again(self):
         event = Event2019Factory.create(datetime_start=timezone.now() + datetime.timedelta(days=2))
         event.org.add(self.org)
         with mock.patch('events.jobs.DefaultLNLEmailGenerator.send', side_effect=OSError('mail server unreachable')):
-            with self.assertRaises(OSError):
+            with self.assertRaises(SomeFailed):
                 jobs.client_checks()
         self.org.refresh_from_db()
         self.assertIsNone(self.org.asked_to_check_on)

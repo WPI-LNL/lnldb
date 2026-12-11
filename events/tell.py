@@ -1,0 +1,84 @@
+"""Telling people something about an event, by email, Slack or both, as each person's preferences say.
+
+``tell`` and ``tell_exec`` send once the change that caused them is saved for good. A message that can't be sent is logged,
+and never undoes the change or breaks the page. ``tell_now`` and ``tell_exec_now`` are for scheduled jobs, which send at once
+and want to know when it fails, so they can try again.
+
+Who hears about a change of status is the list in ``events/notices.py``. A crew chief's workorder and invite are in
+``events/signals.py``.
+"""
+from django.conf import settings
+from django.db import transaction
+
+from events.models import get_host
+
+
+def later(send):
+    """Call ``send`` once the current change is saved, or now if nothing is being saved. ``robust`` is what logs one that
+    fails and goes on."""
+    transaction.on_commit(send, robust=True)
+
+
+def ways(person):
+    """How someone wants to hear about the events they crew: some of ``email`` and ``slack``, or nothing."""
+    from accounts.models import UserPreferences
+    return UserPreferences.objects.get_or_create(user=person)[0].cc_add_subscriptions or []
+
+
+def link_to(page):
+    """The full address of something with a page of its own."""
+    return get_host() + page.get_absolute_url()
+
+
+def line_about(event):
+    """One event on a line of its own, for an email that lists several."""
+    return '- %s, %s: %s' % (event.event_name, event.datetime_nice, link_to(event))
+
+
+def tell(people, subject, body):
+    """``tell_now``, once the current change is saved."""
+    people = _with_ways(people)
+    if people:
+        later(lambda: tell_now(people, subject, body))
+
+
+def tell_now(people, subject, body):
+    """Tell some people, each in the ways they asked for. ``people`` is a list, or ``{person: ways}`` when something other
+    than ``ways`` decides. Several who want email get one, without seeing each other's addresses."""
+    people = _with_ways(people)
+    addresses = sorted({person.email for person, wants in people.items() if 'email' in wants and person.email})
+    try:
+        if addresses:
+            _email(addresses, subject, body)
+    finally:  # Slack still gets it when the mail server doesn't
+        for person, wants in people.items():
+            if 'slack' in wants:
+                slack(person, body)
+
+
+def tell_exec(subject, body):
+    """Email the VP's list, once the current change is saved."""
+    later(lambda: tell_exec_now(subject, body))
+
+
+def tell_exec_now(subject, body):
+    """Email the VP's list."""
+    _email([settings.EMAIL_TARGET_VP_DB], subject, body)
+
+
+def _with_ways(people):
+    return people if isinstance(people, dict) else {person: ways(person) for person in people}
+
+
+def _email(addresses, subject, body):
+    from emails.generators import DefaultLNLEmailGenerator
+    to, bcc = (addresses, []) if len(addresses) == 1 else ([], addresses)
+    DefaultLNLEmailGenerator(subject=subject, to_emails=to, bcc=bcc, body=body).send()
+
+
+def slack(person, text, **details):
+    """Send someone a Slack message, if they are on it. ``details`` can hold its blocks (``content``)."""
+    from slack.api import lookup_user, slack_post
+    user = lookup_user(person.email)
+    if user:
+        slack_post(user, text=text, **details)

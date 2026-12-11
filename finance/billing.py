@@ -111,7 +111,8 @@ class BillItem(object):
 
     ``received``, ``owed``, ``days_owed`` and ``last_payment`` are what has
     been filed against the bill, filled in by :func:`attach_payments`; ``None``
-    until then, and for a bill whose payments were never imported.
+    until then, and for a bill whose payments were never imported. ``not_over``
+    says one of its events isn't over yet (:func:`attach_closing`).
     """
 
     def __init__(self, stage, events, bill=None, since=None, not_sent=False, no_bill=None):
@@ -122,6 +123,7 @@ class BillItem(object):
         self.not_sent = not_sent
         self.no_bill = no_bill
         self.received = self.owed = self.days_owed = self.last_payment = None
+        self.not_over = False
 
     def __repr__(self):
         return '<BillItem %s: %s>' % (self.stage, self.name)
@@ -751,7 +753,9 @@ def attach_payments(items, today=None, paid=False):
 # together, and does exactly what that button does. Unlike the button, it will
 # not close an event money is still owed on: a bill marked paid that the
 # payments filed from Workday do not cover stays open, because closing it
-# would hide the debt everywhere but the Owed to LNL report.
+# would hide the debt everywhere but the Owed to LNL report. Nor will it
+# close one that isn't over, such as a showing reviewed early with its group,
+# because nobody can check in to or out of a closed event.
 # ---------------------------------------------------------------------------
 
 #: The stages the Billing page closes events from.
@@ -760,18 +764,43 @@ CLOSABLE = (PAID, NO_BILL_NEEDED)
 
 def closable_items(user=None):
     """
-    The items at a stage the Billing page closes events from, each with what
-    has been filed against its bill (see :func:`attach_payments`).
+    The items at a stage the Billing page closes events from, each ready for
+    :func:`close_refusal`.
     """
     items = [item for item in billing_items(user) if item.stage in CLOSABLE]
-    attach_payments(items, paid=True)
+    attach_closing(items)
     return items
+
+
+def attach_closing(items):
+    """
+    Give each item what :func:`close_refusal` reads: what has been filed
+    against its bill (:func:`attach_payments`), and whether any of its events
+    isn't over yet, in one more query for them all.
+    """
+    from events.checkin import not_over
+    from events.models import BaseEvent
+
+    attach_payments(items, paid=True)
+    events = {event.pk for item in items for event in item.events}
+    coming = set(not_over(BaseEvent.objects.filter(pk__in=events)).values_list('pk', flat=True)) if events else set()
+    for item in items:
+        item.not_over = any(event.pk in coming for event in item.events)
 
 
 def close_refusal(item):
     """
     Why the Billing page will not close ``item``, as a phrase, or ``None``
-    when it will. The item needs :func:`attach_payments`, with ``paid``.
+    when it will: its money first (:func:`money_refusal`), then an event that
+    isn't over. The item needs :func:`attach_closing`.
+    """
+    return money_refusal(item) or ("it isn't over yet" if item.not_over else None)
+
+
+def money_refusal(item):
+    """
+    What is wrong with the money on ``item``, as a phrase, or ``None`` when
+    it is all settled. The item needs :func:`attach_payments`, with ``paid``.
 
     Money is still owed when the payments filed against a paid bill come to
     less than it, counted as the Owed to LNL report counts it. A bill for
@@ -787,10 +816,26 @@ def close_refusal(item):
     return None
 
 
+def money_left(event):
+    """
+    What is still to do about a reviewed event's money, as a sentence, or
+    ``None`` when its bill is settled or it needs none. The event page's own
+    Close says it and asks why, where the Billing page's refuses.
+    """
+    item = item_for_event(event)
+    if item is None:
+        return None
+    attach_payments([item], paid=True)
+    if item.bill is None and item.stage == READY:
+        return "It hasn't been billed, and nobody has marked it No bill needed."
+    refusal = money_refusal(item)
+    return "Its bill isn't settled: %s." % refusal if refusal else None
+
+
 def close_item(item, user):
     """
-    Close every event on ``item`` that is still open, as the event page's
-    Close button does (:func:`events.workflow.move`). The caller names the
+    Close every event on ``item`` that is still open, the way every status
+    changes (:func:`events.workflow.move`). The caller names the
     change "Closed" in the events' history. Returns the events closed. One on
     a multi-bill that isn't reviewed is left as it is.
     """
@@ -881,6 +926,7 @@ def digest():
                 if item.days is not None and item.days >= config.digest_approval_days]
     to_close = sorted(stages[PAID] + stages[NO_BILL_NEEDED],
                       key=lambda item: (item.since or datetime.date.max, item.date))
-    attach_payments(client + approval + to_close, paid=True)
+    attach_payments(client + approval, paid=True)
+    attach_closing(to_close)
     return {'waiting_on_client': client, 'waiting_on_approval': approval, 'to_close': to_close,
             'client_days': config.digest_client_days, 'approval_days': config.digest_approval_days}

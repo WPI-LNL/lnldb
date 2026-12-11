@@ -21,6 +21,7 @@
     · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
     {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
     {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
+    {% if revised_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>Revised quote not yet accepted. The client said yes to an earlier one.</span></p>{% endif %}
     <p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>
 {% endblock %}
 {% block page_actions %}
@@ -242,7 +243,7 @@
                                             <td>
                                                 {% if event.survey_sent %}
                                                     Sent
-                                                {% elif event.send_survey %}
+                                                {% elif event.send_survey and event.kind.client_facing and not event.lnl_own %}
                                                     Will be sent
                                                 {% else %}
                                                     Will not be sent
@@ -258,7 +259,7 @@
                                 <table class="lnl-facts-table table">
                                     <tr>
                                         <th>Payer</th>
-                                        <td>{% if event.lnl_own %}Nobody: LNL's own event{% else %}{{ event.org_to_be_billed|or_dash }}{% if event.org_to_be_billed and not event.billing_org_id %} <span class="text-body-secondary">(the first client, since no payer is set)</span>{% endif %}{% endif %}</td>
+                                        <td>{% if event.lnl_own %}Nobody: LNL's own event{% elif not event.kind.billable %}Nobody: this kind is never billed{% else %}{{ event.org_to_be_billed|or_dash }}{% if event.org_to_be_billed and not event.billing_org_id %} <span class="text-body-secondary">(the first client, since no payer is set)</span>{% endif %}{% endif %}</td>
                                     </tr>
                                     {% if payer_check %}
                                         <tr>
@@ -298,7 +299,7 @@
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Schedule</h2>
                         {% if not event.closed %}
-                            {% permission request.user has 'events.adjust_event_charges' of event %}
+                            {% permission request.user has 'events.edit_event_times' of event %}
                                 <a class="btn btn-outline-primary" href="{% url "events:occurrences" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit schedule</a>
                             {% endpermission %}
                         {% endif %}
@@ -342,7 +343,7 @@
                                 {% else %}
                                     <input type="hidden" name="on" value="1">
                                     <button class="btn btn-outline-primary" type="submit"
-                                            onclick="return confirm('Move the event to {{ rain.location|escapejs }}? The crew will be emailed. The client will not.');">Call the rain plan</button>
+                                            onclick="return confirm('Move the event to {{ rain.location|escapejs }}? The crew will be told. The client will not.');">Call the rain plan</button>
                                 {% endif %}
                             </form>
                         {% endpermission %}
@@ -585,21 +586,12 @@
                         </div>
                     {% endif %}
                     {% if not event.approved %}
-                        <p class="text-danger-emphasis">
-                            This is NOT a quote. Until you have received an email saying that the event is approved (which you haven't),
-                            the information on this page reflects the information entered into the website by the client and has not been reviewed by Lens and Lights for accuracy.
-                        </p>
+                        <p class="text-danger-emphasis">This is not a quote. It is what the services entered so far would come to, and Lens and Lights hasn't agreed to it. A quote comes by email, and is listed here once it is sent.</p>
                     {% endif %}
 
                     {% for problem in price_problems %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endfor %}
                     {% include "price_breakdown.html" with event=event only %}
 
-                    {% if not event.approved %}
-                        <p class="text-danger-emphasis">
-                            This is NOT a quote. Until you have received an email saying that the event is approved (which you haven't),
-                            the information on this page reflects the information entered into the website by the client and has not been reviewed by Lens and Lights for accuracy.
-                        </p>
-                    {% endif %}
                     {% if loose_lines %}<div class="alert alert-info" role="status">Added or changed since the prices were fixed {{ event.prices_frozen_on|when }}, so at today's price: {{ loose_lines|join:", " }}.</div>{% endif %}
                     {% if event.reviewed %}
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download invoice</a>

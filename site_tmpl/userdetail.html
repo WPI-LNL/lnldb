@@ -135,7 +135,7 @@
                             <th>Office hours</th>
                             <td>{% for hour in office_hours %}
                                 {{ hour.0 }}&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-end">{{ hour.1|date:"g:i A" }} - {{ hour.2|date:"g:i A" }}</span><br>
-                            {% endfor %}{% if request.user == u %}
+                            {% endfor %}{% if request.user == u and perms.events.manage_hours %}
                                 <br><div class="text-end"><a href="{% url "my:office-hours" %}">Edit hours</a></div>
                             {% endif %}</td>
                         </tr>

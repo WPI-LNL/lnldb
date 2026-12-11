@@ -1,13 +1,33 @@
-// The event form's Kind box. Sub-types of other kinds are hidden, and on a new event the kind's usual place and times
-// are filled in (they come from the admin; see EventKind). Boxes someone has already changed are left alone.
+// The event form's Kind box, and what follows from it: sub-types of other kinds are hidden, "LNL's own event" is put away
+// for a kind that is never billed, and on a new event the kind's usual place and times are filled in (they come from the
+// admin; see EventKind). Boxes someone has already changed are left alone. SGA-funded is greyed out while the event is
+// LNL's own, when nobody is billed and it changes nothing.
 document.addEventListener('DOMContentLoaded', function () {
+    const own = document.getElementById('id_lnl_own');
+    const sga = document.getElementById('id_is_sga_funded');
+    const sgaIsTheirs = sga && !sga.disabled;
+
+    function greyOutSga() {
+        if (sgaIsTheirs) sga.disabled = Boolean(own && own.checked);
+    }
+
+    if (own) own.addEventListener('change', function () {
+        own.dataset.touched = '1';
+        greyOutSga();
+    });
+    greyOutSga();
+
     const kind = document.getElementById('id_kind');
     const subtype = document.getElementById('id_subtype');
     if (!kind || !subtype) return;
 
-    const data = document.getElementById('kind-defaults');
-    const defaults = data ? JSON.parse(data.textContent) : null;
+    const kinds = JSON.parse(document.getElementById('event-kinds').textContent);
     const filled = {};  // what this script last put in each box
+
+    function showRow(id, shown) {
+        const row = document.getElementById(id);
+        if (row) row.hidden = !shown;
+    }
 
     function showSubtypes() {
         const chosen = kind.options[kind.selectedIndex];
@@ -19,8 +39,7 @@ document.addEventListener('DOMContentLoaded', function () {
             any = any || mine;
             if (!mine && group.querySelector('option:checked')) subtype.value = '';
         });
-        const row = document.getElementById('div_id_subtype');
-        if (row) row.hidden = !any;
+        showRow('div_id_subtype', any);
     }
 
     function fill(id, value) {
@@ -33,23 +52,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function fillDefaults() {
-        const mine = defaults && defaults[kind.value];
-        if (!mine) return;
-        fill('id_location', mine.location && String(mine.location));
-        fill('id_datetime_start_1', mine.start);
-        fill('id_datetime_end_1', mine.end);
-        const own = document.getElementById('id_lnl_own');
-        if (own && !own.dataset.touched) own.checked = mine.lnl_own;
+    function follow(chosen) {
+        const mine = kinds[kind.value];
+        showSubtypes();
+        showRow('div_id_lnl_own', !mine || mine.billable);
+        if (chosen && mine && mine.fill) {
+            fill('id_location', mine.fill.location && String(mine.fill.location));
+            fill('id_datetime_start_1', mine.fill.start);
+            fill('id_datetime_end_1', mine.fill.end);
+            if (own && !own.dataset.touched) own.checked = mine.fill.lnl_own;
+        }
+        greyOutSga();
     }
 
     const place = document.getElementById('id_location');
     if (place) place.addEventListener('change', function () { place.dataset.touched = '1'; });
-    const ownBox = document.getElementById('id_lnl_own');
-    if (ownBox) ownBox.addEventListener('change', function () { ownBox.dataset.touched = '1'; });
-    kind.addEventListener('change', function () {
-        showSubtypes();
-        fillDefaults();
-    });
-    showSubtypes();
+    kind.addEventListener('change', function () { follow(true); });
+    follow(false);
 });

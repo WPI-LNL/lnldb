@@ -94,7 +94,7 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
 
     def test_ticked_rows_on_either_tab_are_closed_together(self):
         gala = self.paid('Spring Gala', received='500.00')
-        rehearsal = show('Rehearsal')
+        rehearsal = show('Rehearsal', start=days_ago(5))
         no_bill(rehearsal, self.user)
         response = self.close('e%s' % gala.pk, 'e%s' % rehearsal.pk)
         self.assertContains(response, 'Closed 2 events: Spring Gala, Rehearsal.')
@@ -140,6 +140,17 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'Closed 1 event: Winter Ball.')
         self.assertContains(response, 'Not closed, because money is still owed. Spring Gala')
         self.assertEqual(list(BaseEvent.objects.filter(state='closed')), [BaseEvent.objects.get(pk=ball.pk)])
+
+    def test_an_event_that_is_not_over_is_refused(self):
+        """ One reviewed early with its group: closing it would stop its crew checking in. """
+        sunday = show('Sunday showing', start=days_ago(-2))
+        no_bill(sunday, self.user)
+        self.assertContains(self.client.get(reverse('finance:billing') + '?stage=no-bill-needed&fy=all'),
+                            "Not closed here: it isn&#x27;t over yet")
+        response = self.close('e%s' % sunday.pk)
+        self.assertContains(response, "Not closed, because it isn&#x27;t over yet: Sunday showing.")
+        self.assertFalse(BaseEvent.objects.get(pk=sunday.pk).closed)
+        self.assertIsNone(billing.money_left(sunday))
 
     def test_a_row_at_any_other_stage_is_left_alone(self):
         waiting = show('Waiting')
@@ -193,7 +204,7 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertNotContains(response, 'Mark paid…')
 
     def test_the_no_bill_needed_tab_offers_close(self):
-        rehearsal = show('Rehearsal')
+        rehearsal = show('Rehearsal', start=days_ago(5))
         no_bill(rehearsal, self.user)
         response = self.client.get(reverse('finance:billing') + '?stage=no-bill-needed&fy=all')
         self.assertContains(response, 'name="only" value="e%s"' % rehearsal.pk)
@@ -246,7 +257,7 @@ class DigestTests(CacheResetMixin, TestCase):
     def test_events_ready_to_close(self):
         gala = show('Spring Gala', start=days_ago(40))
         bill(gala, billed_days_ago=30, emailed_days_ago=29, paid_days_ago=5)
-        no_bill(show('Rehearsal'))
+        no_bill(show('Rehearsal', start=days_ago(5)))
         bill(show('Unpaid'), emailed_days_ago=3)
         found = billing.digest()
         self.assertEqual([item.name for item in found['to_close']], ['Spring Gala', 'Rehearsal'])
@@ -276,7 +287,7 @@ class DigestCommandTests(CacheResetMixin, TestCase):
         masque = OrgFactory.create(name='Masque')
         self.waiting = show('Masque Fall Production', masque)
         bill(self.waiting, '382.50', emailed_days_ago=15)
-        no_bill(show('Rehearsal'))
+        no_bill(show('Rehearsal', start=days_ago(5)))
 
     def run_command(self, *args):
         out = StringIO()

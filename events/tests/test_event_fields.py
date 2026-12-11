@@ -15,7 +15,8 @@ from django.utils import timezone
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
 from events import checkin, surveys, workflow
-from events.models import BaseEvent, Event2019, EventKind, EventLocation, LocationRole
+from events.models import (BaseEvent, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
+                           Program)
 from events.places import call_rain_plan
 from events.states import State
 from finance.models import Billing, ClientType, NoBillNeeded, client_type_for
@@ -124,6 +125,43 @@ class EventFormTests(ViewTestCase):
         self.client.post(reverse('events:edit', args=[event.pk]), self.data(lnl_contact=event.lnl_contact_id))
         self.assertNotEqual(Event2019.objects.get().lnl_contact, vice.user)
 
+    def test_the_payer_comes_from_the_kind_or_the_program(self):
+        usual, terms, chosen = OrgFactory.create(), OrgFactory.create(), OrgFactory.create()
+        rental = EventKind.objects.get(name='Rental')
+        rental.default_payer = usual
+        rental.save()
+        program = Program.objects.create(name='C27 Films', default_payer=terms)
+        for values, payer in (({'kind': rental.pk}, usual), ({'kind': rental.pk, 'program': program.pk}, terms),
+                              ({'kind': rental.pk, 'billing_org': chosen.pk}, chosen),
+                              ({'kind': rental.pk, 'lnl_own': 'on'}, None), ({}, None)):
+            event, _ = self.make(**values)
+            self.assertEqual(event.billing_org, payer, values)
+            NoBillNeeded.objects.all().delete()
+            event.delete()
+
+    def test_a_placeholder_is_on_the_calendar_at_once(self):
+        event, _ = self.make(kind=EventKind.objects.get(name='Placeholder').pk)
+        self.assertEqual((event.state, event.visibility), (State.REQUESTED, 'members'))
+
+    def test_a_new_event_in_a_group_keeps_the_place_it_was_given(self):
+        hall = LocationFactory.create(show_in_wo_form=True)
+        group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create(), location=hall)
+        page = self.client.get(reverse('events:new'), {'group': group.pk})
+        self.assertEqual(page.context['form'].initial['location'], hall.pk)
+        event, _ = self.make(group=group.pk)
+        self.assertEqual((event.group, event.billing_org, event.location), (group, group.payer, self.location))
+
+    def test_a_new_25live_code_lets_go_of_the_old_link(self):
+        event, _ = self.make(reference_code='2030-ABCDEF')
+        Event2019.objects.filter(pk=event.pk).update(event_id=42)
+        self.user.is_superuser = False
+        self.user.save()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'view_hidden_event', 'edit_event_times', 'edit_event_text')))
+        self.client.post(reverse('events:edit', args=[event.pk]), self.data(reference_code='2030-GHIJKL'))
+        event = Event2019.objects.get()
+        self.assertEqual((event.reference_code, event.event_id), ('2030-GHIJKL', None))
+
     def test_the_requester_is_never_added_to_a_client_without_asking(self):
         person, org, theirs = UserFactory.create(), OrgFactory.create(), OrgFactory.create()
         theirs.associated_users.add(person)
@@ -138,6 +176,45 @@ class EventFormTests(ViewTestCase):
         self.assertTrue(org.associated_users.filter(pk=person.pk).exists())
         # Nothing left to ask
         self.assertRedirects(self.client.get(ask), reverse('events:detail', args=[event.pk]))
+
+
+class PriceFieldTests(ViewTestCase):
+    """ The price list, fees, discounts and SGA-funded decide what a client pays, so they are for officers. """
+
+    def setUp(self):
+        super().setUp()
+        self.lists = [Pricelist.objects.create(name=name) for name in ('FY26', 'FY27')]
+        self.discount = Discount.objects.create(name='Friends')
+        self.event = Event2019Factory.create(pricelist=self.lists[0], uses_new_discounts=True)
+
+    def save(self):
+        self.client.post(reverse('events:edit', args=[self.event.pk]), {
+            'event_name': 'Renamed', 'location': self.event.location_id, 'reference_code': '', 'org': '',
+            'pricelist': self.lists[1].pk, 'applied_discounts': [self.discount.pk], 'is_sga_funded': 'on',
+            'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00', 'datetime_end_0': '2030-04-05',
+            'datetime_end_1': '21:00', 'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0})
+        event = Event2019.objects.get(pk=self.event.pk)
+        return event.event_name, (event.pricelist, event.applied_discounts.count(), event.is_sga_funded)
+
+    def test_not_the_client_the_submitter_or_a_crew_chief(self):
+        org = OrgFactory.create(user_in_charge=self.user)
+        org.associated_users.add(self.user)
+        for tie in ('contact', 'submitted_by', 'org', 'chief'):
+            with self.subTest(tie):
+                self.event = Event2019Factory.create(pricelist=self.lists[0], uses_new_discounts=True)
+                if tie == 'org':
+                    self.event.org.add(org)
+                elif tie == 'chief':
+                    LeadFactory.create(event=self.event, crew_chief=self.user)
+                else:
+                    setattr(self.event, tie, self.user)
+                    self.event.save()
+                self.assertEqual(self.save(), ('Renamed', (self.lists[0], 0, False)))
+
+    def test_officers(self):
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'edit_event_text', 'view_event_billing', 'edit_event_fund')))
+        self.assertEqual(self.save(), ('Renamed', (self.lists[1], 1, True)))
 
 
 class StandInTests(TestCase):
@@ -200,7 +277,8 @@ class RainPlanTests(ViewTestCase):
         self.event.save()
         self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'Call the rain plan')
         mail.outbox = []
-        self.client.post(self.url, {'on': '1'})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url, {'on': '1'})
         self.assertEqual(self.where(), self.hall)
         told = [address for message in mail.outbox for address in message.recipients()]
         self.assertEqual(told, [self.user.email])

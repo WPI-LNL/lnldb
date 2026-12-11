@@ -22,7 +22,7 @@ HOUR = datetime.timedelta(hours=1)
 
 def show(name='Session 1', state=State.HAPPENED, cost=100, over=True, **values):
     now = timezone.now()
-    start = now - 5 * HOUR if over else now + 48 * HOUR
+    start = now - 20 * HOUR if over else now + 48 * HOUR
     event = Event2019Factory.create(**dict(dict(event_name=name, state=state, datetime_start=start,
                                                 datetime_end=start + HOUR), **values))
     if cost:
@@ -34,7 +34,9 @@ def again(event):
     return Event2019.objects.get(pk=event.pk)
 
 
-class GroupTests(TestCase):
+class InAGroup:
+    """ A group with a payer, a place and a program, and a way to put events in it. """
+
     def setUp(self):
         self.user = UserFactory.create()
         self.org, self.hall = OrgFactory.create(), LocationFactory.create(name='Harrington')
@@ -47,6 +49,8 @@ class GroupTests(TestCase):
             groups.join(event, self.group, self.user)
         return events
 
+
+class GroupTests(InAGroup, TestCase):
     def test_joining_copies_what_the_group_shares(self):
         event, = self.put(show(billing_org=OrgFactory.create()))
         event = again(event)
@@ -212,7 +216,8 @@ class GroupPageTests(ViewTestCase):
         self.assertContains(self.client.get(add + '?q=loose'), 'Loose Session')
         self.client.post(add, {'events': [event.pk]})
         self.assertEqual(again(event).group, self.group)
-        self.client.post(reverse('events:group-leave', args=[event.pk]))
+        page = self.client.post(reverse('events:group-leave', args=[event.pk]), follow=True)
+        self.assertContains(page, 'It keeps its place and payer.')
         self.assertIsNone(again(event).group)
 
     def test_review_page(self):
@@ -256,3 +261,85 @@ class OccurrencePlaceTests(TestCase):
     def test_nothing_is_in_a_group_until_someone_puts_it_there(self):
         show()
         self.assertFalse(BaseEvent.objects.filter(group__isnull=False).exists())
+
+
+class SettledEventsTests(InAGroup, TestCase):
+    """ Closed and called-off events keep what they had, and a reviewed group isn't left half reviewed. """
+
+    def test_changing_a_group_leaves_its_closed_events_alone(self):
+        closed, waiting = self.put(show('Session 1'), show('Session 2'))
+        Event2019.objects.filter(pk=closed.pk).update(state=State.CLOSED)
+        NoBillNeeded.objects.create(event=closed, reason=NoBillNeeded.LNL_EVENT, automatic=True)
+        other = OrgFactory.create()
+        self.group.payer = other
+        self.group.program = Program.objects.create(name='Orientation')
+        self.group.save()
+        self.assertEqual(groups.apply(self.group, self.user), 1)
+        self.assertEqual((again(closed).billing_org, again(waiting).billing_org), (self.org, other))
+        self.assertEqual(again(closed).program, self.group.program)  # where it is filed still follows
+        again(closed).save()
+        self.assertEqual(again(closed).billing_org, self.org)
+        self.assertTrue(NoBillNeeded.objects.filter(event=closed).exists())
+
+    def test_a_closed_event_cannot_join(self):
+        for state in (State.CLOSED, State.DECLINED):
+            with self.assertRaises(Refused):
+                self.put(show(state=state))
+
+    def test_a_closed_event_cannot_leave(self):
+        event, = self.put(show())
+        Event2019.objects.filter(pk=event.pk).update(state=State.CLOSED)
+        with self.assertRaises(Refused):
+            groups.join(again(event), None, self.user)
+        self.assertEqual(again(event).group, self.group)
+
+    def test_joining_a_reviewed_group_means_reviewing_it_again(self):
+        self.put(show())
+        groups.review(self.group, self.user)
+        self.assertIsNotNone(self.group.reviewed_on)
+        late, = self.put(show('Session 2'))
+        self.group.refresh_from_db()
+        self.assertIsNone(self.group.reviewed_on)
+        self.assertEqual([event for event, _ in groups.to_review(self.group)[0]], [late])
+        self.assertFalse(billing_items())  # and nothing is billed until it is
+
+    def test_a_showing_still_to_come_stays_open_after_an_early_review(self):
+        self.group.lnl_own = True
+        self.group.save()
+        friday, sunday = self.put(show('Friday', cost=0), show('Sunday', cost=0, over=False, state=State.CONFIRMED))
+        groups.review(self.group, self.user, 'Reviewed on Saturday')
+        self.assertEqual(jobs.close_unbilled(), '1 event closed.')
+        self.assertEqual((again(friday).state, again(sunday).state), (State.CLOSED, State.REVIEWED))
+        now = timezone.now()
+        # It's over, but its crew can check out for a while yet
+        BaseEvent.objects.filter(pk=sunday.pk).update(datetime_start=now - 3 * HOUR, datetime_end=now - HOUR)
+        self.assertEqual(jobs.close_unbilled(), '')
+        BaseEvent.objects.filter(pk=sunday.pk).update(datetime_end=now - 6 * HOUR)
+        self.assertEqual(jobs.close_unbilled(), '1 event closed.')
+
+    def test_the_group_review_logs_what_each_event_was_warned_about(self):
+        event, = self.put(show())
+        groups.review(self.group, self.user, 'Reports are lost')
+        note = event.status_changes.first().note
+        self.assertIn('Reviewed with the group', note)
+        self.assertIn('Warned: No hours have been entered.', note)
+
+
+class AddingToAGroupTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('edit_event_groups', 'view_events', 'view_hidden_event', 'review_event')))
+        self.group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
+
+    def test_reviewing_one_event_of_a_group_says_it_is_billed_with_the_rest(self):
+        event = show(cost=0)
+        groups.join(event, self.group, self.user)
+        event.org.add(OrgFactory.create())
+        url = reverse('events:review', args=[event.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'Review the whole group')
+        self.assertNotContains(page, 'marked No bill needed and closed')
+        self.assertNotContains(page, 'name="billing_org"')  # the group's
+        page = self.client.post(url, {'org': event.org.get().pk, 'internal_notes': ''}, follow=True)
+        self.assertContains(page, 'billed with its group')

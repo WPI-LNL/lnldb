@@ -94,7 +94,8 @@ class InterestTests(ViewTestCase):
         self.assertContains(self.client.get(url), 'Other show')
         self.assertContains(self.client.post(url, {'person': other.pk}), 'Say why to go ahead')
         mail.outbox = []
-        self.assertRedirects(self.client.post(url, {'person': active.pk}), self.page)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(url, {'person': active.pk}), self.page)
         self.lead.refresh_from_db()
         self.assertEqual(self.lead.person, active)
         self.assertFalse(PositionInterest.objects.exists())
@@ -114,3 +115,23 @@ class InterestTests(ViewTestCase):
         page = self.client.get(reverse('events:open-positions-board'))
         self.assertContains(page, 'Gala')
         self.assertNotContains(page, 'Wanda')
+
+    def test_nobody_can_make_a_position_on_an_event_that_wants_none(self):
+        rental = EventKind.objects.get(name='Rental')
+        events = [self.show('Closed', 5, state=State.CLOSED), self.show('Off', 5, state=State.CANCELLED),
+                  self.show('Over', -5), self.show('Rental', 5, kind=rental)]
+        for event in events:
+            page = self.client.post(reverse('events:ask-to-chief', args=[event.pk]), {}, follow=True)
+            self.assertContains(page, 'looking for a crew chief')
+            self.assertFalse(event.positions.exists(), event)
+        wanted = self.show('Nobody yet', 5)
+        self.client.post(reverse('events:ask-to-chief', args=[wanted.pk]), {'withdraw': 1})
+        self.assertFalse(wanted.positions.exists())
+
+    def test_with_no_lead_role_there_is_nothing_to_ask_for(self):
+        Position.objects.all().delete()
+        CrewRole.objects.all().delete()
+        event = self.show('Nobody yet', 5)
+        page = self.client.post(reverse('events:ask-to-chief', args=[event.pk]), {}, follow=True)
+        self.assertEqual(page.status_code, 200)
+        self.assertFalse(event.positions.exists())

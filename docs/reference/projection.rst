@@ -14,11 +14,13 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it.
-- **Bulk showings** (``views.bulk_projection``): pick a contact, client, place, service and date range; then, for
-  each week (by its Saturday), a film name and the showings (Friday, Saturday matinee, Saturday, Sunday). Each ticked
-  showing becomes a 2019 event at that place with that service, billed in bulk to the client, and approved if asked
-  and allowed. The place and service start as the last bulk showing's. The choices are the event locations and the
-  Projection services in the admin.
+- **Bulk showings** (``views.bulk_projection``): say who is showing the movies, the requester, the place and a date range;
+  then, for each week (by its Saturday), a film name and the showings (Friday, Saturday matinee, Saturday, Sunday). Each
+  ticked showing becomes a 2019 event of the Movie kind at that place, each film's showings go in a group under the term's
+  program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
+  are billed to it in bulk at the default price list, with the showing rights, if LNL gets them, as a rental without LNL's
+  fee on each film's first showing. The place and service start as the last bulk showing's. The choices are the event
+  locations and the Projection services in the admin.
 
 Models
 ------

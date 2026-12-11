@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, CalendarNote, Event2019, EventKind, EventSubtype, Hours
-from events.views.list import needs_chief
+from events.lists import needs_chief
 from events.visibility import Visibility, can_view, public, visible_to
 
 from .generators import (LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
@@ -62,6 +62,18 @@ class VisibilityRuleTests(TestCase):
         LeadFactory.create(event=event, crew_chief=chief)
         for user in (event.contact, event.submitted_by, org.user_in_charge, client, chief):
             self.assertTrue(can_view(user, event))
+
+    def test_the_payers_people_see_the_event_they_are_asked_to_pay_for(self):
+        payer, client = OrgFactory.create(), OrgFactory.create()
+        helper = UserFactory.create(is_superuser=False)
+        payer.associated_users.add(helper)
+        payer.user_in_charge.is_superuser = False
+        payer.user_in_charge.save()
+        event = bare_event(visibility='officers', billing_org=payer)
+        event.org.add(client)
+        for person in (helper, payer.user_in_charge):
+            self.assertTrue(can_view(person, event), person)
+        self.assertFalse(can_view(UserFactory.create(is_superuser=False), event))
 
     def test_a_cancelled_event_drops_off_public_pages_only(self):
         event = Event2019Factory.create(cancelled=True)
@@ -185,14 +197,14 @@ class CalendarNoteTests(ViewTestCase):
         for audience in ('public', 'members', 'officers'):
             CalendarNote.objects.create(title='%s day' % audience, start=today, end=today, audience=audience)
 
-    def titles(self, url):
-        return {row['title'] for row in json.loads(self.client.get(reverse(url)).content)}
+    def titles(self, url, *args):
+        return {row['title'] for row in json.loads(self.client.get(reverse(url, args=args)).content)}
 
     def test_audiences(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
-        self.assertEqual(self.titles('cal:api-all'), {'public day', 'members day'})
+        self.assertEqual(self.titles('cal:api-list', 'all'), {'public day', 'members day'})
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
-        self.assertEqual(self.titles('cal:api-all'), {'public day', 'members day', 'officers day'})
+        self.assertEqual(self.titles('cal:api-list', 'all'), {'public day', 'members day', 'officers day'})
         self.client.logout()
         self.assertEqual(self.titles('cal:api-public'), {'public day'})
 

@@ -1,3 +1,4 @@
+import datetime
 import logging
 from django.urls import reverse
 from django.utils import timezone
@@ -101,6 +102,13 @@ class MyViewTest(ViewTestCase):
         self.e.save()
 
         self.assertNotContains(self.client.get(reverse("my:hours-new", args=[self.e.pk])), "Cannot Edit Report")
+
+        # The event's name is shown as it is written
+        self.e.event_name = "Arts & <i>Crafts</i>"
+        self.e.save()
+        page = self.client.get(reverse("my:hours-new", args=[self.e.pk]))
+        self.assertContains(page, "Arts &amp; &lt;i&gt;Crafts&lt;/i&gt;")
+        self.assertNotContains(page, "<i>Crafts</i>")
 
         # Check valid post
         valid_data = {
@@ -348,7 +356,21 @@ class MyViewTest(ViewTestCase):
         ), reverse("my:events"))
         self.assertIsNotNone(self.e.ccreport_set.get(crew_chief=self.user))
 
+    def test_office_hours_are_for_officers_and_your_own(self):
+        url, location = reverse("my:office-hours"), LocationFactory.create(setup_only=True)
+        self.assertOk(self.client.get(url), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
+        theirs = OfficeHour.objects.create(officer=UserFactory.create(), day=2, location=location,
+                                           hour_start=datetime.time(8), hour_end=datetime.time(9))
+        for extra in ({}, {"form-0-DELETE": "on"}):
+            self.client.post(url, dict({
+                "form-TOTAL_FORMS": 1, "form-INITIAL_FORMS": 1, "form-0-id": theirs.pk, "form-0-day": 5,
+                "form-0-location": location.pk, "form-0-hour_start": "08:00 AM", "form-0-hour_end": "09:00 AM"}, **extra))
+            kept = OfficeHour.objects.get(pk=theirs.pk)
+            self.assertEqual((kept.officer, kept.day), (theirs.officer, 2))
+
     def test_office_hours(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
         location = LocationFactory.create(name="Test Location", setup_only=True)
         hour = OfficeHour.objects.create(officer=self.user, day=2, location=location, hour_start=timezone.now().time(),
                                          hour_end=timezone.now().time())

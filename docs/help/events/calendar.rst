@@ -2,7 +2,8 @@
 The calendar
 ============
 
-`Events` > `Calendar` has LNL's events, meetings and academic days together. Tick `Office hours` to see who is in when.
+`Events` > `Calendar` has LNL's events, meetings and academic days together. An event that was called off stays, marked
+*Cancelled*, and one LNL isn't doing is there too if an officer kept it on the calendar. Tick `Office hours` to see who is in when.
 Officers can tick `Undecided and hidden events` to see what hasn't been confirmed yet.
 
 In your own calendar app

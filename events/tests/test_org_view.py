@@ -178,6 +178,16 @@ class OrgViewTest(ViewTestCase):
         self.o1.associated_users.add(self.user)
         return self.client.post(reverse("my:org-transfer", args=[self.o1.pk]), data, follow=True)
 
+    def test_a_clients_name_is_shown_as_it_is_written(self):
+        self.user.is_superuser = True
+        self.user.save()
+        self.o1.name = "Arts & <i>Crafts</i>"
+        self.o1.save()
+        for name in ("my:org-transfer", "orgs:edit"):
+            page = self.client.get(reverse(name, args=[self.o1.pk]))
+            self.assertContains(page, "Arts &amp; &lt;i&gt;Crafts&lt;/i&gt;")
+            self.assertNotContains(page, "<i>Crafts</i>")
+
     @override_settings(SEND_EMAIL_ORG_TRANSFER=False)
     def test_org_mkxfer_with_email_off(self):
         """ The transfer is still made, and the message doesn't claim a link was emailed. """

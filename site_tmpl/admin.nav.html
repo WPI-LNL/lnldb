@@ -42,7 +42,7 @@
                             <li><h6 class="dropdown-header">{{ request.user.get_full_name|default:request.user.username }}</h6></li>
                             <li><a class="dropdown-item" href="{% url "accounts:detail" request.user.pk %}">Profile</a></li>
                             <li><a class="dropdown-item" href="{% url "accounts:preferences" %}">Preferences</a></li>
-                            {% if shell.is_officer %}
+                            {% if perms.events.manage_hours %}
                                 <li><a class="dropdown-item" href="{% url "my:office-hours" %}">Office hours</a></li>
                             {% endif %}
                             {% if request.user.is_staff %}

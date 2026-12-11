@@ -8,15 +8,18 @@ forgotten check-out never blocks anything: a scheduled job closes it, and the pe
 
 ``events/checkin.py`` has when an event is open for check-in.
 """
+import datetime
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from events import checkin
-from events.models import BaseEvent, Category, CrewAttendanceRecord, Hours, Position
-from events.states import State
+from events.models import BaseEvent, Category, CrewAttendanceRecord, CrewSignup, Event2019, Hours, Position
+from events.states import SETTLED, State
 from events.visibility import Visibility, can_view
 from events.workflow import Caution, Refused
 
@@ -30,6 +33,42 @@ def led_event(user, event_id):
     """The event with this id if the person is a lead on it, or None."""
     position = leads_of(user).filter(event=event_id).select_related('event').first()
     return position and BaseEvent.objects.get(pk=position.event_id)
+
+
+@dataclass
+class Call:
+    """Somewhere a person is expected: a position they have, or an event they said they are coming to."""
+    event: object
+    job: str
+    start: datetime.datetime
+    end: datetime.datetime
+    key: str  # tells it apart from the person's others, for a calendar app
+    note: str = ''
+    #: Whether someone gave them a time, rather than it being when the event starts.
+    called: bool = False
+    #: The parts of the event to show with it: theirs, or all of them when they are called for the whole event.
+    parts: list = field(default_factory=list)
+    signed_up: bool = False
+
+
+def calls_of(user, since):
+    """Where a person is expected, soonest first, on events that are going ahead and end after ``since``: their positions,
+    and what they signed up for where they have no position. ``My calls`` and their calendar feed both show these."""
+    going = dict(person=user, event__state__in=(State.CONFIRMED, State.HAPPENED), event__datetime_end__gte=since)
+    held = Position.objects.filter(**going).select_related('event__location', 'role')
+    coming = CrewSignup.objects.filter(**going).exclude(event__in=held.values('event')).select_related('event__location')
+    found = []
+    for row in [*held.prefetch_related('occurrences__location', 'event__occurrences__location'),
+                *coming.prefetch_related('occurrences__location', 'event__occurrences__location')]:
+        event, signed_up = row.event, isinstance(row, CrewSignup)
+        theirs, whole = list(row.occurrences.all()), list(event.occurrences.all())
+        call_time = None if signed_up else row.call_time
+        found.append(Call(
+            event=event, job='Signed up' if signed_up else str(row.role), note=row.note, signed_up=signed_up,
+            start=call_time or min([part.start for part in theirs] or [event.datetime_start, *(p.start for p in whole)]),
+            end=max([part.end for part in theirs] or [event.datetime_end, *(p.end for p in whole)]),
+            called=call_time is not None, parts=theirs or whole, key='%s%d' % ('signup' if signed_up else 'position', row.pk)))
+    return sorted(found, key=lambda call: call.start)
 
 
 # --- Assigning ------------------------------------------------------------------------------------------------------
@@ -84,17 +123,24 @@ def join_group(event):
 
 
 def save_group_position(position, old_person=None, new=False):
-    """After a group's position changes, bring its copies along: the ones that still had the old person."""
+    """After a group's position changes, bring its copies along. The person only follows to the ones that still had the old
+    one, and an event that is closed or called off keeps who it had."""
     if new:
-        for event in position.group.events.exclude(state__in=(State.CLOSED, State.CANCELLED, State.DECLINED)):
+        for event in position.group.events.exclude(state__in=SETTLED):
             copy_to_event(position, event, quietly=True)
         return
-    for copy in position.copies.all():
+    for copy in position.copies.exclude(event__state__in=SETTLED):
         copy.role, copy.note = position.role, position.note
         copy.told_with_group = True
         if copy.person == old_person:
             copy.person, copy.override_reason = position.person, position.override_reason
         copy.save()
+
+
+def drop_group_position(position, old_person=None):
+    """Take a position off a group, and off its events that still had the same person and aren't closed or called off."""
+    position.copies.filter(person=old_person).exclude(event__state__in=SETTLED).delete()
+    position.delete()
 
 
 def areas_of(user, event):
@@ -129,7 +175,10 @@ def current_check_in(user):
 
 
 def check_in(user, event):
-    """Check someone in. One open check-in at a time, counted with their account locked so two taps can't make two."""
+    """Check someone in, while check-in is open for the event. One open check-in at a time, counted with their account locked
+    so two taps can't make two."""
+    if not checkin.open_events().filter(pk=event.pk).exists():
+        raise Refused("Check-in isn't open for %s." % event)
     if not may_check_in(user, event):
         raise Refused("Only the people working on this event can check in to it.")
     with transaction.atomic():
@@ -141,20 +190,31 @@ def check_in(user, event):
             user=user, event=event, position=event.positions.filter(person=user).order_by('role__order').first())
 
 
+def categories_on(event):
+    """What hours on an event can go under, in the categories' own order: what is booked on it, what its positions are
+    for, and projection at a movie, since LNL's own showings book no service. Check-out and typed hours both offer these."""
+    found = Q(crew_roles__positions__event=event)
+    if isinstance(event, Event2019):
+        found |= Q(service__serviceinstance__event=event)
+    else:
+        found |= Q(pk__in=[category.pk for category in event.categories])
+    if event.is_movie:
+        found |= Q(is_projection=True)
+    return Category.objects.filter(found).distinct()
+
+
 def categories_for(record):
     """What someone checking out can file hours under: their positions' categories first, then the event's. Returns
     ``(categories, theirs)``."""
     theirs = list(areas_of(record.user, record.event))
-    others = [category for category in sorted(record.event.categories, key=lambda c: (c.order, c.name))
-              if category not in theirs]
-    return theirs + others, theirs
+    return theirs + [category for category in categories_on(record.event) if category not in theirs], theirs
 
 
 def suggested_split(record, total):
-    """``{category id: hours}`` to fill the check-out form in with. Someone whose positions are all in one category did
+    """``{category: hours}`` to fill the check-out form in with. Someone whose positions are all in one category did
     that; anyone else says for themselves."""
     _, theirs = categories_for(record)
-    return {theirs[0].pk: total} if len(theirs) == 1 else {}
+    return {theirs[0]: total} if len(theirs) == 1 else {}
 
 
 def file_hours(event, user, category, hours, typed_by=None, position=None):
@@ -176,6 +236,37 @@ def file_hours(event, user, category, hours, typed_by=None, position=None):
         row.save()
         mine.filter(hours__isnull=True).exclude(pk=row.pk).delete()
     return row
+
+
+def split_of(user, event):
+    """How someone's hours on an event are shared out, as ``{category or None: hours}``. A row filed by service counts under
+    the service's category."""
+    found = {}
+    for row in Hours.objects.filter(event=event, user=user, hours__gt=0).select_related('category', 'service__category'):
+        category = row.category or (row.service.category if row.service else None)
+        found[category] = found.get(category, 0) + row.hours
+    return found
+
+
+def share_out(event, user, split):
+    """Share someone's hours on an event out again, ``{category or None: hours}``. The total has to stay what it was: what
+    they worked is for a lead to correct, what they worked on is theirs to say."""
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=user.pk)
+        if sum(split.values()) != sum(split_of(user, event).values()):
+            raise Refused("The hours have to add up to what they were.")
+        rows = list(Hours.objects.filter(event=event, user=user).select_related('service__category').order_by('pk'))
+        first = rows[0]
+        for category, hours in split.items():
+            row = next((row for row in rows if (row.category or (row.service and row.service.category)) == category), None)
+            if row is None:
+                row = Hours(event=event, user=user, category=category, position=first.position, typed_by=first.typed_by)
+            else:
+                rows.remove(row)
+            row.hours = hours
+            row.save()
+        for row in rows:
+            row.delete()
 
 
 def finish(record, left_at, split, by=None):
@@ -209,6 +300,14 @@ def forgotten(event):
 def may_fix(user, record):
     """Who can say when someone left: themselves, the event's leads, and officers."""
     return record.user_id == user.pk or user.has_perm('events.edit_event_hours', record.event)
+
+
+def categories_to_share(user, event):
+    """What someone can share their hours on an event between: their positions' categories, the event's, and any their hours
+    are in already."""
+    found = [*areas_of(user, event), *categories_on(event),
+             *(category for category in split_of(user, event) if category is not None)]
+    return list(dict.fromkeys(found))
 
 
 def can_sign_up(user, event):

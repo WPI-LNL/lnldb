@@ -48,7 +48,8 @@ Paid                   The bill is paid, and the event is still open.           
                                                                                      `Close the ticked events`.
 =====================  ============================================================  ===============================
 
-Events appear only once they are reviewed for billing, and leave once they are closed.
+Events appear only once they are reviewed for billing, and leave once they are closed. An event can also be closed from its
+own page, which warns and asks why if its bill isn't paid.
 
 The stages are the usual order, not a rule. A bill does not have to be emailed: if you handed it over some other way,
 click `Mark sent...` (see *Ready to Bill*), `Enter worktag` when the client sends one, or `Mark paid...` once it is
@@ -119,8 +120,9 @@ Events LNL puts on itself, such as its own weekend movies, are ticked *LNL's own
 marked *No bill needed* straight away, and reports list them apart from your clients' events.
 
 Most $0 events never wait for you. When an event that comes to $0 is reviewed, the review marks it *No bill needed*
-itself, and the site closes it within a few minutes. The same goes for events that are never billed, such as trainings:
-they don't appear on the Billing page at all. If one shouldn't have closed, reopen it from its own page.
+itself, and the site closes it soon after, or once the event is over if it was reviewed early. The same goes for events that
+are never billed, such as trainings: they don't appear on the Billing page at all. If one shouldn't have closed, reopen it
+from its own page.
 
 An event you mark yourself moves to the *No bill needed* tab, and the site closes it too if it was reviewed after
 statuses were added; otherwise it stays there until you close it. Click `Undo` if it should be billed
@@ -251,6 +253,9 @@ not received*, and gives it no `Close` button or tick box. Settle the payment in
 paid some other way that will never reach Workday, close the event from its own page. A bill for an event from before
 the books start is closed as it is, because its payments were never imported. These are the same figures as the *Owed
 to LNL* report, which would otherwise be the only place still showing the debt.
+
+**Nor is an event that isn't over yet**, such as Sunday's showing when its group was reviewed on Saturday. Closing it would
+stop its crew checking in and out. Close it once it's over, or from its own page if you have to.
 
 
 The Weekly Digest

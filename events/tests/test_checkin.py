@@ -85,13 +85,14 @@ class CheckoutTests(ViewTestCase):
 
     def test_with_no_crew_chief(self):
         """ An early check-in time moves up to when check-in opened; no chief is needed for that. """
-        self.assertOk(self.client.post(self.url, self.times(self.start - timedelta(hours=2),
-                                                            self.start + timedelta(hours=4))))
+        self.assertContains(self.client.post(self.url, self.times(
+            self.start - timedelta(hours=2), self.start + timedelta(hours=4)), follow=True), '4 hours')
+        self.client.post(self.url, {'hours_general': 4})
         self.record.refresh_from_db()
         self.assertEqual(self.record.checkin, self.start)
 
     def test_a_shift_over_a_day_keeps_its_days(self):
-        response = self.client.post(self.url, self.times(self.start, self.start + timedelta(hours=26)))
+        response = self.client.post(self.url, self.times(self.start, self.start + timedelta(hours=26)), follow=True)
         self.assertEqual(response.context['form'].total_hrs, Decimal('26'))
 
     def check_out(self, hours):

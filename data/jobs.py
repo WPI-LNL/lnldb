@@ -6,7 +6,8 @@ it in the app's ``jobs.py`` with ``@every``, ``@daily`` or ``@weekly``, and add 
 
 Every job must be safe to run twice, because a run can be interrupted: check whether the work is already done (the
 event already happened, the email already sent) instead of trusting that this is the first time. A job returns a short
-line saying what it did, or nothing when there was nothing to do.
+line saying what it did, or nothing when there was nothing to do. One that works through a list uses ``each``, so one bad row
+doesn't hold up the rest.
 """
 import datetime
 import hashlib
@@ -91,6 +92,27 @@ def daily(name, hour):
     return register
 
 
+class SomeFailed(Exception):
+    """A job got through its list, but not every row worked. The admin shows it as failed, with what went wrong first."""
+
+
+def each(rows, do):
+    """Call ``do`` with each row and return how many times it did something (gave back anything true). One that fails is
+    logged and the rest still get their turn; then the job fails, so someone looks."""
+    done, failed = 0, []
+    for row in rows:
+        try:
+            done += bool(do(row))
+        except Exception as error:
+            logger.exception('A scheduled job failed on %r.', row)
+            failed.append((row, error))
+    if failed:
+        row, error = failed[0]
+        raise SomeFailed('%d worked and %d failed. The first to fail was %s %s.' % (
+            done, len(failed), type(row).__name__, getattr(row, 'pk', row))) from error
+    return done
+
+
 def all_jobs():
     """Every job there is, by name."""
     autodiscover_modules('jobs')
@@ -126,13 +148,12 @@ def run_due(now=None, only=None):
     if only is None:
         JobRun.objects.update_or_create(name=HEARTBEAT, defaults={'started': now, 'finished': now, 'failed': False})
     for job in all_jobs():
-        record, new = JobRun.objects.get_or_create(name=job.name)
-        if only is not None:
-            if job.name != only:
-                continue
-        elif not job.is_due(record.started, now):
-            if new:
-                record.started = now  # a daily or weekly job counts from here
+        if only is not None and job.name != only:
+            continue
+        record, _ = JobRun.objects.get_or_create(name=job.name)
+        if only is None and not job.is_due(record.started, now):
+            if record.started is None:
+                record.started = now  # a daily or weekly job counts from the first time the site sees it
                 record.save()
             continue
         record.started, record.finished = now, None

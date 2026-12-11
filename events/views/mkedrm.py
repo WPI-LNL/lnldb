@@ -1,222 +1,182 @@
-"""Making and editing events ("mk", "ed"; "rm" is long gone).
+"""Making and editing events.
 
-``eventnew`` is both the New and the Edit page. New events are always 2019 events, on the default price list and
-the new discount system. Each field on the edit form opens by permission, and an event's services, which set its
-price, need ``adjust_event_charges`` like its other charges. Editing emails the VP (and the Head Projectionist if the event has projection), the
-Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a test
-event.
+``eventnew`` is both the New and the Edit page. New events are always 2019 events (``events/making.py`` has what each starts
+with). Each field on the form opens by permission, and an event's services, which set its price, need
+``adjust_event_charges`` like its other charges. Editing emails the VP (and the Head Projectionist if the event has
+projection), the Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a
+test event. Duplicating is in ``copies.py``.
 """
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.forms.models import inlineformset_factory
-from django.http import HttpResponseRedirect, Http404, JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 
 from accounts.models import UserPreferences
 from emails.generators import EventEmailGenerator
-from slack.views import event_edited_notification
-from slack.api import slack_post, lookup_user
-from events import copying, pricing
-from events.forms import AddToClientsForm, CopyForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
+from events import clients, pricing
+from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
 from events.groups import join
-from events.models import BaseEvent, Event2019, EventGroup, EventKind, Organization, Program, ServiceInstance, Pricelist, Discount, Fee, Service
+from events.making import default_pricelist, prepare, settle
+from events.models import (BaseEvent, Discount, Event2019, EventGroup, EventKind, Fee, Pricelist, Program, Service,
+                           ServiceInstance)
+from events.tell import later, slack
 from events.views.flow import check_can_view
 from finance.billing import sync_lnl_own
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
+from slack.views import event_edited_notification
 
 
 @login_required
 def eventnew(request, id=None):
-    """
-    Create or edit an event
-
-    :param id: Defaults to None (create a new event). Otherwise, this is the primary key value of the event you intend \
-    to edit
-    """
-    context, initial = {}, {}
-
+    """The New event page, or with an ``id`` the Edit page for that event."""
     if id:
-        instance = get_object_or_404(BaseEvent, pk=id)
-        context['new'] = False
-        check_can_view(request.user, instance)
-        if instance.closed:
-            messages.error(request, 'Event is closed.')
-            return HttpResponseRedirect(reverse('events:detail', args=(instance.id,)))
-        is_event2019 = isinstance(instance, Event2019)
-        edits_services = is_event2019 and request.user.has_perm('events.adjust_event_charges', instance)
+        return _edit(request, get_object_or_404(BaseEvent, pk=id))
+    return _new(request)
+
+
+def _services_formset(event):
+    """The formset class for an event's services, or a new event's with None."""
+    made = inlineformset_factory(BaseEvent, ServiceInstance, extra=3, exclude=[])
+    made.form = curry_class(ServiceInstanceForm, event=event)
+    return made
+
+
+def _new(request):
+    if not request.user.has_perm('events.add_raw_event'):
+        raise PermissionDenied
+    if request.method != 'POST':
+        form = InternalEventForm2019(request_user=request.user, instance=None, initial=_starting_values(request))
+        return _page(request, form, _services_formset(None)(instance=None))
+
+    form = InternalEventForm2019(data=request.POST, request_user=request.user)
+    services = _services_formset(None)(request.POST, request.FILES, instance=None)
+    if not form.is_valid() or not services.is_valid():
+        return _page(request, form, services)
+    set_revision_comment('Created event', None)
+    event = prepare(form.save(commit=False), request.user, request.META.get('REMOTE_ADDR'))
+    event.save()
+    form.save_m2m()
+    services = _services_formset(event)(request.POST, request.FILES, instance=None)  # now they have an event to go on
+    services.is_valid()
+    services.save()
+    settle(event, request.user, group=event.group)
+    event.save()  # saving the event puts its services in its history
+    return _done(request, form, event)
+
+
+def _edit(request, event):
+    check_can_view(request.user, event)
+    if event.closed:
+        messages.error(request, 'Event is closed.')
+        return HttpResponseRedirect(event.get_absolute_url())
+    is_event2019 = isinstance(event, Event2019)
+    form_class = InternalEventForm2019 if is_event2019 else InternalEventForm
+    edits_services = is_event2019 and request.user.has_perm('events.adjust_event_charges', event)
+    mk_services = _services_formset(event) if edits_services else None
+    if request.method != 'POST':
+        return _page(request, form_class(request_user=request.user, instance=event),
+                     mk_services and mk_services(instance=event), event)
+
+    # Who is emailed goes by the event as it was: one that stops being a test, or loses its projection, still tells who it did.
+    was_test, had_projection = event.is_test, event.has_projection
+    form = form_class(data=request.POST, request_user=request.user, instance=event)
+    services = mk_services and mk_services(request.POST, request.FILES, instance=event)
+    if not form.is_valid() or (services and not services.is_valid()):
+        return _page(request, form, services, event)
+    set_revision_comment('Edited', form)
+    if 'reference_code' in form.changed_data:
+        event.event_id = None  # a scheduled job finds the new code's event in 25Live
+    event = form.save()
+    if 'group' in form.changed_data:
+        # Someone who moved it in the same go meant the place they chose
+        join(event, event.group, request.user, keep_place='location' in form.changed_data)
+    sync_lnl_own(event, request.user)
+    if services:
+        services.save()
+        pricing.apply_automatic_discounts(event)
+        event.save()
+    if not was_test:
+        _tell_of_edit(event, request.user, form.changed_data, had_projection)
+    return _done(request, form, event)
+
+
+def _starting_values(request):
+    """What a new event's form opens with: the default price list, and what the group or program it was started from shares
+    (``?group=`` or ``?program=``). The kind's own defaults are filled in by ``static/js/event-kind.js`` as it is chosen."""
+    values = {'pricelist': default_pricelist()}
+    group = EventGroup.objects.filter(pk=request.GET['group']).first() if request.GET.get('group', '').isdigit() else None
+    program = Program.objects.filter(pk=request.GET['program']).first() \
+        if request.GET.get('program', '').isdigit() else None
+    if group is not None:
+        values.update(group=group, location=group.location_id, lnl_own=group.lnl_own)
     else:
-        instance = None
-        context['new'] = True
-        is_event2019 = True
-        perms = ['events.add_raw_event']
-        if not request.user.has_perms(perms):
-            raise PermissionDenied
-        edits_services = True
-    if edits_services:
-        mk_serviceinstance_formset = inlineformset_factory(BaseEvent, ServiceInstance, extra=3, exclude=[])
-        mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=instance)
-    context['is_event2019'] = is_event2019
+        values['lnl_own'] = EventKind.for_purpose(EventKind.Purpose.DEFAULT).default_lnl_own
+    if program is not None:
+        values.update(program=program, billing_org=program.default_payer_id, lnl_contact=program.lnl_contact_id)
+    return values
 
-    if request.method == 'POST':
-        if instance:
-            # Decide who is emailed from the event as it was before this save: an event that stops being a test
-            # event, or loses its projection, still notifies as it was.
-            should_send_notification = not instance.is_test
-            if should_send_notification:
-                bcc = [settings.EMAIL_TARGET_VP_DB]
-                if instance.has_projection:
-                    bcc.append(settings.EMAIL_TARGET_HP)
 
-        if is_event2019:
-            if instance:
-                form = InternalEventForm2019(data=request.POST, request_user=request.user, instance=instance)
-            else:
-                form = InternalEventForm2019(data=request.POST, request_user=request.user)
-        else:
-            form = InternalEventForm(data=request.POST, request_user=request.user, instance=instance)
-        if edits_services:
-            services_formset = mk_serviceinstance_formset(request.POST, request.FILES, instance=instance)
+def _page(request, form, services, event=None):
+    """The New or Edit page. ``services`` is None for someone who may not change them, who sees them as text."""
+    if services is not None and services.is_bound and not services.is_valid():
+        messages.error(request, "Whoops! There was an error updating the services for this event.")
+    is_event2019 = event is None or isinstance(event, Event2019)
+    context = {'form': form, 'msg': "Edit event" if event else "New event", 'new': event is None,
+               'is_event2019': is_event2019, 'kinds': _kinds(new=event is None)}
+    if services is not None:
+        context['services_formset'] = services
+    elif is_event2019:
+        context['services_read_only'] = event.serviceinstance_set.select_related('service')
+    return render(request, 'form_crispy_event.html', context, status=400 if request.method == 'POST' else 200)
 
-        if form.is_valid() and (not edits_services or services_formset.is_valid()):
-            if instance:
-                set_revision_comment('Edited', form)
 
-                obj = form.save()
-                if 'group' in form.changed_data:
-                    join(obj, obj.group, request.user)
-                sync_lnl_own(obj, request.user)
-                if 'reference_code' in form.changed_data:
-                    obj.event_id = None  # a scheduled job finds the new code's event in 25Live
+def _kinds(new):
+    """What the form's script needs to know about each kind: whether one is ever billed, and on a new event what to fill
+    in."""
+    return {kind.pk: {
+        'billable': kind.billable,
+        'fill': {'location': kind.default_location_id, 'lnl_own': kind.default_lnl_own,
+                 'start': kind.default_start and kind.default_start.strftime('%H:%M'),
+                 'end': kind.default_end and kind.default_end.strftime('%H:%M')} if new else None}
+            for kind in EventKind.objects.all()}
 
-                if edits_services:
-                    services_formset.save()
 
-                    pricing.apply_automatic_discounts(obj)
-                    obj.save()
+def _done(request, form, event):
+    """Where to go after saving: to ask whether the requester should join the client, if they haven't, else the event."""
+    if {'contact', 'org'} & set(form.changed_data) and clients.not_members_of(event, request.user):
+        return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
+    return HttpResponseRedirect(event.get_absolute_url())
 
-                if should_send_notification:
-                    # Each crew chief gets an email (BCC), a Slack message or both, if their preferences ask for
-                    # changes to one of the fields that changed.
-                    for lead in {lead.person for lead in obj.leads}:
-                        methods = clear_to_send(lead, request.user, form.changed_data)
-                        if lead.email and 'email' in methods:
-                            bcc.append(lead.email)
-                        if 'slack' in methods:
-                            blocks = event_edited_notification(obj, request.user, form.changed_data)
-                            slack_user = lookup_user(lead.email)
-                            if slack_user:
-                                slack_post(slack_user, text="%s was just edited" % obj.event_name, content=blocks)
-                    if obj.reviewed:
-                        subject = "Reviewed Event Edited"
-                        email_body = "The following event was edited by %s after the event was reviewed for billing." \
-                                     % request.user.get_full_name()
-                        bcc.append(settings.EMAIL_TARGET_T)
-                    elif obj.approved:
-                        subject = "Approved Event Edited"
-                        email_body = "The following event was edited by %s after the event was approved." % \
-                                     request.user.get_full_name()
-                    else:
-                        subject = "Event Edited"
-                        email_body = "The following event was edited by %s." % request.user.get_full_name()
-                    if len(form.changed_data) > 0:
-                        email_body += "\nFields changed: "
-                        for field_name in form.changed_data:
-                            email_body += field_name + ", "
-                        email_body = email_body[:-2]
-                    # The Head Projectionist also hears about an event that just gained projection.
-                    if obj.has_projection and settings.EMAIL_TARGET_HP not in bcc:
-                        bcc.append(settings.EMAIL_TARGET_HP)
-                    to_emails = []
-                    if request.user.email and 'email' in clear_to_send(request.user, request.user, form.changed_data):
-                        to_emails.append(request.user.email)
-                    email = EventEmailGenerator(event=obj, subject=subject, to_emails=to_emails, body=email_body, bcc=bcc)
-                    email.send()
-            else:
-                set_revision_comment('Created event', None)
-                obj = form.save(commit=False)
-                obj.submitted_by = request.user
-                obj.submitted_ip = request.META.get('REMOTE_ADDR')
-                if is_event2019:
-                    obj.uses_new_discounts = True
-                if obj.kind_id is None:  # someone who can't choose the kind
-                    obj.kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
-                if obj.lnl_contact is None:
-                    obj.lnl_contact = obj.kind.default_lnl_contact()
-                obj.save()
-                form.save_m2m()
-                if obj.group is not None:
-                    join(obj, obj.group, request.user)
-                sync_lnl_own(obj, request.user)
-                if is_event2019:
-                    mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=obj)
-                    services_formset = mk_serviceinstance_formset(request.POST, request.FILES, instance=instance)
-                    services_formset.is_valid()
-                    services_formset.save()
 
-                    pricing.apply_automatic_discounts(obj)
-                    obj.save()
-            if {'contact', 'org'} & set(form.changed_data) and clients_to_ask_about(request.user, obj):
-                return HttpResponseRedirect(reverse('events:add-to-clients', args=(obj.id,)))
-            return HttpResponseRedirect(reverse('events:detail', args=(obj.id,)))
-        else:
-            context['e'] = form.errors
-            context['form'] = form
-            if edits_services and not services_formset.is_valid():
-                messages.add_message(request, messages.ERROR, "Whoops! There was an error updating the services "
-                                                              "for this event.")
-            if edits_services:
-                context['services_formset'] = services_formset
-    else:
-        if is_event2019:
-            if not instance:
-                try: 
-                    initial['pricelist'] = Pricelist.objects.get(is_default_pricelist=True)
-                except (Pricelist.DoesNotExist, Pricelist.MultipleObjectsReturned):
-                    initial['pricelist'] = Pricelist.objects.last()
-            if not instance and request.GET.get('group'):
-                group = EventGroup.objects.filter(pk=request.GET['group']).first()
-                if group is not None:
-                    initial.update(group=group, location=group.location_id, lnl_own=group.lnl_own)
-            if not instance and request.GET.get('program'):
-                program = Program.objects.filter(pk=request.GET['program']).first()
-                if program is not None:
-                    initial.update(program=program, billing_org=program.default_payer_id,
-                                   lnl_contact=program.lnl_contact_id)
-            if not instance and 'lnl_own' not in initial:
-                kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
-                initial['lnl_own'] = kind.default_lnl_own
-                if not initial.get('billing_org'):
-                    initial['billing_org'] = kind.default_payer_id
-            context['form'] = InternalEventForm2019(request_user=request.user, instance=instance, initial=initial)
-            if edits_services:
-                context['services_formset'] = mk_serviceinstance_formset(instance=instance)
-        else:
-            context['form'] = InternalEventForm(request_user=request.user, instance=instance)
-    if not instance:
-        context['kind_defaults'] = {
-            kind.pk: {'location': kind.default_location_id, 'lnl_own': kind.default_lnl_own,
-                      'start': kind.default_start and kind.default_start.strftime('%H:%M'),
-                      'end': kind.default_end and kind.default_end.strftime('%H:%M')}
-            for kind in EventKind.objects.filter(active=True)}
-    if instance:
-        context['msg'] = "Edit event"
-        if is_event2019 and not edits_services:
-            context['services_read_only'] = instance.serviceinstance_set.select_related('service')
-    else:
-        context['msg'] = "New event"
-
-    return render(request, 'form_crispy_event.html', context, status = 400 if request.method == 'POST' else 200)
-
-def clients_to_ask_about(user, event):
-    """The event's clients its requester isn't a member of, that this person may add people to."""
-    if event.contact is None:
-        return Organization.objects.none()
-    others = event.org.exclude(associated_users=event.contact).exclude(user_in_charge=event.contact)
-    return others.filter(pk__in=[org.pk for org in others if user.has_perm('events.edit_org_members', org)])
+def _tell_of_edit(event, editor, changed, had_projection):
+    """Email the VP, the Head Projectionist if it has or had projection, the Treasurer once it is reviewed, and tell each
+    crew chief who asked to hear about one of the fields that changed, by email, Slack or both."""
+    bcc = [settings.EMAIL_TARGET_VP_DB]
+    if had_projection or event.has_projection:
+        bcc.append(settings.EMAIL_TARGET_HP)
+    for lead in {lead.person for lead in event.leads}:
+        methods = clear_to_send(lead, editor, changed)
+        if lead.email and 'email' in methods:
+            bcc.append(lead.email)
+        if 'slack' in methods:
+            later(lambda lead=lead: slack(lead, "%s was just edited" % event.event_name,
+                                          content=event_edited_notification(event, editor, changed)))
+    subject, when = "Event edited", ""
+    if event.reviewed:
+        subject, when = "Reviewed event edited", " after the event was reviewed for billing"
+        bcc.append(settings.EMAIL_TARGET_T)
+    elif event.approved:
+        subject, when = "Confirmed event edited", " after the event was confirmed"
+    body = "The following event was edited by %s%s." % (editor.get_full_name(), when)
+    if changed:
+        body += "\nFields changed: " + ", ".join(changed)
+    to = [editor.email] if editor.email and 'email' in clear_to_send(editor, editor, changed) else []
+    later(lambda: EventEmailGenerator(event=event, subject=subject, to_emails=to, body=body, bcc=bcc).send())
 
 
 @login_required
@@ -227,10 +187,10 @@ def add_to_clients(request, id):
     """
     event = get_object_or_404(BaseEvent, pk=id)
     check_can_view(request.user, event)
-    clients = clients_to_ask_about(request.user, event)
-    if not clients:
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    form = AddToClientsForm(request.POST or None, person=event.contact, clients=clients)
+    asked = clients.not_members_of(event, request.user)
+    if not asked:
+        return HttpResponseRedirect(event.get_absolute_url())
+    form = AddToClientsForm(request.POST or None, person=event.contact, clients=asked)
     if request.method == 'POST' and form.is_valid():
         added = list(form.cleaned_data['clients'])
         for org in added:
@@ -238,98 +198,24 @@ def add_to_clients(request, id):
         if added:
             set_revision_comment('Added %s to %s' % (event.contact, ', '.join(org.name for org in added)), None)
             event.save()  # saving the event puts it in the event's history
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+        return HttpResponseRedirect(event.get_absolute_url())
     return render(request, 'event_step.html', {
         'title': "Add the requester to the client?", 'event': event, 'form': form, 'button': "Save", 'skip': "Not now",
         'sentence': "The event is saved. %s isn't a member of %s." % (
-            event.contact, "this client" if len(clients) == 1 else "these clients")})
+            event.contact, "this client" if len(asked) == 1 else "these clients")})
 
 
 @login_required
 def load_pricelist(request):
     """JSON of a price list's services, fees and discounts, so the event form can swap its choices when the price
     list changes. With no price list, everything enabled for 2019 events."""
-    pricelist_id = request.GET.get('pricelist')
-    if pricelist_id:
-        pricelist = Pricelist.objects.get(id=pricelist_id)
-        services_list = list(pricelist.services.all().values('id', 'longname'))
-        fees_list = list(pricelist.fees.all().values('id', 'name'))
-        discounts_list = list(pricelist.discounts.all().values('id', 'name'))
-
-        response_dict = {
-            'services': services_list,
-            'fees': fees_list,
-            'discounts': discounts_list
-        }
+    if request.GET.get('pricelist'):
+        pricelist = get_object_or_404(Pricelist, pk=request.GET['pricelist'] if request.GET['pricelist'].isdigit() else 0)
+        services, fees, discounts = pricelist.services, pricelist.fees, pricelist.discounts
     else:
-        services_list = list(Service.objects.filter(enabled_event2019=True).values('id', 'longname'))
-        fees_list = list(Fee.objects.all().values('id', 'name'))
-        discounts_list = list(Discount.objects.all().values('id', 'name'))
-        response_dict = {
-            'services': services_list,
-            'fees': fees_list,
-            'discounts': discounts_list
-        }
-
-    return JsonResponse(response_dict)
-    
-
-@login_required
-def duplicate_event(request, id):
-    """Copy a 2019 event to another date, once or as a series, picking what comes along (``events/copying.py``)."""
-    if not request.user.has_perm('events.add_raw_event'):
-        raise PermissionDenied
-    original = get_object_or_404(BaseEvent, pk=id)
-    if not isinstance(original, Event2019):
-        raise Http404("Cannot duplicate this event")
-    check_can_view(request.user, original)
-    form = CopyForm(request.POST or None, about=original, user=request.user, first=copying.first_day(original))
-    if request.method == 'POST' and form.is_valid():
-        data, what = form.cleaned_data, form.what()
-        what.ip = request.META.get('REMOTE_ADDR')
-        set_revision_comment('Copied from %s' % original, None)
-        days = copying.series(form.days, data['repeat'], data['count']) if data['repeat'] else [form.days]
-        copies = [copying.copy_event(original, day, what, request.user, name=data['name'], location=data['location'],
-                                     rescheduled=data.get('rescheduled', False)) for day in days]
-        copying.tell(what.people)
-        _say_copied(request, copies)
-        return HttpResponseRedirect(reverse('events:detail', args=(copies[0].id,)))
-    return render(request, 'event_copy.html', {'form': form, 'event': original, 'about': original})
-
-
-def _say_copied(request, copies):
-    """What was made, and any booked service with no price on today's list."""
-    if len(copies) == 1:
-        messages.success(request, "Copied. Check it over: it's a new event with its own status.")
-    else:
-        messages.success(request, "Made %d events, from %s to %s." % (
-            len(copies), copies[0].datetime_nice, copies[-1].datetime_nice))
-    unpriced = copying.not_on_the_list(copies[0])
-    if unpriced:
-        messages.warning(request, "Today's price list has no price for %s, so it's at its old base price." %
-                         ', '.join(sorted(set(unpriced))))
-
-
-@login_required
-def duplicate_group(request, id):
-    """Copy a group and all its events to other dates."""
-    if not (request.user.has_perm('events.add_raw_event') and request.user.has_perm('events.edit_event_groups')):
-        raise PermissionDenied
-    original = get_object_or_404(EventGroup, pk=id)
-    events = copying.events_to_copy(original)
-    if not events:
-        messages.error(request, "There are no events in this group to copy.")
-        return HttpResponseRedirect(original.get_absolute_url())
-    form = CopyForm(request.POST or None, about=original, user=request.user, first=copying.first_day(original))
-    if request.method == 'POST' and form.is_valid():
-        what = form.what()
-        what.ip = request.META.get('REMOTE_ADDR')
-        set_revision_comment('Copied from %s' % original, None)
-        copy, made = copying.copy_group(original, form.days, what, request.user, form.cleaned_data['name'])
-        copying.tell(what.people)
-        _say_copied(request, made)
-        return HttpResponseRedirect(copy.get_absolute_url())
-    return render(request, 'event_copy.html', {'form': form, 'group': original, 'about': original, 'events': events})
+        services, fees, discounts = Service.objects.filter(enabled_event2019=True), Fee.objects, Discount.objects
+    return JsonResponse({'services': list(services.values('id', 'longname')), 'fees': list(fees.values('id', 'name')),
+                         'discounts': list(discounts.values('id', 'name'))})
 
 
 def clear_to_send(to, triggered_by, fields_edited):

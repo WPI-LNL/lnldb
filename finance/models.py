@@ -47,7 +47,7 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
-from data.storage import PrivateFieldFile, PrivateFileField
+from data.storage import PrivateFieldFile, PrivateFileField, delete_files_with_rows, random_file_name
 from finance.checks import check, note_override, trip
 
 # ---------------------------------------------------------------------------
@@ -4501,6 +4501,12 @@ class MultiBilling(ISDRecord):
         return '%s event%s for %s' % (count, '' if count == 1 else 's',
                                       self.org.retname if self.org_id else 'no client')
 
+    @property
+    def group(self):
+        """ The group of events it bills, when every event on it is in the same one, else ``None``. """
+        groups = {event.group for event in self.events.select_related('group')}
+        return groups.pop() if len(groups) == 1 else None
+
     def breakdown(self):
         """
         What the bill comes to, line by line, as a dict.
@@ -4626,8 +4632,18 @@ class BillingEmail(models.Model):
         db_table = 'events_billingemail'
 
 
+def sent_invoice_name(instance, filename):
+    """ Where an emailed invoice is kept: a name nobody can guess. """
+    return 'finance/invoices/' + random_file_name(filename)
+
+
 class MultiBillingEmail(models.Model):
-    """ An email that sent a multi-bill to its client """
+    """
+    An email that sent a multi-bill to its client, with the invoice exactly as
+    it went out. The bill's own PDF is drawn again each time it is opened, so
+    this is the only copy of what the client was told. Emails from before
+    invoices were kept have none.
+    """
     multibilling = models.ForeignKey(MultiBilling, on_delete=models.CASCADE)
     subject = models.CharField(max_length=128)
     message = models.TextField()
@@ -4636,6 +4652,10 @@ class MultiBillingEmail(models.Model):
     email_to_orgs = models.ManyToManyField('events.Organization',
                                            db_table='events_multibillingemail_email_to_orgs')
     sent_at = models.DateTimeField(null=True)
+    invoice = PrivateFileField(upload_to=sent_invoice_name, blank=True, editable=False)
+
+    def private_file_url(self):
+        return reverse('finance:multibill-sent-pdf', args=[self.pk])
 
     def __str__(self):
         return 'MultiBilling email sent %s for %s' % (
@@ -4644,6 +4664,9 @@ class MultiBillingEmail(models.Model):
 
     class Meta:
         db_table = 'events_multibillingemail'
+
+
+delete_files_with_rows(MultiBillingEmail, 'invoice')
 
 
 @reversion.register()

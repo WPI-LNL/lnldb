@@ -32,7 +32,7 @@ from pypdf import PdfReader, PdfWriter
 from weasyprint import HTML
 
 from data.tests.util import ViewTestCase
-from events.models import Document, EventArbitrary, Organization, Pricelist
+from events.models import Document, EventArbitrary, EventGroup, Organization, Pricelist
 from events.tests.generators import mark, Event2019Factory, EventFactory, OrgFactory, UserFactory
 from finance.billing_forms import MultiBillChargeForm, MultiBillForm, billable_events
 from finance.calculators import event_financials, revenue_by_client
@@ -426,6 +426,26 @@ class BillingViewTests(ViewTestCase):
         self.assertIsNotNone(b.multibillingemail_set.get().sent_at)
         self.assertEqual([(name, kind) for name, _, kind in mail.outbox[-1].attachments],
                          [("spring-films-bill.pdf", "application/pdf")])
+        self.assertFalse(Document.objects.exists())  # its events are in no group, so it is only kept here
+        sent = b.multibillingemail_set.get()
+        self.assertTrue(sent.invoice.name.startswith('finance/invoices/'))
+        self.assertOk(self.client.get(sent.invoice.url), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_event_billing"))
+        response = self.client.get(sent.invoice.url)
+        self.assertEqual(b''.join(response.streaming_content), sent.invoice.read())
+        self.assertIn('spring-films-bill.pdf', response['Content-Disposition'])
+        self.assertContains(self.client.get(reverse("finance:multibill-detail", args=[b.pk])), sent.invoice.url)
+
+        # A group's bill is kept on the group's page, as it was sent
+        group = EventGroup.objects.create(name="Dune", payer=self.org)
+        self.e.group = group
+        self.e.save()
+        with mock.patch('finance.views.billing.write_weasyprint_pdf', blank_page):
+            self.client.post(reverse("finance:multibill-email", args=[b.pk]), valid_data)
+        document = Document.objects.get()
+        b.refresh_from_db()
+        self.assertEqual((document.group, document.kind, document.total, document.sent_to),
+                         (group, 'invoice', b.amount, self.user.email))
 
 
 class MultiBillInvoiceTests(TestCase):

@@ -5,7 +5,10 @@ from django.contrib.auth.models import Permission
 from django.forms.formsets import formset_factory
 from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Factory, EventFactory, LocationFactory,
                                      ServiceFactory, ServiceInstanceFactory, UserFactory)
-from events.models import Organization, Event2019, Projection
+from events import pricing
+from events.crew import categories_on
+from events.models import (Organization, Event2019, Pricelist, Projection, ServicePrice, events_with_projection,
+                           projection_only_events)
 from django.utils import timezone
 from . import models, forms, views
 import datetime
@@ -371,8 +374,8 @@ class ProjViewTest(ViewTestCase):
         }
         empty_formset = formset(data=empty_data)
         for form in empty_formset:
-            output = form.save_objects(user=self.user, contact=self.user, org=org, location=room, service=screen,
-                                       ip=None)
+            output = form.save_objects(self.user, {'showing': 'client', 'contact': self.user, 'billing': org,
+                                                   'location': room, 'service': screen})
             self.assertEqual(output, [])
 
         # Give permissions to approve event
@@ -453,15 +456,44 @@ class ProjViewTest(ViewTestCase):
 
         week = {'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True}
 
-        def make(**who):
+        def make(**basics):
             return forms.DateEntryFormSetBase(data=week).save_objects(
-                user=self.user, contact=self.user, location=room, ip='127.0.0.1', **who)[0]
-        own = make(org=None, service=None, lnl_own=True)
+                self.user, dict({'contact': self.user, 'location': room}, **basics), ip='127.0.0.1')[0]
+        own = make(showing='lnl')
         self.assertEqual((own.lnl_own, own.billing_org, own.billed_in_bulk, own.serviceinstance_set.count()),
                          (True, None, False, 0))
         self.assertEqual(own.no_bill_needed.reason, 'lnl')
-        theirs = make(org=org, service=service, sga_funded=True)
+        # It has no service, and is projection all the same
+        self.assertTrue(own.has_projection)
+        self.assertEqual((events_with_projection([own.pk]), projection_only_events([own.pk])), ({own.pk}, {own.pk}))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'),
+                                       Permission.objects.get(codename='view_hidden_event'))
+        self.assertContains(self.client.get(reverse('projection:movies')), 'Dune')
+        self.assertEqual([category.name for category in categories_on(own)], ['Projection'])
+        theirs = make(showing='client', billing=org, service=service, sga_funded=True)
         self.assertEqual((theirs.billing_org, theirs.is_sga_funded, theirs.billed_in_bulk), (org, True, True))
+
+    def test_movies_for_a_client_follow_the_price_list_and_carry_the_rights(self):
+        service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True), base_cost=50)
+        listed = Pricelist.objects.create(name='FY27', is_default_pricelist=True)
+        ServicePrice.objects.create(pricelist=listed, service=service, cost=51)
+        org = Organization.objects.create(name="Film Club", phone="1", user_in_charge=self.user)
+        details = {'contact': str(self.user.pk), 'location': str(LocationFactory().pk), 'date_first': '2030-01-01',
+                   'date_second': '2030-01-14', 'showing': 'client', 'billing': str(org.pk), 'service': str(service.pk)}
+        self.assertIn('rights_cost', forms.BulkCreateForm(data=dict(details, gets_rights='on')).errors)
+        form = forms.BulkCreateForm(data=dict(details, gets_rights='on', rights_cost='450'))
+        self.assertTrue(form.is_valid(), form.errors)
+        week = forms.DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True,
+                                                'friday': True})
+        friday, saturday = week.save_objects(self.user, form.cleaned_data, ip='127.0.0.1')
+        self.assertLess(friday.datetime_start, saturday.datetime_start)
+        # Once for the weekend, on the first showing, at cost
+        self.assertEqual([(rental.name, rental.totalcost) for rental in friday.rentals.all()], [('Showing rights: Dune', 450)])
+        self.assertFalse(saturday.rentals.exists())
+        self.assertEqual((friday.cost_total, saturday.cost_total), (501, 51))
+        friday.is_sga_funded = True
+        self.assertEqual(friday.cost_total, 450)  # SGA covers the showing, never the rights
+        self.assertEqual(pricing.problems(friday), [])
 
     def test_get_saturdays_for_range(self):
         # Test no Saturday in range

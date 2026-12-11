@@ -26,12 +26,12 @@
         <div class="card mb-3 lnl-form-page">
             <div class="card-header"><h2 class="card-title"><a href="{% url 'events:detail' call.event.pk %}">{{ call.event.event_name }}</a></h2></div>
             <div class="card-body">
-                <p class="mb-1"><strong>{{ call.as }}</strong>{% if call.note %} · {{ call.note }}{% endif %}</p>
-                <p class="mb-1">{% if call.called %}Be there at{% else %}From{% endif %} {% if call.event.time_unknown and not call.called %}{{ call.event.datetime_nice }}{% else %}{{ call.at|when }}{% endif %}, {{ call.event.location }}</p>
+                <p class="mb-1"><strong>{{ call.job }}</strong>{% if call.note %} · {{ call.note }}{% endif %}</p>
+                <p class="mb-1">{% if call.called %}Be there at{% else %}From{% endif %} {% if call.event.time_unknown and not call.called %}{{ call.event.datetime_nice }}{% else %}{{ call.start|when }}{% endif %}, {{ call.event.location }}</p>
                 {% for part in call.parts %}
                     <div class="text-body-secondary">{{ part.name }}: {{ part.start|daterange:part.end }}{% if part.location %}, {{ part.location }}{% endif %}</div>
                 {% endfor %}
-                {% if call.signup %}<a href="{% url 'events:sign-up' call.event.pk %}">Change or cancel</a>{% endif %}
+                {% if call.signed_up %}<a href="{% url 'events:sign-up' call.event.pk %}">Change or cancel</a>{% endif %}
             </div>
         </div>
     {% empty %}

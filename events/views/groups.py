@@ -13,7 +13,7 @@ from events import documents, groups, reports
 from events.forms import EventGroupForm, ProgramForm, StepForm
 from events.models import BaseEvent, EventGroup, Program
 from events.workflow import Refused
-from events.states import NOT_OFF, State
+from events.states import NOT_OFF, SETTLED, State
 from helpers.revision import set_revision_comment
 
 
@@ -71,6 +71,7 @@ def group(request, id):
         'costs': costs_of(item.events.all()) if sees_money else [], 'several': True,
         'sees_money': sees_money, 'total': groups.total(events) if sees_money else None,
         'can_review': user.has_perm('events.review_event') and not item.reviewed_on and events,
+        'review_due': bool(events) and all(event.over or event.state in SETTLED for event in events),
         'bill_url': groups.bill_address(item) if user.has_perm('events.bill_event') else None})
 
 
@@ -108,7 +109,11 @@ def edit_group(request, id=None):
         if id:
             set_revision_comment('Changed with the group "%s"' % item, None)
             moved = form.cleaned_data.get('move_events') and 'location' in form.changed_data
-            groups.apply(item, request.user, old_location=old_location if moved else None)
+            left = groups.apply(item, request.user, old_location=old_location if moved else None)
+            if left:
+                messages.info(request, "%d event%s already closed or called off, so %s as %s." % (
+                    left, ' is' if left == 1 else 's are', 'it stays' if left == 1 else 'they stay',
+                    'it was' if left == 1 else 'they were'))
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     return _edit(request, form, "Edit group" if id else "New group", item, 'events:group')
 
@@ -123,7 +128,7 @@ def add_to_group(request, id):
     asked = request.GET.get('q', '').strip()
     found = soon.filter(event_name__icontains=asked)[:30] if asked else soon[:30]
     if request.method == 'POST':
-        added = 0
+        added, had_review = 0, item.reviewed_on is not None
         for event in BaseEvent.objects.filter(pk__in=request.POST.getlist('events')):
             try:
                 set_revision_comment('Added to the group "%s"' % item, None)
@@ -133,6 +138,8 @@ def add_to_group(request, id):
                 messages.error(request, str(refusal))
         if added:
             messages.info(request, "Added %d event%s." % (added, '' if added == 1 else 's'))
+            if had_review:
+                messages.warning(request, "The group had been reviewed. Review it again, with what was added.")
         return HttpResponseRedirect(reverse('events:group', args=[item.pk]))
     return render(request, 'event_group_add.html', {'group': item, 'events': found, 'asked': asked})
 
@@ -141,7 +148,7 @@ def add_to_group(request, id):
 @permission_required('events.edit_event_groups', raise_exception=True)
 @require_POST
 def leave_group(request, id):
-    """Take an event out of its group. It keeps its place and payer."""
+    """Take an event out of its group. It keeps its place and payer, and stays LNL's own if the group's were."""
     event = get_object_or_404(BaseEvent, pk=id)
     item = event.group
     if item is None:
@@ -149,6 +156,9 @@ def leave_group(request, id):
     try:
         set_revision_comment('Taken out of the group "%s"' % item, None)
         groups.join(event, None, request.user)
+        messages.info(request, "Took %s out. It keeps its place%s." % (
+            event.event_name, ", and is still marked LNL's own, so nobody is billed. Change that on its page if someone pays"
+            if event.lnl_own else " and payer"))
     except Refused as refusal:
         messages.error(request, str(refusal))
     return HttpResponseRedirect(reverse('events:group', args=[item.pk]))

@@ -5,7 +5,6 @@ work happens in the site; the admin is for reference data (price lists, services
 """
 import datetime
 
-from django import forms
 from django.contrib import admin, messages
 from django.db.models import Q
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
@@ -183,13 +182,11 @@ class LooksLikeAnotherKind(admin.SimpleListFilter):
 
 
 def change_kind(kind):
-    """An admin action that gives the chosen events a kind. An event nobody set a visibility for, and that is already
-    approved, takes the new kind's."""
+    """An admin action that gives the chosen events a kind (``BaseEvent.follow_kind`` says who can see them then)."""
     def action(modeladmin, request, queryset):
         for event in queryset:
-            event.kind, event.subtype = kind, None
-            if event.approved:
-                event.publish()
+            was, event.kind, event.subtype = event.kind, kind, None
+            event.follow_kind(was)
             event.save()
         messages.success(request, "%d events are now %s." % (len(queryset), kind))
     action.short_description = "Change kind to %s" % kind

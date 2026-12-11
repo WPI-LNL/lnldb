@@ -73,7 +73,8 @@ class PdfViewTest(TestCase):
     def test_get_category_data(self):
         event_data = {
             'event': self.e,
-            'is_event2019': False
+            'is_event2019': False,
+            'has_crew_sheet': False,
         }
         response = views.get_category_data(self.e)
         self.assertEqual(response, event_data)
@@ -82,6 +83,7 @@ class PdfViewTest(TestCase):
         event_data = {
             'event': self.e3,
             'is_event2019': True,
+            'has_crew_sheet': False,
             'categories_data': [
                 {
                     'category': self.category,

@@ -14,24 +14,26 @@
                         <h3>Contact</h3>
                         <ul class="list-unstyled">
                             <li>{{ event.org.all|join:", " }}</li>
-                            <li>{{ event.person_name }}</li>
-                            <li>{{ event.contact_phone }}</li>
-                            <li>{{ event.contact_email }}</li>
-                            <li>{{ event.contact_addr }}</li>
+                            {% if event.contact %}
+                            <li>{{ event.contact }}</li>
+                            <li>{{ event.contact.phone|default_if_none:"" }}</li>
+                            <li>{{ event.contact.email }}</li>
+                            <li>{{ event.contact.addr|default_if_none:"" }}</li>
+                            {% endif %}
                         </ul>
                     </td>
                     <td class="tdright" width="65%">
                         <h3>Organization</h3>
-                        {% if event.firstorg %}
+                        {% with org=event.org.all.0 %}{% if org %}
                         <ul class="list-unstyled">
-                            <li>{{ event.firstorg.name }}</li>
-                            <li>{{ event.firstorg.exec_email }}</li>
-                            <li>{{ event.firstorg.phone }}</li>
-                            <li>Contact: {{ event.firstorg.user_in_charge }}</li>
+                            <li>{{ org.name }}</li>
+                            <li>{{ org.exec_email|default_if_none:"" }}</li>
+                            <li>{{ org.phone }}</li>
+                            <li>Contact: {{ org.user_in_charge }}</li>
                         </ul>
                         {% else %}
                             No Organizations listed.
-                        {% endif %}
+                        {% endif %}{% endwith %}
                     </td>
                 </tr>
             </table>
@@ -191,6 +193,16 @@
                     </td>
                 </tr>
                 {% endif %}
+                {% if event.time_unknown %}
+                <tr>
+                    <th class="tdl41" align="left">
+                        Date
+                    </th>
+                    <td class="tdl42">
+                        {{ event.datetime_nice }}
+                    </td>
+                </tr>
+                {% else %}
                 <tr>
                     <th class="tdl41" align="left">
                         Start Date
@@ -223,6 +235,7 @@
                         {{ event.datetime_end|localtime|time:"TIME_FORMAT" }}
                     </td>
                 </tr>
+                {% endif %}
                 <tr>
                     <td  colspan="2">
                         <hr>

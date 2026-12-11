@@ -47,6 +47,7 @@ Events
 .. toctree::
     :maxdepth: 1
 
+    events/whats-new
     events/calendar
     events/checkin
     events/event-details

@@ -15,10 +15,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventGroup, Position
-from events.states import State
+from events.states import OFF, OVER
 
-#: The statuses of an event that is over, so its reports are due.
-OVER = (State.HAPPENED, State.REVIEWED, State.CLOSED)
 #: The shortest report that can be handed in.
 SHORTEST = 20
 #: Reminders go this many days after the event.
@@ -59,7 +57,7 @@ def duties(over=True, **which):
     ``person=user`` or ``event__group=group``. Only events that are over count, unless ``over`` is false. A group counts
     as over once none of its events are still to come."""
     leads = Position.objects.filter(role__is_lead=True, person__isnull=False, event__kind__needs_cc_report=True, **which) \
-        .exclude(event__state__in=(State.CANCELLED, State.DECLINED)).exclude(event__costs_billed=True) \
+        .exclude(event__state__in=OFF).exclude(event__costs_billed=True) \
         .select_related('person', 'event', 'from_group').order_by('event__datetime_end')
     found, groups = {}, {}
     for position in leads:
@@ -82,7 +80,7 @@ def duties(over=True, **which):
     if groups:
         groups = {group.pk: group for group in EventGroup.objects.filter(pk__in=groups)}
         ahead = set(BaseEvent.objects.filter(group__in=groups, kind__needs_cc_report=True).exclude(
-            state__in=(*OVER, State.CANCELLED, State.DECLINED)).values_list('group', flat=True)) if over else set()
+            state__in=(*OVER, *OFF)).values_list('group', flat=True)) if over else set()
         for key in [key for key in found if key[0] == 'group']:
             if key[1] in ahead:
                 del found[key]

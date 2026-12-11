@@ -5,8 +5,8 @@
   ``PersonalFeed`` is each person's own address for their calls, the members' calendar or exec's. A calendar app can't
   sign in, so its address has a key only they have, and what it gives follows their permissions at the time. All are
   cached for 15 minutes.
-- **JSON** for the calendar view of each event list status (``*CalJsonView``), filtered by the person's
-  permissions and the projection filter, plus a public one with no login.
+- **JSON** the calendars draw: ``ListCalJsonView`` for the one beside each event list, ``EverythingCalJsonView`` for the
+  Calendar page, and a public one with no login.
 - **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
   meeting invites.
 
@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import icalendar
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
@@ -34,11 +35,13 @@ from django_ical.views import ICalFeed
 
 from accounts.models import UserPreferences
 from events import entries
+from events.lists import LISTS
 from events.models import (BaseEvent, CalendarNote, EventOccurrence, events_with_projection, projection_filter)
-from events.states import LOCKED, UNDECIDED, UNDER_WAY, State
+from events.states import LOCKED
 from events.visibility import Visibility, public, visible_to
-from helpers.mixins import HasPermMixin
+from helpers.mixins import LoginRequiredMixin
 
+JSON = 'application/json'
 
 
 class BaseFeed(ICalFeed):
@@ -110,127 +113,60 @@ class PersonalFeed(BaseFeed):
         return self.WHICH[which](user)
 
 
-class BaseCalJsonView(HasPermMixin, View):
-    """Calendar JSON for an event list status. Subclasses pass the events; this removes the ones the person may not
-    see, applies the projection filter (``hide``, ``only`` or ``show``) and the dates the calendar asks for, and adds
-    the calendar notes."""
-    perms = ['events.view_events']
+class ListCalJsonView(LoginRequiredMixin, View):
+    """The calendar beside one of the event lists (``events/lists.py``): the same events the list holds that the person may
+    see, the projection choice (``hide``, ``only`` or ``show``), the dates the calendar asks for, and the calendar notes."""
     http_method_names = ['get']
 
-    def get(self, request, queryset, *args, **kwargs):
-        queryset = visible_to(request.user, queryset)
-        projection = 'show'
-        if request.GET.get('projection'):
-            projection = request.GET.get('projection')
-        elif request.COOKIES.get('projection'):
-            projection = request.COOKIES.get('projection')
-        queryset = projection_filter(queryset, projection)
-        from_date = request.GET.get('start', False)
-        to_date = request.GET.get('end', False)
-        response = HttpResponse(generate_cal_json(queryset, from_date, to_date, CalendarNote.for_user(request.user)))
+    def get(self, request, status):
+        which = LISTS.get(status)
+        if which is None:
+            raise Http404
+        if not request.user.has_perm(which.perm):
+            raise PermissionDenied
+        events = projection_filter(visible_to(request.user, which.events()),
+                                   request.GET.get('projection') or request.COOKIES.get('projection'))
+        first, last = asked_for(request)
+        found = entries.with_occurrences(_between(events, first, last))
+        response = HttpResponse(json.dumps(
+            _fields(found) + _note_fields(CalendarNote.for_user(request.user), first, last)), content_type=JSON)
         if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
             response.set_cookie('projection', request.GET['projection'])
         return response
 
 
 class PublicFacingCalJsonView(View):
-    """The public calendar: Public events that haven't ended, and public calendar notes. No login, so it doesn't
-    inherit ``BaseCalJsonView``."""
+    """The public calendar: Public events that haven't ended, with no occurrences, and public calendar notes. No login."""
     http_method_names = ['get']
 
     def get(self, request, *args, **kwargs):
-        queryset = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED))
-
-        from_date = request.GET.get('start', False)
-        to_date = request.GET.get('end', False)
+        events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED))
+        first, last = asked_for(request)
         notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
-        return HttpResponse(generate_cal_json_publicfacing(queryset, from_date, to_date, notes))
+        return HttpResponse(json.dumps(
+            _fields(_between(events, first, last), escaped=True) + _note_fields(notes, first, last)), content_type=JSON)
 
 
-class FindChiefCalJsonView(BaseCalJsonView):
-    """Open events with fewer crew chiefs than service categories."""
-
-    def get(self, request, *args, **kwargs):
-        from events.views.list import needs_chief
-        queryset = needs_chief(BaseEvent.objects.filter(UNDER_WAY))
-        return super(FindChiefCalJsonView, self).get(request, queryset)
-
-
-class EverythingCalJsonView(BaseCalJsonView):
+class EverythingCalJsonView(LoginRequiredMixin, View):
     """Everything on one calendar: what LNL is doing, meetings and notes. ``?undecided=1`` adds events still being decided,
     for exec, and ``?hours=1`` adds office hours."""
+    http_method_names = ['get']
 
-    def get(self, request, *args, **kwargs):
-        first, last = (timestamp_to_datetime(request.GET[name]).date() if request.GET.get(name) else None
-                       for name in ('start', 'end'))
+    def get(self, request):
+        if not request.user.has_perm('events.view_events'):
+            raise PermissionDenied
+        first, last = (moment and _day(moment) for moment in asked_for(request))
         which = entries.for_exec if request.GET.get('undecided') else entries.for_members
         found = [entry for entry in which(request.user, first) if last is None or _day(entry.cal_start()) <= last]
         if request.GET.get('hours'):
             found += entries.hours(request.user, first, last)
-        return HttpResponse(json.dumps(_fields(found)), content_type='application/json')
-
-
-class StateCalJsonView(BaseCalJsonView):
-    """The events with one of these statuses, beside the list of the same."""
-    states = ()
-
-    def get(self, request, *args, **kwargs):
-        return super().get(request, BaseEvent.objects.filter(state__in=self.states))
-
-
-class NeverSettledCalJsonView(BaseCalJsonView):
-    """Requests whose date passed without an answer."""
-    perms = ['events.approve_event']
-
-    def get(self, request, *args, **kwargs):
-        return super().get(request, BaseEvent.objects.filter(state__in=UNDECIDED, datetime_end__lt=timezone.now()))
-
-
-class OpenCalJsonView(BaseCalJsonView):
-    """Approved events that aren't closed or cancelled."""
-
-    def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(UNDER_WAY).distinct()
-        return super(OpenCalJsonView, self).get(request, queryset)
-
-
-class UnreviewedCalJsonView(BaseCalJsonView):
-    """Finished events waiting for review."""
-    perms = ['events.review_event']
-
-    def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(state__in=(State.CONFIRMED, State.HAPPENED)) \
-            .filter(datetime_end__lte=timezone.now()) \
-            .distinct()
-        return super(UnreviewedCalJsonView, self).get(request, queryset)
-
-
-class ClosedCalJsonView(BaseCalJsonView):
-    """Closed events."""
-
-    def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(state__in=LOCKED)
-        return super(ClosedCalJsonView, self).get(request, queryset)
-
-
-class AllCalJsonView(BaseCalJsonView):
-    """Every event the person can see."""
-
-    def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.distinct()
-        return super(AllCalJsonView, self).get(request, queryset)
-    
-class AllFutureCalJsonView(BaseCalJsonView):
-    """Every event the person can see that hasn't ended."""
-
-    def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.distinct().filter(datetime_end__gte=timezone.now())
-        return super(AllFutureCalJsonView, self).get(request, queryset)
+        return HttpResponse(json.dumps(_fields(found)), content_type=JSON)
 
 
 def _cal_classes(event, films):
-    """The CSS classes that colour a calendar event: its status, and the purple bar if its id is in ``films``."""
-    return 'cal-status-' + slugify(event.status) + (' cal-projection' if event.pk in films else '')
+    """The CSS classes that colour a calendar event: its status, and the purple bar if its id is in ``films``. One LNL isn't
+    doing isn't waiting for anything, whatever status it was left at."""
+    return 'cal-status-' + ('other' if event.not_ours else slugify(event.status)) + (' cal-projection' if event.pk in films else '')
 
 
 def _iso(moment):
@@ -263,57 +199,43 @@ def _fields(found, escaped=False):
     return out
 
 
-def _note_fields(notes, from_date, to_date):
+def _note_fields(notes, first, last):
     """Calendar JSON for calendar notes: all-day entries, in the range the calendar asked for."""
-    start = timestamp_to_datetime(from_date) if from_date else None
-    end = timestamp_to_datetime(to_date) if to_date else None
-    if start:
-        notes = notes.filter(end__gte=start.date())
-    if end:
-        notes = notes.filter(start__lte=end.date())
+    if first:
+        notes = notes.filter(end__gte=_day(first))
+    if last:
+        notes = notes.filter(start__lte=_day(last))
     return [{"id": note.cal_guid(), "title": conditional_escape(note.cal_name()), "allDay": True,
              "className": "cal-note", "start": note.cal_start().isoformat(), "end": note.cal_end().isoformat(),
              "description": ""} for note in notes]
 
 
-def _between(events, from_date, to_date):
+def _between(events, first, last):
     """The events in the range the calendar asked for. It starts 30 days early so events already under way show."""
-    if from_date:
-        early = datetime.timedelta(days=30 if to_date else 0)
-        events = events.filter(datetime_start__gte=timestamp_to_datetime(from_date) - early)
-    if to_date:
-        events = events.filter(datetime_start__lte=timestamp_to_datetime(to_date))
+    if first:
+        early = datetime.timedelta(days=30 if last else 0)
+        events = events.filter(datetime_start__gte=first - early)
+    if last:
+        events = events.filter(datetime_start__lte=last)
     return events
 
 
-def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None, notes=None):
-    """Calendar JSON for the public calendar: names and descriptions escaped, no occurrences."""
-    found = _fields(_between(queryset, from_date, to_date), escaped=True)
-    return json.dumps(found + (_note_fields(notes, from_date, to_date) if notes is not None else []))
+def asked_for(request):
+    """The first and last moment a calendar asks for (``start`` and ``end``), each None if it is missing or makes no
+    sense."""
+    return [moment_from(request.GET.get(name)) for name in ('start', 'end')]
 
 
-def generate_cal_json(queryset, from_date=None, to_date=None, notes=None):
-    """Calendar JSON for the calendar beside a list: each event and its shown occurrences, coloured by status."""
-    found = _fields(entries.with_occurrences(_between(queryset, from_date, to_date)))
-    return json.dumps(found + (_note_fields(notes, from_date, to_date) if notes is not None else []))
-
-
-def timestamp_to_datetime(timestamp):
-    """
-    A calendar's start or end parameter as a datetime: seconds or milliseconds since 1970, or an ISO date.
-    Anything that isn't a string gives "".
-    """
-    if isinstance(timestamp, str):
-
-        if len(timestamp) == 13:
-            timestamp = int(timestamp) / 1000
-
-        try:
-            return timezone.make_aware(timezone.datetime.fromtimestamp(float(timestamp)))
-        except ValueError:
-            return datetime.datetime.fromisoformat(timestamp)
-    else:
-        return ""
+def moment_from(text):
+    """A calendar's start or end as a time: seconds or milliseconds since 1970, or an ISO date. None for anything else."""
+    try:
+        if text and text.lstrip('-').replace('.', '', 1).isdigit():
+            seconds = float(text) / (1000 if len(text) == 13 else 1)
+            return datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc)
+        moment = datetime.datetime.fromisoformat(text) if text else None
+        return timezone.make_aware(moment) if moment and timezone.is_naive(moment) else moment
+    except (ValueError, OverflowError, OSError):
+        return None
 
 
 class EventAttendee(object):

@@ -11,8 +11,9 @@ from collections import namedtuple
 from django.db import transaction
 from django.utils import timezone
 
+from events import checkin
 from events.models import BaseEvent, EventKind, StatusChange
-from events.states import PATH, UNDECIDED, State
+from events.states import OFF, PATH, UNDECIDED, State
 
 APPROVE, ACCEPT, DECLINE = 'events.approve_event', 'events.accept_event', 'events.decline_event'
 CANCEL, REVIEW, CLOSE = 'events.cancel_event', 'events.review_event', 'events.close_event'
@@ -45,10 +46,14 @@ class Refused(Exception):
 
 def status_before(event):
     """The status an event had before the one it has now, from the log. What Reopen and Unreview go back to."""
-    entry = event.status_changes.filter(to_state=event.state).exclude(from_state=event.state).first()
+    entries = event.status_changes.filter(to_state=event.state).exclude(from_state=event.state)
     if event.state == State.REVIEWED:
         # Reopening a closed event isn't a review; look for the review itself.
-        entry = event.status_changes.filter(to_state=State.REVIEWED).exclude(from_state__in=('', State.CLOSED)).first()
+        entries = entries.exclude(from_state__in=('', State.CLOSED))
+    elif event.state in OFF:
+        # Nor is undoing the review of a cancelled event's costs calling it off.
+        entries = entries.exclude(from_state=State.REVIEWED)
+    entry = entries.first()
     if entry is not None and entry.from_state:
         return State(entry.from_state)
     if event.state == State.REVIEWED:
@@ -63,8 +68,8 @@ def reopen_choices(event):
 
 
 def is_billed(event):
-    """Whether a bill or multi-bill covers the event."""
-    return event.billings.exists() or event.multibillings.exists()
+    """Whether a bill or multi-bill covers the event. One that isn't saved yet has none."""
+    return event.pk is not None and (event.billings.exists() or event.multibillings.exists())
 
 
 def moves(event):
@@ -72,7 +77,7 @@ def moves(event):
     found = dict(MOVES[event.state])
     if event.state == State.REVIEWED and not is_billed(event):
         found[status_before(event)] = REVIEW
-    if event.state in (State.CANCELLED, State.DECLINED):
+    if event.state in OFF:
         found.update({state: REOPEN for state in reopen_choices(event)})
     return found
 
@@ -88,7 +93,7 @@ def warnings_for(event, to):
     from events import pricing
     from events.documents import accepted_quote
     found = []
-    if to == State.CONFIRMED and event.state in (*UNDECIDED, State.CANCELLED, State.DECLINED):
+    if to == State.CONFIRMED and event.state in (*UNDECIDED, *OFF):
         if event.kind.billable and not event.billing_org_id and not event.lnl_own:
             found.append(Caution('It has no payer, so there is nobody to bill.', True))
         if event.time_unknown and event.kind.times_required:
@@ -96,7 +101,8 @@ def warnings_for(event, to):
         if event.lnl_contact_id is None and event.kind.needs_crew:
             found.append(Caution('It has no LNL contact.', True))
         if event.kind.billable and not event.lnl_own and not accepted_quote(event):
-            found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate.", False))
+            found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate. Say how they "
+                                 "agreed.", True))
     if to == State.REVIEWED and event.state != State.CLOSED:
         found += [Caution(problem, True) for problem in pricing.problems(event)]
         if event.state == State.CANCELLED:
@@ -115,19 +121,35 @@ def warnings_for(event, to):
             if forgot:
                 found.append(Caution('%d %s never checked out, so their hours are missing.' % (
                     forgot, 'person' if forgot == 1 else 'people'), False))
+    if to == State.CLOSED:
+        from finance.billing import money_left
+        left = money_left(event)
+        if left:
+            found.append(Caution(left, True))
+        if checkin.not_over(BaseEvent.objects.filter(pk=event.pk)).exists():
+            found.append(Caution("It isn't over yet. Once it's closed, nobody can sign up for it, check in or check out.",
+                                 True))
     if event.state == State.CLOSED and event.paid:
         found.append(Caution('It has a paid bill. Reopening unlocks the event but changes nothing about the bill.',
                              True))
     return found
 
 
-def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, tell_contact=False, quiet=False):
+def logged(note, cautions):
+    """What the log keeps when someone goes ahead: their reason, and what they were warned about."""
+    return '\n'.join(part for part in (note, 'Warned: ' + ' '.join(caution.text for caution in cautions) if cautions else '')
+                     if part)
+
+
+def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, tell_contact=False, quiet=False,
+         cautions=()):
     """Give ``event`` the status ``to`` and log it. ``user`` is None for a scheduled job. Saves the event, with any
     other change already made to it. Raises ``Refused`` if the event can't go there from where it is.
 
     ``called_off_by`` is ``client`` or ``lnl``, for a cancelled event. ``keep_hidden`` confirms an event but leaves it
-    for officers only. Whoever should hear about it is told (``events/notices.py``), the client only with
-    ``tell_contact``. ``quiet`` tells nobody, for one person making many events at once."""
+    for officers only. ``cautions`` are the warnings the person went past. Whoever should hear about it is told
+    (``events/notices.py``), the client only with ``tell_contact``. ``quiet`` tells nobody, for one person making many
+    events at once."""
     from events import notices
     to = State(to)
     with transaction.atomic():
@@ -145,7 +167,7 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, tel
             event.costs_billed = True
         elif to == State.CANCELLED or before == State.CANCELLED:
             event.costs_billed = False
-        if to in (State.CANCELLED, State.DECLINED) and before != State.REVIEWED:
+        if to in OFF and before != State.REVIEWED:
             event.cancelled_reason = note or event.cancelled_reason
         if to == State.CONFIRMED and keep_hidden:
             event.set_visibility('officers')
@@ -154,7 +176,7 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False, tel
 
         event.state = to
         event.save()
-        StatusChange.objects.create(event=event, by=user, from_state=before, to_state=to, note=note,
+        StatusChange.objects.create(event=event, by=user, from_state=before, to_state=to, note=logged(note, cautions),
                                     called_off_by=called_off_by)
         if to == State.REVIEWED and before != State.CLOSED:
             _after_review(event, user, note)
@@ -184,9 +206,8 @@ def _undo_review(event):
 
     if not event.lnl_own:
         NoBillNeeded.objects.filter(event=event, automatic=True).delete()
-    if event.group_id and event.group.reviewed_on:
-        event.group.reviewed_on = event.group.reviewed_by = None
-        event.group.save()
+    if event.group_id:
+        event.group.forget_review()
 
 
 def can_become_not_ours(event):
@@ -201,7 +222,7 @@ def not_ours(event, user, reason):
     old = event.kind
     with transaction.atomic():
         event.kind, event.subtype = EventKind.for_purpose(EventKind.Purpose.NOT_OURS), None
-        event.publish()
+        event.follow_kind()
         event.save()
         StatusChange.objects.create(event=event, by=user, from_state=event.state, to_state=event.state,
                                     note='Not ours (was %s): %s' % (old, reason))

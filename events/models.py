@@ -27,21 +27,15 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinLengthValidator
 from django.db import models, transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 from django.urls.base import reverse
 from django.utils import timezone
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
-from events.states import AGREED, LOCKED, OFF, PATH, State
+from events.states import AGREED, LOCKED, OFF, PATH, SETTLED, UNDECIDED, State
 from events.visibility import LISTED, Visibility
-
-PROJECTIONS = (
-    ('16', '16mm'),
-    ('35', '35mm'),
-    ('70', '70mm'),
-)
 
 AGREEMENT_CHOICES = (
     (-1, 'Not applicable'),
@@ -276,6 +270,15 @@ class EventGroup(models.Model):
         """Whether a multi-bill covers any of its events."""
         return self.events.filter(multibillings__isnull=False).exists()
 
+    def forget_review(self):
+        """It has to be reviewed again, because an event's review was undone or an event joined. Returns whether it had
+        been."""
+        had = self.reviewed_on is not None
+        if had:
+            self.reviewed_on = self.reviewed_by = None
+            self.save()
+        return had
+
 
 @reversion.register(follow=['extrainstance_set', 'arbitraryfees'])
 class BaseEvent(PolymorphicModel):
@@ -346,6 +349,9 @@ class BaseEvent(PolymorphicModel):
     def __str__(self):
         return self.event_name
 
+    def get_absolute_url(self):
+        return reverse('events:detail', args=[self.pk])
+
     @property
     def default_visibility(self):
         """Who can see the event once it is confirmed, unless an officer chooses: its sub-type's setting, or its
@@ -362,6 +368,15 @@ class BaseEvent(PolymorphicModel):
         if not self.visibility_by_hand:
             self.visibility = self.default_visibility
 
+    def follow_kind(self, was=None):
+        """Who can see it after its kind or sub-type changed, unless an officer chose. One LNL isn't doing shows to whoever
+        its kind says whatever its status, so that it reaches the calendar. Any other waits until it is confirmed, and so
+        does one that turns out to be LNL's after all (``was`` is the kind it had)."""
+        if self.approved or self.kind.purpose == EventKind.Purpose.NOT_OURS:
+            self.publish()
+        elif was is not None and was.purpose == EventKind.Purpose.NOT_OURS and not self.visibility_by_hand:
+            self.visibility = Visibility.OFFICERS
+
     def _settle_times(self):
         """While the times aren't known, the stored ones are the whole day, so the date and the times can't disagree and
         every filter by date still finds the event."""
@@ -371,10 +386,11 @@ class BaseEvent(PolymorphicModel):
             self.datetime_end = end.replace(hour=23, minute=59, second=0, microsecond=0)
 
     def _settle_group(self):
-        """An event in a group always has the group's payer and program."""
+        """An event in a group always has the group's program and payer. One that is closed or called off keeps the payer it
+        had then."""
         if self.group_id:
             self.program_id = self.group.program_id
-            if self.group.payer_id or self.group.lnl_own:
+            if self.state not in SETTLED and (self.group.payer_id or self.group.lnl_own):
                 self.billing_org_id = self.group.payer_id
 
     def save(self, *args, **kwargs):
@@ -434,6 +450,11 @@ class BaseEvent(PolymorphicModel):
         return self.change_to(*OFF)
 
     @property
+    def not_ours(self):
+        """LNL turned out not to be doing it, and it is only kept for the calendar (``workflow.not_ours``)."""
+        return self.kind.purpose == EventKind.Purpose.NOT_OURS and self.state in UNDECIDED
+
+    @property
     def is_test(self):
         """True for a test or a joke."""
         return self.kind.purpose == EventKind.Purpose.TEST
@@ -441,8 +462,8 @@ class BaseEvent(PolymorphicModel):
     # The cal_* methods are what events/cal.py reads to write a calendar entry. EventOccurrence (one part of a
     # multi-part event) has the same set, so the feed treats both alike.
     def cal_name(self):
-        """Title on calendars."""
-        return self.event_name
+        """Title on calendars. One that is off says so, since it stays on members' calendars."""
+        return 'Cancelled: %s' % self.event_name if self.cancelled else self.event_name
 
     def cal_desc(self):
         """Calendar description: the clients, the crew chiefs and their services, and the first 50 characters of
@@ -478,7 +499,7 @@ class BaseEvent(PolymorphicModel):
 
     def cal_link(self):
         """Link back to the event's page."""
-        return get_host() + reverse('events:detail', args=[self.id])
+        return get_host() + self.get_absolute_url()
 
     def cal_guid(self):
         """Calendar ID, so a calendar app updates the entry instead of adding a second one."""
@@ -511,9 +532,10 @@ class BaseEvent(PolymorphicModel):
     @property
     def status(self):
         """The one word pages and calendars show for where the event stands: its status, and once it is reviewed, where
-        its bill is (To Be Billed, Awaiting Payment or Paid)."""
+        its bill is (To Be Billed, Awaiting Payment, Paid or No Bill Needed)."""
         if self.state == State.REVIEWED and self.kind.billable:
-            return "Paid" if self.paid else "Awaiting Payment" if self.unpaid else "To Be Billed"
+            return "Paid" if self.paid else "Awaiting Payment" if self.unpaid else \
+                "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
         return self.get_state_display()
 
     @property
@@ -596,6 +618,11 @@ class BaseEvent(PolymorphicModel):
         return '%s · time TBD' % (when(first) if first == last else '%s – %s' % (when(first), when(last)))
 
     @property
+    def is_movie(self):
+        """A movie is projection whether or not a service is booked: LNL's own showings book none."""
+        return self.kind.purpose == EventKind.Purpose.MOVIE
+
+    @property
     def has_projection(self):
         assert False, 'You did not implement has_projection in your subclass!'
 
@@ -660,8 +687,9 @@ class BaseEvent(PolymorphicModel):
         ordering = ['-datetime_start']
 
 
-#: Events with a projection service, whatever else is booked on them.
-HAS_PROJECTION = Q(serviceinstance__service__category__is_projection=True) | Q(Event___projection__isnull=False)
+#: Events with a projection service, whatever else is booked on them, and movies, because LNL's own book no service.
+HAS_PROJECTION = (Q(serviceinstance__service__category__is_projection=True) | Q(Event___projection__isnull=False)
+                  | Q(kind__purpose=EventKind.Purpose.MOVIE))
 #: Events with any service that isn't projection.
 HAS_OTHER_SERVICE = (Q(serviceinstance__service__category__is_projection=False) | Q(Event___lighting__isnull=False)
                      | Q(Event___sound__isnull=False) | Q(Event___otherservices__category__is_projection=False))
@@ -669,7 +697,7 @@ HAS_OTHER_SERVICE = (Q(serviceinstance__service__category__is_projection=False) 
 
 def projection_filter(events, choice):
     """The partition switch on event lists and calendars. ``hide`` (Event Production) leaves out events that are only
-    projection, and ``only`` (Projection) keeps every event with a projection service. Anything else keeps all."""
+    projection, and ``only`` (Projection) keeps every event with projection. Anything else keeps all."""
     with_projection = BaseEvent.objects.filter(HAS_PROJECTION)
     if choice == 'only':
         return events.filter(pk__in=with_projection.values('pk'))
@@ -680,15 +708,15 @@ def projection_filter(events, choice):
 
 
 def events_with_projection(event_ids):
-    """Of these events, the ids of those with a projection service, whatever else is booked on them. One query for a
-    whole list, where ``has_projection`` asks about one event at a time."""
+    """Of these events, the ids of those with projection (``HAS_PROJECTION``), whatever else is booked on them. One query
+    for a whole list, where ``has_projection`` asks about one event at a time."""
     if not event_ids:
         return set()
     return set(BaseEvent.objects.filter(pk__in=event_ids).filter(HAS_PROJECTION).values_list('pk', flat=True))
 
 
 def projection_only_events(event_ids):
-    """Of these events, the ids of those whose every service is projection, as a movie's is."""
+    """Of these events, the ids of those with projection and no other service, as a movie is."""
     if not event_ids:
         return set()
     mixed = BaseEvent.objects.filter(pk__in=event_ids).filter(HAS_OTHER_SERVICE).values_list('pk', flat=True)
@@ -706,11 +734,6 @@ class Event(BaseEvent):
     """
     icon = 'megaphone'
     objects = OptimizedEventManager()
-
-    person_name = models.CharField(max_length=128, null=True, blank=True, verbose_name="Contact_name")  # DEPRECATED
-    contact_email = models.CharField(max_length=180, null=True, blank=True)  # DEPRECATED
-    contact_addr = models.TextField(null=True, blank=True)  # DEPRECATED
-    contact_phone = models.CharField(max_length=32, null=True, blank=True)  # DEPRECATED
 
     # Dates & Times
     datetime_setup_start = models.DateTimeField(null=True, blank=True, db_index=True)  # DEPRECATED
@@ -737,40 +760,6 @@ class Event(BaseEvent):
     # How many services the event has, stored on save so lists can filter on it in SQL.
     ccs_needed = models.PositiveIntegerField(default=0, db_index=True)
 
-    # The contact's details, read from their account. These replace the DEPRECATED columns above.
-
-    @property
-    def person_name(self):
-        return self.contact_name
-
-    @property
-    def contact_name(self):
-        if self.contact:
-            return str(self.contact)
-
-    @property
-    def contact_phone(self):
-        if self.contact:
-            return self.contact.phone
-
-    @property
-    def contact_email(self):
-        if self.contact:
-            return self.contact.email
-
-    @property
-    def contact_addr(self):
-        if self.contact:
-            return self.contact.addr
-
-            # def clean(self):
-            # if self.datetime_start > self.datetime_end:
-            # raise ValidationError('You cannot start after you finish')
-            # if self.datetime_setup_complete > self.datetime_start:
-            # raise ValidationError('You cannot setup after you finish')
-            # if self.datetime_setup_complete < datetime.datetime.now(datetime.timezone.utc):
-            # raise ValidationError('Stop trying to time travel')
-
     def save(self, force_insert=False, force_update=False, using=None,
              update_fields=None):
         """Store ``ccs_needed`` (the number of services) before saving."""
@@ -779,39 +768,6 @@ class Event(BaseEvent):
             update_fields = {*update_fields, 'ccs_needed'}
         super(Event, self).save(force_insert=force_insert, force_update=force_update, using=using,
                                 update_fields=update_fields)
-
-    def firstorg(self):
-        return self.org.first()
-
-    def ccreport_url(self):
-        return reverse("my:report", args=(self.id,))
-
-    def usercanseeevent(self, user):
-        """Old visibility check: crew, crew chiefs, and the people in charge of or associated with the client.
-        Permissions now come from ``events/perms.py``."""
-        if user in self.crew_chief.all():
-            return True
-        elif user in self.crew.all():
-            return True
-        else:
-            eventorgs = self.return_orgs_and_associates()
-            for org in eventorgs:
-                if org.user_in_charge == user:
-                    return True
-                elif user in org.associated_users.all():
-                    return True
-
-        return False
-
-    def return_orgs_and_associates(self):
-        """The event's clients and every client associated with them."""
-        out = []
-        orgs = self.org.all()
-        out.extend(orgs)
-        for org in orgs:
-            out.extend(org.associated_orgs.all())
-
-        return out
 
     @property
     def allservices(self):
@@ -987,7 +943,7 @@ class Event(BaseEvent):
 
     @property
     def has_projection(self):
-        return self.projection is not None
+        return self.is_movie or self.projection is not None
 
     class Meta:
         verbose_name = '2012 Event'
@@ -1060,8 +1016,8 @@ class Event2019(BaseEvent):
 
     @property
     def has_projection(self):
-        """True if a Projection service is booked."""
-        return self.serviceinstance_set.filter(service__category__is_projection=True).exists()
+        """True for a movie, or if a Projection service is booked. The same rule as ``HAS_PROJECTION``."""
+        return self.is_movie or self.serviceinstance_set.filter(service__category__is_projection=True).exists()
 
     @property
     def eventservices(self):
@@ -1719,7 +1675,7 @@ def document_file_name(instance, filename):
 
 
 class Document(models.Model):
-    """An estimate, quote or invoice as it was sent, for an event or a whole group. Never changes once made: a revision
+    """An estimate, quote or invoice as it was sent, for an event or a whole group (whose invoice is its multi-bill). Never changes once made: a revision
     is a new version, and the latest of its kind is the one that counts. ``events/documents.py`` makes them."""
     class Kind(models.TextChoices):
         ESTIMATE = 'estimate', 'Estimate'
@@ -2214,7 +2170,7 @@ class EventOccurrence(models.Model):
     # Calendar entry for this part (see BaseEvent's cal_* methods).
     def cal_name(self):
         """Title on calendars: the part's name and the event's."""
-        return f'{self.name} for {self.event.event_name}'
+        return f'{self.name} for {self.event.cal_name()}'
 
     def cal_desc(self):
         """The event's calendar description."""
@@ -2234,7 +2190,7 @@ class EventOccurrence(models.Model):
 
     def cal_link(self):
         """Link to the event's page."""
-        return get_host() + reverse('events:detail', args=[self.event.id])
+        return self.event.cal_link()
 
     def cal_guid(self):
         """Calendar ID for this part."""

@@ -14,13 +14,11 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 
 from events.models import Event2019, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse
-from events.states import State
+from events.states import OVER
 
 #: How long after an event the survey is sent, if it wasn't sooner, and how long it can be answered.
 SEND_WITHIN = datetime.timedelta(days=30)
 OPEN_FOR = datetime.timedelta(days=60)
-#: The statuses of an event that has happened.
-HAPPENED = (State.HAPPENED, State.REVIEWED, State.CLOSED)
 
 NOT_APPLICABLE = -1
 
@@ -46,7 +44,7 @@ def may_see_results(user, event):
 
 
 def is_open(event, now=None):
-    return event.state in HAPPENED and (now or timezone.now()) - event.datetime_end < OPEN_FOR
+    return event.state in OVER and (now or timezone.now()) - event.datetime_end < OPEN_FOR
 
 
 def has_answered(user, event):
@@ -68,7 +66,7 @@ def due():
     """The events whose survey should go out now. Only an event that has just happened: an old one whose box was never
     unticked would only puzzle its client."""
     return Event2019.objects.filter(
-        state__in=HAPPENED, survey_sent=False, send_survey=True, lnl_own=False, kind__client_facing=True,
+        state__in=OVER, survey_sent=False, send_survey=True, lnl_own=False, kind__client_facing=True,
         costs_billed=False, contact__isnull=False, datetime_end__gte=timezone.now() - SEND_WITHIN,
         datetime_end__lt=timezone.now()).exclude(contact__email='').select_related('contact')
 

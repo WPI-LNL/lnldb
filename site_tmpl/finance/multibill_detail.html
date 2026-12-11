@@ -214,7 +214,7 @@
         {% if emails %}
             <div class="lnl-table-wrap">
                 <table class="table table-hover lnl-table">
-                    <thead><tr><th>Sent</th><th>Subject</th><th>To</th></tr></thead>
+                    <thead><tr><th>Sent</th><th>Subject</th><th>To</th><th class="d-print-none">Invoice</th></tr></thead>
                     <tbody>
                     {% for email in emails %}
                         <tr>
@@ -224,6 +224,7 @@
                                 {% for user in email.email_to_users.all %}{{ user.get_full_name|default:user.email }}{% if not forloop.last or email.email_to_orgs.all %}, {% endif %}{% endfor %}
                                 {% for org in email.email_to_orgs.all %}{{ org.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
                             </td>
+                            <td class="d-print-none">{% if email.invoice %}<a href="{{ email.invoice.url }}">As it was sent</a>{% else %}<span class="text-body-secondary">not kept</span>{% endif %}</td>
                         </tr>
                     {% endfor %}
                     </tbody>

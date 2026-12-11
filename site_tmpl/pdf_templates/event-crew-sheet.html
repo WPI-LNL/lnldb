@@ -1,0 +1,43 @@
+{% load tz %}
+{% load lnldb_tags %}
+{% comment %}
+    The workorder's last page: when each part of the event is and where, who does what, the patch and the pull list. Only
+    drawn when the event has one of them (pdfs.views.get_category_data).
+{% endcomment %}
+<div class="heading"><center>{{ event.event_name }}</center></div>
+<div class="subheading"><center>{{ event.datetime_nice }} - {{ event.location }}</center></div>
+<hr>
+{% if event.occurrences.exists %}
+    <h3>Schedule</h3>
+    <table>
+        {% for part in event.occurrences.all %}
+            <tr><td width="30%"><b>{{ part.name }}</b></td><td width="70%">{{ part.start|daterange:part.end }}{% if part.location %} in {{ part.location }}{% endif %}</td></tr>
+        {% endfor %}
+    </table>
+{% endif %}
+{% if event.positions.exists %}
+    <h3>Positions</h3>
+    <table>
+        {% for position in event.positions.all %}
+            <tr><td width="30%"><b>{{ position.role }}</b>{% if position.note %} ({{ position.note }}){% endif %}</td><td width="35%">{{ position.person|default:"Open" }}</td><td width="35%">{% if position.call_time %}Call {{ position.call_time|when }}{% endif %}</td></tr>
+        {% endfor %}
+    </table>
+{% endif %}
+{% if event.patch.exists %}
+    <h3>Patch</h3>
+    <table>
+        <tr><th align="left" width="12%">Channel</th><th align="left" width="28%">Source</th><th align="left" width="20%">Mic or DI</th><th align="left" width="15%">Stand</th><th align="left" width="25%">Note</th></tr>
+        {% for row in event.patch.all %}
+            <tr><td>{{ row.channel }}</td><td>{{ row.source }}</td><td>{{ row.input }}</td><td>{{ row.stand }}</td><td>{{ row.note }}</td></tr>
+        {% endfor %}
+    </table>
+{% endif %}
+{% if event.pull_list.exists %}
+    <h3>Pull list</h3>
+    <table>
+        <tr><th align="left" width="10%">Pulled</th><th align="left" width="10%">How many</th><th align="left" width="45%">What</th><th align="left" width="35%">Note</th></tr>
+        {% for row in event.pull_list.all %}
+            <tr><td>[{% if row.pulled %}x{% else %}&nbsp;&nbsp;{% endif %}]</td><td>{{ row.quantity }}</td><td>{{ row.item }}</td><td>{{ row.note }}</td></tr>
+        {% endfor %}
+    </table>
+{% endif %}

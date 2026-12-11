@@ -4,7 +4,8 @@ The levels are fixed: Program, Group, Event, Occurrence. Both upper ones are opt
 that lists events ever meets one. A Group has exactly one payer, and its events are billed together on one multi-bill.
 
 What a Group's events share is copied onto each of them (``apply``), so everything that reads an event reads the event.
-An event's payer always matches its Group's (``BaseEvent.save`` sees to that). Its place can differ.
+An event's payer always matches its Group's (``BaseEvent.save`` sees to that). Its place can differ. One that is closed or
+called off keeps what it had.
 """
 from collections import Counter
 
@@ -13,12 +14,9 @@ from django.utils import timezone
 
 from events.crew import join_group
 from events.models import BaseEvent
-from events.states import State
+from events.states import OFF, SETTLED, State
 from events.visibility import can_view, visible_to
 from events.workflow import Caution, Refused, is_billed, move, warnings_for
-
-#: The statuses left out of a Group's review and its price.
-OFF = (State.CANCELLED, State.DECLINED)
 
 
 def visible_events_of(user, parent):
@@ -42,6 +40,8 @@ def summary(events):
 
 def why_not_join(event, group):
     """Why an event can't join a Group, as a sentence, or None."""
+    if event.closed:
+        return "%s is %s." % (event.event_name, event.get_state_display().lower())
     if is_billed(event):
         return "%s has a bill already." % event.event_name
     if group.is_billed:
@@ -49,17 +49,23 @@ def why_not_join(event, group):
     return None
 
 
-def join(event, group, user):
-    """Put an event in a Group, or take it out (``group`` None). Joining copies what the Group's events share."""
+def join(event, group, user, keep_place=False):
+    """Put an event in a Group, or take it out (``group`` None). Joining copies what the Group's events share: its payer,
+    positions and place, or not its place with ``keep_place``, for an event that was given one on purpose. A Group that had
+    been reviewed has to be reviewed again, with the new event. Leaving keeps all of that, LNL's own included, because
+    nobody knows what it was before; it is only no longer billed in bulk."""
     from finance.billing import sync_lnl_own
 
     if group is not None:
         refusal = why_not_join(event, group)
         if refusal:
             raise Refused(refusal)
-        if group.location_id:
+        if group.location_id and not keep_place:
             event.location = group.location
         event.lnl_own = group.lnl_own
+        group.forget_review()
+    elif event.closed:
+        raise Refused("%s is closed. Reopen it first." % event.event_name)
     elif event.group_id and is_billed(event):
         raise Refused("%s is on its group's bill." % event.event_name)
     event.group = group
@@ -72,16 +78,20 @@ def join(event, group, user):
 
 def apply(group, user, old_location=None):
     """Copy a changed Group onto its events: the payer and LNL's own always, and the place to those still at
-    ``old_location``, when that is given."""
+    ``old_location``, when that is given. Closed, cancelled and declined ones keep what they had, all but the program.
+    Returns how many those are."""
     from finance.billing import sync_lnl_own
 
-    for event in group.events.all():
+    settled = group.events.filter(state__in=SETTLED)
+    settled.update(program=group.program)
+    for event in group.events.exclude(state__in=SETTLED):
         if old_location is not None and group.location_id and event.location_id == old_location:
             event.location = group.location
         event.lnl_own = group.lnl_own
         event.billed_in_bulk = event.kind.billable and not group.lnl_own
         event.save()
         sync_lnl_own(event, user)
+    return settled.count()
 
 
 def total(events):
@@ -111,8 +121,8 @@ def review(group, user, note=''):
         raise Refused(waiting[0].text)
     with transaction.atomic():
         said = 'Reviewed with the group "%s".%s' % (group, ' ' + note if note else '')
-        for event, _ in events:
-            move(event, State.REVIEWED, user, note=said)
+        for event, cautions in events:
+            move(event, State.REVIEWED, user, note=said, cautions=cautions)
         group.reviewed_on, group.reviewed_by = timezone.now(), user
         group.save()
         reviewed = list(group.events.filter(state=State.REVIEWED))

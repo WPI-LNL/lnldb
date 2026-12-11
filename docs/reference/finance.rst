@@ -237,7 +237,8 @@ The billing pages are under ``billing/``:
 They need ``events.bill_event``, which Officers hold, not ``view_subledger``.
 The invoice needs ``events.view_event_billing``. The client's worktag form is
 not one of them: it stays in the events app, because every bill email ever sent
-links to it there.
+links to it there. Whoever sends it is recorded on the event, and isn't added to
+the client's people.
 
 Where the code is
 ~~~~~~~~~~~~~~~~~
@@ -2552,6 +2553,13 @@ so. A 0% charge stays refused, having nothing to add.
 unpaid. A bill with a closed event cannot be changed at all, as a closed event
 locks its own bill.
 
+**What was sent is kept.** Each email of a multi-bill keeps the invoice as it
+went out (``MultiBillingEmail.invoice``, in the private store), linked beside
+it on the bill's page, because the invoice itself is drawn again every time it
+is opened. A group's is also one of the documents on the group's page. Emails
+from before this have none. A single event's bill is kept with the event's
+documents.
+
 **The invoice** is ``site_tmpl/finance/multibill_invoice.html``, drawn by
 WeasyPrint in the style of the 2025 single-event invoice.
 ``get_multibill_data`` in ``finance/views/billing.py`` groups the bill's
@@ -2561,7 +2569,9 @@ under the events, rentals with LNL's fee, and one-offs as additional fees.
 When the bill's ``attach_event_invoices`` is set, it appends each event's own
 invoice made by ``pdfs.views.generate_event_bill_pdf_standalone``, old style
 or 2025 style as the event's pricing calls for. Nothing is kept when one is
-drawn. The bill emailed for a single event is kept as an ``events.Document``.
+drawn. The bill emailed for a single event is kept as an ``events.Document``,
+and so is a multi-bill whose events are all in one group, on the group
+(:attr:`~finance.models.MultiBilling.group`).
 
 Two pieces stay in the pdfs app, because the single-event invoice uses them
 too and copies would drift apart:
@@ -2730,7 +2740,7 @@ otherwise *Billing not applicable* with the reviewer's note. The Treasurer
 asked for this: the review is the check on the price, and a second look at
 every $0 event isn't needed. Such a row has ``automatic`` set and names the
 reviewer, and undoing the review deletes it. A row the Treasurer made is never
-touched. A scheduled job then closes the event
+touched. A scheduled job then closes the event, once it is over
 (``events.jobs.close_unbilled``), which lets go of any costs linked to it.
 
 **LNL's own events.** Ticking *LNL's own event* on an event records *No bill
@@ -2752,7 +2762,7 @@ are followed event by event, as for any multi-bill.
 **Kinds that are never billed.** An event whose kind has *billable* off (a
 training, a placeholder, a test) has no stage, never appears on the Billing
 page, can't go on a multi-bill, and reads *Not billable* instead of *Not
-billed* in the figures. It closes by itself once reviewed.
+billed* in the figures. It closes by itself once it is reviewed and over.
 
 **Cancelled, with costs still owed.** An event can be cancelled and still owe
 something, such as a rental that was already paid for. *Bill cancellation
@@ -2833,16 +2843,17 @@ the report, a bill for events from before the books start shows none.
 **Closing from the page.** The *Paid* and *No bill needed* tabs close events,
 one row by its *Close* button or every ticked row at once (the view
 ``billing_close``, and :func:`~finance.billing.close_item`). Each event is
-closed through ``events.workflow.move``, as its own page closes it, so the
+closed through ``events.workflow.move``, as every status change is, so the
 change is in its status log, and it is named ``Closed`` in its django-reversion
 history. It needs
-``events.close_event``, as that view does, besides ``bill_event``; without it
+``events.close_event`` besides ``bill_event``; without it
 the tabs show no close controls. A multi-bill's row closes each of its events
 still open. The rows are worked out again when the form arrives, so a row that
 has left both stages since the page was drawn is left alone. The event page's
-own *Close* is the events app's, and unchanged.
+own *Close* warns about the same things and asks for a reason instead of
+refusing (:func:`~finance.billing.money_left`).
 
-**Money still owed refuses it** (:func:`~finance.billing.close_refusal`). A
+**Money still owed refuses it** (:func:`~finance.billing.money_refusal`). A
 row is refused when the payments received for its bill come to less than the
 bill, even if it is marked paid: the figures are
 :func:`~finance.billing.attach_payments` with ``paid=True``, the same as the
@@ -2851,6 +2862,12 @@ only place the debt still showed. The *Paid* tab tags the row *$... not received
 and offers it no *Close*. A bill for events from before the books start has no
 figures, and is closed as marked. The way to close an event paid some other
 way that will never reach Workday is its own page.
+
+**So does an event that isn't over** (:func:`~finance.billing.close_refusal`),
+such as Sunday's showing in a group reviewed on Saturday, because nobody can
+check in to or out of a closed event. It counts as over five hours after its
+last end, when check-in closes (``events.checkin.not_over``). Its own page
+closes it sooner, with a reason.
 
 **The weekly digest.** ``manage.py billing_digest`` emails the Treasurer
 (``settings.EMAIL_TARGET_T``, or ``--to``) what :func:`~finance.billing.digest`

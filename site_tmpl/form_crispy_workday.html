@@ -54,12 +54,8 @@
                     <td>{{ object.datetime_setup_complete|when|or_dash }}</td>
                 </tr>
                 <tr>
-                    <th>Start</th>
-                    <td>{{ object.datetime_start|when }}</td>
-                </tr>
-                <tr>
-                    <th>End</th>
-                    <td>{{ object.datetime_end|when }}</td>
+                    <th>When</th>
+                    <td>{{ object.datetime_nice }}</td>
                 </tr>
                 <tr>
                     <th>Submitted by</th>

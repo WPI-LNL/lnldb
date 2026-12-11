@@ -25,6 +25,9 @@ If everything looks good, select your funding source and enter your worktag. You
 worktag you used last time; check they are right for this event. If you have any additional comments for our
 Treasurer, be sure to provide them in the `Comments` field then hit `Pay`.
 
+You can pass the email on to whoever pays your group's bills. They can fill in the form without being on your group's list
+on our site, and filling it in doesn't add them.
+
 Once our Treasurer receives your request, they will create an Internal Service Delivery (ISD) in Workday. Be sure to
 approve the ISD when you receive it.
 
@@ -34,4 +37,4 @@ Pay by cash or check
 
 To pay with cash or check, contact our Treasurer by emailing `lnl-t@wpi.edu <mailto:lnl-t@wpi.edu>`_.
 
-`Last Modified: October 15, 2026`
+`Last Modified: December 11, 2026`

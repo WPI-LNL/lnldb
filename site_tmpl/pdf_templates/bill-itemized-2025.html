@@ -47,6 +47,12 @@
                                         <td>{{ event.datetime_setup_complete|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
                                     {% endif %}
+                                    {% if event.time_unknown %}
+                                    <tr>
+                                        <td>Event Date:</td>
+                                        <td>{{ event.datetime_nice }}</td>
+                                    </tr>
+                                    {% else %}
                                     <tr>
                                         <td>Event Start:</td>
                                         <td>{{ event.datetime_start|localtime|date:"D, N j, Y P" }}</td>
@@ -55,6 +61,7 @@
                                         <td>Event End:</td>
                                         <td>{{ event.datetime_end|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
+                                    {% endif %}
                                     <tr>
                                         <td>Location:</td>
                                         <td>{{ event.location }}</td>

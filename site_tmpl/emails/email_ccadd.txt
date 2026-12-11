@@ -9,8 +9,8 @@ Please note that the attached Workorder PDF contains all services relating to th
 
 {{ event.event_name }}
 Location: {{ event.location }}
-Start: {{ event.datetime_start }}
-End: {{ event.datetime_end }}
+{% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}
+End: {{ event.datetime_end }}{% endif %}
 {% if event.datetime_setup_complete %}Setup complete by: {{ event.datetime_setup_complete }}
 {% endif %}{% for part in event.occurrences.all %}{{ part.name }}: {{ part.start }}
 {% endfor %}

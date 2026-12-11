@@ -104,7 +104,8 @@ class CopyTests(ViewTestCase):
         self.assertEqual((position.person, position.role.is_lead), (None, True))
         self.assertEqual(position.occurrences.get().event_id, position.event_id)
         self.assertEqual(mail.outbox, [])
-        copies = self.copy(positions='people', repeat='7', count='3')
+        with self.captureOnCommitCallbacks(execute=True):
+            copies = self.copy(positions='people', repeat='7', count='3')
         self.assertEqual([copy.positions.get().person for copy in copies], [self.chief] * 3)
         self.assertEqual([(m.to, m.body.count('Crew chief for Gala')) for m in mail.outbox], [(['cc@example.com'], 3)])
 
@@ -184,3 +185,66 @@ class CopyTests(ViewTestCase):
         for event in events:
             self.assertCountEqual([position.role.name for position in event.positions.all()], ['Crew chief', 'LD'])
             self.assertEqual(event.positions.get(role__name='LD').from_group, copy.positions.get())
+
+    def test_a_copy_of_a_group_leaves_each_event_where_it_was(self):
+        harrington, alden = LocationFactory.create(name='Harrington'), LocationFactory.create(name='Alden')
+        group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create(), location=harrington)
+        here, there = (self.show(datetime.datetime(2026, 10, day, 19, tzinfo=EASTERN), event_name=name)
+                       for day, name in ((1, 'Session 1'), (2, 'Session 2')))
+        for event in (here, there):
+            groups.join(event, group, self.user)
+        there.location = alden
+        there.save()
+        _, events = copying.copy_group(group, 364, copying.What(), self.user, 'NSO 2027')
+        self.assertEqual([event.location for event in events], [harrington, alden])
+
+    def test_only_the_first_of_a_series_replaces_the_cancelled_event(self):
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.CANCELLED)
+        made = self.copy(rescheduled='on', repeat='7', count=3)
+        self.assertEqual([event.rescheduled for event in made], [True, False, False])
+
+    def test_choosing_who_can_see_the_copy(self):
+        page = reverse('events:duplicate', args=[self.event.pk])
+        self.assertNotIn('visibility', self.client.get(page).context['form'].fields)
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_event_visibility'))
+        field = self.client.get(page).context['form'].fields['visibility']
+        self.assertEqual((field.initial, field.choices[0]), ('', ('', "The usual for Event: public, once it's confirmed")))
+        copy, = self.copy(visibility='members')
+        self.assertEqual((copy.visibility, copy.visibility_by_hand), ('members', True))
+
+        # One an officer hid starts hidden, and can be let go
+        self.event.set_visibility('involved')
+        self.event.save()
+        self.assertEqual(self.client.get(page).context['form'].fields['visibility'].initial, 'involved')
+        copy, = self.copy(visibility='')
+        self.assertEqual((copy.visibility, copy.visibility_by_hand), ('officers', False))
+
+    def test_choosing_who_can_see_a_copied_group(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_event_visibility'))
+        group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
+        hidden = self.show(datetime.datetime(2026, 10, 2, 19, tzinfo=EASTERN), event_name='Surprise')
+        for event in (self.event, hidden):
+            groups.join(event, group, self.user)
+        hidden.set_visibility('involved')
+        hidden.save()
+        page = self.client.get(reverse('events:group-duplicate', args=[group.pk]))
+        self.assertContains(page, '<option value="as-it-was" selected>')  # so nothing is un-hidden by not looking
+        data = {key: value for key, value in self.TICKED.items() if key != 'repeat'}
+        for choice, expected in (('as-it-was', ['involved', 'officers']), ('', ['officers', 'officers']),
+                                 ('members', ['members', 'members'])):
+            before = set(Event2019.objects.values_list('pk', flat=True))
+            self.assertRedirects(self.client.post(reverse('events:group-duplicate', args=[group.pk]), dict(
+                data, name='NSO again', date='2027-10-01', visibility=choice)), EventGroup.objects.latest('pk').get_absolute_url())
+            made = Event2019.objects.exclude(pk__in=before).order_by('datetime_start')
+            self.assertEqual([event.visibility for event in made], expected, choice)
+
+    def test_a_hidden_event_is_copied_hidden(self):
+        self.event.set_visibility('involved')
+        self.event.save()
+        copy, = self.copy()
+        self.assertEqual((copy.visibility, copy.visibility_by_hand), ('involved', True))
+        # One shown to more people than usual isn't: its copy isn't confirmed yet
+        self.event.set_visibility('public')
+        self.event.save()
+        copy, = self.copy()
+        self.assertEqual((copy.visibility, copy.visibility_by_hand), ('officers', False))

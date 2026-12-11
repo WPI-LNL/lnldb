@@ -134,4 +134,5 @@ urlpatterns = [
             views.MultiBillingEmailCreate.as_view(), name="multibill-email"),
     re_path(r'^billing/multibills/(?P<multibilling>\d+)/pdf/$', views.generate_multibill_pdf,
             name="multibill-pdf"),
+    re_path(r'^billing/multibills/sent/(?P<pk>\d+)/pdf/$', views.sent_multibill_pdf, name="multibill-sent-pdf"),
 ]

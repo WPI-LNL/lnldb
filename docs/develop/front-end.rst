@@ -253,11 +253,11 @@ The event list
 --------------
 
 ``/db/events/`` is the one event list. ``?status=`` picks the list (``upcoming``, ``needs-chief``, ``expected``,
-``requested``, ``accepted``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``all``,
-``never-settled``), ``?from=`` and
+``requested``, ``accepted``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``called-off``, ``all``,
+``never-settled``; each is defined in ``events/lists.py``), ``?from=`` and
 ``?to=`` narrow the dates, ``?view=calendar`` draws it as a calendar, ``?projection=`` picks a side
 (``show`` for All, ``hide`` for Event Production, ``only`` for Projection), and ``?sort=`` sorts. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
-link with ``events.views.list.events_url(status, **filters)``. With no dates chosen a list shows every event it
+link with ``events.lists.events_url(status, **filters)``. With no dates chosen a list shows every event it
 holds, back to 2001.
 
 The table sorts by clicking a column name (again to reverse). Its Columns menu (``data-lnl-columns`` in

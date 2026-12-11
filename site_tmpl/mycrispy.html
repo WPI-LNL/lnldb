@@ -15,13 +15,13 @@
 </script>
 {% endblock %}
 
-<!--striptags and safe needed because of this template's use in org_mkxfer()-->
-{% block title %}My {{msg|striptags|safe}} | Lens and Lights at WPI{% endblock %} 
-{% block page_title %}{{ msg|safe }}{% endblock %}
+{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if back_url %}<a class="lnl-page-back" href="{{ back_url }}">&larr; {{ back_label }}</a>{% endif %}{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
 
 {% block page %}
     <div class="card card-body bg-body-tertiary p-4">
-{% if extra_text %}<p class="text-muted">{{ extra_text|safe }}<br /><br /></p>{% endif %}
+{% if extra_text %}<p class="text-body-secondary mb-4">{{ extra_text }}</p>{% endif %}
 {% crispy formset %}
 </div>
 {% endblock %}

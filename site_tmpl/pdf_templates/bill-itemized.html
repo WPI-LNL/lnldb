@@ -43,14 +43,14 @@
                 <tr>
                     <td><b>Organization:</b></td>
                     <td>{{ event.org.all|join:", " }}</td>
-                    <td><b>Event Start:</b></td>
-                    <td>{{ event.datetime_start|localtime }}</td>
+                    <td><b>{% if event.time_unknown %}Event Date:{% else %}Event Start:{% endif %}</b></td>
+                    <td>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|localtime }}{% endif %}</td>
                 </tr>
                 <tr>
                     <td><b>Billed Account:</b></td>
                     <td>{{ event.worktag }}</td> 
-                    <td><b>Event End:</b></td>
-                    <td>{{ event.datetime_end|localtime }}</td>
+                    <td>{% if not event.time_unknown %}<b>Event End:</b>{% endif %}</td>
+                    <td>{% if not event.time_unknown %}{{ event.datetime_end|localtime }}{% endif %}</td>
                 </tr>
             </table>
             <b class="info">Overview:</b> {{ event.description }}

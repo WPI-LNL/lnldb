@@ -52,6 +52,21 @@ class DueTests(TestCase):
         self.assertEqual(self.run_at(at(2027, 1, 19, 10)), ['digest'])
         self.assertEqual(self.run_at(at(2027, 1, 19, 10, 15)), [])
 
+    def test_running_one_by_hand_first_does_not_stop_the_rest_for_good(self):
+        jobs.every('often', minutes=15)(lambda: self.ran.append('often'))
+        jobs.daily('missing-payers', hour=7)(lambda: self.ran.append('missing-payers'))
+        jobs.run_due(at(2027, 1, 4, 9), only='often')
+        self.assertEqual(list(JobRun.objects.values_list('name', flat=True)), ['often'])
+        self.assertEqual(self.run_at(at(2027, 1, 4, 9, 15)), ['often'])
+        self.assertIn('missing-payers', self.run_at(at(2027, 1, 5, 7)))
+
+    def test_a_job_left_with_no_start_time_counts_from_the_next_run(self):
+        jobs.weekly('digest', weekday=0, hour=8)(lambda: self.ran.append('digest'))
+        JobRun.objects.create(name='digest')
+        self.assertEqual(self.run_at(at(2027, 1, 6, 12)), [])
+        self.assertEqual(JobRun.objects.get(name='digest').started, at(2027, 1, 6, 12))
+        self.assertEqual(self.run_at(at(2027, 1, 11, 8)), ['digest'])
+
     def test_one_that_fails_does_not_stop_the_others(self):
         def broken():
             raise ValueError('no such thing')

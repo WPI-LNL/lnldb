@@ -27,6 +27,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Q
 from django.http import HttpResponse, HttpResponseRedirect
@@ -41,13 +42,14 @@ from django.views.generic import CreateView, DeleteView, UpdateView
 from pypdf import PdfWriter
 
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
+from data.views import serve_file
 from events.documents import keep
 from events.models import BaseEvent, Document
 from events.states import LOCKED
 from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, STAGE_HELP, STAGES,
-                             WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_payments, billing_items,
-                             by_stage, closable_items, close_item, event_item, filter_items, ready_sections,
-                             sent_on)
+                             WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_closing, attach_payments, billing_items,
+                             by_stage, closable_items, close_item, event_item, filter_items, money_refusal,
+                             ready_sections, sent_on)
 from finance.billing_forms import (BillingEmailForm, BillingForm, BillingUpdateForm, BillISDForm, BillPaidForm,
                                    BillSentForm, BillWorktagForm, MultiBillChargeForm, MultiBillForm, MultiBillingEmailForm,
                                    NoBillNeededForm, bill_events, clear_isd, client_tally, release_events)
@@ -410,7 +412,12 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
                      bcc=[settings.EMAIL_TARGET_T], attachments=attachments)
         email.send()
         i.sent_at = timezone.now()
+        i.invoice.save('invoice.pdf', ContentFile(pdf_handle), save=False)
         i.save()
+        # A group's is on its own page too, with its quotes and estimates.
+        group = self.multibilling.group
+        if group is not None:
+            keep(group, Document.Kind.INVOICE, pdf_handle, self.multibilling.amount, self.request.user, to)
         return response
 
     def get_success_url(self):
@@ -648,8 +655,8 @@ def billing_page(request):
     if stage in (WAITING_ON_CLIENT, CREATE_ISD, WAITING_ON_APPROVAL):
         attach_payments(rows)
     elif stage in CLOSABLE:
-        # A paid bill too, for whether anything is still owed on it.
-        attach_payments(rows, paid=True)
+        # Whether each can be closed: nothing still owed, and over.
+        attach_closing(rows)
     context = _billing_context(
         request, h2="Billing", stage=stage, stage_label=STAGES[stage], stage_help=STAGE_HELP[stage], tabs=tabs,
         rows=rows, elsewhere=len(all_years[stage]) - len(rows), here=request.get_full_path(),
@@ -671,7 +678,7 @@ def billing_close(request):
 
     Each event is closed exactly as the event page's Close button closes it,
     by the same permission, and named "Closed" in its history. A row with
-    money still owed on it is refused (see
+    money still owed on it, or with an event that isn't over, is refused (see
     :func:`finance.billing.close_refusal`), and so is one no longer at either
     stage: reopened, paid again, or closed since the page was drawn.
     """
@@ -682,13 +689,15 @@ def billing_close(request):
         return HttpResponseRedirect(back)
     items = {item.key: item for item in closable_items(request.user)}
     set_revision_comment("Closed", None)
-    closed, refused, gone = [], [], 0
+    closed, refused, coming, gone = [], [], [], 0
     for key in keys:
         item = items.get(key)
         if item is None:
             gone += 1
+        elif money_refusal(item):
+            refused.append("%s: %s" % (item.name, money_refusal(item)))
         elif item.close_refusal:
-            refused.append("%s: %s" % (item.name, item.close_refusal))
+            coming.append(item.name)
         else:
             closed.extend(close_item(item, request.user))
     if closed:
@@ -698,6 +707,11 @@ def billing_close(request):
         messages.error(request, "Not closed, because money is still owed. %s. Settle the payment in the queue, "
                                 "or, if it was paid some other way, close the event from its own page."
                        % ". ".join(refused))
+    if coming:
+        messages.warning(request, "Not closed, because %s: %s. Nobody can check in to or out of a closed event. Close %s "
+                                  "once %s over, or from its own page."
+                         % (("it isn't over yet", ", ".join(coming), "it", "it's") if len(coming) == 1 else
+                            ("they aren't over yet", ", ".join(coming), "each", "it's")))
     if gone:
         messages.warning(request, "%s no longer paid or needing no bill, or already closed, so %s left alone."
                          % (_count(gone, "row was", "rows were"), "it was" if gone == 1 else "they were"))
@@ -1176,6 +1190,15 @@ def multibill_invoice_pdf(multibilling, request=None):
     joined = BytesIO()
     writer.write(joined)
     return joined.getvalue()
+
+
+@login_required
+def sent_multibill_pdf(request, pk):
+    """ A multi-bill's invoice as one of its emails sent it. """
+    if not request.user.has_perm('events.view_event_billing'):
+        raise PermissionDenied
+    email = get_object_or_404(MultiBillingEmail.objects.exclude(invoice=''), pk=pk)
+    return serve_file(request, email.invoice, forced_name=multibill_invoice_name(email.multibilling))
 
 
 @login_required

@@ -149,7 +149,7 @@ There are three ways to show a side, and no others:
 
 What counts as Projection depends on the record:
 
-- **An event** is marked if any projection service is booked on it, even beside lighting or sound. The event list's *Projection* choice shows exactly the marked events. *Event Production* leaves out events that are only projection, so an event with both is on both lists.
+- **An event** is marked if it is a movie or any projection service is booked on it, even beside lighting or sound. The event list's *Projection* choice shows exactly the marked events. *Event Production* leaves out events that are only projection, so an event with both is on both lists.
 - **A record of money** (an entry, a funding request, a budget line, a project) is marked if it is counted on the Projection side (`is_projection`).
 
 On a calendar the fill is the event's status, so projection is the same purple bar on the left of the event, named in the key under the calendar.

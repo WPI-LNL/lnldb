@@ -28,8 +28,8 @@
                     <hr>
                     <p><b>{{ event.event_name }}</b><br>
                     <i>{{ event.location }}</i><br>
-                    Start: {{ event.datetime_start }}<br>
-                    End: {{ event.datetime_end }}<br>
+                    {% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}<br>
+                    End: {{ event.datetime_end }}{% endif %}<br>
                     Services: {{ event.service_categories }}<br>
                     Organization to be billed: {{ event.org_to_be_billed }}</p>
                     <p>You can find the full details for this event <a href="{% get_base_url %}{% url 'events:detail' event.id %}">here</a>.</p>

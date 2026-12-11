@@ -1,0 +1,66 @@
+=======================
+What's new with events
+=======================
+
+A short tour for a general body meeting. It takes about ten minutes, and works best with the site on the projector.
+
+For everyone
+------------
+
+**Find something to do.** `Events` > `Open positions` lists every job nobody has yet, crew chief included. Click `I'm
+interested`. `Full screen` on that page is the list to show while people are in the room. It names nobody.
+
+**Say you're coming.** Open an event and click `I'm coming`. It replaces reacting to the Slack message. You can still just turn
+up.
+
+**Check in and out on your phone**, at `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_. You don't need a position, and you don't
+need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site asks when you left.
+
+**See where you're expected** under `My work` > `My calls`. You can put it in your phone's calendar from `Events` > `Calendar` >
+`Subscribe`.
+
+:doc:`checkin` has the details.
+
+For crew chiefs
+---------------
+
+**You're in charge of the whole event**, not one service. Give people the other jobs, such as LD or A1, under the event's
+`Crew` tab.
+
+**Reports save themselves** as you type, and you can write one at any time. One report covers a whole group of shows if you led
+all of them. Reminders come the day after, then weekly for three weeks. See :doc:`cc-report`.
+
+**The workorder has a last page** with the schedule, who does what, the patch and the pull list. Fill the last two in on the
+event's `Files` tab.
+
+For officers
+------------
+
+**Each event has one status**, from Expected to Closed, and the blue button is the usual next step. :doc:`statuses` has the
+table.
+
+**Nobody sees an event until it's confirmed** except officers and the people tied to it. Confirming shows it to whoever its
+kind is for.
+
+**Several shows for one client are a group.** They share a payer, and are quoted, reviewed and billed together. See
+:doc:`programs-and-groups`.
+
+**Quotes are kept as they were sent**, and fix the event's prices. The client can accept on the quote's own page. See
+:doc:`quotes`.
+
+**Last year's event is the start of this year's.** Open it and choose `More` > `Duplicate`. See :doc:`duplicating`.
+
+Questions people ask
+--------------------
+
+Do I still react to the message in Slack?
+    No. Use `I'm coming` on the event, so the crew chiefs have one list.
+
+My hours are under lighting and I did sound.
+    Go to `My work` > `My events` and click `Change` beside them.
+
+I don't see an event I know about.
+    It probably isn't confirmed yet. Ask the Vice President.
+
+Where did L1 and S2 go?
+    Nobody remembered what they meant. Events now say *Lighting, Sound*.

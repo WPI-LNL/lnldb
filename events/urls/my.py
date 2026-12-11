@@ -2,7 +2,6 @@
 and the post-event survey."""
 from django.conf.urls import include
 from django.urls import re_path
-from django.contrib.auth.decorators import login_required
 
 from .. import views
 
@@ -33,6 +32,7 @@ urlpatterns = [
         re_path(r'^(?P<eventid>[0-9]+)/report/$', views.reports.my_report, name="report"),
         re_path(r'^group/(?P<group_id>[0-9]+)/report/$', views.reports.my_group_report, name="group-report"),
         re_path(r'^(?P<eventid>[0-9]+)/hours/$', views.my.hours_list, name="hours-list"),
+        re_path(r'^(?P<id>[0-9]+)/hours/mine/$', views.crew.share_hours, name="share-hours"),
         re_path(r'^(?P<eventid>[0-9]+)/hours/bulk/$', views.my.hours_bulk,
             name="hours-bulk"),
         re_path(r'^(?P<eventid>[0-9]+)/hours/mk/$', views.my.hours_mk,

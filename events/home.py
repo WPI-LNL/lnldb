@@ -5,7 +5,7 @@ Home lists only what the person looking at it can act on, each with a link
 straight to the task. Who sees a section follows the same permissions as the
 page it links to, so Home never offers a door that then refuses you. Hidden
 and test events show only to those the event lists would show them to
-(events.views.list.visible_to).
+(events.visibility.visible_to).
 
 * Everyone in LNL: a check-in bar while an event is on, the events they are
   crewing or chiefing next, what they owe after an event they chiefed (a crew
@@ -33,7 +33,7 @@ from django.utils import timezone
 from data.models import HOME_SECTIONS, HomeSection
 from events import reports
 from events.models import BaseEvent
-from events.views.list import events_url, needs_chief
+from events.lists import LISTS, events_url
 from events.states import NOT_OFF, UNDER_WAY, State
 from events.visibility import visible_to
 
@@ -106,14 +106,13 @@ def _owed_after_events(user, now):
 
 
 def _needs_chief(user, now):
-    """ The Needs a chief list's own rule (events.views.list.findchief), limited to the next three weeks. """
-    events = BaseEvent.objects.filter(state=State.CONFIRMED)\
-        .filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
-    return needs_chief(visible_to(user, events)).select_related('location').order_by('datetime_start')
+    """ The Needs a chief list (events/lists.py), limited to the next three weeks. """
+    events = LISTS['needs-chief'].events().filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
+    return visible_to(user, events).select_related('location').order_by('datetime_start')
 
 
 def _awaiting_approval(user, now):
-    return visible_to(user, BaseEvent.objects.filter(state=State.REQUESTED, datetime_end__gte=now))\
+    return visible_to(user, LISTS['requested'].events().filter(datetime_end__gte=now))\
         .select_related('location').order_by('datetime_start')
 
 
@@ -265,8 +264,7 @@ def build(user, now=None):
     if allowed('money'):
         counts = []
         if user.has_perm('events.review_event'):
-            n = visible_to(user, BaseEvent.objects.filter(state__in=(State.CONFIRMED, State.HAPPENED),
-                                                              datetime_end__lte=now)).count()
+            n = visible_to(user, LISTS['pending-review'].events()).count()
             counts.append(('Waiting for billing review', n, events_url('pending-review')))
         if user.has_perm('events.bill_event'):
             from finance.billing import CREATE_ISD, READY, billing_items, by_stage

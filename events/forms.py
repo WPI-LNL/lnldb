@@ -4,8 +4,7 @@ Many forms here are ``FieldAccessForm`` (``data/forms.py``): each inner ``FieldA
 and the object, and says which fields it enables (editable) or excludes (hidden). A field no level enables is shown
 read-only. That is how one event form serves a crew chief, the VP and the Treasurer.
 
-``InternalEventForm`` edits a 2012 ``Event`` and ``InternalEventForm2019`` an ``Event2019``. Forms marked unused
-below belonged to pages that were removed; they stay until the events overhaul replaces this file.
+``InternalEventForm`` edits a 2012 ``Event`` and ``InternalEventForm2019`` an ``Event2019``.
 """
 import datetime
 import decimal
@@ -15,69 +14,28 @@ import uuid
 from ajax_select import make_ajax_field
 from ajax_select.fields import (AutoCompleteSelectField,
                                 AutoCompleteSelectMultipleField)
-from crispy_forms.bootstrap import (FormActions, InlineCheckboxes, InlineRadios, Tab, TabHolder)
+from crispy_forms.bootstrap import FormActions, Tab, TabHolder
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import (HTML, Div, Field, Hidden, Layout, Submit)
+from crispy_forms.layout import HTML, Div, Field, Layout, Submit
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator, validate_email
 from django.db import transaction
 from django.db.models import Model, Q
-from django.forms import ModelChoiceField, ModelMultipleChoiceField, ModelForm, SelectDateWidget, TextInput
+from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
 from django.utils import timezone
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
-from events.models import (BaseEvent,
-                           Category, CCReport, Event, Event2019, CrewNote, CrewRole, CrewSignup, EventAttachment, EventGroup, FileType, EventKind, EventLocation,
-                           EventSubtype, Extra,
-                           ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
-                           OrgBillingVerificationEvent, Position, Program, Projection, Service, ServiceAnswer, ServiceInstance,
-                           Sound, StatusChange, SurveyAnswer, SurveyResponse, OfficeHour, Fee, Discount, EventOccurrence, Pricelist, Rental, Vendor)
+from events.models import (BaseEvent, Category, CCReport, CrewNote, CrewRole, CrewSignup, Discount, Event, Event2019,
+                           EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence, EventSubtype, Extra,
+                           ExtraInstance, Fee, FileType, Hours, Location, LocationRole, OfficeHour, Organization,
+                           OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist, Program, Rental, Service,
+                           ServiceAnswer, ServiceInstance, StatusChange, SurveyAnswer, SurveyResponse, Vendor)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
-
-# Choices from the old workorder wizard. Unused.
-LIGHT_EXTRAS =Extra.objects.exclude(disappear=True).filter(category__name="Lighting")
-LIGHT_EXTRAS_ID_NAME = LIGHT_EXTRAS.values_list('id', 'name')
-LIGHT_EXTRAS_NAMES = LIGHT_EXTRAS.values('name')
-
-SOUND_EXTRAS = Extra.objects.exclude(disappear=True).filter(category__name="Sound")
-SOUND_EXTRAS_ID_NAME = SOUND_EXTRAS.values_list('id', 'name')
-SOUND_EXTRAS_NAMES = SOUND_EXTRAS.values('name')
-
-PROJ_EXTRAS = Extra.objects.exclude(disappear=True).filter(category__name="Projection")
-PROJ_EXTRAS_ID_NAME = PROJ_EXTRAS.values_list('id', 'name')
-PROJ_EXTRAS_NAMES = PROJ_EXTRAS.values('name')
-
-JOBTYPES = (
-    (0, 'Lighting'),
-    (1, 'Sound'),
-    (2, 'Projection'),
-    (3, 'Other Services'),
-)
-
-LIGHT_CHOICES = (
-    (1, 'L1'),
-    (2, 'L2'),
-    (3, 'L3'),
-    (4, 'L4'),
-)
-
-SOUND_CHOICES = (
-    (1, 'S1'),
-    (2, 'S2'),
-    (3, 'S3'),
-    (4, 'S4'),
-)
-PROJ_CHOICES = (
-    (16, '16mm'),
-    (35, '35mm'),
-    ('d', 'Digital'),
-)
-
 
 def get_qs_from_event(event):
     """The services booked on an event, 2012 or 2019, as one ``Service`` queryset. Pickers for crew chiefs, hours
@@ -116,21 +74,6 @@ class SurveyCustomRadioSelect(forms.widgets.ChoiceWidget):
     input_type = 'radio'
     template_name = 'survey_custom_radio_select.html'
     option_template_name = 'survey_custom_radio_select.html'
-
-
-class WorkorderSubmit(ModelForm):
-    """A 2012 event as one form. Unused."""
-
-    class Meta:
-        model = Event
-        exclude = ('submitted_by', 'submitted_ip', 'crew', 'crew_chief',
-                   'report', 'closed', 'payment_amount', 'paid')
-
-    def __init__(self, *args, **kwargs):
-        super(WorkorderSubmit, self).__init__(*args, **kwargs)
-        self.fields['datetime_setup_start'].widget = SelectDateWidget()
-        # self.fields['datetime_start'].widget = datetime()
-        # self.fields['datetime_end'].widget = datetime()
 
 
 class CrewAssign(forms.ModelForm):
@@ -327,6 +270,8 @@ class EventApprovalForm(Times, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super(EventApprovalForm, self).__init__(*args, **kwargs)
+        if self.instance.group_id:  # its group decides who pays, and bills them together
+            del self.fields['billing_org'], self.fields['billed_in_bulk']
         tabs = (
             Tab(
                 "Standard fields",
@@ -338,10 +283,9 @@ class EventApprovalForm(Times, forms.ModelForm):
                 Field('datetime_end', label="Event end", css_class="dtp"),
                 Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
                 'org',
-                'billing_org',
+                DynamicFieldContainer('billing_org'),
                 'lnl_contact',
-                'billed_in_bulk',
-                # Field('datetime_setup_start',label="Setup start",css_class="dtp"),
+                DynamicFieldContainer('billed_in_bulk'),
                 active=True
             ),
         )
@@ -439,7 +383,7 @@ class AddToClientsForm(forms.Form):
 class ProgramForm(forms.ModelForm):
     """A program: its name, who answers for it, and what pays for it."""
     lnl_contact = AutoCompleteSelectField('Members', required=False, label="LNL contact")
-    default_payer = AutoCompleteSelectField('Orgs', required=False, label="Usual payer",
+    default_payer = AutoCompleteSelectField('Orgs', required=False, label="Usual payer", show_help_text=False,
                                             help_text="Filled in on a new event straight under the program.")
 
     class Meta:
@@ -455,7 +399,7 @@ class ProgramForm(forms.ModelForm):
 
 class EventGroupForm(forms.ModelForm):
     """A group: its one payer, and the place its events share."""
-    payer = AutoCompleteSelectField('Orgs', required=False,
+    payer = AutoCompleteSelectField('Orgs', required=False, show_help_text=False,
                                     help_text="Pays for every event in the group. A show with another payer goes in "
                                               "another group.")
     location = GroupedModelChoiceField(
@@ -572,37 +516,10 @@ class EventDenialForm(forms.ModelForm):
         }
 
 
-class EventMeetingForm(forms.ModelForm):
-    """Setup times and crew of a 2012 event, from a meeting. Unused."""
-
-    def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
-        self.helper.layout = Layout(
-            Field('datetime_setup_start', label="Setup start", css_class="dtp"),
-            Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
-            Field('crew_chief', label="Crew chief"),
-            Field('crew', label="Crew"),
-            FormActions(
-                Submit('save', 'Update event and return'),
-            )
-        )
-        super(EventMeetingForm, self).__init__(*args, **kwargs)
-
-    class Meta:
-        model = Event
-        fields = ['datetime_setup_start', 'datetime_setup_complete', 'crew_chief', 'crew']
-
-    datetime_setup_start = forms.SplitDateTimeField(initial=timezone.now)
-    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now)
-    crew_chief = AutoCompleteSelectMultipleField('Users', required=False)
-    crew = AutoCompleteSelectMultipleField('3', required=False)
-
-
 class KindAndVisibility:
     """The kind, sub-type and visibility boxes on an event form. Choosing a visibility by hand makes it stay when the
-    event is confirmed. Changing the kind of an approved event moves it to the new kind's visibility, unless an officer
-    chose one. Someone who may not set these doesn't see them, and nothing about them changes."""
+    event is confirmed. Changing the kind can change who sees the event (``BaseEvent.follow_kind``), unless an officer chose.
+    Someone who may not set these doesn't see them, and nothing about them changes."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -634,8 +551,8 @@ class KindAndVisibility:
         kind, subtype, visibility = self.before
         if self.instance.visibility != visibility:
             self.instance.visibility_by_hand = True
-        elif self.instance.approved and (self.instance.kind_id, self.instance.subtype_id) != (kind, subtype):
-            self.instance.publish()
+        elif self.instance.pk and (self.instance.kind_id, self.instance.subtype_id) != (kind, subtype):
+            self.instance.follow_kind(EventKind.objects.filter(pk=kind).first())
 
 
 class KindAccess:
@@ -802,7 +719,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
     visibility = forms.ChoiceField(choices=Visibility.choices, required=False, label="Who can see it",
                                    initial=Visibility.OFFICERS,
                                    help_text="Starts as officers only and opens up by kind when the event is "
-                                             "approved. Choose one here to keep it.")
+                                             "confirmed. Choose one here to keep it.")
     contact = AutoCompleteSelectField('Users', required=False)
     lnl_contact = AutoCompleteSelectField('Members', required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
@@ -819,8 +736,8 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services are a formset
     beside it.
 
-    Fields open up by permission (``FieldAccess``): the kind and visibility for officers, times and the 25Live code with ``edit_event_times``, pricing and
-    the SGA-funded flag with ``edit_event_fund``, the Workday flag with ``bill_event``, the survey switch until the
+    Fields open up by permission (``FieldAccess``): the kind, visibility, price list, fees, discounts and SGA-funded for
+    officers, times and the 25Live code with ``edit_event_times``, the payer with ``edit_event_fund``, the Workday flag with ``bill_event``, the survey switch until the
     survey is sent, and the cancellation reason once the event is cancelled.
     """
 
@@ -830,7 +747,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             self.fields.pop('starts_as', None)  # its status changes on the event's page from here on
         if self.instance.group_id:
             # The group decides these for all its events.
-            for name in ('billing_org', 'lnl_own', 'program'):
+            for name in ('billing_org', 'billed_in_bulk', 'lnl_own', 'program'):
                 self.fields.pop(name, None)
         tabs = (
             Tab(
@@ -850,7 +767,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
                 Field('description'),
                 DynamicFieldContainer('internal_notes'),
                 'cancelled_reason',
-                'billed_in_bulk',
+                DynamicFieldContainer('billed_in_bulk'),
                 'entered_into_workday',
                 'send_survey',
                 active=True
@@ -940,12 +857,19 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
 
         change_type = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.adjust_event_charges', instance),
-            enable=('lighting', 'sound', 'projection', 'otherservices', 'billed_in_bulk', 'pricelist')
+            enable=('billed_in_bulk',)
         )
 
         billing_edit = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_fund', instance),
-            enable=('billing_org', 'billed_in_bulk', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
+            enable=('billing_org', 'billed_in_bulk')
+        )
+
+        # These decide what the client pays, so like the kind they take the site-wide permission. Being the event's own
+        # client or crew chief isn't enough.
+        price_edit = FieldAccessLevel(
+            lambda user, instance: user.has_perm('events.edit_event_fund'),
+            enable=('pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
         )
 
         billing_view = FieldAccessLevel(
@@ -1016,17 +940,19 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     visibility = forms.ChoiceField(choices=Visibility.choices, required=False, label="Who can see it",
                                    initial=Visibility.OFFICERS,
                                    help_text="Starts as officers only and opens up by kind when the event is "
-                                             "approved. Choose one here to keep it.")
-    contact = AutoCompleteSelectField('Users', required=False, label="Requester",
+                                             "confirmed. Choose one here to keep it.")
+    contact = AutoCompleteSelectField('Users', required=False, label="Requester", show_help_text=False,
                                       help_text="The one person LNL talks to about the event.")
     starts_as = forms.ChoiceField(
         label="Has the client asked?", required=False, initial=State.REQUESTED.value,
         choices=((State.REQUESTED.value, "Yes, it is requested"), (State.EXPECTED.value, "Not yet, but we expect it")))
     lnl_contact = AutoCompleteSelectField(
-        'Members', label="LNL contact", required=False,
+        'Members', label="LNL contact", required=False, show_help_text=False,
         help_text="Responsible for the event overall. Left empty on a new event, it goes to the officer its kind names.")
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
-    billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
+    billing_org = AutoCompleteSelectField(
+        'Orgs', required=False, label="Payer", show_help_text=False,
+        help_text="Left empty on a new event, it goes to the payer its program or kind names, if there is one.")
     datetime_setup_complete = forms.SplitDateTimeField(
         required=False, label="Setup complete by",
         help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
@@ -1057,7 +983,7 @@ class EventReviewForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.layout = Layout(
             'org',
-            'billing_org',
+            DynamicFieldContainer('billing_org'),
             Field('internal_notes', css_class="col-md-6", size="15"),
             'note',
             FormActions(
@@ -1069,8 +995,10 @@ class EventReviewForm(forms.ModelForm):
             ),
         )
         super(EventReviewForm, self).__init__(*args, **kwargs)
-        # An event that is never billed, such as a training, may have no client.
-        self.fields['org'].required = event.kind.billable
+        # One nobody is billed for, such as a training or LNL's own movie, may have no client.
+        self.fields['org'].required = event.kind.billable and not event.lnl_own
+        if event.group_id:
+            del self.fields['billing_org']  # the group's
         if any(caution.reason for caution in cautions):
             self.fields['note'].required = True
             self.fields['note'].label = "Reason"
@@ -1274,9 +1202,6 @@ class OrgXFerForm(forms.ModelForm):
             obj.save()
         return obj
 
-    # new_user_in_charge = AutoCompleteSelectField('Users', required=True,
-    # plugin_options={'position':"{ my : \"right top\", at: \"right bottom\",
-    # of: \"#id_person_name_text\"},'minlength':4"})
     class Meta:
         model = OrganizationTransfer
         fields = ('new_user_in_charge',)
@@ -1341,9 +1266,10 @@ class WorkdayForm(forms.ModelForm):
 
 
 class MKHoursForm(forms.ModelForm):
-    """One person's hours on an event, for a service or category the event has. A person can have only one row per
-    category and service; the form refuses a second."""
+    """One person's hours on an event, under a service or a category it has (``crew.categories_on``). A person can have
+    only one row per category and service; the form refuses a second."""
     def __init__(self, event, *args, typed_by=None, **kwargs):
+        from events.crew import categories_on
         self.event, self.typed_by = event, typed_by
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
@@ -1360,8 +1286,9 @@ class MKHoursForm(forms.ModelForm):
         super(MKHoursForm, self).__init__(*args, **kwargs)
         self.fields['service'].queryset = get_qs_from_event(event)
         if isinstance(event, Event2019):
+            # The same ones check-out offers, and the one the row has already, so old hours can always be saved again.
             self.fields['category'].queryset = Category.objects.filter(
-                pk__in=event.serviceinstance_set.values_list('service__category', flat=True))
+                Q(pk__in=categories_on(event).order_by().values('pk')) | Q(pk=self.instance.category_id))
 
     def clean(self):
         super(MKHoursForm, self).clean()
@@ -1471,7 +1398,9 @@ class PositionForm(forms.ModelForm):
         from events.crew import assignment_cautions
         cleaned = super().clean()
         cautions = assignment_cautions(cleaned.get('role'), cleaned.get('person'))
-        if cautions and not cleaned.get('override_reason'):
+        if not cautions:
+            cleaned['override_reason'] = ''  # whoever it was about doesn't have it any more, or it isn't needed
+        elif not cleaned.get('override_reason'):
             self.add_error('override_reason', ' '.join(caution.text for caution in cautions) + ' Say why to go ahead.')
         return cleaned
 
@@ -1574,6 +1503,7 @@ class CopyForm(forms.Form):
         queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), label="Place",
         group_by_field="building", group_label=lambda group: group.name)
     starts_as = forms.ChoiceField(label="Status")
+    visibility = forms.ChoiceField(label="Who can see it", required=False)
     rescheduled = forms.BooleanField(required=False, initial=True, label="It replaces this cancelled event",
                                      help_text="Each links to the other.")
     times = forms.BooleanField(required=False, initial=True, label="Times",
@@ -1593,6 +1523,7 @@ class CopyForm(forms.Form):
                                help_text="For a series, such as a term's movies or weekly trainings.")
 
     def __init__(self, *args, about, user, first, **kwargs):
+        from events import copying
         super().__init__(*args, **kwargs)
         event = about if isinstance(about, BaseEvent) else None
         self.first = first
@@ -1602,6 +1533,22 @@ class CopyForm(forms.Form):
         if user.has_perm('events.approve_event'):
             choices.append((State.CONFIRMED.value, State.CONFIRMED.label))
         self.fields['starts_as'].choices = choices
+        if not user.has_perm('events.edit_event_visibility'):
+            del self.fields['visibility']
+        elif event is None:
+            self.fields['visibility'].choices = [
+                (copying.AS_IT_WAS, "The usual for each event, and any an officer hid stays hidden"),
+                (copying.USUAL, "The usual for every event, once it's confirmed"), *Visibility.choices]
+            self.fields['visibility'].initial = copying.AS_IT_WAS
+            self.fields['visibility'].help_text = "Public to Officers only sets every event in the group, straight away."
+        else:
+            self.fields['visibility'].choices = [
+                (copying.USUAL, "The usual for %s: %s, once it's confirmed" % (
+                    event.subtype or event.kind, Visibility(event.default_visibility).label.lower())), *Visibility.choices]
+            self.fields['visibility'].initial = copying.hidden_by_hand(event)
+            self.fields['visibility'].help_text = (
+                "It starts hidden the way the original is. " if copying.hidden_by_hand(event) else "") + \
+                "Picking one sets it straight away, and confirming the copy doesn't change it."
         if event is None:
             for name in ('location', 'rescheduled', 'repeat', 'count'):
                 del self.fields[name]
@@ -1628,9 +1575,11 @@ class CopyForm(forms.Form):
         return (self.cleaned_data['date'] - self.first).days
 
     def what(self):
-        from events.copying import What
+        from events.copying import AS_IT_WAS, What
         data = self.cleaned_data
-        return What(starts_as=data['starts_as'], positions=data.get('positions', ''), **{
+        # Someone who can't choose who sees events can't un-hide one by copying it.
+        return What(starts_as=data['starts_as'], positions=data.get('positions', ''),
+                    visibility=data.get('visibility', AS_IT_WAS), **{
             name: data[name] for name in ('times', 'occurrences', 'places', 'lines', 'files', 'notes')})
 
 
@@ -1839,117 +1788,6 @@ class EventOccurrenceForm(forms.ModelForm):
         required=False, group_by_field="building", group_label=lambda group: group.name)
 
 
-class WorkorderRepeatForm(forms.ModelForm):
-    """A 2012 workorder copied from an earlier one. Unused."""
-
-    def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
-        self.helper.layout = Layout(
-            Field('location'),
-            Field('event_name'),
-            TabHolder(
-                Tab(
-                    "Main information",
-                    Field('description', label="Description (optional)", css_class="col-md-6"),
-                    Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
-                    Field('datetime_start', label="Event start", css_class="dtp"),
-                    Field('datetime_end', label="Event end", css_class="dtp"),
-                ),
-                Tab(
-                    "Lighting",
-                    InlineRadios('lighting', title="Lighting", empty_label=None),
-                    Field('lighting_reqs', css_class="col-md-8"),
-                ),
-                Tab(
-                    "Sound",
-                    InlineRadios('sound', title="Sound"),
-                    Field('sound_reqs', css_class="col-md-8"),
-                ),
-                Tab(
-                    "Projection",
-                    InlineRadios('projection', title="Projection"),
-                    Field('proj_reqs', css_class="col-md-8"),
-                ),
-                Tab(
-                    "Additional information",
-                    InlineCheckboxes('otherservices'),
-                    Field('otherservice_reqs', css_class="col-md-8")
-                ),
-            ),
-            FormActions(
-                Submit('save', 'Repeat event'),
-            ),
-        )
-        super(WorkorderRepeatForm, self).__init__(*args, **kwargs)
-
-    datetime_setup_complete = forms.SplitDateTimeField(label="Setup completed by", required=True)
-    datetime_start = forms.SplitDateTimeField(label="Event starts")
-    datetime_end = forms.SplitDateTimeField(label="Event ends")
-    location = GroupedModelChoiceField(
-        queryset=Location.objects.filter(show_in_wo_form=True),
-        group_by_field="building",
-        group_label=lambda group: group.name,
-    )
-    lighting = forms.ModelChoiceField(
-        empty_label=None,
-        queryset=Lighting.objects.all(),
-        widget=forms.RadioSelect(attrs={'class': 'radio itt'}),
-        required=False
-    )
-    sound = forms.ModelChoiceField(
-        empty_label=None,
-        queryset=Sound.objects.all(),
-        widget=forms.RadioSelect(attrs={'class': 'radio itt'}),
-        required=False
-    )
-    projection = forms.ModelChoiceField(
-        empty_label=None,
-        queryset=Projection.objects.all(),
-        widget=forms.RadioSelect(attrs={'class': 'radio itt'}),
-        required=False
-    )
-    otherservices = forms.ModelMultipleChoiceField(
-        queryset=Service.objects.filter(category__name__in=["Misc", "Power"]),
-        widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
-        required=False
-    )
-
-    class Meta:
-        model = Event
-        fields = ['location', 'event_name', 'description', 'datetime_start', 'datetime_end', 'datetime_setup_complete',
-                  'lighting', 'lighting_reqs', 'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices',
-                  'otherservice_reqs']
-
-    def clean(self):
-        """Times must be in order and in the future, and at least one service must be picked."""
-        cleaned_data = super(WorkorderRepeatForm, self).clean()
-
-        setup_complete = cleaned_data.get("datetime_setup_complete")
-        event_start = cleaned_data.get("datetime_start")
-        event_end = cleaned_data.get("datetime_end")
-
-        if not setup_complete or not event_start or not event_end:
-            raise ValidationError('Please enter in a valid time in each field')
-        if event_start > event_end:
-            raise ValidationError('You cannot start after you finish')
-        if setup_complete > event_start:
-            raise ValidationError('You cannot setup after you finish')
-        if setup_complete < datetime.datetime.now(datetime.timezone.utc):
-            raise ValidationError('Stop trying to time travel')
-
-        lighting = cleaned_data.get("lighting", None)
-        sound = cleaned_data.get("sound", None)
-        projection = cleaned_data.get("projection", None)
-        otherservices = cleaned_data.get("otherservices", None)
-
-        if not (lighting or sound or projection or not otherservices):
-            raise ValidationError(
-                'Please select at least one service, %s %s %s %s' % (lighting, sound, projection, otherservices))
-
-        return cleaned_data
-
-
 class SurveyForm(forms.Form):
     """The client's post-event survey: one field for each question asked about the event (``events/surveys.py``)."""
 
@@ -2053,10 +1891,11 @@ class CrewCheckoutForm(forms.Form):
 
 
 class CheckoutHoursForm(forms.Form):
-    """Check-out, step two: what the time went on, one box for each category and one for General. They have to add up to
-    the time between coming and leaving. ``split`` fills them in."""
+    """What someone's time on an event went on, one box for each category and one for General, adding up to ``total_hrs``.
+    ``split`` fills them in. It is step two of checking out, with ``retime`` to go back to step one, and the page that shares
+    hours out again afterwards."""
 
-    def __init__(self, *args, categories, total_hrs, split=None, **kwargs):
+    def __init__(self, *args, categories, total_hrs, split=None, retime=False, **kwargs):
         super(CheckoutHoursForm, self).__init__(*args, **kwargs)
         self.total_hrs = total_hrs
         self.categories = {'hours_%d' % category.pk: category for category in categories}
@@ -2065,18 +1904,24 @@ class CheckoutHoursForm(forms.Form):
         for name, category in self.categories.items():
             self.fields[name] = forms.DecimalField(
                 label=category.name if category else 'General', required=False, min_value=0, decimal_places=2,
-                initial=split.get(category.pk) if category else None,
+                initial=split.get(category),
                 widget=forms.NumberInput(attrs={'step': '0.25', 'inputmode': 'decimal'}))
         self.helper = FormHelper()
         self.helper.form_class = "lnl-checkin-form"
         self.helper.form_method = "post"
         self.helper.layout = Layout(
             HTML('<h2 class="h3">What did you work on?</h2>'
-                 '<p>You were here for <strong>%s hours</strong>. Split them between what you helped with. General is '
-                 'for anything else.</p>' % format(total_hrs.normalize(), 'f')),
+                 '<p>You were here for <strong>%s</strong>. Split that between what you helped with. General is '
+                 'for anything else.</p>' % self.total_words),
             *self.categories,
-            FormActions(Submit('save', 'Check out', css_class='w-100')),
-            HTML('<p class="mt-3 text-center"><a href="?again=1">Change the times</a></p>'))
+            FormActions(Submit('save', 'Check out' if retime else 'Save', css_class='w-100')))
+        if retime:
+            self.helper.layout.append(HTML('<p class="mt-3 text-center"><a href="?again=1">Change the times</a></p>'))
+
+    @property
+    def total_words(self):
+        """The total as people say it, such as "1 hour" or "2.5 hours"."""
+        return '%s hour%s' % (format(self.total_hrs.normalize(), 'f'), '' if self.total_hrs == 1 else 's')
 
     def split(self):
         """``{category or None: hours}`` for what was filled in."""
@@ -2086,7 +1931,7 @@ class CheckoutHoursForm(forms.Form):
     def clean(self):
         cleaned_data = super(CheckoutHoursForm, self).clean()
         if not self.errors and sum(self.split().values()) != self.total_hrs:
-            raise ValidationError('These have to add up to %s hours.' % format(self.total_hrs.normalize(), 'f'))
+            raise ValidationError('These have to add up to %s.' % self.total_words)
         return cleaned_data
 
 
@@ -2129,11 +1974,3 @@ class BulkCheckinForm(forms.Form):
             Div(output, css_class="mt-4 text-center")
         )
         super(BulkCheckinForm, self).__init__(*args, **kwargs)
-
-
-# Old workorder wizard text. Unused.
-SERVICE_INFO_HELP_TEXT = """
-Note: Any riders or documentation provided to you from the artist/performer which may help LNL
-determine the technical needs of your event may be attached to this request once it is submitted by
-going to your LNL account and selecting "Previous Workorders".
-"""
