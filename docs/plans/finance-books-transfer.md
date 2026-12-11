@@ -1,0 +1,225 @@
+# Plan: export and import the finance books
+
+Asked 2026-12-11. Status: **plan only, nothing built, waiting for review.**
+
+## What was asked
+
+A way to take the financial data out of the finance module and bring it back in, in a standard format (CSV), that keeps working as the finance code changes. Two uses:
+
+1. **The move.** The Treasurer's books live in a SQLite file on a laptop. When finance is merged to `master` they have to land in production (MariaDB), which will have no books of its own.
+2. **Portability.** A copy of the books that does not depend on the database or on lnldb, in case the data ever has to leave, or come back.
+
+## What's there today
+
+- `tools/devdata/move_finance_work.py` and `clear_finance.py` moved the books once, between two SQLite files. They use `dumpdata` JSON, which names every model and field as the code has them that day, so a file from last month may not load today. They work on SQLite only, delete the target's finance rows without asking, skip bills, and point every user link at one account. They are developer tools and were never meant for production.
+- Finance has 24 tables. Three kinds of link leave the app: events and clients (`events.BaseEvent`, `Organization`, `Category`), users, and files (receipts, and the invoice kept with a sent multi-bill).
+- Bills and multi-bills belong to finance but production already has years of real ones, in tables that keep their `events_*` names.
+- Billing work also writes to the events app: closing, the worktag and fund, "entered into Workday", and the frozen prices.
+- History is django-reversion. Each stored version holds the row as JSON, with the row numbers of the day it was saved.
+
+## Decisions
+
+Asked of the maintainer on 2026-12-11:
+
+| Question | Answer |
+|---|---|
+| Does billing work done in the local copy have to reach production? | **Yes.** Bills, multi-bills, payments, ISDs, No bill needed and closes all move, with the event fields that billing writes. |
+| What if the target already has books? | **Import only into empty books.** No merge. |
+| Where is it run? | **Both from the Django admin.** |
+| Does the change history move? | **Yes**, and the export and the import show in the history themselves. |
+| Is the Treasurer's database a copy of production? | **Yes.** Its events have production's own numbers. The id with name and date check is the path that will be used. The `import_real_events` marker and the unique name and date stay as fallbacks. |
+| What about a file too big to upload? | **The admin takes what fits, the command takes the rest.** The page says plainly when a file is over the server's limit, and the webmaster runs the same import with the command. No server setting changes. |
+| Who may export? | **The Treasurer and superusers.** Import still needs a superuser as well. |
+| Cells a spreadsheet could run as a formula (starting `=`, `+`, `-` or `@`)? | **Written as they are.** The data comes back unchanged and the round trip stays byte for byte. The README warns about it. |
+
+Made while designing, for review:
+
+- **The file is a zip of CSV files**, one per kind of record, with a manifest and a README. Called a *books file* below, named like `lnl-books-2026-12-11.zip`. CSV is UTF-8 with a header row, dates as `YYYY-MM-DD`, times in UTC, money as plain decimals (`-25.00`), `true` and `false`, and an empty cell for "no value". Any spreadsheet or script can read it without lnldb.
+- **The format is written down in code, apart from the models** (`finance/books/format.py`): each file's name, its columns, and which model field each column comes from. File and column names use the glossary's words (`entries.csv`, `workday_lines.csv`, `funding_request_lines.csv`), not class or table names. Renaming a model or a field changes one line in the format and nothing in the file.
+- **"Empty books" means no ledger rows**: no Workday lines, entries, funding requests, encumbrances, purchase orders, transfers, checkpoints or year closes. Reference data and bills may be there, because a new install seeds the first and production has the second. Following "hard to get wrong, never impossible", a superuser can tick *Replace the books* and type the confirmation shown, which clears the ledger rows first inside the same transaction.
+- **Rows keep their numbers when the number is free in the target**, and get a new one when it is taken. With empty books that means ledger rows keep theirs (links and bookmarks still work) and only bills and reference data are ever renumbered.
+- **Nothing is guessed.** A link the import cannot follow stops it, with a list, before anything is written.
+- **The whole import is one database transaction.** It all lands or none of it does.
+- **A management command runs the same code** (`manage.py finance_books export|check|import`). The admin page is the front door, as asked. The command is there for tests, rehearsals on a copy, and a file too big for the web server's upload limit.
+
+## The books file
+
+```
+lnl-books-2026-12-11.zip
+  README.txt              what each file is, in plain words, and how the links work
+  manifest.json           format version, lnldb commit, who exported and when, and per file: columns, row count, SHA-256
+  totals.csv              control figures taken at export (see "Checking the result")
+  settings.csv            finance settings
+  spend_categories.csv    reference data ...
+  funds.csv
+  revenue_sources.csv
+  accounts.csv            partition codes
+  column_aliases.csv
+  suggestion_rules.csv
+  service_colours.csv
+  projects.csv
+  funding_requests.csv    funding requests and budgets
+  budget_categories.csv
+  funding_request_lines.csv
+  workday_lines.csv       the ledger ...
+  entries.csv
+  encumbrances.csv
+  purchase_orders.csv
+  purchase_order_lines.csv
+  transfers.csv
+  checkpoints.csv
+  year_closes.csv
+  overrides.csv
+  bills.csv               billing ...
+  multibills.csv
+  multibill_events.csv
+  multibill_charges.csv
+  bill_emails.csv
+  multibill_emails.csv
+  no_bill_needed.csv
+  event_billing.csv       what billing wrote on each event
+  event_frozen_prices.csv
+  events.csv              every event the books mention: id, name, start, client
+  clients.csv             every client the books mention
+  people.csv              every username the books mention
+  history.csv             past versions
+  files/                  receipts and kept invoices, at the paths the CSVs name
+```
+
+How links are written:
+
+| Link to | Written as | Found again by |
+|---|---|---|
+| Another row in the file | That row's `id` column | The import's own map from old number to new |
+| Reference data (category, fund, revenue source, account) | Its slug or code | Slug or code in the target. Matched rows take the file's values, missing ones are made, extra ones in the target are left. |
+| An event | `event_id`, with the name and start date in `events.csv` | The same id, **and** the same name and date. See below. |
+| A client | `client_id`, with the name in `clients.csv` | Same id and same name |
+| A user | Username | Username. See below. |
+| A file | Path under `files/` | Copied into the private storage, checked against its SHA-256 |
+| The record an override or a version is about | File name plus row `id` | The map |
+
+**Events.** A wrong event link is the worst quiet mistake this feature could make, because the figures would still add up. So an id alone is never trusted. The target's event with that id must have the same name and start date. If it does not, the import looks for the production id in an `import_real_events` marker, then for exactly one event with that name and date. Anything still unmatched stops the import and is listed. `events.csv` has an empty `target_id` column: a person fills it in for the listed rows and runs it again. That is the deliberate way through.
+
+**Users.** Matched by username. A username the target does not have stops the import, with two ways through on the page: credit those rows to one named account, or leave them with no user (every user link in finance may be empty). Nothing but the username is exported.
+
+**Files.** Receipts are private. The books file is as private as the books, and the README says so in its first line. The export can leave files out (`manifest.json` then says so, and the import warns that receipts will be missing).
+
+## Staying readable as the code changes
+
+This is the part that makes the format worth having over `dumpdata`.
+
+1. **Columns are found by header name.** Order does not matter.
+2. **A new field needs no format change to stay compatible.** It gets a column. An older file without that column loads with the field's default.
+3. **A removed field** stays in the format as a retired column, so an old file that has it is read without complaint and the value dropped.
+4. **A renamed field or model** changes the mapping in `format.py`. The file does not change.
+5. **A change of meaning** (a field split in two, a code reworded, amounts changing sign) raises the format version and adds one upgrade function in `finance/books/upgrades.py`, which turns version N rows into version N+1 rows before anything is loaded. An old file runs through every step in turn, the way a database runs migrations.
+6. **A file from newer code is refused**, saying which version it needs.
+7. **A column the code does not know** is reported and ignored.
+
+Tests that hold this in place:
+
+- **Nothing forgotten:** every field of every finance model is either a column or on a short list of fields left out on purpose, each with its reason. Adding a field without deciding fails the suite.
+- **Round trip:** export, import into an empty database, export again. The two files must be the same, byte for byte, and every report's figures must be the same.
+- **Old files load forever:** a small books file of invented data is kept in `finance/tests/books/v1/`, and a new one is added whenever the version goes up. Each must import on current code. This test is the promise.
+- **Odd data:** the round trip also runs on `test_odd_data.py`'s rows, since overridden data is real data.
+- **MySQL:** the import runs against MariaDB through the existing check tooling, not only SQLite.
+
+`finance/CLAUDE.md` gets one rule: a change to a finance model updates the books format in the same change, and a change of meaning adds an upgrade step and a kept test file.
+
+## Import
+
+Three steps on the admin page, and the first two write nothing.
+
+1. **Upload.** The file is checked: it is a books file, the version is one this code reads, every CSV matches its checksum. A CSV that was changed after export (opened and saved in Excel, or edited on purpose) is named. That is a warning, not a refusal, because editing a CSV by hand is a fair way to fix an odd case.
+2. **Check.** A full dry run inside a transaction that is rolled back. The page shows what would happen: rows per file, rows renumbered, every unmatched event, client or user, every bill difference, every figure in `totals.csv` against what the import would produce. Problems that stop the import are first.
+3. **Import.** Offered only when the check has nothing that stops it. Runs the same code, for real.
+
+Rows are written without running the forms' checks. A row that was saved past a check on the laptop must load, and its override comes with it. The fixed rules are checked afterwards and reported: entries add up to their Workday line, and no refund is bigger than what it refunds.
+
+Other details the build has to get right:
+
+- `created_on`, `imported_on` and the like keep their original values (`auto_now_add` would replace them, so they are set after the insert).
+- Workday line fingerprints are worked out again by current code and compared with the file's. A difference is reported, because it means re-uploading a Workday export would no longer skip those lines.
+- The project tree (`ProjectTag`, MPTT) is rebuilt after loading.
+- Check in Phase 1 whether `FiscalYearClose.snapshot` or any other JSON column holds row numbers. If one does, it needs the same renumbering.
+
+### Checking the result
+
+`totals.csv` is written at export and compared at import:
+
+- Count and sum per file (entries, Workday lines, bills, encumbrances and so on).
+- The sum of entries per fund, per funding request line, and per fiscal year.
+- Each figure on the Balances page, as lnldb showed it at export.
+
+The counts and sums must match exactly, or the import rolls back. The Balances figures are compared and any difference listed with its cause where one can be named (for example an event paid in production but not on the laptop). They are computed figures and depend on events, so they are a report and not a gate.
+
+## Bills and billing work
+
+This is the hard part, and it is hard because of the situation, not the format: production has real bills, the laptop has a copy of them from the day the database was copied, and both sides may have changed since.
+
+- **Matching.** A bill in the file is the target's bill when the event, the bill date and the amount are the same. Multi-bills match on client, date, amount and the same set of events.
+- **Matched, and the same:** nothing to do.
+- **Matched, and the file knows more** (a payment date, an ISD, a sent date where the target has none): the file's value is taken, and listed.
+- **Matched, and both sides have a value that differs:** a decision. The check page lists each one with a choice: keep the target's, or take the file's. Nothing is picked for you, and the import waits.
+- **Only in the file:** created.
+- **Only in the target:** left alone, and listed.
+- **An event that would end up with two bills it did not have before** (one made on each side): a decision, because a second bill means a correction in finance. Keep one or both.
+- **No bill needed** follows the same rules, one per event.
+- **Event fields.** `event_billing.csv` holds, for each event billing touched: closed (with who and when), worktag, fund, the Workday form comments, "entered into Workday" and "LNL's own event". Differences are listed. Closing goes through `events.workflow.move`, as everywhere. An event that production has moved further than the file is left alone and listed.
+- **Frozen prices.** `event_frozen_prices.csv` holds each billed event's frozen figures by line (service, extra, fee, discount). They are put on the matching lines in the target. If the event's lines changed in production after the copy, the event is listed, and its bill stands as the record of what was charged.
+
+The exact list of event fields comes from `events-overhaul-dependencies.md` ("Fields finance writes to events") and is checked against the code when that phase is built.
+
+**The move is far safer with a clean cut-over**, and this matters more than any matching rule: on the day, billing stops in production, the Treasurer stops working on the laptop, the file is exported, checked and imported, and work carries on in production only. The shorter the time both sides were changing, the fewer decisions the check page asks for.
+
+## History
+
+- `history.csv` has one row per stored version: when, who (username), the revision's comment, which record (file name and row `id`), how it read, and the stored JSON as it is.
+- On import each version is attached to its record's new number. Row numbers inside the stored JSON are renumbered where the field still exists on the model. A version that cannot be rewritten is kept as it is. History pages already cope with versions that no longer fit (`RevertError`).
+- Only finance's own records carry history. An event's history stays with its database, and the import's changes to an event are a new revision on it.
+- **The import is a revision.** Everything it writes is saved in one revision with the comment "Imported from lnl-books-2026-12-11.zip", by whoever ran it, so every row's history page shows the day it arrived.
+- **Every export and import is logged** in a new model, `BooksTransfer`: direction, who, when, the file's name and SHA-256, the format version, row counts, and for an import the check report and the decisions made. Read-only in the admin. The file itself is not kept on the server. An export changes no row, so it shows in this log, and not on each row's history page.
+
+## The admin page
+
+- The log's list page in the Django admin (Finance, "Books transfers") has two buttons, **Export the books** and **Import a books file**, added with `get_urls` on its `ModelAdmin`. The pages extend the admin's own base template. No Django admin template is copied.
+- New permission `finance.transfer_books`. Export needs it. Import needs it and superuser, since an import can rewrite event billing fields.
+- The Treasurer holds the permission, so they can take their own copy at any time. There is no Treasurer group today: finance's permissions sit on Officer, which is every officer. So the migration makes a `Treasurer` group holding only this permission, and the webmaster adds the Treasurer to it in the admin. Officer does not get it, because the file holds every receipt and every client's billing details.
+- The upload page states the server's size limit. A file over it is refused before upload with the command to run in its place.
+- Export options: with or without files, with or without history.
+- An uploaded file waits in private storage between the check and the import, and is deleted after the import or after a day.
+
+## Phases
+
+One at a time, each stopping for review.
+
+1. **Format and export.** `finance/books/` (`format.py`, `export.py`), every CSV, files, `totals.csv`, manifest and README. `BooksTransfer` and the permission (one migration). The admin Export page and the command. The nothing-forgotten test. Reference and help docs.
+2. **Import the ledger.** Upload, check and import for reference data, funding requests and budgets, the ledger, overrides and files, into empty books. Events, clients and users matched as above. Totals check, Replace the books, round-trip tests, the first kept test file, MySQL.
+3. **History.** `history.csv` out and in, the import revision, and the log on the admin page.
+4. **Bills and billing work.** Bill and multi-bill matching, the decisions on the check page, No bill needed, emails and kept invoices, event billing fields, frozen prices. Read `events-overhaul-dependencies.md` first.
+5. **Rehearse, then move.** Import the Treasurer's real file into a copy of production on MariaDB. Fix what it finds. Write the cut-over steps into `docs/develop/deploy.rst`. Remove `tools/devdata/move_finance_work.py` and `clear_finance.py`, which this replaces.
+
+### The move, as it will be written up in Phase 5
+
+1. Bring the laptop's database up to the release being deployed (`migrate`), so the export is made by the same code production will run.
+2. Deploy to production and migrate.
+3. Stop billing work on both sides.
+4. Export on the laptop. Upload in production's admin. Read the check page and make the decisions.
+5. Import. Compare Balances on both screens.
+6. Keep the books file and the laptop's database somewhere safe. From here the books live in production.
+
+## Not in this plan
+
+- Merging into books that already exist.
+- Exporting part of the books (one fiscal year, one fund). The reports' CSV downloads already cover reading the figures.
+- The events app's own data. Events are named in the file so links can be checked, and that is all.
+- A schedule that exports by itself. Worth having later as a backup, and easy once Phase 1 exists.
+
+## Open for review
+
+- **The `Treasurer` group.** The maintainer chose "the Treasurer and superusers" for export. The new group is how this plan does that. Say if the permission should go on Officer, or straight onto the Treasurer's account, in its place.
+
+## Progress
+
+- 2026-12-11: plan written. Nothing built.
+- 2026-12-11: the four open questions answered by the maintainer and moved into Decisions.
