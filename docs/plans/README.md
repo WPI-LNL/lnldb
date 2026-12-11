@@ -6,6 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
+| [event-analytics.md](event-analytics.md): a new `analytics` app that produces the Treasurer's yearly event analysis by itself (trends, client types, service mix, rentals and buy or rent), takes finance's two event reports, gives a client's type one answer everywhere, and keeps what a person decides about a charge. The figures to match and the real names are in a private addendum, kept out of git | Plan only, nothing built, waiting for review |
 | [finance-books-transfer.md](finance-books-transfer.md): export the finance books as a zip of CSV files and import them into empty books, from the Django admin, with a format kept apart from the models so old files keep loading, bills matched to production's own, and history carried | Plan only, nothing built, waiting for review |
 | [dev-data.md](dev-data.md): retire the fixture files: groups and their permissions in migrations, the club's lists exported from production through an allow-list script and a repo skill, and one `devdata` command that loads them and builds invented records, kept current by tests | Plan only, nothing built, waiting for review |
 | [shared-pieces.md](shared-pieces.md): one page header for the whole site, finance on the shared panels, tiles, tables and tags, and tests that notice a page that drifts | All steps built, waiting for review, on `claudes-plan` |
