@@ -8,7 +8,7 @@ group's page.
 1. Set the name and the day it starts. The date begins at the same weekday next year, and everything moves by the same number
    of days. A 7 PM show stays at 7 PM.
 2. Pick what comes along. `What's booked` takes the services, extras, rentals and charges, at today's price list.
-3. `Positions` can be copied as open positions, or with the people in them. Anyone who isn't active any more, or whose
+3. `Crew` can be copied as wanted rows, or with the people in them. Anyone who isn't active any more, or whose
    training has run out, is left out. The others get one message about everything they were put down for.
 4. Click `Duplicate`, then check the new event over.
 

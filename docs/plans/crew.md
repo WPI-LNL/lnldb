@@ -1,6 +1,6 @@
 # Crew, revisited
 
-Status: **plan only, nothing built; every decision made, ready for Phase 1.** Written 2026-12-11 from a proposal by the club's officers and the maintainer's answers. It reopens stage 1.5 (crew and check-in) and part of 2.1 (CC interest) of `events-overhaul.md`. Where the two disagree, this plan wins. It is built on `events-overhaul` before that branch merges (CR15), in a worktree of its own.
+Status: **all four phases built on `crew-redesign` (off `events-overhaul`), waiting for the maintainer's review.** See Progress for what differs. Written 2026-12-11 from a proposal by the club's officers and the maintainer's answers. It reopens stage 1.5 (crew and check-in) and part of 2.1 (CC interest) of `events-overhaul.md`. Where the two disagree, this plan wins. It is built on `events-overhaul` before that branch merges (CR15), in a worktree of its own.
 
 ## Goal
 
@@ -135,3 +135,19 @@ Each phase stops for the maintainer's review.
 
 - 2026-12-11: plan written from the officers' proposal and the maintainer's answers (CR1 to CR7), committed as 35adc00.
 - 2026-12-11: the open questions decided with the maintainer (CR8 to CR18). Lead became a label only; the daily email asks for a chief in every booked department instead. Ready for Phase 1. Nothing built.
+- 2026-12-11: all four phases built in a worktree on `crew-redesign`, off `events-overhaul`. The maintainer asked for them in order with one review at the end. Call times are optional (they already were; a test keeps it so).
+
+### Built, and what differs
+
+- **The row is still called `Position`** in code, not `CrewMember`, and its departments are `PositionArea`, not `CrewArea`. About sixty files, the hours, the check-ins and the interest all point at `Position`, so reshaping it kept every link where it was and needed no copy between tables. So Phase 4 drops no table: it drops `Position.role` and the role's lead and active-member boxes instead.
+- **Migrations 0055 to 0059.** 0055 adds the tier, the roles and the departments; 0056 moves the data and merges each person's positions on one event or group into one row; 0057 adds the one-row-per-person rules; 0058 retires the "Crew chief" role (unticked, kept for a rollback); 0059 drops the old columns. 0058 and 0059 are separate because MySQL can't undo a table change if the rows half fails.
+- **Old chiefs' notes** read "Sound, setup in Office" (0046 added the setup place after the category). 0056 takes the department from before the comma and leaves "setup in Office" as the note. On a copy of real rows every one of the 5,039 rows got a department.
+- **Rolling back** makes one position per row and role again, but doesn't split a merged row back into one per category (5,160 positions became 5,039 and stay 5,039 going back). On MySQL, going back also leaves the event and group columns indexed under Django's index names instead of MySQL's own: the same indexes, different names.
+- **Phases 1 to 3 went in together**, because the pages, the sign-ups and the notices read the same new rows. They are one commit; the docs (Phase 4) are another.
+- **The lead label** shows on the Crew tab, the event list, the public event list, the meeting page and the workorder. A chief's email names their departments, leads marked.
+- **The Edit crew page** lays each row's departments, leads and roles out in two columns, so a row isn't a long list of boxes.
+- **Named crew's Slack notice** leaves off the "Submit CC Report" button, and their email says to check in instead, since only chiefs write reports.
+- **Signing up as a stagehand** goes back to the event's Crew tab afterwards, since *My calls* still lists sign-ups only on confirmed events.
+- **"Didn't check in"** shows on old events too, for chiefs who never checked in and have no hours. It is the rule (CR16), but old events show many.
+
+Checked: the events, accounts, data, meetings, slack, projection, pdfs and emails suites (the same four Windows failures as a clean checkout); `check_migration.py` on an empty SQLite, a copy of real rows, an empty MySQL and a MySQL copy of production; `check_page.py` on the event's Crew tab, the Edit crew page and Open positions, light and dark, desktop and phone. Not checked: real email and Slack, WeasyPrint (the workorder's crew page), and CI.

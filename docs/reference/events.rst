@@ -16,9 +16,13 @@ Words used here
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
 - **One-off**: a charge or credit typed in for one event (``EventArbitrary``).
 - **Rental**: gear hired from outside and passed on to the client (``Rental``).
-- **Position**: one job on an event (``Position``), with a role (``CrewRole``) and a person, or nobody while it is open.
-- **Crew chief** (CC), or **lead**: someone in charge of an event, in a position whose role is a lead.
-- **Walk-up crew**: anyone else who checks in. They have no position.
+- **Crew row**: one person on an event's crew (``Position``): a crew chief or named crew, with the departments they cover
+  and their roles, or nobody yet while the row is **wanted**.
+- **Crew chief** (CC): someone in charge of an event, a crew row whose tier is chief. The **lead** of a department is a
+  crew chief marked as in charge of it, which is only a label.
+- **Named crew**: someone expected to show up who isn't a chief, such as the LD or an A2.
+- **Role**: a job such as LD or A1 (``CrewRole``), in one department.
+- **Stagehand**: anyone else, who says they're coming (``CrewSignup``) or just turns up and checks in. They have no row.
 - **CC report**: a crew chief's write-up after the event (``CCReport``). A **crew note** (``CrewNote``) is anyone else's.
 - **Occurrence**: one part of a multi-part event, such as a rehearsal, with its own times (``EventOccurrence``).
 
@@ -92,7 +96,7 @@ did something and when comes from the log: ``event.confirmed_change``, ``reviewe
 **Who is told** is a list, ``events/notices.py``: for each change, who hears and what they are told. ``move`` hands it every
 change, and the messages go once the change is saved, so one that fails never undoes it. Exec hear of a confirmation and of
 a client calling their own event off; the crew hear when it is off or back on; the client hears only if the officer ticks
-the box; and anyone in a position who picked *Status* in their preferences hears of every other change. The crew and those
+the box; and anyone on the crew who picked *Status* in their preferences hears of every other change. The crew and those
 following hear by email, Slack or both, as they prefer. A test tells nobody, and neither does making many events at once.
 
 ``events/tell.py`` does the sending, for these and for everything else the crew are told. ``tell`` and ``tell_exec`` wait
@@ -140,38 +144,56 @@ Crew
 
 ``events/crew.py`` has the rules, ``views/crew.py`` the pages.
 
-**Positions.** Each is a ``Position`` on an event: a role, a person or nobody, a note, a call time and the occurrences it
-is called for. Roles (``CrewRole``) are edited in the admin: a service category if it has one, whether it leads, whether
-it needs an active member, and a training it needs. Code reads those, never a role's name.
+**The crew.** Three tiers, decided in ``docs/plans/crew.md``:
 
-- Exec and the event's leads fill positions (``events.assign_positions``). A lead manages the whole event.
-- Giving a role to someone who isn't active or lacks its training asks for a reason, kept on the position.
-- *Needs a chief* means no lead position at all, or one that is still open. An event that wants two chiefs has two lead
-  positions.
-- Only leads owe reports and get a chief's rights on the event. Anyone in a position can see the event, and can edit the
-  files and service notes of their role's category (``crew_views.my_area``), nothing else.
-- Positions on a group are copied to each of its events. A later change to the group's person follows to the events that
-  still had the old one.
-- Being given a position sends an email, a Slack message or both, as the person's preferences say
-  (``events/signals.py``). A position on a group is one message.
+- A **crew chief** is in charge. Every chief owes a report and has a chief's rights on the whole event (the table under
+  "Who can do what"), lead or not. A chief should be an active member; anyone else needs a reason.
+- **Named crew** are expected to show up for a job. They see the event and edit the files and service notes of their own
+  departments (``crew_views.my_area``), nothing else.
+- **Stagehands** have no row. They sign up (``CrewSignup``), saying which parts they're coming to, or just turn up. Signing
+  up opens as soon as they can see the event, before it is confirmed, and closes once it is over or called off
+  (``crew.can_sign_up``).
 
-``event.leads`` is the event's crew chiefs. From before positions, a chief's category is their position's note and their setup
-time its call time.
+Each chief or named crew member has one crew row per event (``Position``): its tier, the person or nobody while wanted, its
+roles, its departments (``PositionArea``), a note, an optional call time and the occurrences it is called for. Every row
+covers at least one department; giving someone a role puts them in its department. Roles (``CrewRole``) are edited in the
+admin, each with its department and an optional training. Code reads the tier and the departments, never a role's name.
 
-**Open positions** (``events/interest.py``) lists what is open on confirmed events, and an event with no crew chief counts as
-having that open. Members ask for one with a note, and see only their own asking. People with
-``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on that week
-and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Filling a position, from
-here or anywhere else, closes the asking. The board is the same list full screen for a general body meeting, and names
-nobody.
+- Officers and any of the event's chiefs change the whole crew (``events.assign_positions``), on the *Edit crew* page.
+- A chief can be ticked as the **lead** of any department they cover. It is only a label, shown on the Crew tab, the
+  event list, the meeting page and the workorder, to say who is in charge of that department. There is no limit, but
+  saving warns when a department has two leads (``crew.double_leads``).
+- Putting someone who isn't active on as a chief, or giving a role to someone without its training, asks for a reason,
+  kept on the row.
+- *Needs a chief* (``crew.chief_gaps``, ``lists.needs_chief``) means the event has no chief, books a department no chief
+  covers, or has a chief row still wanted. The event page, the list and the daily email all use it.
+- The crew of a group is copied to each of its events. A later change to the group's person follows to the events that
+  still had the old one. Someone already on an event's own crew keeps their own row.
+- Being put on an event's crew sends chiefs and named crew alike an email with the workorder and a calendar invite, a
+  Slack message, or both, as their preferences say (``events/signals.py``). A place on a group's crew is one short
+  message.
 
-Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that have no crew chief:
-movies, and anything else with only projection, to the Head Projectionist's list, the rest to the VP list. An event is
-listed each day until it has one.
+``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
+moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead, with their old setup
+place left in the note.
 
-**Sign-ups** (``CrewSignup``) are members saying they're coming, and to which parts. Nobody needs one to turn up.
+**Who came** (``crew.turnout``) is on the Crew tab: every chief, named crew member and stagehand who signed up, and
+anyone who walked up and checked in, each with whether they are here, came (and their hours), or didn't check in once
+check-in has closed. It is worked out from the check-ins and hours, never stored, and nobody marks a no-show.
 
-**Where someone is expected** is worked out once, in ``crew.calls_of``: their positions and what they signed up for, from
+**Open positions** (``events/interest.py``) lists the wanted rows on confirmed events, and a chief an event is missing,
+for each department it books that no chief covers. Asking for a missing chief makes the wanted row. Members ask with a
+note, and see only their own asking. People with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often
+each has done the job, what else they are on that week and their valid trainings, and give it to one of them, which takes
+``events.assign_positions``. Someone already on the event's crew keeps their row, which takes the wanted row's tier,
+roles and departments. Filling a row, from here or anywhere else, closes the asking. The board is the same list full
+screen for a general body meeting, and names nobody.
+
+Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
+which departments ("no Sound chief"): movies, and anything else with only projection, to the Head Projectionist's list,
+the rest to the VP list. An event is listed each day until it has the chiefs it needs.
+
+**Where someone is expected** is worked out once, in ``crew.calls_of``: their crew rows and what they signed up for, from
 their call time, their parts of the event, or its first part. *My calls* and their calendar feed both show it.
 
 **Checking in** is on the event, for anyone who can sign in and see it, member or not. It opens at the earliest start
@@ -180,23 +202,23 @@ among the event and its occurrences, and closes five hours after the latest end 
 open check-in at a time, and checking in makes no hours.
 
 **Checking out** asks when they came and left, then how the hours split between the event's categories and General. Those
-are what is booked, what its positions are for, and Projection at a movie (``crew.categories_on``); typed hours offer the same. It
-writes one ``Hours`` row per person, event and category. Someone whose positions are all in one category finds it filled
+are what is booked, the departments its crew cover, and Projection at a movie (``crew.categories_on``); typed hours offer the same. It
+writes one ``Hours`` row per person, event and category. Someone who covers one department finds it filled
 in. An ID card swiped at the door can't ask, so it files to that category, or to General. The times from the first step are
 forgotten after half an hour, so a check-out someone walked away from starts again. Afterwards a person can share their hours
-out again (``crew.share_out``), but the total is for a lead or an officer to correct.
+out again (``crew.share_out``), but the total is for a chief or an officer to correct.
 
 **Forgetting to check out** stops nothing. Once check-in closes, a scheduled job closes the check-in and asks the person,
-the way they hear about positions, when they left. They can answer, and so can the event's leads, who see the list on the Crew tab. Hours typed by a
-lead say who typed them, and count the same.
+the way they hear about being on a crew, when they left. They can answer, and so can the event's chiefs, who see the list on the Crew tab. Hours typed by a
+chief say who typed them, and count the same.
 
 Reports
 -------
 
 ``events/reports.py`` has the rules, ``views/reports.py`` the pages.
 
-Each lead on an event whose kind asks for reports owes one of their own. A lead who was put on a whole group, and is still
-the lead there, owes one for the group instead, due once its last event is over. ``reports.duties`` works out who owes
+Each crew chief on an event whose kind asks for reports owes one of their own. A chief who was put on a whole group, and is
+still chief there, owes one for the group instead, due once its last event is over. ``reports.duties`` works out who owes
 what, for Home, a person's profile, the reminders and the Hall of Shame; ``BaseEvent.crew_needing_reports`` is the same
 for one event.
 
@@ -360,12 +382,12 @@ Copying
 -------
 
 ``events/copying.py`` copies an event, or a group with its events, to another date. The *Duplicate* page picks what comes
-along: times, the schedule, other places, what is booked, positions (open, or with their people), files and internal notes.
+along: times, the schedule, other places, what is booked, the crew (wanted, or with their people), files and internal notes.
 Everything moves by the same number of whole days and keeps its time of day, so nothing shifts across a clock change.
 
 A copy starts again: its own status, the default price list with nothing frozen, and no hours, reports, documents or
-bills. Each event in a copied group stays where it was, even if that isn't the group's place. A position whose person isn't
-active or has lost the training stays open, and each person is told once about everything they were put down for.
+bills. Each event in a copied group stays where it was, even if that isn't the group's place. A crew row whose person
+isn't active or has lost a training it needs stays wanted, and each person is told once about everything they were put down for.
 ``BaseEvent.copied_from`` remembers the source, which is where "last time" looks first. A copy of a cancelled event can be
 marked ``rescheduled``, and each page then links to the other.
 
@@ -395,9 +417,9 @@ The ties, in short:
    * - Person
      - Gets on that event or client
    * - Crew chief
-     - View, edit text and times, attachments, reports, hours, positions, billing details, charges, sensitive notes
-   * - Anyone else in a position
-     - View, and the files and service notes of their role's category
+     - View, edit text and times, attachments, reports, hours, the whole crew, billing details, charges, sensitive notes
+   * - Named crew
+     - View, and the files and service notes of their departments
    * - Contact, submitter, client's associated people
      - View, edit text and times, attachments, fund and billing details. The contact and the client's people
        can also cancel it until it has happened; the submitter can't
@@ -481,7 +503,7 @@ Who can see an event
    * - Members
      - People signed in with ``events.view_events``
    * - Involved only
-     - Everyone in a position on it, its contact and client, and people with ``events.view_hidden_event``
+     - Everyone on its crew, its contact and client, and people with ``events.view_hidden_event``
    * - Officers only
      - The same. Every event starts here
 
@@ -524,7 +546,7 @@ Pages
      - What crew is still needed, who wants it, and the board for meetings
      - ``views/interest.py``
    * - ``/db/events/crewchief/<id>/``, ``/db/events/crew/...``, ``/my/calls/``
-     - Positions, checking in and out, and where a person is expected
+     - The crew, signing up, checking in and out, and where a person is expected
      - ``views/crew.py``
    * - ``/db/events/send/...``, ``/db/events/document/<id>/``, ``/db/events/reprice/<id>/``
      - Sending quotes and estimates, reading one, recording an answer, and repricing
@@ -587,7 +609,7 @@ can see the event. Deleting or replacing a file removes it from the server too. 
 SharePoint or Google Drive instead of a file, and has a kind (``FileType``, edited in the admin).
 
 Anyone with ``events.event_images`` on the event, which working it gives, can add photos and say whether they may be used for
-marketing (``views/files.py``). Anyone in a position can edit its patch (``PatchRow``) and pull list (``PullItem``), one row
+marketing (``views/files.py``). Anyone on the crew can edit its patch (``PatchRow``) and pull list (``PullItem``), one row
 a line. Both are on the last page of the workorder PDF, with the schedule and who does what.
 
 Calendars

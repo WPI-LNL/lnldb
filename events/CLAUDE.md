@@ -11,14 +11,14 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `lists.py`: what each event list holds, who may open it and its columns. The list, the calendar beside it and Home all read it.
 - `making.py`: what every new event starts with. `tell.py`: sending a message by email or Slack, as the person prefers.
 - `clients.py`: the yearly check of a client's details, and who to ask about adding to a client.
-- `interest.py`: open positions and who wants them.
-- `crew.py`: positions, sign-ups, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
+- `interest.py`: wanted crew rows and who wants them.
+- `crew.py`: the crew, stagehand sign-ups, who came, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as sent. `views/documents.py` and `views/lines.py`: their pages.
 - `copying.py`: duplicating an event, a group or a series. A new field on an event, or a new table that points at one, needs a decision there: does a copy keep it?
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/copies.py`: Duplicate. `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.
-- `perms.py`: the object permission rules. `entries.py`: what goes on each calendar. `cal.py`: the feeds, calendar JSON and invites drawn from it. `signals.py`: the "you're a crew chief" notice.
+- `perms.py`: the object permission rules. `entries.py`: what goes on each calendar. `cal.py`: the feeds, calendar JSON and invites drawn from it. `signals.py`: the "you're on the crew" notice.
 
 ## Rules that are easy to break
 
@@ -37,7 +37,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - **Nobody is put on a client without being asked for**, because its people see its billing. `clients.not_members_of` says who to ask about.
 - **Read a kind's boxes, never its name** (`EventKind`: `needs_crew`, `counts_in_stats` and the rest). Kinds are edited in the admin. When code must pick a kind, use `EventKind.for_purpose`. The same goes for projection: `Category.is_projection`, or `events.models.projection_filter`, `events_with_projection` and `projection_only_events`.
 - **A list of events marks the ones with projection** with the site's purple bar: the `projection_marks` template tags, which ask once for the whole list (`models.events_with_projection`). Calling `event.has_projection` in a loop is a query per row. The rules are in `DESIGN.md`, "The two sides".
-- **Someone's job on an event is a `Position`**, and its role's boxes say what that means (`CrewRole.is_lead`, `requires_active`, `category`). Never read a role's name. `event.leads` is the crew chiefs, and `crew.leads_of(user)` what someone leads. Where someone is expected is `crew.calls_of`. "Needs a chief" is `lists.needs_chief` and `progress.chiefs_missing`: no lead position, or an open one.
+- **Someone on an event's crew is one `Position` row**, a crew chief or named crew (`Position.tier`), with their roles and the departments they cover (`PositionArea`). Stagehands have no row: a `CrewSignup`, or just a check-in. Read the tier and the departments, never a role's name. A department's **lead** is only a label: it changes no rights, reports or emails. `event.chiefs` is the crew chiefs, `crew.chiefs_of(user)` what someone is chief of, and every chief owes a report. One row per person per event: a database rule, so merge rather than add (`interest.assign`, `crew.copy_to_event`). Where someone is expected is `crew.calls_of`, who came is `crew.turnout`. "Needs a chief" is `crew.chief_gaps`, with `lists.needs_chief` its filter: no chief, a booked department no chief covers, or a chief still wanted. The plan is `docs/plans/crew.md`.
 - **A movie is projection with or without a service booked.** LNL's own movies book none. Ask `event.has_projection` or `HAS_PROJECTION`, never the services.
 - **Hours are written at check-out**, by `crew.file_hours`, one row per person, event and category. What they can go under is `crew.categories_on`, for check-out and typed hours alike. Checking in makes none. Use it rather than `Hours.objects.create`: the database can't enforce that rule for rows with no service.
 - **Leave drafts out of everything.** A `CCReport` with `draft` set belongs to its author alone and counts as missing. Use `event.submitted_reports`, or filter `draft=False`. A report can be on a group, with no event.

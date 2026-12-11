@@ -7,13 +7,13 @@ A short tour for a general body meeting. It takes about ten minutes, and works b
 For everyone
 ------------
 
-**Find something to do.** `Events` > `Open positions` lists every job nobody has yet, crew chief included. Click `I'm
+**Find something to do.** `Events` > `Open positions` lists what is still wanted, crew chiefs included. Click `I'm
 interested`. `Full screen` on that page is the list to show while people are in the room. It names nobody.
 
-**Say you're coming.** Open an event and click `I'm coming`. It replaces reacting to the Slack message. You can still just turn
-up.
+**Come as a stagehand.** Open an event and click `I'm coming`, even before it is confirmed. It replaces reacting to the Slack
+message. You can still just turn up.
 
-**Check in and out on your phone**, at `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_. You don't need a position, and you don't
+**Check in and out on your phone**, at `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_. You don't need to be on the crew, and you don't
 need to be a member yet. Your hours are recorded when you check out, so check out. If you forget, the site asks when you left.
 
 **See where you're expected** under `My work` > `My calls`. You can put it in your phone's calendar from `Events` > `Calendar` >
@@ -24,8 +24,9 @@ need to be a member yet. Your hours are recorded when you check out, so check ou
 For crew chiefs
 ---------------
 
-**You're in charge of the whole event**, not one service. Give people the other jobs, such as LD or A1, under the event's
-`Crew` tab.
+**Each chief covers departments**, such as lighting and sound, and can be marked the lead of one so people know who to ask.
+Every chief writes a report and can change the whole crew. Add named crew, such as an LD or A1, under the event's `Crew`
+tab, which also shows who came.
 
 **Reports save themselves** as you type, and you can write one at any time. One report covers a whole group of shows if you led
 all of them. Reminders come the day after, then weekly for three weeks. See :doc:`cc-report`.

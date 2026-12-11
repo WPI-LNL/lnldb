@@ -23,7 +23,7 @@ marketing` only if everyone in them is fine with that.
 Patch and pull list
 -------------------
 
-Crew chiefs and anyone else in a position can fill these in. Click `Edit patch` or `Edit pull list`, and use a row for each
+Crew chiefs and named crew can fill these in. Click `Edit patch` or `Edit pull list`, and use a row for each
 channel or item. Tick `Pulled` as things come off the shelf.
 
-If you have a position with its own area, such as sound, `My area's notes and files` on the `Crew` tab has just that part.
+If you're named crew for a department, such as sound, `My area's notes and files` on the `Crew` tab has just that part.

@@ -5,20 +5,29 @@ Crewing and checking in
 Your hours on events count towards becoming and staying an active member. They are recorded when you check out, so check
 in when you arrive and out when you leave. You don't have to be a member yet, and you don't need to sign up first.
 
-Ask for a position
-------------------
+Three ways to be on an event
+----------------------------
 
-`Events` > `Open positions` lists the jobs nobody has yet, crew chief included. Click `I'm interested`, with a note for exec if
-it helps. You hear if you get it. Only exec and AVPs see who asked.
+- **Crew chiefs** are in charge. Each covers one or more departments, such as lighting or sound, and one of them may be
+  marked the lead of a department so everyone knows who to ask.
+- **Named crew** are people who have to be there for a job, such as the LD or an A2.
+- **Stagehands** are everyone else who comes to help. Sign up so the chiefs know to expect you, or just turn up.
 
-Say you're coming
------------------
+Ask to be a chief or named crew
+-------------------------------
 
-Open a confirmed event and click `I'm coming`. Pick the parts you'll be there for, such as setup or strike, and leave the
-crew chiefs a note if you need to. It only tells them who to expect.
+`Events` > `Open positions` lists what is still wanted, such as "Crew chief, Sound" or "A2 (Sound)". Click `I'm
+interested`, with a note for exec if it helps. You hear if you get it. Only exec and AVPs see who asked.
 
-`My work` > `My calls` lists where you're expected: the events you have a position on, with your call time, and the ones
-you signed up for.
+Sign up as a stagehand
+----------------------
+
+Open an event and click `I'm coming` on its `Crew` tab. You can do this as soon as you can see the event, before it is
+confirmed. Pick the parts you'll be there for, such as setup or strike, and leave the crew chiefs a note if you need to. It
+only tells them who to expect.
+
+`My work` > `My calls` lists where you're expected: the events you're crew on, with your call time if you were given one,
+and the confirmed ones you signed up for.
 
 Check in
 --------
@@ -33,8 +42,8 @@ Check out
 ---------
 
 1. Tap `Check out`, and correct the times if you need to.
-2. Split your hours between what you helped with, such as lighting and sound. Use `General` for anything else. If you had
-   a position, its hours are already filled in.
+2. Split your hours between what you helped with, such as lighting and sound. Use `General` for anything else. If you were
+   crew for one department, your hours are already filled in.
 
 Time is rounded down to the quarter hour.
 
@@ -52,20 +61,30 @@ For crew chiefs
 
 On the event's `Crew` tab:
 
-- `Positions` is who does what. Add a row for each job, pick the role and the person, and leave the person empty while
-  it's open. Giving someone a role they aren't active or trained for asks for a reason.
-- You can see who said they're coming, and who is checked in.
+- `Edit crew` is who is on it: one row per person. Pick `Crew chief` or `Named crew`, the person, their departments and
+  any roles (a role ticks its department for you). Leave the person empty while somebody is still wanted. The call time is
+  optional. Tick `Lead of` for the chief in charge of a department; it is only a label, and saving warns if a department
+  has two. Putting someone who isn't active on as a chief, or giving a role to someone without its training, asks for a
+  reason.
+- Every crew chief writes a report, lead or not, and any chief can change the whole crew.
+- The tab lists the chiefs, the named crew, the stagehands who signed up and anyone who walked up, each with whether they
+  came: here, came with their hours, or didn't check in once check-in has closed.
 - `When did they leave?` answers for someone who never checked out. `Remove` takes away a check-in that shouldn't be
   there.
 - `Edit hours` is for correcting hours, or typing them for someone who never checked in.
 
-Anyone in a position can edit the files and notes for their own area from the event's page.
+Named crew can edit the files and notes for their own departments from the event's page.
 
 For exec
 --------
 
 On `Open positions`, `interested` beside a job shows who asked, how often they've done it, what else they're on that week and
-their trainings. Pick someone and click `Give them the position`. They're told, and everyone else's asking is closed.
+their trainings. Pick someone and click `Give it to them`. They're told, and everyone else's asking is closed. Someone
+already on the event's crew keeps their row, which gets the new job added.
+
+An event needs a chief while it has none, books a department no chief covers, or has a chief still wanted. Every morning
+the VP list (the Head Projectionist's for movies) gets the confirmed events in the next week that need one, and which
+departments.
 
 `Full screen` is the list to show at a general body meeting.
 

@@ -12,7 +12,8 @@ In your own calendar app
 Click `Subscribe`, copy an address and add it to Outlook, Google Calendar or your phone, where it says to add a calendar by
 URL. It keeps itself up to date.
 
-- `My calls` is where you're expected: your positions, from your call time, and the events you signed up for.
+- `My calls` is where you're expected: the events you're crew on, from your call time if you have one, and the events you
+  signed up for as a stagehand.
 - `What LNL is doing` is the members' calendar.
 - `Office hours` is on its own.
 - Officers also get one with everything in it.
