@@ -27,6 +27,10 @@ Folder                         What it is for
 ``base_centered.html`` (the full-screen onboarding, account and support screens). A page never loads its own copy of a
 library; ``data/tests/test_front_end.py`` fails if one does, or if Bootstrap 3 or 4 markup comes back.
 
+The Markdown editor (django-easymde, ``EASYMDE_OPTIONS`` in the settings) would fetch Font Awesome from a CDN for its
+toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the toolbar's ``fa-*`` classes with Bootstrap
+Icons instead. A new toolbar button needs a rule there, or it has no icon.
+
 ``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
 loads only ``bootstrap.min.css``.
 

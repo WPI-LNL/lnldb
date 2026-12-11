@@ -558,6 +558,9 @@ EASYMDE_OPTIONS = {
     'sideBySideFullscreen': False,
     'minHeight': '80px',
     'previewImagesInEditor': True,
+    # Left to itself EasyMDE fetches Font Awesome from a CDN for its toolbar, and the site never loads anything from one.
+    # lnl-theme.css draws the toolbar's fa-* icons with Bootstrap Icons instead.
+    'autoDownloadFontAwesome': False,
 
 }
 
