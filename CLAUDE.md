@@ -18,6 +18,7 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 - Tests: `python manage.py test <app> --parallel 16`. Parallel runs need `tblib` installed, or one failing test crashes the whole run with `cannot pickle 'traceback' object`.
 - On Windows, a few tests in `emails`, `slack`, `pdfs` and `accounts` always fail (date formats, path separators, WeasyPrint). Compare against a clean checkout before blaming your change.
 - For data to develop on (fixtures, public event names, or a production copy and the scripts in `tools/devdata/`), see `docs/develop/dev-data.rst`.
+- **Checking your work:** `tools/checks/check_page.py` photographs pages in light and dark mode at desktop and phone width, and `tools/checks/check_migration.py` takes a migration forward and back on an empty database, a copy of real rows and MySQL. Both work on a copy and refuse anything else, so use them instead of setting up your own. The `check-page`, `check-migration` and `next-phase` skills in `.claude/skills/` say when and how. A new shared skill also needs a line in `.gitignore`, which keeps the rest of `.claude/` out.
 - WeasyPrint needs cairo and pango, which most Windows machines don't have. Tests mock `write_weasyprint_pdf`. CI is the only place real WeasyPrint runs.
 
 ## Rules

@@ -101,7 +101,7 @@ A skill in the repo, `refresh-dev-data`, walks an agent through refreshing the l
 - **It ends with a leak check.** Every string in the output is compared with the names, usernames, emails, phone numbers, client names and worktags in the database it read. Hits are listed for a person to accept one by one (a room and a client can share a word). Base mode refuses to finish with unaccepted hits.
 - **No production password or server login goes in the repository or to an agent.** The export starts from a production copy, or the webmaster runs it on the server.
 - **Natural keys, no primary keys.** The file names a room by building and name, a price by list and service. Loading finds each row before making it and never overwrites, so it is safe on a database with edits.
-- **`.claude/` is not tracked today.** The skill's folder has to be let through, and `.gitignore` then keeps worktrees and local settings out for everyone.
+- **The skill needs a line in `.gitignore`.** It keeps `.claude/` out except for the shared skills it names.
 - **One skill, two routines** (refresh the lists, make the events file). Easy to split into two if that reads better.
 
 ### The seed

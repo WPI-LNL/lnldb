@@ -1,0 +1,65 @@
+"""Tests for the parts of tools/checks that keep it away from real databases, and that read migrations and paths."""
+import sys
+import tempfile
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+# The checks are scripts, not a package, and find each other the same way.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'checks'))
+
+import check_migration  # noqa: E402
+import check_page  # noqa: E402
+import scratch  # noqa: E402
+
+SQLITE = 'django.db.backends.sqlite3'
+MYSQL = 'django.db.backends.mysql'
+
+
+class ScratchDatabaseTests(SimpleTestCase):
+    """Only a database the checks made may be opened."""
+
+    def test_sqlite_file_must_be_in_a_marked_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, 'copy.db')
+            self.assertFalse(scratch.is_scratch(SQLITE, path, folder))
+            Path(folder, scratch.MARKER).touch()
+            self.assertTrue(scratch.is_scratch(SQLITE, path, folder))
+            self.assertFalse(scratch.is_scratch(SQLITE, scratch.ROOT / 'runtime' / 'lnldb.db', folder))
+            self.assertFalse(scratch.is_scratch(SQLITE, path, ''))
+
+    def test_mysql_database_must_have_our_prefix(self):
+        self.assertTrue(scratch.is_scratch(MYSQL, 'lnldb_check_1a2b', ''))
+        for name in ('lnldb', 'lnldb2012', 'lnldb_check_', 'x_lnldb_check_1a'):
+            self.assertFalse(scratch.is_scratch(MYSQL, name, ''), name)
+
+    def test_nothing_outside_is_reachable(self):
+        env = scratch.django_env('folder', 'sqlite:///x.db')
+        self.assertEqual({env[name] for name in scratch.OUTSIDE_SERVICES}, {''})
+
+
+class CheckMigrationTests(SimpleTestCase):
+    """Telling a real edit to a migration from a reworded comment."""
+
+    def test_comments_and_docstrings_are_not_edits(self):
+        before = '"""Old."""\ndef f():\n    """Old."""\n    return 1\n'
+        self.assertEqual(check_migration.code_only(before),
+                         check_migration.code_only('"""New."""\ndef f():\n    # new\n    return 1\n'))
+        self.assertNotEqual(check_migration.code_only(before),
+                            check_migration.code_only(before.replace('return 1', 'return 2')))
+
+    def test_migration_names(self):
+        self.assertEqual(check_migration.migration_name('finance/migrations/0001_initial.py'), 'finance.0001_initial')
+        self.assertIsNone(check_migration.migration_name('finance/migrations/__init__.py'))
+        self.assertEqual(check_migration.full_names(['a.0001'], ['a.0001_x', 'a.0002_y']), ['a.0001_x'])
+        with self.assertRaises(scratch.CheckError):
+            check_migration.full_names(['a.0003'], ['a.0001_x'])
+
+
+class CheckPageTests(SimpleTestCase):
+    """Reading a page's path however the shell passed it."""
+
+    def test_paths(self):
+        for given in ('db/finance/?fy=26', '/db/finance/?fy=26', 'C:/Program Files/Git/db/finance/?fy=26',
+                      'http://127.0.0.1:8000/db/finance/?fy=26'):
+            self.assertEqual(check_page.clean_path(given), '/db/finance/?fy=26')
