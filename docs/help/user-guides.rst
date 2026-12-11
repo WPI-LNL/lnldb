@@ -47,6 +47,7 @@ Events
 .. toctree::
     :maxdepth: 1
 
+    events/calendar
     events/checkin
     events/event-details
     events/bulk-projection

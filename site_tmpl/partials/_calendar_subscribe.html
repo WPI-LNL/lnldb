@@ -9,6 +9,7 @@
                 <p>Get instant access to event information with your existing calendar! Simply copy the url from
                     the box below and put it into Outlook, Google Calendar, your phone, or any ICS-compatible
                     program (look for 'Add by URL' or 'Internet Calendar').</p>
+                {% if perms.events.view_events %}<p>This one is the public calendar. <a href="{% url 'events:calendar' %}">Your own calls and LNL's full calendar</a> have addresses of their own.</p>{% endif %}
                 <div class="input-group">
                     <input class="form-control" id="cal_url" type="text" readonly aria-label="Calendar address"
                            value="{{ request.scheme }}://{{ request.get_host }}{% url 'cal:feed' %}">

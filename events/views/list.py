@@ -7,7 +7,9 @@ old one-page-per-status addresses redirect through ``old_list``.
 """
 import datetime
 import re
+import secrets
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db.models import Count, Q
@@ -18,6 +20,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.timezone import make_aware
 
+from accounts.models import UserPreferences
 from events.models import BaseEvent, EventKind, projection_filter
 from events.states import LOCKED, UNDECIDED, UNDER_WAY, State
 from events.visibility import public, visible_to
@@ -734,3 +737,30 @@ def old_list(status, calendar=False):
             params['view'] = 'calendar'
         return HttpResponseRedirect(reverse('events:list') + '?' + params.urlencode())
     return redirect
+
+
+@login_required
+@permission_required('events.view_events', raise_exception=True)
+def calendar(request):
+    """Everything on one calendar, and the addresses to see it in a calendar app. Posting makes new addresses, for when one
+    got out."""
+    prefs, _ = UserPreferences.objects.get_or_create(user=request.user)
+    if not prefs.calendar_key or request.method == 'POST':
+        prefs.calendar_key = secrets.token_urlsafe(32)
+        prefs.save(update_fields=['calendar_key'])
+        if request.method == 'POST':
+            messages.success(request, "Your old addresses have stopped working. Add the new ones to your calendar app.")
+            return HttpResponseRedirect(reverse('events:calendar'))
+    decides = request.user.has_perm('events.approve_event')
+    undecided = decides and bool(request.GET.get('undecided'))
+
+    def address(which):
+        return request.build_absolute_uri(reverse('cal:feed-personal', args=[request.user.pk, prefs.calendar_key, which]))
+    feeds = [('My calls', address('calls')), ("What LNL is doing", address('members'))]
+    feeds.append(('Office hours', address('hours')))
+    if decides:
+        feeds.append(('Everything, undecided and hidden events too', address('exec')))
+    return render(request, 'calendar.html', {
+        'feeds': feeds, 'decides': decides, 'undecided': undecided, 'hours': bool(request.GET.get('hours')),
+        'endpoint': reverse('cal:api-everything') + '?' + urlencode(
+            [(name, 1) for name in ('undecided', 'hours') if request.GET.get(name)])})

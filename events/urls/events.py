@@ -113,6 +113,7 @@ urlpatterns = [
     re_path(r'^occurrences/(?P<id>[0-9a-f]+)/$', flow_views.occurrences, name="occurrences"),
     re_path(r'^places/(?P<id>[0-9]+)/$', flow_views.places, name="places"),
     re_path(r'^groups/(?P<id>[0-9]+)/positions/$', crew_views.group_positions, name="group-positions"),
+    re_path(r'^calendar/$', list_views.calendar, name="calendar"),
     re_path(r'^open-positions/$', interest_views.open_positions, name="open-positions"),
     re_path(r'^open-positions/board/$', interest_views.board, name="open-positions-board"),
     re_path(r'^open-positions/(?P<position_id>[0-9]+)/ask/$', interest_views.ask, name="ask-for-position"),

@@ -853,3 +853,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Anyone in a position can edit the patch and the pull list, not only their own area's.
   - The patch and pull list aren't on the workorder PDF yet, because it prints a page for each service category.
   - The policy on what goes where is on the help page; nothing enforces it.
+- **2.6** built 2026-12-11: one place decides what is on every calendar, the Calendar page, and each person's own feeds. Differs or added:
+  - Office hours are behind a tick box and in a feed of their own. With everything on one calendar they buried the events.
+  - A calendar app can't sign in, so the members', exec's and "my calls" feeds have a secret address for each person. It follows their permissions, and they can make new ones.
+  - The list pages' calendars still show only their own list, drawn by the same code.

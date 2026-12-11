@@ -1,0 +1,44 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Everything on one calendar, and the person's own addresses for a calendar app (events.views.list.calendar).
+{% endcomment %}
+
+{% block title %}Calendar | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Calendar{% endblock %}
+{% block page_sub %}Events, meetings and academic days{% endblock %}
+{% block page_actions %}
+    <form class="d-flex flex-wrap gap-3 align-items-center" method="get">
+        {% if decides %}<label><input class="form-check-input" type="checkbox" name="undecided" value="1" onchange="this.form.submit()"{% if undecided %} checked{% endif %}> Undecided and hidden events</label>{% endif %}
+        <label><input class="form-check-input" type="checkbox" name="hours" value="1" onchange="this.form.submit()"{% if hours %} checked{% endif %}> Office hours</label>
+        <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
+    </form>
+{% endblock %}
+
+{% block extras %}{% include 'partials/_calendar.html' with feed=endpoint %}{% endblock %}
+
+{% block modals %}
+<div id="calInfoModal" class="modal fade" tabindex="-1" aria-labelledby="calInfoModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="calInfoModalLabel">See it in your calendar app</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Copy an address into Outlook, Google Calendar or your phone, where it says to add a calendar by URL.</p>
+                {% for name, address in feeds %}
+                    <label class="form-label" for="feed-{{ forloop.counter }}">{{ name }}</label>
+                    <input class="form-control mb-3" id="feed-{{ forloop.counter }}" type="text" readonly value="{{ address }}" onclick="this.select()">
+                {% endfor %}
+                <p class="form-text">These are yours alone. Anyone who has one can read that calendar, so don't share them.</p>
+                <form method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit" onclick="return confirm('Make new addresses? The ones in your calendar app will stop working.');">Make new addresses</button></form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page %}
+    <div id="fullcalendar" class="lnl-calendar"></div>
+    {% include 'partials/_calendar_key.html' %}
+{% endblock %}

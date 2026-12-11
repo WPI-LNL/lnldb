@@ -542,10 +542,17 @@ a line.
 Calendars
 ---------
 
+``events/entries.py`` decides what goes on a calendar, and every calendar and feed is drawn from it by ``events/cal.py``. There
+are four audiences: everyone (Public events, meetings, public notes), members (what LNL is doing), exec (the undecided and
+hidden events too), and one person's own calls. Office hours are apart, because there are several every day.
+
+The *Calendar* page shows the members' one, with boxes for the undecided events and office hours. It also gives each person
+addresses for a calendar app. An app can't sign in, so the address has a key (``UserPreferences.calendar_key``), and what it
+gives follows the person's permissions at the time. *Make new addresses* changes the key, which stops the old ones. The
+public feeds at ``/list/feed.ics`` are unchanged.
+
 Anything shown on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``,
-``cal_location``, ``cal_link``, ``cal_guid``): events, occurrences and
-meetings. ``events.cal`` turns them into subscribable feeds, calendar JSON for the list views, and invites
-(``generate_ics``) for crew chief emails and meeting invites.
+``cal_location``, ``cal_link``, ``cal_guid``). ``cal.generate_ics`` writes the invites for crew chief emails and meetings.
 
 Old code still here
 -------------------
@@ -593,6 +600,11 @@ Pricing and documents
 Report rules
 ------------
 .. automodule:: events.reports
+    :members:
+
+Calendar entries
+----------------
+.. automodule:: events.entries
     :members:
 
 Open positions

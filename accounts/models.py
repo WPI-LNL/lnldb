@@ -301,3 +301,6 @@ class UserPreferences(Model):
     )
 
     meeting_invite_subscriptions = ManyToManyField(MeetingType, blank=True, related_name="invite_subscriptions")
+
+    # The secret part of the person's own calendar addresses, made the first time they ask for them.
+    calendar_key = CharField(max_length=43, blank=True, editable=False)

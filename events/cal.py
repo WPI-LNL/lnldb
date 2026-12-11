@@ -1,27 +1,30 @@
 """Calendars: subscribable feeds, the JSON the site's calendar views draw, and calendar invites.
 
-- **Feeds** (``.ics`` URLs people subscribe to in a calendar app): ``EventFeed`` (Public events, their shown
-  occurrences, meetings and calendar notes) and ``LightEventFeed`` (no occurrences). ``FullEventFeed`` is an old
-  address that now gives the same as ``EventFeed``. Nobody signs in to a feed, so only Public events are in them.
-  Each leaves out closed and cancelled events, and is cached for 15 minutes.
+- **Feeds** (``.ics`` URLs people subscribe to in a calendar app). The public ones are ``EventFeed`` and
+  ``LightEventFeed`` (no occurrences); ``FullEventFeed`` is an old address that gives the same as ``EventFeed``.
+  ``PersonalFeed`` is each person's own address for their calls, the members' calendar or exec's. A calendar app can't
+  sign in, so its address has a key only they have, and what it gives follows their permissions at the time. All are
+  cached for 15 minutes.
 - **JSON** for the calendar view of each event list status (``*CalJsonView``), filtered by the person's
   permissions and the projection filter, plus a public one with no login.
 - **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
   meeting invites.
 
-Anything that goes on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``,
-``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``): events, crew chief setups, occurrences and meetings.
+What goes on each is decided in ``events/entries.py``. Anything that goes on a calendar has the ``cal_*`` methods
+(``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``).
 """
 import json
+from urllib.parse import urlsplit
+
 import icalendar
 
 from django.conf import settings
-from django.db.models import Q
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
 from django.utils import timezone
 import datetime
+from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.utils.html import conditional_escape
 from django.views.generic.base import View
@@ -29,10 +32,11 @@ from django.views.decorators.cache import cache_page
 from django_ical.views import ICalFeed
 
 
+from accounts.models import UserPreferences
+from events import entries
 from events.models import (BaseEvent, CalendarNote, EventOccurrence, events_with_projection, projection_filter)
 from events.states import LOCKED, UNDECIDED, UNDER_WAY, State
 from events.visibility import Visibility, public, visible_to
-from meetings.models import Meeting
 from helpers.mixins import HasPermMixin
 
 
@@ -73,17 +77,11 @@ class BaseFeed(ICalFeed):
 
 
 class EventFeed(BaseFeed):
-    """Public events, their occurrences, public calendar notes, and all meetings."""
+    """What anyone may see (``entries.for_everyone``)."""
     occurrences = True
 
     def items(self):
-        items = list(public(BaseEvent.objects.exclude(state__in=LOCKED)).order_by('datetime_start'))
-        if self.occurrences:
-            items += public(EventOccurrence.objects.filter(display_on_cal=True).exclude(event__state__in=LOCKED),
-                            'event__').order_by('start')
-        items += CalendarNote.objects.filter(audience=Visibility.PUBLIC)
-        items += Meeting.objects.order_by('datetime')
-        return items
+        return entries.for_everyone(self.occurrences)
 
 
 class FullEventFeed(EventFeed):
@@ -94,6 +92,22 @@ class FullEventFeed(EventFeed):
 class LightEventFeed(EventFeed):
     """The same without occurrences."""
     occurrences = False
+
+
+class PersonalFeed(BaseFeed):
+    """One person's own feed: ``calls``, ``members``, ``exec`` or ``hours``. A wrong key looks like an address that isn't there."""
+    WHICH = {'calls': entries.my_calls, 'members': entries.for_members, 'exec': entries.for_exec,
+             'hours': entries.hours}
+
+    def get_object(self, request, user_id, key, which):
+        prefs = UserPreferences.objects.filter(user=user_id, user__is_active=True).select_related('user').first()
+        if prefs is None or not prefs.calendar_key or not constant_time_compare(key, prefs.calendar_key):
+            raise Http404
+        return prefs.user, which
+
+    def items(self, found):
+        user, which = found
+        return self.WHICH[which](user)
 
 
 class BaseCalJsonView(HasPermMixin, View):
@@ -140,6 +154,20 @@ class FindChiefCalJsonView(BaseCalJsonView):
         from events.views.list import needs_chief
         queryset = needs_chief(BaseEvent.objects.filter(UNDER_WAY))
         return super(FindChiefCalJsonView, self).get(request, queryset)
+
+
+class EverythingCalJsonView(BaseCalJsonView):
+    """Everything on one calendar: what LNL is doing, meetings and notes. ``?undecided=1`` adds events still being decided,
+    for exec, and ``?hours=1`` adds office hours."""
+
+    def get(self, request, *args, **kwargs):
+        first, last = (timestamp_to_datetime(request.GET[name]).date() if request.GET.get(name) else None
+                       for name in ('start', 'end'))
+        which = entries.for_exec if request.GET.get('undecided') else entries.for_members
+        found = [entry for entry in which(request.user, first) if last is None or _day(entry.cal_start()) <= last]
+        if request.GET.get('hours'):
+            found += entries.hours(request.user, first, last)
+        return HttpResponse(json.dumps(_fields(found)), content_type='application/json')
 
 
 class StateCalJsonView(BaseCalJsonView):
@@ -210,6 +238,31 @@ def _iso(moment):
     return timezone.make_naive(moment).isoformat() if isinstance(moment, datetime.datetime) else moment.isoformat()
 
 
+def _day(moment):
+    return timezone.localtime(moment).date() if isinstance(moment, datetime.datetime) else moment
+
+
+def _fields(found, escaped=False):
+    """What the calendar script draws, for anything with the ``cal_*`` methods. ``escaped`` is for the public calendar."""
+    safe = conditional_escape if escaped else str
+    films = events_with_projection([entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
+                                    if isinstance(entry, (BaseEvent, EventOccurrence))])
+    out = []
+    for entry in found:
+        event = entry.event if isinstance(entry, EventOccurrence) else entry
+        is_event, description = isinstance(event, BaseEvent), entry.cal_desc() or ''
+        if entry is event and is_event:
+            description = '%s (%s). %s' % (event.location.name, event.location.building.shortname, description)
+        out.append({
+            'id': entry.cal_guid(), 'title': safe(entry.cal_name()), 'description': safe(description),
+            'url': reverse('events:detail', args=[event.pk]) if is_event else urlsplit(entry.cal_link() or '').path,
+            'className': _cal_classes(event, films) if is_event else getattr(entry, 'css', 'cal-status-other'),
+            'allDay': entry is event and is_event and event.time_unknown or not isinstance(
+                entry.cal_start(), datetime.datetime),
+            'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end())})
+    return out
+
+
 def _note_fields(notes, from_date, to_date):
     """Calendar JSON for calendar notes: all-day entries, in the range the calendar asked for."""
     start = timestamp_to_datetime(from_date) if from_date else None
@@ -223,92 +276,26 @@ def _note_fields(notes, from_date, to_date):
              "description": ""} for note in notes]
 
 
-def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None, notes=None):
-        """Calendar JSON for the public calendar: names and descriptions escaped, no occurrences. A range starts 30
-        days early so events already under way show."""
-        if from_date and to_date:
-            queryset = queryset.filter(
-                datetime_start__range=(
-                    timestamp_to_datetime(from_date) + timezone.timedelta(-30),
-                    timestamp_to_datetime(to_date)
-                )
-            )
-        elif from_date:
-            queryset = queryset.filter(
-                datetime_start__gte=timestamp_to_datetime(from_date)
-            )
-        elif to_date:
-            queryset = queryset.filter(
-                datetime_end__lte=timestamp_to_datetime(to_date)
-            )
-        films = events_with_projection([event.pk for event in queryset])
-        objects_body = []
-        for event in queryset:
-            field = {
-                "title": conditional_escape(event.cal_name()),
-                "url": reverse('events:detail', args=[event.id]),
-                "className": _cal_classes(event, films),
-                "allDay": event.time_unknown,
-                "start": _iso(event.cal_start()),
-                "end": _iso(event.cal_end()),
-                "description": event.location.name + " (" + event.location.building.shortname + "). " + conditional_escape(event.cal_desc()),
-            }
-            objects_body.append(field)
-        if notes is not None:
-            objects_body += _note_fields(notes, from_date, to_date)
+def _between(events, from_date, to_date):
+    """The events in the range the calendar asked for. It starts 30 days early so events already under way show."""
+    if from_date:
+        early = datetime.timedelta(days=30 if to_date else 0)
+        events = events.filter(datetime_start__gte=timestamp_to_datetime(from_date) - early)
+    if to_date:
+        events = events.filter(datetime_start__lte=timestamp_to_datetime(to_date))
+    return events
 
-        return json.dumps(objects_body)
+
+def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None, notes=None):
+    """Calendar JSON for the public calendar: names and descriptions escaped, no occurrences."""
+    found = _fields(_between(queryset, from_date, to_date), escaped=True)
+    return json.dumps(found + (_note_fields(notes, from_date, to_date) if notes is not None else []))
 
 
 def generate_cal_json(queryset, from_date=None, to_date=None, notes=None):
-        """Calendar JSON for the members' calendars: each event and its shown occurrences, coloured by status. A
-        range starts 30 days early so events already under way show."""
-        if from_date and to_date:
-            queryset = queryset.filter(
-                datetime_start__range=(
-                    timestamp_to_datetime(from_date) + timezone.timedelta(-30),
-                    timestamp_to_datetime(to_date)
-                )
-            )
-        elif from_date:
-            queryset = queryset.filter(
-                datetime_start__gte=timestamp_to_datetime(from_date)
-            )
-        elif to_date:
-            queryset = queryset.filter(
-                datetime_end__lte=timestamp_to_datetime(to_date)
-            )
-        films = events_with_projection([event.pk for event in queryset])
-        objects_body = []
-        for event in queryset:
-            field = {
-                "id": event.cal_guid(),
-                "title": event.cal_name(),
-                "url": reverse('events:detail', args=[event.id]),
-                "className": _cal_classes(event, films),
-                "allDay": event.time_unknown,
-                "start": _iso(event.cal_start()),
-                "end": _iso(event.cal_end()),
-                "description": event.location.name + " (" + event.location.building.shortname + "). " + event.cal_desc(),
-            }
-            objects_body.append(field)
-
-            for occurrence in event.occurrences.all():
-                if occurrence.display_on_cal:
-                    field = {
-                        "id": occurrence.cal_guid(),
-                        "title": occurrence.cal_name(),
-                        "url": reverse('events:detail', args=[occurrence.event.id]),
-                        "className": _cal_classes(event, films),
-                        "start": timezone.make_naive(occurrence.cal_start()).isoformat(),
-                        "end": timezone.make_naive(occurrence.cal_end()).isoformat(),
-                        "description": occurrence.cal_desc(),
-                    }
-                    objects_body.append(field)
-        if notes is not None:
-            objects_body += _note_fields(notes, from_date, to_date)
-
-        return json.dumps(objects_body)
+    """Calendar JSON for the calendar beside a list: each event and its shown occurrences, coloured by status."""
+    found = _fields(entries.with_occurrences(_between(queryset, from_date, to_date)))
+    return json.dumps(found + (_note_fields(notes, from_date, to_date) if notes is not None else []))
 
 
 def timestamp_to_datetime(timestamp):

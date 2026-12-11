@@ -16,7 +16,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.
-- `perms.py`: the object permission rules. `cal.py`: feeds, calendar JSON and invites. `signals.py`: the "you're a crew chief" notice.
+- `perms.py`: the object permission rules. `entries.py`: what goes on each calendar. `cal.py`: the feeds, calendar JSON and invites drawn from it. `signals.py`: the "you're a crew chief" notice.
 
 ## Rules that are easy to break
 

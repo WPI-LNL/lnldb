@@ -1,0 +1,145 @@
+"""One calendar for everything: who sees what, personal feeds, and the page."""
+import datetime
+import json
+import zoneinfo
+
+from django.contrib.auth.models import Permission
+from django.core.cache import cache
+from django.urls import reverse
+from django.utils import timezone
+
+from data.tests.util import ViewTestCase
+from events import entries
+from events.models import CalendarNote, CrewRole, CrewSignup, OfficeHour, Position
+from events.states import State
+from meetings.models import Meeting, MeetingType
+
+from .generators import Event2019Factory, LocationFactory, UserFactory
+
+HOUR = datetime.timedelta(hours=1)
+
+
+class CalendarTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.start = timezone.now().replace(microsecond=0) + datetime.timedelta(days=10)
+        self.public = self.show('Gala')
+        self.public.occurrences.create(name='Setup', start=self.start - 3 * HOUR, end=self.start)
+        self.public.occurrences.create(name='Secret meeting', start=self.start, end=self.start, display_on_cal=False)
+        self.show('Training', visibility='members')
+        self.show('Surprise', visibility='involved', visibility_by_hand=True)
+        self.show('Maybe', state=State.REQUESTED, visibility='officers')
+        self.show('Called off', state=State.CANCELLED)
+        Meeting.objects.create(meeting_type=MeetingType.objects.create(name='General'), datetime=self.start)
+        today = timezone.localdate()
+        CalendarNote.objects.create(title='No classes', start=today, end=today, audience='members')
+
+    def show(self, name, **values):
+        return Event2019Factory.create(**dict(dict(event_name=name, state=State.CONFIRMED, datetime_start=self.start,
+                                                   datetime_end=self.start + 2 * HOUR), **values))
+
+    def allow(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+
+    def names(self, found):
+        return {entry.cal_name() for entry in found}
+
+    def test_who_sees_what(self):
+        everyone = self.names(entries.for_everyone())
+        self.assertIn('Gala', everyone)
+        self.assertTrue(any('Setup' in name for name in everyone) and any('General' in name for name in everyone))
+        for hidden in ('Training', 'Surprise', 'Maybe', 'Called off', 'No classes', 'Secret meeting'):
+            self.assertFalse(any(hidden in name for name in everyone), hidden)
+
+        self.assertEqual(entries.for_members(self.user), [])
+        self.allow('view_events')
+        members = self.names(entries.for_members(self.user))
+        self.assertTrue({'Gala', 'Training', 'No classes'} <= members)
+        self.assertFalse(members & {'Surprise', 'Maybe', 'Called off'})
+        self.assertFalse(any('General' in name for name in members))  # meetings are for those who can list them
+        self.assertEqual(entries.for_exec(self.user), [])
+
+        self.allow('approve_event', 'view_hidden_event', 'list_mtgs')
+        everything = self.names(entries.for_exec(self.user))
+        self.assertTrue({'Gala', 'Training', 'Surprise', 'Maybe'} <= everything)
+        self.assertNotIn('Called off', everything)
+        self.assertTrue(any('General' in name for name in everything))
+
+    def test_office_hours_fall_on_their_day_and_keep_their_hour(self):
+        OfficeHour.objects.create(officer=UserFactory.create(), day=3, location=LocationFactory.create(),
+                                  hour_start=datetime.time(13), hour_end=datetime.time(14))
+        found = entries.office_hours(datetime.date(2026, 10, 25), datetime.date(2026, 11, 7))
+        eastern = zoneinfo.ZoneInfo('America/New_York')
+        self.assertEqual([entry.start.astimezone(eastern).strftime('%a %b %d %H') for entry in found],
+                         ['Wed Oct 28 13', 'Wed Nov 04 13'])
+
+    def test_my_calls(self):
+        call = self.start - 4 * HOUR
+        Position.objects.create(event=self.public, role=CrewRole.objects.get(name='A1'), person=self.user, call_time=call)
+        CrewSignup.objects.create(event=self.public, person=self.user)  # the position says more
+        other = self.show('Training day')
+        CrewSignup.objects.create(event=other, person=self.user)
+        Position.objects.create(event=self.show('Later off', state=State.CANCELLED), person=self.user,
+                                role=CrewRole.objects.get(name='A1'))
+        self.assertEqual([(entry.name, entry.start) for entry in entries.my_calls(self.user)],
+                         [('A1: Gala', call), ('Coming to Training day', self.start)])
+
+    def feed(self, which, key=None):
+        cache.clear()
+        key = key or type(self.user).objects.get(pk=self.user.pk).preferences.calendar_key
+        return self.client.get(reverse('cal:feed-personal', args=[self.user.pk, key, which]))
+
+    def test_personal_addresses(self):
+        page = reverse('events:calendar')
+        self.assertEqual(self.client.get(page).status_code, 403)
+        self.allow('view_events')
+        response = self.client.get(page)
+        self.assertEqual([name for name, _ in response.context['feeds']], ['My calls', 'What LNL is doing', 'Office hours'])
+        Position.objects.create(event=self.public, role=CrewRole.objects.get(name='A1'), person=self.user)
+        self.client.logout()  # a calendar app never signs in
+        self.assertContains(self.feed('calls'), 'A1: Gala')
+        members = self.feed('members')
+        self.assertContains(members, 'Training')
+        self.assertNotContains(members, 'Surprise')
+        self.assertNotContains(self.feed('exec'), 'Gala')
+        self.assertEqual(self.feed('calls', 'wrong').status_code, 404)
+
+    def test_a_feed_follows_the_persons_permissions(self):
+        self.allow('view_events')
+        self.client.get(reverse('events:calendar'))
+        self.assertContains(self.feed('members'), 'Training')
+        self.user.user_permissions.clear()
+        self.assertNotContains(self.feed('members'), 'Training')
+        type(self.user).objects.filter(pk=self.user.pk).update(is_active=False)
+        self.assertEqual(self.feed('members').status_code, 404)
+
+    def test_new_addresses_stop_the_old_ones(self):
+        self.allow('view_events')
+        self.client.get(reverse('events:calendar'))
+        old = type(self.user).objects.get(pk=self.user.pk).preferences.calendar_key
+        self.client.post(reverse('events:calendar'))
+        self.assertEqual(self.feed('members', old).status_code, 404)
+        self.assertEqual(self.feed('members').status_code, 200)
+
+    def test_nobody_without_a_key_has_a_feed(self):
+        other = UserFactory.create()
+        self.assertEqual(self.client.get('/list/my/%d/x/calls.ics' % other.pk).status_code, 404)
+
+    def test_the_pages_json(self):
+        self.allow('view_events')
+        url = reverse('cal:api-everything')
+        first, last = (self.start + datetime.timedelta(days=days) for days in (-1, 1))
+        ask = {'start': first.isoformat(), 'end': last.isoformat()}
+        rows = json.loads(self.client.get(url, ask).content)
+        self.assertEqual({row['title'] for row in rows if 'Setup' not in row['title']}, {'Gala', 'Training'})
+        self.assertEqual(next(row for row in rows if row['title'] == 'Gala')['url'],
+                         reverse('events:detail', args=[self.public.pk]))
+        OfficeHour.objects.create(officer=self.user, day=first.isoweekday() % 7, location=LocationFactory.create(),
+                                  hour_start=datetime.time(13), hour_end=datetime.time(14))
+        self.assertNotIn('Office hours', self.client.get(url, ask).content.decode())
+        self.assertIn('Office hours', self.client.get(url, dict(ask, hours=1)).content.decode())
+        self.assertContains(self.feed('hours', self.client.get(reverse('events:calendar')).context['feeds'][0][1].split('/')[-2]),
+                            'Office hours')
+        self.assertNotIn('Maybe', self.client.get(url, dict(ask, undecided=1)).content.decode())
