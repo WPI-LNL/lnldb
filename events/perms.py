@@ -24,7 +24,7 @@ Who gets what on an event (``BaseEvent``):
 
 On a client, its associated people can view it, its events and members, create events and start a transfer; its
 owner can also edit it, its billing and its people. A report's author can change or delete it. A crew chief can
-see the survey results of their events. ``PERMISSION_LOGICS`` at the bottom is the registry django-permission reads.
+see the survey results of their events (``events.surveys.may_see_results``). ``PERMISSION_LOGICS`` at the bottom is the registry django-permission reads.
 """
 import logging
 import inspect
@@ -91,11 +91,6 @@ class CrewChiefPermLogic(AssocUsersCustomPermissionLogic):
              'events.view_hidden_event', 'events.edit_event_fund',
              'events.view_event_billing', 'events.adjust_event_charges',
              'events.edit_event_hours', 'events.event_view_sensitive')
-
-
-class CrewChiefSurveyPerms(AssocUsersCustomPermissionLogic):
-    field_name = 'event__ccinstances__crew_chief'
-    perms = ('events.view_posteventsurveyresults')
 
 
 class EventContactPermLogic(AssocUsersCustomPermissionLogic):
@@ -174,5 +169,4 @@ PERMISSION_LOGICS = (
     ('events.Organization', OrgMemberPermLogic()),
     ('events.Organization', OrgOwnerPermLogic()),
     ('events.CCReport', ReportAuthorPermLogic()),
-    ('events.PostEventSurvey', CrewChiefSurveyPerms()),
 )

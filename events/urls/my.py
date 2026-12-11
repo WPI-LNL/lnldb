@@ -37,7 +37,7 @@ urlpatterns = [
             name="hours-new"),
         re_path(r'^(?P<eventid>[0-9]+)/hours/(?P<userid>[0-9]+)$', views.my.hours_edit,
             name="hours-edit"),
-        re_path(r'^(?P<eventid>[0-9]+)/survey/$', login_required(views.my.PostEventSurveyCreate.as_view()),
+        re_path(r'^(?P<eventid>[0-9]+)/survey/$', views.my.survey,
             name="post-event-survey"),
         re_path(r'^survey/success/$', views.my.survey_success, name="survey-success"),
     ])),

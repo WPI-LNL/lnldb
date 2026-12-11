@@ -41,22 +41,6 @@ class EmailTestCase(ViewTestCase):
         opts = {}
         call_command('send_start_end', *args, **opts)
 
-    def test_send_if_necessary(self):
-        self.setup()
-
-        # Setup event
-        self.event1.datetime_end = timezone.now() + timezone.timedelta(days=-1)
-        self.event1.approved = True
-        self.event1.send_survey = True
-        self.event1.contact = self.user
-        self.event1.save()
-
-        generators.send_survey_if_necessary(self.event1)
-        self.assertTrue(self.event1.survey_sent)
-
-        # Check that it returns nothing if survey already sent
-        self.assertIsNone(generators.send_survey_if_necessary(self.event1))
-
     def start_one_end_one(self):
         """ event1 starts this minute and event2 ends this minute. """
         self.setup()

@@ -2110,8 +2110,94 @@ class EventOccurrence(models.Model):
         ordering = ('start',)
 
 
+class SurveyQuestion(models.Model):
+    """One question on the post-event survey (``events/surveys.py``), edited in the admin.
+
+    Once someone has answered a question its wording is fixed, so old answers keep meaning what they did: untick it and
+    add a new one instead."""
+    class Type(models.TextChoices):
+        RATING = 'rating', 'Rating, Poor to Excellent'
+        AGREEMENT = 'agreement', 'Agreement, Strongly disagree to Strongly agree'
+        CHOICE = 'choice', 'Pick one from a list'
+        TEXT = 'text', 'Written answer'
+
+    class Area(models.TextChoices):
+        VP = 'vp', 'VP'
+        CREW = 'crew', 'Crew'
+        PRICELIST = 'pricelist', 'Price list'
+        OVERALL = 'overall', 'LNL'
+
+    text = models.CharField(max_length=255)
+    short_label = models.CharField(max_length=40, help_text="What the dashboard's charts call it.")
+    type = models.CharField(max_length=10, choices=Type.choices)
+    choices = models.TextField(blank=True, help_text="For a list to pick from: one choice on each line.")
+    area = models.CharField(max_length=10, choices=Area.choices, blank=True,
+                            help_text="Which of the dashboard's scores a rating counts towards.")
+    category = models.ForeignKey('Category', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                 help_text="Only asked when the event has this kind of service.")
+    skip_if_free = models.BooleanField(default=False, help_text="Not asked when the client pays nothing.")
+    active = models.BooleanField(default=True, help_text="Asked from now on. Untick to retire a question.")
+    order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
+    old_field = models.CharField(max_length=40, blank=True, editable=False,
+                                 help_text="The PostEventSurvey column with the earlier answers to this question.")
+
+    class Meta:
+        ordering = ['order', 'pk']
+
+    def __str__(self):
+        return self.text
+
+    @property
+    def is_rating(self):
+        return self.type in (self.Type.RATING, self.Type.AGREEMENT)
+
+    @property
+    def options(self):
+        """The answers offered, as a form field wants them."""
+        if self.type == self.Type.RATING:
+            return EXCELLENCE_CHOICES
+        if self.type == self.Type.AGREEMENT:
+            return AGREEMENT_CHOICES
+        return [(line.strip(), line.strip()) for line in self.choices.splitlines() if line.strip()]
+
+    def clean(self):
+        if self.type == self.Type.CHOICE and len(self.options) < 2:
+            raise ValidationError({'choices': "List at least two choices, one on each line."})
+        if self.area and not self.is_rating:
+            raise ValidationError({'area': "Only a rating can count towards a score."})
+
+
+class SurveyResponse(models.Model):
+    """One person's answers about one event."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.PROTECT, related_name='survey_responses')
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='survey_responses')
+    submitted_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['event', 'person']
+        constraints = [models.UniqueConstraint(fields=['event', 'person'], name='one_survey_per_person_and_event')]
+
+    def __str__(self):
+        return '%s by %s' % (self.event, self.person)
+
+
+class SurveyAnswer(models.Model):
+    """One answer. A rating is in ``score``, where -1 is "Not applicable"; anything else is in ``text``."""
+    response = models.ForeignKey(SurveyResponse, on_delete=models.CASCADE, related_name='answers')
+    question = models.ForeignKey(SurveyQuestion, on_delete=models.PROTECT, related_name='answers')
+    score = models.SmallIntegerField(null=True, blank=True)
+    text = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['question__order', 'pk']
+
+    def __str__(self):
+        return '%s: %s' % (self.question, self.text if self.score is None else self.score)
+
+
 class PostEventSurvey(models.Model):
-    """A client's answers to the survey emailed after an event (when ``Event2019.send_survey`` is on)."""
+    """Answers to the post-event survey from before its questions were rows. Only read now, by ``events/surveys.py``; new
+    answers are ``SurveyResponse`` and ``SurveyAnswer``."""
     event = models.ForeignKey(BaseEvent, on_delete=models.PROTECT, related_name="surveys")
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='surveys')
 

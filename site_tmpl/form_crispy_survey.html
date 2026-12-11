@@ -15,33 +15,12 @@
             </p>
             <p class="pb-4">
                 You are completing this survey for {{ event.event_name }}, which took place in
-                {{ event.location }} from {{ event.datetime_start }} to {{ event.datetime_end }} See full details of
+                {{ event.location }} ({{ event.datetime_nice }}). See full details of
                 this event <a target="_blank" href="{% url 'events:detail' event.id %}">here</a>.
             </p>
         </div>
-    {% if helper %}
-        {% crispy form helper %}
-    {% else %}
         {% crispy form %}
-    {% endif %}
     </div>
-    <script>
-const dropdown = document.querySelector('select');
-
-dropdown.addEventListener('change', (event) => {
-  if (event.target.value == 1){
-      document.getElementById("workorder").style.display = "block";
-      document.getElementById("id_work_order_experience_0").checked = false;
-      document.getElementById("id_work_order_ease_0").checked = false;
-      document.getElementById("id_work_order_comments").parentElement.parentElement.style.paddingBottom = "1%";
-  }else{
-      document.getElementById("workorder").style.display = "none";
-      document.getElementById("id_work_order_experience_0").checked = true;
-      document.getElementById("id_work_order_ease_0").checked = true;
-      document.getElementById("id_work_order_comments").value = "";
-  }
-});
-</script>
 {% endblock %}
 
 {% block extras %}

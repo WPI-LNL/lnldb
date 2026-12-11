@@ -1,0 +1,222 @@
+"""The post-event survey: who gets it and may answer, what it asks, and old and new answers counting together."""
+import datetime
+from unittest import mock
+
+from django.contrib.auth.models import Permission
+from django.core import mail
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from data.tests.util import ViewTestCase
+from events import jobs, surveys
+from events.live25 import LookupFailed
+from events.models import (Category, Event2019, EventKind, PostEventSurvey, SurveyAnswer, SurveyQuestion,
+                           SurveyResponse)
+from events.states import State
+
+from .generators import (CCInstanceFactory, Event2019Factory, OrgFactory, ServiceFactory, ServiceInstanceFactory,
+                         UserFactory)
+
+DAY = datetime.timedelta(days=1)
+
+
+def past_event(days=1, **values):
+    end = timezone.now() - days * DAY
+    return Event2019Factory.create(**dict(dict(
+        event_name='Spring Gala', state=State.HAPPENED, datetime_start=end - DAY / 12, datetime_end=end,
+        contact=UserFactory.create(email='client@example.com')), **values))
+
+
+def question(column):
+    return SurveyQuestion.objects.get(old_field=column)
+
+
+def old_answers(event, person, **values):
+    ratings = {field.name: -1 for field in PostEventSurvey._meta.fields
+               if field.get_internal_type() == 'IntegerField'}
+    return PostEventSurvey.objects.create(event=event, person=person, **dict(ratings, **values))
+
+
+class SendTests(TestCase):
+    def test_sent_once_to_the_requester(self):
+        event = past_event()
+        mail.outbox = []
+        self.assertEqual(jobs.send_surveys(), '1 surveys sent.')
+        self.assertEqual(jobs.send_surveys(), '')
+        self.assertEqual([m.to for m in mail.outbox], [['client@example.com']])
+        self.assertIn('/survey/?key=' + surveys.key_for(event), mail.outbox[0].body)
+
+    def test_who_is_left_out(self):
+        internal = EventKind.objects.get(name='Internal')
+        for values in ({'state': State.CONFIRMED}, {'state': State.CANCELLED}, {'days': 31}, {'send_survey': False},
+                       {'survey_sent': True}, {'lnl_own': True}, {'kind': internal}, {'contact': None}):
+            past_event(**values)
+            self.assertFalse(surveys.due().exists(), values)
+        for state in (State.REVIEWED, State.CLOSED):
+            past_event(state=state)
+        self.assertEqual(surveys.due().count(), 2)
+
+    def test_one_that_fails_is_tried_again_and_does_not_hold_up_the_rest(self):
+        past_event(), past_event()
+        with mock.patch('events.jobs.SurveyEmailGenerator') as email:
+            email.return_value.send.side_effect = [OSError('mail is down'), None]
+            with self.assertRaises(OSError):
+                jobs.send_surveys()
+        self.assertEqual(surveys.due().count(), 1)
+
+
+class QuestionTests(TestCase):
+    def asked(self, event):
+        return {q.old_field for q in surveys.questions_for(event)}
+
+    def test_only_what_concerns_the_event(self):
+        SurveyQuestion.objects.filter(old_field='lighting_quality').update(
+            category=Category.objects.create(name='Lighting'))
+        event = past_event()
+        self.assertNotIn('lighting_quality', self.asked(event))
+        ServiceInstanceFactory.create(
+            event=event, service=ServiceFactory.create(category=Category.objects.get(name='Lighting'), base_cost=50))
+        event = Event2019.objects.get(pk=event.pk)
+        self.assertIn('lighting_quality', self.asked(event))
+
+    def test_the_price_question_is_not_for_someone_who_pays_nothing(self):
+        event = past_event()
+        ServiceInstanceFactory.create(event=event, service__base_cost=50)
+        self.assertIn('price_appropriate', self.asked(event))
+        event.is_sga_funded = True
+        self.assertNotIn('price_appropriate', self.asked(event))
+
+    def test_retired_questions_are_not_asked(self):
+        self.assertNotIn('work_order_ease', self.asked(past_event()))
+
+    def test_a_list_needs_choices_and_only_ratings_score(self):
+        for values in ({'type': 'choice', 'choices': 'One'}, {'type': 'text', 'area': 'vp'}):
+            with self.assertRaises(ValidationError):
+                SurveyQuestion(text='Why?', short_label='Why', **values).full_clean()
+
+
+class AnswerTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = past_event(contact=self.user)
+        self.url = reverse('my:post-event-survey', args=[self.event.pk])
+
+    def answers(self, score=3):
+        return {'question_%d' % q.pk: score if q.is_rating else 'Thanks' for q in surveys.questions_for(self.event)}
+
+    def test_answering(self):
+        self.assertOk(self.client.get(self.url))
+        self.assertContains(self.client.post(self.url, {}), 'required')
+        self.assertRedirects(self.client.post(self.url, self.answers()), reverse('my:survey-success'))
+        response = SurveyResponse.objects.get()
+        self.assertEqual((response.event, response.person), (self.event, self.user))
+        self.assertEqual(response.answers.get(question=question('comments')).text, 'Thanks')
+        self.assertEqual(response.answers.get(question=question('services_quality')).score, 3)
+        self.assertContains(self.client.get(self.url), 'already taken this survey')
+
+    def test_who_may(self):
+        self.event.contact = UserFactory.create()
+        self.event.save()
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.post(self.url, self.answers()).status_code, 403)
+        self.assertEqual(self.client.get(self.url + '?key=guess').status_code, 403)
+        self.assertOk(self.client.get(self.url + '?key=' + surveys.key_for(self.event)))
+        org = OrgFactory.create()
+        self.event.org.add(org)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        org.associated_users.add(self.user)
+        self.assertOk(self.client.get(self.url))
+
+    def test_answering_joins_nobody_to_the_client(self):
+        org = OrgFactory.create()
+        self.event.org.add(org)
+        self.client.post(self.url, self.answers())
+        self.assertFalse(org.associated_users.exists())
+
+    def test_when(self):
+        for state, open_now in ((State.CLOSED, True), (State.REVIEWED, True), (State.CONFIRMED, False),
+                                (State.CANCELLED, False)):
+            Event2019.objects.filter(pk=self.event.pk).update(state=state)
+            self.assertEqual(self.client.get(self.url).status_code, 200 if open_now else 404, state)
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.CLOSED, datetime_end=timezone.now() - 61 * DAY)
+        self.assertContains(self.client.get(self.url), 'expired')
+
+    def test_someone_who_answered_the_old_survey_is_not_asked_again(self):
+        old_answers(self.event, self.user)
+        self.assertContains(self.client.get(self.url), 'already taken this survey')
+
+
+class ResultTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = past_event()
+        old_answers(self.event, UserFactory.create(), setup_on_time=4, crew_respectfulness=2, lighting_quality=-1,
+                    services_quality=1, comments='Loud', work_order_method=2)
+        response = SurveyResponse.objects.create(event=self.event, person=UserFactory.create())
+        for column, score in (('setup_on_time', 2), ('services_quality', -1)):
+            SurveyAnswer.objects.create(response=response, question=question(column), score=score)
+        SurveyAnswer.objects.create(response=response, question=question('comments'), text='Lovely')
+
+    def test_old_and_new_answers_count_together(self):
+        results = surveys.results(self.event)
+        averages = {row['question'].old_field: (row['average'], row['count']) for row in results['ratings']}
+        self.assertEqual(averages['setup_on_time'], (3, 2))
+        self.assertEqual(averages['services_quality'], (1, 1))  # "Not applicable" is left out
+        self.assertEqual(averages['lighting_quality'], (None, 0))
+        self.assertEqual(results['composites'], {'vp': None, 'crew': 2.5, 'pricelist': None, 'overall': 1})
+        written = {q.old_field: words for q, words in results['written']}
+        self.assertCountEqual(written['comments'], ['Loud', 'Lovely'])
+        self.assertEqual(written['work_order_method'], ['Emailed lnl@wpi.edu'])
+        self.assertEqual(len(results['people']), 2)
+
+    def test_nobody_has_answered(self):
+        self.assertIsNone(surveys.results(past_event()))
+
+    def test_who_sees_the_results(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        url = reverse('events:detail', args=[self.event.pk])
+        self.assertNotContains(self.client.get(url), 'Lovely')
+        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        self.assertContains(self.client.get(url), 'Lovely')
+
+    def test_dashboard(self):
+        past_event()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_posteventsurveyresults'))
+        page = self.client.get(reverse('survey-dashboard'))
+        self.assertOk(page)
+        self.assertEqual((page.context['num_eligible_events'], page.context['num_events']), (2, 1))
+        self.assertEqual([area['average'] for area in page.context['areas']], [None, 2.5, None, 1])
+
+
+class OtherJobTests(TestCase):
+    def test_25live_links_are_found_later(self):
+        tomorrow = timezone.now() + DAY
+        event = Event2019Factory.create(reference_code='2030-ABCDEF', datetime_end=tomorrow)
+        Event2019Factory.create(reference_code='', datetime_end=tomorrow)
+        with mock.patch('events.jobs.find_event_id', side_effect=LookupFailed('slow')) as find:
+            self.assertIn("didn't answer", jobs.find_25live_events())
+        with mock.patch('events.jobs.find_event_id', return_value=42) as find:
+            self.assertEqual(jobs.find_25live_events(), '1 events found.')
+            self.assertEqual(jobs.find_25live_events(), '')
+        find.assert_called_once_with('2030-ABCDEF')
+        self.assertEqual(Event2019.objects.get(pk=event.pk).event_id, 42)
+
+    def test_the_vp_hears_about_events_nobody_pays_for(self):
+        soon = timezone.now() + 5 * DAY
+
+        def event(name, **values):
+            return Event2019Factory.create(**dict(dict(event_name=name, state=State.CONFIRMED, datetime_start=soon,
+                                                       datetime_end=soon), **values))
+        event('Unpaid Gala')
+        event('Paid Gala', billing_org=OrgFactory.create())
+        event('Our Movie', lnl_own=True)
+        event('Far Gala', datetime_start=soon + 30 * DAY, datetime_end=soon + 30 * DAY)
+        event('Asked Gala', state=State.REQUESTED)
+        mail.outbox = []
+        self.assertEqual(jobs.missing_payers(), '1 events have no payer.')
+        body = mail.outbox[0].body
+        self.assertIn('Unpaid Gala', body)
+        for other in ('Paid Gala,', 'Our Movie', 'Far Gala', 'Asked Gala'):
+            self.assertNotIn('- ' + other, body)

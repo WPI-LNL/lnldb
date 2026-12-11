@@ -22,7 +22,6 @@ from slack.api import slack_post, lookup_user
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
 from events.models import BaseEvent, Event2019, EventKind, Organization, ServiceInstance, Pricelist, Discount, Fee, Service
 from events.views.flow import check_can_view
-from events.live25 import LookupFailed, find_event_id
 from finance.billing import sync_lnl_own
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
@@ -100,23 +99,14 @@ def eventnew(request, id=None, initial=None):
 
                 obj = form.save()
                 sync_lnl_own(obj, request.user)
+                if 'reference_code' in form.changed_data:
+                    obj.event_id = None  # a scheduled job finds the new code's event in 25Live
 
                 if edits_services:
                     services_formset.save()
 
                     check_automatic_discounts(obj)
                     obj.save()
-
-                # Look up the 25Live event ID from the reservation code, once. Everything else is saved by now, so a
-                # failed lookup only leaves the link out.
-                if is_event2019 and obj.event_id is None and obj.reference_code:
-                    try:
-                        obj.event_id = find_event_id(obj.reference_code)
-                        obj.save()
-                    except LookupFailed:
-                        messages.add_message(request, messages.WARNING,
-                                             "Saved, but 25Live didn't answer, so this event has no link to it yet. "
-                                             "Saving the event again tries again.")
 
                 if should_send_notification:
                     # Each crew chief gets an email (BCC), a Slack message or both, if their preferences ask for

@@ -5,7 +5,7 @@
 Thank you for choosing WPI Lens and Lights! We recently provided services for {{ event.event_name }} and would love to hear about your experience working with us. If you have a moment, please consider taking a short survey to let us know how we did. The survey should take no more than 5 minutes and your response will help us understand how we can improve our services in the future.
 
 Take the survey here:
-{% get_base_url %}{% url 'my:post-event-survey' event.pk %}
+{% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
 
 {{ event.event_name }}
 Location: {{ event.location }}

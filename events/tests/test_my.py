@@ -194,49 +194,6 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("my:hours-bulk", args=[self.e3.pk]), event2019_data),
                              reverse("my:hours-list", args=[self.e3.pk]))
 
-    def test_posteventsurvey(self):
-        self.e.approved = True
-        self.e.datetime_end = timezone.now() - timezone.timedelta(days=61)
-        new_org = OrgFactory.create()
-        self.e.org.add(new_org)
-        self.e.save()
-
-        # Check that we get message on expired link
-        self.assertContains(self.client.get(reverse("my:post-event-survey", args=[self.e.pk])), "expired")
-
-        self.e.datetime_end = timezone.now() - timezone.timedelta(hours=1)
-        self.e.save()
-
-        self.assertOk(self.client.get(reverse("my:post-event-survey", args=[self.e.pk])))
-
-        # Check valid survey submission
-        valid_data = {
-            "services_quality": 0,
-            "lighting_quality": 1,
-            "sound_quality": 2,
-            "work_order_method": 3,
-            "work_order_experience": 4,
-            "work_order_ease": 3,
-            "work_order_comments": "",
-            "communication_responsiveness": 2,
-            "pricelist_ux": 1,
-            "setup_on_time": 0,
-            "crew_respectfulness": -1,
-            "price_appropriate": 0,
-            "customer_would_return": 1,
-            "comments": "",
-            "save": "Submit"
-        }
-
-        self.assertRedirects(self.client.post(reverse("my:post-event-survey", args=[self.e.pk]), valid_data),
-                             reverse("my:survey-success"))
-
-        # Answering never joins the person to the client
-        self.assertNotIn(self.user, new_org.associated_users.all())
-
-        self.assertContains(self.client.get(reverse("my:post-event-survey", args=[self.e.pk])),
-                            "You have already taken this survey")
-
     def test_attach_needs_a_tie_to_the_event(self):
         # Seeing events is not enough: the page is for the event's client, contact and crew chiefs
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))

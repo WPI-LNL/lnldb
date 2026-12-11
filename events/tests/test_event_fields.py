@@ -14,8 +14,7 @@ from django.utils import timezone
 
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
-from emails.generators import send_survey_if_necessary
-from events import checkin, workflow
+from events import checkin, surveys, workflow
 from events.models import BaseEvent, Event2019, EventKind, EventLocation, LocationRole
 from events.places import call_rain_plan
 from events.states import State
@@ -313,9 +312,7 @@ class LnlOwnTests(ViewTestCase):
         over = timezone.now() - datetime.timedelta(days=1)
         done = Event2019Factory.create(state=State.HAPPENED, datetime_start=over, datetime_end=over, lnl_own=True,
                                        contact=UserFactory.create())
-        mail.outbox = []
-        send_survey_if_necessary(done)
-        self.assertEqual(mail.outbox, [])
+        self.assertFalse(surveys.due().filter(pk=done.pk).exists())
 
     def test_undoing_a_review_keeps_the_record(self):
         self.tick(True)

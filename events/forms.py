@@ -21,6 +21,7 @@ from crispy_forms.layout import (HTML, Div, Row, Column, Field, Hidden, Layout, 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
+from django.db import transaction
 from django.db.models import Model, Q
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, ModelForm, SelectDateWidget, TextInput
 from django.utils import timezone
@@ -33,7 +34,7 @@ from events.models import (BaseEvent,
                            EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
                            OrgBillingVerificationEvent, Projection, Service, ServiceInstance,
-                           Sound, StatusChange, PostEventSurvey, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
+                           Sound, StatusChange, SurveyAnswer, SurveyResponse, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
 from events.states import State
 from events.visibility import Visibility
 from events.widgets import ValueSelectField
@@ -1619,160 +1620,36 @@ class WorkorderRepeatForm(forms.ModelForm):
         return cleaned_data
 
 
-class PostEventSurveyForm(forms.ModelForm):
-    """The client's post-event survey. Labels and choices come from ``PostEventSurvey``'s fields; the workorder
-    questions stay hidden until the client says they used the website."""
+class SurveyForm(forms.Form):
+    """The client's post-event survey: one field for each question asked about the event (``events/surveys.py``)."""
 
-    def __init__(self, event, *args, **kwargs):
-        self.event = event
+    def __init__(self, questions, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.questions = {'question_%d' % question.pk: question for question in questions}
+        layout = []
+        for index, (name, question) in enumerate(self.questions.items()):
+            if question.is_rating:
+                field = forms.TypedChoiceField(choices=question.options, coerce=int, widget=SurveyCustomRadioSelect)
+            elif question.type == question.Type.CHOICE:
+                field = forms.ChoiceField(choices=[('', 'Please select...'), *question.options], required=False)
+            else:
+                field = forms.CharField(widget=forms.Textarea(attrs={'rows': 4}), required=False)
+            field.label = question.text
+            self.fields[name] = field
+            layout.append(Div(name, css_class='striped' if index % 2 == 0 else ''))
         self.helper = FormHelper()
         self.helper.form_class = "custom-survey-form"
-        self.helper.layout = Layout(
-            Div(
-                Div(
-                    HTML('<div class="striped">'),
-                    'services_quality',
-                    HTML('</div>'),
-                    'lighting_quality',
-                    HTML('<div class="striped">'),
-                    'sound_quality',
-                    HTML('</div>'),
-                    HTML(
-                        '<div class="row" style="padding-top: 1%; padding-bottom: 1%; padding-left: 1%">'
-                        '<div class="col-md-4">'
-                    ),
-                    'work_order_method',
-                    HTML('</div></div>'),
-                    HTML('<div style="border-bottom: 2px solid gray; padding-bottom: 1%; margin: 0"></div>'),
-                    HTML('<div id="workorder" style="display: none"><div class="striped">'),
-                    'work_order_experience',
-                    HTML('</div>'),
-                    'work_order_ease',
-                    HTML('<div class="striped" style="padding-bottom: 1%; margin-bottom: 1%">'),
-                    Field('work_order_comments', style='max-width: 75%; margin: 1%;'),
-                    HTML('</div></div>'),
-                    css_class='col'
-                ),
-                css_class='row'
-            ),
-            Div(
-                Div(
-                    HTML('<br><br><h2>Please rate your level of agreement with the following statements.</h2><br>'),
-                    HTML('<div class="striped">'),
-                    'communication_responsiveness',
-                    HTML('</div>'),
-                    'pricelist_ux',
-                    HTML('<div class="striped">'),
-                    'setup_on_time',
-                    HTML('</div>'),
-                    'crew_respectfulness',
-                    HTML('<div class="striped">'),
-                    'price_appropriate',
-                    HTML('</div>'),
-                    'customer_would_return',
-                    HTML('<br>'),
-                    css_class='col'
-                ),
-                css_class='row'
-            ),
-            Div(
-                Div(
-                    HTML('<h2>Additional Comments</h2>'),
-                    'comments',
-                    css_class='col'
-                ),
-                css_class='row'
-            ),
-            FormActions(
-                Submit('save', 'Submit'),
-            ),
-        )
-        super(PostEventSurveyForm, self).__init__(*args, **kwargs)
+        self.helper.layout = Layout(*layout, FormActions(Submit('save', 'Submit')))
 
-    def save(self, commit=True):
-        obj = super(PostEventSurveyForm, self).save(commit=False)
-        obj.event = self.event
-        if commit:
-            obj.save()
-        return obj
-
-    class Meta:
-        model = PostEventSurvey
-        fields = ('services_quality', 'lighting_quality', 'sound_quality', 'work_order_method', 'work_order_experience',
-                  'work_order_ease', 'work_order_comments', 'communication_responsiveness', 'pricelist_ux',
-                  'setup_on_time', 'crew_respectfulness', 'price_appropriate', 'customer_would_return', 'comments')
-
-    services_quality = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('services_quality').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('services_quality').choices,
-    )
-
-    lighting_quality = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('lighting_quality').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('lighting_quality').choices,
-    )
-
-    sound_quality = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('sound_quality').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('sound_quality').choices,
-    )
-
-    work_order_method = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('work_order_method').verbose_name,
-        widget=forms.Select,
-        choices=PostEventSurvey._meta.get_field('work_order_method').choices,
-    )
-
-    work_order_ease = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('work_order_ease').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('work_order_ease').choices,
-    )
-
-    work_order_experience = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('work_order_experience').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('work_order_experience').choices,
-    )
-
-    communication_responsiveness = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('communication_responsiveness').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('communication_responsiveness').choices,
-    )
-
-    pricelist_ux = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('pricelist_ux').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('pricelist_ux').choices,
-    )
-
-    setup_on_time = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('setup_on_time').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('setup_on_time').choices,
-    )
-
-    crew_respectfulness = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('crew_respectfulness').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('crew_respectfulness').choices,
-    )
-
-    price_appropriate = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('price_appropriate').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('price_appropriate').choices,
-    )
-
-    customer_would_return = forms.ChoiceField(
-        label=PostEventSurvey._meta.get_field('customer_would_return').verbose_name,
-        widget=SurveyCustomRadioSelect,
-        choices=PostEventSurvey._meta.get_field('customer_would_return').choices,
-    )
+    def save(self, event, person):
+        with transaction.atomic():
+            response = SurveyResponse.objects.create(event=event, person=person)
+            SurveyAnswer.objects.bulk_create(
+                SurveyAnswer(response=response, question=question, score=answer if question.is_rating else None,
+                             text='' if question.is_rating else answer)
+                for name, question in self.questions.items()
+                for answer in [self.cleaned_data[name]] if answer not in ('', None))
+        return response
 
 
 class OfficeHoursForm(forms.ModelForm):

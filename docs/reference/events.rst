@@ -349,6 +349,19 @@ with a different word in the corner (``pdfs.views.document_word``); after review
 Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
 order set on the categories in the admin. A service's short name (L1, S2) is an old code and is never shown.
 
+Survey
+------
+
+Once an event has happened, a scheduled job emails its requester the post-event survey, unless the event's *Send
+survey* box is off, its kind isn't client facing or it is LNL's own. ``events/surveys.py`` has the rules: the requester,
+the client's people and anyone with the emailed link can answer, signed in, once each, for 60 days, whether the event is
+closed or not.
+
+The questions are rows (``SurveyQuestion``), edited in the admin. A question can be for events with one kind of service
+only, or skipped for a client who pays nothing. Each rating counts towards one of the dashboard's four scores. Once a
+question has answers its wording is fixed, so retire it and add a new one to change it. Answers from before are in
+``PostEventSurvey``, one column for each question, and count together with the new ones.
+
 Files
 -----
 

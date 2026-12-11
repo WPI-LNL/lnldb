@@ -18,7 +18,6 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Avg, Count
 from django.forms.models import inlineformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -33,7 +32,7 @@ from reversion.models import Version
 from accounts.models import UserPreferences
 from data.views import serve_file
 from emails.generators import (ReportReminderEmailGenerator, EventEmailGenerator,
-                               DefaultLNLEmailGenerator as DLEG, send_survey_if_necessary)
+                               DefaultLNLEmailGenerator as DLEG)
 from slack.views import cc_report_reminder
 from slack.api import lookup_user, slack_post
 from events.forms import (
@@ -42,14 +41,14 @@ from events.forms import (
                           CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
-from events import checkin as checkin_rules
+from events import checkin as checkin_rules, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
 from events.visibility import can_view
 from events.models import (BaseEvent, Category, CCReport, Event,
                            Event2019, EventArbitrary, EventAttachment, EventCCInstance, EventLocation, LocationRole, ExtraInstance, Hours,
-                           ReportReminder, ServiceInstance, PostEventSurvey, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
+                           ReportReminder, ServiceInstance, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
 from helpers.mixins import (ConditionalFormMixin, HasPermOrTestMixin,
                             LoginRequiredMixin, SetFormMsgMixin)
 from helpers.challenges import is_officer
@@ -832,8 +831,6 @@ def viewevent(request, id):
     event = get_object_or_404(BaseEvent, pk=id)
     check_can_view(request.user, event)
 
-    send_survey_if_necessary(event)
-
     context['event'] = event
     context['next_step'] = next_step(event)
     context['steps'] = buttons(request.user, event)
@@ -855,126 +852,9 @@ def viewevent(request, id):
             )
             if services_and_extras[0] or services_and_extras[1]:
                 context['categorized_services_and_extras'][category.name] = services_and_extras
-    if event.surveys.exists() and request.user.has_perm('events.view_posteventsurveyresults', event.surveys.all().first()):
-        context['survey_takers'] = get_user_model().objects.filter(pk__in=event.surveys.values_list('person', flat=True))
-        work_order_method_choices = dict(PostEventSurvey._meta.get_field('work_order_method').choices)
-        context['survey_workorder_methods'] = [work_order_method_choices[choice] for choice in event.surveys.values_list('work_order_method', flat=True)]
-        context['survey_workorder_comments'] = [c for c in event.surveys.values_list('work_order_comments', flat=True) if c != '']
-        context['survey_comments'] = [c for c in event.surveys.values_list('comments', flat=True) if c != '']
-        context['survey_results'] = {}
-        context['survey_results'].update(event.surveys.filter(services_quality__gte=0).aggregate(
-            Avg('services_quality'),
-            Count('services_quality'),
-        ))
-        context['survey_results']['services_quality__verbose_name'] = PostEventSurvey._meta.get_field('services_quality').verbose_name
-        context['survey_results'].update(event.surveys.filter(lighting_quality__gte=0).aggregate(
-            Avg('lighting_quality'),
-            Count('lighting_quality'),
-        ))
-        context['survey_results']['lighting_quality__verbose_name'] = PostEventSurvey._meta.get_field('lighting_quality').verbose_name
-        context['survey_results'].update(event.surveys.filter(sound_quality__gte=0).aggregate(
-            Avg('sound_quality'),
-            Count('sound_quality'),
-        ))
-        context['survey_results']['sound_quality__verbose_name'] = PostEventSurvey._meta.get_field('sound_quality').verbose_name
-        context['survey_results'].update(event.surveys.filter(work_order_experience__gte=0).aggregate(
-            Avg('work_order_experience'),
-            Count('work_order_experience'),
-        ))
-        context['survey_results']['work_order_experience__verbose_name'] = PostEventSurvey._meta.get_field('work_order_experience').verbose_name
-        context['survey_results'].update(event.surveys.filter(work_order_ease__gte=0).aggregate(
-            Avg('work_order_ease'),
-            Count('work_order_ease'),
-        ))
-        context['survey_results']['work_order_ease__verbose_name'] = PostEventSurvey._meta.get_field('work_order_ease').verbose_name
-        context['survey_results'].update(event.surveys.filter(communication_responsiveness__gte=0).aggregate(
-            Avg('communication_responsiveness'),
-            Count('communication_responsiveness'),
-        ))
-        context['survey_results']['communication_responsiveness__verbose_name'] = PostEventSurvey._meta.get_field('communication_responsiveness').verbose_name
-        context['survey_results'].update(event.surveys.filter(pricelist_ux__gte=0).aggregate(
-            Avg('pricelist_ux'),
-            Count('pricelist_ux'),
-        ))
-        context['survey_results']['pricelist_ux__verbose_name'] = PostEventSurvey._meta.get_field('pricelist_ux').verbose_name
-        context['survey_results'].update(event.surveys.filter(setup_on_time__gte=0).aggregate(
-            Avg('setup_on_time'),
-            Count('setup_on_time'),
-        ))
-        context['survey_results']['setup_on_time__verbose_name'] = PostEventSurvey._meta.get_field('setup_on_time').verbose_name
-        context['survey_results'].update(event.surveys.filter(crew_respectfulness__gte=0).aggregate(
-            Avg('crew_respectfulness'),
-            Count('crew_respectfulness'),
-        ))
-        context['survey_results']['crew_respectfulness__verbose_name'] = PostEventSurvey._meta.get_field('crew_respectfulness').verbose_name
-        context['survey_results'].update(event.surveys.filter(price_appropriate__gte=0).aggregate(
-            Avg('price_appropriate'),
-            Count('price_appropriate'),
-        ))
-        context['survey_results']['price_appropriate__verbose_name'] = PostEventSurvey._meta.get_field('price_appropriate').verbose_name
-        context['survey_results'].update(event.surveys.filter(customer_would_return__gte=0).aggregate(
-            Avg('customer_would_return'),
-            Count('customer_would_return'),
-        ))
-        context['survey_results']['customer_would_return__verbose_name'] = PostEventSurvey._meta.get_field('customer_would_return').verbose_name
-        context['survey_composites'] = {}
-        try:
-            context['survey_composites']['vp'] = context['survey_results']['communication_responsiveness__avg']
-        except TypeError:
-            context['survey_composites']['vp'] = None
-
-        crew_avg = 0
-        crew_count = 4
-        try:
-            crew_avg += context['survey_results']['setup_on_time__avg']
-        except TypeError:
-            crew_count -= 1
-        try:
-            crew_avg += context['survey_results']['crew_respectfulness__avg']
-        except TypeError:
-            crew_count -= 1
-        try:
-            crew_avg += context['survey_results']['lighting_quality__avg']
-        except TypeError:
-            crew_count -= 1
-        try:
-            crew_avg += context['survey_results']['sound_quality__avg']
-        except TypeError:
-            crew_count -= 1
-        if crew_count == 0:
-            context['survey_composites']['crew'] = None
-        else:
-            context['survey_composites']['crew'] = crew_avg / crew_count
-
-        price_avg = 0
-        price_count = 2
-        try:
-            price_avg += context['survey_results']['pricelist_ux__avg']
-        except TypeError:
-            price_count -= 1
-        try:
-            price_avg += context['survey_results']['price_appropriate__avg']
-        except TypeError:
-            price_count -= 1
-        if price_count == 0:
-            context['survey_composites']['pricelist'] = None
-        else:
-            context['survey_composites']['pricelist'] = price_avg / price_count
-
-        overall_avg = 0
-        overall_count = 2
-        try:
-            overall_avg += context['survey_results']['services_quality__avg']
-        except TypeError:
-            overall_count -= 1
-        try:
-            overall_avg += context['survey_results']['customer_would_return__avg']
-        except TypeError:
-            overall_count -= 1
-        if overall_count == 0:
-            context['survey_composites']['overall'] = None
-        else:
-            context['survey_composites']['overall'] = overall_avg / overall_count
+    context['sees_survey'] = surveys.may_see_results(request.user, event)
+    if context['sees_survey']:
+        context['survey'] = surveys.results(event)
 
     # What the subledger says this show brought in and cost. Imported here
     # rather than at the top: finance already imports the events models, and

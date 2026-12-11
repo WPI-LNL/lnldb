@@ -76,9 +76,9 @@
                     <li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>
                 {% endpermission %}
                 <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Files{% if event.attachments.all %} <span class="lnl-count">{{ event.attachments.all|length }}</span>{% endif %}</a></li>
-                {% permission request.user has 'events.view_posteventsurveyresults' of event.surveys.first %}
+                {% if sees_survey %}
                     <li class="nav-item"><a class="nav-link" href="#survey" data-bs-toggle="tab">Survey</a></li>
-                {% endpermission %}
+                {% endif %}
                 <li class="nav-item"><a class="nav-link" href="#history" data-bs-toggle="tab">History</a></li>
             </ul>
 
@@ -234,7 +234,7 @@
                                             </td>
                                         </tr>
                                     {% endif %}
-                                    {% permission request.user has 'events.view_posteventsurveyresults' of event.surveys.first %}
+                                    {% if sees_survey %}
                                         <tr>
                                             <th>Survey</th>
                                             <td>
@@ -247,7 +247,7 @@
                                                 {% endif %}
                                             </td>
                                         </tr>
-                                    {% endpermission %}
+                                    {% endif %}
                                 </table>
                             </div>
                             {% permission request.user has 'events.view_event_billing' of event %}
@@ -875,96 +875,45 @@
                     </table>
                     </div>
                 </div>
-                {% permission request.user has 'events.view_posteventsurveyresults' of event.surveys.first %}
+                {% if sees_survey %}
                 <div id="survey" class="tab-pane">
                     <div class="lnl-section-head"><h2 class="lnl-section-title">Survey results</h2></div>
-                    {% if survey_results %}
+                    {% if survey %}
                         <h3 class="lnl-subsection-title">Composite results</h3>
                         <div class="lnl-stats">
-                            <div class="lnl-stat"><div class="lnl-stat-label">VP</div><div class="lnl-stat-value {{ survey_composites.vp|gpa_scale_class }}">{{ survey_composites.vp|gpa_scale_clean }}</div></div>
-                            <div class="lnl-stat"><div class="lnl-stat-label">Crew</div><div class="lnl-stat-value {{ survey_composites.crew|gpa_scale_class }}">{{ survey_composites.crew|gpa_scale_clean }}</div></div>
-                            <div class="lnl-stat"><div class="lnl-stat-label">LNL</div><div class="lnl-stat-value {{ survey_composites.overall|gpa_scale_class }}">{{ survey_composites.overall|gpa_scale_clean }}</div></div>
+                            <div class="lnl-stat"><div class="lnl-stat-label">VP</div><div class="lnl-stat-value {{ survey.composites.vp|gpa_scale_class }}">{{ survey.composites.vp|gpa_scale_clean }}</div></div>
+                            <div class="lnl-stat"><div class="lnl-stat-label">Crew</div><div class="lnl-stat-value {{ survey.composites.crew|gpa_scale_class }}">{{ survey.composites.crew|gpa_scale_clean }}</div></div>
+                            <div class="lnl-stat"><div class="lnl-stat-label">Price list</div><div class="lnl-stat-value {{ survey.composites.pricelist|gpa_scale_class }}">{{ survey.composites.pricelist|gpa_scale_clean }}</div></div>
+                            <div class="lnl-stat"><div class="lnl-stat-label">LNL</div><div class="lnl-stat-value {{ survey.composites.overall|gpa_scale_class }}">{{ survey.composites.overall|gpa_scale_clean }}</div></div>
                         </div>
                         <h3 class="lnl-subsection-title">People who have taken the survey</h3>
-                        <p>{% for person in survey_takers %}<a href="{% url 'accounts:detail' person.id %}">{{ person }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
-                        <h3 class="lnl-subsection-title">How did you submit the workorder?</h3>
-                        <p>{% for method in survey_workorder_methods %}{{ method }}{% if not forloop.last %}, {% endif %}{% empty %}Nobody answered this question.{% endfor %}</p>
-                        <h3 class="lnl-subsection-title">Workorder comments</h3>
-                        {% for c in survey_workorder_comments %}<p>{{ c }}</p>{% empty %}<p>Nobody answered this question.</p>{% endfor %}
+                        <p>{% for person in survey.people %}<a href="{% url 'accounts:detail' person.id %}">{{ person }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
                         <h3 class="lnl-subsection-title">Rating questions</h3>
                         <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Question</th>
-                                    <th>Average (4.0 scale)</th>
-                                    <th>Count</th>
-                                </tr>
-                            </thead>
+                            <thead><tr>
+                                <th>Question</th>
+                                <th>Average (4.0 scale)</th>
+                                <th>Count</th>
+                            </tr></thead>
                             <tbody>
-                                <tr>
-                                    <td>{{ survey_results.services_quality__verbose_name }}</td>
-                                    <td>{{ survey_results.services_quality__avg|or_dash }}</td>
-                                    <td>{{ survey_results.services_quality__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.lighting_quality__verbose_name }}</td>
-                                    <td>{{ survey_results.lighting_quality__avg|or_dash }}</td>
-                                    <td>{{ survey_results.lighting_quality__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.sound_quality__verbose_name }}</td>
-                                    <td>{{ survey_results.sound_quality__avg|or_dash }}</td>
-                                    <td>{{ survey_results.sound_quality__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.work_order_experience__verbose_name }}</td>
-                                    <td>{{ survey_results.work_order_experience__avg|or_dash }}</td>
-                                    <td>{{ survey_results.work_order_experience__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.work_order_ease__verbose_name }}</td>
-                                    <td>{{ survey_results.work_order_ease__avg|or_dash }}</td>
-                                    <td>{{ survey_results.work_order_ease__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.communication_responsiveness__verbose_name }}</td>
-                                    <td>{{ survey_results.communication_responsiveness__avg|or_dash }}</td>
-                                    <td>{{ survey_results.communication_responsiveness__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.pricelist_ux__verbose_name }}</td>
-                                    <td>{{ survey_results.pricelist_ux__avg|or_dash }}</td>
-                                    <td>{{ survey_results.pricelist_ux__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.setup_on_time__verbose_name }}</td>
-                                    <td>{{ survey_results.setup_on_time__avg|or_dash }}</td>
-                                    <td>{{ survey_results.setup_on_time__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.crew_respectfulness__verbose_name }}</td>
-                                    <td>{{ survey_results.crew_respectfulness__avg|or_dash }}</td>
-                                    <td>{{ survey_results.crew_respectfulness__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.price_appropriate__verbose_name }}</td>
-                                    <td>{{ survey_results.price_appropriate__avg|or_dash }}</td>
-                                    <td>{{ survey_results.price_appropriate__count }}</td>
-                                </tr>
-                                <tr>
-                                    <td>{{ survey_results.customer_would_return__verbose_name }}</td>
-                                    <td>{{ survey_results.customer_would_return__avg|or_dash }}</td>
-                                    <td>{{ survey_results.customer_would_return__count }}</td>
-                                </tr>
+                                {% for row in survey.ratings %}
+                                    <tr>
+                                        <td>{{ row.question }}</td>
+                                        <td>{{ row.average|floatformat:2|or_dash }}</td>
+                                        <td>{{ row.count }}</td>
+                                    </tr>
+                                {% endfor %}
                             </tbody>
                         </table>
-                        <h3 class="lnl-subsection-title">Please use this area to explain low ratings above or to provide any other feedback you have. We value your feedback and will use it to improve our services.</h3>
-                        {% for c in survey_comments %}<p>{{ c }}</p>{% empty %}<p>Nobody answered this question.</p>{% endfor %}
+                        {% for question, answers in survey.written %}
+                            <h3 class="lnl-subsection-title">{{ question }}</h3>
+                            {% for answer in answers %}<p>{{ answer }}</p>{% empty %}<p class="text-body-secondary">Nobody answered this question.</p>{% endfor %}
+                        {% endfor %}
                     {% else %}
                         <p class="lnl-empty">Nobody has taken the survey.</p>
                     {% endif %}
                 </div>
-                {% endpermission %}
+                {% endif %}
                 <div id="history" class="tab-pane">
                     <div class="lnl-section-head"><h2 class="lnl-section-title">Status log</h2></div>
                     <table class="table">

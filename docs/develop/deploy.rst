@@ -97,6 +97,18 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Reviewed events that need no bill close
      - Every 15 minutes
      - ``events/jobs.py``
+   * - ``send-surveys``
+     - Emails the post-event survey to the requester of an event that has just happened
+     - Every 15 minutes
+     - ``events/jobs.py``
+   * - ``find-25live-events``
+     - Finds the 25Live page of events with a reservation code
+     - Every hour
+     - ``events/jobs.py``
+   * - ``missing-payers``
+     - Emails the VP list the confirmed events in the next three weeks with no payer
+     - Monday at 8 AM
+     - ``events/jobs.py``
    * - ``billing-digest``
      - Emails the Treasurer bills that have waited too long and events ready to close (``manage.py billing_digest``)
      - Monday at 8 AM

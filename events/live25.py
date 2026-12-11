@@ -6,7 +6,7 @@ The site stores the reservation code people know (``reference_code``) and, for l
 import requests
 
 SEARCH = 'https://25live.collegenet.com/25live/data/wpi/run/list/listdata.json'
-#: Seconds to wait. Someone is waiting on the page, so a slow 25Live fails the lookup rather than holding them up.
+#: Seconds to wait before giving up until the next run of the job that asks (``events.jobs.find_25live_events``).
 TIMEOUT = 5
 
 

@@ -1,0 +1,135 @@
+"""The survey a client gets after an event: who may answer it, what it asks, and what the answers come to.
+
+The questions are rows (``SurveyQuestion``), edited in the admin. Each rating counts towards one of the dashboard's four
+scores (VP, crew, price list, LNL) on the scale it was answered on, 0 to 4. Answers from before questions were rows are
+in ``PostEventSurvey``, one column per question. A question that carries on an old one names its column, so both count
+together here and nothing had to be copied.
+"""
+import datetime
+from collections import OrderedDict, defaultdict
+
+from django.core.signing import Signer
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
+
+from events.models import Event2019, PostEventSurvey, SurveyAnswer, SurveyQuestion, SurveyResponse
+from events.states import State
+
+#: How long after an event the survey is sent, if it wasn't sooner, and how long it can be answered.
+SEND_WITHIN = datetime.timedelta(days=30)
+OPEN_FOR = datetime.timedelta(days=60)
+#: The statuses of an event that has happened.
+HAPPENED = (State.HAPPENED, State.REVIEWED, State.CLOSED)
+
+NOT_APPLICABLE = -1
+
+
+def key_for(event):
+    """The part of the survey's link that says it came from the email."""
+    return Signer(salt='events.survey').signature(str(event.pk))
+
+
+def may_answer(user, event, key=''):
+    """The requester and the client's people can answer, and anyone signed in who has the emailed link, since the
+    requester may pass it on to whoever ran the event."""
+    if key and constant_time_compare(key, key_for(event)):
+        return True
+    return event.contact_id == user.pk or event.org.filter(
+        Q(user_in_charge=user) | Q(associated_users=user)).exists()
+
+
+def may_see_results(user, event):
+    """Officers with the permission see every event's answers, and a crew chief sees their own events'."""
+    return user.has_perm('events.view_posteventsurveyresults') or event.ccinstances.filter(crew_chief=user).exists()
+
+
+def is_open(event, now=None):
+    return event.state in HAPPENED and (now or timezone.now()) - event.datetime_end < OPEN_FOR
+
+
+def has_answered(user, event):
+    return SurveyResponse.objects.filter(event=event, person=user).exists() \
+        or PostEventSurvey.objects.filter(event=event, person=user).exists()
+
+
+def questions_for(event):
+    """The questions to ask about this event. One about a kind of service is only asked if it was booked, and one about
+    the price is left out for a client who pays nothing."""
+    categories = {category.pk for category in event.categories}
+    free = event.lnl_own or not event.kind.billable or event.cost_total == 0
+    return [question for question in SurveyQuestion.objects.filter(active=True)
+            if (question.category_id is None or question.category_id in categories)
+            and not (free and question.skip_if_free)]
+
+
+def due():
+    """The events whose survey should go out now. Only an event that has just happened: an old one whose box was never
+    unticked would only puzzle its client."""
+    return Event2019.objects.filter(
+        state__in=HAPPENED, survey_sent=False, send_survey=True, lnl_own=False, kind__client_facing=True,
+        costs_billed=False, contact__isnull=False, datetime_end__gte=timezone.now() - SEND_WITHIN,
+        datetime_end__lt=timezone.now()).exclude(contact__email='').select_related('contact')
+
+
+def ratings(events):
+    """``{event id: {question: [scores]}}`` for some events, old answers included. "Not applicable" is left out."""
+    ids = [event.pk for event in events]
+    found = defaultdict(lambda: defaultdict(list))
+    questions = list(SurveyQuestion.objects.all())
+    by_id = {question.pk: question for question in questions}
+    for event, question, score in (SurveyAnswer.objects.filter(response__event__in=ids, score__gte=0)
+                                   .values_list('response__event', 'question', 'score')):
+        found[event][by_id[question]].append(score)
+    rated = [question for question in questions if question.old_field and question.is_rating]
+    for old in PostEventSurvey.objects.filter(event__in=ids):
+        for question in rated:
+            score = getattr(old, question.old_field)
+            if score is not None and score >= 0:
+                found[old.event_id][question].append(score)
+    return found
+
+
+def average(scores):
+    return sum(scores) / len(scores) if scores else None
+
+
+def composites(by_question):
+    """The four scores for one event: each the average of its questions' averages. None for one nobody rated."""
+    areas = defaultdict(list)
+    for question, scores in by_question.items():
+        if question.area and scores:
+            areas[question.area].append(average(scores))
+    return {area: average(areas[area]) for area in SurveyQuestion.Area.values}
+
+
+def results(event):
+    """Everything the event page shows about an event's survey, or None if nobody has answered."""
+    old = list(PostEventSurvey.objects.filter(event=event).select_related('person'))
+    new = list(SurveyResponse.objects.filter(event=event).select_related('person'))
+    if not old and not new:
+        return None
+    by_question = ratings([event])[event.pk]
+    written = OrderedDict()
+    for question in SurveyQuestion.objects.all():
+        if question.is_rating:
+            continue
+        words = list(SurveyAnswer.objects.filter(response__event=event, question=question).exclude(text='')
+                     .values_list('text', flat=True))
+        if question.old_field:
+            field = PostEventSurvey._meta.get_field(question.old_field)
+            for row in old:
+                value = getattr(row, question.old_field)
+                if value not in (None, ''):
+                    words.append(dict(field.choices).get(value, value) if field.choices else value)
+        if words or question.active:
+            written[question] = words
+    return {
+        'people': [row.person for row in (*old, *new)],
+        'composites': composites(by_question),
+        'ratings': [{'question': question, 'average': average(by_question.get(question, [])),
+                     'count': len(by_question.get(question, []))}
+                    for question in SurveyQuestion.objects.all()
+                    if question.is_rating and (question.active or by_question.get(question))],
+        'written': list(written.items()),
+    }

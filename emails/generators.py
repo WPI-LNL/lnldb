@@ -13,23 +13,6 @@ from events.visibility import public
 DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
 
 
-def send_survey_if_necessary(event):
-    """
-    Check to see if a post-event survey should be sent for a particular event. If so, send an email to the client.
-
-    :param event: The event
-    """
-    now = timezone.now()
-    if now < event.datetime_end or event.datetime_end < (now - datetime.timedelta(days=30)) or not event.approved \
-            or not event.kind.client_facing or event.lnl_own or event.cancelled or event.survey_sent or not event.send_survey or event.contact is None:
-        return
-    email = SurveyEmailGenerator(event=event, subject='Post-event survey for {}'.format(event.event_name),
-                                 to_emails=event.contact.email)
-    email.send()
-    event.survey_sent = True
-    event.save()
-
-
 def generate_sms_email(data):
     """
     Generate a plain SMS text message for delivery via email
@@ -391,7 +374,9 @@ class SurveyEmailGenerator(DefaultLNLEmailGenerator):
                  attachments=None):
         if context is None:
             context = {}
+        from events.surveys import key_for
         context['event'] = event
+        context['survey_key'] = key_for(event)
         super(SurveyEmailGenerator, self).__init__(
             subject=subject,
             to_emails=to_emails,

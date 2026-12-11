@@ -10,20 +10,20 @@ from itertools import chain
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models.aggregates import Sum
 from django.forms.models import inlineformset_factory, modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls.base import reverse
 from django.utils import timezone
-from django.views.generic import CreateView
 from django.template import loader
 
 from emails.generators import generate_selfservice_notice_email
 from events.forms import (EditHoursForm, HoursFormSet, InternalReportForm, MKHoursForm,
-                          SelfServiceOrgRequestForm, PostEventSurveyForm, OfficeHoursForm)
-from events.models import CCReport, BaseEvent, Event, Hours, PostEventSurvey, OfficeHour
-from helpers.mixins import LoginRequiredMixin
+                          SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
+from events import surveys
+from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
 from helpers.util import curry_class
 
 
@@ -261,66 +261,32 @@ def hours_bulk(request, eventid):
     return render(request, 'formset_hours_bulk.html', context)
 
 
-class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
-    """The post-event survey a client gets by email. Open once an event LNL did is over, closed or not, for 60 days
-    after it ends, once per person."""
-    model = PostEventSurvey
-    form_class = PostEventSurveyForm
-    template_name = 'form_crispy_survey.html'
+def _survey_notice(request, title, message, address):
+    return render(request, 'default.html', {'title': title, 'message': message, 'link': 'mailto:' + address,
+                                            'link_desc': address, 'NO_FOOT': True})
 
-    def get_form_kwargs(self):
-        kwargs = super(PostEventSurveyCreate, self).get_form_kwargs()
-        now = timezone.now()
-        kwargs['event'] = get_object_or_404(
-            BaseEvent.objects.filter(approved=True, cancelled=False, datetime_end__lt=now),
-            pk=self.kwargs['eventid']
-        )
-        return kwargs
 
-    def get_context_data(self, **kwargs):
-        context = super(PostEventSurveyCreate, self).get_context_data(**kwargs)
-        now = timezone.now()
-        context['CCSS'] = 'survey'
-        context['NO_FOOT'] = True
-        context['event'] = get_object_or_404(
-            BaseEvent.objects.filter(approved=True, cancelled=False, datetime_end__lt=now),
-            pk=self.kwargs['eventid']
-        )
-        return context
-
-    def dispatch(self, request, *args, **kwargs):
-        if PostEventSurvey.objects.filter(event__id=kwargs['eventid'], person=request.user).exists():
-            template = loader.get_template('default.html')
-            return HttpResponse(template.render({
-                'title': "You have already taken this survey",
-                'message': "If you believe that you are receiving this message in error, please ",
-                'link': "mailto:lnl-vp@wpi.edu",
-                'link_desc': "contact us",
-                'NO_FOOT': True
-            }, request))
-        event = get_object_or_404(
-            BaseEvent.objects.filter(approved=True, cancelled=False, datetime_end__lt=timezone.now()),
-            pk=kwargs['eventid']
-        )
-        if event.datetime_end <= (timezone.now() - timezone.timedelta(days=60)):
-            template = loader.get_template('default.html')
-            return HttpResponse(template.render({
-                'title': "Sorry, this link has expired",
-                'message': "Unfortunately the survey for this event is no longer available. If you would still like to "
-                           "share your feedback with us, email ",
-                'link': "mailto:lnl@wpi.edu",
-                'link_desc': "lnl@wpi.edu",
-                'NO_FOOT': True
-            }, request))
-        return super(PostEventSurveyCreate, self).dispatch(request, *args, **kwargs)
-
-    def form_valid(self, form):
-        obj = form.save(commit=False)
-        obj.person = self.request.user
-        return super(PostEventSurveyCreate, self).form_valid(form)
-
-    def get_success_url(self):
-        return reverse("my:survey-success")
+@login_required
+def survey(request, eventid):
+    """The post-event survey a client gets by email (``events/surveys.py``). Open once an event is over, closed or not,
+    for 60 days, once per person, to the requester, the client's people and anyone with the emailed link."""
+    event = get_object_or_404(BaseEvent, pk=eventid, state__in=surveys.HAPPENED)
+    if not surveys.may_answer(request.user, event, request.GET.get('key', '')):
+        raise PermissionDenied
+    if surveys.has_answered(request.user, event):
+        return _survey_notice(request, "You have already taken this survey",
+                              "If you believe that you are receiving this message in error, please contact us at ",
+                              "lnl-vp@wpi.edu")
+    if not surveys.is_open(event):
+        return _survey_notice(request, "Sorry, this link has expired",
+                              "Unfortunately the survey for this event is no longer available. If you would still like "
+                              "to share your feedback with us, email ", "lnl@wpi.edu")
+    form = SurveyForm(surveys.questions_for(event), request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        form.save(event, request.user)
+        return HttpResponseRedirect(reverse("my:survey-success"))
+    return render(request, 'form_crispy_survey.html', {'form': form, 'event': event, 'CCSS': 'survey',
+                                                       'NO_FOOT': True})
 
 
 def survey_success(request):

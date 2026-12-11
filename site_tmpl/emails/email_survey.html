@@ -21,9 +21,9 @@
                         survey should take no more than 5 minutes and your response will help us understand how we can
                         improve our services in the future.<br><br>
                         Take the survey here:<br>
-                        {% get_base_url %}{% url 'my:post-event-survey' event.pk %}
+                        {% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
                     </p>
-                    <a id="big-button" href="{% get_base_url %}{% url 'my:post-event-survey' event.pk %}">Take Survey</a>
+                    <a id="big-button" href="{% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}">Take Survey</a>
                     <br><br>
                     <hr>
                     <p><b>{{ event.event_name }}</b><br>

@@ -779,3 +779,9 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Meeting notices pick events by their start instead of their setup deadline, which can now be empty.
   - Rolling back on a copy of production leaves `datetime_setup_complete` as `datetime(6)` where it was an old `datetime`. Nothing else differs, and no value changes.
   - Production needs, in the admin: the kinds' default LNL contact positions, any "stands in for" links, and the Movie kind's usual location.
+- **1.7a** built 2026-12-11: questions and answers as rows, sent by a scheduled job with a link of its own, old answers counted together with new ones, and the 25Live and missing-payer jobs. Differs or added:
+  - Only the requester, the client's people and whoever has the emailed link can answer. Signing in is still needed (S2).
+  - Lighting and sound are only asked about when they were booked. Three questions are reworded, and the workorder-tool questions are kept for their answers but no longer asked.
+  - A question that has been answered can't be reworded in the admin, only retired.
+  - The missing-payer notice is one weekly email to the VP list covering the next three weeks, not one per event.
+  - The link's key is worked out from the event, so there is no token column to store.

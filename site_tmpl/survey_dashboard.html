@@ -1,5 +1,4 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
 {% load gpa_scale_emoji %}
 
 {% block title %}Surveys | Lens and Lights at WPI{% endblock %}
@@ -11,25 +10,20 @@
         <div class="col-md-6">
             <h2 class="lnl-section-title">Response rate</h2>
             <p>Of the {{ num_eligible_events }} events in the past year, {{ num_events }} ({{ response_rate|floatformat }}%) have at least one survey response.</p>
-            {% if num_events > 0 %}
-                <h2 class="lnl-section-title">VP</h2>
-                {{ chart_vp.as_html }}
-                <h2 class="lnl-section-title">Crew</h2>
-                {{ chart_crew.as_html }}
-                <h2 class="lnl-section-title">Pricelist</h2>
-                {{ chart_pricelist.as_html }}
-                <h2 class="lnl-section-title">LNL</h2>
-                {{ chart_lnl.as_html }}
+            {% if num_events %}
+                {% for area in areas %}
+                    <h2 class="lnl-section-title">{{ area.label }}</h2>
+                    {{ area.chart.as_html }}
+                {% endfor %}
             {% endif %}
         </div>
-        {% if num_events > 0 %}
+        {% if num_events %}
             <div class="col-md-6">
                 <h2 class="lnl-section-title">At a glance <span class="text-body-secondary fw-normal">(out of 4)</span></h2>
                 <div class="lnl-stats">
-                    <div class="lnl-stat"><div class="lnl-stat-label">VP</div><div class="lnl-stat-value {{ wma.vp|gpa_scale_class }}">{{ wma.vp|gpa_scale_clean }}</div></div>
-                    <div class="lnl-stat"><div class="lnl-stat-label">Crew</div><div class="lnl-stat-value {{ wma.crew|gpa_scale_class }}">{{ wma.crew|gpa_scale_clean }}</div></div>
-                    <div class="lnl-stat"><div class="lnl-stat-label">Pricelist</div><div class="lnl-stat-value {{ wma.pricelist|gpa_scale_class }}">{{ wma.pricelist|gpa_scale_clean }}</div></div>
-                    <div class="lnl-stat"><div class="lnl-stat-label">LNL</div><div class="lnl-stat-value {{ wma.overall|gpa_scale_class }}">{{ wma.overall|gpa_scale_clean }}</div></div>
+                    {% for area in areas %}
+                        <div class="lnl-stat"><div class="lnl-stat-label">{{ area.label }}</div><div class="lnl-stat-value {{ area.average|gpa_scale_class }}">{{ area.average|gpa_scale_clean }}</div></div>
+                    {% endfor %}
                 </div>
                 <h2 class="lnl-section-title">Events in the past year</h2>
                 <table class="table lnl-table">
@@ -37,10 +31,7 @@
                         <tr>
                             <th scope="col">Event</th>
                             <th scope="col">Start</th>
-                            <th scope="col" class="text-end">VP</th>
-                            <th scope="col" class="text-end">Crew</th>
-                            <th scope="col" class="text-end">Pricelist</th>
-                            <th scope="col" class="text-end">LNL</th>
+                            {% for area in areas %}<th scope="col" class="text-end">{{ area.label }}</th>{% endfor %}
                         </tr>
                     </thead>
                     <tbody>

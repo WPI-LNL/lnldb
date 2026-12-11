@@ -260,6 +260,27 @@ class EventLocationInline(admin.TabularInline):
     extra = 0
 
 
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """For records to read, such as what a client answered."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+class SurveyQuestionAdmin(admin.ModelAdmin):
+    """The post-event survey's questions. One that has been answered keeps its wording and type."""
+    list_display = ('text', 'type', 'area', 'active', 'order')
+    list_editable = ('active', 'order')
+    list_filter = ('active', 'area')
+
+    def get_readonly_fields(self, request, obj=None):
+        answered = obj is not None and (obj.old_field or obj.answers.exists())
+        return ('text', 'type', 'choices') if answered else ()
+
+
 class CalendarNoteAdmin(admin.ModelAdmin):
     """Academic days and other notes that only show on calendars."""
     list_display = ('title', 'start', 'end', 'audience')
@@ -392,7 +413,9 @@ admin.site.register(models.Sound)
 admin.site.register(models.Projection)
 admin.site.register(models.Category, CategoryAdmin)
 admin.site.register(models.Service)
-admin.site.register(models.PostEventSurvey)
+admin.site.register(models.PostEventSurvey, ReadOnlyAdmin)
+admin.site.register(models.SurveyResponse, ReadOnlyAdmin)
+admin.site.register(models.SurveyQuestion, SurveyQuestionAdmin)
 admin.site.register(models.OfficeHour)
 admin.site.register(models.Pricelist, PricelistAdmin)
 admin.site.register(models.Fee)

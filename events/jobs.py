@@ -1,11 +1,18 @@
 """The events app's scheduled jobs (``data/jobs.py`` runs them). Each change is logged in the event's status log with
 nobody as the person who made it."""
+import datetime
+
 import reversion
+from django.conf import settings
 from django.db.models import F, Q
+from django.urls import reverse
 from django.utils import timezone
 
-from data.jobs import every
-from events.models import BaseEvent, StatusChange
+from data.jobs import every, weekly
+from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
+from events import surveys
+from events.live25 import LookupFailed, find_event_id
+from events.models import BaseEvent, Event2019, get_host
 from events.states import State
 from events.workflow import Refused, move
 
@@ -31,6 +38,61 @@ def mark_happened():
     over = BaseEvent.objects.filter(state=State.CONFIRMED, datetime_end__lt=now).exclude(occurrences__end__gte=now)
     moved = _move_each(over, State.HAPPENED, 'Happened')
     return '%d events happened.' % moved if moved else ''
+
+
+@every('send-surveys', minutes=15)
+def send_surveys():
+    """The post-event survey goes to the requester once an event has happened."""
+    sent, problem = 0, None
+    for event in surveys.due():
+        # Claimed first, so a run cut short can't send it twice. A send that fails is tried again next time.
+        if not Event2019.objects.filter(pk=event.pk, survey_sent=False).update(survey_sent=True):
+            continue
+        try:
+            SurveyEmailGenerator(event=event, subject='Post-event survey for {}'.format(event.event_name),
+                                 to_emails=event.contact.email).send()
+            sent += 1
+        except Exception as error:
+            Event2019.objects.filter(pk=event.pk).update(survey_sent=False)
+            problem = error  # the others still go out; the log gets this one
+    if problem:
+        raise problem
+    return '%d surveys sent.' % sent if sent else ''
+
+
+@every('find-25live-events', minutes=60)
+def find_25live_events():
+    """Events with a 25Live reservation code get the link to their page there."""
+    found = 0
+    for event in Event2019.objects.filter(event_id__isnull=True, datetime_end__gte=timezone.now()) \
+            .exclude(reference_code__isnull=True).exclude(reference_code=''):
+        try:
+            number = find_event_id(event.reference_code)
+        except LookupFailed as problem:
+            return "25Live didn't answer (%s). Trying again in an hour." % problem
+        if number:
+            Event2019.objects.filter(pk=event.pk).update(event_id=number)
+            found += 1
+    return '%d events found.' % found if found else ''
+
+
+@weekly('missing-payers', weekday=0, hour=8)
+def missing_payers():
+    """The VP hears about confirmed events in the next three weeks that nobody is down to pay for."""
+    now = timezone.now()
+    events = BaseEvent.objects.filter(
+        state=State.CONFIRMED, kind__billable=True, lnl_own=False, billing_org__isnull=True,
+        datetime_start__range=(now, now + datetime.timedelta(weeks=3))).order_by('datetime_start')
+    if not events:
+        return ''
+    lines = '\n'.join('- %s, %s: %s%s' % (event.event_name, event.datetime_nice, get_host(),
+                                          reverse('events:detail', args=[event.pk])) for event in events)
+    DefaultLNLEmailGenerator(
+        subject='%d event%s with no payer' % (len(events), '' if len(events) == 1 else 's'),
+        to_emails=[settings.EMAIL_TARGET_VP_DB],
+        body='These events are confirmed and happen in the next three weeks, but nobody is set to pay for them. Set the '
+             'payer on each one, or tick "LNL\'s own event".\n\n' + lines).send()
+    return '%d events have no payer.' % len(events)
 
 
 @every('close-events-with-no-bill', minutes=15)
