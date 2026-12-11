@@ -5,7 +5,7 @@
 
 {% block title %}{{ h2 }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
-{% block page_sub %}{{ event.location }} · {{ event.datetime_start|daterange:event.datetime_end }}{% endblock %}
+{% block page_sub %}{{ event.location }} · {{ event.datetime_nice }}{% endblock %}
 
 {% block page %}
 {% include 'partials/_cautions.html' %}

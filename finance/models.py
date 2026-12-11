@@ -519,9 +519,10 @@ class TransactionStatus(models.TextChoices):
 
 
 class ClientType(models.TextChoices):
-    """ Derived from the linked event's billing org; never entered by hand. """
+    """ Derived from the linked event and its billing org; never entered by hand. """
     STUDENT_ORG = 'student_org', 'Student Organization'
     DEPARTMENT = 'department', 'Department'
+    INTERNAL = 'internal', "LNL's own"
     UNKNOWN = 'unknown', 'Unknown'
 
 
@@ -701,6 +702,10 @@ def client_type_for(event):
     department miscounted as a student org would distort the revenue split on
     the dashboard.
 
+    An event ticked as LNL's own is :attr:`ClientType.INTERNAL` before any of
+    that, whatever client it is on, so one of LNL's movies on a student org's
+    client never counts as a $0 student org show.
+
     Deliberately a free function rather than a method. The same question is
     asked from two directions (of a slice, through
     :attr:`ParsedTransaction.client_type`, and of a bare event, by the
@@ -711,6 +716,8 @@ def client_type_for(event):
     """
     if event is None:
         return ClientType.UNKNOWN
+    if event.lnl_own:
+        return ClientType.INTERNAL
     fund = getattr(event, 'workday_fund', None)
     if fund is None:
         org = client_of(event)
@@ -4648,8 +4655,9 @@ class NoBillNeeded(models.Model):
     The Treasurer makes it on the Billing page. An event that comes to $0 when
     it is reviewed gets it without being asked (:func:`finance.billing.record_free_event`),
     because the review is the check and the Treasurer doesn't want a second
-    look at each; those are marked ``automatic``, and undoing the review takes
-    them back. Undoing it deletes the record, and the event is ready to bill
+    look at each, and one ticked as LNL's own event gets it with the tick
+    (:func:`finance.billing.sync_lnl_own`). Those are marked ``automatic``, and
+    undoing the review, or the tick, takes them back. Undoing it deletes the record, and the event is ready to bill
     again.
     """
     SGA_FUNDED, NOT_APPLICABLE, LNL_EVENT, OTHER = 'sga-funded', 'not-applicable', 'lnl', 'other'

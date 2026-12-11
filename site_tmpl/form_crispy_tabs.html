@@ -1,6 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load crispy_forms_tags %}
 {% load lnldb_tags %}
+{% load static %}
 {% comment %}
     An event's form in tabs. The form's layout holds the tab panes; the page extending this one lists them in
     ``form_tabs`` and names its button in ``form_save``. A 2019 event's services come last, in a table of their own.
@@ -44,5 +45,6 @@
 
 {% block extras %}
     {{ form.media }}
+    <script src="{% static 'js/event-times.js' %}"></script>
     {% if services_formset %}{{ services_formset.media }}{% endif %}
 {% endblock %}

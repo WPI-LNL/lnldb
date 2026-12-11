@@ -408,6 +408,7 @@ def _partition_words(is_projection):
 EVENT_BILLING_LINES = (
     (ClientType.DEPARTMENT, 'Event billing: departments'),
     (ClientType.STUDENT_ORG, 'Event billing: student organizations'),
+    (ClientType.INTERNAL, "Event billing: LNL's own events"),
     (ClientType.UNKNOWN, 'Event billing: client not on file'),
 )
 
@@ -844,6 +845,7 @@ def fund_balances(fiscal_year, today=None):
 EVENT_SECTIONS = (
     (ClientType.DEPARTMENT, 'Departments'),
     (ClientType.STUDENT_ORG, 'Student organizations'),
+    (ClientType.INTERNAL, "LNL's own events"),
     (ClientType.UNKNOWN, 'Client not on file'),
 )
 
@@ -1130,8 +1132,8 @@ def work_split(period, today=None):
     """
     today = today or timezone.localdate()
     work = activity.load_work(period.first, period.last, today)
-    student, external, unplaced = (ClientType.STUDENT_ORG, ClientType.DEPARTMENT,
-                                   ClientType.UNKNOWN)
+    student, external, internal, unplaced = (ClientType.STUDENT_ORG, ClientType.DEPARTMENT,
+                                             ClientType.INTERNAL, ClientType.UNKNOWN)
 
     groups = OrderedDict((kind, {'events': 0, 'value': ZERO, 'billed': ZERO})
                          for kind in activity.CLIENT_GROUPS)
@@ -1167,7 +1169,7 @@ def work_split(period, today=None):
     rows = []
     for kind, label in activity.CLIENT_GROUPS.items():
         group = groups[kind]
-        if kind == unplaced and not group['events']:
+        if kind in (internal, unplaced) and not group['events']:
             continue
         rows.append(Row({'group': label, 'events': group['events'],
                          'events_share': _percent(group['events'], events) if events else None,
@@ -1178,10 +1180,12 @@ def work_split(period, today=None):
                  'billed': sum((group['billed'] for group in groups.values()), ZERO)})
     sections = [Section('Who the work was for', rows, total, columns=who)]
 
-    show_unplaced = bool(groups[unplaced]['value'])
+    show_internal, show_unplaced = bool(groups[internal]['value']), bool(groups[unplaced]['value'])
     service = [Column('category', 'Service'),
                Column('student', 'Student organizations', Column.MONEY),
                Column('external', 'Departments and external', Column.MONEY)]
+    if show_internal:
+        service.append(Column('internal', "LNL's own", Column.MONEY))
     if show_unplaced:
         service.append(Column('unplaced', 'Not classified', Column.MONEY))
     service += [Column('total', 'Total', Column.MONEY),
@@ -1191,13 +1195,13 @@ def work_split(period, today=None):
     rows, totals = [], defaultdict(lambda: ZERO)
     for name, values in by_category.items():
         cells = {'category': name, 'student': values[student], 'external': values[external],
-                 'unplaced': values[unplaced],
-                 'total': values[student] + values[external] + values[unplaced]}
+                 'internal': values[internal], 'unplaced': values[unplaced],
+                 'total': values[student] + values[external] + values[internal] + values[unplaced]}
         if not cells['total']:
             continue
         both = values[student] + values[external]
         cells['wear'] = _percent(values[external], both) if both else None
-        for key in ('student', 'external', 'unplaced', 'total'):
+        for key in ('student', 'external', 'internal', 'unplaced', 'total'):
             totals[key] += cells[key]
         rows.append(Row(cells))
     total = {'category': 'All services', 'wear': wear}
@@ -1440,7 +1444,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
         shows, before = during(latest), during(compared) if compared is not None else []
         value_now = sum((item.value for item in shows), ZERO)
         value_before = sum((item.value for item in before), ZERO)
-        placed = [item for item in shows if item.client_type != ClientType.UNKNOWN]
+        placed = [item for item in shows if item.client_type not in (ClientType.UNKNOWN, ClientType.INTERNAL)]
         placed_value = sum((item.value for item in placed), ZERO)
         external = sum((item.value for item in placed
                         if item.client_type == ClientType.DEPARTMENT), ZERO)

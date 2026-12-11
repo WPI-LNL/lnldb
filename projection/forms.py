@@ -15,6 +15,7 @@ from events.fields import GroupedModelChoiceField
 from events.models import Event2019, EventKind, Location, Service
 from events.states import State
 from events.workflow import move
+from finance.billing import sync_lnl_own
 from projection.models import PitInstance, PITLevel, Projectionist, PitRequest
 
 
@@ -122,8 +123,12 @@ PITFormset = inlineformset_factory(Projectionist, PitInstance, extra=1, form=Ins
 
 
 class BulkCreateForm(forms.Form):
-    """Step one of adding a term's showings: contact, client to bill, place, service, date range, and (for people
-    who approve events) whether to approve them. The place and service start as the last bulk showing's."""
+    """Step one of adding a term's showings: who is showing them, requester, payer, place, service, date range, and (for
+    people who confirm events) whether to confirm them. The place and service start as the last bulk showing's.
+
+    LNL's own movies bill nobody: they need no payer and book no service. Another organization pays for the service
+    chosen, or has it covered by SGA."""
+    LNL, CLIENT = 'lnl', 'client'
 
     def __init__(self, *args, user=None, **kwargs):
         self.helper = FormHelper()
@@ -132,8 +137,10 @@ class BulkCreateForm(forms.Form):
         if user and user.has_perm('events.approve_event'):
             self.helper.layout = Layout(
                 HTML('<div class="alert alert-info">Create movies for all weekends containing Saturdays in the specified range.</div>'),
+                Field('showing'),
                 Field('contact'),
                 Field('billing'),
+                Field('sga_funded'),
                 Field('location'),
                 Field('service'),
                 Field('date_first', css_class="datepick", ),
@@ -146,8 +153,10 @@ class BulkCreateForm(forms.Form):
         else:
             self.helper.layout = Layout(
                 HTML('<div class="alert alert-info">Create movies for all weekends containing Saturdays in the specified range.</div>'),
+                Field('showing'),
                 Field('contact'),
                 Field('billing'),
+                Field('sga_funded'),
                 Field('location'),
                 Field('service'),
                 Field('date_first', css_class="datepick", ),
@@ -169,9 +178,21 @@ class BulkCreateForm(forms.Form):
             self.fields['service'].initial = last.serviceinstance_set.filter(
                 service__in=self.fields['service'].queryset).first().service_id
 
-    contact = AutoCompleteSelectField('Users', required=True, plugin_options={
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('showing') == self.CLIENT:
+            for name in ('billing', 'service'):
+                if not cleaned.get(name) and name not in self.errors:
+                    self.add_error(name, "Needed when another organization is showing the movies.")
+        return cleaned
+
+    showing = forms.ChoiceField(label="Who is showing the movies?", initial=LNL, widget=forms.RadioSelect,
+                                choices=((LNL, "LNL"), (CLIENT, "Another organization")))
+    contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
-    billing = AutoCompleteSelectField('Orgs', required=True, plugin_options={
+    sga_funded = forms.BooleanField(label="SGA-funded", required=False,
+                                    help_text="For another organization whose showings SGA covers in full.")
+    billing = AutoCompleteSelectField('Orgs', required=False, label="Payer", help_text="Not needed for LNL's own.", plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(show_in_wo_form=True),
@@ -179,7 +200,8 @@ class BulkCreateForm(forms.Form):
         group_label=lambda group: group.name,
     )
     service = forms.ModelChoiceField(
-        queryset=Service.objects.filter(category__is_projection=True, enabled_event2019=True).order_by('longname'))
+        queryset=Service.objects.filter(category__is_projection=True, enabled_event2019=True).order_by('longname'),
+        required=False, help_text="Booked on each showing for another organization. LNL doesn't charge itself.")
     date_first = forms.DateField(label="Date of first movie")
     date_second = forms.DateField(label="Date of last movie")
     auto_approve = forms.BooleanField(label="Auto-approve events", initial=True, required=False)
@@ -217,9 +239,11 @@ class DateEntryFormSetBase(forms.Form):
     saturday = forms.BooleanField(required=False, initial=True)
     sunday = forms.BooleanField(required=False, initial=True)
 
-    def save_objects(self, user, contact, org, location, service, ip=None, approve=False):
-        """Make a 2019 event for each ticked showing: at ``location``, billed in bulk to ``org``, with ``service``
-        booked, and approved if asked and allowed. A week with no film name makes nothing."""
+    def save_objects(self, user, contact, org, location, service, ip=None, approve=False, lnl_own=False,
+                     sga_funded=False):
+        """Make a 2019 event for each ticked showing at ``location``, confirmed if asked and allowed. ``lnl_own`` makes
+        them LNL's own, with nobody billed and no service. Otherwise they are billed in bulk to ``org`` with ``service``
+        booked. A week with no film name makes nothing."""
         out = []
         tz = timezone.get_current_timezone()
         if not self.is_valid():
@@ -234,8 +258,11 @@ class DateEntryFormSetBase(forms.Form):
             'submitted_by': user,
             'submitted_ip': ip,
             'location': location,
-            'billed_in_bulk': True,
+            'billed_in_bulk': not lnl_own,
             'billing_org': org,
+            'lnl_own': lnl_own,
+            'is_sga_funded': sga_funded and not lnl_own,
+            'lnl_contact': movie.default_lnl_contact() if movie else None,
             'send_survey': False
         }
         date = self.cleaned_data['date']
@@ -247,20 +274,21 @@ class DateEntryFormSetBase(forms.Form):
         dt_end = datetime.datetime.combine(date, end)
         if dt_end <= dt_start:
             dt_end += datetime.timedelta(days=1)  # a showing that ends after midnight
-        dt_setupcomplete = dt_start - datetime.timedelta(minutes=30)
 
         for offset_name in self.time_offsets.keys():
             if not self.cleaned_data[offset_name]:
                 continue
 
             offset = self.time_offsets[offset_name]
-            kwargs['datetime_setup_complete'] = dt_setupcomplete.astimezone(tz) + offset
             kwargs['datetime_start'] = dt_start.astimezone(tz) + offset
             kwargs['datetime_end'] = dt_end.astimezone(tz) + offset
 
             e = Event2019.objects.create(**kwargs)
-            e.org.add(org)
-            e.serviceinstance_set.create(service=service)
+            if org is not None:
+                e.org.add(org)
+            if not lnl_own:
+                e.serviceinstance_set.create(service=service)
+            sync_lnl_own(e, user)
             # Confirmed here, since there is no way to confirm many events at once.
             if approve and user.has_perm('events.approve_event'):
                 move(e, State.CONFIRMED, user, note='Added by the bulk movie form.')

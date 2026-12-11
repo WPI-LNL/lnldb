@@ -36,7 +36,7 @@
                 <i>{{ reminder.event.location }}</i><br>
                 Start: {{ reminder.event.datetime_start }}<br>
                 End: {{ reminder.event.datetime_end }}<br>
-                Setup complete: {{ reminder.event.datetime_setup_complete }}</p>
+                {% for part in reminder.event.occurrences.all %}{{ part.name }}: {{ part.start }}<br>{% endfor %}</p>
 
                 <p>See full details of this event <a href="{% get_base_url %}{% url 'events:detail' reminder.event.id %}">here</a>.</p>
                 </div>

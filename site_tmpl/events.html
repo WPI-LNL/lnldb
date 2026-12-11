@@ -143,6 +143,11 @@
                                 {% if event.projection %} {{ event.projection.longname }}  {% endif %}
                             </td>
 
+                        {% elif field.name == 'datetime_start' and event.time_unknown %}
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="datetime_start">{{ event.datetime_nice }}</td>
+                        {% elif field.name == 'datetime_end' and event.time_unknown %}
+                            <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="datetime_end">{{ None|or_dash }}</td>
+
                         {% elif field.name == 'state' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.verbose_name }}" class="event-state">{{ event.get_state_display }}</td>
 

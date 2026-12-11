@@ -208,21 +208,21 @@ class APIViewTest(ViewTestCase):
 
         # Default response should be just upcoming events that are not sensitive, cancelled, or designated as a test
         default_response = '[{"id":1,"event_name":"Test Event","description":"An event","location":"CC Office",' \
-                           '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '"},' \
+                           '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '","time_unknown":false},' \
                            '{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
-                           '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '"}]'
+                           '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events").content.decode('utf-8'), default_response)
 
         # Test filter by name
         name_response = '[{"id":1,"event_name":"Test Event","description":"An event","location":"CC Office",' \
-                        '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '"}]'
+                        '"datetime_start":"' + now_str + '","datetime_end":"' + time_future_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events", {"name": "test"}).content.decode('utf-8'), name_response)
 
         # Test filter by location
         location_response = '[{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
-                            '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '"}]'
+                            '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events", {"location": "dunkin"}).content.decode('utf-8'),
                          location_response)
@@ -236,9 +236,9 @@ class APIViewTest(ViewTestCase):
 
         # Test both start and end time
         time_response = '[{"id":2,"event_name":"Another Event","description":null,"location":"Dunkin Donuts",' \
-                        '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '"},' \
+                        '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_future_str + '","time_unknown":false},' \
                         '{"id":3,"event_name":"Past Event","description":null,"location":"CC Office",' \
-                        '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_past_str + '"}]'
+                        '"datetime_start":"' + time_past_str + '","datetime_end":"' + time_past_str + '","time_unknown":false}]'
 
         self.assertEqual(self.client.get("/api/v1/events", {"start": str(time_past + timezone.timedelta(hours=-1)),
                                                             "end": str(now + timezone.timedelta(minutes=-1))}

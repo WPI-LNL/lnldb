@@ -84,7 +84,8 @@ class EventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Event2019
-        fields = ('id', 'event_name', 'description', 'location', 'datetime_start', 'datetime_end',)
+        # While time_unknown is true, the start and end are the whole day: show the date and not the times.
+        fields = ('id', 'event_name', 'description', 'location', 'datetime_start', 'datetime_end', 'time_unknown')
 
 
 class RedirectSerializer(serializers.ModelSerializer):

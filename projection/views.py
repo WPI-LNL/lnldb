@@ -206,7 +206,7 @@ def bulk_projection(request):
     """
     Add a term's film showings at once.
 
-    Step one (GET, no query) asks for the contact, client, place, service and dates. Step two shows one row
+    Step one (GET, no query) asks who is showing them, the requester, payer, place, service and dates. Step two shows one row
     per week (by its Saturday) with a box for each showing time; saving makes an event for each ticked showing,
     approved if asked.
     """
@@ -244,7 +244,9 @@ def bulk_projection(request):
                     location=basicinfoform.cleaned_data.get('location'),
                     service=basicinfoform.cleaned_data.get('service'),
                     ip=request.META['REMOTE_ADDR'],
-                    approve=basicinfoform.cleaned_data.get('auto_approve')
+                    approve=basicinfoform.cleaned_data.get('auto_approve'),
+                    lnl_own=basicinfoform.cleaned_data.get('showing') == BulkCreateForm.LNL,
+                    sga_funded=basicinfoform.cleaned_data.get('sga_funded')
                 ))
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)

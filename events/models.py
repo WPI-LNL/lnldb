@@ -287,6 +287,16 @@ class EventKind(models.Model):
                                          related_name='+', help_text="Filled in on a new event of this kind.")
     default_start = models.TimeField(null=True, blank=True, help_text="Filled in on a new event of this kind.")
     default_end = models.TimeField(null=True, blank=True, help_text="Filled in on a new event of this kind.")
+    default_payer = models.ForeignKey('Organization', on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name='+', help_text="Filled in on a new event of this kind.")
+    default_lnl_own = models.BooleanField(
+        default=False, verbose_name="Starts as LNL's own event",
+        help_text="New events of this kind start with \"LNL's own event\" ticked.")
+    default_lnl_contact_position = models.ForeignKey(
+        'accounts.Officer', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name="Default LNL contact",
+        help_text="Whoever holds this position, or stands in for it, becomes the LNL contact on a new event of this "
+                  "kind.")
 
     class Meta:
         ordering = ['order', 'name']
@@ -302,6 +312,10 @@ class EventKind(models.Model):
     def for_purpose(cls, purpose):
         """The kind the site uses for something, or None if the admin has none marked for it."""
         return cls.objects.filter(purpose=purpose).first()
+
+    def default_lnl_contact(self):
+        """Who a new event of this kind is given to, or None."""
+        return self.default_lnl_contact_position.acting() if self.default_lnl_contact_position else None
 
     @property
     def stands_out(self):
@@ -410,14 +424,22 @@ class BaseEvent(PolymorphicModel):
     event_status = models.CharField(max_length=20, choices=settings.EVENT_STATUSES, default='Prospective')
     description = models.TextField(null=True, blank=True)
     location = models.ForeignKey('Location', on_delete=models.PROTECT)
-    contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Contact", related_name="contact")
+    # Pages call these three the requester (a person), the clients and the payer.
+    contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Requester", related_name="contact")
     lnl_contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, verbose_name="LNL Contact", related_name="lnl_contact")
     org = models.ManyToManyField('Organization', blank=True, verbose_name="Client", related_name='events')
-    billing_org = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True, related_name="billedevents")
+    billing_org = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True, verbose_name="Payer", related_name="billedevents")
+    lnl_own = models.BooleanField(
+        "LNL's own event", default=False,
+        help_text="LNL is putting this on itself, so nobody is billed, whatever client it is on.")
 
-    datetime_setup_complete = models.DateTimeField()
+    datetime_setup_complete = models.DateTimeField(
+        "setup complete by", null=True, blank=True, help_text="Only when the client gave a real deadline.")
     datetime_start = models.DateTimeField(db_index=True)
     datetime_end = models.DateTimeField()
+    time_unknown = models.BooleanField(
+        "time not known yet", default=False,
+        help_text="The date is known but the times aren't. The start and end are then the whole day.")
 
     internal_notes = models.TextField(null=True, blank=True, help_text="Notes that the client and general body should never see.")
     billed_in_bulk = models.BooleanField(default=False, db_index=True, help_text="Check if billing of this event will be deferred so that it can be combined with other events in a single invoice")
@@ -536,7 +558,16 @@ class BaseEvent(PolymorphicModel):
                 return before
         return None
 
+    def _settle_times(self):
+        """While the times aren't known, the stored ones are the whole day, so the date and the times can't disagree and
+        every filter by date still finds the event."""
+        if self.time_unknown:
+            start, end = timezone.localtime(self.datetime_start), timezone.localtime(self.datetime_end)
+            self.datetime_start = start.replace(hour=0, minute=0, second=0, microsecond=0)
+            self.datetime_end = end.replace(hour=23, minute=59, second=0, microsecond=0)
+
     def save(self, *args, **kwargs):
+        self._settle_times()
         moved_from = self._settle_status()
         self._settle_kind_and_visibility()
         if kwargs.get('update_fields') is not None:
@@ -585,11 +616,13 @@ class BaseEvent(PolymorphicModel):
         return self.location.name
 
     def cal_start(self):
-        """Start time on calendars."""
-        return self.datetime_start
+        """Start time on calendars, or only the date while the times aren't known, which makes an all-day entry."""
+        return timezone.localdate(self.datetime_start) if self.time_unknown else self.datetime_start
 
     def cal_end(self):
-        """End time on calendars."""
+        """End time on calendars. An all-day entry ends on the day after its last one."""
+        if self.time_unknown:
+            return timezone.localdate(self.datetime_end) + datetime.timedelta(days=1)
         return self.datetime_end
 
     def cal_link(self):
@@ -654,8 +687,8 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def late(self):
-        """True if the request came in less than two weeks before setup had to be done."""
-        return self.datetime_setup_complete - self.submitted_on < datetime.timedelta(weeks=2)
+        """True if the request came in less than two weeks before it starts."""
+        return self.datetime_start - self.submitted_on < datetime.timedelta(weeks=2)
 
     @property
     def oneoffs(self):
@@ -705,9 +738,13 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def datetime_nice(self):
-        """Start to end as one short range, the way the rest of the site writes dates."""
-        from data.templatetags.lnldb_tags import format_range
-        return format_range(self.datetime_start, self.datetime_end)
+        """Start to end as one short range, the way the rest of the site writes dates. Only the day, and "time TBD",
+        while the times aren't known."""
+        from data.templatetags.lnldb_tags import format_range, when
+        if not self.time_unknown:
+            return format_range(self.datetime_start, self.datetime_end)
+        first, last = timezone.localdate(self.datetime_start), timezone.localdate(self.datetime_end)
+        return '%s · time TBD' % (when(first) if first == last else '%s – %s' % (when(first), when(last)))
 
     @property
     def has_projection(self):
@@ -755,6 +792,7 @@ class BaseEvent(PolymorphicModel):
             ("event_view_sensitive", "Show internal notes and other metadata marked as not public"),
             ("approve_event", "Confirm an event"),
             ("accept_event", "Accept an event: say LNL will do it"),
+            ("call_rain_plan", "Move an event to its rain location, and back"),
             ("decline_event", "Decline an event"),
             ("can_chief_event", "Can crew chief an event"),
             ("review_event", "Review an event for billing"),
@@ -1431,6 +1469,41 @@ class Location(models.Model):
         ordering = ['building', 'name']
 
 
+class LocationRole(models.Model):
+    """What a place is to an event: the main one, the rain one, an alternate, load-in or storage. Edited in the admin.
+    Code reads ``purpose``, never the name."""
+    class Purpose(models.TextChoices):
+        MAIN = 'main', 'Where the event happens'
+        RAIN = 'rain', 'Where it moves when the rain plan is called'
+
+    name = models.CharField(max_length=32, unique=True)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists. Lowest first.")
+    purpose = models.CharField(max_length=8, choices=Purpose.choices, blank=True,
+                               help_text="What the site itself does with it, if anything.")
+
+    class Meta:
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
+
+
+@reversion.register()
+class EventLocation(models.Model):
+    """Another place an event uses, and what for. ``BaseEvent.location`` is always where the event is now: calling the rain
+    plan (``events/places.py``) moves it there, and ``active`` says which of the main and rain places that is."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='places')
+    location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name='event_places')
+    role = models.ForeignKey(LocationRole, on_delete=models.PROTECT, related_name='+')
+    active = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        ordering = ['role__order', 'pk']
+
+    def __str__(self):
+        return '%s: %s' % (self.role, self.location)
+
+
 @reversion.register()
 class ExtraInstance(models.Model):
     """An extra booked on an event, with how many."""
@@ -1904,10 +1977,7 @@ class EventCCInstance(models.Model):
 
     def cal_end(self):
         """When setup must be done, or the event's start if that isn't set."""
-        if self.event.datetime_setup_complete:
-            return self.event.datetime_setup_complete
-        else:
-            return self.event.datetime_start
+        return self.event.datetime_setup_complete or self.event.datetime_start
 
     def cal_link(self):
         """Link to the event's page."""

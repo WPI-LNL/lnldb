@@ -115,6 +115,9 @@ An event marked *SGA-funded* that comes to $0 is tagged *SGA-funded, $0* on the 
 needed` button is the main one, and the form opens with *SGA-funded* already chosen, saying why. Nothing is saved until
 you click the button.
 
+Events LNL puts on itself, such as its own weekend movies, are ticked *LNL's own event* on the event's page. They are
+marked *No bill needed* straight away, and reports list them apart from your clients' events.
+
 Most $0 events never wait for you. When an event that comes to $0 is reviewed, the review marks it *No bill needed*
 itself, and the site closes it within a few minutes. The same goes for events that are never billed, such as trainings:
 they don't appear on the Billing page at all. If one shouldn't have closed, reopen it from its own page.

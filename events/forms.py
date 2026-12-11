@@ -29,9 +29,9 @@ from easymde.widgets import EasyMDEEditor
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent,
-                           Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, EventKind,
+                           Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, EventKind, EventLocation,
                            EventSubtype, Extra,
-                           ExtraInstance, Hours, Lighting, Location, Organization, OrganizationTransfer,
+                           ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
                            OrgBillingVerificationEvent, Projection, Service, ServiceInstance,
                            Sound, StatusChange, PostEventSurvey, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
 from events.states import State
@@ -312,7 +312,26 @@ class IOrgVerificationForm(forms.ModelForm):
     verified_by = AutoCompleteSelectField('Officers')
 
 
-class EventApprovalForm(forms.ModelForm):
+class Times:
+    """The date and time boxes on an event form. With "Time not known yet" ticked, only the dates are read: the event
+    fills its whole days until real times are entered and the box is unticked."""
+
+    def __init__(self, *args, **kwargs):
+        position = 1 if args and not hasattr(args[0], 'keys') else 0  # a FieldAccessForm takes the person first
+        data = kwargs.get('data') if 'data' in kwargs else args[position] if len(args) > position else None
+        if data and data.get('time_unknown'):
+            data = data.copy()
+            for name, time in (('datetime_start', '00:00'), ('datetime_end', '23:59')):
+                data[name + '_1'] = time
+            data['datetime_end_0'] = data.get('datetime_end_0') or data.get('datetime_start_0')
+            if 'data' in kwargs:
+                kwargs['data'] = data
+            else:
+                args = (*args[:position], data, *args[position + 1:])
+        super().__init__(*args, **kwargs)
+
+
+class EventApprovalForm(Times, forms.ModelForm):
     """What the VP can change while confirming: description, notes, times, clients and bulk billing, plus the
     service levels on a 2012 event. A 2019 event's services are a formset beside this form."""
 
@@ -324,11 +343,13 @@ class EventApprovalForm(forms.ModelForm):
                 Field('description', label="Description (optional)", css_class="col-md-6"),
                 Field('internal_notes', label="Internal notes", css_class="col-md-6"),
                 markdown_at_msgs,
-                Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
+                'time_unknown',
                 Field('datetime_start', label="Event start", css_class="dtp"),
                 Field('datetime_end', label="Event end", css_class="dtp"),
+                Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
                 'org',
                 'billing_org',
+                'lnl_contact',
                 'billed_in_bulk',
                 # Field('datetime_setup_start',label="Setup start",css_class="dtp"),
                 active=True
@@ -357,7 +378,7 @@ class EventApprovalForm(forms.ModelForm):
     class Meta:
         model = Event
         fields = ['description', 'internal_notes', 'datetime_start', 'datetime_end', 'org', 'billing_org',
-                  'billed_in_bulk', 'datetime_setup_complete', 'lighting', 'lighting_reqs',
+                  'billed_in_bulk', 'datetime_setup_complete', 'time_unknown', 'lnl_contact', 'lighting', 'lighting_reqs',
                   'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices', 'otherservice_reqs']
         widgets = {
             'description': EasyMDEEditor(),
@@ -369,11 +390,12 @@ class EventApprovalForm(forms.ModelForm):
         }
 
     org = AutoCompleteSelectMultipleField('Orgs', required=False, label='Client(s)')
-    billing_org = AutoCompleteSelectField('Orgs', required=False, label='Client to bill')
+    billing_org = AutoCompleteSelectField('Orgs', required=False, label='Payer')
     datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
     datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
-    # datetime_setup_start =  forms.SplitDateTimeField(initial=timezone.now)
-    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup completed")
+    datetime_setup_complete = forms.SplitDateTimeField(required=False, label="Setup complete by",
+                                                       help_text="Only when the client gave a real deadline.")
+    lnl_contact = AutoCompleteSelectField('Members', label="LNL contact", required=False)
 
 
 class StepForm(forms.Form):
@@ -409,6 +431,52 @@ class StepForm(forms.Form):
             self.add_error('note', "Say why it should go ahead anyway.")
             return True
         return False
+
+
+class AddToClientsForm(forms.Form):
+    """Asks whether to add an event's requester to the clients they aren't a member of: one unticked box each."""
+
+    def __init__(self, *args, person, clients, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['clients'] = forms.ModelMultipleChoiceField(
+            queryset=clients, required=False, widget=forms.CheckboxSelectMultiple,
+            label="Add %s to" % person,
+            help_text="Members of a client can see its events and its billing, and act for it.")
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+
+class EventLocationForm(forms.ModelForm):
+    """Another place an event uses, and what for."""
+    location = GroupedModelChoiceField(
+        queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'),
+        group_by_field="building", group_label=lambda group: group.name)
+
+    class Meta:
+        model = EventLocation
+        fields = ('role', 'location')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The main place is the event's own Location box.
+        self.fields['role'].queryset = LocationRole.objects.exclude(purpose=LocationRole.Purpose.MAIN)
+
+
+class EventLocationFormSet(forms.BaseInlineFormSet):
+    """An event's other places. One rain location at most, and it can't change while the event is in it."""
+
+    def clean(self):
+        super().clean()
+        rain = 0
+        for form in self.forms:
+            data = getattr(form, 'cleaned_data', None)
+            if not data or not data.get('role'):
+                continue
+            if form.instance.active and (form.has_changed() or data.get('DELETE')):
+                raise ValidationError("The event is in its rain location now. Call the rain plan off first.")
+            rain += data['role'].purpose == LocationRole.Purpose.RAIN and not data.get('DELETE')
+        if rain > 1:
+            raise ValidationError("An event has one rain location.")
 
 
 class CancelForm(StepForm):
@@ -696,14 +764,16 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
     contact = AutoCompleteSelectField('Users', required=False)
     lnl_contact = AutoCompleteSelectField('Members', required=False)
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
-    billing_org = AutoCompleteSelectField('Orgs', required=False, label="Client to bill")
-    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup completed")
+    billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
+    datetime_setup_complete = forms.SplitDateTimeField(
+        required=False, label="Setup complete by",
+        help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
     datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
     datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
     otherservices = ModelMultipleChoiceField(queryset=Service.objects.filter(enabled_event2012=True), required=False)
 
 
-class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
+class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services are a formset
     beside it.
 
@@ -728,6 +798,7 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
                 'applied_fees',
                 'applied_discounts',
                 'is_sga_funded',
+                DynamicFieldContainer('lnl_own'),
                 'reference_code',
                 Field('description'),
                 DynamicFieldContainer('internal_notes'),
@@ -748,16 +819,8 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
             ),
             Tab(
                 'Scheduling',
+                'time_unknown',
                 Div(
-                    Div(Field('datetime_setup_complete', css_class='dtp', title="Setup Completed By"),
-                        css_class="padleft"),
-                ),
-                Div(
-                    HTML(
-                        '<div class="float-start pushdown"><br />'
-                        '<a class="btn btn-primary" href="#" id="samedate1" title="Cascade Dates">'
-                        '<i class="bi bi-arrows-angle-contract" aria-hidden="true"></i>&nbsp;'
-                        '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
                     Div(Field('datetime_start', css_class='dtp'), css_class="padleft"),
                 ),
                 Div(
@@ -768,6 +831,7 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
                         '<i class="bi bi-calendar" aria-hidden="true"></i></a></div>'),
                     Div(Field('datetime_end', css_class='dtp'), css_class="padleft"),
                 ),
+                Div(Field('datetime_setup_complete', css_class='dtp', title="Setup Completed By"), css_class="padleft"),
             ),
         )
         self.helper = FormHelper()
@@ -776,8 +840,18 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
         self.helper.layout = Layout(*tabs)
 
 
+    def clean(self):
+        cleaned = super().clean()
+        if self.cleaned_data.get('lnl_own') and 'lnl_own' in self.changed_data and self.instance.pk:
+            from finance.calculators import latest_bill
+            if latest_bill(self.instance) is not None:
+                self.add_error('lnl_own', "This event already has a bill. Deal with the bill first.")
+        return cleaned
+
     def _post_clean(self):
         super()._post_clean()
+        if self.instance.lnl_own:
+            self.instance.is_sga_funded = False  # nobody is billed, so whose money it is doesn't arise
         if self.instance.pk is None and self.cleaned_data.get('starts_as'):
             self.instance.state = self.cleaned_data['starts_as']
 
@@ -797,7 +871,7 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
 
         event_times = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_times', instance),
-            enable=('datetime_start', 'datetime_setup_complete', 'datetime_end',
+            enable=('datetime_start', 'datetime_setup_complete', 'datetime_end', 'time_unknown',
                 'reference_code')
         )
 
@@ -832,6 +906,12 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
             enable=('lnl_contact',)
         )
         
+        # LNL's own event is never billed, so like the kind it takes the site-wide permission.
+        own_edit = FieldAccessLevel(lambda user, instance: user.has_perm('events.edit_event_flags'),
+                                    enable=('lnl_own',))
+        own_hide = FieldAccessLevel(lambda user, instance: not user.has_perm('events.edit_event_flags'),
+                                    exclude=('lnl_own',))
+
         starts_as = FieldAccessLevel(lambda user, instance: instance is None, enable=('starts_as',))
         started = FieldAccessLevel(lambda user, instance: instance is not None, exclude=('starts_as',))
 
@@ -859,7 +939,7 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
         model = Event2019
         fields = ('event_name', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org',
                   'billed_in_bulk', 'contact', 'org', 'datetime_setup_complete', 'datetime_start',
-                  'datetime_end', 'kind', 'subtype', 'visibility',
+                  'datetime_end', 'time_unknown', 'lnl_own', 'kind', 'subtype', 'visibility',
                   'entered_into_workday', 'send_survey', 'max_crew','cancelled_reason',
                   'reference_code', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
         widgets = {
@@ -880,14 +960,19 @@ class InternalEventForm2019(KindAndVisibility, FieldAccessForm):
                                    initial=Visibility.OFFICERS,
                                    help_text="Starts as officers only and opens up by kind when the event is "
                                              "approved. Choose one here to keep it.")
-    contact = AutoCompleteSelectField('Users', required=False)
+    contact = AutoCompleteSelectField('Users', required=False, label="Requester",
+                                      help_text="The one person LNL talks to about the event.")
     starts_as = forms.ChoiceField(
         label="Has the client asked?", required=False, initial=State.REQUESTED.value,
         choices=((State.REQUESTED.value, "Yes, it is requested"), (State.EXPECTED.value, "Not yet, but we expect it")))
-    lnl_contact = AutoCompleteSelectField('Members', label="LNL contact", required=False)
+    lnl_contact = AutoCompleteSelectField(
+        'Members', label="LNL contact", required=False,
+        help_text="Responsible for the event overall. Left empty on a new event, it goes to the officer its kind names.")
     org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
-    billing_org = AutoCompleteSelectField('Orgs', required=False, label="Client to bill")
-    datetime_setup_complete = forms.SplitDateTimeField(initial=timezone.now, label="Setup completed")
+    billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
+    datetime_setup_complete = forms.SplitDateTimeField(
+        required=False, label="Setup complete by",
+        help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
     datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
     datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
     max_crew = forms.IntegerField(label="Maximum crew", help_text="Include this to enforce an occupancy limit",
@@ -945,7 +1030,7 @@ class EventReviewForm(forms.ModelForm):
     org = AutoCompleteSelectMultipleField('Orgs', required=True, label="Client(s)")
     note = forms.CharField(widget=forms.Textarea(attrs={'rows': 2}), required=False, label="Note",
                            help_text="Kept in the event's status log.")
-    billing_org = AutoCompleteSelectField('Orgs', required=False, label="Client to bill")
+    billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
 
 
 class InternalReportForm(FieldAccessForm):

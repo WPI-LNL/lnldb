@@ -131,6 +131,16 @@
         "baseevent"
       ],
       [
+        "call_rain_plan",
+        "events",
+        "baseevent"
+      ],
+      [
+        "accept_event",
+        "events",
+        "baseevent"
+      ],
+      [
         "edit_event_lnl_contact",
         "events",
         "baseevent"

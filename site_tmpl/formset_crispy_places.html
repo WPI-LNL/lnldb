@@ -1,0 +1,9 @@
+{% extends 'formset_event.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    An event's other places (events.views.flow.places). The main one is the Location box on the edit page.
+{% endcomment %}
+
+{% block list_table %}
+    {% formset_table formset add_label="Add a place" role="What for" location="Place" %}
+{% endblock %}

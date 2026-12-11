@@ -122,6 +122,50 @@ keeps its status, shows to members, and drops out of the crew and billing lists.
 event page. ``events.progress.tab_flags`` puts the same thing on the tab it concerns: crew chiefs still needed on Crew
 before the event, reports still due on Reports after it.
 
+When, where and who
+-------------------
+
+**Times.** Every event has a date. While *Time not known yet* is ticked (``time_unknown``), the stored start and end are
+the whole day, so the date and times can't disagree and every filter by date still finds the event. Pages say "time
+TBD" (``BaseEvent.datetime_nice``), calendars and feeds show it all day, and the website's API says ``time_unknown``.
+*Setup complete by* is optional, for when a client gives a real deadline. LNL's own setup is an occurrence.
+
+**Places.** ``BaseEvent.location`` is always where the event is now. Its other places (``EventLocation``: rain,
+alternate, load-in, storage) are edited from the Schedule tab, and what a place can be is ``LocationRole``, edited in
+the admin. *Call the rain plan* (``events/places.py``) moves the event to its rain place, logs it, and emails the crew
+but not the client. Officers (``events.call_rain_plan``) and the event's LNL contact can. Old made-up locations named
+like "Quad (RAIN LOCATION: Alden)" stay as they are until someone runs ``manage.py convert_rain_locations``.
+
+**Who it is for.** Pages use three words for three fields:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Word
+     - Field
+     - What it is
+   * - Requester
+     - ``contact``
+     - The one person LNL talks to about the event. Client emails and the survey go to them
+   * - Clients
+     - ``org``
+     - The organizations it is for. Their members see it on their own pages
+   * - Payer
+     - ``billing_org``
+     - The organization that is billed. With none set, the bill goes to the first client (``org_to_be_billed``), as it
+       always has; confirming a billable event without one warns
+
+Saving an event whose requester isn't a member of its clients asks whether to add them, with an unticked box for each
+client (``mkedrm.add_to_clients``). Nobody is ever added without it.
+
+**LNL contact** (``lnl_contact``) is the person responsible for the event overall. A new event gets whoever holds the
+officer position its kind names (``EventKind.default_lnl_contact_position``). An interim or incoming officer whose
+position *stands in for* that one comes first (``Officer.acting``). It never changes by itself afterwards.
+
+**LNL's own event** (``lnl_own``) bills nobody, whatever client it is on. Ticking it records *No bill needed*
+(``finance.billing.sync_lnl_own``) and finance files the event as LNL's own. The kind can tick it on new events, as
+Movie does. It can't be ticked once there is a bill.
+
 Price
 -----
 
@@ -168,6 +212,8 @@ The ties, in short:
        can also cancel it until it has happened; the submitter can't
    * - Client's owner
      - The above, plus changing the contact and client
+   * - LNL contact
+     - View it, and call its rain plan
    * - Anyone with hours on it
      - View, add a report, upload images
    * - People of the client being billed
@@ -206,6 +252,8 @@ admin. Code reads a kind's boxes, never its name:
      - The post-event survey
    * - ``checkin_allowed``
      - Check-in (``events/checkin.py``)
+   * - ``times_required``
+     - Confirming one whose times aren't known warns
    * - ``counts_for_activity``
      - The secretary's activation and deactivation lists
    * - ``counts_in_stats``
@@ -214,8 +262,9 @@ admin. Code reads a kind's boxes, never its name:
      - Which chiefs owe a report
    * - ``default_visibility``
      - Who can see one once it is confirmed; a sub-type can have its own
-   * - ``default_location``, ``default_start``, ``default_end``
-     - A new event's place and times, and the bulk movie form's
+   * - ``default_location``, ``default_start``, ``default_end``, ``default_payer``, ``default_lnl_own``,
+       ``default_lnl_contact_position``
+     - What a new event, and the bulk movie form, start with
 
 Where the site needs a particular kind it asks for the one with that ``purpose`` (new events, the bulk movie form,
 events LNL isn't doing, tests). The admin's event list can filter for events that look like another kind by name, and

@@ -2734,6 +2734,15 @@ reviewer, and undoing the review deletes it. A row the Treasurer made is never
 touched. A scheduled job then closes the event
 (``events.jobs.close_unbilled``), which lets go of any costs linked to it.
 
+**LNL's own events.** Ticking *LNL's own event* on an event records *No bill
+needed* with that reason (:func:`~finance.billing.sync_lnl_own`), also
+``automatic``, and unticking takes it back unless the Treasurer made it. The
+Treasurer said confirming each one isn't needed. The figures file such an
+event under its own client type, *LNL's own* (``ClientType.INTERNAL``), before
+looking at whatever client it is on, so one of LNL's movies on a student
+organization's client doesn't count as a $0 student organization show. It is
+left out of the external wear percentage.
+
 **Kinds that are never billed.** An event whose kind has *billable* off (a
 training, a placeholder, a test) has no stage, never appears on the Billing
 page, can't go on a multi-bill, and reads *Not billable* instead of *Not

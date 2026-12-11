@@ -39,10 +39,14 @@ document.addEventListener('DOMContentLoaded', function () {
         fill('id_location', mine.location && String(mine.location));
         fill('id_datetime_start_1', mine.start);
         fill('id_datetime_end_1', mine.end);
+        const own = document.getElementById('id_lnl_own');
+        if (own && !own.dataset.touched) own.checked = mine.lnl_own;
     }
 
     const place = document.getElementById('id_location');
     if (place) place.addEventListener('change', function () { place.dataset.touched = '1'; });
+    const ownBox = document.getElementById('id_lnl_own');
+    if (ownBox) ownBox.addEventListener('change', function () { ownBox.dataset.touched = '1'; });
     kind.addEventListener('change', function () {
         showSubtypes();
         fillDefaults();

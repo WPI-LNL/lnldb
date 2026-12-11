@@ -8,8 +8,8 @@ client or an unaffiliated account. Permissions come from the groups in the admin
 # noinspection PyProtectedMember
 from django.contrib.auth.models import AbstractUser, _user_has_perm
 from django.db.models import (Model, BooleanField, CharField, IntegerField, BigIntegerField, PositiveIntegerField, Q,
-                              TextField, DateField, DateTimeField, OneToOneField, ManyToManyField, ImageField, CASCADE,
-                              SET_NULL, signals)
+                              TextField, DateField, DateTimeField, OneToOneField, ForeignKey, ManyToManyField, ImageField,
+                              PositiveSmallIntegerField, CASCADE, SET_NULL, signals)
 from multiselectfield import MultiSelectField
 from django.core.validators import MinValueValidator,MaxValueValidator
 from django.core.exceptions import ValidationError
@@ -227,9 +227,20 @@ class Officer(Model):
     user = OneToOneField(User, on_delete=SET_NULL, blank=True, null=True, related_name="exec_position")
     title = CharField(max_length=60, verbose_name="Officer Position")
     img = OneToOneField(ProfilePhoto, on_delete=SET_NULL, blank=True, null=True, related_name="officer_img")
+    stands_in_for = ForeignKey(
+        'self', on_delete=SET_NULL, blank=True, null=True, related_name='stand_ins',
+        help_text="For an interim or incoming officer: the position they act for. New events go to whoever holds this "
+                  "one before the holder of the position itself.")
+    order = PositiveSmallIntegerField(
+        default=100, help_text="Lowest first. If two people stand in for one position, the first wins.")
 
     def __str__(self):
         return self.title
+
+    def acting(self):
+        """Who does this job now: the first person standing in for it, or whoever holds it. None if nobody does."""
+        stand_in = self.stand_ins.filter(user__isnull=False).order_by('order', 'pk').first()
+        return stand_in.user if stand_in else self.user
 
 
 class PhoneVerificationCode(Model):

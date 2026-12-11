@@ -245,8 +245,19 @@ class EventKindAdmin(admin.ModelAdmin):
             'billable', 'client_facing', 'needs_crew', 'checkin_allowed', 'needs_cc_report', 'times_required',
             'counts_for_activity', 'counts_in_stats')}),
         ('Filled in on a new one', {'fields': (
-            'default_visibility', 'default_location', 'default_start', 'default_end')}),
+            'default_visibility', 'default_location', 'default_start', 'default_end', 'default_lnl_contact_position',
+            'default_payer', 'default_lnl_own')}),
     )
+
+
+class LocationRoleAdmin(admin.ModelAdmin):
+    """What a place can be to an event: main, rain, load-in and so on."""
+    list_display = ('name', 'order', 'purpose')
+
+
+class EventLocationInline(admin.TabularInline):
+    model = models.EventLocation
+    extra = 0
 
 
 class CalendarNoteAdmin(admin.ModelAdmin):
@@ -387,5 +398,6 @@ admin.site.register(models.Pricelist, PricelistAdmin)
 admin.site.register(models.Fee)
 admin.site.register(models.Discount)
 admin.site.register(models.EventKind, EventKindAdmin)
+admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Quote)

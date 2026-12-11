@@ -24,7 +24,8 @@
                 Start: {{ ccinstance.event.datetime_start }}<br>
                 End: {{ ccinstance.event.datetime_end }}<br>
                 {% if ccinstance.setup_start %}Setup start: {{ ccinstance.setup_start }}<br>{% endif %}
-                Setup complete: {{ ccinstance.event.datetime_setup_complete }}</p>
+                {% if ccinstance.event.datetime_setup_complete %}Setup complete by: {{ ccinstance.event.datetime_setup_complete }}<br>{% endif %}
+                {% for part in ccinstance.event.occurrences.all %}{{ part.name }}: {{ part.start }}<br>{% endfor %}</p>
 
                 <p>See full details of this event <a href="{% get_base_url %}{% url 'events:detail' ccinstance.event.id %}">here</a>.</p>
 

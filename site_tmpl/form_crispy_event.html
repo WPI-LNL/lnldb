@@ -17,15 +17,9 @@
 
 {% block extras %}
     {{ block.super }}
-    {# The two buttons beside the dates, which copy one date and time into the next. #}
+    {# The button beside the end, which copies the start into it. #}
     <script>
         $(document).ready(function () {
-            $("#samedate1").click(function(){
-                var date = $("#id_datetime_setup_complete_0").val();
-                $("#id_datetime_start_0").val(date);
-                var time = $("#id_datetime_setup_complete_1").val();
-                $("#id_datetime_start_1").val(time);
-            });
             $("#samedate2").click(function(){
                 var date = $("#id_datetime_start_0").val();
                 $("#id_datetime_end_0").val(date);

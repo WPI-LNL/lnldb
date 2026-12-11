@@ -1,0 +1,330 @@
+"""Stage 1.3's fields: dates with no times, the rain plan, who an event belongs to, and LNL's own events."""
+import datetime
+import json
+from decimal import Decimal
+from io import StringIO
+
+from django.contrib.auth.models import Permission
+from django.core import mail
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import Officer
+from data.tests.util import ViewTestCase
+from emails.generators import send_survey_if_necessary
+from events import checkin, workflow
+from events.models import BaseEvent, Event2019, EventKind, EventLocation, LocationRole
+from events.places import call_rain_plan
+from events.states import State
+from finance.models import Billing, ClientType, NoBillNeeded, client_type_for
+
+from .generators import (BuildingFactory, CCInstanceFactory, Event2019Factory, LocationFactory, OrgFactory,
+                         ServiceInstanceFactory, UserFactory)
+
+
+def local(*parts):
+    return timezone.make_aware(datetime.datetime(*parts))
+
+
+def role(purpose):
+    return LocationRole.objects.get(purpose=purpose)
+
+
+class TimeUnknownTests(ViewTestCase):
+    """ An event whose date is known and times aren't fills its whole days, and every page says so. """
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.event = Event2019Factory.create(
+            event_name='Spring Gala', time_unknown=True, state=State.CONFIRMED,
+            datetime_start=local(2030, 4, 5, 13), datetime_end=local(2030, 4, 5, 14))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+
+    def test_stored_as_the_whole_day(self):
+        self.assertEqual((self.event.datetime_start, self.event.datetime_end),
+                         (local(2030, 4, 5, 0, 0), local(2030, 4, 5, 23, 59)))
+        self.assertEqual(self.event.datetime_nice, 'Fri, Apr 5, 2030 · time TBD')
+
+    def test_pages_show_the_date_only(self):
+        for url in (reverse('events:detail', args=[self.event.pk]), reverse('events:list') + '?status=upcoming',
+                    reverse('cal:list')):
+            page = self.client.get(url, follow=True)
+            self.assertContains(page, 'time TBD', msg_prefix=url)
+            self.assertNotContains(page, '11:59', msg_prefix=url)
+
+    def test_calendars_make_it_all_day(self):
+        feed = self.client.get(reverse('cal:feed'))
+        self.assertContains(feed, 'DTSTART;VALUE=DATE:20300405')
+        self.assertContains(feed, 'DTEND;VALUE=DATE:20300406')
+        self.assertContains(self.client.get(reverse('events:ics', args=[self.event.pk])), 'DTSTART;VALUE=DATE:20300405')
+        shown = json.loads(self.client.get(reverse('cal:api-public')).content)[0]
+        self.assertEqual((shown['allDay'], shown['start'], shown['end']), (True, '2030-04-05', '2030-04-06'))
+
+    def test_the_api_says_so(self):
+        self.assertIs(self.client.get('/api/v1/events').json()[0]['time_unknown'], True)
+
+    def test_check_in_is_open_all_day(self):
+        self.assertTrue(checkin.open_events(local(2030, 4, 5, 0, 30)).filter(pk=self.event.pk).exists())
+        self.assertFalse(checkin.open_events(local(2030, 4, 4, 23, 30)).filter(pk=self.event.pk).exists())
+
+    def test_confirming_warns_on_kinds_that_need_times(self):
+        for name, warned in (('Event', True), ('Placeholder', False)):
+            event = Event2019Factory.create(state=State.REQUESTED, time_unknown=True,
+                                            kind=EventKind.objects.get(name=name))
+            texts = [caution.text for caution in workflow.warnings_for(event, State.CONFIRMED)]
+            self.assertEqual("Its times aren't known yet." in texts, warned)
+
+
+class EventFormTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.save()
+        self.location = LocationFactory.create(show_in_wo_form=True)
+
+    def data(self, **values):
+        return dict({
+            'event_name': 'Spring Gala', 'location': self.location.pk, 'org': '', 'reference_code': '',
+            'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00',
+            'datetime_end_0': '2030-04-05', 'datetime_end_1': '21:00',
+            'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0}, **values)
+
+    def make(self, **values):
+        response = self.client.post(reverse('events:new'), self.data(**values))
+        self.assertEqual(response.status_code, 302, response.context and response.context['form'].errors)
+        return Event2019.objects.get(), response
+
+    def test_setup_deadline_is_optional(self):
+        event, _ = self.make()
+        self.assertIsNone(event.datetime_setup_complete)
+        self.assertOk(self.client.get(reverse('events:detail', args=[event.pk])))
+        self.assertOk(self.client.get(reverse('events:edit', args=[event.pk])))
+
+    def test_a_date_with_no_times(self):
+        event, _ = self.make(time_unknown='on', datetime_start_1='', datetime_end_0='', datetime_end_1='')
+        self.assertEqual((event.time_unknown, event.datetime_start, event.datetime_end),
+                         (True, local(2030, 4, 5), local(2030, 4, 5, 23, 59)))
+        self.client.post(reverse('events:edit', args=[event.pk]), self.data())
+        event.refresh_from_db()
+        self.assertEqual((event.time_unknown, event.datetime_start), (False, local(2030, 4, 5, 19)))
+
+    def test_the_lnl_contact_comes_from_the_kind(self):
+        vice = Officer.objects.create(title='Vice President', user=UserFactory.create())
+        kind = EventKind.objects.get(name='Event')
+        kind.default_lnl_contact_position = vice
+        kind.save()
+        event, _ = self.make()
+        self.assertEqual(event.lnl_contact, vice.user)
+        # It never changes by itself afterwards
+        vice.user = UserFactory.create()
+        vice.save()
+        self.client.post(reverse('events:edit', args=[event.pk]), self.data(lnl_contact=event.lnl_contact_id))
+        self.assertNotEqual(Event2019.objects.get().lnl_contact, vice.user)
+
+    def test_the_requester_is_never_added_to_a_client_without_asking(self):
+        person, org, theirs = UserFactory.create(), OrgFactory.create(), OrgFactory.create()
+        theirs.associated_users.add(person)
+        event, response = self.make(contact=person.pk, org='|%d|%d|' % (org.pk, theirs.pk))
+        ask = reverse('events:add-to-clients', args=[event.pk])
+        self.assertRedirects(response, ask)
+        page = self.client.get(ask)
+        self.assertEqual(list(page.context['form'].fields['clients'].queryset), [org])
+        self.client.post(ask, {})
+        self.assertFalse(org.associated_users.filter(pk=person.pk).exists())
+        self.client.post(ask, {'clients': [org.pk]})
+        self.assertTrue(org.associated_users.filter(pk=person.pk).exists())
+        # Nothing left to ask
+        self.assertRedirects(self.client.get(ask), reverse('events:detail', args=[event.pk]))
+
+
+class StandInTests(TestCase):
+    def test_who_acts_for_a_position(self):
+        vice = Officer.objects.create(title='Vice President')
+        self.assertIsNone(vice.acting())
+        vice.user = UserFactory.create()
+        self.assertEqual(vice.acting(), vice.user)
+        elect = Officer.objects.create(title='Vice President-Elect', stands_in_for=vice, order=20,
+                                       user=UserFactory.create())
+        self.assertEqual(vice.acting(), elect.user)
+        interim = Officer.objects.create(title='Interim Vice President', stands_in_for=vice, order=10)
+        self.assertEqual(vice.acting(), elect.user)
+        interim.user = UserFactory.create()
+        interim.save()
+        self.assertEqual(vice.acting(), interim.user)
+
+
+class RainPlanTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.quad, self.hall = LocationFactory.create(name='Quad'), LocationFactory.create(name='Alden Hall')
+        self.event = Event2019Factory.create(location=self.quad, state=State.CONFIRMED)
+        self.url = reverse('events:rain-plan', args=[self.event.pk])
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+
+    def plan(self):
+        return EventLocation.objects.create(event=self.event, location=self.hall, role=role('rain'))
+
+    def where(self):
+        return BaseEvent.objects.get(pk=self.event.pk).location
+
+    def test_there_and_back(self):
+        self.plan()
+        call_rain_plan(self.event, self.user, True)
+        self.assertEqual(self.where(), self.hall)
+        self.assertEqual(self.event.status_changes.first().note, 'Rain plan called: now in Alden Hall.')
+        call_rain_plan(self.event, self.user, True)  # twice changes nothing
+        self.assertEqual(self.event.status_changes.count(), 1)
+        call_rain_plan(self.event, self.user, False)
+        self.assertEqual(self.where(), self.quad)
+
+    def test_goes_back_to_where_the_event_had_moved_to(self):
+        self.plan()
+        call_rain_plan(self.event, self.user, True)
+        call_rain_plan(self.event, self.user, False)
+        field = LocationFactory.create(name='Field')
+        self.event.location = field
+        self.event.save()
+        call_rain_plan(self.event, self.user, True)
+        call_rain_plan(self.event, self.user, False)
+        self.assertEqual(self.where(), field)
+
+    def test_only_officers_and_the_lnl_contact_can_call_it(self):
+        self.plan()
+        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        self.assertEqual(self.client.post(self.url, {'on': '1'}).status_code, 403)
+        self.event.lnl_contact = self.user
+        self.event.contact = UserFactory.create(email='client@example.com')
+        self.event.save()
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'Call the rain plan')
+        mail.outbox = []
+        self.client.post(self.url, {'on': '1'})
+        self.assertEqual(self.where(), self.hall)
+        told = [address for message in mail.outbox for address in message.recipients()]
+        self.assertEqual(told, [self.user.email])
+
+    def test_nothing_to_call(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='call_rain_plan'))
+        self.client.post(self.url, {'on': '1'})
+        self.assertEqual(self.where(), self.quad)
+
+    def test_editing_the_places(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_event_text'))
+        url = reverse('events:places', args=[self.event.pk])
+        self.hall.show_in_wo_form = True
+        self.hall.save()
+
+        def post(*roles, **extra):
+            data = {'places-TOTAL_FORMS': len(roles), 'places-INITIAL_FORMS': 0}
+            for index, purpose in enumerate(roles):
+                data.update({'places-%d-role' % index: role(purpose).pk, 'places-%d-location' % index: self.hall.pk})
+            return self.client.post(url, dict(data, **extra))
+        self.assertContains(post('rain', 'rain'), 'one rain location')
+        self.assertEqual(post('rain').status_code, 302)
+        place = self.event.places.get()
+        call_rain_plan(self.event, self.user, True)
+        response = self.client.post(url, {
+            'places-TOTAL_FORMS': 1, 'places-INITIAL_FORMS': 1, 'places-0-id': place.pk,
+            'places-0-role': place.role_id, 'places-0-location': place.location_id, 'places-0-DELETE': 'on'})
+        self.assertContains(response, 'Call the rain plan off first')
+
+    def test_converting_the_old_made_up_locations(self):
+        building = BuildingFactory.create()
+        for place in (self.quad, self.hall):
+            place.building = building
+            place.save()
+        made_up = LocationFactory.create(name='Quad (RAIN LOCATION: Alden Hall)', building=building)
+        LocationFactory.create(name='Moon (RAIN LOCATION: Mars)', building=building)
+        self.event.location = made_up
+        self.event.save()
+
+        def run(*args):
+            out = StringIO()
+            call_command('convert_rain_locations', *args, stdout=out)
+            return out.getvalue()
+        run('--dry-run')
+        self.assertEqual(self.where(), made_up)
+        self.assertIn('Fix by hand: "Moon', run())
+        self.assertEqual(self.where(), self.quad)
+        made_up.refresh_from_db()
+        self.assertFalse(made_up.show_in_wo_form)
+        call_rain_plan(BaseEvent.objects.get(pk=self.event.pk), self.user, True)
+        call_rain_plan(BaseEvent.objects.get(pk=self.event.pk), self.user, False)
+        run('--undo')
+        self.assertEqual(self.where(), made_up)
+        self.assertFalse(self.event.places.exists())
+
+
+class LnlOwnTests(ViewTestCase):
+    """ LNL's own event bills nobody, whatever client it is on. """
+
+    def setUp(self):
+        super().setUp()
+        self.event = Event2019Factory.create(state=State.CONFIRMED)
+        ServiceInstanceFactory.create(event=self.event)
+        self.url = reverse('events:edit', args=[self.event.pk])
+        self.allow('view_events', 'edit_event_flags')
+
+    def allow(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+
+    def tick(self, on):
+        response = self.client.post(self.url, {'lnl_own': 'on'} if on else {})
+        self.event = Event2019.objects.get(pk=self.event.pk)
+        return response
+
+    def test_ticking_records_no_bill_needed_and_unticking_takes_it_back(self):
+        self.tick(True)
+        record = self.event.no_bill_needed
+        self.assertEqual((record.reason, record.automatic, record.decided_by), ('lnl', True, self.user))
+        self.tick(False)
+        self.assertFalse(NoBillNeeded.objects.filter(event=self.event).exists())
+
+    def test_the_treasurers_own_decision_is_never_removed(self):
+        NoBillNeeded.objects.create(event=self.event, reason='lnl', decided_by=self.user)
+        self.tick(True)
+        self.tick(False)
+        self.assertTrue(NoBillNeeded.objects.filter(event=self.event).exists())
+
+    def test_refused_once_there_is_a_bill(self):
+        Billing.objects.create(event=self.event, amount=5, date_billed=timezone.localdate())
+        self.assertContains(self.tick(True), 'already has a bill', status_code=400)
+        self.assertFalse(self.event.lnl_own)
+
+    def test_needs_the_site_wide_permission(self):
+        self.user.user_permissions.remove(Permission.objects.get(codename='edit_event_flags'))
+        self.event.submitted_by = self.user
+        self.event.save()
+        self.tick(True)
+        self.assertFalse(self.event.lnl_own)
+
+    def test_what_it_changes(self):
+        org = OrgFactory.create(workday_fund=810)
+        self.event.org.add(org)
+        self.assertEqual(client_type_for(self.event), ClientType.STUDENT_ORG)
+        self.event.lnl_own = True
+        self.assertEqual(client_type_for(self.event), ClientType.INTERNAL)
+        self.event.state = State.ACCEPTED
+        self.assertFalse(any('payer' in c.text for c in workflow.warnings_for(self.event, State.CONFIRMED)))
+
+        over = timezone.now() - datetime.timedelta(days=1)
+        done = Event2019Factory.create(state=State.HAPPENED, datetime_start=over, datetime_end=over, lnl_own=True,
+                                       contact=UserFactory.create())
+        mail.outbox = []
+        send_survey_if_necessary(done)
+        self.assertEqual(mail.outbox, [])
+
+    def test_undoing_a_review_keeps_the_record(self):
+        self.tick(True)
+        workflow.move(self.event, State.REVIEWED, self.user)
+        workflow.move(self.event, State.CONFIRMED, self.user)
+        self.assertTrue(NoBillNeeded.objects.filter(event=self.event).exists())
+
+    def test_reports_file_it_apart(self):
+        from finance.calculators import client_type_breakdown
+
+        self.assertEqual(client_type_breakdown(rows=[
+            {'event': Event2019Factory.create(lnl_own=True), 'amount': Decimal(10)}])[0]['label'], "LNL's own")

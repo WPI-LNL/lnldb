@@ -203,7 +203,7 @@
                                         {{ c.setup_start|or_dash }}<br />
                                     {% endfor %}
                                 </td>
-                                <td>{{ e.datetime_setup_complete }}</td>
+                                <td>{{ e.datetime_setup_complete|when|or_dash }}</td>
 
                                 <td>
                                     {% for c in e.ccinstances.all %}
@@ -247,7 +247,7 @@
                                     {{ e.service_categories|or_dash }}
                                 </td>
                                 <td>{{ e.datetime_setup_start }}</td>
-                                <td>{{ e.datetime_setup_complete }}</td>
+                                <td>{{ e.datetime_setup_complete|when|or_dash }}</td>
 
                                 <td>
                                     {% for c in e.ccinstances.all %}

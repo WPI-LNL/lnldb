@@ -198,7 +198,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
 
 
 class AnnounceSendForm(forms.ModelForm):
-    """A meeting notice. Offers events with setup from 4 days before the meeting to 9 days after, never sensitive
+    """A meeting notice. Offers events from 4 days before the meeting to 9 days after, never sensitive
     or test events."""
 
     def __init__(self, meeting, *args, **kwargs):
@@ -208,8 +208,8 @@ class AnnounceSendForm(forms.ModelForm):
         aweekfromnow = now + datetime.timedelta(days=9)
         self.meeting = meeting
         self.fields["events"].queryset = notice_events(Event2019.objects.filter(
-            datetime_setup_complete__gte=twodaysago, approved=True,
-            datetime_setup_complete__lte=aweekfromnow
+            datetime_start__gte=twodaysago, approved=True,
+            datetime_start__lte=aweekfromnow
         ).exclude(Q(closed=True) | Q(cancelled=True)))
         self.helper = FormHelper()
         self.helper.form_class = 'form-horizontal'
@@ -244,7 +244,7 @@ class AnnounceSendForm(forms.ModelForm):
 
 
 class AnnounceCCSendForm(forms.ModelForm):
-    """A crew list notice. Offers events with setup from 4 days before the meeting to 17 days after, never
+    """A crew list notice. Offers events from 4 days before the meeting to 17 days after, never
     sensitive or test events."""
 
     def __init__(self, meeting, *args, **kwargs):
@@ -268,8 +268,8 @@ class AnnounceCCSendForm(forms.ModelForm):
         super(AnnounceCCSendForm, self).__init__(*args, **kwargs)
 
         self.fields["events"].queryset = notice_events(Event2019.objects.filter(
-            datetime_setup_complete__gte=twodaysago, approved=True,
-            datetime_setup_complete__lte=aweekfromnow
+            datetime_start__gte=twodaysago, approved=True,
+            datetime_start__lte=aweekfromnow
         ).exclude(Q(closed=True) | Q(cancelled=True)))
 
     def save(self, commit=True):

@@ -30,14 +30,15 @@ Step 1
 On the first page you will be asked to provide some basic information about the collection of movies you are about to
 add.
 
-- **Contact:** Type the name of the person who will serve as the event contact for these movies. As you type, the field
-  will automatically search our database and display a list of users matching your query. Select the desired person from
-  the search results to continue.
-- **Billing:** Enter the name of the organization that will be billed for these events (AKA the client). Like the
-  `Contact` field, this field will search our database for a matching organization as you type. Select an option from
-  the results to continue.
+- **Who is showing the movies?** Choose *LNL* for our own weekend movies. Nobody is billed and no service is booked.
+  Choose *Another organization* when a client has asked us to show them.
+- **Requester:** The one person LNL talks to about these movies. As you type, the field will automatically search our
+  database and display a list of users matching your query. Select the desired person from the search results to
+  continue.
+- **Payer:** The organization that will be billed. Not needed for LNL's own movies.
+- **SGA-funded:** Tick this when SGA covers another organization's showings in full.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
-- **Service:** The projection service each movie will be billed for. It also starts as the one used last time.
+- **Service:** The projection service each movie will be billed for, when another organization is showing them. It also starts as the one used last time.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
 - **Date of last movie:** Enter the planned date for the final movie in the series. You may either use the included

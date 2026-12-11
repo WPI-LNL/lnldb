@@ -11,12 +11,12 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **Picking an FR line** looks the same everywhere: a request box, and beside it the lines indented under their request.
 - **Nearly every rule can be overridden.** A new refusal is an overridable check (`finance/checks.py`): "Save anyway" plus a required reason, recorded as a `RuleOverride`. A rule may only be fixed if breaking it would make lnldb's own figures contradict each other, and then the UI must offer another way to record the odd case. When you widen what a rule accepts, check every reader of that data: odd data must never crash a page (`tests/test_odd_data.py`).
 - **Charges over an encumbrance always warn**, even when the encumbrance stretches to cover them. Undoing a match puts the money back on the encumbrance, read from `ParsedTransaction.held_before_match`, and never deletes the entries.
-- **No bill needed is the Treasurer's decision, with one exception.** An event that comes to $0 when it is reviewed gets it from the review (`billing.record_free_event`, `automatic=True`), because the Treasurer doesn't want a second look at each. Nothing else in the site may create one or delete one the Treasurer made.
+- **No bill needed is the Treasurer's decision, with two exceptions**, both asked for by the Treasurer and both marked `automatic=True`: an event that comes to $0 when it is reviewed (`billing.record_free_event`), and one ticked "LNL's own event" (`billing.sync_lnl_own`). Nothing else in the site may create one or delete one the Treasurer made.
 - **Closing goes through `events.workflow.move`**, never by setting `closed`. Kinds with `billable` off never reach the Billing page.
 - **Costs linked to an event wait** in "Event costs awaiting payment", outside Legacy, until the event is paid, marked No bill needed, or closed. Costs on SGA-paid funds don't wait. New Legacy figures must follow the same rule.
 - **Revenue can link to a multi-bill; expenses can't.** Any per-event revenue figure must include the `calculators.multibill_income` shares.
 - **A second bill for an event is always a correction.** Payments are measured against `latest_bill`.
-- `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it.
+- `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it. An event ticked "LNL's own event" is `ClientType.INTERNAL` whatever client it is on.
 
 ## More rules that are easy to break
 

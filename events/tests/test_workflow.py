@@ -260,8 +260,7 @@ class StepPageTests(ViewTestCase):
     def confirm_data(self, event, **extra):
         start, end = timezone.localtime(event.datetime_start), timezone.localtime(event.datetime_end)
         return dict({
-            'description': '', 'internal_notes': '', 'org': '', 'billing_org': '',
-            'datetime_setup_complete_0': start.date(), 'datetime_setup_complete_1': start.time(),
+            'description': '', 'internal_notes': '', 'org': '', 'billing_org': '', 'lnl_contact': self.user.pk,
             'datetime_start_0': start.date(), 'datetime_start_1': start.time(),
             'datetime_end_0': end.date(), 'datetime_end_1': end.time(),
             'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0}, **extra)
@@ -296,7 +295,7 @@ class StepPageTests(ViewTestCase):
         response = self.client.get(self.page('approve', event))
         self.assertContains(response, 'delinquent')
         self.assertContains(response, 'becomes: public')
-        self.assertRedirects(self.client.post(self.page('approve', event), self.confirm_data(event, org=org.pk)),
+        self.assertRedirects(self.client.post(self.page('approve', event), self.confirm_data(event, org=org.pk, billing_org=org.pk)),
                              self.page('detail', event))
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.visibility, event.approved_by), (S.CONFIRMED, 'public', self.user))

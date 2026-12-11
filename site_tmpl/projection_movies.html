@@ -33,7 +33,7 @@
                     {% if event.cancelled %}<span class="lnl-tag lnl-tag-danger">Cancelled</span>
                     {% elif not event.approved %}<span class="lnl-tag lnl-tag-warn">Awaiting approval</span>{% endif %}
                     {% if event.is_test %}<span class="lnl-tag">{{ event.kind }}</span>{% endif %}</td>
-                <td data-label="Showing">{{ event.datetime_start|daterange:event.datetime_end }}</td>
+                <td data-label="Showing">{{ event.datetime_nice }}</td>
                 <td data-label="Location">{{ event.location }} ({{ event.location.building.shortname }})</td>
                 <td data-label="Crew chief">
                     {# Pre-2019 events keep their chiefs on the event itself. #}

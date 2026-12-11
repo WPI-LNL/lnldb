@@ -109,6 +109,9 @@ urlpatterns = [
     re_path(r'^oneoff/(?P<id>[0-9a-f]+)/$', flow_views.oneoff, name="oneoffs"),
     re_path(r'^rentals/(?P<id>[0-9a-f]+)/$', flow_views.rentals, name="rentals"),
     re_path(r'^occurrences/(?P<id>[0-9a-f]+)/$', flow_views.occurrences, name="occurrences"),
+    re_path(r'^places/(?P<id>[0-9]+)/$', flow_views.places, name="places"),
+    re_path(r'^rain-plan/(?P<id>[0-9]+)/$', flow_views.rain_plan, name="rain-plan"),
+    re_path(r'^add-to-clients/(?P<id>[0-9]+)/$', mkedrm_views.add_to_clients, name="add-to-clients"),
     re_path(r'^enter-worktag/(?P<pk>[0-9a-f]+)/$', flow_views.WorkdayEntry.as_view(), name="worktag-form"),
 
     re_path(r'^(?P<pk>[0-9a-f]+)/download/ics/$', flow_views.download_ics, name="ics"),

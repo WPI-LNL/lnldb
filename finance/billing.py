@@ -806,6 +806,21 @@ def close_item(item, user):
     return closed
 
 
+def sync_lnl_own(event, user):
+    """
+    Keep *No bill needed* in step with an event's *LNL's own event* tick:
+    ticking records it and unticking takes it back, but never one the
+    Treasurer made. A kind that is never billed needs no record. The event
+    form refuses the tick on an event that already has a bill.
+    """
+    record = no_bill_needed_for(event)
+    if event.lnl_own and event.kind.billable:
+        if record is None and latest_bill(event) is None:
+            NoBillNeeded.objects.create(event=event, reason=NoBillNeeded.LNL_EVENT, decided_by=user, automatic=True)
+    elif record is not None and record.automatic and record.reason == NoBillNeeded.LNL_EVENT:
+        record.delete()
+
+
 def record_free_event(event, user, note=''):
     """
     Record *No bill needed* for an event that has just been reviewed and comes

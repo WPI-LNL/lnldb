@@ -47,8 +47,8 @@
                         {{ cc.setup_start|when|or_dash }}<br>
                     {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
                 </td>
-                <td data-label="Event start" class="text-nowrap">{{ event.datetime_start|when }}</td>
-                <td data-label="Event end" class="text-nowrap">{{ event.datetime_end|when }}</td>
+                <td data-label="Event start" class="text-nowrap">{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|when }}{% endif %}</td>
+                <td data-label="Event end" class="text-nowrap">{% if event.time_unknown %}{{ None|or_dash }}{% else %}{{ event.datetime_end|when }}{% endif %}</td>
                 <td data-label="Crew chiefs">
                     {% for cc in event.chiefs_by_setup %}
                         <strong>{{ cc.category }}</strong> {{ cc.crew_chief.get_full_name }}<br>

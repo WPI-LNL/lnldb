@@ -37,8 +37,8 @@
                 <tr>
                     <td width="100"><b>Location:</b></td>
                     <td width="300">{{ event.location }}</td>
-                    <td width="75"><b>Setup By:</b></td>
-                    <td width="200">{{ event.datetime_setup_complete|localtime }}</td>
+                    <td width="75">{% if event.datetime_setup_complete %}<b>Setup By:</b>{% endif %}</td>
+                    <td width="200">{% if event.datetime_setup_complete %}{{ event.datetime_setup_complete|localtime }}{% endif %}</td>
                 </tr>
                 <tr>
                     <td><b>Organization:</b></td>

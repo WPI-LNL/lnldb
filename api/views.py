@@ -229,7 +229,8 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
             OpenApiExample(
                 'Event',
                 [{"id": 21, "event_name": "Test Event", "description": "A test event", "location": "Library",
-                  "datetime_start": "2021-01-01T04:00:00.000Z", "datetime_end": "2021-01-01T06:00:00.000Z"}],
+                  "datetime_start": "2021-01-01T04:00:00.000Z", "datetime_end": "2021-01-01T06:00:00.000Z",
+                  "time_unknown": False}],
                 description='If both "start" and "end" are provided, only events that fall fully within the specified '
                             'time span will be returned.',
                 response_only=True

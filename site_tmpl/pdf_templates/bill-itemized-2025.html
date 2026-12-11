@@ -41,10 +41,12 @@
                                             </h1>
                                         </td>
                                     </tr>
+                                    {% if event.datetime_setup_complete %}
                                     <tr>
                                         <td>Setup By:</td>
                                         <td>{{ event.datetime_setup_complete|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
+                                    {% endif %}
                                     <tr>
                                         <td>Event Start:</td>
                                         <td>{{ event.datetime_start|localtime|date:"D, N j, Y P" }}</td>

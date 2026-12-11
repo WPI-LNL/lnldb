@@ -39,13 +39,16 @@ from slack.api import lookup_user, slack_post
 from events.forms import (
     AttachmentForm, CCIForm, CrewAssign, ExtraForm, InternalReportForm, MKHoursForm,
                           ServiceInstanceForm, WorkdayForm, CrewCheckinForm,
-                          CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventOccurrenceForm, HoursFormSet
+                          CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventLocationForm,
+                          EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
 from events import checkin as checkin_rules
+from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
+from events.states import UNDECIDED, State
 from events.visibility import can_view
 from events.models import (BaseEvent, Category, CCReport, Event,
-                           Event2019, EventArbitrary, EventAttachment, EventCCInstance, ExtraInstance, Hours,
+                           Event2019, EventArbitrary, EventAttachment, EventCCInstance, EventLocation, LocationRole, ExtraInstance, Hours,
                            ReportReminder, ServiceInstance, PostEventSurvey, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
 from helpers.mixins import (ConditionalFormMixin, HasPermOrTestMixin,
                             LoginRequiredMixin, SetFormMsgMixin)
@@ -53,7 +56,7 @@ from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 from pdfs.views import generate_pdfs_standalone
-from .steps import buttons
+from .steps import buttons, tell_crew
 from ..cal import generate_ics
 
 
@@ -779,6 +782,50 @@ def occurrences(request, id):
 
 
 @login_required
+def places(request, id):
+    """ The other places an event uses: rain, alternate, load-in, storage """
+    event = get_object_or_404(BaseEvent, pk=id)
+    if not request.user.has_perm('events.edit_event_text', event):
+        raise PermissionDenied
+    if event.closed:
+        messages.add_message(request, messages.ERROR, 'Event is closed.')
+        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    mk_places = inlineformset_factory(BaseEvent, EventLocation, form=EventLocationForm, formset=EventLocationFormSet,
+                                      extra=1, exclude=[])
+    shown = event.places.exclude(role__purpose=LocationRole.Purpose.MAIN)
+    formset = mk_places(request.POST or None, instance=event, queryset=shown)
+    if request.method == 'POST' and formset.is_valid():
+        set_revision_comment("Edited places", None)
+        formset.save()
+        event.save()  # saving the event gives the change a revision in its history
+        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)) + "#schedule")
+    return render(request, 'formset_crispy_places.html', {'msg': "Places", 'event': event, 'formset': formset})
+
+
+@login_required
+@require_POST
+def rain_plan(request, id):
+    """ Call the rain plan, or call it off. Officers and the event's LNL contact can. The crew are told; the client
+    isn't, so whoever calls it should tell them. """
+    event = get_object_or_404(BaseEvent, pk=id)
+    if not request.user.has_perm('events.call_rain_plan', event):
+        raise PermissionDenied
+    place = rain_place(event)
+    if place is None or event.state not in (*UNDECIDED, State.CONFIRMED):
+        messages.add_message(request, messages.ERROR, "There is no rain plan to call for this event now.")
+        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    on = request.POST.get('on') == '1'
+    if place.active != on:
+        set_revision_comment("Rain plan called" if on else "Rain plan called off", None)
+        now_in = call_rain_plan(event, request.user, on)
+        tell_crew(event, "%s: %s" % ("Rain plan" if on else "Rain plan called off", event.event_name),
+                  '"%s" is now in %s.' % (event.event_name, now_in))
+        messages.add_message(request, messages.INFO, "The event is now in %s. The crew have been emailed. The client "
+                                                     "hasn't, so please tell them." % now_in)
+    return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+
+
+@login_required
 def viewevent(request, id):
     """ View event details """
     context = {}
@@ -790,6 +837,8 @@ def viewevent(request, id):
     context['event'] = event
     context['next_step'] = next_step(event)
     context['steps'] = buttons(request.user, event)
+    context['rain'] = rain_place(event)
+    context['can_call_rain'] = event.state in (*UNDECIDED, State.CONFIRMED)
     context['tab_flags'] = tab_flags(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)

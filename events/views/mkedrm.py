@@ -19,10 +19,11 @@ from accounts.models import UserPreferences
 from emails.generators import EventEmailGenerator
 from slack.views import event_edited_notification
 from slack.api import slack_post, lookup_user
-from events.forms import InternalEventForm, InternalEventForm2019, ServiceInstanceForm
-from events.models import BaseEvent, Event2019, EventKind, ServiceInstance, Pricelist, Discount, Fee, Service
+from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
+from events.models import BaseEvent, Event2019, EventKind, Organization, ServiceInstance, Pricelist, Discount, Fee, Service
 from events.views.flow import check_can_view
 from events.live25 import LookupFailed, find_event_id
+from finance.billing import sync_lnl_own
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 
@@ -98,6 +99,7 @@ def eventnew(request, id=None, initial=None):
                 set_revision_comment('Edited', form)
 
                 obj = form.save()
+                sync_lnl_own(obj, request.user)
 
                 if edits_services:
                     services_formset.save()
@@ -160,8 +162,13 @@ def eventnew(request, id=None, initial=None):
                 obj.submitted_ip = request.META.get('REMOTE_ADDR')
                 if is_event2019:
                     obj.uses_new_discounts = True
+                if obj.kind_id is None:  # someone who can't choose the kind
+                    obj.kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+                if obj.lnl_contact is None:
+                    obj.lnl_contact = obj.kind.default_lnl_contact()
                 obj.save()
                 form.save_m2m()
+                sync_lnl_own(obj, request.user)
                 if is_event2019:
                     mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=obj)
                     services_formset = mk_serviceinstance_formset(request.POST, request.FILES, instance=instance)
@@ -170,6 +177,8 @@ def eventnew(request, id=None, initial=None):
 
                     check_automatic_discounts(obj)
                     obj.save()
+            if {'contact', 'org'} & set(form.changed_data) and clients_to_ask_about(request.user, obj):
+                return HttpResponseRedirect(reverse('events:add-to-clients', args=(obj.id,)))
             return HttpResponseRedirect(reverse('events:detail', args=(obj.id,)))
         else:
             context['e'] = form.errors
@@ -186,6 +195,10 @@ def eventnew(request, id=None, initial=None):
                     initial['pricelist'] = Pricelist.objects.get(is_default_pricelist=True)
                 except (Pricelist.DoesNotExist, Pricelist.MultipleObjectsReturned):
                     initial['pricelist'] = Pricelist.objects.last()
+            if not instance and 'lnl_own' not in initial:
+                kind = initial.get('kind') or EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+                initial['lnl_own'] = kind.default_lnl_own
+                initial.setdefault('billing_org', kind.default_payer_id)
             context['form'] = InternalEventForm2019(request_user=request.user, instance=instance, initial=initial)
             if edits_services:
                 context['services_formset'] = mk_serviceinstance_formset(instance=instance,
@@ -194,7 +207,7 @@ def eventnew(request, id=None, initial=None):
             context['form'] = InternalEventForm(request_user=request.user, instance=instance)
     if not instance:
         context['kind_defaults'] = {
-            kind.pk: {'location': kind.default_location_id,
+            kind.pk: {'location': kind.default_location_id, 'lnl_own': kind.default_lnl_own,
                       'start': kind.default_start and kind.default_start.strftime('%H:%M'),
                       'end': kind.default_end and kind.default_end.strftime('%H:%M')}
             for kind in EventKind.objects.filter(active=True)}
@@ -206,6 +219,40 @@ def eventnew(request, id=None, initial=None):
         context['msg'] = "New event"
 
     return render(request, 'form_crispy_event.html', context, status = 400 if request.method == 'POST' else 200)
+
+def clients_to_ask_about(user, event):
+    """The event's clients its requester isn't a member of, that this person may add people to."""
+    if event.contact is None:
+        return Organization.objects.none()
+    others = event.org.exclude(associated_users=event.contact).exclude(user_in_charge=event.contact)
+    return others.filter(pk__in=[org.pk for org in others if user.has_perm('events.edit_org_members', org)])
+
+
+@login_required
+def add_to_clients(request, id):
+    """
+    Asked after saving an event whose requester isn't a member of its clients: add them? Nothing is added unless it is
+    ticked, because a client's members can see its billing.
+    """
+    event = get_object_or_404(BaseEvent, pk=id)
+    check_can_view(request.user, event)
+    clients = clients_to_ask_about(request.user, event)
+    if not clients:
+        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    form = AddToClientsForm(request.POST or None, person=event.contact, clients=clients)
+    if request.method == 'POST' and form.is_valid():
+        added = list(form.cleaned_data['clients'])
+        for org in added:
+            org.associated_users.add(event.contact)
+        if added:
+            set_revision_comment('Added %s to %s' % (event.contact, ', '.join(org.name for org in added)), None)
+            event.save()  # saving the event puts it in the event's history
+        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
+    return render(request, 'event_step.html', {
+        'title': "Add the requester to the client?", 'event': event, 'form': form, 'button': "Save", 'skip': "Not now",
+        'sentence': "The event is saved. %s isn't a member of %s." % (
+            event.contact, "this client" if len(clients) == 1 else "these clients")})
+
 
 @login_required
 def load_pricelist(request):

@@ -293,7 +293,7 @@ class ProjViewTest(ViewTestCase):
         screen = ServiceFactory(shortname='DP', longname="Film Projection", category=projection)
         sound = ServiceFactory(shortname='S1', longname="Basic Sound", category=CategoryFactory(name="Sound"))
         room = LocationFactory(name="Test Auditorium")
-        picks = "location=%s&service=%s&" % (room.pk, screen.pk)
+        picks = "showing=client&location=%s&service=%s&" % (room.pk, screen.pk)
 
         # Nothing to start from yet, and only projection services are offered.
         first_form = forms.BulkCreateForm()
@@ -302,6 +302,7 @@ class ProjViewTest(ViewTestCase):
 
         valid_details = {
             'contact': str(self.user.pk),
+            'showing': 'client',
             'billing': str(org.pk),
             'location': str(room.pk),
             'service': str(screen.pk),
@@ -397,6 +398,8 @@ class ProjViewTest(ViewTestCase):
         self.assertTrue(movie.approved)
         self.assertEqual(movie.location, room)
         self.assertEqual([s.service for s in movie.serviceinstance_set.all()], [screen])
+        self.assertEqual((movie.kind.name, movie.billing_org, movie.lnl_own, movie.is_sga_funded, movie.billed_in_bulk),
+                         ('Movie', org, False, False, True))
 
         # The form now starts from that showing's place and service.
         first_form = forms.BulkCreateForm()
@@ -436,6 +439,29 @@ class ProjViewTest(ViewTestCase):
         )
         self.assertFalse(movie.approved)
         self.assertEqual(movie.event_status, "Prospective")
+
+    def test_who_is_showing(self):
+        """ LNL's own movies bill nobody and book no service; another organization needs a payer and a service. """
+        room = LocationFactory(name="Test Auditorium")
+        service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True))
+        org = Organization.objects.create(name="Film Club", phone="1", user_in_charge=self.user)
+        details = {'contact': str(self.user.pk), 'location': str(room.pk), 'date_first': '2030-01-01',
+                   'date_second': '2030-01-14'}
+        self.assertTrue(forms.BulkCreateForm(data=dict(details, showing='lnl')).is_valid())
+        missing = forms.BulkCreateForm(data=dict(details, showing='client'))
+        self.assertEqual(set(missing.errors), {'billing', 'service'})
+
+        week = {'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True}
+
+        def make(**who):
+            return forms.DateEntryFormSetBase(data=week).save_objects(
+                user=self.user, contact=self.user, location=room, ip='127.0.0.1', **who)[0]
+        own = make(org=None, service=None, lnl_own=True)
+        self.assertEqual((own.lnl_own, own.billing_org, own.billed_in_bulk, own.serviceinstance_set.count()),
+                         (True, None, False, 0))
+        self.assertEqual(own.no_bill_needed.reason, 'lnl')
+        theirs = make(org=org, service=service, sga_funded=True)
+        self.assertEqual((theirs.billing_org, theirs.is_sga_funded, theirs.billed_in_bulk), (org, True, True))
 
     def test_get_saturdays_for_range(self):
         # Test no Saturday in range

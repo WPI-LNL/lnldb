@@ -48,6 +48,7 @@ FALLBACK_COLOR = '#BAB0AC'
 CLIENT_TYPE_COLORS = {
     ClientType.STUDENT_ORG: '#59A14F',
     ClientType.DEPARTMENT: '#4E79A7',
+    ClientType.INTERNAL: '#B07AA1',
     ClientType.UNKNOWN: FALLBACK_COLOR,
 }
 
@@ -292,7 +293,7 @@ def client_type_breakdown(fiscal_year=None, is_projection=None, rows=None):
     rows = revenue_rows(fiscal_year, is_projection) if rows is None else rows
 
     totals = OrderedDict((k, Decimal('0.00')) for k in
-                         (ClientType.STUDENT_ORG, ClientType.DEPARTMENT, ClientType.UNKNOWN))
+                         (ClientType.STUDENT_ORG, ClientType.DEPARTMENT, ClientType.INTERNAL, ClientType.UNKNOWN))
     events_seen = {k: set() for k in totals}
 
     for row in rows:

@@ -8,7 +8,7 @@
 {% block title %}{{ title }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
-{% block page_sub %}{{ event.get_state_display }} · {{ event.location }} · {{ event.datetime_start|daterange:event.datetime_end }}{% endblock %}
+{% block page_sub %}{{ event.get_state_display }} · {{ event.location }} · {{ event.datetime_nice }}{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-page">
@@ -18,7 +18,7 @@
         {% crispy form %}
         <div class="mb-3">
             <button type="submit" class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}">{{ button }}</button>
-            <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.id %}">Go back</a>
+            <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.id %}">{{ skip|default:"Go back" }}</a>
         </div>
     </form>
 {% endblock %}

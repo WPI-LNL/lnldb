@@ -172,9 +172,10 @@
                         {% endif %}
                     </td>
                 </tr>
+                {% if event.datetime_setup_complete %}
                 <tr>
                     <th class="tdl41" align="left">
-                        Setup Date
+                        Setup By
                     </th>
                     <td class="tdl42">
                         {{ event.datetime_setup_complete|localtime|date }}
@@ -182,12 +183,13 @@
                 </tr>
                 <tr>
                     <th class="tdl41" align="left">
-                        Setup Time
+                        Setup By (time)
                     </th>
                     <td class="tdl42">
                         {{ event.datetime_setup_complete|localtime|time:"TIME_FORMAT" }}
                     </td>
                 </tr>
+                {% endif %}
                 <tr>
                     <th class="tdl41" align="left">
                         Start Date

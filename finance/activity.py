@@ -35,10 +35,12 @@ from finance.models import ZERO, ClientType, client_of, client_type_for, money, 
 #: organization Workday fund (810, set in the Finance Configuration) is a
 #: student organization; any other fund is a department or an outside client
 #: billed at full rates; no fund on the event or its client cannot be placed.
+#: An event LNL put on itself is neither, whatever client it is on.
 #: See :func:`finance.models.client_type_for`.
 CLIENT_GROUPS = OrderedDict((
     (ClientType.STUDENT_ORG, 'Student organizations'),
     (ClientType.DEPARTMENT, 'Departments and external'),
+    (ClientType.INTERNAL, "LNL's own events"),
     (ClientType.UNKNOWN, 'Not classified'),
 ))
 

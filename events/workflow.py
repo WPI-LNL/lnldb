@@ -88,8 +88,12 @@ def warnings_for(event, to):
     """What to say before a move. It can always go ahead; some ask why."""
     found = []
     if to == State.CONFIRMED and event.state in (*UNDECIDED, State.CANCELLED, State.DECLINED):
-        if event.kind.billable and not event.billing_org_id and not event.org.exists():
-            found.append(Caution('It has no client, so there is nobody to bill.', True))
+        if event.kind.billable and not event.billing_org_id and not event.lnl_own:
+            found.append(Caution('It has no payer, so there is nobody to bill.', True))
+        if event.time_unknown and event.kind.times_required:
+            found.append(Caution("Its times aren't known yet.", True))
+        if event.lnl_contact_id is None and event.kind.needs_crew:
+            found.append(Caution('It has no LNL contact.', True))
     if to == State.REVIEWED and event.state != State.CLOSED:
         if event.state == State.CANCELLED:
             found.append(Caution("It was cancelled. Only what is still owed belongs on the bill: remove the rest "
@@ -160,10 +164,12 @@ def _after_review(event, user, note):
 
 
 def _undo_review(event):
-    """Take back the No bill needed a review recorded by itself. One the Treasurer made stays."""
+    """Take back the No bill needed a review recorded by itself. One the Treasurer made stays, and so does the one that
+    goes with "LNL's own event"."""
     from finance.models import NoBillNeeded
 
-    NoBillNeeded.objects.filter(event=event, automatic=True).delete()
+    if not event.lnl_own:
+        NoBillNeeded.objects.filter(event=event, automatic=True).delete()
 
 
 def can_become_not_ours(event):

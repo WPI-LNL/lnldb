@@ -206,6 +206,11 @@ def _cal_classes(event, films):
     return 'cal-status-' + slugify(event.status) + (' cal-projection' if event.pk in films else '')
 
 
+def _iso(moment):
+    """A time as the calendar script wants it, in local time with no zone. A plain date stays a date."""
+    return timezone.make_naive(moment).isoformat() if isinstance(moment, datetime.datetime) else moment.isoformat()
+
+
 def _note_fields(notes, from_date, to_date):
     """Calendar JSON for calendar notes: all-day entries, in the range the calendar asked for."""
     start = timestamp_to_datetime(from_date) if from_date else None
@@ -244,8 +249,9 @@ def generate_cal_json_publicfacing(queryset, from_date=None, to_date=None, notes
                 "title": conditional_escape(event.cal_name()),
                 "url": reverse('events:detail', args=[event.id]),
                 "className": _cal_classes(event, films),
-                "start": timezone.make_naive(event.cal_start()).isoformat(),
-                "end": timezone.make_naive(event.cal_end()).isoformat(),
+                "allDay": event.time_unknown,
+                "start": _iso(event.cal_start()),
+                "end": _iso(event.cal_end()),
                 "description": event.location.name + " (" + event.location.building.shortname + "). " + conditional_escape(event.cal_desc()),
             }
             objects_body.append(field)
@@ -281,8 +287,9 @@ def generate_cal_json(queryset, from_date=None, to_date=None, notes=None):
                 "title": event.cal_name(),
                 "url": reverse('events:detail', args=[event.id]),
                 "className": _cal_classes(event, films),
-                "start": timezone.make_naive(event.cal_start()).isoformat(),
-                "end": timezone.make_naive(event.cal_end()).isoformat(),
+                "allDay": event.time_unknown,
+                "start": _iso(event.cal_start()),
+                "end": _iso(event.cal_end()),
                 "description": event.location.name + " (" + event.location.building.shortname + "). " + event.cal_desc(),
             }
             objects_body.append(field)

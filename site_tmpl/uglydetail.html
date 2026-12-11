@@ -14,7 +14,7 @@
     {% if event.has_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
 {% endblock %}
 {% block page_sub %}
-    {{ event.datetime_start|daterange:event.datetime_end }}
+    {{ event.datetime_nice }}
     · {{ event.location }}
     · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
     <p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>
@@ -119,20 +119,20 @@
                                 </table>
                             </div>
                             <div class="card">
-                                <div class="card-header"><h2 class="card-title">Client contact</h2></div>
+                                <div class="card-header"><h2 class="card-title">Requester</h2></div>
                                 <table class="lnl-facts-table table">
                                     <tr>
-                                        <th>Contact</th>
+                                        <th>Name</th>
                                         <td>{% if event.contact %}
                                             <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>
                                             {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                                     </tr>
                                     <tr>
-                                        <th>Contact phone</th>
+                                        <th>Phone</th>
                                         <td>{{ event.contact.phone|or_dash }}</td>
                                     </tr>
                                     <tr>
-                                        <th>Contact email</th>
+                                        <th>Email</th>
                                         <td>{% if event.contact.email %}<a href="mailto:{{ event.contact.email }}">{{ event.contact.email }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                                     </tr>
                                 </table>
@@ -255,8 +255,8 @@
                                 <div class="card-header"><h2 class="card-title">Billing</h2></div>
                                 <table class="lnl-facts-table table">
                                     <tr>
-                                        <th>Client to be billed</th>
-                                        <td>{{ event.org_to_be_billed|or_dash }}</td>
+                                        <th>Payer</th>
+                                        <td>{% if event.lnl_own %}Nobody: LNL's own event{% else %}{{ event.org_to_be_billed|or_dash }}{% if event.org_to_be_billed and not event.billing_org_id %} <span class="text-body-secondary">(the first client, since no payer is set)</span>{% endif %}{% endif %}</td>
                                     </tr>
                                     {% if event.worktag %}
                                         <tr>
@@ -305,10 +305,43 @@
                         {% for cc in event.chiefs_by_setup %}{% if cc.setup_start %}
                             {% include 'partials/_event_schedule_row.html' with label="Setup for" what=cc.category at=cc.setup_start only %}
                         {% endif %}{% endfor %}
-                        {% include 'partials/_event_schedule_row.html' with label="Setup completion" at=event.datetime_setup_complete only %}
-                        {% include 'partials/_event_schedule_row.html' with label="Start" at=event.datetime_start only %}
-                        {% include 'partials/_event_schedule_row.html' with label="End" at=event.datetime_end only %}
+                        {% if event.datetime_setup_complete %}{% include 'partials/_event_schedule_row.html' with label="Setup complete by" at=event.datetime_setup_complete only %}{% endif %}
+                        {% if event.time_unknown %}
+                            <tr><th>When</th><td>{{ event.datetime_nice }}</td></tr>
+                        {% else %}
+                            {% include 'partials/_event_schedule_row.html' with label="Start" at=event.datetime_start only %}
+                            {% include 'partials/_event_schedule_row.html' with label="End" at=event.datetime_end only %}
+                        {% endif %}
                     </table>
+                    <div class="lnl-section-head">
+                        <h2 class="lnl-section-title">Places</h2>
+                        {% if not event.closed %}
+                            {% permission request.user has 'events.edit_event_text' of event %}
+                                <a class="btn btn-outline-primary" href="{% url "events:places" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit other places</a>
+                            {% endpermission %}
+                        {% endif %}
+                    </div>
+                    <table class="lnl-facts-table table">
+                        <tr><th>{% if rain.active %}In its rain location{% else %}Now in{% endif %}</th><td>{{ event.location }}</td></tr>
+                        {% for place in event.places.all %}{% if not place.active and place.location_id != event.location_id %}
+                            <tr><th>{{ place.role }}</th><td>{{ place.location }}</td></tr>
+                        {% endif %}{% endfor %}
+                    </table>
+                    {% if rain and can_call_rain %}
+                        {% permission request.user has 'events.call_rain_plan' of event %}
+                            <form method="post" action="{% url 'events:rain-plan' event.id %}">
+                                {% csrf_token %}
+                                {% if rain.active %}
+                                    <input type="hidden" name="on" value="0">
+                                    <button class="btn btn-outline-secondary" type="submit">Call off the rain plan</button>
+                                {% else %}
+                                    <input type="hidden" name="on" value="1">
+                                    <button class="btn btn-outline-primary" type="submit"
+                                            onclick="return confirm('Move the event to {{ rain.location|escapejs }}? The crew will be emailed. The client will not.');">Call the rain plan</button>
+                                {% endif %}
+                            </form>
+                        {% endpermission %}
+                    {% endif %}
                 </div>
                 <div id="services" class="tab-pane">
                     <div class="lnl-section-head">
@@ -534,7 +567,7 @@
                         <div class="alert alert-warning" role="alert">
                             <span class="bi bi-exclamation-circle" aria-hidden="true"></span>
                             <b>Late Booked Event:</b>
-                            This event was booked {{ event.submitted_on|timesince:event.datetime_setup_complete }}
+                            This event was booked {{ event.submitted_on|timesince:event.datetime_start }}
                             before it began.
                         </div>
                     {% endif %}

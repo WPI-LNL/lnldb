@@ -770,3 +770,12 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The "Status" choice in people's notification preferences no longer does anything, because the status isn't a field on the edit form any more. 2.7 makes status notices declarative.
   - The clean-up list is the event list's "Never settled".
   - Production still needs: the crontab line, then `close_finished_events --dry-run` and `close_finished_events` (M12), and the Treasurer told that M11 takes old 2012 events off "Billed, not paid".
+- **1.3** built 2026-12-11: time not known yet, the optional setup deadline, other places and the rain plan, requester / clients / payer, the LNL contact's default and stand-ins, "LNL's own event", and who is showing on the bulk movie form. Differs or added:
+  - `location` stays the place the event is in now, and calling the rain plan changes it, so no reader had to change. The main and rain places are remembered beside it.
+  - The boxes asking to add the requester to clients are on a page shown right after saving, instead of on the event form, because the form doesn't know who is missing until it is saved.
+  - Ticking "LNL's own event" needs the site-wide `edit_event_flags`, like the kind, since it decides whether anyone is billed.
+  - Confirming also warns, and asks why, when there is no LNL contact on a kind that needs crew.
+  - LNL's own movies are not marked billed in bulk, so they don't wait for a multi-bill.
+  - Meeting notices pick events by their start instead of their setup deadline, which can now be empty.
+  - Rolling back on a copy of production leaves `datetime_setup_complete` as `datetime(6)` where it was an old `datetime`. Nothing else differs, and no value changes.
+  - Production needs, in the admin: the kinds' default LNL contact positions, any "stands in for" links, and the Movie kind's usual location.

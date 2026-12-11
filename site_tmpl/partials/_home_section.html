@@ -39,7 +39,7 @@
                         </div>
                         <div class="lnl-row-main">
                             <a class="lnl-row-title" href="{% url 'events:detail' row.event.pk %}">{{ row.event.event_name }}</a>{{ row|projection_word:films }}
-                            <div class="lnl-row-meta">{{ row.event.datetime_start|date:"g:i A" }} · {{ row.event.location }}</div>
+                            <div class="lnl-row-meta">{% if row.event.time_unknown %}time TBD{% else %}{{ row.event.datetime_start|date:"g:i A" }}{% endif %} · {{ row.event.location }}</div>
                         </div>
                         <div class="lnl-row-tag">{{ row.role }}</div>
                     </li>
@@ -79,7 +79,7 @@
                             </div>
                             <div class="lnl-row-main">
                                 <a class="lnl-row-title" href="{% url 'events:detail' event.id %}">{{ event.event_name }}</a>{{ row|projection_word:films }}
-                                <div class="lnl-row-meta">{{ event.datetime_start|date:"g:i A" }}–{{ event.datetime_end|date:"g:i A" }} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
+                                <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|date:"g:i A" }}–{{ event.datetime_end|date:"g:i A" }}{% endif %} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
                             </div>
                             <div class="lnl-row-tag">
                                 {% for cc in event.ccinstances.all %}{% if forloop.first %}Chief: {% endif %}<a href="{% url 'accounts:detail' cc.crew_chief.id %}">{{ cc.crew_chief.get_full_name|default:cc.crew_chief }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}
@@ -95,7 +95,7 @@
                             </div>
                             <div class="lnl-row-main">
                                 <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ row|projection_word:films }}
-                                <div class="lnl-row-meta">{{ event.datetime_start|date:"g:i A" }} · {{ event.location }}{% if s.key == 'approve' %} · {{ event.event_status }}{% endif %}</div>
+                                <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|date:"g:i A" }}{% endif %} · {{ event.location }}{% if s.key == 'approve' %} · {{ event.status }}{% endif %}</div>
                             </div>
                             <div class="lnl-row-actions">
                                 {% if s.key == 'chief' %}

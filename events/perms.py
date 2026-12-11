@@ -18,6 +18,7 @@ Who gets what on an event (``BaseEvent``):
   attachments, reports, and fund and billing details;
 - the contact and the client's people, not the person who submitted it: cancel, until the event has happened;
 - the client's owner: everything the client's people get, plus changing the contact and client;
+- the LNL contact: view it, and call its rain plan;
 - anyone with hours on it (``hours__user``): view, add a report, upload images;
 - the people of the client being billed: bill it, edit the client's billing, view it.
 
@@ -130,6 +131,11 @@ class EventOrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
         ('events.adjust_event_owner',)
 
 
+class LNLContactPermLogic(AssocUsersCustomPermissionLogic):
+    field_name = 'lnl_contact'
+    perms = ('events.view_events', 'events.view_hidden_event', 'events.call_rain_plan')
+
+
 class WorkedAtEventPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'hours__user'
     perms = ('events.view_events', 'events.add_event_report', 'events.event_images')
@@ -160,6 +166,7 @@ PERMISSION_LOGICS = (
     ('events.BaseEvent', CrewChiefPermLogic()),
     ('events.BaseEvent', EventContactPermLogic()),
     ('events.BaseEvent', EventCreatorPermLogic()),
+    ('events.BaseEvent', LNLContactPermLogic()),
     ('events.BaseEvent', WorkedAtEventPermLogic()),
     ('events.BaseEvent', EventOrgMemberPermLogic()),
     ('events.BaseEvent', EventOrgOwnerPermLogic()),

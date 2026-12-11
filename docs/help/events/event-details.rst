@@ -16,13 +16,14 @@ navigation bar and click `Add event` on the right.
 #. **Name and Location:** All the basic information for the event goes here. This includes the event name, location, and
    description. Check the help text below each field for additional information and clarification on what each option
    does.
-#. **Contact:** This is where you’ll select the person who will serve as the event contact and the organization that
-   will act as the client. Simply start by typing the name of the user or organization you wish to add into the
-   respective field. As you type, the field will automatically search our database for a match. Once the user or
-   organization appears in the search results, select it from the list. If the client you’re doing the event for is
-   different than the client you’re billing, then note that the `Client(s)` and `Client to bill` fields may differ.
-#. **Scheduling:** This tab is where you will specify all the scheduling details for the event (i.e. start time, end
-   time, etc.).
+#. **Contact:** Three boxes say who the event is for. The *requester* is the one person LNL talks to about it, and the
+   client emails go to them. The *clients* are the organizations it is for. The *payer* is the organization that is
+   billed, which can be different from the clients. Type a name in a box and pick it from the results. If the requester
+   isn't a member of one of the clients, you are asked after saving whether to add them. Only do that for someone who
+   should see that client's events and billing.
+#. **Scheduling:** The start and end. If only the date is known, tick `Time not known yet`; pages then show the date
+   with "time TBD". Fill in `Setup complete by` only when the client gave a real deadline. Plan LNL's own setup as an
+   occurrence named "Setup" on the event's `Schedule` tab, so setup crew can check in to it.
 #. **Services:** This is where you select which services LNL is providing for the event.
 
 .. tip::
@@ -63,4 +64,19 @@ Add OneOff Charges
 These are usually specific or custom charges that need to be added to a client's bill. To add one of these charges,
 go to the `Billing` tab, then click the `Add OneOff Charges` button.
 
-`Last Modified: May 3, 2021`
+Rain Plans and Other Places
+---------------------------
+
+On the event's `Schedule` tab, click `Edit other places` to add a rain location, or where load-in or storage is. If it
+rains, `Call the rain plan` moves the event there: every page and calendar follows, and the crew are emailed. The client
+is not emailed, so tell them yourself. Officers and the event's LNL contact can call it, and call it off again.
+
+-----
+
+LNL's Own Events
+----------------
+
+Tick `LNL's own event` when LNL is putting something on itself, such as a weekend movie. Nobody is billed, whatever
+client the event is on. It can't be ticked once the event has a bill.
+
+`Last Modified: December 11, 2026`

@@ -114,7 +114,7 @@ def buttons(user, event):
     return {'main': main, 'more': more}
 
 
-def _tell_crew(event, subject, body):
+def tell_crew(event, subject, body):
     """Tell everyone assigned to an event, without showing them each other's addresses. A test tells nobody."""
     crew = sorted({cc.crew_chief.email for cc in event.ccinstances.select_related('crew_chief')
                    if cc.crew_chief.email})
@@ -288,7 +288,7 @@ def cancel(request, id):
         who = form.cleaned_data['called_off_by'] if officer else StatusChange.CLIENT
         if not _move(request, event, State.CANCELLED, note=reason, called_off_by=who):
             return _detail(event)
-        _tell_crew(event, "Event Cancelled: %s" % event.event_name,
+        tell_crew(event, "Event Cancelled: %s" % event.event_name,
                    '"%s", on %s, has been cancelled. You are still listed on it in case it is reopened.' % (
                        event.event_name, _when(event)))
         if not officer:
@@ -329,7 +329,7 @@ def reopen(request, id):
         set_revision_comment("Reopened", None)
         if _move(request, event, form.cleaned_data['to'], note=form.cleaned_data['note']):
             if not was_closed:
-                _tell_crew(event, "Event back on: %s" % event.event_name,
+                tell_crew(event, "Event back on: %s" % event.event_name,
                            '"%s", on %s, is back on. You are still assigned to it.' % (
                                event.event_name, _when(event)))
             messages.info(request, "Reopened. It is %s again." % event.get_state_display().lower())
