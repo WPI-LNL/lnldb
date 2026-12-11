@@ -864,3 +864,13 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Reworded: "Event confirmed" instead of "Event Approved", and the decline and cancellation emails say to reply.
   - Only status changes are in the list. Edits, files, positions, reports and worktags keep the messages they had.
 - **Not built:** 2.4, the intake form, held as its own project; Phase 3 and Slack, deferred.
+
+### Rolling the whole branch back
+
+Rehearsed 2026-12-11 on copies of the SQLite and the production MySQL data. Forward works in one go. Back needs one step by hand, because events 0046 makes the old crew chief rows again with no setup place, and before 0022 that column couldn't be empty:
+
+1. `python manage.py migrate events 0045`
+2. Run this on the database: `UPDATE events_eventccinstance SET setup_location_id = (SELECT location_id FROM events_baseevent WHERE events_baseevent.id = events_eventccinstance.event_id) WHERE setup_location_id IS NULL`
+3. `python manage.py migrate finance 0011`, then `meetings 0002`, `accounts 0015`, `data 0012` and `events 0020`.
+
+Putting that line in 0046's reverse would do the same, if the maintainer is fine with changing a migration that only these local commits have. A restored backup is the better way back on production, since the old status words and the services' codes don't come back.
