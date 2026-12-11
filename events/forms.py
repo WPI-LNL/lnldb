@@ -30,7 +30,7 @@ from easymde.widgets import EasyMDEEditor
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent,
-                           Category, CCReport, Event, Event2019, CrewNote, CrewRole, CrewSignup, EventAttachment, EventGroup, EventKind, EventLocation,
+                           Category, CCReport, Event, Event2019, CrewNote, CrewRole, CrewSignup, EventAttachment, EventGroup, FileType, EventKind, EventLocation,
                            EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
                            OrgBillingVerificationEvent, Position, Program, Projection, Service, ServiceAnswer, ServiceInstance,
@@ -1585,7 +1585,7 @@ class CopyForm(forms.Form):
                                help_text="Services, extras, rentals and charges, at today's price list.")
     positions = forms.ChoiceField(label="Positions", initial='open', choices=(
         ('', "Don't copy them"), ('open', 'As open positions'), ('people', 'With the people in them')), required=False)
-    files = forms.BooleanField(required=False, label="Files")
+    files = forms.BooleanField(required=False, label="Files, patch and pull list")
     notes = forms.BooleanField(required=False, initial=True, label="Internal notes")
     repeat = forms.TypedChoiceField(coerce=int, empty_value=0, required=False, choices=(
         (0, "Just once"), (7, "Every week"), (14, "Every two weeks")), label="Repeat")
@@ -1694,24 +1694,13 @@ class RepriceForm(forms.Form):
 
 
 class AttachmentForm(forms.ModelForm):
-    """One attachment row in the attachments formset, tagged with the event's services it is for. With ``categories``,
-    it has to be for a service in one of those."""
+    """One file on an event, or a link to one, tagged with the event's services it is for. With ``categories``, it has to be
+    for a service in one of those."""
 
-    def __init__(self, event, externally_uploaded=False, categories=None, *args, **kwargs):
+    def __init__(self, event, categories=None, *args, **kwargs):
         self.event = event
-        self.helper = FormHelper()
-        self.helper.form_class = "lnl-form-inline"
-        self.helper.template = 'bootstrap/table_inline_formset.html'
-        self.helper.form_tag = False
-        self.helper.layout = Layout(
-            Field('for_service'),
-            Field('attachment'),
-            Field('note', size="2"),
-            Hidden('externally_uploaded', externally_uploaded),
-            HTML('<hr>'),
-        )
         super(AttachmentForm, self).__init__(*args, **kwargs)
-
+        self.fields['type'].queryset = FileType.objects.filter(Q(active=True) | Q(pk=self.instance.type_id))
         self.fields['for_service'].queryset = get_qs_from_event(event)
         if categories is not None:
             self.fields['for_service'].queryset = get_qs_from_event(event).filter(category__in=categories)
@@ -1727,7 +1716,34 @@ class AttachmentForm(forms.ModelForm):
 
     class Meta:
         model = EventAttachment
-        fields = ('for_service', 'attachment', 'note')
+        fields = ('type', 'for_service', 'attachment', 'link', 'note')
+
+
+class ManyFilesInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class ManyPhotosField(forms.ImageField):
+    """Several pictures at once. Each is checked to be one."""
+    widget = ManyFilesInput
+
+    def clean(self, data, initial=None):
+        one = super().clean
+        return [one(each, initial) for each in data] if isinstance(data, (list, tuple)) and data else [one(data, initial)]
+
+
+class PhotosForm(forms.Form):
+    """Photos of an event, from anyone who was there."""
+    photos = ManyPhotosField(help_text="You can pick several.")
+    note = forms.CharField(max_length=255, required=False, label="What they show")
+    may_market = forms.BooleanField(required=False, label="These may be used for marketing",
+                                    help_text="On LNL's website and social media. Only tick it if everyone in them is "
+                                              "fine with that.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
 
 
 class RentalForm(forms.ModelForm):

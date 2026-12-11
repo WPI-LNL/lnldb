@@ -1,0 +1,13 @@
+{% extends 'formset_event.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    An event's patch or its pull list (events.views.files.edit_list).
+{% endcomment %}
+
+{% block list_table %}
+    {% if which == 'patch' %}
+        {% formset_table formset add_label="Add a channel" channel="Channel" source="Source" input="Mic or DI" stand="Stand" note="Note" %}
+    {% else %}
+        {% formset_table formset add_label="Add an item" quantity="How many" item="Item" note="Note" pulled="Pulled" %}
+    {% endif %}
+{% endblock %}

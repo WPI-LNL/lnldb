@@ -102,6 +102,11 @@ def areas_of(user, event):
     return Category.objects.filter(crew_roles__positions__event=event, crew_roles__positions__person=user).distinct()
 
 
+def on_crew(user, event):
+    """Who writes the patch and the pull list: anyone in a position, and whoever fills positions."""
+    return user.has_perm('events.assign_positions', event) or event.positions.filter(person=user).exists()
+
+
 # --- Checking in and out --------------------------------------------------------------------------------------------
 
 def may_check_in(user, event):

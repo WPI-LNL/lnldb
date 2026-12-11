@@ -19,6 +19,7 @@ import datetime
 import decimal
 import hashlib
 import os
+from urllib.parse import urlsplit
 
 from django import forms
 # noinspection PyUnresolvedReferences
@@ -2076,14 +2077,34 @@ def attachment_file_name(instance, filename):
     return '/'.join(['eventuploads', str(instance.event.id), random_file_name(filename)])
 
 
+class FileType(models.Model):
+    """What a file on an event is: a stage plot, a rider, a photo. Edited in the admin."""
+    name = models.CharField(max_length=32, unique=True)
+    order = models.PositiveIntegerField(default=0)
+    is_photo = models.BooleanField(default=False, help_text="Crew can add these themselves, and say whether they may be "
+                                                            "used for marketing.")
+    active = models.BooleanField(default=True, help_text="Untick to stop offering it. Files already marked keep it.")
+
+    class Meta:
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
+
+
 class EventAttachment(models.Model):
-    """A file on an event, such as a rider, floor plan or audio track, optionally tagged with the services it is
-    for. ``externally_uploaded`` marks files the client uploaded from their own workorders page.
+    """A file on an event, such as a rider, floor plan or audio track, or a link to one kept somewhere else, optionally
+    tagged with the services it is for. ``externally_uploaded`` marks files the client uploaded from their own workorders page.
 
     The file is private: ``events:attachment`` sends it, to those who can see the event."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="attachments")
     for_service = models.ManyToManyField(Service, blank=True, related_name="attachments")
-    attachment = PrivateFileField(upload_to=attachment_file_name)
+    type = models.ForeignKey(FileType, on_delete=models.PROTECT, null=True, blank=True, related_name='files')
+    attachment = PrivateFileField("file", upload_to=attachment_file_name, blank=True)
+    link = models.URLField(max_length=500, blank=True, help_text="For something kept in SharePoint or Google Drive.")
+    may_market = models.BooleanField("may be used for marketing", default=False)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    editable=False, related_name='+')
     original_name = models.CharField(max_length=255, blank=True, default="", editable=False,
                                      help_text="The file's name when it was uploaded. Empty on older files, which are "
                                                "stored under that name.")
@@ -2099,13 +2120,55 @@ class EventAttachment(models.Model):
     @property
     def file_name(self):
         """The name people know the file by."""
+        if self.link and not self.attachment:
+            return urlsplit(self.link).netloc
         return self.original_name or os.path.basename(self.attachment.name)
+
+    def clean(self):
+        if bool(self.attachment) == bool(self.link):
+            raise ValidationError('Add a file or a link, one or the other.')
+
+    @property
+    def address(self):
+        """Where to open it: our own page that sends the file, or the place it is kept."""
+        return self.attachment.url if self.attachment else self.link
 
     def private_file_url(self):
         return reverse('events:attachment', args=[self.event_id, self.pk])
 
 
 delete_files_with_rows(EventAttachment, 'attachment')
+
+
+class PatchRow(models.Model):
+    """One line of an event's patch: what is plugged in where."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='patch')
+    channel = models.CharField(max_length=16)
+    source = models.CharField(max_length=64)
+    input = models.CharField("mic or DI", max_length=64, blank=True)
+    stand = models.CharField(max_length=32, blank=True)
+    note = models.CharField(max_length=128, blank=True)
+
+    class Meta:
+        ordering = ['pk']
+
+    def __str__(self):
+        return '%s: %s' % (self.channel, self.source)
+
+
+class PullItem(models.Model):
+    """One line of an event's pull list: gear to bring."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='pull_list')
+    quantity = models.PositiveSmallIntegerField(default=1)
+    item = models.CharField(max_length=128)
+    note = models.CharField(max_length=128, blank=True)
+    pulled = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['pk']
+
+    def __str__(self):
+        return '%d x %s' % (self.quantity, self.item)
 
 
 @reversion.register()

@@ -847,3 +847,9 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Each version keeps its own lines, so the page shows what was sent even after the event changes. Documents sent before this have only the PDF.
   - "Print for FR" is a print button on the same page, not a separate mode.
   - The link's key is worked out from the document, like the survey's, so there is no token to store or to cancel.
+- **2.5** built 2026-12-11: kinds of file, links beside uploads, photos with a marketing tick, the patch and the pull list. Differs or added:
+  - The kinds are edited in the admin, seeded with the six in the plan plus "Music or video" and "Other".
+  - Anyone who worked the event can add photos, through the `event_images` permission they already had.
+  - Anyone in a position can edit the patch and the pull list, not only their own area's.
+  - The patch and pull list aren't on the workorder PDF yet, because it prints a page for each service category.
+  - The policy on what goes where is on the help page; nothing enforces it.

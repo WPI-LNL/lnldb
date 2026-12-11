@@ -1,0 +1,15 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Photos of {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}Add photos{% endblock %}
+{% block page_sub %}{{ event }}{% endblock %}
+
+{% block page %}
+    <form method="post" enctype="multipart/form-data" class="lnl-form-page">
+        {% csrf_token %}
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">Add them</button>
+    </form>
+{% endblock %}

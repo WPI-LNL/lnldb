@@ -316,6 +316,12 @@ class ServiceAdmin(admin.ModelAdmin):
     inlines = [ServicePromptInline]
 
 
+class FileTypeAdmin(admin.ModelAdmin):
+    """What files on an event can be: their order, and which are photos."""
+    list_display = ('name', 'order', 'is_photo', 'active')
+    list_editable = ('order', 'active')
+
+
 class VendorAdmin(admin.ModelAdmin):
     list_display = ('name', 'active')
     search_fields = ['name']
@@ -368,6 +374,7 @@ admin.site.register(models.Projection)
 admin.site.register(models.Category, CategoryAdmin)
 admin.site.register(models.Service, ServiceAdmin)
 admin.site.register(models.Vendor, VendorAdmin)
+admin.site.register(models.FileType, FileTypeAdmin)
 admin.site.register(models.PostEventSurvey, ReadOnlyAdmin)
 admin.site.register(models.SurveyResponse, ReadOnlyAdmin)
 admin.site.register(models.SurveyQuestion, SurveyQuestionAdmin)

@@ -14,7 +14,7 @@
         <h2 class="lnl-section-title">Notes</h2>
         {% if notes.services %}<div class="lnl-form-page">{% crispy notes %}</div>{% else %}<p class="lnl-empty">No services in your area.</p>{% endif %}
         <h2 class="lnl-section-title">Files</h2>
-        {% formset_table files add_label="Add a file" for_service="For service" attachment="File" note="Note" %}
+        {% formset_table files add_label="Add a file" type="Kind" for_service="For service" attachment="File" link="Or a link" note="Note" %}
         <button type="submit" class="btn btn-primary">Save changes</button>
     </form>
 {% endblock %}

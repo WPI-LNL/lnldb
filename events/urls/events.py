@@ -5,7 +5,7 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, flow as flow_views, interest as interest_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
+from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
 from pdfs import views as pdf_views
 
 
@@ -103,6 +103,9 @@ urlpatterns = [
     re_path(r'^crewchief/(?P<id>[0-9a-f]+)/$', crew_views.positions, name="chiefs"),
     re_path(r'^attachments/(?P<id>[0-9a-f]+)/$', flow_views.assignattach,
         name="files"),
+    re_path(r'^photos/(?P<id>[0-9]+)/$', file_views.add_photos, name="photos"),
+    re_path(r'^patch/(?P<id>[0-9]+)/$', file_views.edit_list, {'which': 'patch'}, name="patch"),
+    re_path(r'^pull-list/(?P<id>[0-9]+)/$', file_views.edit_list, {'which': 'pull_list'}, name="pull-list"),
     re_path(r'^attachments/(?P<id>[0-9]+)/(?P<att_id>[0-9]+)/$', flow_views.download_attachment, name="attachment"),
     re_path(r'^extras/(?P<id>[0-9a-f]+)/$', flow_views.extras, name="extras"),
     re_path(r'^oneoff/(?P<id>[0-9a-f]+)/$', flow_views.oneoff, name="oneoffs"),

@@ -24,6 +24,7 @@ from events.workflow import Refused
 from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
+from .files import uploaded
 
 #: What the check-in pages leave out, so they can run on a kiosk.
 KIOSK = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True, 'LIGHT_THEME': True}
@@ -100,7 +101,7 @@ def my_area(request, id):
     if request.method == 'POST' and notes.is_valid() and files.is_valid():
         set_revision_comment('Edited the notes and files for %s' % ', '.join(str(area) for area in areas), None)
         notes.save()
-        files.save()
+        uploaded(files, request.user)
         event.save()  # saving the event gives the change a revision in its history
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     return render(request, 'event_area.html', {'event': event, 'areas': areas, 'notes': notes, 'files': files})

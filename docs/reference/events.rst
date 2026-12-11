@@ -532,7 +532,12 @@ Files
 
 An event's files (``EventAttachment``) are private. They are stored under a random name in the private folder
 (``data/storage.py``), and ``flow.download_attachment`` sends one, under the name it was uploaded with, to anyone who
-can see the event. Deleting or replacing a file removes it from the server too.
+can see the event. Deleting or replacing a file removes it from the server too. A row can hold a link to something kept in
+SharePoint or Google Drive instead of a file, and has a kind (``FileType``, edited in the admin).
+
+Anyone with ``events.event_images`` on the event, which working it gives, can add photos and say whether they may be used for
+marketing (``views/files.py``). Anyone in a position can edit its patch (``PatchRow``) and pull list (``PullItem``), one row
+a line.
 
 Calendars
 ---------

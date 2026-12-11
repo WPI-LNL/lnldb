@@ -45,6 +45,7 @@ from helpers.mixins import (HasPermOrTestMixin,
                             LoginRequiredMixin)
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
+from .files import uploaded
 from .steps import buttons, tell_crew
 from ..cal import generate_ics
 
@@ -159,7 +160,7 @@ def assignattach(request, id):
         set_revision_comment("Edited attachments", None)
         formset = att_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
-            formset.save()
+            uploaded(formset, request.user)
             event.save()  # saving the event gives the change a revision in its history
             should_send_email = not event.is_test
             if should_send_email:
@@ -200,17 +201,16 @@ def assignattach_external(request, id):
 
     mk_att_formset = inlineformset_factory(Event, EventAttachment, extra=1, exclude=[])
     # mk_att_formset.queryset = mk_att_formset.queryset.filter(externally_uploaded=True)
-    mk_att_formset.form = curry_class(AttachmentForm, event=event, externally_uploaded=True)
+    mk_att_formset.form = curry_class(AttachmentForm, event=event)
 
     if request.method == 'POST':
         set_revision_comment("Edited attachments", None)
         formset = mk_att_formset(request.POST, request.FILES, instance=event,
                                  queryset=EventAttachment.objects.filter(externally_uploaded=True))
         if formset.is_valid():
-            f = formset.save(commit=False)
-            for i in f:
-                i.externally_uploaded = True
-                i.save()
+            uploaded(formset, request.user)
+            EventAttachment.objects.filter(pk__in=[file.pk for file in formset.new_objects]).update(
+                externally_uploaded=True)
             event.save()  # saving the event gives the change a revision in its history
             return HttpResponseRedirect(reverse('my:workorders', ))
     else:
@@ -228,6 +228,8 @@ def download_attachment(request, id, att_id):
     event = get_object_or_404(BaseEvent, pk=id)
     check_can_view(request.user, event)
     att = get_object_or_404(EventAttachment, pk=att_id, event=event)
+    if not att.attachment:
+        return HttpResponseRedirect(att.link)
     return serve_file(request, att.attachment, forced_name=att.file_name)
 
 
@@ -450,6 +452,7 @@ def viewevent(request, id):
     context['orders_lines'] = not event.closed and request.user.has_perm('events.adjust_event_charges', event)
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
+    context['on_crew'] = crew.on_crew(request.user, event)
     context['my_areas'] = crew.areas_of(request.user, event)
     if reports.leads(request.user, event):
         context['my_report_url'] = reports.write_url(event=event)

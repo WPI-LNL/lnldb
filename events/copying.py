@@ -163,15 +163,25 @@ def _copy_positions(event, copy, days, what, parts, positions_from):
 
 
 def _copy_files(event, copy):
-    """Copies of its files, so deleting one event's leaves the other's."""
-    for attachment in event.attachments.all():
+    """Copies of its files, so deleting one event's leaves the other's, and of its patch and pull list. Photos stay with
+    the event they are of."""
+    for row in event.patch.all():
+        row.pk, row.event = None, copy
+        row.save()
+    for row in event.pull_list.all():
+        row.pk, row.event, row.pulled = None, copy, False
+        row.save()
+    for attachment in event.attachments.exclude(type__is_photo=True):
         try:
-            with attachment.attachment.open('rb') as stored:
-                contents = ContentFile(stored.read(), name=os.path.basename(attachment.file_name))
+            contents = None
+            if attachment.attachment:
+                with attachment.attachment.open('rb') as stored:
+                    contents = ContentFile(stored.read(), name=os.path.basename(attachment.file_name))
         except FileNotFoundError:
             continue  # the row outlived its file
-        new = EventAttachment.objects.create(event=copy, attachment=contents, note=attachment.note,
-                                             externally_uploaded=attachment.externally_uploaded)
+        new = EventAttachment.objects.create(
+            event=copy, attachment=contents, link=attachment.link, note=attachment.note, type=attachment.type,
+            externally_uploaded=attachment.externally_uploaded, uploaded_by=attachment.uploaded_by)
         new.for_service.set(attachment.for_service.all())
 
 

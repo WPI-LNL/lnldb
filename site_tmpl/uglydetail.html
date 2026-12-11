@@ -864,37 +864,54 @@
                             {% permission request.user has 'events.event_attachments' of event %}
                                 <a class="btn btn-outline-primary" href="{% url "events:files" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit files</a>
                             {% endpermission %}
+                            {% permission request.user has 'events.event_images' of event %}
+                                <a class="btn btn-outline-secondary" href="{% url 'events:photos' event.id %}">Add photos</a>
+                            {% endpermission %}
                         {% endif %}
                     </div>
-                    <div class="table-responsive">
-                    <table class="table">
+                    <div class="lnl-table-wrap">
+                    <table class="table lnl-table lnl-stack-table">
                         <thead><tr>
-                            <th>Service</th>
-                            <th>Notes</th>
-                            <th>File name</th>
-                            <th>Uploaded by the client</th>
-                            <th></th>
+                            <th scope="col">File</th>
+                            <th scope="col">Kind</th>
+                            <th scope="col">For</th>
+                            <th scope="col">Note</th>
+                            <th scope="col">From</th>
                         </tr></thead>
                         {% for a in event.attachments.all %}
                         <tr>
-                            <td>
-                                {% for s in a.for_service.all %}
-                                {{ s }}{% if not forloop.last %},{% endif %}
-                                {% empty %}
-                                {% endfor %}
-                            </td>
-                            <td>{{ a.note|or_dash }}</td>
-                            <td>{{ a.file_name }}</td>
-                            <td>{{ a.externally_uploaded|yesno:"Yes,No" }}</td>
-                            <td><a class="btn btn-outline-secondary" href="{{ a.attachment.url }}"><i class="bi bi-download" aria-hidden="true"></i> Download</a></td>
+                            <td data-label="File"><a href="{{ a.address }}"{% if not a.attachment %} target="_blank" rel="noopener"{% endif %}><i class="bi bi-{% if a.attachment %}download{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i> {{ a.file_name }}</a></td>
+                            <td data-label="Kind">{{ a.type|or_dash }}{% if a.may_market %} <span class="lnl-tag lnl-tag-ok">May be used for marketing</span>{% endif %}</td>
+                            <td data-label="For">{{ a.for_service.all|join:", "|or_dash }}</td>
+                            <td data-label="Note">{{ a.note|or_dash }}</td>
+                            <td data-label="From">{% if a.externally_uploaded %}The client{% else %}{{ a.uploaded_by|or_dash }}{% endif %}</td>
                         </tr>
-                        
-                        
                         {% empty %}
                         <tr><td colspan="5" class="text-body-secondary">No files yet.</td></tr>
                         {% endfor %}
                     </table>
                     </div>
+                    {% if on_crew or event.patch.exists %}
+                        <div class="lnl-section-head">
+                            <h2 class="lnl-section-title">Patch</h2>
+                            {% if on_crew and not event.closed %}<a class="btn btn-outline-primary" href="{% url 'events:patch' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit patch</a>{% endif %}
+                        </div>
+                        {% if event.patch.exists %}
+                            <div class="lnl-table-wrap"><table class="table lnl-table lnl-stack-table">
+                                <thead><tr><th scope="col">Channel</th><th scope="col">Source</th><th scope="col">Mic or DI</th><th scope="col">Stand</th><th scope="col">Note</th></tr></thead>
+                                {% for row in event.patch.all %}<tr><td data-label="Channel">{{ row.channel }}</td><td data-label="Source">{{ row.source }}</td><td data-label="Mic or DI">{{ row.input|or_dash }}</td><td data-label="Stand">{{ row.stand|or_dash }}</td><td data-label="Note">{{ row.note|or_dash }}</td></tr>{% endfor %}
+                            </table></div>
+                        {% else %}<p class="lnl-empty">Nothing patched yet.</p>{% endif %}
+                    {% endif %}
+                    {% if on_crew or event.pull_list.exists %}
+                        <div class="lnl-section-head">
+                            <h2 class="lnl-section-title">Pull list</h2>
+                            {% if on_crew and not event.closed %}<a class="btn btn-outline-primary" href="{% url 'events:pull-list' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit pull list</a>{% endif %}
+                        </div>
+                        {% if event.pull_list.exists %}
+                            <ul class="list-unstyled">{% for row in event.pull_list.all %}<li><i class="bi bi-{% if row.pulled %}check-square{% else %}square{% endif %}" aria-hidden="true"></i><span class="visually-hidden">{{ row.pulled|yesno:"Pulled,Not pulled" }}: </span> {{ row.quantity }} &times; {{ row.item }}{% if row.note %} <span class="text-body-secondary">{{ row.note }}</span>{% endif %}</li>{% endfor %}</ul>
+                        {% else %}<p class="lnl-empty">Nothing on it yet.</p>{% endif %}
+                    {% endif %}
                 </div>
                 {% if sees_survey %}
                 <div id="survey" class="tab-pane">
