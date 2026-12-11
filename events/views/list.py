@@ -10,7 +10,7 @@ import re
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
-from django.db.models import Count, F, Q
+from django.db.models import Count, Q
 from django.http.response import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls.base import reverse
@@ -131,17 +131,15 @@ def build_redirect(request, **kwargs):
 
 def needs_chief(events):
     """
-    The Needs a chief rule: fewer crew chiefs than the event needs, which is
-    ``ccs_needed`` on a pre-2019 event and one per service category on any.
-
-    The chiefs are counted distinct because the same query joins the services:
-    without it, each chief counts once per service, and an event with two
-    services and one chief looks fully staffed. Kinds that need no crew, such as
-    a rental, are left out.
+    The Needs a chief rule: no lead position at all, or one that is still open.
+    An event says how many it wants by having that many positions. Kinds that
+    need no crew, such as a rental, are left out.
     """
-    return events.filter(kind__needs_crew=True).annotate(num_ccs=Count('ccinstances', distinct=True))\
-        .filter(Q(Event___ccs_needed__gt=F('num_ccs')) |
-                Q(num_ccs__lt=Count('serviceinstance__service__category', distinct=True))).distinct()
+    lead = Q(positions__role__is_lead=True)
+    return events.filter(kind__needs_crew=True).annotate(
+        num_ccs=Count('positions', filter=lead & Q(positions__person__isnull=False), distinct=True),
+        open_leads=Count('positions', filter=lead & Q(positions__person__isnull=True), distinct=True)) \
+        .filter(Q(num_ccs=0) | Q(open_leads__gt=0))
 
 
 def filter_events(request, context, events, start, end, prefetch_org=False, prefetch_cc=False, prefetch_billing=False,
@@ -395,7 +393,7 @@ def findchief(request, start=None, end=None):
             and request.COOKIES['projection'] != 'show'):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
-    events = needs_chief(BaseEvent.objects.filter(state__in=(State.ACCEPTED, State.CONFIRMED))
+    events = needs_chief(BaseEvent.objects.filter(state=State.CONFIRMED)
                          .exclude(Q(closed=True) | Q(cancelled=True)))
 
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')

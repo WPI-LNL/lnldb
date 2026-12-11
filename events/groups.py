@@ -11,6 +11,7 @@ from collections import Counter
 from django.db import transaction
 from django.utils import timezone
 
+from events.crew import join_group
 from events.models import BaseEvent
 from events.states import State
 from events.visibility import can_view, visible_to
@@ -64,6 +65,8 @@ def join(event, group, user):
     event.group = group
     event.billed_in_bulk = bool(group is not None and event.kind.billable and not group.lnl_own)
     event.save()
+    if group is not None:
+        join_group(event)
     sync_lnl_own(event, user)
 
 

@@ -27,6 +27,14 @@
         {% endif %}
         {% if edits and group.notes %}<tr><th>Notes</th><td>{{ group.notes|markdown }}</td></tr>{% endif %}
     </table>
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title">Positions for every event</h2>
+        {% if assigns %}<a class="btn btn-outline-primary" href="{% url 'events:group-positions' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit positions</a>{% endif %}
+    </div>
+    <ul class="list-unstyled">
+        {% for position in positions %}<li>{{ position.role }}{% if position.note %} <span class="text-body-secondary">{{ position.note }}</span>{% endif %}: {{ position.person|default:"open" }}</li>
+        {% empty %}<li class="text-body-secondary">None. Each event has its own.</li>{% endfor %}
+    </ul>
     <div class="lnl-section-head"><h2 class="lnl-section-title">Events</h2></div>
     {% include 'partials/_event_rows.html' with events=events leave=edits csrf_token=csrf_token only %}
 {% endblock %}

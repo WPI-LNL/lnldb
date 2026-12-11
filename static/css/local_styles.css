@@ -234,3 +234,9 @@ td .wmd-input { height: 100px; }
 .lnl-pref-grid .form-check-input:disabled ~ .form-check-label { opacity: 1; color: var(--bs-secondary-color); }
 .lnl-pref-always { color: var(--lnl-faint); font-size: var(--lnl-fs-caption); }
 .lnl-pref-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
+
+/* Check-in and check-out: one column, boxes big enough for a thumb. */
+.lnl-checkin-form { max-width: 28rem; margin: 0 auto; padding: 1rem; }
+.lnl-checkin-form .btn, .lnl-kiosk .btn { min-height: 3rem; display: inline-flex; align-items: center; justify-content: center; }
+.lnl-checkin-form .form-check { padding-top: .6rem; padding-bottom: .6rem; }
+.lnl-checkin-form input:not([type="radio"], [type="checkbox"], [type="submit"]) { min-height: 2.75rem; }

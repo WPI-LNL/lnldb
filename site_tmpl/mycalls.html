@@ -1,0 +1,40 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    Where a person is expected next (events.views.crew.my_calls). Read on a phone more than anywhere else, so each call
+    is a card rather than a table row.
+{% endcomment %}
+
+{% block title %}My calls | Lens and Lights at WPI{% endblock %}
+{% block page_title %}My calls{% endblock %}
+{% block page_actions %}
+    {% if checked_in %}
+        <a class="btn btn-primary" href="{% url 'events:crew-checkout' %}">Check out of {{ checked_in.event }}</a>
+    {% else %}
+        <a class="btn btn-primary" href="{% url 'events:crew-checkin' %}">Check in</a>
+    {% endif %}
+{% endblock %}
+
+{% block page %}
+    {% for record in unfinished %}
+        <div class="alert alert-warning" role="alert">
+            You checked in to {{ record.event }} at {{ record.checkin|when }} and never checked out.
+            <a class="alert-link" href="{% url 'events:fix-checkout' record.pk %}">Say when you left</a>, so you get your hours.
+        </div>
+    {% endfor %}
+    {% for call in calls %}
+        <div class="card mb-3 lnl-form-page">
+            <div class="card-header"><h2 class="card-title"><a href="{% url 'events:detail' call.event.pk %}">{{ call.event.event_name }}</a></h2></div>
+            <div class="card-body">
+                <p class="mb-1"><strong>{{ call.as }}</strong>{% if call.note %} · {{ call.note }}{% endif %}</p>
+                <p class="mb-1">{% if call.called %}Be there at{% else %}From{% endif %} {% if call.event.time_unknown and not call.called %}{{ call.event.datetime_nice }}{% else %}{{ call.at|when }}{% endif %}, {{ call.event.location }}</p>
+                {% for part in call.parts %}
+                    <div class="text-body-secondary">{{ part.name }}: {{ part.start|daterange:part.end }}{% if part.location %}, {{ part.location }}{% endif %}</div>
+                {% endfor %}
+                {% if call.signup %}<a href="{% url 'events:sign-up' call.event.pk %}">Change or cancel</a>{% endif %}
+            </div>
+        </div>
+    {% empty %}
+        <p class="lnl-empty">Nothing coming up. Events you are assigned to, or say you are coming to, show here.</p>
+    {% endfor %}
+{% endblock %}

@@ -184,7 +184,7 @@ def hours_mk(request, eventid):
 
     context['msg'] = "Hours for '%s'" % event.event_name
     if request.method == 'POST':
-        formset = MKHoursForm(event, request.POST)
+        formset = MKHoursForm(event, request.POST, typed_by=user)
         if formset.is_valid():
             formset.save()
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
@@ -220,6 +220,7 @@ def hours_edit(request, eventid, userid):
     if request.method == 'POST':
         formset = EditHoursForm(request.POST, instance=hours)
         if formset.is_valid():
+            hours.typed_by = user
             formset.save()
             return HttpResponseRedirect(reverse("my:hours-list", args=(event.id,)))
     else:
@@ -246,7 +247,7 @@ def hours_bulk(request, eventid):
     context['event'] = event
 
     mk_event_formset = inlineformset_factory(Event, Hours, formset=HoursFormSet, extra=3, exclude=[])
-    mk_event_formset.form = curry_class(MKHoursForm, event=event)
+    mk_event_formset.form = curry_class(MKHoursForm, event=event, typed_by=user)
 
     if request.method == 'POST':
         formset = mk_event_formset(request.POST, instance=event)

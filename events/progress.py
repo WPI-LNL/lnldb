@@ -5,7 +5,6 @@ The event page used to say only "Status: Awaiting Review" and leave the reader
 to know what that asked of whom. This says what happens next and who it is
 waiting on, using the same words the lists and the Billing page use.
 """
-from django.db.models import Count
 from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
@@ -16,23 +15,16 @@ def _plural(n, word):
     return '%d %s%s' % (n, word, '' if n == 1 else 's')
 
 
-def chiefs_needed(event):
+def chiefs_missing(event):
     """
-    How many crew chiefs the event needs, by the Needs a chief list's rule
-    (events.views.list.needs_chief): ``ccs_needed`` on a pre-2019 event, and one
-    per service category on any event. Only the pre-2019 model has
-    ``ccs_needed``, so reading it alone said every event since 2019 needed none.
-    A kind that needs no crew, such as a rental, needs no chief either.
+    How many crew chiefs the event still needs, by the Needs a chief list's rule
+    (events.views.list.needs_chief): its open lead positions, or one if it has no
+    lead position at all. A kind that needs no crew, such as a rental, needs none.
     """
     if not event.kind.needs_crew:
         return 0
-    categories = event.serviceinstance_set.aggregate(n=Count('service__category', distinct=True))['n'] or 0
-    return max(getattr(event, 'ccs_needed', 0) or 0, categories)
-
-
-def chiefs_missing(event):
-    """ How many crew chiefs the event still needs; 0 once it has enough. """
-    return max(chiefs_needed(event) - event.ccinstances.count(), 0)
+    people = [person for person in event.positions.filter(role__is_lead=True).values_list('person', flat=True)]
+    return people.count(None) if people else 1
 
 
 def tab_flags(event, now=None):

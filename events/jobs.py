@@ -8,11 +8,11 @@ from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 
-from data.jobs import every, weekly
+from data.jobs import daily, every, weekly
 from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
-from events import surveys
+from events import checkin, surveys
 from events.live25 import LookupFailed, find_event_id
-from events.models import BaseEvent, Event2019, get_host
+from events.models import BaseEvent, CrewAttendanceRecord, Event2019, Position, get_host
 from events.states import State
 from events.workflow import Refused, move
 
@@ -93,6 +93,44 @@ def missing_payers():
         body='These events are confirmed and happen in the next three weeks, but nobody is set to pay for them. Set the '
              'payer on each one, or tick "LNL\'s own event".\n\n' + lines).send()
     return '%d events have no payer.' % len(events)
+
+
+@every('close-check-ins', minutes=15)
+def close_check_ins():
+    """Check-ins nobody checked out of are closed once check-in ends, and their owner is asked when they left."""
+    closed = 0
+    now = timezone.now()
+    for record in CrewAttendanceRecord.objects.filter(active=True).select_related('event', 'user'):
+        if record.event is not None and checkin.closes_at(record.event) > now:
+            continue
+        if not CrewAttendanceRecord.objects.filter(pk=record.pk, active=True).update(active=False, forgot=True):
+            continue
+        closed += 1
+        if record.event is not None and record.user.email:
+            DefaultLNLEmailGenerator(
+                subject="You didn't check out of %s" % record.event.event_name, to_emails=[record.user.email],
+                body='You checked in to "%s" and never checked out, so your hours are missing. When did you leave?\n\n'
+                     '%s%s' % (record.event.event_name, get_host(),
+                               reverse('events:fix-checkout', args=[record.pk]))).send()
+    return '%d check-ins closed.' % closed if closed else ''
+
+
+@daily('events-with-no-lead', hour=8)
+def no_lead():
+    """Exec hears about confirmed events a week away that still have nobody in charge."""
+    day = timezone.localdate() + datetime.timedelta(days=7)
+    events = BaseEvent.objects.filter(
+        state=State.CONFIRMED, kind__needs_crew=True, datetime_start__date=day).exclude(
+        pk__in=Position.objects.filter(role__is_lead=True, person__isnull=False, event__isnull=False).values('event'))
+    if not events:
+        return ''
+    lines = '\n'.join('- %s, %s: %s%s' % (event.event_name, event.datetime_nice, get_host(),
+                                          reverse('events:detail', args=[event.pk])) for event in events)
+    DefaultLNLEmailGenerator(
+        subject='%d event%s next week with no crew chief' % (len(events), '' if len(events) == 1 else 's'),
+        to_emails=[settings.EMAIL_TARGET_VP_DB],
+        body='These events are a week away and nobody is in charge of them yet.\n\n' + lines).send()
+    return '%d events have no lead.' % len(events)
 
 
 @every('close-events-with-no-bill', minutes=15)

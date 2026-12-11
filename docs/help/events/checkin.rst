@@ -1,84 +1,62 @@
-======================
-Checking into an Event
-======================
+===========================
+Crewing and checking in
+===========================
 
-To obtain credit for both gaining and maintaining active membership, LNL has an electronic system for keeping
-track of the events members attend. Members are expected to check in when they arrive at the event and check out when
-they leave the event.
+Your hours on events count towards becoming and staying an active member. They are recorded when you check out, so check
+in when you arrive and out when you leave. You don't have to be a member yet, and you don't need to sign up first.
 
-You may check into an event beginning at the event’s setup start time and may check out of an event as late as five
-hours after the event’s end time.
+Say you're coming
+-----------------
 
------
+Open a confirmed event and click `I'm coming`. Pick the parts you'll be there for, such as setup or strike, and leave the
+crew chiefs a note if you need to. It only tells them who to expect.
 
-Navigating to the Checkin / Checkout Page
------------------------------------------
-Mobile
-^^^^^^
+`My work` > `My calls` lists where you're expected: the events you have a position on, with your call time, and the ones
+you signed up for.
 
-To check in and out of an event on a mobile device, you can use the `Check In` and `Check Out` buttons located on the
-home page of the LNLDB. Alternatively, you can go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_.
-
-.. image:: ../../_static/img/event-checkin/mobile-checkin.png
-    :align: center
-    :width: 50%
-
-Desktop
-^^^^^^^
-
-To check in and out of an event from desktop, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_.
-
------
-
-Checkin
--------
-
-From the Checkin menu, you must select the event you wish to check into using the radio buttons. Then, click `Submit`
-to check into the event.
-
-.. image:: ../../_static/img/event-checkin/checkin.png
-    :align: center
-    :width: 75%
-
------
-
-Checkout
+Check in
 --------
 
-After clicking on the `Check out` button, verify the hours you were at the event.
+On your phone, go to `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_, or use the button on Home while an event is on. Tap
+`Check in` and pick the event.
 
-.. image:: ../../_static/img/event-checkin/checkout.png
-    :align: center
-    :width: 90%
+Check-in opens when the event's first part starts, which is setup if setup is on its schedule, and closes five hours after
+the last part ends. You can be checked in to one event at a time.
 
-Then enter the amount of time you spent assisting within each service category.
+Check out
+---------
 
-.. image:: ../../_static/img/event-checkin/hours.png
-    :align: center
-    :width: 90%
+1. Tap `Check out`, and correct the times if you need to.
+2. Split your hours between what you helped with, such as lighting and sound. Use `General` for anything else. If you had
+   a position, its hours are already filled in.
 
-.. note::
-    The LNLDB will round to the nearest 15 minutes
+Time is rounded down to the quarter hour.
 
------
+If you forget to check out
+--------------------------
 
-Using the Bulk Checkin Feature
-------------------------------
+The site closes your check-in once the event is over and emails you to ask when you left. Follow the link, or find it
+under `My calls`. A crew chief can answer for you.
 
-.. image:: ../../_static/img/event-checkin/bulk-checkin.png
-    :align: center
+For crew chiefs
+---------------
 
-To open the bulk checkin tool, visit `lnl.wpi.edu/crew <https://lnl.wpi.edu/crew>`_ then click `Open Bulk Checkin`.
-Once you've selected your event, ensure that the entry field is in focus and begin checking people in.
+On the event's `Crew` tab:
 
-To check someone in or out, simply scan or swipe their student ID. If a match is found in our system, their checkin
-status will be toggled automatically. This means that once a crew member has checked in, all they need to do to check
-out is scan or swipe their card again (and vice versa).
+- `Positions` is who does what. Add a row for each job, pick the role and the person, and leave the person empty while
+  it's open. Giving someone a role they aren't active or trained for asks for a reason.
+- You can see who said they're coming, and who is checked in.
+- `When did they leave?` answers for someone who never checked out. `Remove` takes away a check-in that shouldn't be
+  there.
+- `Edit hours` is for correcting hours, or typing them for someone who never checked in.
 
-.. note::
-    To launch this page you will need to be listed as a crew chief for an ongoing event
+Anyone in a position can edit the files and notes for their own area from the event's page.
 
-.. hint::
-    If you get an `Invalid ID` error, this means that the crew member's student ID is not listed in their profile.
+Checking people in by ID card
+-----------------------------
 
-`Last Modified: May 3, 2021`
+On the check-in page, `Open bulk check-in` lets officers and the event's crew chiefs check people in and out by scanning or
+swiping their WPI ID. The first swipe checks them in, the next one checks them out. Nobody is asked how their hours split,
+so correct those afterwards if it matters.
+
+If it says `Invalid ID`, the person's ID number isn't on their profile.

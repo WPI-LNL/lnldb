@@ -17,7 +17,7 @@ from ajax_select.fields import (AutoCompleteSelectField,
                                 AutoCompleteSelectMultipleField)
 from crispy_forms.bootstrap import (FormActions, InlineCheckboxes, InlineRadios, Tab, TabHolder)
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import (HTML, Div, Row, Column, Field, Hidden, Layout, Submit)
+from crispy_forms.layout import (HTML, Div, Field, Hidden, Layout, Submit)
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -30,16 +30,14 @@ from easymde.widgets import EasyMDEEditor
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent,
-                           Category, CCReport, Event, Event2019, EventAttachment, EventCCInstance, EventGroup, EventKind, EventLocation,
+                           Category, CCReport, Event, Event2019, CrewRole, CrewSignup, EventAttachment, EventGroup, EventKind, EventLocation,
                            EventSubtype, Extra,
                            ExtraInstance, Hours, Lighting, Location, LocationRole, Organization, OrganizationTransfer,
-                           OrgBillingVerificationEvent, Program, Projection, Service, ServiceInstance,
+                           OrgBillingVerificationEvent, Position, Program, Projection, Service, ServiceInstance,
                            Sound, StatusChange, SurveyAnswer, SurveyResponse, OfficeHour, Fee, Discount, EventOccurrence, Pricelist)
 from events.states import State
 from events.visibility import Visibility
-from events.widgets import ValueSelectField
 from helpers.form_text import markdown_at_msgs
-from helpers.util import curry_class
 
 # Choices from the old workorder wizard. Unused.
 LIGHT_EXTRAS =Extra.objects.exclude(disappear=True).filter(category__name="Lighting")
@@ -154,15 +152,6 @@ class CrewAssign(forms.ModelForm):
         fields = ("crew",)
 
     crew = make_ajax_field(Event, 'crew', 'Members', plugin_options={'minLength': 3})
-
-
-class CrewChiefAssign(forms.ModelForm):
-    """The crew chief list of a 2012 event. Unused: chiefs are ``EventCCInstance`` rows now (``CCIForm``)."""
-    crew_chief = make_ajax_field(Event, 'crew_chief', 'Members', plugin_options={'minLength': 3})
-
-    class Meta:
-        model = Event
-        fields = ("crew_chief",)
 
 
 class IOrgForm(FieldAccessForm):
@@ -860,10 +849,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
                 'reference_code',
                 Field('description'),
                 DynamicFieldContainer('internal_notes'),
-                HTML('<div style="width: 50%">'),
-                'max_crew',
                 'cancelled_reason',
-                HTML('</div>'),
                 'billed_in_bulk',
                 'entered_into_workday',
                 'send_survey',
@@ -944,7 +930,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         edit_descriptions = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.edit_event_text', instance),
             enable=('event_name', 'location', 'description',
-                    'lighting_reqs', 'sound_reqs', 'proj_reqs', 'otherservice_reqs', 'max_crew')
+                    'lighting_reqs', 'sound_reqs', 'proj_reqs', 'otherservice_reqs')
         )
 
         change_owner = FieldAccessLevel(
@@ -1011,7 +997,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         fields = ('event_name', 'location', 'lnl_contact', 'description', 'internal_notes', 'billing_org',
                   'billed_in_bulk', 'contact', 'org', 'datetime_setup_complete', 'datetime_start',
                   'datetime_end', 'time_unknown', 'lnl_own', 'group', 'program', 'kind', 'subtype', 'visibility',
-                  'entered_into_workday', 'send_survey', 'max_crew','cancelled_reason',
+                  'entered_into_workday', 'send_survey', 'cancelled_reason',
                   'reference_code', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded')
         widgets = {
             'description': EasyMDEEditor(),
@@ -1046,8 +1032,6 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
     datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
     datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
-    max_crew = forms.IntegerField(label="Maximum crew", help_text="Include this to enforce an occupancy limit",
-                                  required=False)
     cancelled_reason = forms.CharField(label="Reason for cancellation", required=False)
     # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
     reference_code = forms.CharField(validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}")], required = False)
@@ -1307,8 +1291,8 @@ class WorkdayForm(forms.ModelForm):
 class MKHoursForm(forms.ModelForm):
     """One person's hours on an event, for a service or category the event has. A person can have only one row per
     category and service; the form refuses a second."""
-    def __init__(self, event, *args, **kwargs):
-        self.event = event
+    def __init__(self, event, *args, typed_by=None, **kwargs):
+        self.event, self.typed_by = event, typed_by
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.form_method = "post"
@@ -1340,7 +1324,8 @@ class MKHoursForm(forms.ModelForm):
         same = Q(category=category, service=service)
         if service is not None:
             same |= Q(service=service)  # the database allows one row per service, whatever its category says
-        if self.event.hours.filter(same, user=user).exclude(pk=self.instance.pk).exists():
+        # An empty row is what an old check-in left behind. It holds nothing, so it gives way.
+        if self.event.hours.filter(same, user=user, hours__isnull=False).exclude(pk=self.instance.pk).exists():
             raise ValidationError("User already has hours for this category/service. Edit those instead")
 
     def save(self, commit=True):
@@ -1348,7 +1333,10 @@ class MKHoursForm(forms.ModelForm):
         if obj.category is None and obj.service is not None:
             obj.category = obj.service.category
         obj.event = self.event
+        if self.has_changed():
+            obj.typed_by = self.typed_by
         if commit:
+            self.event.hours.filter(user=obj.user, hours__isnull=True).exclude(pk=obj.pk).delete()
             obj.save()
         return obj
 
@@ -1402,71 +1390,86 @@ class EditHoursForm(forms.ModelForm):
         fields = ('hours',)
 
 
-class CCIForm(forms.ModelForm):
-    """One crew chief row in the crew chief formset: who, for which service (2012) or category (2019), and, if the
-    chief has their own, where and when setup starts. Both can stay empty: setup is planned as an occurrence named
-    "Setup"."""
-    def __init__(self, event, *args, **kwargs):
-        self.event = event
-        self.helper = FormHelper()
-        self.helper.form_class = "lnl-form-inline"
-        self.helper.template = 'bootstrap/table_inline_formset.html'
-        self.helper.form_tag = False
-        self.helper.layout = Layout(
-            Field('crew_chief', placeholder="Crew Chief", title=""),
-            Field('service' if isinstance(event, Event) else 'category'),
-            Field('setup_location'),
-            Field('setup_start', css_class="dtp"),
-            HTML('<hr>'),
-        )
-        super(CCIForm, self).__init__(*args, **kwargs)
-
-        self.fields['service'].queryset = get_qs_from_event(event)
-        if isinstance(event, Event2019):
-            self.fields['category'].queryset = Category.objects.filter(
-                pk__in=event.serviceinstance_set.values_list('service__category', flat=True))
-
-    def clean(self):
-        cleaned_data = super(CCIForm, self).clean()
-        if cleaned_data.get('category') is None and cleaned_data.get('service') is None:
-            self.add_error('category', 'category/service is a required field')
-            self.add_error('service', 'category/service is a required field')
-        return cleaned_data
-
-    def save(self, commit=True):
-        obj = super(CCIForm, self).save(commit=False)
-        try:
-            obj.category
-        except Category.DoesNotExist:
-            try:
-                obj.category = obj.service.category
-            except Service.DoesNotExist:
-                pass
-        obj.event = self.event
-        if commit:
-            obj.save()
-        return obj
+class PositionForm(forms.ModelForm):
+    """One position on an event, or on a group: the job, who has it, and when they are called. Leave the person empty for
+    an open position. Someone the role isn't meant for (``events.crew.assignment_cautions``) needs a reason."""
+    person = AutoCompleteSelectField('Users', required=False)
+    call_time = forms.SplitDateTimeField(required=False)
 
     class Meta:
-        model = EventCCInstance
-        fields = ('category', 'crew_chief', 'service', 'setup_location', 'setup_start')
+        model = Position
+        fields = ('role', 'person', 'note', 'call_time', 'occurrences', 'override_reason')
+        widgets = {'occurrences': forms.CheckboxSelectMultiple}
 
-    crew_chief = AutoCompleteSelectField('Members', required=True)
-    setup_start = forms.SplitDateTimeField(required=False)
-    setup_location = GroupedModelChoiceField(
-        required=False,
-        queryset=Location.objects.filter(setup_only=True).select_related('building'),
-        group_by_field="building",
-        group_label=lambda group: group.name,
-    )
-    category = ModelChoiceField(queryset=Category.objects.all(), required=False)
-    service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # narrowed to the event's in __init__
+    def __init__(self, parent, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['role'].queryset = CrewRole.objects.filter(Q(active=True) | Q(pk=self.instance.role_id))
+        parts = EventOccurrence.objects.filter(event=parent.pk) if isinstance(parent, BaseEvent) \
+            else EventOccurrence.objects.none()
+        if isinstance(parent, EventGroup):
+            # A group's events each have their own times and parts.
+            del self.fields['call_time'], self.fields['occurrences']
+        elif parts.exists():
+            self.fields['occurrences'].queryset = parts
+            self.fields['occurrences'].label_from_instance = lambda part: part.name
+        else:
+            del self.fields['occurrences']
+
+    def clean(self):
+        from events.crew import assignment_cautions
+        cleaned = super().clean()
+        cautions = assignment_cautions(cleaned.get('role'), cleaned.get('person'))
+        if cautions and not cleaned.get('override_reason'):
+            self.add_error('override_reason', ' '.join(caution.text for caution in cautions) + ' Say why to go ahead.')
+        return cleaned
+
+
+class SignupForm(forms.ModelForm):
+    """ "I'm coming": which parts of the event, and a note for its leads."""
+
+    class Meta:
+        model = CrewSignup
+        fields = ('occurrences', 'note')
+        widgets = {'occurrences': forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        parts = self.instance.event.occurrences.all()
+        if parts:
+            self.fields['occurrences'].queryset = parts
+            self.fields['occurrences'].label = "Which parts?"
+            self.fields['occurrences'].help_text = "Tick none if you aren't sure yet."
+        else:
+            del self.fields['occurrences']
+        self.fields['note'].label = "Anything the crew chiefs should know?"
+        self.fields['note'].required = False
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+
+class AreaNotesForm(forms.Form):
+    """The notes on an event's services in one person's area, a box for each."""
+
+    def __init__(self, *args, services, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.services = {'service_%d' % booked.pk: booked for booked in services}
+        for name, booked in self.services.items():
+            self.fields[name] = forms.CharField(label=str(booked.service), initial=booked.detail, required=False,
+                                                widget=forms.Textarea(attrs={'rows': 4}))
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+    def save(self):
+        for name in self.changed_data:
+            self.services[name].detail = self.cleaned_data[name]
+            self.services[name].save()
 
 
 class AttachmentForm(forms.ModelForm):
-    """One attachment row in the attachments formset, tagged with the event's services it is for."""
+    """One attachment row in the attachments formset, tagged with the event's services it is for. With ``categories``,
+    it has to be for a service in one of those."""
 
-    def __init__(self, event, externally_uploaded=False, *args, **kwargs):
+    def __init__(self, event, externally_uploaded=False, categories=None, *args, **kwargs):
         self.event = event
         self.helper = FormHelper()
         self.helper.form_class = "lnl-form-inline"
@@ -1482,6 +1485,9 @@ class AttachmentForm(forms.ModelForm):
         super(AttachmentForm, self).__init__(*args, **kwargs)
 
         self.fields['for_service'].queryset = get_qs_from_event(event)
+        if categories is not None:
+            self.fields['for_service'].queryset = get_qs_from_event(event).filter(category__in=categories)
+            self.fields['for_service'].required = True
 
     def save(self, commit=True):
         obj = super(AttachmentForm, self).save(commit=False)
@@ -1575,11 +1581,6 @@ class EventOccurrenceForm(forms.ModelForm):
     location = GroupedModelChoiceField(
         queryset=Location.objects.filter(Q(show_in_wo_form=True) | Q(setup_only=True)).select_related('building'),
         required=False, group_by_field="building", group_label=lambda group: group.name)
-
-
-# Views build the crew chief formset themselves:
-# CrewChiefFS = inlineformset_factory(Event, EventCCInstance, extra=3, exclude=[])
-# CrewChiefFS.form = curry_class(CCIForm, event=event)
 
 
 class WorkorderRepeatForm(forms.ModelForm):
@@ -1752,110 +1753,85 @@ class OfficeHoursForm(forms.ModelForm):
 
 
 class CrewCheckinForm(forms.Form):
-    """Pick the event to check in to, from the events on now. Events with a crew limit show the places left."""
+    """Pick the event to check in to, from the events on now. With one, it is already picked."""
 
-    def __init__(self, *args, **kwargs):
-        events = kwargs.pop('events')
-        title = kwargs.pop('title')
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal col-md-6 m-auto"
-        self.helper.form_method = "post"
-        self.helper.form_action = ""
-        self.helper.layout = Layout(
-            HTML('<h2 class="h3">' + title + '</h2><br>'),
-            Field('event'),
-            HTML('<hr>'),
-            FormActions(
-                Submit('save', 'Submit')
-            )
-        )
+    def __init__(self, *args, events, title, **kwargs):
         super(CrewCheckinForm, self).__init__(*args, **kwargs)
-
-        options = []
-        for event in events:
-            if event.max_crew:
-                options.append(
-                    (event.pk, " %s (%i spots remaining)" %
-                     (event.event_name, event.max_crew - event.crew_attendance.filter(active=True).count())))
-            else:
-                options.append((event.pk, " %s" % event.event_name))
-
-        self.fields['event'] = forms.ChoiceField(choices=options, label="Select event", widget=forms.RadioSelect)
+        options = [(str(event.pk), event.event_name) for event in events]
+        self.fields['event'] = forms.ChoiceField(choices=options, label="Select event", widget=forms.RadioSelect,
+                                                 initial=options[0][0] if len(options) == 1 else None)
+        self.helper = FormHelper()
+        self.helper.form_class = "lnl-checkin-form"
+        self.helper.form_method = "post"
+        self.helper.layout = Layout(
+            HTML('<h2 class="h3 mb-3">' + title + '</h2>'),
+            Field('event'),
+            FormActions(Submit('save', 'Check in' if title == 'Check in' else 'Open', css_class='w-100')))
 
 
 class CrewCheckoutForm(forms.Form):
-    """Check-out, step one: confirm the check-in and check-out times. A check-out in the future is refused."""
-    checkin = forms.SplitDateTimeField(required=True, label="Verify checkin time")
-    checkout = forms.SplitDateTimeField(required=True, label="Confirm checkout time")
+    """Check-out, step one: when you came and when you left. A check-out in the future is refused."""
+    checkin = forms.SplitDateTimeField(required=True, label="Came")
+    checkout = forms.SplitDateTimeField(required=True, label="Left")
 
     def __init__(self, *args, **kwargs):
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal container"
-        self.helper.form_method = "post"
-        self.helper.form_action = ""
-        self.helper.layout = Layout(
-            HTML('<br><h2 class="h3">Does this look correct?</h2><p>Review the checkin and checkout times listed '
-                 'below and verify that they are accurate. Once you submit, you will not be able to edit this '
-                 'information.<br><br></p>'),
-            Field('checkin', css_class="control mb-2"),
-            Field('checkout', css_class="control mb-2"),
-            FormActions(
-                Submit('save', 'Confirm')
-            )
-        )
         super(CrewCheckoutForm, self).__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_class = "lnl-checkin-form"
+        self.helper.form_method = "post"
+        self.helper.layout = Layout(
+            HTML('<h2 class="h3 mb-3">Does this look correct?</h2>'),
+            Field('checkin', css_class="mb-2"),
+            Field('checkout', css_class="mb-2"),
+            FormActions(Submit('save', 'Next', css_class='w-100')))
 
     def clean(self):
         cleaned_data = super(CrewCheckoutForm, self).clean()
-        if cleaned_data['checkout'] > timezone.now():
+        came, left = cleaned_data.get('checkin'), cleaned_data.get('checkout')
+        if left and left > timezone.now():
             raise ValidationError('Ha, nice try. Unless you\'ve figured out time travel, you cannot submit a '
                                   'checkout time in the future.')
+        if came and left and left < came:
+            raise ValidationError("You can't have left before you came.")
+        return cleaned_data
 
 
 class CheckoutHoursForm(forms.Form):
-    """Check-out, step two: split the hours worked across the event's service categories (one ``hours_<category>``
-    field each). Optional, but if any are filled in they must add up to the total."""
-    disabled_widget = forms.NumberInput(attrs={'readonly': True, 'step': 0.25})
-    total = forms.DecimalField(label="Total", decimal_places=2, widget=disabled_widget, required=False)
+    """Check-out, step two: what the time went on, one box for each category and one for General. They have to add up to
+    the time between coming and leaving. ``split`` fills them in."""
 
-    def __init__(self, *args, **kwargs):
-        categories = kwargs.pop('categories')
-        self.total_hrs = kwargs.pop('total_hrs')
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal container"
-        self.helper.form_method = "post"
-        self.helper.form_action = ""
-        hour_set = Row(css_class="justify-between")
-        self.helper.layout = Layout(
-            HTML('<br><h2 class="h3">Submit Hours</h2><p>If you\'d like to log the hours you have worked, please '
-                 'indicate which services you helped provide.<br><br></p>'),
-            hour_set,
-            HTML('<hr>'),
-            FormActions(
-                Submit('save', 'Submit')
-            )
-        )
+    def __init__(self, *args, categories, total_hrs, split=None, **kwargs):
         super(CheckoutHoursForm, self).__init__(*args, **kwargs)
+        self.total_hrs = total_hrs
+        self.categories = {'hours_%d' % category.pk: category for category in categories}
+        self.categories['hours_general'] = None
+        split = split or {}
+        for name, category in self.categories.items():
+            self.fields[name] = forms.DecimalField(
+                label=category.name if category else 'General', required=False, min_value=0, decimal_places=2,
+                initial=split.get(category.pk) if category else None,
+                widget=forms.NumberInput(attrs={'step': '0.25', 'inputmode': 'decimal'}))
+        self.helper = FormHelper()
+        self.helper.form_class = "lnl-checkin-form"
+        self.helper.form_method = "post"
+        self.helper.layout = Layout(
+            HTML('<h2 class="h3">What did you work on?</h2>'
+                 '<p>You were here for <strong>%s hours</strong>. Split them between what you helped with. General is '
+                 'for anything else.</p>' % format(total_hrs.normalize(), 'f')),
+            *self.categories,
+            FormActions(Submit('save', 'Check out', css_class='w-100')),
+            HTML('<p class="mt-3 text-center"><a href="?again=1">Change the times</a></p>'))
 
-        self.fields['total'].initial = self.total_hrs
-        for category in categories:
-            self.fields['hours_%s' % category.name] = forms.DecimalField(label=category.name, required=False,
-                                                                         min_value=0)
-            hour_set.fields.append(Column('hours_%s' % category.name, css_class="mx-2"))
-        hour_set.fields.append(Column('total', css_class="mx-2"))
+    def split(self):
+        """``{category or None: hours}`` for what was filled in."""
+        return {category: self.cleaned_data[name] for name, category in self.categories.items()
+                if self.cleaned_data.get(name)}
 
     def clean(self):
         cleaned_data = super(CheckoutHoursForm, self).clean()
-        hour_fields = []
-        for field in self.fields:
-            if "hour" in field:
-                hour_fields.append(field)
-        total = 0
-        for field in hour_fields:
-            if cleaned_data[field]:
-                total += self.cleaned_data[field]
-        if total != self.total_hrs and total > 0:
-            raise ValidationError('Hour totals do not match')
+        if not self.errors and sum(self.split().values()) != self.total_hrs:
+            raise ValidationError('These have to add up to %s hours.' % format(self.total_hrs.normalize(), 'f'))
+        return cleaned_data
 
 
 class BulkCheckinForm(forms.Form):
@@ -1865,22 +1841,22 @@ class BulkCheckinForm(forms.Form):
     id = forms.IntegerField(required=True, label="Scan / swipe student ID", widget=secure_widget)
 
     def __init__(self, *args, **kwargs):
-        event = kwargs.pop('event')
         result = kwargs.pop('result')
-        user_name = kwargs.pop('user_name')
+        # Names are people's own words, so the page escapes them rather than building them into a template
+        self.event_name, self.user_name = kwargs.pop('event'), kwargs.pop('user_name')
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal col-md-8 m-auto"
         self.helper.form_method = 'post'
         self.helper.form_action = ""
         output = HTML("")
         if result == 'checkin-success':
-            output = HTML("<div class='alert alert-success w-75 m-auto'>Welcome " + user_name + "</div>")
+            output = HTML("<div class='alert alert-success w-75 m-auto'>Welcome {{ form.user_name }}</div>")
         elif result == 'checkin-fail':
             output = HTML("<div class='alert alert-danger w-75 m-auto'>Checkin Failed - User is checked into "
                           "another event</div>")
-        elif result == 'checkin-limit':
-            output = HTML("<div class='alert alert-warning w-100 m-auto'>Checkin Failed - This event has reached its "
-                          "crew member or occupancy limit</div>")
+        elif result == 'not-involved':
+            output = HTML("<div class='alert alert-warning w-100 m-auto'>Checkin Failed - Only the people working on "
+                          "this event can check in to it. A crew chief can add their hours afterwards.</div>")
         elif result == 'checkout-success':
             output = HTML("<div class='alert alert-success w-75 m-auto'>Bye. Thanks for your help!</div>")
         elif result == 'fail':
@@ -1889,7 +1865,7 @@ class BulkCheckinForm(forms.Form):
             output = HTML("<div class='alert w-75 m-auto' style='background-color: black; color: white'>"
                           "An unknown error occurred.</div>")
         self.helper.layout = Layout(
-            HTML('<h2 class="h6"><strong>Event:</strong> ' + event + '</h2><br>'),
+            HTML('<h2 class="h6"><strong>Event:</strong> {{ form.event_name }}</h2><br>'),
             Field('id'),
             FormActions(
                 Submit('save', 'Enter', css_class="d-none")

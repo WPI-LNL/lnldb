@@ -1,0 +1,17 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Coming to {{ event }}? | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}I'm coming{% endblock %}
+{% block page_sub %}{{ event }} · {{ event.datetime_nice }} · {{ event.location }}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        <p>This tells the crew chiefs who to expect. It doesn't hold you to anything, and you can turn up without it.</p>
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">{% if mine %}Save{% else %}I'm coming{% endif %}</button>
+        {% if mine %}<button type="submit" name="cancel" value="1" class="btn btn-outline-danger" formnovalidate>I can't make it</button>{% endif %}
+    </form>
+{% endblock %}

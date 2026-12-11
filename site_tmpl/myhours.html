@@ -18,7 +18,7 @@
         <tr>
             <td>{{ hour.user.get_full_name }}</td>
             <td>{{ hour.hours }}</td>
-            <td>{{ hour.category }}</td>
+            <td>{{ hour.category|default:"General" }}</td>
             <td><a href="{% url "my:hours-edit" event.id hour.user.id %}?row={{ hour.id }}">Update</a>
         </tr>
     {% endfor %}

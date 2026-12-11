@@ -862,6 +862,7 @@ class BaseEvent(PolymorphicModel):
             ("accept_event", "Accept an event: say LNL will do it"),
             ("call_rain_plan", "Move an event to its rain location, and back"),
             ("edit_event_groups", "Make programs and groups, and put events in them"),
+            ("assign_positions", "Assign crew chiefs and other crew positions"),
             ("decline_event", "Decline an event"),
             ("can_chief_event", "Can crew chief an event"),
             ("review_event", "Review an event for billing"),
@@ -1257,9 +1258,6 @@ class Event2019(BaseEvent):
         default=True, help_text='Check if the event contact should be emailed the post-event survey after the event'
     )
     survey_sent = models.BooleanField(default=False, help_text='The post-event survey has been sent to the client')
-
-    # The most crew allowed to check in at once. Added during COVID.
-    max_crew = models.PositiveIntegerField(null=True, blank=True)
 
     # The event's booking in 25Live, the university's room scheduler.
     reference_code = models.CharField(max_length=12, null=True, blank=True,
@@ -1988,12 +1986,18 @@ class OrgBillingVerificationEvent(models.Model):
 
 
 class Hours(models.Model):
-    """The hours one person worked on an event, for one service (or category). One row per person and service."""
+    """The hours one person worked on an event in one category, or in none ("General"). One row per person, event and
+    category (or service, on older rows), which ``events.crew.file_hours`` and the hours form see to."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="hours")
     category = models.ForeignKey(Category, on_delete=models.PROTECT, null=True, blank=True, related_name='hours')
     service = models.ForeignKey('Service', on_delete=models.PROTECT, related_name="hours", null=True, blank=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hours")
     hours = models.DecimalField(null=True, max_digits=7, decimal_places=2, blank=True)
+    position = models.ForeignKey('Position', on_delete=models.SET_NULL, null=True, blank=True, related_name='hours',
+                                 editable=False)
+    typed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='+', editable=False,
+                                 help_text="Who typed them, when they didn't come from the person's own check-out.")
 
     def __str__(self):
         return u'%s (%s)' % (self.event, self.user)
@@ -2003,11 +2007,102 @@ class Hours(models.Model):
         ordering = ('event',)
 
 
-class EventCCInstance(models.Model):
-    """One crew chief on an event, for one service, and where and when their setup starts if they have their own.
+class CrewRole(models.Model):
+    """What someone can be on an event: crew chief, LD, A1, rigger. Edited in the admin. Code reads the boxes, never a
+    role's name. A lead is in charge of the event: they assign positions, get the lead notices and owe a report."""
+    name = models.CharField(max_length=48, unique=True)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists. Lowest first.")
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='crew_roles',
+                                 help_text="What their hours count as, and whose files and notes they can edit.")
+    is_lead = models.BooleanField(default=False, help_text="In charge of the event, like a crew chief.")
+    requires_active = models.BooleanField(default=False, help_text="Giving it to someone who isn't an active member "
+                                                                   "asks for a reason.")
+    required_training = models.ForeignKey(
+        'members.TrainingType', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        help_text="Giving it to someone without this training asks for a reason.")
+    active = models.BooleanField(default=True, help_text="Offered for new positions. Untick a role instead of "
+                                                         "deleting it, so past events keep it.")
 
-    An event can have several chiefs, one per service or category. One with a setup time has an entry on calendars.
+    class Meta:
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def default_lead(cls):
+        return cls.objects.filter(is_lead=True, active=True).first() or cls.objects.filter(is_lead=True).first()
+
+
+@reversion.register()
+class Position(models.Model):
+    """One job on an event, and who has it, or nobody while it is open (``events/crew.py``). On a group instead of an
+    event, it is copied onto each of the group's events, and ``from_group`` is what it was copied from."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, null=True, blank=True, related_name='positions')
+    group = models.ForeignKey(EventGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='positions')
+    role = models.ForeignKey(CrewRole, on_delete=models.PROTECT, related_name='positions')
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+                               related_name='positions')
+    note = models.CharField(max_length=128, blank=True, help_text="For a one-off job, or to tell two apart.")
+    call_time = models.DateTimeField(null=True, blank=True, help_text="When to arrive. Hours don't depend on it.")
+    occurrences = models.ManyToManyField('EventOccurrence', blank=True, related_name='positions',
+                                         help_text="The parts of the event they are called for. None means all of it.")
+    override_reason = models.CharField(max_length=255, blank=True,
+                                       help_text="Why this person, when the role asks for someone else.")
+    from_group = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, editable=False,
+                                   related_name='copies')
+
+    class Meta:
+        ordering = ['role__order', 'pk']
+
+    def __str__(self):
+        return '%s%s: %s' % (self.role, ' (%s)' % self.note if self.note else '', self.person or 'open')
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self._sync_chief()
+
+    def _sync_chief(self):
+        """Keep the event's old crew chief rows in step with its leads. Most of the site still reads those."""
+        if self.event_id is None:
+            return
+        chief = EventCCInstance.objects.filter(position=self).first()
+        wanted = self.role.is_lead and self.person_id is not None
+        if chief is not None and (not wanted or chief.crew_chief_id != self.person_id):
+            EventCCInstance.objects.filter(pk=chief.pk).delete()
+            chief = None
+        if wanted and chief is None:
+            category = self.role.category or next(
+                iter(sorted(self.event.categories, key=lambda c: (c.order, c.name))), None) or Category.objects.first()
+            if category is not None:
+                EventCCInstance.objects.create(event=self.event, crew_chief=self.person, category=category,
+                                               position=self)
+
+
+class CrewSignup(models.Model):
+    """Someone who said they are coming to crew an event, so its leads know who to expect. Not binding."""
+    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='signups')
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='crew_signups')
+    occurrences = models.ManyToManyField('EventOccurrence', blank=True, related_name='signups')
+    note = models.CharField(max_length=128, blank=True)
+    signed_up_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['signed_up_on']
+        constraints = [models.UniqueConstraint(fields=['event', 'person'], name='one_signup_per_person_and_event')]
+
+    def __str__(self):
+        return '%s for %s' % (self.person, self.event)
+
+
+class EventCCInstance(models.Model):
+    """One crew chief on an event: the row each lead ``Position`` had before positions. It follows the position until every
+    reader has moved, and code that still makes one gets a position with it.
+
+    Old ones also have a category or service each, and where and when that chief's setup started.
     """
+    position = models.OneToOneField(Position, on_delete=models.CASCADE, null=True, blank=True, editable=False,
+                                    related_name='chief')
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='ccinstances')
     crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ccinstances')
 
@@ -2017,6 +2112,21 @@ class EventCCInstance(models.Model):
     setup_location = models.ForeignKey(Location, on_delete=models.PROTECT, null=True, blank=True,
                                        related_name='ccinstances')
     setup_start = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.position_id is None and CrewRole.default_lead() is not None:
+            position = Position(event=self.event, role=CrewRole.default_lead(), person=self.crew_chief,
+                                note=self.category.name)
+            super(Position, position).save()  # not its own save, which would make a second chief
+            self.position = position
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        position = self.position
+        gone = super().delete(*args, **kwargs)
+        if position is not None:
+            Position.objects.filter(pk=position.pk).delete()
+        return gone
 
     # Calendar entry for the setup (see BaseEvent's cal_* methods).
     def cal_name(self):
@@ -2378,12 +2488,16 @@ class OfficeHour(models.Model):
 
 class CrewAttendanceRecord(models.Model):
     """One crew member's check-in to an event, and their check-out once they leave. ``active`` is true while they
-    are checked in."""
+    are checked in. ``forgot`` marks one nobody checked out of; until someone says when they left, it has no
+    ``checkout`` and gave no hours."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="event_records")
     event = models.ForeignKey(Event2019, on_delete=models.SET_NULL, null=True, related_name="crew_attendance")
     checkin = models.DateTimeField(default=timezone.now)
     checkout = models.DateTimeField(blank=True, null=True)
     active = models.BooleanField(default=True)
+    position = models.ForeignKey('Position', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                 editable=False)
+    forgot = models.BooleanField(default=False, editable=False)
 
     def __str__(self):
-        return self.user.name + " - " + self.event.event_name
+        return '%s - %s' % (self.user.name, self.event.event_name if self.event else 'a deleted event')

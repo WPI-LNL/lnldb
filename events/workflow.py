@@ -106,6 +106,11 @@ def warnings_for(event, to):
                                  False))
         if event.kind.needs_crew and event.state != State.CANCELLED and not event.hours.filter(hours__gt=0).exists():
             found.append(Caution('No hours have been entered.', False))
+        if hasattr(event, 'crew_attendance'):
+            forgot = event.crew_attendance.filter(checkout__isnull=True).count()
+            if forgot:
+                found.append(Caution('%d %s never checked out, so their hours are missing.' % (
+                    forgot, 'person' if forgot == 1 else 'people'), False))
     if event.state == State.CLOSED and event.paid:
         found.append(Caution('It has a paid bill. Reopening unlocks the event but changes nothing about the bill.',
                              True))
@@ -159,7 +164,8 @@ def _after_review(event, user, note):
 
     event.hours.filter(hours__isnull=True).delete()
     if hasattr(event, 'crew_attendance'):
-        event.crew_attendance.filter(active=True).update(active=False)
+        # Anyone still checked in forgot; they or a lead can say when they left.
+        event.crew_attendance.filter(active=True).update(active=False, forgot=True)
     if event.group_id is None:
         record_free_event(event, user, note)  # a group's review looks at what all its events come to
 

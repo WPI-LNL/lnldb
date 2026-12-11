@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from data.models import HomeSection
 from events import home
-from events.models import CCReport, CrewAttendanceRecord, Hours
+from events.models import CCReport, CrewAttendanceRecord, CrewRole, Hours, Position
 from events.states import State
 from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
@@ -264,7 +264,7 @@ class HiddenEventTests(TestCase):
 
 
 class NeedsChiefTests(TestCase):
-    """ One crew chief per service category: an event with some but not all of its chiefs still needs one. """
+    """ An event wants as many leads as it has lead positions, and one if it has none. """
 
     def setUp(self):
         self.now = timezone.now()
@@ -274,8 +274,12 @@ class NeedsChiefTests(TestCase):
         ServiceInstanceFactory(event=self.event)
         ServiceInstanceFactory(event=self.event)     # a second category
 
+    def _position(self, person=None):
+        return Position.objects.create(event=self.event, role=CrewRole.objects.get(name='Crew chief'), person=person)
+
     def test_chiefs_are_counted_once_each_whatever_the_services(self):
-        CCInstanceFactory(event=self.event, crew_chief=_member())
+        self._position(_member())
+        self._position()
         self.assertIn(self.event.pk, needs_chief(BaseEvent.objects.all()).values_list('pk', flat=True))
         self.assertEqual(needs_chief(BaseEvent.objects.all()).get(pk=self.event.pk).num_ccs, 1)
         user = _member('can_chief_event', 'view_events')
@@ -283,20 +287,22 @@ class NeedsChiefTests(TestCase):
 
     def test_fully_staffed_drops_off(self):
         CCInstanceFactory(event=self.event, crew_chief=_member())
-        CCInstanceFactory(event=self.event, crew_chief=_member())
         self.assertNotIn(self.event.pk, needs_chief(BaseEvent.objects.all()).values_list('pk', flat=True))
 
     def test_the_event_page_says_how_many_chiefs_are_missing(self):
+        self._position()
+        second = self._position()
         tone, sentence = next_step(self.event, self.now)
         self.assertEqual(tone, 'attention')
         self.assertIn('Needs 2 more crew chiefs.', sentence)
-        CCInstanceFactory(event=self.event, crew_chief=_member())
+        second.person = _member()
+        second.save()
         self.assertIn('Needs 1 more crew chief.', next_step(self.event, self.now)[1])
-        CCInstanceFactory(event=self.event, crew_chief=_member())
+        self.event.positions.filter(person=None).delete()
         self.assertEqual(next_step(self.event, self.now)[0], 'waiting')
 
     def test_the_tabs_say_what_is_missing_when_it_is_missing(self):
-        self.assertEqual(tab_flags(self.event, self.now), {'crew': '2 needed'})
+        self.assertEqual(tab_flags(self.event, self.now), {'crew': '1 needed'})
         CCInstanceFactory(event=self.event, crew_chief=_member())
         CCInstanceFactory(event=self.event, crew_chief=_member())
         self.assertEqual(tab_flags(self.event, self.now), {})
@@ -314,5 +320,5 @@ class NeedsChiefTests(TestCase):
     def test_the_event_page_shows_it_on_the_tab(self):
         self.client.force_login(_member('view_events'))
         response = self.client.get(reverse('events:detail', args=[self.event.pk]))
-        self.assertContains(response, '<span class="lnl-tag lnl-tag-warn">2 needed</span>', html=True)
+        self.assertContains(response, '<span class="lnl-tag lnl-tag-warn">1 needed</span>', html=True)
         self.assertContains(response, 'lnl-next-step lnl-status-attention')

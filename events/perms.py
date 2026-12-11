@@ -13,7 +13,9 @@ views ask the second, and many ask both with ``or``.
 Who gets what on an event (``BaseEvent``):
 
 - crew chiefs (``ccinstances__crew_chief``): view, edit text and times, attachments, reports, hours, billing
-  details, charges and sensitive notes;
+  details, charges and sensitive notes, and assign positions;
+- anyone in another position (``positions__person``): view it and upload images, and edit the files and notes of
+  their own role's category;
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
   attachments, reports, and fund and billing details;
 - the contact and the client's people, not the person who submitted it: cancel, until the event has happened;
@@ -90,7 +92,13 @@ class CrewChiefPermLogic(AssocUsersCustomPermissionLogic):
              'events.add_event_report', 'events.edit_event_text',
              'events.view_hidden_event', 'events.edit_event_fund',
              'events.view_event_billing', 'events.adjust_event_charges',
-             'events.edit_event_hours', 'events.event_view_sensitive')
+             'events.edit_event_hours', 'events.event_view_sensitive', 'events.assign_positions')
+
+
+class PositionPermLogic(AssocUsersCustomPermissionLogic):
+    """Named positions see the event. Their own area's files and notes are ``events.views.crew.my_area``."""
+    field_name = 'positions__person'
+    perms = ('events.view_events', 'events.view_hidden_event', 'events.event_images')
 
 
 class EventContactPermLogic(AssocUsersCustomPermissionLogic):
@@ -162,6 +170,7 @@ PERMISSION_LOGICS = (
     ('events.BaseEvent', EventContactPermLogic()),
     ('events.BaseEvent', EventCreatorPermLogic()),
     ('events.BaseEvent', LNLContactPermLogic()),
+    ('events.BaseEvent', PositionPermLogic()),
     ('events.BaseEvent', WorkedAtEventPermLogic()),
     ('events.BaseEvent', EventOrgMemberPermLogic()),
     ('events.BaseEvent', EventOrgOwnerPermLogic()),

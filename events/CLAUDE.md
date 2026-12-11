@@ -8,7 +8,8 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 
 - `models.py`: `BaseEvent` and its two subclasses, clients, services and price lists, crew chiefs, hours, reports, attachments, survey, office hours, check-in.
 - `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `views/steps.py`: the pages that make the moves.
-- `views/flow.py`: crew, check-in, details, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
+- `crew.py`: positions, sign-ups, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
+- `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.
 - `perms.py`: the object permission rules. `cal.py`: feeds, calendar JSON and invites. `signals.py`: the "you're a crew chief" notice.
 
@@ -23,7 +24,8 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - **Ask `events/visibility.py` who can see an event**, never the fields: `visible_to(user, events)` for a list, `public(events)` for anything with no login, `can_view(user, event)` for one page. Events start as officers only, and confirming one shows it to whoever its kind says. A new list must filter; warnings count hidden events without naming them. `event_view_sensitive` is a different permission; it shows internal notes, not hidden events. `sensitive` and `test_event` only follow the visibility and kind until they are removed.
 - **Read a kind's boxes, never its name** (`EventKind`: `needs_crew`, `counts_in_stats` and the rest). Kinds are edited in the admin. When code must pick a kind, use `EventKind.for_purpose`. The same goes for projection: `Category.is_projection`, or `events.models.projection_filter`, `events_with_projection` and `projection_only_events`.
 - **A list of events marks the ones with projection** with the site's purple bar: the `projection_marks` template tags, which ask once for the whole list (`models.events_with_projection`). Calling `event.has_projection` in a loop is a query per row. The rules are in `DESIGN.md`, "The two sides".
-- **Crew chiefs are counted distinct.** "Needs a chief" (`views.list.needs_chief`, used by the list, Home and the calendar) joins services and chiefs, so a plain `Count` multiplies them. A 2019 event needs one chief per service category (`progress.chiefs_needed`).
+- **Someone's job on an event is a `Position`**, and its role's boxes say what that means (`CrewRole.is_lead`, `requires_active`, `category`). Never read a role's name. `EventCCInstance` rows follow the lead positions; don't write them in new code. "Needs a chief" is `views.list.needs_chief` and `progress.chiefs_missing`: no lead position, or an open one.
+- **Hours are written at check-out**, by `crew.file_hours`, one row per person, event and category. Checking in makes none. Use it rather than `Hours.objects.create`: the database can't enforce that rule for rows with no service.
 - **Category names are looked up in code** (Lighting, Sound, Projection, Misc, Rigging, Power): the old discount, service icons, check-out hours. Renaming one in the admin changes prices and pages.
 - **Edits notify people.** Editing an event emails the VP list, the Head Projectionist for projection, the Treasurer once reviewed, and chiefs subscribed to the changed fields (`mkedrm.clear_to_send`, the person's Preferences). Test events notify nobody.
 - **Imports from finance go inside functions** (finance imports events at the top). `events/admin.py` is the one top-level exception.
@@ -31,7 +33,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 
 ## Old code
 
-`Event`, the old workorder wizard's back end (`managers.py`, `EventManager`), `WorkorderSubmit`, `CrewChiefAssign`, `EventMeetingForm`, `WorkorderRepeatForm`, the extras widgets, and the watson registrations are unused or read-only. Don't build on them; the events overhaul replaces them. The workorder itself is being rebuilt with that overhaul (see the root CLAUDE.md).
+`Event`, the old workorder wizard's back end (`managers.py`, `EventManager`), `WorkorderSubmit`, `EventMeetingForm`, `WorkorderRepeatForm`, the extras widgets, and the watson registrations are unused or read-only. Don't build on them; the events overhaul replaces them. The workorder itself is being rebuilt with that overhaul (see the root CLAUDE.md).
 
 ## Known oddities (see "Known oddities" in the reference page)
 

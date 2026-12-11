@@ -69,7 +69,7 @@
                 <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
                 <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
                 <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
-                <li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if tab_flags.crew %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.crew }}</span>{% elif event.ccinstances.all %} <span class="lnl-count">{{ event.ccinstances.all|length }}</span>{% endif %}</a></li>
+                <li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if tab_flags.crew %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.crew }}</span>{% elif positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>
                 {% permission request.user has 'events.view_event_reports' of event %}
                     <li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if tab_flags.reports %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.reports }}</span>{% elif event.ccreport_set.all %} <span class="lnl-count">{{ event.ccreport_set.all|length }}</span>{% endif %}</a></li>
                 {% endpermission %}
@@ -413,56 +413,70 @@
                 </div>
                 <div id="crew" class="tab-pane">
                     <div class="lnl-section-head">
-                        <h2 class="lnl-section-title">Crew chiefs</h2>
+                        <h2 class="lnl-section-title">Positions</h2>
                         {% if not event.closed %}
-                            {% permission request.user has 'events.edit_event_hours' of event %}
-                                <a class="btn btn-outline-primary" href="{% url "events:chiefs" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit crew chiefs</a>
+                            {% permission request.user has 'events.assign_positions' of event %}
+                                <a class="btn btn-outline-primary" href="{% url "events:chiefs" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit positions</a>
                             {% endpermission %}
+                            {% if my_areas %}<a class="btn btn-outline-primary" href="{% url 'events:my-area' event.id %}">My area's notes and files</a>{% endif %}
                         {% endif %}
                     </div>
-                    <div class="table-responsive">
-                        <table class="table">
+                    <div class="lnl-table-wrap">
+                        <table class="table lnl-table lnl-stack-table">
                             <thead><tr>
-                                <th>Name</th>
-                                <th>Setup location</th>
-                                <th>Setup time</th>
-                                <th>Category</th>
+                                <th scope="col">Role</th>
+                                <th scope="col">Name</th>
+                                <th scope="col">Called for</th>
+                                <th scope="col">Call time</th>
                             </tr></thead>
-                            {% for cc in event.ccinstances.all %}
-                            <tr>
-                                <td>
-                                    <a href="{% url "accounts:detail" cc.crew_chief.id %}">{{ cc.crew_chief.get_full_name }}</a>
-                                </td>
-                                <td>
-                                    {{ cc.setup_location|or_dash }}
-                                </td>
-                                <td>
-                                    {{ cc.setup_start|when|or_dash }}
-                                </td>
-                                <td>
-                                    {{ cc.category }}
-                                </td>
-                            </tr>
+                            <tbody>
+                            {% for position in positions %}
+                                <tr>
+                                    <td data-label="Role">{{ position.role }}{% if position.note %} <span class="text-body-secondary">{{ position.note }}</span>{% endif %}</td>
+                                    <td data-label="Name">{% if position.person %}<a href="{% url "accounts:detail" position.person.id %}">{{ position.person.get_full_name|default:position.person }}</a>{% else %}<span class="lnl-tag lnl-tag-warn">Open</span>{% endif %}</td>
+                                    <td data-label="Called for">{% for part in position.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% empty %}All of it{% endfor %}</td>
+                                    <td data-label="Call time">{{ position.call_time|when|or_dash }}</td>
+                                </tr>
                             {% empty %}
-                            <tr><td colspan="4" class="text-body-secondary">No crew chiefs yet.</td></tr>
+                                <tr><td colspan="4" class="text-body-secondary">No positions yet.</td></tr>
                             {% endfor %}
+                            </tbody>
                         </table>
                     </div>
-                    {% if event.max_crew %}
+                    {% for cc in event.chiefs_by_setup %}{% if cc.setup_start or cc.setup_location %}
+                        <p class="text-body-secondary mb-1">{{ cc.crew_chief.get_full_name }}'s own setup{% if cc.setup_start %}: {{ cc.setup_start|when }}{% endif %}{% if cc.setup_location %} in {{ cc.setup_location }}{% endif %}</p>
+                    {% endif %}{% endfor %}
+                    {% if signups or can_sign_up %}
                         <div class="lnl-section-head">
-                            <h2 class="lnl-section-title">Crew</h2>
+                            <h2 class="lnl-section-title">Coming <span class="lnl-count">{{ signups|length }}</span></h2>
+                            {% if can_sign_up %}<a class="btn {% if signed_up %}btn-outline-secondary{% else %}btn-primary{% endif %}" href="{% url 'events:sign-up' event.id %}">{% if signed_up %}You're coming{% else %}I'm coming{% endif %}</a>{% endif %}
                         </div>
-                        <table class="lnl-facts-table table">
-                            <tr>
-                                <th>Current crew count</th>
-                                <td>{{ crew_count }}</td>
-                            </tr>
-                            <tr>
-                                <th>Maximum crew</th>
-                                <td>{{ event.max_crew }}</td>
-                            </tr>
-                        </table>
+                        <ul class="list-unstyled">
+                            {% for signup in signups %}
+                                <li>{{ signup.person }} <span class="text-body-secondary">{% for part in signup.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if signup.note %} · {{ signup.note }}{% endif %}</span></li>
+                            {% empty %}<li class="text-body-secondary">Nobody yet. Anyone can also just turn up.</li>{% endfor %}
+                        </ul>
                     {% endif %}
+                    {% permission request.user has 'events.edit_event_hours' of event %}
+                        {% if forgotten %}
+                            <div class="lnl-section-head"><h2 class="lnl-section-title">Never checked out <span class="lnl-count">{{ forgotten|length }}</span></h2></div>
+                            <ul class="list-unstyled">
+                                {% for record in forgotten %}
+                                    <li class="mb-2">{{ record.user }} checked in {{ record.checkin|when }}.
+                                        <a class="btn btn-outline-primary" href="{% url 'events:fix-checkout' record.pk %}">When did they leave?</a></li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                        {% if checked_in %}
+                            <div class="lnl-section-head"><h2 class="lnl-section-title">Checked in now <span class="lnl-count">{{ checked_in|length }}</span></h2></div>
+                            <ul class="list-unstyled">
+                                {% for record in checked_in %}
+                                    <li class="mb-2">{{ record.user }} <span class="text-body-secondary">since {{ record.checkin|when }}</span>
+                                        <form class="d-inline" method="post" action="{% url 'events:remove-checkin' record.pk %}">{% csrf_token %}<button class="btn btn-link" type="submit" onclick="return confirm('Remove this check-in? They get no hours from it.');">Remove</button></form></li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    {% endpermission %}
                 </div>
                 {% permission request.user has 'events.view_event_reports' of event %}
                 <div id="reports" class="tab-pane">
@@ -524,10 +538,10 @@
                                         {% if hour.hours is None %}
                                             Pending
                                         {% else %}
-                                            {{ hour.hours }}
+                                            {{ hour.hours }}{% if hour.typed_by %} <span class="text-body-secondary" title="Not from their own check-out">typed by {{ hour.typed_by }}</span>{% endif %}
                                         {% endif %}
                                 </td>
-                                <td>{{ hour.category }}</td>
+                                <td>{% firstof hour.category hour.service.category "General" %}</td>
                             </tr>
                         {% empty %}
                             <tr><td colspan="3" class="text-body-secondary">No hours yet.</td></tr>

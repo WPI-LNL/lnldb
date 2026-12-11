@@ -105,6 +105,14 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Finds the 25Live page of events with a reservation code
      - Every hour
      - ``events/jobs.py``
+   * - ``close-check-ins``
+     - Closes check-ins nobody checked out of, and emails each person to ask when they left
+     - Every 15 minutes
+     - ``events/jobs.py``
+   * - ``events-with-no-lead``
+     - Emails the VP list the confirmed events a week away with no crew chief
+     - Every day at 8 AM
+     - ``events/jobs.py``
    * - ``missing-payers``
      - Emails the VP list the confirmed events in the next three weeks with no payer
      - Monday at 8 AM

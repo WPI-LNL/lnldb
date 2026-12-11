@@ -1,0 +1,513 @@
+"""Crew: positions and who may have them, sign-ups, checking in and out, forgotten check-outs, and hours."""
+import datetime
+from decimal import Decimal
+
+from django.contrib.auth.models import Group, Permission
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from data.tests.util import ViewTestCase
+from events import crew, groups, jobs, workflow
+from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewRole, CrewSignup, EventAttachment,
+                           EventCCInstance, EventGroup, EventKind, Hours, Position)
+from events.progress import chiefs_missing
+from events.states import State
+from events.views.list import needs_chief
+from events.views.steps import tell_crew
+from events.workflow import Refused
+from members.models import Trainee, Training, TrainingType
+
+from .generators import (CCInstanceFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
+                         ServiceInstanceFactory, UserFactory)
+
+HOUR = datetime.timedelta(hours=1)
+
+
+def role(name):
+    return CrewRole.objects.get(name=name)
+
+
+def person(**values):
+    return UserFactory.create(is_superuser=False, **values)
+
+
+def on_now(**values):
+    now = timezone.now()
+    return Event2019Factory.create(**dict(dict(
+        event_name='Spring Gala', state=State.CONFIRMED, datetime_start=now - 3 * HOUR,
+        datetime_end=now + 2 * HOUR), **values))
+
+
+class Categories:
+    """Lighting and Sound, tied to their roles, as on a site whose roles were seeded after its categories."""
+
+    def setUp(self):
+        super().setUp()
+        self.lighting = Category.objects.create(name='Lighting', order=10)
+        self.sound = Category.objects.create(name='Sound', order=20)
+        CrewRole.objects.filter(name='LD').update(category=self.lighting)
+        CrewRole.objects.filter(name__in=('A1', 'A2')).update(category=self.sound)
+
+    def book(self, event, category):
+        return ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
+
+
+class PositionTests(Categories, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = on_now()
+
+    def test_a_lead_keeps_the_old_chief_row_in_step(self):
+        self.book(self.event, self.sound)
+        first, second = person(), person()
+        position = Position.objects.create(event=self.event, role=role('Crew chief'))
+        self.assertFalse(self.event.ccinstances.exists())
+        position.person = first
+        position.save()
+        self.assertEqual([(c.crew_chief, c.category) for c in self.event.ccinstances.all()], [(first, self.sound)])
+        self.assertTrue(first.has_perm('events.assign_positions', self.event))
+        position.person = second
+        position.save()
+        self.assertEqual([c.crew_chief for c in self.event.ccinstances.all()], [second])
+        position.delete()
+        self.assertFalse(self.event.ccinstances.exists())
+
+    def test_old_code_that_makes_a_chief_gets_a_position(self):
+        chief = CCInstanceFactory.create(event=self.event, crew_chief=person())
+        position = self.event.positions.get()
+        self.assertEqual((position.role.is_lead, position.person), (True, chief.crew_chief))
+        self.assertEqual(EventCCInstance.objects.count(), 1)
+        chief.delete()
+        self.assertFalse(self.event.positions.exists())
+
+    def test_named_positions_see_the_event_and_are_not_in_charge(self):
+        lead, engineer = person(), person()
+        self.event.set_visibility('involved')
+        self.event.save()
+        Position.objects.create(event=self.event, role=role('Crew chief'), person=lead)
+        Position.objects.create(event=self.event, role=role('A1'), person=engineer)
+        self.assertTrue(engineer.has_perm('events.view_hidden_event', self.event))
+        for permission in ('events.assign_positions', 'events.edit_event_hours', 'events.adjust_event_charges'):
+            self.assertTrue(lead.has_perm(permission, self.event))
+            self.assertFalse(engineer.has_perm(permission, self.event))
+        self.assertEqual([c.crew_chief for c in self.event.crew_needing_reports], [lead])
+
+    def test_one_lead_is_enough_unless_more_are_open(self):
+        def short():
+            return needs_chief(BaseEvent.objects.all()).filter(pk=self.event.pk).exists(), chiefs_missing(self.event)
+        for category in (self.lighting, self.sound):
+            self.book(self.event, category)
+        self.assertEqual(short(), (True, 1))
+        Position.objects.create(event=self.event, role=role('Crew chief'), person=person())
+        self.assertEqual(short(), (False, 0))
+        Position.objects.create(event=self.event, role=role('A1'))  # an open named position is not a missing chief
+        self.assertEqual(short(), (False, 0))
+        Position.objects.create(event=self.event, role=role('Crew chief'))
+        self.assertEqual(short(), (True, 1))
+
+    def test_who_a_role_is_meant_for(self):
+        someone = person()
+        self.assertIn('not an active member', crew.assignment_cautions(role('Crew chief'), someone)[0].text)
+        Group.objects.create(name='Active').user_set.add(someone)
+        self.assertEqual(crew.assignment_cautions(role('Crew chief'), someone), [])
+        lift = TrainingType.objects.create(name='Lift')
+        rigger = role('Rigger')
+        rigger.required_training = lift
+        rigger.save()
+        self.assertIn('no valid Lift training', crew.assignment_cautions(rigger, someone)[0].text)
+        today = timezone.localdate()
+        session = Training.objects.create(training_type=lift, date=today, recorded_by=someone)
+        record = Trainee.objects.create(training=session, person=someone)
+        self.assertEqual(crew.assignment_cautions(rigger, someone), [])
+        record.expiration_date = today - datetime.timedelta(days=1)
+        record.save()
+        self.assertEqual(len(crew.assignment_cautions(rigger, someone)), 1)
+
+    def test_two_jobs_clash_only_in_two_places_at_once(self):
+        both = person()
+        start = self.event.datetime_start
+        here = self.event.occurrences.create(name='Sound check', start=start, end=start + HOUR)
+        there = self.event.occurrences.create(name='Load-in', start=start, end=start + HOUR,
+                                              location=LocationFactory.create())
+        later = self.event.occurrences.create(name='Strike', start=start + 2 * HOUR, end=start + 3 * HOUR,
+                                              location=there.location)
+        first = Position.objects.create(event=self.event, role=role('LD'), person=both)
+        second = Position.objects.create(event=self.event, role=role('A1'), person=both)
+        first.occurrences.add(here)
+        second.occurrences.add(later)
+        self.assertEqual(crew.clashes(self.event.positions.all()), [])
+        second.occurrences.add(there)
+        self.assertEqual(len(crew.clashes(self.event.positions.all())), 1)
+
+    def test_telling_a_crew_chief(self):
+        mail.outbox = []
+        chief = person(email='cc@example.com')
+        Position.objects.create(event=self.event, role=role('Crew chief'), person=chief)
+        self.assertEqual([m.to for m in mail.outbox], [['cc@example.com']])
+        self.assertEqual(len(mail.outbox[0].attachments), 2)  # the workorder and the calendar invite
+        chief.preferences.cc_add_subscriptions = []
+        chief.preferences.save()
+        Position.objects.create(event=on_now(), role=role('Crew chief'), person=chief)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_telling_someone_in_a_named_position(self):
+        mail.outbox = []
+        position = Position.objects.create(event=self.event, role=role('A1'), person=person(email='a1@example.com'))
+        self.assertEqual([m.to for m in mail.outbox], [['a1@example.com']])
+        position.note = 'Bring the console files'
+        position.save()
+        self.assertEqual(len(mail.outbox), 1)
+
+
+    def test_everyone_expected_hears_the_event_is_off(self):
+        for name in ('Crew chief', 'A1'):
+            Position.objects.create(event=self.event, role=role(name), person=person(email='%s@x.com' % name[:2]))
+        CrewSignup.objects.create(event=self.event, person=person(email='helper@x.com'))
+        mail.outbox = []
+        tell_crew(self.event, 'Off', 'It is off.')
+        self.assertEqual(mail.outbox[0].bcc, ['A1@x.com', 'Cr@x.com', 'helper@x.com'])
+
+
+class GroupPositionTests(Categories, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = UserFactory.create()
+        self.group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
+        self.shows = [on_now(event_name='Show %d' % number) for number in (1, 2)]
+
+    def people(self):
+        return [[p.person for p in event.positions.all()] for event in self.shows]
+
+    def test_copied_to_events_that_can_then_differ(self):
+        designer, other = person(), person()
+        groups.join(self.shows[0], self.group, self.user)
+        position = Position.objects.create(group=self.group, role=role('LD'), person=designer)
+        crew.save_group_position(position, new=True)
+        groups.join(self.shows[1], self.group, self.user)
+        groups.join(self.shows[1], self.group, self.user)  # joining twice copies once
+        self.assertEqual(self.people(), [[designer], [designer]])
+
+        changed = self.shows[1].positions.get()
+        changed.person = other
+        changed.save()
+        third = person()
+        position.person = third
+        position.save()
+        crew.save_group_position(position, old_person=designer)
+        self.assertEqual(self.people(), [[third], [other]])
+
+
+    def test_one_message_for_the_whole_group(self):
+        for event in self.shows:
+            groups.join(event, self.group, self.user)
+        for name in ('Crew chief', 'LD'):
+            mail.outbox = []
+            position = Position.objects.create(group=self.group, role=role(name), person=person(email='x@example.com'))
+            crew.save_group_position(position, new=True)
+            self.assertEqual([m.subject for m in mail.outbox], ['%s for NSO' % name])
+        self.assertEqual(EventCCInstance.objects.count(), 2)
+
+
+class PositionPageTests(Categories, ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = on_now()
+        self.url = reverse('events:chiefs', args=[self.event.pk])
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+
+    def post(self, *rows, url=None):
+        prefix = 'positions'
+        data = {prefix + '-TOTAL_FORMS': len(rows), prefix + '-INITIAL_FORMS': 0}
+        for index, row in enumerate(rows):
+            data.update({'%s-%d-%s' % (prefix, index, key): value for key, value in row.items()})
+        return self.client.post(url or self.url, data)
+
+    def test_leads_fill_positions_and_others_cannot(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        self.assertOk(self.client.get(self.url))
+        engineer = person()
+        self.assertEqual(self.post({'role': role('A1').pk, 'person': engineer.pk, 'note': 'FOH'}).status_code, 302)
+        self.assertEqual(self.event.positions.get(role__name='A1').person, engineer)
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'FOH')
+
+    def test_an_unusual_choice_asks_why(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        row = {'role': role('Crew chief').pk, 'person': person().pk}
+        self.assertContains(self.post(row), 'Say why to go ahead')
+        self.assertEqual(self.post(dict(row, override_reason='Activation is on Monday')).status_code, 302)
+        self.assertEqual(self.event.positions.get().override_reason, 'Activation is on Monday')
+
+    def test_a_group(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        group = EventGroup.objects.create(name='NSO', payer=OrgFactory.create())
+        groups.join(self.event, group, self.user)
+        url = reverse('events:group-positions', args=[group.pk])
+        self.assertOk(self.client.get(url))
+        self.post({'role': role('LD').pk, 'person': self.user.pk}, url=url)
+        self.assertEqual(self.event.positions.get().person, self.user)
+
+    def test_my_area(self):
+        url = reverse('events:my-area', args=[self.event.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        lights, desk = self.book(self.event, self.lighting), self.book(self.event, self.sound)
+        Position.objects.create(event=self.event, role=role('A1'), person=self.user)
+        page = self.client.get(url)
+        self.assertEqual(list(page.context['notes'].services.values()), [desk])
+        data = {'service_%d' % desk.pk: '24 inputs', 'service_%d' % lights.pk: 'Not mine',
+                'attachments-TOTAL_FORMS': 1, 'attachments-INITIAL_FORMS': 0,
+                'attachments-0-attachment': SimpleUploadedFile('patch.txt', b'patch')}
+        self.assertEqual(self.client.post(url, dict(data, **{'attachments-0-for_service': lights.service_id})).status_code,
+                         200)
+        data['attachments-0-attachment'] = SimpleUploadedFile('patch.txt', b'patch')
+        self.client.post(url, dict(data, **{'attachments-0-for_service': desk.service_id}))
+        desk.refresh_from_db()
+        lights.refresh_from_db()
+        self.assertEqual((desk.detail, lights.detail), ('24 inputs', ''))
+        self.assertEqual(EventAttachment.objects.get().file_name, 'patch.txt')
+
+    def test_signing_up(self):
+        url = reverse('events:sign-up', args=[self.event.pk])
+        setup = self.event.occurrences.create(name='Setup', start=self.event.datetime_start,
+                                              end=self.event.datetime_end)
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), "I'm coming")
+        self.client.post(url, {'occurrences': [setup.pk], 'note': 'Late by ten'})
+        signup = CrewSignup.objects.get()
+        self.assertEqual((signup.person, list(signup.occurrences.all())), (self.user, [setup]))
+        calls = self.client.get(reverse('my:calls'))
+        self.assertContains(calls, 'Spring Gala')
+        self.assertContains(calls, 'Late by ten')
+        self.client.post(url, {'cancel': '1'})
+        self.assertFalse(CrewSignup.objects.exists())
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.REQUESTED)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_my_calls_shows_positions(self):
+        call = timezone.now() + HOUR
+        Position.objects.create(event=self.event, role=role('A1'), person=self.user, call_time=call)
+        page = self.client.get(reverse('my:calls'))
+        self.assertContains(page, 'A1')
+        self.assertContains(page, 'Be there at')
+
+
+class CheckInTests(Categories, ViewTestCase):
+    """ Anyone who can sign in can check in to what they can see, and only check-out makes hours. """
+
+    def setUp(self):
+        super().setUp()
+        self.event = on_now()
+        self.checkin, self.checkout = reverse('events:crew-checkin'), reverse('events:crew-checkout')
+
+    def check_in(self, event=None):
+        return self.client.post(self.checkin, {'event': (event or self.event).pk})
+
+    def check_out(self, hours_back=2):
+        """The first step, coming ``hours_back`` hours ago and leaving now."""
+        left = timezone.localtime().replace(second=0, microsecond=0)
+        came = left - hours_back * HOUR
+        return self.client.post(self.checkout, {
+            'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(), 'checkout_1': left.time()})
+
+    def test_a_new_student_can_check_in_to_a_public_event(self):
+        self.assertFalse(self.user.groups.exists())
+        self.assertRedirects(self.check_in(), reverse('events:crew-tracker'))
+        record = CrewAttendanceRecord.objects.get()
+        self.assertEqual((record.user, record.event, record.active), (self.user, self.event, True))
+        self.assertFalse(Hours.objects.exists())
+        self.assertContains(self.check_in(), 'already checked into')
+
+    def test_what_is_offered(self):
+        BaseEvent.objects.filter(pk=self.event.pk).update(visibility='members')
+        self.assertContains(self.client.get(self.checkin), 'no events available')
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.assertOk(self.client.get(self.checkin))
+        BaseEvent.objects.filter(pk=self.event.pk).update(visibility='involved')
+        self.assertContains(self.client.get(self.checkin), 'no events available')
+        Position.objects.create(event=self.event, role=role('A1'), person=self.user)
+        self.assertEqual(self.check_in().status_code, 302)
+        self.assertEqual(CrewAttendanceRecord.objects.get().position.role, role('A1'))
+
+    def test_one_open_check_in(self):
+        crew.check_in(self.user, self.event)
+        with self.assertRaises(Refused):
+            crew.check_in(self.user, on_now())
+
+    def test_someone_in_one_position_has_it_filled_in(self):
+        self.book(self.event, self.lighting)
+        Position.objects.create(event=self.event, role=role('A1'), person=self.user)
+        self.check_in()
+        form = self.check_out(2).context['form']
+        fields = list(form.fields)
+        self.assertEqual(fields, ['hours_%d' % self.sound.pk, 'hours_%d' % self.lighting.pk, 'hours_general'])
+        self.assertEqual(form.fields[fields[0]].initial, 2)
+
+    def test_a_walk_up_says_what_they_did(self):
+        self.book(self.event, self.lighting)
+        self.check_in()
+        form = self.check_out(2).context['form']
+        self.assertTrue(all(field.initial is None for field in form.fields.values()))
+        lighting = 'hours_%d' % self.lighting.pk
+        self.assertContains(self.client.post(self.checkout, {lighting: 1}), 'add up to 2 hours')
+        self.assertRedirects(self.client.post(self.checkout, {lighting: '1.5', 'hours_general': '0.5'}),
+                             reverse('events:crew-tracker'))
+        rows = {(row.category, row.hours, row.typed_by) for row in Hours.objects.all()}
+        self.assertEqual(rows, {(self.lighting, Decimal('1.5'), None), (None, Decimal('0.5'), None)})
+        self.assertFalse(CrewAttendanceRecord.objects.get().active)
+        self.assertContains(self.client.get(self.checkout), 'Whoops')
+
+    def test_coming_back_adds_to_the_same_row(self):
+        crew.file_hours(self.event, self.user, None, 1)
+        crew.file_hours(self.event, self.user, None, 2)
+        crew.file_hours(self.event, self.user, self.sound, 1)
+        self.assertEqual(sorted((str(row.category), row.hours) for row in Hours.objects.all()),
+                         [('None', 3), ('Sound', 1)])
+
+    def test_an_empty_row_from_before_gives_way(self):
+        Hours.objects.create(event=self.event, user=self.user)
+        crew.file_hours(self.event, self.user, self.sound, 2)
+        self.assertEqual([(row.category, row.hours) for row in Hours.objects.all()], [(self.sound, 2)])
+
+    def test_impossible_times(self):
+        self.check_in()
+        later = timezone.localtime() + HOUR
+        earlier = later - 5 * HOUR
+        for came, left, words in ((earlier, later, 'time travel'), (earlier + HOUR, earlier, 'left before you came')):
+            self.assertContains(self.client.post(self.checkout, {
+                'checkin_0': came.date(), 'checkin_1': came.time(), 'checkout_0': left.date(),
+                'checkout_1': left.time()}), words)
+
+
+class SwipeTests(Categories, ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.event = on_now()
+        self.url = reverse('events:crew-bulk') + '?id=%d' % self.event.pk
+        self.helper = person(student_id=123456789)
+
+    def test_only_officers_and_the_events_leads(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Hmm')
+        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        self.assertOk(self.client.get(self.url))
+        self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Spring Gala')
+
+    def test_in_and_out(self):
+        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        self.assertContains(self.client.post(self.url, {'id': 1}), 'Invalid ID')
+        self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Welcome')
+        self.assertFalse(Hours.objects.exists())
+        CrewAttendanceRecord.objects.update(checkin=timezone.now() - 1.5 * HOUR)
+        self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Bye')
+        self.assertEqual([(row.user, row.category, row.hours) for row in Hours.objects.all()],
+                         [(self.helper, None, Decimal('1.5'))])
+
+    def test_a_card_at_an_event_they_cannot_see(self):
+        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        BaseEvent.objects.filter(pk=self.event.pk).update(visibility='involved')
+        self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Only the people working on')
+        elsewhere = on_now(event_name='Elsewhere')
+        crew.check_in(self.helper, elsewhere)
+        self.assertContains(self.client.post(self.url, {'id': 123456789}), 'another event')
+
+
+class ForgottenTests(Categories, ViewTestCase):
+    """ A forgotten check-out blocks nothing: it closes by itself, and the person or a lead says when they left. """
+
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.event = on_now(datetime_start=now - 10 * HOUR, datetime_end=now - 6 * HOUR)
+        self.record = CrewAttendanceRecord.objects.create(user=self.user, event=self.event, checkin=now - 10 * HOUR)
+        self.url = reverse('events:fix-checkout', args=[self.record.pk])
+
+    def test_closed_once_and_asked_about(self):
+        still_open = CrewAttendanceRecord.objects.create(user=person(), event=on_now())
+        mail.outbox = []
+        self.assertEqual(jobs.close_check_ins(), '1 check-ins closed.')
+        self.assertEqual(jobs.close_check_ins(), '')
+        self.record.refresh_from_db()
+        self.assertEqual((self.record.active, self.record.forgot, self.record.checkout), (False, True, None))
+        self.assertIn(self.url, mail.outbox[0].body)
+        still_open.refresh_from_db()
+        self.assertTrue(still_open.active)
+        self.assertFalse(Hours.objects.exists())
+
+    def fix(self):
+        left = timezone.localtime(self.event.datetime_end)
+        came = timezone.localtime(self.record.checkin)
+        self.client.post(self.url, {'checkin_0': came.date(), 'checkin_1': came.time(),
+                                    'checkout_0': left.date(), 'checkout_1': left.time()})
+        return self.client.post(self.url, {'hours_general': '4'})
+
+    def test_the_person_answers(self):
+        jobs.close_check_ins()
+        self.assertContains(self.client.get(reverse('my:calls')), 'Say when you left')
+        self.fix()
+        self.assertEqual([(row.user, row.hours, row.typed_by) for row in Hours.objects.all()], [(self.user, 4, None)])
+        self.assertFalse(crew.forgotten(self.event).exists())
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_a_lead_answers_for_them(self):
+        jobs.close_check_ins()
+        helper = person()
+        CrewAttendanceRecord.objects.update(user=helper)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_event_hours')))
+        self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'When did they leave?')
+        self.fix()
+        self.assertEqual([(row.user, row.hours, row.typed_by) for row in Hours.objects.all()], [(helper, 4, self.user)])
+
+    def test_review_only_warns(self):
+        BaseEvent.objects.filter(pk=self.event.pk).update(state=State.HAPPENED)
+        event = BaseEvent.objects.get(pk=self.event.pk)
+        texts = [caution.text for caution in workflow.warnings_for(event, State.REVIEWED)]
+        self.assertIn('1 person never checked out, so their hours are missing.', texts)
+        workflow.move(event, State.REVIEWED, self.user)
+        self.record.refresh_from_db()
+        self.assertTrue(self.record.forgot)
+
+    def test_a_lead_removes_a_check_in(self):
+        url = reverse('events:remove-checkin', args=[self.record.pk])
+        self.assertEqual(self.client.post(url).status_code, 403)
+        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        self.client.post(url)
+        self.assertFalse(CrewAttendanceRecord.objects.exists())
+
+
+class TypedHoursTests(Categories, ViewTestCase):
+    def test_say_who_typed_them_and_replace_an_empty_row(self):
+        event = on_now()
+        helper = person()
+        self.book(event, self.sound)
+        Hours.objects.create(event=event, user=helper)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_events', 'edit_event_hours')))
+        response = self.client.post(reverse('events:add-bulk-crew', args=[event.pk]), {
+            'hours-TOTAL_FORMS': 1, 'hours-INITIAL_FORMS': 0, 'hours-0-user': helper.pk, 'hours-0-hours': 3,
+            'hours-0-category': self.sound.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual([(row.user, row.category, row.hours, row.typed_by) for row in Hours.objects.all()],
+                         [(helper, self.sound, 3, self.user)])
+        crew.file_hours(event, helper, None, 1)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))
+        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), 'General')
+
+
+class NoLeadJobTests(TestCase):
+    def test_exec_hears_a_week_ahead(self):
+        noon = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
+        week = noon + datetime.timedelta(days=7)
+
+        def event(name, start, **values):
+            return on_now(event_name=name, datetime_start=start, datetime_end=start + HOUR, **values)
+        event('Nobody yet', week)
+        Position.objects.create(event=event('Staffed', week), role=role('Crew chief'), person=person())
+        event('Later', week + datetime.timedelta(days=1))
+        event('A rental', week, kind=EventKind.objects.get(name='Rental'))
+        mail.outbox = []
+        self.assertEqual(jobs.no_lead(), '1 events have no lead.')
+        self.assertIn('Nobody yet', mail.outbox[0].body)
+        for other in ('Staffed', 'Later', 'A rental'):
+            self.assertNotIn(other, mail.outbox[0].body)

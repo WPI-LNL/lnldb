@@ -5,7 +5,7 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, groups as group_views, flow as flow_views, steps as step_views, mkedrm as mkedrm_views, indices
+from ..views import list as list_views, groups as group_views, crew as crew_views, flow as flow_views, steps as step_views, mkedrm as mkedrm_views, indices
 from pdfs import views as pdf_views
 
 
@@ -99,9 +99,7 @@ urlpatterns = [
         flow_views.rmcrew, name="remove-crew"),
     re_path(r'^(?P<id>[0-9]+)/hours/bulk/$', flow_views.hours_bulk_admin,
         name="add-bulk-crew"),
-    re_path(r'^selfcrew/(?P<id>[0-9]+)/$', flow_views.hours_prefill_self, name="selfcrew"),
-    re_path(r'^crewchief/(?P<id>[0-9a-f]+)/$', flow_views.assigncc, name="chiefs"),
-    re_path(r'^rmcc/(?P<id>[0-9a-f]+)/(?P<user>[0-9a-f]+)/$', flow_views.rmcc, name="remove-chief"),
+    re_path(r'^crewchief/(?P<id>[0-9a-f]+)/$', crew_views.positions, name="chiefs"),
     re_path(r'^attachments/(?P<id>[0-9a-f]+)/$', flow_views.assignattach,
         name="files"),
     re_path(r'^attachments/(?P<id>[0-9]+)/(?P<att_id>[0-9]+)/$', flow_views.download_attachment, name="attachment"),
@@ -110,6 +108,11 @@ urlpatterns = [
     re_path(r'^rentals/(?P<id>[0-9a-f]+)/$', flow_views.rentals, name="rentals"),
     re_path(r'^occurrences/(?P<id>[0-9a-f]+)/$', flow_views.occurrences, name="occurrences"),
     re_path(r'^places/(?P<id>[0-9]+)/$', flow_views.places, name="places"),
+    re_path(r'^groups/(?P<id>[0-9]+)/positions/$', crew_views.group_positions, name="group-positions"),
+    re_path(r'^signup/(?P<id>[0-9]+)/$', crew_views.sign_up, name="sign-up"),
+    re_path(r'^my-area/(?P<id>[0-9]+)/$', crew_views.my_area, name="my-area"),
+    re_path(r'^checkin/(?P<record_id>[0-9]+)/fix/$', crew_views.fix_checkout, name="fix-checkout"),
+    re_path(r'^checkin/(?P<record_id>[0-9]+)/remove/$', crew_views.remove_checkin, name="remove-checkin"),
     re_path(r'^programs/$', group_views.program_list, name="programs"),
     re_path(r'^programs/new/$', group_views.edit_program, name="program-new"),
     re_path(r'^programs/(?P<id>[0-9]+)/$', group_views.program, name="program"),
@@ -142,8 +145,8 @@ urlpatterns = [
     # Multi-bills moved to the finance app; the old list address still takes you there
     re_path(r'^multibills/$', RedirectView.as_view(pattern_name='finance:multibill-list', permanent=False)),
 
-    re_path(r'^crew/self-service/$', flow_views.crew_tracker, name="crew-tracker"),
-    re_path(r'^crew/checkin/$', flow_views.checkin, name="crew-checkin"),
-    re_path(r'^crew/checkout/$', flow_views.checkout, name="crew-checkout"),
-    re_path(r'^crew/bulk/$', flow_views.bulk_checkin, name="crew-bulk"),
+    re_path(r'^crew/self-service/$', crew_views.crew_tracker, name="crew-tracker"),
+    re_path(r'^crew/checkin/$', crew_views.checkin, name="crew-checkin"),
+    re_path(r'^crew/checkout/$', crew_views.checkout, name="crew-checkout"),
+    re_path(r'^crew/bulk/$', crew_views.bulk_checkin, name="crew-bulk"),
 ]

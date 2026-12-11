@@ -1,0 +1,22 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags lnldb_tags %}
+{% comment %}
+    What someone in a named position can edit: the notes and files of their own area (events.views.crew.my_area).
+{% endcomment %}
+
+{% block title %}{{ areas|join:", " }} for {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
+{% block page_title %}{{ areas|join:", " }} notes and files{% endblock %}
+
+{% block page %}
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <h2 class="lnl-section-title">Notes</h2>
+        {% if notes.services %}<div class="lnl-form-page">{% crispy notes %}</div>{% else %}<p class="lnl-empty">No services in your area.</p>{% endif %}
+        <h2 class="lnl-section-title">Files</h2>
+        {% formset_table files add_label="Add a file" for_service="For service" attachment="File" note="Note" %}
+        <button type="submit" class="btn btn-primary">Save changes</button>
+    </form>
+{% endblock %}
+
+{% block extras %}{{ files.media }}{% endblock %}

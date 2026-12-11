@@ -11,18 +11,14 @@ are in ``steps.py``.
 Most views check an object permission (``request.user.has_perm('events.x', event)``); the rules behind those are in
 ``events/perms.py``. A closed event refuses every change except hours and reports.
 """
-from datetime import timedelta
-from decimal import Decimal
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.forms.models import inlineformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils import timezone
 from django.utils.html import escape
 from django.utils.text import slugify
 from django.views.generic import CreateView, DeleteView, UpdateView
@@ -31,27 +27,24 @@ from reversion.models import Version
 
 from accounts.models import UserPreferences
 from data.views import serve_file
-from emails.generators import (ReportReminderEmailGenerator, EventEmailGenerator,
-                               DefaultLNLEmailGenerator as DLEG)
+from emails.generators import (ReportReminderEmailGenerator, EventEmailGenerator)
 from slack.views import cc_report_reminder
 from slack.api import lookup_user, slack_post
 from events.forms import (
-    AttachmentForm, CCIForm, CrewAssign, ExtraForm, InternalReportForm, MKHoursForm,
-                          ServiceInstanceForm, WorkdayForm, CrewCheckinForm,
-                          CrewCheckoutForm, CheckoutHoursForm, BulkCheckinForm, EventLocationForm,
+    AttachmentForm, CrewAssign, ExtraForm, InternalReportForm, MKHoursForm,
+                          WorkdayForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
-from events import checkin as checkin_rules, surveys
+from events import crew, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
 from events.visibility import can_view
 from events.models import (BaseEvent, Category, CCReport, Event,
-                           Event2019, EventArbitrary, EventAttachment, EventCCInstance, EventLocation, LocationRole, ExtraInstance, Hours,
-                           ReportReminder, ServiceInstance, CCR_DELTA, CrewAttendanceRecord, Rental, EventOccurrence)
+                           Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
+                           ReportReminder, Rental, EventOccurrence)
 from helpers.mixins import (ConditionalFormMixin, HasPermOrTestMixin,
                             LoginRequiredMixin, SetFormMsgMixin)
-from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 from pdfs.views import generate_pdfs_standalone
@@ -228,7 +221,7 @@ def hours_bulk_admin(request, id):
     context['oldevent'] = isinstance(event, Event)
 
     mk_hours_formset = inlineformset_factory(BaseEvent, Hours, formset=HoursFormSet, extra=3, exclude=[])
-    mk_hours_formset.form = curry_class(MKHoursForm, event=event)
+    mk_hours_formset.form = curry_class(MKHoursForm, event=event, typed_by=request.user)
 
     if request.method == 'POST':
         formset = mk_hours_formset(request.POST, instance=event)
@@ -240,299 +233,6 @@ def hours_bulk_admin(request, id):
 
     context['formset'] = formset
     return render(request, 'formset_hours_bulk.html', context)
-
-
-@login_required
-@require_GET
-def hours_prefill_self(request, id):
-    """
-    Log the current user as a crew member for an event. This only works once check-in would have opened and will
-    continue to work up until 3 hours after the event. GET requests only.
-    """
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not event.ccinstances.exists():
-        raise PermissionDenied
-    if event.hours.filter(user=request.user).exists():
-        messages.add_message(request, messages.ERROR, 'You already have hours for this event.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if timezone.now() < checkin_rules.opens_at(event):
-        messages.add_message(request, messages.ERROR, 'You cannot use this feature until the event setup has started.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    if timezone.now() > event.datetime_end + timedelta(hours=3):
-        messages.add_message(request, messages.ERROR, 'This feature is disabled 3 hours after the event end time.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    Hours.objects.create(event=event, user=request.user)
-    messages.add_message(request, messages.SUCCESS, 'You have been added as crew for this event.')
-    return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-
-
-@login_required
-@require_GET
-def crew_tracker(request):
-    """ Event checkin / checkout menu for crew members. GET requests only. """
-    context = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True, 'LIGHT_THEME': True}
-    return render(request, 'crew_checkin.html', context)
-
-
-def checkin_events(now=None):
-    """
-    Events crew can check in to now (``events.checkin`` has the times) that aren't full. The check-in page offers these,
-    and Home shows its check-in bar while there are any.
-    """
-    events = checkin_rules.open_events(now)
-    for event in events:
-        if event.max_crew and event.crew_attendance.filter(active=True).count() == event.max_crew:
-            events = events.exclude(pk=event.pk)
-    return events
-
-
-@login_required
-def checkin(request):
-    """ Event checkin page for crew members """
-    context = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True, 'LIGHT_THEME': True}
-
-    if not request.user.is_lnl:
-        raise PermissionDenied
-
-    events = checkin_events()
-    if events.count() == 0:
-        context['page'] = {"title": "There are currently no events available for checkin",
-                           "body": "<a href='" + reverse("events:crew-tracker") + "' class='btn btn-primary'>Back</a>"}
-        return render(request, 'static_page.html', context)
-
-    if request.user.event_records.filter(active=True).exists():
-        context['page'] = {"title": "You are already checked into an event",
-                           "body": "<a href='" + reverse("events:crew-tracker") + "' class='btn btn-primary'>Back</a>"}
-        return render(request, 'static_page.html', context)
-
-    if request.method == 'POST':
-        form = CrewCheckinForm(request.POST, events=events, title="Checkin")
-        if form.is_valid():
-            event = Event2019.objects.get(pk=request.POST['event'])
-            event.crew_attendance.create(user=request.user)
-            if not event.hours.filter(user=request.user).exists():
-                event.hours.create(user=request.user)
-            name = request.user.nickname
-            if not name:
-                name = request.user.first_name
-            messages.success(request, "Welcome, %s. You have checked in successfully!" % name, extra_tags="success")
-            return HttpResponseRedirect(reverse("events:detail", args=[event.pk]))
-    else:
-        form = CrewCheckinForm(events=events, title="Checkin")
-    context['form'] = form
-    return render(request, 'form_crispy_static.html', context)
-
-
-@login_required
-def checkout(request):
-    """ Event checkout page for crew members """
-    context = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True, 'LIGHT_THEME': True,
-               'styles': ".control {\n\tpadding: .375rem .75rem;\n\tfont-size: 1rem;\n\tline-height: 1.5;\n\t"
-                         "border-radius: .25rem;\n\tborder: 1px solid #cde4da;\n\tbackground-clip: padding-box;}"}
-
-    if not request.user.is_lnl:
-        raise PermissionDenied
-
-    record = CrewAttendanceRecord.objects.filter(user=request.user, active=True).first()
-    if record is None:
-        context['page'] = {"title": "Whoops! It appears you haven't checked in yet.",
-                           "body": "<a href='" + reverse("events:crew-tracker") + "' class='btn btn-primary'>Back</a>"}
-        return render(request, 'static_page.html', context)
-
-    categories = []
-    for category in ServiceInstance.objects.filter(event=record.event).values_list('service__category', flat=True) \
-            .distinct():
-        categories.append(Category.objects.get(pk=int(category)))
-
-    if record.checkout:
-        total = checkin_rules.hours_between(record.checkin, record.checkout)
-
-    if request.method == 'POST':
-        if not record.checkout:
-            form = CrewCheckoutForm(request.POST)
-            if form.is_valid():
-                checkin_datetime = timezone.make_aware(timezone.datetime.strptime(
-                    "%s%s" % (request.POST['checkin_0'], request.POST['checkin_1']), "%Y-%m-%d%I:%M %p"))
-                checkout_datetime = timezone.make_aware(timezone.datetime.strptime(
-                    "%s%s" % (request.POST['checkout_0'], request.POST['checkout_1']), "%Y-%m-%d%I:%M %p"))
-                # A check-in time before check-in opened is moved up to it.
-                checkin_datetime = max(checkin_datetime, checkin_rules.opens_at(record.event))
-                record.checkin = checkin_datetime
-                record.checkout = checkout_datetime
-                record.save()
-
-                total = checkin_rules.hours_between(checkin_datetime, checkout_datetime)
-                form = CheckoutHoursForm(categories=categories, total_hrs=total)
-        else:
-            form = CheckoutHoursForm(request.POST, categories=categories, total_hrs=total)
-            if form.is_valid():
-                record.active = False
-                record.save()
-
-                hour_fields = []
-                # One hours field per service category on the event (hours_<category name>).
-                for field in request.POST:
-                    if "hour" in field:
-                        hour_fields.append(field)
-                # Add each non-zero entry to the person's hours for that category.
-                for field in hour_fields:
-                    hour_input = request.POST[field]
-                    if hour_input not in [None, ''] and Decimal(hour_input) != 0:
-                        cat = field.replace('hours_', '')
-                        category = Category.objects.get(name=cat)
-                        mine = Hours.objects.filter(event=record.event, user=request.user)
-                        # The empty row check-in made (no category or hours yet) is turned into this category's row.
-                        placeholder = mine.filter(category__isnull=True, service__isnull=True,
-                                                  hours__isnull=True).first()
-                        if placeholder:
-                            placeholder.category = category
-                            placeholder.hours = 0
-                            placeholder.save()
-                        # Someone can already have several rows in one category, one per service; add to the first.
-                        hour_record = mine.filter(category=category).order_by('pk').first() or \
-                            Hours(event=record.event, user=request.user, category=category)
-                        hour_record.hours = (hour_record.hours or 0) + Decimal(hour_input)
-                        hour_record.save()
-                messages.success(request, "You have successfully checked out!", extra_tags="success")
-                return HttpResponseRedirect(reverse("events:detail", args=[record.event.pk]))
-    else:
-        if not record.checkout:
-            form = CrewCheckoutForm(initial={'checkin': record.checkin, 'checkout': timezone.now()})
-        else:
-            form = CheckoutHoursForm(categories=categories, total_hrs=total)
-    context['form'] = form
-    return render(request, 'form_crispy_static.html', context)
-
-
-@login_required
-def bulk_checkin(request):
-    """ Scan or swipe a registered WPI ID to checkin or checkout of an event as a crew member """
-    context = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True, 'LIGHT_THEME': True}
-
-    if not request.user.is_lnl:
-        raise PermissionDenied
-
-    event_id = request.GET.get('id', None)
-    if event_id:
-        event = get_object_or_404(Event2019, pk=event_id)
-
-        if request.method == 'POST':
-            form = BulkCheckinForm(request.POST, result=None, user_name=None, event=event.event_name)
-            if form.is_valid():
-                student_id = request.POST['id']
-                user = get_user_model().objects.filter(student_id=student_id).first()
-                name = ""
-                if not user:
-                    # No account has this ID number.
-                    result = "fail"
-                else:
-                    existing_checkin = CrewAttendanceRecord.objects.filter(user=user, active=True).first()
-                    if existing_checkin and existing_checkin.event != event:
-                        # Already checked in to another event.
-                        result = "checkin-fail"
-                    else:
-                        # A swipe checks in, or checks out someone already in; a full event takes no one new.
-                        if event.max_crew and event.crew_attendance.filter(active=True).count() == event.max_crew and \
-                                not existing_checkin:
-                            result = "checkin-limit"
-                        else:
-                            record, created = CrewAttendanceRecord.objects.get_or_create(
-                                event=event, user=user, active=True
-                            )
-                            if not created:
-                                record.checkout = timezone.now()
-                                record.active = False
-                                record.save()
-                                result = "checkout-success"
-                            else:
-                                # Checked in: greet them by nickname or first name.
-                                name = user.nickname
-                                if not name:
-                                    name = user.first_name
-                                if not event.hours.filter(user=user).exists():
-                                    # An empty hours row puts them on the crew list; check-out fills it in.
-                                    event.hours.create(user=user)
-                                result = "checkin-success"
-                form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
-        else:
-            form = BulkCheckinForm(result=None, user_name=None, event=event.event_name)
-    else:
-        events = checkin_rules.open_events()
-
-        # Officers see every event on now; crew chiefs only their own.
-        if not is_officer(request.user):
-            events = events.filter(ccinstances__crew_chief=request.user)
-        for event in events:
-            if event.max_crew and event.crew_attendance.filter(active=True).count() == event.max_crew:
-                events = events.exclude(pk=event.pk)
-
-        if events.count() == 0:
-            context['page'] = {"title": "Hmm. We couldn't find any eligible events.",
-                               "body": "<p>If you are not a crew chief, please use the standard checkin / checkout "
-                                       "tools.<br><br></p><a href='" + reverse("events:crew-tracker") +
-                                       "' class='btn btn-primary'>Back</a>"}
-            return render(request, 'static_page.html', context)
-
-        if request.method == 'POST':
-            form = CrewCheckinForm(request.POST, events=events, title="Bulk Checkin")
-            if form.is_valid():
-                event = request.POST['event']
-                return HttpResponseRedirect(reverse("events:crew-bulk") + "?id=" + event)
-        else:
-            form = CrewCheckinForm(events=events, title="Bulk Checkin")
-    context['form'] = form
-    return render(request, 'form_crispy_static.html', context)
-
-
-@login_required
-def rmcc(request, id, user):
-    """
-    Remove a crew chief from an event (pre-2019 events only)
-
-    :param id: The primary key value of the event
-    :param user: The primary key value of the user
-    """
-    event = get_object_or_404(Event, pk=id)
-    if not (request.user.has_perm('events.edit_event_hours') or
-            request.user.has_perm('events.edit_event_hours', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    event.crew_chief.remove(user)
-    return HttpResponseRedirect(reverse("events:chiefs", args=(event.id,)))
-
-
-@login_required
-def assigncc(request, id):
-    """ Assign crew chiefs to an event """
-    context = {}
-
-    event = get_object_or_404(BaseEvent, pk=id)
-
-    if not (request.user.has_perm('events.edit_event_hours') or
-            request.user.has_perm('events.edit_event_hours', event)):
-        raise PermissionDenied
-    if event.closed:
-        messages.add_message(request, messages.ERROR, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    context['event'] = event
-    context['oldevent'] = isinstance(event, Event)
-
-    cc_formset = inlineformset_factory(Event, EventCCInstance, extra=3, exclude=[])
-    cc_formset.form = curry_class(CCIForm, event=event)
-
-    if request.method == 'POST':
-        formset = cc_formset(request.POST, instance=event)
-        if formset.is_valid():
-            formset.save()
-            return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
-    else:
-        formset = cc_formset(instance=event)
-
-    context['formset'] = formset
-
-    return render(request, 'formset_crispy_helpers.html', context)
 
 
 @login_required
@@ -839,8 +539,14 @@ def viewevent(request, id):
     context['tab_flags'] = tab_flags(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)
+    context['positions'] = event.positions.select_related('role', 'person').prefetch_related('occurrences')
+    context['signups'] = event.signups.select_related('person').prefetch_related('occurrences')
+    context['can_sign_up'] = crew.can_sign_up(request.user, event)
+    context['signed_up'] = event.signups.filter(person=request.user).exists()
+    context['my_areas'] = crew.areas_of(request.user, event)
     if isinstance(event, Event2019):
-        context['crew_count'] = event.crew_attendance.filter(active=True).values('user').count()
+        context['checked_in'] = event.crew_attendance.filter(active=True).select_related('user')
+        context['forgotten'] = crew.forgotten(event)
  
     if event.serviceinstance_set.exists():
         context['categorized_services_and_extras'] = {}

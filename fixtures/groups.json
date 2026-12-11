@@ -131,6 +131,11 @@
         "baseevent"
       ],
       [
+        "assign_positions",
+        "events",
+        "baseevent"
+      ],
+      [
         "edit_event_groups",
         "events",
         "baseevent"

@@ -255,6 +255,12 @@ class GroupAdmin(VersionAdmin):
     search_fields = ['name']
 
 
+class CrewRoleAdmin(admin.ModelAdmin):
+    """What someone can be on an event, and what each role asks for."""
+    list_display = ('name', 'order', 'category', 'is_lead', 'requires_active', 'required_training', 'active')
+    list_editable = ('order', 'active')
+
+
 class LocationRoleAdmin(admin.ModelAdmin):
     """What a place can be to an event: main, rain, load-in and so on."""
     list_display = ('name', 'order', 'purpose')
@@ -428,6 +434,7 @@ admin.site.register(models.Discount)
 admin.site.register(models.EventKind, EventKindAdmin)
 admin.site.register(models.Program, GroupAdmin)
 admin.site.register(models.EventGroup, GroupAdmin)
+admin.site.register(models.CrewRole, CrewRoleAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Quote)

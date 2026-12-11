@@ -10,6 +10,7 @@ app_name = 'lnldb'
 
 # prefix: /my/
 urlpatterns = [
+    re_path(r'^calls/$', views.crew.my_calls, name="calls"),
     re_path(r'^workorders/$', views.my.mywo, name="workorders"),
     re_path(r'^workorders/attach/(?P<id>[0-9]+)/$', views.flow.assignattach_external, name="event-attach"),
 

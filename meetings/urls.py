@@ -12,7 +12,6 @@ urlpatterns = [
     re_path(r'^page/(?P<page>\d+)/$', views.listattendance, name="list_bypage"),
     re_path(r'^(?P<mtg_id>\d+)/', include([
         re_path(r'^$', views.viewattendance, name="detail"),
-        re_path(r'^addchief/(?P<event_id>\d+)/$', views.updateevent, name="addchief"),
         re_path(r'^edit/$', views.editattendance, name="edit"),
         re_path(r'^remind/mtg/$', views.mknotice, name="email"),
         re_path(r'^remind/cc/$', views.mkccnotice, name="cc-email"),

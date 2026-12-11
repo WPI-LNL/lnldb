@@ -2,7 +2,7 @@
 
 The server runs one command, ``manage.py run_scheduled_jobs``, every 15 minutes. It runs the jobs that are due and
 remembers when each last ran (``data.models.JobRun``). Adding a job is a code change and never a server change: write
-it in the app's ``jobs.py`` with ``@every`` or ``@weekly``, and add it to the table in ``docs/develop/deploy.rst``.
+it in the app's ``jobs.py`` with ``@every``, ``@daily`` or ``@weekly``, and add it to the table in ``docs/develop/deploy.rst``.
 
 Every job must be safe to run twice, because a run can be interrupted: check whether the work is already done (the
 event already happened, the email already sent) instead of trusting that this is the first time. A job returns a short
@@ -77,6 +77,20 @@ def weekly(name, weekday, hour):
     return register
 
 
+def daily(name, hour):
+    """A job for a time of day. It runs once, on the first run of the command after that time."""
+    def due(last, now):
+        latest = timezone.localtime(now).replace(hour=hour, minute=0, second=0, microsecond=0)
+        if latest > now:
+            latest -= datetime.timedelta(days=1)
+        return last is not None and last < latest
+
+    def register(function):
+        _jobs[name] = Job(name, function, 'every day at %d:00' % hour, due)
+        return function
+    return register
+
+
 def all_jobs():
     """Every job there is, by name."""
     autodiscover_modules('jobs')
@@ -118,7 +132,7 @@ def run_due(now=None, only=None):
                 continue
         elif not job.is_due(record.started, now):
             if new:
-                record.started = now  # a weekly job counts from here
+                record.started = now  # a daily or weekly job counts from here
                 record.save()
             continue
         record.started, record.finished = now, None

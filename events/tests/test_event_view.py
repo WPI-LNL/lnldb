@@ -1,7 +1,6 @@
 import logging
-import zoneinfo
 from django.urls import reverse
-from django.contrib.auth.models import Permission, Group
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
@@ -14,8 +13,8 @@ from data.tests.util import ViewTestCase
 from finance.models import Billing
 from django.utils import timezone
 
-from .generators import CCReportFactory, EventFactory, Event2019Factory, UserFactory, OrgFactory, CCInstanceFactory, \
-    ServiceFactory, LocationFactory, ServiceInstanceFactory
+from .generators import CCReportFactory, EventFactory, Event2019Factory, OrgFactory, CCInstanceFactory, \
+    ServiceFactory, ServiceInstanceFactory
 from .. import models, lookups, cal
 from ..templatetags import append_get, at_event_linking, gpa_scale_emoji
 
@@ -107,7 +106,6 @@ class EventBasicViewTest(ViewTestCase):
             "location": str(booth.pk),
             "description": "A new test event for stuff",
             "internal_notes": "",
-            "max_crew": 1,
             "billed_in_bulk": False,
             "sensitive": False,
             "test_event": True,
@@ -181,7 +179,6 @@ class EventBasicViewTest(ViewTestCase):
             "location": str(booth.pk),
             "description": "A new test event for stuff",
             "internal_notes": "",
-            "max_crew": 1,
             "billed_in_bulk": False,
             "sensitive": False,
             "test_event": True,
@@ -305,7 +302,6 @@ class EventBasicViewTest(ViewTestCase):
             "location": str(booth.pk),
             "description": "A new test event for stuff",
             "internal_notes": "",
-            "max_crew": 1,
             "billed_in_bulk": False,
             "sensitive": False,
             "test_event": True,
@@ -410,7 +406,6 @@ class EventBasicViewTest(ViewTestCase):
             "location": str(booth.pk),
             "description": "A new test event for stuff",
             "internal_notes": "",
-            "max_crew": 1,
             "billed_in_bulk": False,
             "sensitive": False,
             "test_event": True,
@@ -683,384 +678,22 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:add-bulk-crew", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]))
 
-    def test_hours_prefill(self):
-        self.setup()
-
-        # Should not be allowed to POST data
-        self.assertOk(self.client.post(reverse("events:selfcrew", args=[self.e.pk])), 405)
-
-        # No ccs means not allowed
-        self.assertOk(self.client.get(reverse("events:selfcrew", args=[self.e.pk])), 403)
-
-        building = models.Building.objects.create(name="Morgan Hall", shortname="Morgan")
-        location = models.Location.objects.create(name="Best Dorm", building=building)
-        cc = CCInstanceFactory.create(crew_chief=self.user, setup_location=location, event=self.e,
-                                      setup_start=timezone.now() + timezone.timedelta(hours=1))
-
-        # Will need view_event permissions to redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        # Should redirect with message indicating that event has not started yet
-        self.assertRedirects(self.client.get(reverse("events:selfcrew", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        cc.setup_start = timezone.now()
-        cc.save()
-        self.e.datetime_end = timezone.now() + timezone.timedelta(days=-1)
-        self.e.save()
-
-        # Should redirect with message indicating that event has ended
-        self.assertRedirects(self.client.get(reverse("events:selfcrew", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.datetime_end = timezone.now()
-        self.e.save()
-
-        # Check that hour object created successfully
-        self.assertFalse(self.e.hours.filter(user=self.user).exists())
-
-        self.assertRedirects(self.client.get(reverse("events:selfcrew", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.assertTrue(self.e.hours.filter(user=self.user).exists())
-
-        # Should redirect right away as hours have already been recorded for this user
-        self.assertRedirects(self.client.get(reverse("events:selfcrew", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.assertEqual(self.e.hours.filter(user=self.user).count(), 1)
-
     def test_crew_tracker(self):
         self.assertOk(self.client.get(reverse("events:crew-tracker")))
 
         # Ensure POST is not permitted
         self.assertOk(self.client.post(reverse("events:crew-tracker")), 405)
 
-    def test_checkin(self):
+    def test_positions_page_on_a_closed_event(self):
         self.setup()
-
-        # Only LNL members should be permitted to check-in
-        self.assertOk(self.client.get(reverse("events:crew-checkin")), 403)
-
-        Group.objects.create(name="Active").user_set.add(self.user)
-
-        self.assertContains(self.client.get(reverse("events:crew-checkin")), "There are currently no events available "
-                                                                             "for checkin")
-
-        # Only Event 2019 events support checkin
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e3, setup_start=timezone.now())
-        self.e3.datetime_end = timezone.now() + timezone.timedelta(hours=2)
-        self.e3.approved = True
-        self.e3.max_crew = 2
-        self.e3.save()
-
-        self.assertOk(self.client.get(reverse("events:crew-checkin")))
-
-        invalid_data = {
-            "event": "",
-            "save": "Submit"
-        }
-
-        self.assertOk(self.client.post(reverse("events:crew-checkin"), invalid_data))
-
-        # Check with valid data
-        valid_data = {
-            "event": self.e3.pk,
-            "save": "Submit"
-        }
-
-        # Will need view_events permission on redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertRedirects(self.client.post(reverse("events:crew-checkin"), valid_data),
-                             reverse("events:detail", args=[self.e3.pk]))
-        self.assertTrue(self.e3.hours.filter(user=self.user).exists())
-        self.assertEqual(models.CrewAttendanceRecord.objects.filter(active=True, user=self.user).count(), 1)
-
-        # Check that we cannot checkin again until we have checked out
-        self.assertContains(self.client.post(reverse("events:crew-checkin"), valid_data), "You are already checked "
-                                                                                          "into an event")
-
-        record = models.CrewAttendanceRecord.objects.get(active=True, user=self.user)
-        record.active = False
-        record.save()
-
-        user2 = UserFactory.create(password="123")
-        models.CrewAttendanceRecord.objects.create(event=self.e3, user=user2, active=True)
-
-        self.e3.max_crew = 1
-        self.e3.save()
-
-        # Check that once max_crew limit has been reached, user can no longer check in (if all events full, show this)
-        self.assertContains(self.client.get(reverse("events:crew-checkin")), "There are currently no events available "
-                                                                             "for checkin")
-
-    def test_checkout(self):
-        self.setup()
-
-        # Only LNL members should be permitted to check-out
-        self.assertOk(self.client.get(reverse("events:crew-checkout")), 403)
-
-        Group.objects.create(name="Active").user_set.add(self.user)
-
-        # Return error if there is no checkin record
-        self.assertContains(self.client.get(reverse("events:crew-checkout")), "Whoops!")
-
-        # Check with EST because datepicker will localize
-        tz = zoneinfo.ZoneInfo('US/Eastern')
-        past_time = timezone.datetime.strptime('2020-01-01T00:00:00', '%Y-%m-%dT%H:%M:%S').replace(tzinfo=tz)
-        setup_start = timezone.datetime.strptime('2020-01-01T01:00:00', '%Y-%m-%dT%H:%M:%S').replace(tzinfo=tz)
-        checkin_time = timezone.datetime.strptime('2020-01-01T02:00:00', '%Y-%m-%dT%H:%M:%S').replace(tzinfo=tz)
-
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e3, setup_start=setup_start)
-        category = models.Category.objects.create(name="Lighting")
-        service = ServiceFactory.create(category=category)
-        models.ServiceInstance.objects.create(service=service, event=self.e3)
-        record = models.CrewAttendanceRecord.objects.create(user=self.user, event=self.e3, checkin=checkin_time,
-                                                            active=True)
-        self.e3.hours.create(user=self.user)
-        self.e3.save()
-
-        # Display checkin / checkout review summary
-        self.assertOk(self.client.get(reverse("events:crew-checkout")))
-
-        # Check for basic funny business when checking out (i.e. checkout time should never be in the future)
-        future_date = timezone.now() + timezone.timedelta(minutes=1)
-        invalid_data = {
-            "checkin_0": checkin_time.strftime('%Y-%m-%d'),
-            "checkin_1": checkin_time.strftime('%I:%M %p'),
-            "checkout_0": future_date.strftime('%Y-%m-%d'),
-            "checkout_1": future_date.strftime('%I:%M %p'),
-            "save": "Confirm"
-        }
-        self.assertContains(self.client.post(reverse("events:crew-checkout"), invalid_data), "Does this look correct?")
-
-        checkout_time = timezone.datetime.strptime('2020-01-01T12:00:00', '%Y-%m-%dT%H:%M:%S').replace(tzinfo=tz)
-        valid_data = {
-            "checkin_0": past_time.strftime('%Y-%m-%d'),
-            "checkin_1": past_time.strftime('%I:%M %p'),
-            "checkout_0": checkout_time.strftime('%Y-%m-%d'),
-            "checkout_1": checkout_time.strftime('%I:%M %p'),
-            "save": "Confirm"
-        }
-        self.assertContains(self.client.post(reverse("events:crew-checkout"), valid_data), "Hours")
-        record.refresh_from_db()
-        self.assertIsNotNone(record.checkout)
-
-        # The hour summary should be the new state of the page
-        self.assertContains(self.client.get(reverse("events:crew-checkout")), "Hours")
-
-        # Submitting hours should be optional, but check that when included, information is accurate
-        # When someone tries to change the checkin time to before the setup start, the date is set to the setup start
-        invalid_hours = {
-            "hours_Lighting": 2,
-            "total": 11,
-            "save": "Submit"
-        }
-        self.assertOk(self.client.post(reverse("events:crew-checkout"), invalid_hours))
-
-        # If hours are all set to 0 or missing, do not update hours
-        no_hours = {
-            "hours_Lighting": 0,
-            "total": 11,
-            "save": "Submit"
-        }
-
-        # Will need view_events permission for redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.assertRedirects(self.client.post(reverse("events:crew-checkout"), no_hours),
-                             reverse("events:detail", args=[self.e3.pk]))
-        self.assertFalse(self.e3.hours.filter(user=self.user, hours=11).exists())
-
-        record.active = True
-        record.save()
-
-        valid_hours = {
-            "hours_Lighting": 11,
-            "total": 11,
-            "save": "Submit"
-        }
-        self.assertRedirects(self.client.post(reverse("events:crew-checkout"), valid_hours),
-                             reverse("events:detail", args=[self.e3.pk]))
-        self.assertTrue(self.e3.hours.filter(user=self.user, hours=11).exists())
-
-        # Check that we cannot checkout again without checking in first
-        self.assertContains(self.client.get(reverse("events:crew-checkout")), "Whoops!")
-
-        record.active = True
-        record.save()
-
-        # Check that we add to the hours instead of creating a new record the next time
-        self.assertRedirects(self.client.post(reverse("events:crew-checkout"), valid_hours),
-                             reverse("events:detail", args=[self.e3.pk]))
-        self.assertTrue(self.e3.hours.filter(user=self.user, hours=22).exists())
-
-    def test_bulk_checkin(self):
-        self.setup()
-
-        # Only LNL members should be permitted to use this tool
-        self.assertOk(self.client.get(reverse("events:crew-bulk")), 403)
-
-        Group.objects.create(name="Active").user_set.add(self.user)
-
-        # Display message when there are no events the user is a CC for (and is not an officer)
-        self.assertContains(self.client.get(reverse("events:crew-bulk")), "Hmm")
-
-        # Only 2019 Events support this feature
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e3, setup_start=timezone.now())
-        self.e3.datetime_end = timezone.now() + timezone.timedelta(hours=2)
-        self.e3.max_crew = 1
-        self.e3.approved = True
-        self.e3.save()
-
-        self.assertContains(self.client.get(reverse("events:crew-bulk")), "Select event")
-
-        # Select an event and reload the page with its id
-        data = {
-            "event": self.e3.pk,
-            "save": "Submit"
-        }
-
-        self.assertRedirects(self.client.post(reverse("events:crew-bulk"), data),
-                             reverse("events:crew-bulk") + "?id=" + str(self.e3.pk))
-
-        self.user.student_id = 123456789
-        self.user.save()
-
-        url = reverse("events:crew-bulk") + "?id=" + str(self.e3.pk)
-
-        # Check that when Student ID does not match a user we get an "invalid" message
-        invalid_scan = {
-            "id": 987654321,
-            "save": "Enter"
-        }
-        self.assertContains(self.client.post(url, invalid_scan), "Invalid")
-
-        valid_scan = {
-            "id": 123456789,
-            "save": "Enter"
-        }
-        # Check that we are checked in ok
-        self.assertIn(b"Welcome", self.client.post(url, valid_scan).content)
-        self.assertTrue(self.e3.crew_attendance.filter(active=True, user=self.user).exists())
-
-        # Check that checkout works ok next
-        self.assertIn(b"Bye", self.client.post(url, valid_scan).content)
-        self.assertFalse(self.e3.crew_attendance.filter(active=True, user=self.user).exists())
-
-        second_event = Event2019Factory.create(event_name="Some other test event")
-        second_record = models.CrewAttendanceRecord.objects.create(event=second_event, user=self.user, active=True)
-
-        # Check that if user is checked in elsewhere that they cannot check in here
-        self.assertIn(b"Checkin Failed", self.client.post(url, valid_scan).content)
-
-        second_record.event = self.e3
-        second_record.user = UserFactory.create(password="456")
-        second_record.save()
-
-        # Check that if crew limit is reached we cannot checkin
-        self.assertIn(b"limit", self.client.post(url, valid_scan).content)
-
-        # TODO: Valid swipe
-        # TODO: Invalid swipe
-
-    def test_rmcc(self):
-        self.setup()
-
-        # By default, user should not have permission to remove CC
-        self.assertOk(self.client.get(reverse("events:remove-chief", args=[self.e.pk, self.user.pk])), 403)
-
-        permission = Permission.objects.get(codename="edit_event_hours")
-        self.user.user_permissions.add(permission)
-
-        # Will need view_events permission on redirects
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        CCInstanceFactory(event=self.e, crew_chief=self.user)
-        self.e.closed = True
-        self.e.save()
-
-        # If event is closed, return to detail page
-        self.assertRedirects(self.client.get(reverse("events:remove-chief", args=[self.e.pk, self.user.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.closed = False
-        self.e.save()
-
-        self.assertRedirects(self.client.get(reverse("events:remove-chief", args=[self.e.pk, self.user.pk])),
-                             reverse("events:chiefs", args=[self.e.pk]))
-        self.assertNotIn(self.user, self.e.crew_chief.all())
-
-    def test_assigncc(self):
-        self.setup()
-
-        category = models.Category.objects.create(name="Lighting")
-        l1 = models.Lighting.objects.create(shortname="L1", longname="Lighting", base_cost=1000.00, addtl_cost=1.00,
-                                            category=category)
-        l2 = ServiceFactory(shortname="L2", longname="More Lighting", category=category)
-        models.ServiceInstance.objects.create(event=self.e3, service=l2)
-        self.e.lighting = l1
-        self.e.save()
-        location = LocationFactory(name="Office", setup_only=True)
-
-        # By default, user should not have permission to assign a CC
-        self.assertOk(self.client.get(reverse("events:chiefs", args=[self.e.pk])), 403)
-
-        permission = Permission.objects.get(codename="edit_event_hours")
-        self.user.user_permissions.add(permission)
-
-        # Will need view event permissions for redirect
-        permission = Permission.objects.get(codename="view_events")
-        self.user.user_permissions.add(permission)
-
-        self.e.closed = True
-        self.e.save()
-
-        # If event is closed return to detail page
-        self.assertRedirects(self.client.get(reverse("events:chiefs", args=[self.e.pk])),
-                             reverse("events:detail", args=[self.e.pk]))
-
-        self.e.closed = False
-        self.e.save()
-
-        # Check that page loads ok
-        self.assertOk(self.client.get(reverse("events:chiefs", args=[self.e.pk])))
-
-        # Check that we can add new crew chief
-        event_data = {
-            "ccinstances-TOTAL_FORMS": 1,
-            "ccinstances-INITIAL_FORMS": 0,
-            "ccinstances-MIN_NUM_FORMS": 0,
-            "ccinstances-MAX_NUM_FORMS": 1000,
-            "ccinstances-0-crew_chief": str(self.user.pk),
-            "ccinstances-0-service": str(l1.pk),
-            "ccinstances-0-setup_location": str(location.pk),
-            "ccinstances-0-setup_start_0": timezone.now().date(),
-            "ccinstances-0-setup_start_1": timezone.now().time()
-        }
-        self.assertRedirects(self.client.post(reverse("events:chiefs", args=[self.e.pk]), event_data),
-                             reverse("events:detail", args=[self.e.pk]))
-        self.assertTrue(models.EventCCInstance.objects.filter(crew_chief=self.user, event=self.e).exists())
-
-        event2019_data = {
-            "ccinstances-TOTAL_FORMS": 1,
-            "ccinstances-INITIAL_FORMS": 0,
-            "ccinstances-MIN_NUM_FORMS": 0,
-            "ccinstances-MAX_NUM_FORMS": 1000,
-            "ccinstances-0-crew_chief": str(self.user.pk),
-            "ccinstances-0-category": str(category.pk),
-            "ccinstances-0-setup_location": str(location.pk),
-            "ccinstances-0-setup_start_0": timezone.now().date(),
-            "ccinstances-0-setup_start_1": timezone.now().time()
-        }
-        self.assertRedirects(self.client.post(reverse("events:chiefs", args=[self.e3.pk]), event2019_data),
-                             reverse("events:detail", args=[self.e3.pk]))
-        self.assertTrue(models.EventCCInstance.objects.filter(crew_chief=self.user, event=self.e3).exists())
+        for codename in ("assign_positions", "view_events"):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        for event in (self.e, self.e3):
+            url = reverse("events:chiefs", args=[event.pk])
+            self.assertOk(self.client.get(url))
+            event.closed = True
+            event.save()
+            self.assertRedirects(self.client.get(url), reverse("events:detail", args=[event.pk]))
 
     def test_assignattach(self):
         self.setup()

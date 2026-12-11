@@ -13,7 +13,6 @@ from django.db.models import Q
 from django.db.models.aggregates import Count
 from django.views.decorators.http import require_POST
 from django.views.generic.edit import DeleteView
-from django.forms.models import inlineformset_factory
 from django.http import HttpResponseRedirect, HttpResponse
 from django.http.response import Http404
 from django.shortcuts import get_object_or_404, render
@@ -23,13 +22,11 @@ from django.utils.formats import date_format
 from django.conf import settings
 from email.mime.base import MIMEBase
 from email.encoders import encode_base64
-from helpers.util import curry_class
 
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from data.views import serve_file
 from emails.generators import generate_notice_cc_email, generate_notice_email, DefaultLNLEmailGenerator
-from events.forms import CCIForm
-from events.models import BaseEvent, EventCCInstance
+from events.models import BaseEvent
 from events.visibility import visible_to
 from events.cal import generate_ics, EventAttendee
 from accounts.models import UserPreferences
@@ -147,36 +144,6 @@ def viewattendance(request, mtg_id):
         .prefetch_related('ccinstances__service')
     context['future'] = future
     return render(request, 'meeting_view.html', context)
-
-
-@login_required
-def updateevent(request, mtg_id, event_id):
-    """
-    Update crew chief assignments for an event
-
-    :param mtg_id: The primary key value of the meeting (redirects to meeting detail page)
-    :param event_id: The primary key value of the event (pre-2019 events only)
-    """
-    context = {}
-    perms = ('meetings.edit_mtg',)
-    event = get_object_or_404(BaseEvent, pk=event_id)
-    if not (request.user.has_perms(perms) or request.user.has_perms(perms, event)):
-        raise PermissionDenied
-    context['event'] = event.event_name
-
-    cc_formset = inlineformset_factory(BaseEvent, EventCCInstance, extra=3, exclude=[])
-    cc_formset.form = curry_class(CCIForm, event=event)
-
-    if request.method == 'POST':
-        formset = cc_formset(request.POST, instance=event, prefix="main")
-        if formset.is_valid():
-            formset.save()
-            url = reverse('meetings:detail', args=(mtg_id,)) + "#events"
-            return HttpResponseRedirect(url)
-    else:
-        formset = cc_formset(instance=event, prefix="main")
-    context['formset'] = formset
-    return render(request, 'formset_crispy_helpers.html', context)
 
 
 @login_required

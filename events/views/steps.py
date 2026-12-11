@@ -115,9 +115,10 @@ def buttons(user, event):
 
 
 def tell_crew(event, subject, body):
-    """Tell everyone assigned to an event, without showing them each other's addresses. A test tells nobody."""
-    crew = sorted({cc.crew_chief.email for cc in event.ccinstances.select_related('crew_chief')
-                   if cc.crew_chief.email})
+    """Tell everyone in a position on an event or signed up for it, without showing them each other's addresses. A test
+    tells nobody."""
+    crew = sorted({row.person.email for row in [*event.positions.filter(person__isnull=False).select_related('person'),
+                                                *event.signups.select_related('person')] if row.person.email})
     if crew and not event.is_test:
         DLEG(subject=subject, to_emails=[], bcc=crew, body=body).send()
 

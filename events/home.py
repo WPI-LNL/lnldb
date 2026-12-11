@@ -111,7 +111,7 @@ def _owed_after_events(user, now):
 
 def _needs_chief(user, now):
     """ The Needs a chief list's own rule (events.views.list.findchief), limited to the next three weeks. """
-    events = BaseEvent.objects.filter(LIVE, state__in=(State.ACCEPTED, State.CONFIRMED))\
+    events = BaseEvent.objects.filter(state=State.CONFIRMED)\
         .filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
     return needs_chief(visible_to(user, events)).select_related('location').order_by('datetime_start')
 
@@ -124,13 +124,13 @@ def _awaiting_approval(user, now):
 def _checkin(user, now):
     """
     The check-in bar: Check out while this person is checked in to an event, else Check in while the check-in page
-    has an event to offer (events.views.flow.checkin_events, the page's own rule). None when there is neither.
+    has an event to offer them (events.crew.events_for, the page's own rule). None when there is neither.
     """
     record = user.event_records.filter(active=True).select_related('event').first()
     if record:
         return {'checked_in': record.event}
-    from events.views.flow import checkin_events
-    events = list(checkin_events(now)[:3])
+    from events.crew import events_for
+    events = events_for(user, now)[:3]
     if events:
         return {'events': events}
     return None

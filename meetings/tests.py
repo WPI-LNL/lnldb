@@ -8,7 +8,7 @@ from django.utils import timezone
 from . import models
 from meetings.models import get_default_email, mtg_attachment_file_name
 from events import models as eventmodels
-from events.tests.generators import EventFactory, LocationFactory, UserFactory
+from events.tests.generators import Event2019Factory, LocationFactory, UserFactory
 from accounts.models import UserPreferences
 from django.urls.base import reverse
 import logging
@@ -147,42 +147,16 @@ class MeetingsViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])))
 
-    def test_update_event(self):
-        e = EventFactory.create(event_name="Test Event")
-        lighting = eventmodels.Category.objects.create(name="Lighting")
-        l1 = eventmodels.Lighting.objects.create(shortname="L1", longname="Lighting", base_cost=100.00,
-                                                 addtl_cost=10.00, category=lighting)
-        office = LocationFactory(name="Office", setup_only=True)
-        e.lighting = l1
-        e.save()
-
-        # By default, should not have permission to update the event
-        self.assertOk(self.client.get(reverse("meetings:addchief", args=[self.meeting.pk, e.pk])), 403)
-
-        permission = Permission.objects.get(codename="edit_mtg")
-        self.user.user_permissions.add(permission)
-
-        # Will also need view_mtg permissions for redirect
-        permission = Permission.objects.get(codename="view_mtg_attendance")
-        self.user.user_permissions.add(permission)
-
-        self.assertOk(self.client.get(reverse("meetings:addchief", args=[self.meeting.pk, e.pk])))
-
-        valid_data = {
-            "main-TOTAL_FORMS": 1,
-            "main-INITIAL_FORMS": 0,
-            "main-MIN_NUM_FORMS": 0,
-            "main-MAX_NUM_FORMS": 1000,
-            "main-0-crew_chief": str(self.user.pk),
-            "main-0-service": str(l1.pk),
-            "main-0-category": "",
-            "main-0-setup_location": str(office.pk),
-            "main-0-setup_start_0": timezone.now().date(),
-            "main-0-setup_start_1": timezone.now().time()
-        }
-
-        self.assertRedirects(self.client.post(reverse("meetings:addchief", args=[self.meeting.pk, e.pk]), valid_data),
-                             reverse("meetings:detail", args=[self.meeting.pk]) + "#events")
+    def test_crew_button_is_for_those_who_can_fill_positions(self):
+        """ Positions belong to the event, so the button follows the event's permission, not the meeting's. """
+        event = Event2019Factory.create(approved=True, datetime_start=timezone.now() + timezone.timedelta(days=2),
+                                        datetime_end=timezone.now() + timezone.timedelta(days=2, hours=2))
+        for codename in ('view_mtg', 'edit_mtg', 'view_mtg_attendance', 'view_events'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        page, crew = reverse("meetings:detail", args=[self.meeting.pk]), reverse("events:chiefs", args=[event.pk])
+        self.assertNotContains(self.client.get(page), crew)
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        self.assertContains(self.client.get(page), crew)
 
     def test_edit_attendance(self):
         office = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)

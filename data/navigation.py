@@ -177,6 +177,7 @@ ADD_CLIENT = all_of('events.list_org_members', 'events.transfer_org_ownership')
 AREAS = [
     Area('home', 'Home', paths=('/my/',), icon='house', tabs=[
         Tab('My work', 'home', names=('home',)),
+        Tab('My calls', 'my:calls', paths=('/my/calls/',)),
         Tab('My events', 'my:events', paths=('/my/events/',)),
         Tab('My organizations', 'my:orgs', paths=('/my/orgs/',)),
         Tab('My workorders', 'my:workorders', paths=('/my/workorders/',)),

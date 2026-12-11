@@ -56,8 +56,7 @@ class CheckinWindowTests(TestCase):
 
     def test_only_agreed_open_events_are_offered(self):
         placeholder = EventKind.objects.get(name='Placeholder')
-        for changed in ({'approved': False}, {'closed': True}, {'cancelled': True}, {'visibility': 'involved'},
-                        {'kind': placeholder}):
+        for changed in ({'approved': False}, {'closed': True}, {'cancelled': True}, {'kind': placeholder}):
             event = self.event(-1, 2)
             type(event).objects.filter(pk=event.pk).update(**changed)
             self.assertFalse(checkin.open_events(self.now).filter(pk=event.pk).exists(), changed)
@@ -103,9 +102,8 @@ class CheckoutTests(ViewTestCase):
         self.assertEqual(response.context['form'].total_hrs, Decimal('26'))
 
     def check_out(self, hours):
-        self.record.checkout = self.start + timedelta(hours=hours)
-        self.record.save()
-        return self.client.post(self.url, {'hours_Lighting': hours, 'total': hours})
+        self.client.post(self.url, self.times(self.start, self.start + timedelta(hours=hours)))
+        return self.client.post(self.url, {'hours_%d' % self.category.pk: hours})
 
     def test_someone_with_two_rows_in_a_category(self):
         other = ServiceFactory.create(category=self.category)

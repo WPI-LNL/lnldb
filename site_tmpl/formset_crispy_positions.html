@@ -1,0 +1,18 @@
+{% extends 'formset_event.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    Who does what on an event, or on a whole group (events/views/crew.py).
+{% endcomment %}
+
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block page_sub %}Leave the person empty for a position that is still open.{% endblock %}
+
+{% block list_table %}
+    {% if group %}
+        {% formset_table formset add_label="Add a position" role="Role" person="Person" note="Note" override_reason="Reason, if asked" %}
+    {% elif formset.empty_form.fields.occurrences %}
+        {% formset_table formset add_label="Add a position" role="Role" person="Person" note="Note" call_time="Call time" occurrences="Called for" override_reason="Reason, if asked" %}
+    {% else %}
+        {% formset_table formset add_label="Add a position" role="Role" person="Person" note="Note" call_time="Call time" override_reason="Reason, if asked" %}
+    {% endif %}
+{% endblock %}

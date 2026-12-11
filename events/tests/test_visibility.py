@@ -179,7 +179,7 @@ class KindFormTests(ViewTestCase):
 
     def post(self, **values):
         response = self.client.post(self.url, dict({
-            'event_name': 'Spring Concert', 'location': self.event.location_id, 'reference_code': '', 'max_crew': '',
+            'event_name': 'Spring Concert', 'location': self.event.location_id, 'reference_code': '',
             'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0}, **values))
         self.event = Event2019.objects.get(pk=self.event.pk)
         return response

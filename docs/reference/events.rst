@@ -16,7 +16,9 @@ Words used here
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
 - **One-off**: a charge or credit typed in for one event (``EventArbitrary``).
 - **Rental**: gear hired from outside and passed on to the client (``Rental``).
-- **Crew chief** (CC): the person running one service at an event (``EventCCInstance``).
+- **Position**: one job on an event (``Position``), with a role (``CrewRole``) and a person, or nobody while it is open.
+- **Crew chief** (CC), or **lead**: someone in charge of an event, in a position whose role is a lead.
+- **Walk-up crew**: anyone else who checks in. They have no position.
 - **CC report**: a crew chief's write-up after the event (``CCReport``).
 - **Occurrence**: one part of a multi-part event, such as a rehearsal, with its own times (``EventOccurrence``).
 
@@ -94,17 +96,12 @@ An event's life
    it hidden. Confirming can change the services and times, warns about the client's unpaid bills and delinquent
    clients, and emails the VP list. It never adds the contact to the client; an officer does that on the client's page.
    Declining can email the reason to the contact.
-3. **Crewed.** Crew chiefs are added per category (``flow.assigncc``); each is told by email, Slack or both
-   (``events/signals.py``), as their preferences say. Crew check in and out (``flow.checkin``, ``flow.checkout``,
-   or ID swipes at the door with ``flow.bulk_checkin``), and checking out records their hours. Check-in is on the
-   event (``events/checkin.py``): it opens at the earliest start among the event, its occurrences and any chief setup
-   time, and closes five hours after the latest end. Plan setup as an occurrence named "Setup", so setup crew can check
-   in to it; a chief's own setup time and place are optional.
+3. **Crewed.** Positions are filled, members sign up, and crew check in and out on the day. See "Crew" below.
 4. **Reported.** Each chief writes a CC report, until ``CCR_DAY_DELTA`` days (30) after the event ends. Officers can
    remind one chief or all of them (``flow.reviewremind``, ``flow.remindall``).
 5. **Happened.** A scheduled job sets this once the end has passed (``events/jobs.py``).
-6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Empty hours rows are
-   dropped, and anyone still checked in is checked out. An event that comes to $0 gets *No bill needed* here.
+6. **Reviewed for billing** (``steps.review``): the clients and client to bill are confirmed. Anyone still
+   checked in is marked as having forgotten to check out, which only warns. An event that comes to $0 gets *No bill needed* here.
 7. **Billed and paid.** Finance takes over: the Billing page, bills, multi-bills, the client's Workday form
    (``flow.WorkdayEntry``) and payments. See :doc:`finance`.
 8. **Closed**, by the Treasurer from the Billing page, or by the scheduled job when there is nothing to bill.
@@ -121,6 +118,44 @@ keeps its status, shows to members, and drops out of the crew and billing lists.
 (To Be Billed, Awaiting Payment, Paid). ``events.progress.next_step`` says what happens next as a sentence for the top of the
 event page. ``events.progress.tab_flags`` puts the same thing on the tab it concerns: crew chiefs still needed on Crew
 before the event, reports still due on Reports after it.
+
+Crew
+----
+
+``events/crew.py`` has the rules, ``views/crew.py`` the pages.
+
+**Positions.** Each is a ``Position`` on an event: a role, a person or nobody, a note, a call time and the occurrences it
+is called for. Roles (``CrewRole``) are edited in the admin: a service category if it has one, whether it leads, whether
+it needs an active member, and a training it needs. Code reads those, never a role's name.
+
+- Exec and the event's leads fill positions (``events.assign_positions``). A lead manages the whole event.
+- Giving a role to someone who isn't active or lacks its training asks for a reason, kept on the position.
+- *Needs a chief* means no lead position at all, or one that is still open. An event that wants two chiefs has two lead
+  positions.
+- Only leads owe reports and get a chief's rights on the event. Anyone in a position can see the event, and can edit the
+  files and service notes of their role's category (``crew_views.my_area``), nothing else.
+- Positions on a group are copied to each of its events. A later change to the group's person follows to the events that
+  still had the old one.
+- Being given a position sends an email, a Slack message or both, as the person's preferences say
+  (``events/signals.py``). A position on a group is one message.
+
+``EventCCInstance`` is the old crew chief row. Each lead position keeps one in step, and code that still makes one gets a
+position with it, until every reader has moved.
+
+**Sign-ups** (``CrewSignup``) are members saying they're coming, and to which parts. Nobody needs one to turn up.
+
+**Checking in** is on the event, for anyone who can sign in and see it, member or not. It opens at the earliest start
+among the event, its occurrences and any old chief setup time, and closes five hours after the latest end
+(``events/checkin.py``). Plan setup as an occurrence named "Setup", so setup crew can check in to it. A person has one
+open check-in at a time, and checking in makes no hours.
+
+**Checking out** asks when they came and left, then how the hours split between the event's categories and General, and
+writes one ``Hours`` row per person, event and category. Someone whose positions are all in one category finds it filled
+in. An ID card swiped at the door can't ask, so it files to that category, or to General.
+
+**Forgetting to check out** stops nothing. Once check-in closes, a scheduled job closes the check-in and emails the person
+to ask when they left. They can answer, and so can the event's leads, who see the list on the Crew tab. Hours typed by a
+lead say who typed them, and count the same.
 
 When, where and who
 -------------------
@@ -235,7 +270,9 @@ The ties, in short:
    * - Person
      - Gets on that event or client
    * - Crew chief
-     - View, edit text and times, attachments, reports, hours, billing details, charges, sensitive notes
+     - View, edit text and times, attachments, reports, hours, positions, billing details, charges, sensitive notes
+   * - Anyone else in a position
+     - View, and the files and service notes of their role's category
    * - Contact, submitter, client's associated people
      - View, edit text and times, attachments, reports, fund and billing details. The contact and the client's people
        can also cancel it until it has happened; the submitter can't
@@ -317,7 +354,7 @@ Who can see an event
    * - Members
      - People signed in with ``events.view_events``
    * - Involved only
-     - Its crew chiefs, contact and client, and people with ``events.view_hidden_event``
+     - Everyone in a position on it, its contact and client, and people with ``events.view_hidden_event``
    * - Officers only
      - The same. Every event starts here
 
@@ -354,6 +391,9 @@ Pages
    * - ``/db/events/mk/``, ``/db/events/edit/<id>/``
      - New and edit
      - ``views/mkedrm.py``
+   * - ``/db/events/crewchief/<id>/``, ``/db/events/crew/...``, ``/my/calls/``
+     - Positions, checking in and out, and where a person is expected
+     - ``views/crew.py``
    * - ``/db/events/programs/``, ``/db/events/groups/``
      - Programs and groups
      - ``views/groups.py``
@@ -416,7 +456,7 @@ These stay until the events overhaul replaces them; nothing live calls them:
 
 - ``EventManager`` and ``consume_workorder_formwiz`` in ``models.py``, and all of ``managers.py``: the old workorder
   wizard's back end.
-- ``WorkorderSubmit``, ``CrewChiefAssign``, ``EventMeetingForm`` and ``WorkorderRepeatForm`` in ``forms.py``; the
+- ``WorkorderSubmit``, ``EventMeetingForm`` and ``WorkorderRepeatForm`` in ``forms.py``; the
   extras widgets in ``widgets.py`` and ``fields.py``.
 - The django-watson registrations in ``apps.py``. Site search is ``data/search.py``.
 
@@ -443,9 +483,18 @@ Workflow
 .. automodule:: events.states
     :members:
 
+Crew rules
+----------
+.. automodule:: events.crew
+    :members:
+
 Views
 -----
 .. automodule:: events.views.steps
+    :members:
+    :undoc-members:
+
+.. automodule:: events.views.crew
     :members:
     :undoc-members:
 

@@ -791,3 +791,13 @@ The maintainer asked for every stage to be built in order without stopping for r
   - A $0 event in a group is not marked No bill needed by itself; only a group that comes to $0 altogether is.
   - The bulk movie form makes a group for each week's film and has a box for the term's program.
   - One new permission, `edit_event_groups`, granted to Officer.
+- **1.5** built 2026-12-11: roles and positions, sign-ups, "My calls", check-in by anyone who can see the event, hours written at check-out, forgotten check-outs, typed hours saying who typed them, positions on a Group, and the no-lead notice. Differs or added:
+  - The person picker doesn't list active members first. It looks people up as you type and can't know the row's role, so picking someone who isn't active asks for the reason instead.
+  - The nudge about a forgotten check-out is always an email. There is no preference for it yet.
+  - Cancel and Reopen notices also go to people who signed up.
+  - The old page that removed a crew chief and the meeting page's own crew chief form are gone; both were replaced by the positions page. The meeting's button now needs `assign_positions`, the permission that page checks.
+  - "Add me as crew", which made an empty hours row, is gone.
+  - Crew chiefs had stopped being told they were one: a library update changed how the preference reads, so no email or Slack message had gone out since. It is fixed, so chiefs will start getting them again.
+  - A position given on a Group sends one message about the Group, not one per event.
+  - Rolling 0035 back brings `max_crew` back empty, since the field is dropped.
+  - Check-out pages show the event's own categories, and General, which has no category.
