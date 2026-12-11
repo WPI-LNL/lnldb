@@ -185,6 +185,7 @@ AREAS = [
     Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/'), tabs=[
         Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection', 'view'), modes='view',
             paths=('/db/events/view/', '/db/events/edit/')),
+        Tab('Open positions', 'events:open-positions', 'events.view_events', paths=('/db/events/open-positions/',)),
         Tab('Programs', 'events:programs', 'events.view_events',
             paths=('/db/events/programs/', '/db/events/groups/'), actions=[
                 Link('New program', 'events:program-new', 'events.edit_event_groups', icon='plus-lg'),

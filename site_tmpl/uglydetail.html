@@ -438,7 +438,7 @@
                             {% for position in positions %}
                                 <tr>
                                     <td data-label="Role">{{ position.role }}{% if position.note %} <span class="text-body-secondary">{{ position.note }}</span>{% endif %}</td>
-                                    <td data-label="Name">{% if position.person %}<a href="{% url "accounts:detail" position.person.id %}">{{ position.person.get_full_name|default:position.person }}</a>{% else %}<span class="lnl-tag lnl-tag-warn">Open</span>{% endif %}</td>
+                                    <td data-label="Name">{% if position.person %}<a href="{% url "accounts:detail" position.person.id %}">{{ position.person.get_full_name|default:position.person }}</a>{% else %}<span class="lnl-tag lnl-tag-warn">Open</span>{% if event.state == 'confirmed' and perms.events.view_events %} <a href="{% url 'events:open-positions' %}#event-{{ event.pk }}">I'm interested</a>{% endif %}{% endif %}</td>
                                     <td data-label="Called for">{% for part in position.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% empty %}All of it{% endfor %}</td>
                                     <td data-label="Call time">{{ position.call_time|when|or_dash }}</td>
                                 </tr>

@@ -5,6 +5,12 @@ Crewing and checking in
 Your hours on events count towards becoming and staying an active member. They are recorded when you check out, so check
 in when you arrive and out when you leave. You don't have to be a member yet, and you don't need to sign up first.
 
+Ask for a position
+------------------
+
+`Events` > `Open positions` lists the jobs nobody has yet, crew chief included. Click `I'm interested`, with a note for exec if
+it helps. You hear if you get it. Only exec and AVPs see who asked.
+
 Say you're coming
 -----------------
 
@@ -51,6 +57,14 @@ On the event's `Crew` tab:
 - `Edit hours` is for correcting hours, or typing them for someone who never checked in.
 
 Anyone in a position can edit the files and notes for their own area from the event's page.
+
+For exec
+--------
+
+On `Open positions`, `interested` beside a job shows who asked, how often they've done it, what else they're on that week and
+their trainings. Pick someone and click `Give them the position`. They're told, and everyone else's asking is closed.
+
+`Full screen` is the list to show at a general body meeting.
 
 Checking people in by ID card
 -----------------------------

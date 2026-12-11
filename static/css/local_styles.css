@@ -236,6 +236,9 @@ td .wmd-input { height: 100px; }
 .lnl-pref-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
 
 /* Check-in and check-out: one column, boxes big enough for a thumb. */
+.lnl-board { column-width: 24rem; column-gap: 2.5rem; font-size: var(--lnl-fs-title); }
+.lnl-board h2 { font-size: var(--lnl-fs-record); margin-bottom: 0; }
+.lnl-board section { break-inside: avoid; margin-bottom: 2rem; }
 .lnl-drag-col { width: 2.5rem; }
 .lnl-drag { cursor: grab; touch-action: none; }
 .lnl-dragging { opacity: .6; }

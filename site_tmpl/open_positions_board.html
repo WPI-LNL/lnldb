@@ -1,0 +1,30 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    Open positions full screen, for a general body meeting (events.views.interest.board).
+    It names nobody.
+{% endcomment %}
+
+{% block title %}Open positions | Lens and Lights at WPI{% endblock %}
+{% block nav %}{% endblock %}
+{% block page_title %}Open positions{% endblock %}
+{% block page_sub %}Ask for one at lnl.wpi.edu, under Events, Open positions{% endblock %}
+{% block page_actions %}
+    <button type="button" class="btn btn-outline-secondary" id="board-full">Full screen</button>
+    <a class="btn btn-outline-secondary" href="{% url 'events:open-positions' %}">Close</a>
+{% endblock %}
+
+{% block page %}
+    <div class="lnl-board">
+        {% for item in events %}{% with event=item.event %}
+            <section>
+                <h2>{{ event.event_name }}</h2>
+                <p class="text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}</p>
+                <ul>{% for opening in item.openings %}<li>{{ opening.role }}{% if opening.position.note %} <span class="text-body-secondary">{{ opening.position.note }}</span>{% endif %}</li>{% endfor %}</ul>
+            </section>
+        {% endwith %}{% empty %}<p class="lnl-empty">Nothing is open.</p>{% endfor %}
+    </div>
+    <script>
+        document.getElementById('board-full').addEventListener('click', function () { document.documentElement.requestFullscreen(); });
+    </script>
+{% endblock %}

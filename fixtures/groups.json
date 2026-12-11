@@ -136,6 +136,11 @@
         "baseevent"
       ],
       [
+        "see_crew_interest",
+        "events",
+        "baseevent"
+      ],
+      [
         "send_event_documents",
         "events",
         "baseevent"

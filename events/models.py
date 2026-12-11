@@ -643,6 +643,7 @@ class BaseEvent(PolymorphicModel):
             ("call_rain_plan", "Move an event to its rain location, and back"),
             ("edit_event_groups", "Make programs and groups, and put events in them"),
             ("assign_positions", "Assign crew chiefs and other crew positions"),
+            ("see_crew_interest", "See who is interested in open positions"),
             ("decline_event", "Decline an event"),
             ("can_chief_event", "Can crew chief an event"),
             ("review_event", "Review an event for billing"),
@@ -2017,6 +2018,27 @@ class Position(models.Model):
 
     def __str__(self):
         return '%s%s: %s' % (self.role, ' (%s)' % self.note if self.note else '', self.person or 'open')
+
+    def save(self, *args, **kwargs):
+        """Once somebody has it, nobody is waiting for it."""
+        super().save(*args, **kwargs)
+        if self.person_id:
+            self.interests.all().delete()
+
+
+class PositionInterest(models.Model):
+    """A member asking for an open position (``events/interest.py``). Deleted once somebody has it."""
+    position = models.ForeignKey(Position, on_delete=models.CASCADE, related_name='interests')
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='position_interests')
+    note = models.CharField(max_length=255, blank=True)
+    asked_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['asked_on']
+        unique_together = ('position', 'person')
+
+    def __str__(self):
+        return '%s would like to be %s' % (self.person, self.position)
 
 
 class CrewSignup(models.Model):

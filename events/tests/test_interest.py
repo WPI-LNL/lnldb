@@ -1,0 +1,116 @@
+"""Open positions: what is offered, asking for one, and exec choosing."""
+import datetime
+
+from django.contrib.auth.models import Group, Permission
+from django.core import mail
+from django.urls import reverse
+from django.utils import timezone
+
+from data.tests.util import ViewTestCase
+from events import interest
+from events.models import CrewRole, EventKind, Position, PositionInterest
+from events.states import State
+
+from .generators import Event2019Factory, UserFactory
+
+DAY = datetime.timedelta(days=1)
+
+
+def role(name):
+    return CrewRole.objects.get(name=name)
+
+
+class InterestTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.event = self.show('Gala', 10)
+        self.lead = Position.objects.create(event=self.event, role=role('Crew chief'))
+        self.page = reverse('events:open-positions')
+
+    def show(self, name, days, **values):
+        start = timezone.now() + days * DAY
+        return Event2019Factory.create(**dict(dict(
+            event_name=name, state=State.CONFIRMED, datetime_start=start, datetime_end=start + DAY / 8), **values))
+
+    def allow(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+
+    def offered(self):
+        return [(item['event'].event_name, [str(opening.role) for opening in item['openings']])
+                for item in interest.openings(self.user)]
+
+    def test_what_is_offered(self):
+        Position.objects.create(event=self.event, role=role('A1'))
+        Position.objects.create(event=self.event, role=role('LD'), person=UserFactory.create())
+        self.show('Nobody yet', 5)  # a missing crew chief counts as open
+        self.show('Asked for', 5, state=State.REQUESTED)
+        self.show('Over', -5)
+        self.show('Hidden', 5, visibility='officers', visibility_by_hand=True)
+        self.show('Rental', 5, kind=EventKind.objects.get(name='Rental'))
+        self.assertEqual(self.offered(), [('Nobody yet', ['Crew chief']), ('Gala', ['Crew chief', 'A1'])])
+
+    def test_asking_and_taking_it_back(self):
+        url = reverse('events:ask-for-position', args=[self.lead.pk])
+        self.client.post(url, {'note': 'Did it last year'})
+        self.client.post(url, {'note': 'Did it twice'})
+        mine = PositionInterest.objects.get()
+        self.assertEqual((mine.person, mine.note), (self.user, 'Did it twice'))
+        page = self.client.get(self.page)
+        self.assertContains(page, 'You asked for this')
+        self.assertNotContains(page, '1 interested')  # who asked is for exec
+        self.assertEqual(self.client.get(reverse('events:position-candidates', args=[self.lead.pk])).status_code, 403)
+        self.client.post(url, {'withdraw': 1})
+        self.assertFalse(PositionInterest.objects.exists())
+
+    def test_asking_to_chief_an_event_with_no_positions(self):
+        event = self.show('Nobody yet', 5)
+        url = reverse('events:ask-to-chief', args=[event.pk])
+        for someone in (self.user, UserFactory.create()):
+            self.client.force_login(someone)
+            self.client.post(url, {})
+        self.assertEqual([(position.role.is_lead, position.interests.count()) for position in event.positions.all()],
+                         [(True, 2)])
+
+    def test_choosing(self):
+        self.allow('see_crew_interest', 'assign_positions')
+        active, other = UserFactory.create(email='active@example.com', is_superuser=False), UserFactory.create()
+        Group.objects.create(name='Active').user_set.add(active)
+        for days in (-300, -20):
+            Position.objects.create(event=self.show('Before', days, state=State.CLOSED), role=role('Crew chief'),
+                                    person=active)
+        same_week = self.event.datetime_start
+        busy = self.show('Other show', 0, datetime_start=same_week, datetime_end=same_week + DAY / 8)
+        Position.objects.create(event=busy, role=role('A1'), person=active)
+        for someone in (active, other):
+            PositionInterest.objects.create(position=self.lead, person=someone)
+        first, second = interest.candidates(self.lead)
+        self.assertEqual((first['person'], first['times'], first['cautions']), (active, 2, []))
+        self.assertEqual([str(position.event) for position in first['week']], ['Other show'])
+        self.assertEqual(len(second['cautions']), 1)
+
+        self.assertContains(self.client.get(self.page), '2 interested')
+        url = reverse('events:position-candidates', args=[self.lead.pk])
+        self.assertContains(self.client.get(url), 'Other show')
+        self.assertContains(self.client.post(url, {'person': other.pk}), 'Say why to go ahead')
+        mail.outbox = []
+        self.assertRedirects(self.client.post(url, {'person': active.pk}), self.page)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.person, active)
+        self.assertFalse(PositionInterest.objects.exists())
+        self.assertEqual([message.to for message in mail.outbox], [['active@example.com']])
+        self.assertContains(self.client.post(reverse('events:ask-for-position', args=[self.lead.pk]), follow=True),
+                            'just been filled')
+
+    def test_seeing_is_not_assigning(self):
+        self.allow('see_crew_interest')
+        PositionInterest.objects.create(position=self.lead, person=self.user)
+        url = reverse('events:position-candidates', args=[self.lead.pk])
+        self.assertNotContains(self.client.get(url), 'Give them the position')
+        self.assertEqual(self.client.post(url, {'person': self.user.pk}).status_code, 403)
+
+    def test_the_board_names_nobody(self):
+        PositionInterest.objects.create(position=self.lead, person=UserFactory.create(first_name='Wanda'))
+        page = self.client.get(reverse('events:open-positions-board'))
+        self.assertContains(page, 'Gala')
+        self.assertNotContains(page, 'Wanda')

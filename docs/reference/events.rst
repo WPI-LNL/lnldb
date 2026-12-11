@@ -143,6 +143,13 @@ it needs an active member, and a training it needs. Code reads those, never a ro
 ``event.leads`` is the event's crew chiefs. From before positions, a chief's category is their position's note and their setup
 time its call time.
 
+**Open positions** (``events/interest.py``) lists what is open on confirmed events, and an event with no crew chief counts as
+having that open. Members ask for one with a note, and see only their own asking. People with
+``events.see_crew_interest`` (exec and AVPs) see who asked, how often each has done the job, what else they are on that week
+and their valid trainings, and give it to one of them, which takes ``events.assign_positions``. Filling a position, from
+here or anywhere else, closes the asking. The board is the same list full screen for a general body meeting, and names
+nobody.
+
 **Sign-ups** (``CrewSignup``) are members saying they're coming, and to which parts. Nobody needs one to turn up.
 
 **Checking in** is on the event, for anyone who can sign in and see it, member or not. It opens at the earliest start
@@ -461,6 +468,9 @@ Pages
    * - ``/db/events/mk/``, ``/db/events/edit/<id>/``
      - New and edit
      - ``views/mkedrm.py``
+   * - ``/db/events/open-positions/``
+     - What crew is still needed, who wants it, and the board for meetings
+     - ``views/interest.py``
    * - ``/db/events/crewchief/<id>/``, ``/db/events/crew/...``, ``/my/calls/``
      - Positions, checking in and out, and where a person is expected
      - ``views/crew.py``
@@ -565,6 +575,11 @@ Pricing and documents
 Report rules
 ------------
 .. automodule:: events.reports
+    :members:
+
+Open positions
+--------------
+.. automodule:: events.interest
     :members:
 
 Crew rules

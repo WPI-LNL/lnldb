@@ -1,0 +1,42 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags projection_marks %}
+{% comment %}
+    Open positions on confirmed events, where members say they want one (events/views/interest.py).
+{% endcomment %}
+
+{% block title %}Open positions | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Open positions{% endblock %}
+{% block page_sub %}{% if events %}On {{ events|length }} confirmed event{{ events|length|pluralize }}{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'events:open-positions-board' %}">Full screen</a>{% endblock %}
+
+{% block page %}
+    {% projection_rows events as films %}
+    {% for item in events %}{% with event=item.event %}
+        <section class="card mb-3 lnl-form-page {{ event|projection_class:films }}" id="event-{{ event.pk }}">
+            <div class="card-header"><h2 class="card-title"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</h2>
+                <div class="small text-body-secondary">{{ event.datetime_nice }} · {{ event.location }}{% if event.service_categories %} · {{ event.service_categories }}{% endif %}</div></div>
+            <div class="card-body">
+                {% for opening in item.openings %}
+                    <div class="mb-3">
+                        <strong>{{ opening.role }}</strong>{% if opening.position.note %} <span class="text-body-secondary">{{ opening.position.note }}</span>{% endif %}
+                        {% if opening.position.call_time %}<span class="text-body-secondary">· call {{ opening.position.call_time|when }}</span>{% endif %}
+                        {% if opening.mine %}<span class="lnl-tag lnl-tag-ok">You asked for this</span>{% endif %}
+                        {% if sees and opening.interested %}<a href="{% url 'events:position-candidates' opening.position.pk %}">{{ opening.interested }} interested</a>{% endif %}
+                        <form method="post" class="mt-1" action="{% if opening.position %}{% url 'events:ask-for-position' opening.position.pk %}{% else %}{% url 'events:ask-to-chief' event.pk %}{% endif %}">
+                            {% csrf_token %}
+                            <label class="form-label small mb-1" for="note-{{ event.pk }}-{{ forloop.counter }}">Note for exec, if you like</label>
+                            <div class="d-flex gap-2">
+                            <input class="form-control" id="note-{{ event.pk }}-{{ forloop.counter }}" name="note" maxlength="255" value="{{ opening.mine.note }}">
+                            <button class="btn btn-{% if opening.mine %}outline-secondary{% else %}primary{% endif %} text-nowrap" type="submit">{% if opening.mine %}Save note{% else %}I'm interested{% endif %}</button>
+                            {% if opening.mine %}<button class="btn btn-outline-danger text-nowrap" type="submit" name="withdraw" value="1">Take back</button>{% endif %}
+                            </div>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endwith %}{% empty %}
+        <p class="lnl-empty">Nothing is open. Every confirmed event has the crew it asked for.</p>
+    {% endfor %}
+    {% if events %}<p class="form-text">Only exec and AVPs see who asked and what they wrote.</p>{% endif %}
+{% endblock %}

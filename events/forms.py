@@ -1453,6 +1453,29 @@ class PositionForm(forms.ModelForm):
         return cleaned
 
 
+class ChooseForm(forms.Form):
+    """Which of the people who asked for a position gets it. Someone the role isn't meant for needs a reason."""
+    person = forms.ChoiceField(label="Give it to", widget=forms.RadioSelect)
+    reason = forms.CharField(max_length=255, required=False, label="Reason, if asked")
+
+    def __init__(self, *args, people, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.people = {str(candidate['person'].pk): candidate for candidate in people}
+        self.fields['person'].choices = [(pk, str(candidate['person'])) for pk, candidate in self.people.items()]
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+    def clean(self):
+        cleaned = super().clean()
+        candidate = self.people.get(cleaned.get('person'))
+        if candidate:
+            cleaned['person'] = candidate['person']
+            if candidate['cautions'] and not cleaned.get('reason'):
+                self.add_error('reason', ' '.join(caution.text for caution in candidate['cautions'])
+                               + ' Say why to go ahead.')
+        return cleaned
+
+
 class SignupForm(forms.ModelForm):
     """ "I'm coming": which parts of the event, and a note for its leads."""
 

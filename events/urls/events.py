@@ -5,7 +5,7 @@ from django.urls import re_path, reverse_lazy
 from django.utils.text import format_lazy
 from django.views.generic import RedirectView
 
-from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, flow as flow_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
+from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, flow as flow_views, interest as interest_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, indices
 from pdfs import views as pdf_views
 
 
@@ -110,6 +110,11 @@ urlpatterns = [
     re_path(r'^occurrences/(?P<id>[0-9a-f]+)/$', flow_views.occurrences, name="occurrences"),
     re_path(r'^places/(?P<id>[0-9]+)/$', flow_views.places, name="places"),
     re_path(r'^groups/(?P<id>[0-9]+)/positions/$', crew_views.group_positions, name="group-positions"),
+    re_path(r'^open-positions/$', interest_views.open_positions, name="open-positions"),
+    re_path(r'^open-positions/board/$', interest_views.board, name="open-positions-board"),
+    re_path(r'^open-positions/(?P<position_id>[0-9]+)/ask/$', interest_views.ask, name="ask-for-position"),
+    re_path(r'^open-positions/(?P<position_id>[0-9]+)/$', interest_views.choose, name="position-candidates"),
+    re_path(r'^open-positions/chief/(?P<event_id>[0-9]+)/$', interest_views.ask, name="ask-to-chief"),
     re_path(r'^signup/(?P<id>[0-9]+)/$', crew_views.sign_up, name="sign-up"),
     re_path(r'^my-area/(?P<id>[0-9]+)/$', crew_views.my_area, name="my-area"),
     re_path(r'^checkin/(?P<record_id>[0-9]+)/fix/$', crew_views.fix_checkout, name="fix-checkout"),

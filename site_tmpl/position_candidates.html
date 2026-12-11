@@ -1,0 +1,46 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags lnldb_tags %}
+{% comment %}
+    Who asked for a position, for exec to choose between (events.views.interest.choose).
+{% endcomment %}
+
+{% block title %}{{ position.role }} for {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:open-positions' %}">&larr; Open positions</a>{% endblock %}
+{% block page_title %}Who wants to be {{ position.role }}{% endblock %}
+{% block page_sub %}<a href="{% url 'events:detail' event.pk %}">{{ event }}</a> · {{ event.datetime_nice }}{% endblock %}
+
+{% block page %}
+    {% if people %}
+        <div class="lnl-table-wrap">
+            <table class="table lnl-table lnl-stack-table">
+                <thead><tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Done it before</th>
+                    <th scope="col">That week</th>
+                    <th scope="col">Valid trainings</th>
+                    <th scope="col">Note</th>
+                </tr></thead>
+                {% for candidate in people %}
+                    <tr>
+                        <td data-label="Name"><a href="{% url 'accounts:detail' candidate.person.pk %}">{{ candidate.person }}</a>
+                            <div class="small text-body-secondary">asked {{ candidate.interest.asked_on|when }}</div>
+                            {% for caution in candidate.cautions %}<div><span class="lnl-tag lnl-tag-warn">{{ caution.text }}</span></div>{% endfor %}</td>
+                        <td data-label="Done it before">{{ candidate.times }} time{{ candidate.times|pluralize }}</td>
+                        <td data-label="That week">{% for other in candidate.week %}<div>{{ other.role }}, {{ other.event }}</div>{% endfor %}{% for signup in candidate.coming %}<div>Coming to {{ signup.event }}</div>{% endfor %}{% if not candidate.week and not candidate.coming %}Nothing else{% endif %}</td>
+                        <td data-label="Valid trainings">{{ candidate.trainings|join:", "|or_dash }}</td>
+                        <td data-label="Note">{{ candidate.interest.note|or_dash }}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+        </div>
+        {% if assigns %}
+            <form method="post" class="lnl-form-page">
+                {% csrf_token %}
+                {% crispy form %}
+                <button type="submit" class="btn btn-primary">Give them the position</button>
+            </form>
+        {% endif %}
+    {% else %}
+        <p class="lnl-empty">Nobody has asked for this yet.</p>
+    {% endif %}
+{% endblock %}

@@ -836,3 +836,6 @@ The maintainer asked for every stage to be built in order without stopping for r
   - The flags were dropped in one migration, the crew chief rows in another and the codes in a third, instead of one each.
   - Rolling back on production fills the old columns in from the status and the log. It doesn't bring back the old status words, the services' codes, or the day a cancelled event was also marked closed, and date columns come back as `datetime(6)`.
   - The dead workorder code that read the services' codes went with them (`events/managers.py`, `EventManager`).
+- **2.1** built 2026-12-11: the Open positions page, asking for one, exec's view of who asked, and the full-screen board. Differs or added:
+  - An event with no lead position is offered as needing a crew chief, since few events have their positions added up front. The position is made when the first person asks.
+  - New permission `see_crew_interest`, granted to the Officer and AVP groups. Assigning still takes `assign_positions`, so an AVP sees who asked and an officer assigns.
