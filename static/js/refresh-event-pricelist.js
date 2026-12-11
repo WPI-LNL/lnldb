@@ -6,6 +6,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const loadPricelistUrl = document.getElementById('services').dataset.loadPricelistUrl;
 
     function refreshServices(serviceList) {
+        // Someone who can't change the event's charges sees the services as plain text.
+        if (!servicesContainer) return;
         const fields = servicesContainer.querySelectorAll('select[id$="-service"]');
         if (!serviceList) {
             fields.forEach(field => field.innerHTML = '<option value selected>---------</option>');

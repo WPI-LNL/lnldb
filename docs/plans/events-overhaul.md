@@ -1,6 +1,6 @@
 # Events overhaul
 
-Status: **decisions made, nothing built** (2026-12-10, revised after a review against the code the same day). Next: Phase 0, starting with 0.2. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
+Status: **building** on `events-overhaul` (from `claudes-plan`), one commit per item or stage, for review afterwards; see Progress. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
 
 ## The private addendum
 
@@ -743,3 +743,9 @@ The stage sections and the Open decisions table are the record of what was decid
 - 2026-12-10: second review against the code. Corrected: start with 0.2; no `dev` branch on the remote; the Approve-warning bug dropped (not on this branch), three others confirmed; check-out's no-chief crash; 0.5 is a `ModelAdmin` change; 0.7 adds the billing email and the setup calendar title; activation reads only `counts_for_activity`; 1.1 moves published-readers to visibility so `approved` mirrors status only; existing permission names kept; Placeholders move to Members visibility; Unreview returns to the status before the review; quote acceptance never confirms (documents table fixed); M12 is a command everywhere; M11 leaves cancelled 2012 events alone; "setup complete by" becomes nullable; time-unknown events are all-day in iCal and flagged in the API; -Elect officers added in the admin, not fixtures; `org_to_be_billed` noted; `NoBillNeeded` gets an `automatic` field; Group leftovers from before G9 removed and a Group's quote defined; Hall of Shame counts Group leads once; ccinstances sync rule; hours uniqueness enforced in code; C11 written into 1.5; the through-model migration is state-only; only `Service.shortname` is removed in 1.9; more overlapping branches named in 0.1. Opened: BR1, CX1, V1, G10.
 - 2026-12-10: Decided BR1 (each stage on a new branch from `claudes-plan`; merging later), CX1 (officers, plus the requester and client members on their own event before Happened), V1 (backward moves keep visibility; Cancelled drops off public calendars and the API) and G10 (showings still to come are reviewed early and billed together). V1b (check-in on Involved events) opened.
 - 2026-12-10: V1b decided: only those who can see an Involved event check in to it. Every decision for Phase 0 to 1.5 is made.
+
+### Built
+
+The maintainer asked for every stage to be built in order without stopping for review, on one branch (`events-overhaul`), with a report of anything that differs from this plan. Each entry says what differs.
+
+- **0.2** built 2026-12-10: the permission fixes, with a regression test for each. Differs: nothing. Changing services now needs `adjust_event_charges` on the event, the rule the 2012 form already used, so officers and the event's chiefs keep it and everyone else sees services as text.

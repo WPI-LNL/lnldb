@@ -43,8 +43,8 @@ An event's life
    (Pre-Request, Prospective, Incoming, Confirmed, Post Event; ``EVENT_STATUSES`` in settings) that only sorts the
    lists.
 2. **Approved** or **denied** by the VP (``flow.approval``, ``flow.denial``). Approving can change the services and
-   times, warns about the client's unpaid bills and delinquent clients, adds the contact to the client, and emails the
-   VP list. Denying cancels and closes the event, and can email the reason to the contact.
+   times, warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the
+   contact to the client; an officer does that on the client's page. Denying cancels and closes the event, and can email the reason to the contact.
 3. **Crewed.** Crew chiefs are added per category (``flow.assigncc``); each is told by email, Slack or both
    (``events/signals.py``), as their preferences say. Crew check in and out (``flow.checkin``, ``flow.checkout``,
    or ID swipes at the door with ``flow.bulk_checkin``), and checking out records their hours.
@@ -115,7 +115,11 @@ The ties, in short:
      - The above, plus edit it, its billing and its people
 
 The event edit form (``InternalEventForm2019``) is a ``FieldAccessForm`` (``data/forms.py``): each field is editable,
-read-only or hidden depending on these permissions, so one form serves a chief, the VP and the Treasurer.
+read-only or hidden depending on these permissions, so one form serves a chief, the VP and the Treasurer. Changing an
+event's services takes ``events.adjust_event_charges`` on it, like its other charges, because services set the price;
+anyone else who can open the form sees them as text.
+
+``flow.check_can_view`` is the rule for seeing an event. The event page, the edit page and the calendar file use it.
 
 Sensitive and test events
 -------------------------

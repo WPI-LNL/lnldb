@@ -231,8 +231,20 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("my:post-event-survey", args=[self.e.pk]), valid_data),
                              reverse("my:survey-success"))
 
+        # Answering never joins the person to the client
+        self.assertNotIn(self.user, new_org.associated_users.all())
+
         self.assertContains(self.client.get(reverse("my:post-event-survey", args=[self.e.pk])),
                             "You have already taken this survey")
+
+    def test_attach_needs_a_tie_to_the_event(self):
+        # Seeing events is not enough: the page is for the event's client, contact and crew chiefs
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
+        self.assertOk(self.client.get(reverse("my:event-attach", args=[self.e.pk])), 403)
+        self.assertOk(self.client.post(reverse("my:event-attach", args=[self.e.pk])), 403)
+
+        self.e.org.add(self.org2)
+        self.assertOk(self.client.get(reverse("my:event-attach", args=[self.e.pk])))
 
     def test_attach(self):
         # I can get to the attachments page of an event I submitted

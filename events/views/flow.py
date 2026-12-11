@@ -55,6 +55,16 @@ from helpers.util import curry_class
 from pdfs.views import generate_pdfs_standalone
 from ..cal import generate_ics
 
+
+def check_can_view(user, event):
+    """Refuse (403) anyone who may not see this event: the rule for the event page and everything that shows the same
+    details. Seeing a hidden event takes ``view_hidden_event`` as well."""
+    if not (user.has_perm('events.view_events') or user.has_perm('events.view_events', event)):
+        raise PermissionDenied
+    if event.sensitive and not user.has_perm('events.view_hidden_event', event):
+        raise PermissionDenied
+
+
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def approval(request, id):
@@ -89,13 +99,7 @@ def approval(request, id):
             form.save_m2m()
             if is_event2019:
                 services_formset.save()
-            # Automatically add the event contact to the client (if the event has only one client)
-            if e.contact is not None and e.org.count() == 1 and e.contact not in e.org.get().associated_users.all():
-                set_revision_comment("Approved {}. Event contact {} automatically added to {}.".format(
-                    e.event_name, e.contact, e.org.get()), form)
-                e.org.get().associated_users.add(e.contact)
-            else:
-                set_revision_comment("Approved", form)
+            set_revision_comment("Approved", form)
 
             # Tell the officer, and email the VP. The client is no longer emailed automatically.
             messages.add_message(request, messages.INFO, 'Approved Event: No longer auto notifying clients. Please give them the good news!')
@@ -834,6 +838,8 @@ def assignattach_external(request, id):
     context = {}
 
     event = get_object_or_404(BaseEvent, pk=id)
+    if not request.user.has_perm('events.event_attachments', event):
+        raise PermissionDenied
     if event.closed:
         messages.add_message(request, messages.ERROR, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
@@ -868,6 +874,7 @@ def download_ics(request, pk):
     """ Generate and download an ics file """
 
     event = get_object_or_404(BaseEvent, pk=pk)
+    check_can_view(request.user, event)
     invite = generate_ics([event], None)
 
     response = HttpResponse(invite, content_type="text/calendar")
@@ -1019,10 +1026,7 @@ def viewevent(request, id):
     """ View event details """
     context = {}
     event = get_object_or_404(BaseEvent, pk=id)
-    if not (request.user.has_perm('events.view_events') or request.user.has_perm('events.view_events', event)):
-        raise PermissionDenied
-    if event.sensitive and not request.user.has_perm('events.view_hidden_event', event):
-        raise PermissionDenied
+    check_can_view(request.user, event)
 
     send_survey_if_necessary(event)
 

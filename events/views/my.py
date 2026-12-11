@@ -24,7 +24,6 @@ from events.forms import (EditHoursForm, InternalReportForm, MKHoursForm,
                           SelfServiceOrgRequestForm, PostEventSurveyForm, OfficeHoursForm)
 from events.models import CCReport, BaseEvent, Event, Hours, PostEventSurvey, OfficeHour
 from helpers.mixins import LoginRequiredMixin
-from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 
 
@@ -258,7 +257,7 @@ def hours_bulk(request, eventid):
 
 class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
     """The post-event survey a client gets by email. Open for an approved, finished, unclosed event, for 60 days
-    after it ends, once per person. Taking it adds the person to the client when the event has only one."""
+    after it ends, once per person."""
     model = PostEventSurvey
     form_class = PostEventSurveyForm
     template_name = 'form_crispy_survey.html'
@@ -312,13 +311,7 @@ class PostEventSurveyCreate(LoginRequiredMixin, CreateView):
     def form_valid(self, form):
         obj = form.save(commit=False)
         obj.person = self.request.user
-        result = super(PostEventSurveyCreate, self).form_valid(form)
-        # Automatically add the survey-taker to the client (if the event has only one client)
-        if obj.event.org.count() == 1 and obj.person not in obj.event.org.get().associated_users.all():
-            set_revision_comment('Took post-event survey for {}. User automatically added to client.'.format(
-                self.object.event.event_name), None)
-            obj.event.org.get().associated_users.add(obj.person)
-        return result
+        return super(PostEventSurveyCreate, self).form_valid(form)
 
     def get_success_url(self):
         return reverse("my:survey-success")

@@ -335,6 +335,46 @@ class EventBasicViewTest(ViewTestCase):
         self.e3.refresh_from_db()
         self.assertEqual(self.e3.event_name, "Edited Event")
     
+    def test_services_need_permission_to_change_charges(self):
+        """ Being able to open the edit page doesn't let someone change the services, which set the price. """
+        self.setup()
+        service = ServiceFactory.create()
+        booked = models.ServiceInstance.objects.create(event=self.e3, service=service, detail="As asked")
+        data = {
+            "serviceinstance_set-TOTAL_FORMS": 1,
+            "serviceinstance_set-INITIAL_FORMS": 1,
+            "serviceinstance_set-MIN_NUM_FORMS": 0,
+            "serviceinstance_set-MAX_NUM_FORMS": 1000,
+            "serviceinstance_set-0-id": str(booked.pk),
+            "serviceinstance_set-0-service": str(service.pk),
+            "serviceinstance_set-0-detail": "Changed",
+            "reference_code": "",
+            "save": "Save Changes"
+        }
+        url = reverse('events:edit', args=[self.e3.pk])
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
+
+        response = self.client.get(url)
+        self.assertNotIn('services_formset', response.context)
+        self.assertContains(response, "As asked")
+        self.client.post(url, data)
+        booked.refresh_from_db()
+        self.assertEqual(booked.detail, "As asked")
+
+        self.user.user_permissions.add(Permission.objects.get(codename="adjust_event_charges"))
+        self.assertRedirects(self.client.post(url, data), reverse('events:detail', args=[self.e3.pk]))
+        booked.refresh_from_db()
+        self.assertEqual(booked.detail, "Changed")
+
+    def test_edit_page_hides_a_hidden_event(self):
+        self.setup()
+        self.e3.sensitive = True
+        self.e3.save()
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
+        self.assertOk(self.client.get(reverse('events:edit', args=[self.e3.pk])), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_hidden_event"))
+        self.assertOk(self.client.get(reverse('events:edit', args=[self.e3.pk])))
+
     def test_duplicate_event(self):
         self.setup()
         
@@ -647,12 +687,12 @@ class EventBasicViewTest(ViewTestCase):
         # Check for unbilled events or delinquency
         self.assertOk(self.client.get(reverse("events:approve", args=[self.e2.pk])))
 
-        # If applicable, add the event contact to the org
+        # Approving never adds the contact to the client; an officer does that by hand
         self.assertRedirects(self.client.post(reverse("events:approve", args=[self.e3.pk]), valid_data),
                              reverse("events:detail", args=[self.e3.pk]))
 
         self.e3.refresh_from_db()
-        self.assertIn(self.user, self.e3.org.get().associated_users.all())
+        self.assertNotIn(self.user, self.e3.org.get().associated_users.all())
 
     def test_review(self):
         self.setup()
@@ -1339,6 +1379,15 @@ class EventBasicViewTest(ViewTestCase):
 
     def test_ics_download(self):
         self.setup()
+        self.assertOk(self.client.get(reverse('events:ics', args=[self.e.pk])), 403)
+
+        # The same rule as the event page: view_events, and view_hidden_event as well for a hidden one
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
+        self.e.sensitive = True
+        self.e.save()
+        self.assertOk(self.client.get(reverse('events:ics', args=[self.e.pk])), 403)
+        self.e.sensitive = False
+        self.e.save()
 
         resp = self.client.get(reverse('events:ics', args=[self.e.pk]))
         self.assertEqual(resp.get('Content-Disposition'), "attachment; filename=event.ics")

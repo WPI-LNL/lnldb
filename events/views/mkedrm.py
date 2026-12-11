@@ -1,7 +1,8 @@
 """Making and editing events ("mk", "ed"; "rm" is long gone).
 
 ``eventnew`` is both the New and the Edit page. New events are always 2019 events, on the default price list and
-the new discount system. Editing emails the VP (and the Head Projectionist if the event has projection), the
+the new discount system. Each field on the edit form opens by permission, and an event's services, which set its
+price, need ``adjust_event_charges`` like its other charges. Editing emails the VP (and the Head Projectionist if the event has projection), the
 Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a test
 event.
 """
@@ -20,6 +21,7 @@ from slack.views import event_edited_notification
 from slack.api import slack_post, lookup_user
 from events.forms import InternalEventForm, InternalEventForm2019, ServiceInstanceForm
 from events.models import BaseEvent, Event2019, ServiceInstance, Pricelist, Discount, Fee, Service
+from events.views.flow import check_can_view
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
 
@@ -52,11 +54,9 @@ def eventnew(request, id=None, initial=None):
     if id:
         instance = get_object_or_404(BaseEvent, pk=id)
         context['new'] = False
-        perms = ['events.view_events']
-        if not (request.user.has_perms(perms) or
-                request.user.has_perms(perms, instance)):
-            raise PermissionDenied
+        check_can_view(request.user, instance)
         is_event2019 = isinstance(instance, Event2019)
+        edits_services = is_event2019 and request.user.has_perm('events.adjust_event_charges', instance)
     else:
         instance = None
         context['new'] = True
@@ -64,7 +64,8 @@ def eventnew(request, id=None, initial=None):
         perms = ['events.add_raw_event']
         if not request.user.has_perms(perms):
             raise PermissionDenied
-    if is_event2019:
+        edits_services = True
+    if edits_services:
         mk_serviceinstance_formset = inlineformset_factory(BaseEvent, ServiceInstance, extra=3, exclude=[])
         mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=instance)
     context['is_event2019'] = is_event2019
@@ -86,10 +87,10 @@ def eventnew(request, id=None, initial=None):
                 form = InternalEventForm2019(data=request.POST, request_user=request.user)
         else:
             form = InternalEventForm(data=request.POST, request_user=request.user, instance=instance)
-        if is_event2019:
+        if edits_services:
             services_formset = mk_serviceinstance_formset(request.POST, request.FILES, instance=instance)
 
-        if form.is_valid() and (not is_event2019 or services_formset.is_valid()):
+        if form.is_valid() and (not edits_services or services_formset.is_valid()):
             if instance:
                 set_revision_comment('Edited', form)
 
@@ -107,7 +108,7 @@ def eventnew(request, id=None, initial=None):
                         except requests.JSONDecodeError:
                             pass
                     
-                if is_event2019:
+                if edits_services:
                     services_formset.save()
 
                     check_automatic_discounts(obj)
@@ -171,10 +172,10 @@ def eventnew(request, id=None, initial=None):
         else:
             context['e'] = form.errors
             context['form'] = form
-            if is_event2019 and not services_formset.is_valid():
+            if edits_services and not services_formset.is_valid():
                 messages.add_message(request, messages.ERROR, "Whoops! There was an error updating the services "
                                                               "for this event.")
-            if is_event2019:
+            if edits_services:
                 context['services_formset'] = services_formset
     else:
         if is_event2019:
@@ -184,11 +185,15 @@ def eventnew(request, id=None, initial=None):
                 except (Pricelist.DoesNotExist, Pricelist.MultipleObjectsReturned):
                     initial['pricelist'] = Pricelist.objects.last()
             context['form'] = InternalEventForm2019(request_user=request.user, instance=instance, initial=initial)
-            context['services_formset'] = mk_serviceinstance_formset(instance=instance, initial=initial.get("services", []))
+            if edits_services:
+                context['services_formset'] = mk_serviceinstance_formset(instance=instance,
+                                                                         initial=initial.get("services", []))
         else:
             context['form'] = InternalEventForm(request_user=request.user, instance=instance)
     if instance:
         context['msg'] = "Edit event"
+        if is_event2019 and not edits_services:
+            context['services_read_only'] = instance.serviceinstance_set.select_related('service')
     else:
         context['msg'] = "New event"
 

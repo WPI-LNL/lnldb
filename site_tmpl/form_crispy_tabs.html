@@ -18,7 +18,19 @@
             {% crispy form %}
             {% if is_event2019 %}
                 <div id="services" class="tab-pane" data-load-pricelist-url="{% url 'events:load-pricelist' %}">
-                    {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
+                    {% if services_formset %}
+                        {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
+                    {% else %}
+                        {# Someone who can edit the event but not its charges sees the services without boxes. #}
+                        <ul class="list-unstyled">
+                            {% for booked in services_read_only %}
+                                <li><strong>{{ booked.service }}</strong>{% if booked.detail %}: {{ booked.detail }}{% endif %}</li>
+                            {% empty %}
+                                <li class="text-muted">No services yet.</li>
+                            {% endfor %}
+                        </ul>
+                        <p class="text-muted">Only an officer or the event's crew chiefs can change services.</p>
+                    {% endif %}
                 </div>
             {% endif %}
         </div>
@@ -31,5 +43,5 @@
 
 {% block extras %}
     {{ form.media }}
-    {{ services_formset.media }}
+    {% if services_formset %}{{ services_formset.media }}{% endif %}
 {% endblock %}
