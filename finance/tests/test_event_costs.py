@@ -23,7 +23,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from events.models import EventArbitrary, Rental
-from events.tests.generators import Event2019Factory, OrgFactory
+from events.tests.generators import mark, Event2019Factory, OrgFactory
 from finance.calculators import (event_billed, event_financials, event_pnl_rows,
                                  event_pnl_totals)
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction
@@ -110,7 +110,7 @@ class ExactExpenseEventTests(TestCase):
         self.assertIsNone(suggestion)
 
     def test_a_cancelled_show_is_not_offered(self):
-        self.drag.cancelled = True
+        mark(self.drag, cancelled=True)
         self.drag.save()
         self.assertIsNone(suggest_expense_event(expense_line('(Drag Show)')))
 

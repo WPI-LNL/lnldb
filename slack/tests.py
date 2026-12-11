@@ -9,7 +9,7 @@ from data.tests.util import ViewTestCase
 from django.utils import timezone
 from django.shortcuts import reverse
 
-from events.tests.generators import CCInstanceFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
+from events.tests.generators import LeadFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
 from events.models import ServiceInstance
 from . import views
 from .templatetags import slack
@@ -102,13 +102,11 @@ class SlackViews(ViewTestCase):
         setup_start = timezone.datetime.strptime('2020-01-01T01:00:00', '%Y-%m-%dT%H:%M:%S').replace(tzinfo=tz)
         event_location = LocationFactory.create(name="Quad")
         category = CategoryFactory.create(name="Lighting")
-        service = ServiceFactory.create(shortname="L1", category=category)
+        service = ServiceFactory.create(category=category)
         self.event = Event2019Factory.create(event_name="Test Event", location=event_location,
                                              datetime_start=setup_start, datetime_end=setup_start)
         ServiceInstance.objects.create(event=self.event, service=service)
-        setup_location = LocationFactory.create(name="Office", setup_only=True)
-        self.cci = CCInstanceFactory.create(event=self.event, crew_chief=self.user, setup_start=setup_start,
-                                            setup_location=setup_location)
+        self.cci = LeadFactory.create(event=self.event, crew_chief=self.user, call_time=setup_start)
 
     def test_cc_add_message(self):
         expected = [
@@ -116,8 +114,8 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "You've been added as a crew chief to the event *Test Event*. Your setup is currently "
-                            "scheduled for *Jan 1, 2020 at 1:00 AM* in the *Office*."
+                    "text": "You've been added as a crew chief to the event *Test Event*. Be there at *Jan 1, 2020 "
+                            "at 1:00 AM*."
                 }
             },
             {

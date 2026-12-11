@@ -23,6 +23,7 @@ from finance.models import (ZERO, ClientType, FundBehaviour, FundingRequest, Mul
                             ParsedTransaction, books_start_date, client_of, client_type_for,
                             fiscal_year_bounds, local_day, money, no_bill_needed_for, service_colors,
                             started_between)
+from events.states import NOT_OFF, OFF
 
 # ---------------------------------------------------------------------------
 # Palette
@@ -931,7 +932,7 @@ def event_pnl_rows(fiscal_year=None, is_projection=None, include_unlinked=False,
 
         billed = BaseEvent.objects.filter(
             Q(billings__isnull=False) | Q(multibillings__isnull=False),
-            Q(cancelled=False) | Q(costs_billed=True), kind__counts_in_stats=True)
+            ~Q(state__in=OFF), kind__counts_in_stats=True)
         billed = billed.filter(started_between(start, end), started_between(since))
         event_ids.update(billed.values_list('pk', flat=True))
 
@@ -1090,8 +1091,8 @@ def client_retention(fiscal_year=None, is_projection=None, rows=None, limit=5):
     earlier = set()
     previous = (BaseEvent.objects
                 .filter(Q(billing_org__in=list(clients)) | Q(org__in=list(clients)),
-                        started_between(last=start - datetime.timedelta(days=1)),
-                        cancelled=False, kind__counts_in_stats=True)
+                        started_between(last=start - datetime.timedelta(days=1)), NOT_OFF,
+                        kind__counts_in_stats=True)
                 .values_list('billing_org', 'org'))
     for billing_org, org in previous:
         earlier.update(pk for pk in (billing_org, org) if pk in clients)

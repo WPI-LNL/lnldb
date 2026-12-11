@@ -43,7 +43,7 @@
                 {% endif %}
                 <tr>
                     <th>Events chiefed</th>
-                    <td>{{u.crewchiefx.count|add:u.ccinstances.count}}</td>
+                    <td>{{ u.crewchiefx.count|add:ccs.count }}</td>
                 </tr>
                 <tr>
                     <th>Events worked</th>
@@ -150,7 +150,7 @@
             </table>
         </div>
 
-        {% if u.ccinstances.exists or u.crewchiefx.exists %}
+        {% if ccs or u.crewchiefx.exists %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Events chiefed</h2>
             <ul class="list-unstyled">

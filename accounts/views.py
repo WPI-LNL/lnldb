@@ -24,6 +24,7 @@ from django_saml2_auth.views import signin as saml_login
 from data.forms import form_footer
 from emails.generators import DefaultLNLEmailGenerator
 from events import reports
+from events.crew import leads_of
 from events.models import Category, Event2019, Hours, OfficeHour
 from events.states import State
 from helpers import mixins, challenges
@@ -131,7 +132,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         context['u'] = u = self.object
         context['hours'] = u.hours.filter(hours__isnull=False).select_related('event', 'service', 'category')
         context['hour_total'] = u.hours.aggregate(hours=Sum('hours'))
-        context['ccs'] = u.ccinstances.select_related('event').order_by('-event__datetime_start')
+        context['ccs'] = leads_of(u).select_related('event').order_by('-event__datetime_start')
         context['meetings'] = u.meeting_set.select_related('meeting_type').order_by('-datetime')
         context['trainings'] = u.trainings.select_related(
             'person', 'revoked_by', 'training__training_type', 'training__trainer').order_by(
@@ -152,7 +153,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
 
         context['active'] = self.get_object().is_active
 
-        moviesccd = Event2019.objects.filter(ccinstances__crew_chief=self.get_object(),
+        moviesccd = Event2019.objects.filter(pk__in=leads_of(self.get_object()).values('event'),
                                              kind__counts_in_stats=True,
                                              serviceinstance__service__category__is_projection=True).distinct()
 

@@ -12,17 +12,17 @@
 {% block page_sub %}{% if totalhours %}{{ totalhours|floatformat:"-1" }} hours worked in all{% endif %}{% endblock %}
 
 {% block page %}
-    {% if ccinstances %}
+    {% if led %}
         <section class="lnl-section" aria-labelledby="chiefed">
-            <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ ccinstances|length }}</span></h2>
+            <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ led|length }}</span></h2>
             <ul class="lnl-rows">
-                {% projection_rows ccinstances as films %}
-                {% for instance in ccinstances %}{% with event=instance.event %}
+                {% projection_rows led as films %}
+                {% for instance in led %}{% with event=instance.event %}
                     <li class="lnl-row {{ instance|projection_class:films }}">
                         <div class="lnl-row-when"><span class="lnl-day">{{ event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span></div>
                         <div class="lnl-row-main">
                             <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ instance|projection_word:films }}
-                            <div class="lnl-row-meta">{{ event.location }}{% if instance.service %} · {{ instance.service }}{% endif %}</div>
+                            <div class="lnl-row-meta">{{ event.location }}{% if instance.note %} · {{ instance.note }}{% endif %}</div>
                         </div>
                         <div class="lnl-row-actions">
                             {% if event.approved and event.datetime_end < now %}

@@ -252,10 +252,10 @@ def bulk_checkin(request):
     leads for their own. """
     events = checkin_rules.open_events()
     if not is_officer(request.user):
-        events = events.filter(ccinstances__crew_chief=request.user).distinct()
+        events = events.filter(pk__in=crew.leads_of(request.user).values('event'))
     if request.GET.get('id'):
         event = get_object_or_404(Event2019, pk=request.GET['id'])
-        if not is_officer(request.user) and not event.ccinstances.filter(crew_chief=request.user).exists():
+        if not is_officer(request.user) and not crew.led_event(request.user, event.pk):
             raise PermissionDenied
         result, name = None, ""
         if request.method == 'POST' and BulkCheckinForm(request.POST, result=None, user_name=None,

@@ -3,7 +3,7 @@ from django.urls import reverse
 from data.tests.util import ViewTestCase
 from django.contrib.auth.models import Permission
 from django.forms.formsets import formset_factory
-from events.tests.generators import (CategoryFactory, CCInstanceFactory, Event2019Factory, EventFactory, LocationFactory,
+from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Factory, EventFactory, LocationFactory,
                                      ServiceFactory, ServiceInstanceFactory, UserFactory)
 from events.models import Organization, Event2019, Projection
 from django.utils import timezone
@@ -290,8 +290,8 @@ class ProjViewTest(ViewTestCase):
         org.save()
 
         projection = CategoryFactory(name="Projection", is_projection=True)
-        screen = ServiceFactory(shortname='DP', longname="Film Projection", category=projection)
-        sound = ServiceFactory(shortname='S1', longname="Basic Sound", category=CategoryFactory(name="Sound"))
+        screen = ServiceFactory(longname="Film Projection", category=projection)
+        sound = ServiceFactory(longname="Basic Sound", category=CategoryFactory(name="Sound"))
         room = LocationFactory(name="Test Auditorium")
         picks = "showing=client&location=%s&service=%s&" % (room.pk, screen.pk)
 
@@ -405,7 +405,7 @@ class ProjViewTest(ViewTestCase):
         first_form = forms.BulkCreateForm()
         self.assertEqual(first_form.fields['location'].initial, room.pk)
         self.assertEqual(first_form.fields['service'].initial, screen.pk)
-        self.assertEqual(movie.event_status, "Confirmed")
+        self.assertEqual(movie.state, "confirmed")
 
         # Check for both saturday and sunday events in output
         self.assertTrue(Event2019.objects.filter(
@@ -424,7 +424,7 @@ class ProjViewTest(ViewTestCase):
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertFalse(movie.approved)
-        self.assertEqual(movie.event_status, "Prospective")
+        self.assertEqual(movie.state, "requested")
         
         # test that events don't automatically get approved without the correct permissions
         self.user.user_permissions.remove(permission)
@@ -438,7 +438,7 @@ class ProjViewTest(ViewTestCase):
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertFalse(movie.approved)
-        self.assertEqual(movie.event_status, "Prospective")
+        self.assertEqual(movie.state, "requested")
 
     def test_who_is_showing(self):
         """ LNL's own movies bill nobody and book no service; another organization needs a payer and a service. """
@@ -673,7 +673,7 @@ class MoviesTests(ViewTestCase):
         old = EventFactory.create(event_name='Old Film', approved=True,
                                   datetime_start=timezone.now() - datetime.timedelta(days=900),
                                   datetime_end=timezone.now() - datetime.timedelta(days=899))
-        old.projection = Projection.objects.create(shortname='D1', longname='Digital', base_cost=1, addtl_cost=1,
+        old.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
                                                    category=self.film.category)
         old.save()
         old.crew_chief.add(self.user)
@@ -700,7 +700,7 @@ class MoviesTests(ViewTestCase):
         self.allow('view_events')
         event = self.event('Film', 1, self.film)
         self.assertContains(self.client.get(self.url), 'None yet')
-        CCInstanceFactory.create(event=event, crew_chief=self.user, service=self.film)
+        LeadFactory.create(event=event, crew_chief=self.user)
         response = self.client.get(self.url)
         self.assertContains(response, str(self.user))
         self.assertNotContains(response, 'None yet')

@@ -16,7 +16,7 @@ from events.models import (Category, Event2019, EventKind, PostEventSurvey, Surv
                            SurveyResponse)
 from events.states import State
 
-from .generators import (CCInstanceFactory, Event2019Factory, OrgFactory, ServiceFactory, ServiceInstanceFactory,
+from .generators import (LeadFactory, Event2019Factory, OrgFactory, ServiceFactory, ServiceInstanceFactory,
                          UserFactory)
 
 DAY = datetime.timedelta(days=1)
@@ -178,7 +178,7 @@ class ResultTests(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         url = reverse('events:detail', args=[self.event.pk])
         self.assertNotContains(self.client.get(url), 'Lovely')
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertContains(self.client.get(url), 'Lovely')
 
     def test_dashboard(self):

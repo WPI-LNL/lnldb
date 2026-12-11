@@ -8,7 +8,7 @@ from django.utils import timezone
 from pypdf import PdfReader
 from io import BytesIO
 
-from events.tests.generators import EventFactory, Event2019Factory, UserFactory, ServiceFactory
+from events.tests.generators import mark, EventFactory, Event2019Factory, UserFactory, ServiceFactory
 from events.models import ExtraInstance, Extra, Category, Organization, Lighting, ServiceInstance, \
     Pricelist, Discount, Document, Fee, DiscountPrice, FeePrice, Rental, Quote
 from .. import views
@@ -25,7 +25,7 @@ class PdfViewTest(TestCase):
         self.client.login(username=self.user.username, password='123')
 
         self.category = Category.objects.create(name="Lighting")
-        lighting = Lighting.objects.create(shortname="L1", longname="Basic Lighting", base_cost=10.00,
+        lighting = Lighting.objects.create(longname="Basic Lighting", base_cost=10.00,
                                            addtl_cost=5.00, category=self.category)
         self.lighting = ServiceInstance.objects.create(service=lighting, event=self.e3)
         self.extra = Extra.objects.create(name="Test Extra", cost=10.00, desc="A test extra", category=self.category)
@@ -131,7 +131,7 @@ class PdfViewTest(TestCase):
     def test_pdf_bill(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))
         self.assertEqual(response.status_code, 200)
-        self.e2.reviewed = True
+        mark(self.e2, reviewed=True)
         self.e2.save()
         html_response = self.client.get(reverse("events:bills:pdf", args=[self.e2.pk]), {'raw': True})
         self.assertEqual(html_response.status_code, 200)
@@ -237,12 +237,12 @@ class PdfViewTest(TestCase):
 
     def test_bill_pdf_multi_asks_what_each_bill_asks(self):
         """ An event that isn't approved takes bill_event too, and one refusal refuses them all. """
-        self.e3.approved = True
+        mark(self.e3, approved=True)
         self.e3.save()
         url = reverse('events:bill-pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)])
         self.log_in_with('view_event_billing')
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.e4.approved = True
+        mark(self.e4, approved=True)
         self.e4.save()
         self.assertEqual(self.client.get(url).status_code, 200)
 
@@ -256,7 +256,7 @@ class PdfViewTest(TestCase):
         url = reverse("events:bills:pdf", args=[self.e.pk])
         for reviewed, asked, word in ((False, '', 'QUOTE'), (False, '&estimate=1', 'ESTIMATE'),
                                       (True, '&estimate=1', 'INVOICE')):
-            self.e.reviewed = reviewed
+            mark(self.e, reviewed=reviewed)
             self.e.save()
             response = self.client.get(url + '?raw=1' + asked)
             self.assertContains(response, '>%s</h1>' % word)

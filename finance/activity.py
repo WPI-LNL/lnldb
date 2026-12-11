@@ -29,6 +29,8 @@ from collections import OrderedDict, namedtuple
 
 from django.utils import timezone
 
+from events.states import WENT_AHEAD
+
 from finance.models import ZERO, ClientType, client_of, client_type_for, money, started_between
 
 #: Who a show was for, as the reports group them. A client on the student
@@ -371,7 +373,7 @@ def load_work(first=None, last=None, today=None):
     book = PriceBook()
 
     def shows(model, *related, **selected):
-        queryset = model.objects.filter(started_between(first, last), approved=True, cancelled=False,
+        queryset = model.objects.filter(started_between(first, last), WENT_AHEAD,
                                         kind__counts_in_stats=True)
         return (queryset.select_related('billing_org', *selected.get('select', ()))
                 .prefetch_related('org', 'rentals', 'arbitraryfees', 'billings',
@@ -401,6 +403,6 @@ def earliest_event_date():
     """ The day the first approved show ran, or ``None`` with none on file. """
     from events.models import BaseEvent
 
-    first = (BaseEvent.objects.filter(approved=True, cancelled=False, kind__counts_in_stats=True)
+    first = (BaseEvent.objects.filter(WENT_AHEAD, kind__counts_in_stats=True)
              .order_by('datetime_start').values_list('datetime_start', flat=True).first())
     return timezone.localtime(first).date() if first is not None else None

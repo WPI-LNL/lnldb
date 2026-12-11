@@ -18,7 +18,7 @@ from events.models import BaseEvent, Event2019, EventKind, StatusChange
 from events.states import State
 from finance.models import Billing, NoBillNeeded
 
-from .generators import (CCInstanceFactory, CCReportFactory, Event2019Factory, EventFactory, OrgFactory,
+from .generators import (mark, LeadFactory, CCReportFactory, Event2019Factory, EventFactory, OrgFactory,
                          ServiceInstanceFactory, UserFactory)
 
 HOUR = datetime.timedelta(hours=1)
@@ -69,7 +69,7 @@ class MoveTests(TestCase):
                     workflow.move(event, other, self.user)
                 self.assertEqual(BaseEvent.objects.get(pk=event.pk).state, state)
 
-    def test_each_move_is_logged_and_the_old_flags_follow(self):
+    def test_each_move_is_logged_and_the_words_follow(self):
         event = priced(event_at(S.REQUESTED))
         path = ((S.ACCEPTED, set()), (S.CONFIRMED, {'approved'}), (S.HAPPENED, {'approved'}),
                 (S.REVIEWED, {'approved', 'reviewed'}), (S.CLOSED, {'approved', 'reviewed', 'closed'}))
@@ -79,15 +79,23 @@ class MoveTests(TestCase):
             self.assertEqual(event.state, state)
             for name in ('approved', 'reviewed', 'closed', 'cancelled'):
                 self.assertEqual(getattr(event, name), name in flags, (state, name))
-                self.assertEqual(getattr(event, name + '_by'), self.user if name in flags else None)
         log = list(event.status_changes.values_list('from_state', 'to_state', 'by', 'note'))
         self.assertEqual(log[0], (S.REVIEWED, S.CLOSED, self.user.pk, 'Because'))
         self.assertEqual(len(log), 5)
 
-    def test_a_flag_keeps_who_set_it_first(self):
+    def test_the_log_knows_who_did_what(self):
         event = workflow.move(event_at(S.REQUESTED), S.CONFIRMED, self.user)
-        workflow.move(event, S.HAPPENED)
-        self.assertEqual(event.approved_by, self.user)
+        self.assertIsNone(event.closed_change)
+        for state in (S.HAPPENED, S.CONFIRMED, S.HAPPENED, S.REVIEWED, S.CLOSED):
+            workflow.move(event, state)
+        workflow.move(event, S.REVIEWED, UserFactory.create())  # reopened, which isn't reviewing it again
+        event = BaseEvent.objects.get(pk=event.pk)
+        self.assertEqual((event.confirmed_change.by, event.reviewed_change.by), (self.user, None))
+        self.assertEqual(event.reviewed_change.from_state, S.HAPPENED)
+
+    def test_the_words_cannot_be_set(self):
+        with self.assertRaises(AttributeError):
+            event_at(S.REQUESTED).closed = True
 
     def test_someone_elses_change_is_not_overwritten(self):
         event = event_at(S.REQUESTED)
@@ -138,16 +146,6 @@ class MoveTests(TestCase):
         bill(event)
         with self.assertRaisesMessage(workflow.Refused, 'has a bill'):
             workflow.move(event, S.HAPPENED, self.user)
-
-    def test_old_code_still_moves_the_status(self):
-        event = event_at(S.REQUESTED)
-        event.approved = True
-        event.save()
-        self.assertEqual(event.state, S.CONFIRMED)
-        self.assertEqual(event.status_changes.get().from_state, S.REQUESTED)
-        event.closed = True
-        event.save()
-        self.assertEqual(event.state, S.CLOSED)
 
 
 class FreeEventTests(TestCase):
@@ -298,7 +296,7 @@ class StepPageTests(ViewTestCase):
         self.assertRedirects(self.client.post(self.page('approve', event), self.confirm_data(event, org=org.pk, billing_org=org.pk)),
                              self.page('detail', event))
         event = BaseEvent.objects.get(pk=event.pk)
-        self.assertEqual((event.state, event.visibility, event.approved_by), (S.CONFIRMED, 'public', self.user))
+        self.assertEqual((event.state, event.visibility, event.confirmed_change.by), (S.CONFIRMED, 'public', self.user))
         self.assertIn('has been approved', mail.outbox[0].body)
         # Confirming never adds the contact to the client; an officer does that by hand
         self.assertNotIn(event.contact, org.associated_users.all())
@@ -328,7 +326,7 @@ class StepPageTests(ViewTestCase):
         self.allow('cancel_event')
         event = event_at(S.CONFIRMED, contact=UserFactory.create(email='client@example.com'))
         chief = UserFactory.create(email='chief@example.com')
-        CCInstanceFactory.create(event=event, crew_chief=chief)
+        LeadFactory.create(event=event, crew_chief=chief)
         mail.outbox = []
         self.assertContains(self.client.post(self.page('cancel', event)), 'required')
         self.client.post(self.page('cancel', event), {'called_off_by': 'lnl', 'note': 'No crew', 'notify': 'on'})
@@ -348,13 +346,13 @@ class StepPageTests(ViewTestCase):
 
     def test_chiefs_and_whoever_entered_it_cannot_cancel(self):
         event = event_at(S.CONFIRMED, submitted_by=self.user)
-        CCInstanceFactory.create(event=event, crew_chief=self.user)
+        LeadFactory.create(event=event, crew_chief=self.user)
         self.assertEqual(self.client.get(self.page('cancel', event)).status_code, 403)
 
     def test_review(self):
         self.allow('review_event')
         event = priced(event_at(S.HAPPENED, over=True))
-        CCInstanceFactory.create(event=event, crew_chief=UserFactory.create())
+        LeadFactory.create(event=event, crew_chief=UserFactory.create())
         waiting = event.hours.create(user=UserFactory.create())
         page = self.client.get(self.page('review', event))
         self.assertContains(page, '1 crew chief report is still missing.')
@@ -411,7 +409,7 @@ class StepPageTests(ViewTestCase):
     def test_reopening_a_cancelled_event_tells_its_crew(self):
         self.allow('reopen_event')
         event = event_at(S.CONFIRMED)
-        CCInstanceFactory.create(event=event, crew_chief=UserFactory.create(email='chief@example.com'))
+        LeadFactory.create(event=event, crew_chief=UserFactory.create(email='chief@example.com'))
         workflow.move(event, S.CANCELLED, self.user)
         mail.outbox = []
         self.assertContains(self.client.get(self.page('reopen', event)), '<option value="confirmed" selected')
@@ -496,21 +494,6 @@ class MigrationRuleTests(TestCase):
                 (('happened', ''), {'word': 'Post Event'})):
             self.assertEqual(asked(**values), expected, values)
 
-    def test_fill_and_undo(self):
-        migration = importlib.import_module('events.migrations.0028_fill_statuses')
-        old = EventFactory.create(approved=True, datetime_end=timezone.now() - HOUR)
-        old_cancelled = EventFactory.create(cancelled=True)
-        new = event_at(S.HAPPENED, over=True)
-        StatusChange.objects.all().delete()
-        migration.fill(apps, None)
-        states = {e.pk: (e.state, e.closed) for e in BaseEvent.objects.all()}
-        self.assertEqual(states, {old.pk: (S.CLOSED, True), old_cancelled.pk: (S.CANCELLED, False),
-                                  new.pk: (S.HAPPENED, False)})
-        self.assertEqual(old.status_changes.count(), 2)
-        migration.unclose(apps, None)
-        self.assertFalse(BaseEvent.objects.get(pk=old.pk).closed)
-        self.assertEqual(StatusChange.objects.count(), 0)
-
 
 class FinanceWordsTests(TestCase):
     def test_an_internal_event_is_not_billable_rather_than_not_billed(self):
@@ -528,6 +511,6 @@ class ReportWarningTests(TestCase):
     def test_a_written_report_is_not_missing(self):
         event = event_at(S.HAPPENED, over=True)
         chief = UserFactory.create()
-        CCInstanceFactory.create(event=event, crew_chief=chief)
+        LeadFactory.create(event=event, crew_chief=chief)
         CCReportFactory.create(event=event, crew_chief=chief, report='It all went very well indeed.')
         self.assertFalse(any('report' in caution.text for caution in workflow.warnings_for(event, S.REVIEWED)))

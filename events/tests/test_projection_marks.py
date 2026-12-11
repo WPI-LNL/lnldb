@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from ..models import Category, Projection, events_with_projection
-from .generators import CCInstanceFactory, Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
+from .generators import LeadFactory, Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 
 BAR = 'lnl-row-projection'
 
@@ -37,7 +37,7 @@ class ProjectionMarksTests(ViewTestCase):
 
     def test_any_projection_service_counts(self):
         old = EventFactory.create(event_name='Old Film')
-        old.projection = Projection.objects.create(shortname='D1', longname='Digital', base_cost=1, addtl_cost=1,
+        old.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
                                                    category=self.film_service.category)
         old.save()
         ids = [self.film.pk, self.mixed.pk, self.concert.pk, old.pk]
@@ -50,7 +50,7 @@ class ProjectionMarksTests(ViewTestCase):
     def test_a_row_can_be_anything_about_an_event(self):
         template = Template('{% load projection_marks %}{% projection_rows rows as films %}'
                             '{% for row in rows %}[{{ row|projection_class:films }}]{% endfor %}')
-        chief = CCInstanceFactory.create(event=self.film, crew_chief=self.user, service=self.film_service)
+        chief = LeadFactory.create(event=self.film, crew_chief=self.user)
         rows = [self.film, self.concert, {'event': self.mixed}, chief, {'meeting': 1}]
         with self.assertNumQueries(1):
             drawn = template.render(Context({'rows': rows}))

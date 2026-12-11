@@ -15,7 +15,7 @@ from events.states import State
 from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
-from events.tests.generators import CCInstanceFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
+from events.tests.generators import LeadFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
 from events.views.list import needs_chief
 
 
@@ -50,7 +50,7 @@ class HomeTests(TestCase):
     def test_next_events_shows_chief_and_crew_roles(self):
         user = _member()
         chiefed = Event2019Factory(event_name='Chiefed', approved=True)
-        CCInstanceFactory(event=chiefed, crew_chief=user)
+        LeadFactory(event=chiefed, crew_chief=user)
         crewed = Event2019Factory(event_name='Crewed', approved=True,
                                   datetime_start=self.now + timedelta(days=2),
                                   datetime_end=self.now + timedelta(days=2, hours=3))
@@ -64,7 +64,7 @@ class HomeTests(TestCase):
         event = Event2019Factory(event_name='Done', state=State.HAPPENED,
                                  datetime_start=self.now - timedelta(days=2),
                                  datetime_end=self.now - timedelta(days=2) + timedelta(hours=3))
-        CCInstanceFactory(event=event, crew_chief=user)
+        LeadFactory(event=event, crew_chief=user)
         Hours.objects.create(event=event, user=user, hours=3)
         owed = [s for s in home.build(user) if s.key == 'owed'][0].rows
         self.assertEqual([(r['event'].event_name, bool(r['report']), r['hours']) for r in owed], [('Done', True, False)])
@@ -75,7 +75,7 @@ class HomeTests(TestCase):
         user = _member()
         event = Event2019Factory(state=State.REVIEWED, datetime_start=self.now - timedelta(days=200),
                                  datetime_end=self.now - timedelta(days=200) + timedelta(hours=3))
-        CCInstanceFactory(event=event, crew_chief=user)
+        LeadFactory(event=event, crew_chief=user)
         self.assertNotIn('owed', _keys(user))
 
     def test_approvers_see_waiting_events_soonest_first(self):
@@ -187,7 +187,7 @@ class NewHomeSectionTests(TestCase):
         self.assertNotIn('checkin', _keys(user))
         event = Event2019Factory(approved=True, datetime_start=self.now - timedelta(hours=1),
                                  datetime_end=self.now + timedelta(hours=2))
-        CCInstanceFactory(event=event, crew_chief=_member(), setup_start=self.now - timedelta(hours=2))
+        LeadFactory(event=event, crew_chief=_member())
         bar = [s for s in home.build(user) if s.key == 'checkin'][0]
         self.assertEqual(bar.place, 'banner')
         self.assertEqual(bar.rows[0]['events'], [event])
@@ -286,7 +286,7 @@ class NeedsChiefTests(TestCase):
         self.assertEqual([e.event_name for e in _section(user, 'chief').rows], ['Half staffed'])
 
     def test_fully_staffed_drops_off(self):
-        CCInstanceFactory(event=self.event, crew_chief=_member())
+        LeadFactory(event=self.event, crew_chief=_member())
         self.assertNotIn(self.event.pk, needs_chief(BaseEvent.objects.all()).values_list('pk', flat=True))
 
     def test_the_event_page_says_how_many_chiefs_are_missing(self):
@@ -303,8 +303,8 @@ class NeedsChiefTests(TestCase):
 
     def test_the_tabs_say_what_is_missing_when_it_is_missing(self):
         self.assertEqual(tab_flags(self.event, self.now), {'crew': '1 needed'})
-        CCInstanceFactory(event=self.event, crew_chief=_member())
-        CCInstanceFactory(event=self.event, crew_chief=_member())
+        LeadFactory(event=self.event, crew_chief=_member())
+        LeadFactory(event=self.event, crew_chief=_member())
         self.assertEqual(tab_flags(self.event, self.now), {})
         after = self.now + timedelta(days=5)
         self.assertEqual(tab_flags(self.event, after), {'reports': '2 due'})

@@ -17,6 +17,7 @@ from easymde.widgets import EasyMDEEditor
 from data.forms import FieldAccessForm, FieldAccessLevel
 from helpers.form_text import slack_channel_msgs
 from events.models import Event2019, Location
+from events.states import State
 from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, notice_events)
 
 
@@ -208,9 +209,9 @@ class AnnounceSendForm(forms.ModelForm):
         aweekfromnow = now + datetime.timedelta(days=9)
         self.meeting = meeting
         self.fields["events"].queryset = notice_events(Event2019.objects.filter(
-            datetime_start__gte=twodaysago, approved=True,
+            datetime_start__gte=twodaysago, state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False,
             datetime_start__lte=aweekfromnow
-        ).exclude(Q(closed=True) | Q(cancelled=True)))
+        ))
         self.helper = FormHelper()
         self.helper.form_class = 'form-horizontal'
         self.helper.label_class = 'col-lg-2'
@@ -268,9 +269,9 @@ class AnnounceCCSendForm(forms.ModelForm):
         super(AnnounceCCSendForm, self).__init__(*args, **kwargs)
 
         self.fields["events"].queryset = notice_events(Event2019.objects.filter(
-            datetime_start__gte=twodaysago, approved=True,
+            datetime_start__gte=twodaysago, state__in=(State.CONFIRMED, State.HAPPENED, State.REVIEWED), costs_billed=False,
             datetime_start__lte=aweekfromnow
-        ).exclude(Q(closed=True) | Q(cancelled=True)))
+        ))
 
     def save(self, commit=True):
         self.instance = super(AnnounceCCSendForm, self).save(commit=False)

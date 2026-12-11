@@ -101,13 +101,13 @@ def eventnew(request, id=None):
                 if should_send_notification:
                     # Each crew chief gets an email (BCC), a Slack message or both, if their preferences ask for
                     # changes to one of the fields that changed.
-                    for ccinstance in obj.ccinstances.all():
-                        methods = clear_to_send(ccinstance.crew_chief, request.user, form.changed_data)
-                        if ccinstance.crew_chief.email and 'email' in methods:
-                            bcc.append(ccinstance.crew_chief.email)
+                    for lead in {lead.person for lead in obj.leads}:
+                        methods = clear_to_send(lead, request.user, form.changed_data)
+                        if lead.email and 'email' in methods:
+                            bcc.append(lead.email)
                         if 'slack' in methods:
                             blocks = event_edited_notification(obj, request.user, form.changed_data)
-                            slack_user = lookup_user(ccinstance.crew_chief.email)
+                            slack_user = lookup_user(lead.email)
                             if slack_user:
                                 slack_post(slack_user, text="%s was just edited" % obj.event_name, content=blocks)
                     if obj.reviewed:

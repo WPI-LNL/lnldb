@@ -57,6 +57,7 @@ from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehavi
                             TransactionStatus, WorkdayTransaction, account_own_funds,
                             books_start_date, fiscal_year_bounds, fiscal_year_for, money,
                             org_code_matches, partition_codes, worktag_value)
+from events.states import OFF
 
 ONE_DAY = datetime.timedelta(days=1)
 
@@ -115,7 +116,7 @@ def event_paid_days(event_ids):
         return {}
     out = {}
     events = (BaseEvent.objects.non_polymorphic().filter(pk__in=list(event_ids))
-              .select_related('no_bill_needed').prefetch_related('billings', 'multibillings'))
+              .select_related('no_bill_needed').prefetch_related('billings', 'multibillings', 'status_changes'))
     for event in events:
         days = []
         bill = latest_bill(event)
@@ -126,7 +127,8 @@ def event_paid_days(event_ids):
             days.append(local_day(no_bill.decided_on))
         if event.closed:
             # Closed before the day was recorded: it has stopped waiting, since when is unknown.
-            days.append(local_day(event.closed_on) if event.closed_on else datetime.date.min)
+            change = event.closed_change
+            days.append(local_day(change.at) if change and change.known else datetime.date.min)
         if days:
             out[event.pk] = min(days)
     return out
@@ -422,7 +424,7 @@ class Books(object):
         ids = list(BaseEvent.objects
                    .filter(Q(billings__isnull=False) | Q(multibillings__isnull=False),
                            # A cancelled event whose costs were billed is owed for like any other.
-                           Q(cancelled=False) | Q(costs_billed=True),
+                           ~Q(state__in=OFF),
                            started_between(self.start), kind__counts_in_stats=True)
                    .values_list('pk', flat=True).distinct())
         if not ids:

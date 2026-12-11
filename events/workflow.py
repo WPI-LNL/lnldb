@@ -1,5 +1,5 @@
 """How an event's status changes. Every change goes through ``move``: the pages, the Billing page's Close, and the
-scheduled jobs. It checks the move is allowed, keeps the old flags in step, and writes the change in the status log.
+scheduled jobs. It checks the move is allowed and writes the change in the status log.
 
 Who may make a move is up to the caller, who asks ``allowed`` first; ``move`` itself only knows which moves exist. Each
 has its own permission, so one can be handed to someone without the rest. Emails and messages are the views' business
@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from events.models import BaseEvent, EventKind, StatusChange
-from events.states import PATH, UNDECIDED, State, set_old_fields
+from events.states import PATH, UNDECIDED, State
 
 APPROVE, ACCEPT, DECLINE = 'events.approve_event', 'events.accept_event', 'events.decline_event'
 CANCEL, REVIEW, CLOSE = 'events.cancel_event', 'events.review_event', 'events.close_event'
@@ -54,7 +54,7 @@ def status_before(event):
         return State(entry.from_state)
     if event.state == State.REVIEWED:
         return State.CANCELLED if event.costs_billed else State.HAPPENED
-    return State.CONFIRMED if event.approved else State.REQUESTED
+    return State.CONFIRMED if event.change_to(State.CONFIRMED) else State.REQUESTED
 
 
 def reopen_choices(event):
@@ -152,7 +152,6 @@ def move(event, to, user=None, note='', called_off_by='', keep_hidden=False):
             event.publish()
 
         event.state = to
-        set_old_fields(event, to, user, timezone.now())
         event.save()
         StatusChange.objects.create(event=event, by=user, from_state=before, to_state=to, note=note,
                                     called_off_by=called_off_by)

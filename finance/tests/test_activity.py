@@ -60,16 +60,16 @@ class Catalogue(object):
         self.sound = CategoryFactory.create(name='Sound')
         self.projection = CategoryFactory.create(name='Projection', is_projection=True)
         self.power = CategoryFactory.create(name='Power')
-        self.l2 = Service.objects.create(shortname='L2', longname='L2: Basic Dynamic Lighting',
+        self.l2 = Service.objects.create(longname='L2: Basic Dynamic Lighting',
                                          base_cost=Decimal('400.00'), addtl_cost=0,
                                          category=self.lighting)
-        self.s2 = Service.objects.create(shortname='S2', longname='S2: Basic Sound Event',
+        self.s2 = Service.objects.create(longname='S2: Basic Sound Event',
                                          base_cost=Decimal('300.00'), addtl_cost=0,
                                          category=self.sound)
-        self.dp = Service.objects.create(shortname='DP', longname='Digital Projection',
+        self.dp = Service.objects.create(longname='Digital Projection',
                                          base_cost=Decimal('100.00'), addtl_cost=0,
                                          category=self.projection)
-        self.pd = Service.objects.create(shortname='PD', longname='Power Distribution',
+        self.pd = Service.objects.create(longname='Power Distribution',
                                          base_cost=Decimal('50.00'), addtl_cost=0,
                                          category=self.power)
         self.haze = Extra.objects.create(name='Hazer', cost=Decimal('25.00'), desc='Haze',
@@ -200,9 +200,9 @@ class PricingTests(Catalogue, TestCase):
                          work.value)
 
     def test_a_2012_event(self):
-        legacy_l = Lighting.objects.create(shortname='L2', longname='L2', base_cost=Decimal('200'),
+        legacy_l = Lighting.objects.create(longname='L2', base_cost=Decimal('200'),
                                            addtl_cost=0, category=self.lighting)
-        legacy_s = Sound.objects.create(shortname='S2', longname='S2', base_cost=Decimal('100'),
+        legacy_s = Sound.objects.create(longname='S2', base_cost=Decimal('100'),
                                         addtl_cost=0, category=self.sound)
         event = show('Old Gala', when(2026, 3, 1), model=EventFactory, lighting=legacy_l,
                      sound=legacy_s)
@@ -298,9 +298,9 @@ class EventPriceTests(Catalogue, TestCase):
         self.assertEqual(prices[events[1].pk], Decimal('60.00'))
 
     def test_a_2012_event(self):
-        legacy_l = Lighting.objects.create(shortname='L2', longname='L2', base_cost=Decimal('200.03'),
+        legacy_l = Lighting.objects.create(longname='L2', base_cost=Decimal('200.03'),
                                            addtl_cost=0, category=self.lighting)
-        legacy_s = Sound.objects.create(shortname='S2', longname='S2', base_cost=Decimal('100'),
+        legacy_s = Sound.objects.create(longname='S2', base_cost=Decimal('100'),
                                         addtl_cost=0, category=self.sound)
         event = show('Old Gala', when(2026, 3, 1), model=EventFactory, lighting=legacy_l,
                      sound=legacy_s)

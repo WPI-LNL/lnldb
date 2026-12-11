@@ -185,7 +185,7 @@
                         <thead><tr>
                             <th>Name</th>
                             <th>Services</th>
-                            <th>Setup start</th>
+                            <th>Schedule</th>
                             <th>Setup completed by</th>
                             <th>CC's</th>
                             <th></th>
@@ -198,17 +198,15 @@
                                     {{ e.service_categories|or_dash }}
                                 </td>
                                 <td>
-                                    {% for c in e.ccinstances.all %}
-                                        <strong>{{ c.category }}</strong>:
-                                        {{ c.setup_start|or_dash }}<br />
-                                    {% endfor %}
+                                    {% for part in e.occurrences.all %}
+                                        <strong>{{ part.name }}</strong>: {{ part.start|when }}<br />
+                                    {% empty %}{{ None|or_dash }}{% endfor %}
                                 </td>
                                 <td>{{ e.datetime_setup_complete|when|or_dash }}</td>
 
                                 <td>
-                                    {% for c in e.ccinstances.all %}
-                                        <strong>{{ c.category }}</strong>:
-                                        <a href="{% url "accounts:detail" c.crew_chief.id %}">{{ c.crew_chief.first_name }} {{ c.crew_chief.last_name }}</a>
+                                    {% for lead in e.leads %}
+                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>
                                         {% if not forloop.last %}<br/>{% endif %}
                                     {% empty %}
                                         None Set
@@ -234,7 +232,7 @@
                         <thead><tr>
                             <th>Name</th>
                             <th>Services</th>
-                            <th>Setup start</th>
+                            <th>Schedule</th>
                             <th>Setup completed by</th>
                             <th>CC's</th>
                             <th></th>
@@ -246,12 +244,12 @@
                                 <td>
                                     {{ e.service_categories|or_dash }}
                                 </td>
-                                <td>{{ e.datetime_setup_start }}</td>
+                                <td>{% for part in e.occurrences.all %}<strong>{{ part.name }}</strong>: {{ part.start|when }}<br />{% empty %}{{ None|or_dash }}{% endfor %}</td>
                                 <td>{{ e.datetime_setup_complete|when|or_dash }}</td>
 
                                 <td>
-                                    {% for c in e.ccinstances.all %}
-                                        <a href="{% url "accounts:detail" c.crew_chief.id %}">{{ c.crew_chief.first_name }} {{ c.crew_chief.last_name }}</a>
+                                    {% for lead in e.leads %}
+                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>
                                         &nbsp;
                                         {% if not forloop.last %},{% endif %}
                                     {% empty %}

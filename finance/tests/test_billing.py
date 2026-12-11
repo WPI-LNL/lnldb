@@ -33,7 +33,7 @@ from weasyprint import HTML
 
 from data.tests.util import ViewTestCase
 from events.models import Document, EventArbitrary, Organization, Pricelist
-from events.tests.generators import Event2019Factory, EventFactory, OrgFactory, UserFactory
+from events.tests.generators import mark, Event2019Factory, EventFactory, OrgFactory, UserFactory
 from finance.billing_forms import MultiBillChargeForm, MultiBillForm, billable_events
 from finance.calculators import event_financials, revenue_by_client
 from finance.models import Billing, MultiBilling, MultiBillingCharge, money
@@ -69,13 +69,13 @@ class BillingViewTests(ViewTestCase):
         self.assertContains(response, reverse('finance:billing'))
 
         # If event is closed redirect to detail page
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         self.assertRedirects(self.client.get(reverse("finance:bill-new", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # Check with valid input
@@ -103,7 +103,7 @@ class BillingViewTests(ViewTestCase):
     def test_bill_edit(self):
         self.setup()
 
-        self.e2.closed = True
+        mark(self.e2, closed=True)
         self.e2.save()
 
         bill = Billing.objects.create(date_billed=timezone.now().date(), event=self.e, amount=200.00)
@@ -143,7 +143,7 @@ class BillingViewTests(ViewTestCase):
     def test_bill_delete(self):
         self.setup()
 
-        self.e2.closed = True
+        mark(self.e2, closed=True)
         self.e2.save()
 
         bill = Billing.objects.create(date_billed=timezone.now().date(), event=self.e, amount=200.00)
@@ -191,12 +191,12 @@ class BillingViewTests(ViewTestCase):
         self.setup()
         other = OrgFactory.create(name="Other Org")
 
-        self.e.reviewed = True
+        mark(self.e, reviewed=True)
         self.e.billed_in_bulk = True
         self.e.billing_org = self.org
         self.e.save()
 
-        self.e2.reviewed = True
+        mark(self.e2, reviewed=True)
         self.e2.billed_in_bulk = True
         self.e2.billing_org = other
         self.e2.save()
@@ -247,12 +247,12 @@ class BillingViewTests(ViewTestCase):
         self.assertOk(self.client.get(reverse("finance:multibill-edit", args=[multibill.pk])))
 
         # Check that if one or more event is closed we get permission denied
-        self.e2.closed = True
+        mark(self.e2, closed=True)
         self.e2.save()
 
         self.assertOk(self.client.get(reverse("finance:multibill-edit", args=[multibill.pk])), 403)
 
-        self.e2.closed = False
+        mark(self.e2, closed=False)
         self.e2.save()
 
         # A paid bill cannot be changed until it is marked unpaid
@@ -294,12 +294,12 @@ class BillingViewTests(ViewTestCase):
         self.assertOk(self.client.get(reverse("finance:multibill-delete", args=[multibill.pk])))
 
         # Check that if one or more events is closed, we get permission denied
-        self.e2.closed = True
+        mark(self.e2, closed=True)
         self.e2.save()
 
         self.assertOk(self.client.get(reverse("finance:multibill-delete", args=[multibill.pk])), 403)
 
-        self.e2.closed = False
+        mark(self.e2, closed=False)
         self.e2.save()
 
         # Check that if the bill has been paid we cannot delete it, and are told how to
@@ -342,14 +342,14 @@ class BillingViewTests(ViewTestCase):
         self.assertOk(self.client.get(url))
 
         # If event is closed, redirect to its billing
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         self.assertRedirects(self.client.post(url, paid), reverse("events:detail", args=[self.e.pk]) + "#billing")
         b.refresh_from_db()
         self.assertIsNone(b.date_paid)
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # on success, redirects to the page that asked
@@ -730,7 +730,7 @@ class MultiBillPageTests(ViewTestCase):
         self.assertFalse(self.bill.charges.exists())
 
     def test_a_closed_event_locks_the_bill(self):
-        self.second.closed = True
+        mark(self.second, closed=True)
         self.second.save()
         self.assertEqual(self.client.get(self.url('multibill-charge-new')).status_code, 403)
         response = self.client.get(self.url('multibill-paid'), follow=True)

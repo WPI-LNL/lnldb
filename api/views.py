@@ -20,6 +20,7 @@ from drf_spectacular.utils import extend_schema_view, extend_schema, OpenApiPara
 from accounts.models import Officer
 from events.models import OfficeHour, Event2019, Location
 from events.visibility import public
+from events.states import BEFORE_REVIEW
 from data.models import Notification, ResizedRedirect
 from pages.models import Page
 from .serializers import OfficerSerializer, HourSerializer, NotificationSerializer, EventSerializer, \
@@ -276,7 +277,7 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(datetime_end=end)
 
         if default is True:
-            queryset = queryset.filter(datetime_end__gt=timezone.now(), reviewed=False, closed=False, cancelled=False)
+            queryset = queryset.filter(datetime_end__gt=timezone.now(), state__in=BEFORE_REVIEW)
         return queryset
 
 

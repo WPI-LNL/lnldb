@@ -14,7 +14,7 @@ from model_bakery import baker
 
 from data.tests.util import ViewTestCase
 from events.models import EventArbitrary, OfficeHour
-from events.tests.generators import Event2019Factory, LocationFactory
+from events.tests.generators import Event2019Factory, LeadFactory, LocationFactory
 from projection.models import PITLevel, PitInstance, Projectionist
 
 
@@ -78,9 +78,7 @@ class FormsetPageTests(ViewTestCase):
 
     def test_pages_draw_the_shared_table(self):
         pit = Projectionist.objects.create(user=self.user)
-        baker.make('events.EventCCInstance', event=self.event, crew_chief=self.user,
-                   category=baker.make('events.Category', name='Lighting'),
-                   setup_location=LocationFactory.create(setup_only=True))
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         pages = [reverse(name, args=[self.event.pk]) for name in (
             'events:chiefs', 'events:files', 'events:extras', 'events:oneoffs', 'events:rentals', 'events:occurrences',
             'events:edit', 'my:hours-bulk')]

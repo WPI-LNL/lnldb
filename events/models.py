@@ -10,7 +10,7 @@ An event is a ``BaseEvent`` row with one of two subclasses, through django-polym
 ``BaseEvent.objects`` returns the subclass, so code that reads an event usually doesn't need to know which one it has.
 Code that only works for one (pricing, the Workday fields, check-in) checks ``isinstance(event, Event2019)``.
 
-Around the event: clients (``Organization``), places (``Building``, ``Location``), crew chiefs (``EventCCInstance``),
+Around the event: clients (``Organization``), places (``Building``, ``Location``), crew (``Position``),
 hours (``Hours``), check-in (``CrewAttendanceRecord``), crew chief reports (``CCReport``), attachments, quotes,
 the post-event survey, and officers' office hours. Bills are in ``finance`` (``finance.models``), which reads these
 models; see ``docs/plans/events-overhaul-dependencies.md`` before changing them.
@@ -33,7 +33,7 @@ from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
-from events.states import State, from_old_fields, set_old_fields
+from events.states import AGREED, LOCKED, OFF, PATH, State
 from events.visibility import LISTED, Visibility
 
 PROJECTIONS = (
@@ -70,171 +70,6 @@ def get_host():
         out += 'http://'
     out += settings.ALLOWED_HOSTS[0]
     return out
-
-
-def get_level_object(level, etype):
-    """The 2012 service for a level number and service type (0 lighting, 1 sound, 2 projection).
-
-    Unused: it belonged to the old workorder wizard, which was removed.
-    """
-    lo = None
-    if etype == 0:  # lighting
-        lo = Lighting.objects.get(shortname__endswith=str(level))
-    elif etype == 1:  # sound
-        lo = Sound.objects.get(shortname__endswith=str(level))
-    elif etype == 2:  # projection
-        lo = Projection.objects.get(shortname=str(level))
-
-    return lo
-
-
-def consume_event_method(emethod, methodname):
-    """Take the level and requirements out of one service step of the old workorder wizard. Unused."""
-    level = emethod.pop(methodname)
-    reqs = emethod.pop('requirements')
-
-    return level, reqs
-
-
-class EventManager(models.Manager):
-    """Turned the old multi-step workorder wizard's answers into a 2012 ``Event``.
-
-    Unused since the wizard's back end was removed (the new workorder comes with the events overhaul). It stays
-    attached to ``Event`` as ``event_mg`` until the 2012 model goes.
-    """
-
-    def consume_workorder_formwiz(self, form_fields, wiz):
-        # Each wizard step's cleaned data, in step order.
-        form_fields = [form.cleaned_data for form in form_fields]
-        contact_fields = form_fields[0]
-        org_fields = form_fields[1]
-        event_details = form_fields[2]
-        event_method_details = form_fields[3:]
-        event_schedule = form_fields[-1]
-
-        # Contact details.
-        contact_email = contact_fields['email']
-        contact_phone = contact_fields['phone']
-        person_name = contact_fields['name']
-        person_name_first, person_name_last = person_name.split(' ', 1)
-
-        # The client.
-        group = org_fields['group']
-
-        # Service levels, left empty for services that weren't asked for.
-        lighting = None
-        sound = None
-        projection = None
-
-        # What the client wrote for each service.
-        lighting_reqs = None
-        sound_reqs = None
-        proj_reqs = None
-
-        # Other services.
-        otherservices_l = []
-        otherdescription = None
-
-        # Extras, one list per service.
-        lighting_extras = []
-        sound_extras = []
-        projection_extras = []
-
-        event_methods = event_details['eventtypes']
-        event_name = event_details['eventname']
-        location = event_details['location']
-        general_description = event_details['general_description']
-        event_location = location
-
-        # One wizard step per chosen service, in the order the services were picked.
-        for emethod, details in zip(event_methods, event_method_details):
-            # Each extra's field name is its ID with a two-character prefix, so k[2:] is the extra's ID.
-            if emethod == '0':  # lighting
-                level, lighting_reqs = consume_event_method(details, 'lighting')
-                for k in details:
-                    lighting_extras.append((k[2:], details[k]))
-                lighting = level
-
-            elif emethod == '1':  # sound
-                level, sound_reqs = consume_event_method(details, 'sound')
-                for k in details:
-                    sound_extras.append((k[2:], details[k]))
-                sound = level
-
-            elif emethod == '2':  # projection
-                level, proj_reqs = consume_event_method(details, 'projection')
-                projection = level
-
-                for k in details:
-                    projection_extras.append((k[2:], details[k]))
-
-            elif emethod == '3':  # other
-                otherservices_l = details.pop('services')
-                otherdescription = details.pop('otherservice_reqs')
-
-        # The person filling in the form becomes the contact, and their account takes the details they typed.
-        u = wiz.request.user
-        u.email = contact_email
-        u.first_name = person_name_first
-        u.last_name = person_name_last
-        u.phone = contact_phone
-        u.save()
-
-        # Times.
-        # setup_start = event_schedule['setup_start']
-        setup_complete = event_schedule['setup_complete']
-        event_start = event_schedule['event_start']
-        event_end = event_schedule['event_end']
-
-        event = self.create(
-            submitted_by=wiz.request.user,
-            contact=wiz.request.user,
-            submitted_ip=wiz.request.META['REMOTE_ADDR'],
-            event_name=event_name,
-
-            # datetime_setup_start = setup_start,
-            datetime_setup_complete=setup_complete,
-            datetime_start=event_start,
-            datetime_end=event_end,
-
-            location=event_location,
-            description=general_description,
-
-            lighting=lighting,
-            sound=sound,
-            projection=projection,
-
-            lighting_reqs=lighting_reqs,
-            sound_reqs=sound_reqs,
-            proj_reqs=proj_reqs,
-
-            # otherservices = otherservices_l,
-            # otherservice_reqs = otherdescription
-
-        )
-        event.org.add(group)
-        if otherservices_l:
-            event.otherservices.add(*otherservices_l)
-            event.otherservice_reqs = otherdescription
-
-        # Each extra's answer is (quantity, ticked). A ticked checkbox extra is one of it; otherwise the quantity
-        # counts.
-        for e in lighting_extras:
-            if hasattr(e[1], "__getitem__") and e[1][1]:  # for checkbox
-                event.extrainstance_set.create(extra_id=int(e[0]), quant=1)
-            elif hasattr(e[1], "__getitem__") and e[1][0]:
-                event.extrainstance_set.create(extra_id=int(e[0]), quant=int(e[1][0]))
-
-        for e in sound_extras:
-            if hasattr(e[1], "__getitem__") and e[1][1]:  # for checkbox
-                event.extrainstance_set.create(extra_id=int(e[0]), quant=1)
-            if hasattr(e[1], "__getitem__") and e[1][0]:
-                event.extrainstance_set.create(extra_id=int(e[0]), quant=int(e[1][0]))
-        for e in projection_extras:
-            if hasattr(e[1], "__getitem__") and e[1][0]:
-                event.extrainstance_set.create(extra_id=int(e[0]), quant=int(e[1][0]))
-        event.save()
-        return event
 
 
 class OptimizedEventManager(PolymorphicManager):
@@ -450,13 +285,11 @@ class BaseEvent(PolymorphicModel):
     reports, attachments, bills) points at ``BaseEvent``, so it works for both.
 
     ``state`` is where the event stands (``events/states.py``), and only ``events.workflow.move`` changes it.
-    ``approved``, ``reviewed``, ``closed`` and ``cancelled``, each with who set it and when, and ``event_status`` are
-    what it replaced. They follow it until every reader has moved. ``status`` is the word pages show, which also says
-    where the bill is. Subclasses must implement
-    ``has_projection``, ``eventservices``, ``categories`` and ``eventcount``.
+    ``approved``, ``reviewed``, ``closed`` and ``cancelled`` answer from it, and ``status`` is the word pages show, which
+    also says where the bill is. Who changed it and when is in the status log (``StatusChange``). Subclasses must
+    implement ``has_projection``, ``eventservices``, ``categories`` and ``eventcount``.
 
-    ``kind`` and ``visibility`` say what it is and who can see it (``events/visibility.py``). ``sensitive`` and
-    ``test_event`` are the flags they replaced, kept in step by ``save`` until they are removed.
+    ``kind`` and ``visibility`` say what it is and who can see it (``events/visibility.py``).
     """
     kind = models.ForeignKey(EventKind, on_delete=models.PROTECT, related_name='events')
     subtype = models.ForeignKey(EventSubtype, on_delete=models.PROTECT, null=True, blank=True, related_name='events')
@@ -478,7 +311,6 @@ class BaseEvent(PolymorphicModel):
                                     related_name='copies')
     rescheduled = models.BooleanField(default=False, editable=False,
                                       help_text="It replaces the event it was copied from, which was called off.")
-    event_status = models.CharField(max_length=20, choices=settings.EVENT_STATUSES, default='Prospective')
     description = models.TextField(null=True, blank=True)
     location = models.ForeignKey('Location', on_delete=models.PROTECT)
     # Pages call these three the requester (a person), the clients and the payer.
@@ -500,9 +332,6 @@ class BaseEvent(PolymorphicModel):
 
     internal_notes = models.TextField(null=True, blank=True, help_text="Notes that the client and general body should never see.")
     billed_in_bulk = models.BooleanField(default=False, db_index=True, help_text="Check if billing of this event will be deferred so that it can be combined with other events in a single invoice")
-    # Replaced by visibility and kind, which decide; these only follow them.
-    sensitive = models.BooleanField(default=False, editable=False)
-    test_event = models.BooleanField(default=False, editable=False)
 
     state = models.CharField("status", max_length=10, choices=State.choices, default=State.REQUESTED, db_index=True,
                              editable=False)
@@ -511,50 +340,10 @@ class BaseEvent(PolymorphicModel):
         help_text="Cancelled, but some costs are still owed, so it was reviewed and billed. It still counts as "
                   "cancelled everywhere but in billing.")
 
-    # The old status flags. They follow state; see events/workflow.py.
-    approved = models.BooleanField(default=False)
-    approved_on = models.DateTimeField(null=True, blank=True)
-    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="eventapprovals", null=True, blank=True)
-
-    reviewed = models.BooleanField(default=False)
-    reviewed_on = models.DateTimeField(null=True, blank=True)
-    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="eventbillingreview", null=True, blank=True)
-
-    closed = models.BooleanField(default=False)
-    closed_on = models.DateTimeField(null=True, blank=True)
-    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="eventclosings", null=True, blank=True)
-
-    cancelled = models.BooleanField(default=False)
-    cancelled_on = models.DateTimeField(null=True, blank=True)
-    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="eventcancellations", null=True, blank=True)
     cancelled_reason = models.TextField(null=True, blank=True)
 
     def __str__(self):
         return self.event_name
-
-    #: What ``save`` compares with the row as it was read, to tell which side of an old and new pair was changed.
-    OLD_STATUS = ('approved', 'reviewed', 'closed', 'cancelled', 'event_status')
-    WATCHED = ('kind_id', 'visibility', 'sensitive', 'test_event', 'state', *OLD_STATUS)
-
-    @classmethod
-    def from_db(cls, db, field_names, values):
-        instance = super().from_db(db, field_names, values)
-        instance._remember()
-        return instance
-
-    def refresh_from_db(self, *args, **kwargs):
-        super().refresh_from_db(*args, **kwargs)
-        self._remember()
-
-    def _remember(self):
-        self._as_read = {name: self.__dict__[name] for name in self.WATCHED if name in self.__dict__}
-
-    def _changed(self, name):
-        """Whether a field differs from the row as it was read, or from a new event's defaults."""
-        before = getattr(self, '_as_read', None)
-        if before is None:
-            before = {field: self._meta.get_field(field).get_default() for field in self.WATCHED}
-        return name in before and name in self.__dict__ and self.__dict__[name] != before[name]
 
     @property
     def default_visibility(self):
@@ -571,49 +360,6 @@ class BaseEvent(PolymorphicModel):
         """Move to the default visibility, as confirming does, unless an officer chose one."""
         if not self.visibility_by_hand:
             self.visibility = self.default_visibility
-
-    def _settle_kind_and_visibility(self):
-        """Fill in the kind, and keep the old flags in step with it and the visibility.
-
-        Nothing in the site sets the old flags any more, but commands and older code that do still work: a flag that
-        was changed while its new field wasn't is carried over first."""
-        carried = False
-        if self._changed('test_event') and not self._changed('kind_id'):
-            carried = True
-            self.kind = EventKind.for_purpose(
-                EventKind.Purpose.TEST if self.test_event else EventKind.Purpose.DEFAULT)
-            if self.test_event:
-                self.set_visibility(Visibility.OFFICERS)
-            else:
-                self.visibility, self.visibility_by_hand = Visibility.OFFICERS, False
-        elif self.kind_id is None:
-            self.kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
-        if self._changed('sensitive') and not self._changed('visibility'):
-            carried = True
-            if self.sensitive:
-                self.set_visibility(Visibility.INVOLVED)
-            else:
-                self.visibility, self.visibility_by_hand = Visibility.OFFICERS, False
-        just_approved = self._changed('approved') and not self._changed('visibility')
-        if self.approved and self.visibility == Visibility.OFFICERS and (carried or just_approved):
-            self.publish()
-        self.sensitive = self.visibility == Visibility.INVOLVED
-        self.test_event = self.is_test
-
-    def _settle_status(self):
-        """Keep the status and the old flags in step, whichever one was changed. ``workflow.move`` changes both, so this
-        only has work to do for the admin, commands and older code. Returns the status before, if that code changed
-        it."""
-        before = getattr(self, '_as_read', {}).get('state')
-        old_changed = any(self._changed(name) for name in self.OLD_STATUS)
-        if self._changed('state'):
-            if not old_changed:
-                set_old_fields(self, self.state, None, timezone.now())
-        elif old_changed:
-            self.state = from_old_fields(self, ended=self.datetime_end < timezone.now())
-            if before and before != self.state:
-                return before
-        return None
 
     def _settle_times(self):
         """While the times aren't known, the stored ones are the whole day, so the date and the times can't disagree and
@@ -633,25 +379,66 @@ class BaseEvent(PolymorphicModel):
     def save(self, *args, **kwargs):
         self._settle_times()
         self._settle_group()
-        moved_from = self._settle_status()
-        self._settle_kind_and_visibility()
+        if self.kind_id is None:
+            self.kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
         if kwargs.get('update_fields') is not None:
-            kwargs['update_fields'] = {*kwargs['update_fields'], 'kind', 'visibility', 'visibility_by_hand',
-                                       'sensitive', 'test_event', 'state', *self.OLD_STATUS, 'program',
-                                       'billing_org'}
+            kwargs['update_fields'] = {*kwargs['update_fields'], 'program', 'billing_org'}
         super().save(*args, **kwargs)
-        self._remember()
-        if moved_from:
-            StatusChange.objects.create(event=self, from_state=moved_from, to_state=self.state,
-                                        note='Changed outside the event page.')
+
+    # The status in the words pages ask for. They can't be set: ``events.workflow.move`` changes the status.
+    @property
+    def approved(self):
+        """LNL has agreed to do it, or did."""
+        return self.state in AGREED
+
+    @property
+    def reviewed(self):
+        """Reviewed for billing, whether or not it has closed since."""
+        return self.state in (State.REVIEWED, State.CLOSED)
+
+    @property
+    def closed(self):
+        """Takes no more changes, except hours and reports."""
+        return self.state in LOCKED
+
+    @property
+    def cancelled(self):
+        """Called off, including one whose costs were billed anyway."""
+        return self.state in OFF or self.costs_billed
+
+    def change_to(self, *states):
+        """The status log's latest entry that brought the event forward to one of these statuses, for who did it and when,
+        or None. Going back to one, such as reopening a closed event, isn't it. Prefetch ``status_changes`` to ask many
+        events."""
+        def forward(change):
+            return not (change.from_state in PATH and change.to_state in PATH
+                        and PATH.index(change.from_state) >= PATH.index(change.to_state))
+        return next((change for change in self.status_changes.all()
+                     if change.to_state in states and change.from_state != change.to_state and forward(change)), None)
+
+    @property
+    def confirmed_change(self):
+        return self.change_to(State.CONFIRMED)
+
+    @property
+    def reviewed_change(self):
+        return self.change_to(State.REVIEWED)
+
+    @property
+    def closed_change(self):
+        return self.change_to(State.CLOSED)
+
+    @property
+    def called_off_change(self):
+        return self.change_to(*OFF)
 
     @property
     def is_test(self):
         """True for a test or a joke."""
         return self.kind.purpose == EventKind.Purpose.TEST
 
-    # The cal_* methods are what events/cal.py reads to write a calendar entry. EventCCInstance (a chief's setup)
-    # and EventOccurrence (one part of a multi-part event) have the same set, so the feed treats all three alike.
+    # The cal_* methods are what events/cal.py reads to write a calendar entry. EventOccurrence (one part of a
+    # multi-part event) has the same set, so the feed treats both alike.
     def cal_name(self):
         """Title on calendars."""
         return self.event_name
@@ -666,12 +453,9 @@ class BaseEvent(PolymorphicModel):
             for org in orgs:
                 desc += org.name + ", "
             desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
-        ccs = self.ccinstances.all()
-        if len(ccs) > 0:
-            desc += "Crew Chiefs: "
-            for cc in ccs:
-                desc += cc.crew_chief.get_full_name() + " [" + cc.category.name + "], "
-            desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
+        if self.leads:
+            desc += "Crew Chiefs: %s.\n" % ", ".join(
+                lead.person.get_full_name() + (" [%s]" % lead.note if lead.note else "") for lead in self.leads)
         if self.description:
             desc += self.description[0:50] + "..." if (len(self.description) > 50) else self.description
             desc += "\n"
@@ -700,10 +484,10 @@ class BaseEvent(PolymorphicModel):
         return "event" + str(self.id) + "@lnldb"
 
     @property
-    def chiefs_by_setup(self):
-        """The crew chief assignments, earliest setup first, then those with no setup time of their own."""
-        return sorted(self.ccinstances.all(),
-                      key=lambda cc: (cc.setup_start is None, cc.setup_start or self.datetime_start, cc.pk))
+    def leads(self):
+        """The lead positions that have a person: the event's crew chiefs. Prefetch ``positions__role`` and
+        ``positions__person`` to show them for many events."""
+        return [position for position in self.positions.all() if position.person_id and position.role.is_lead]
 
     @property
     def crew_needing_reports(self):
@@ -920,7 +704,6 @@ class Event(BaseEvent):
     """
     icon = 'megaphone'
     objects = OptimizedEventManager()
-    event_mg = EventManager()
 
     person_name = models.CharField(max_length=128, null=True, blank=True, verbose_name="Contact_name")  # DEPRECATED
     contact_email = models.CharField(max_length=180, null=True, blank=True)  # DEPRECATED
@@ -946,7 +729,7 @@ class Event(BaseEvent):
 
     payment_amount = models.IntegerField(blank=True, null=True, default=None)
 
-    # Crew, before EventCCInstance and Hours took over.
+    # Crew, before positions and Hours took over.
     crew_chief = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewchiefx')
     crew = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='crewx')
     # How many services the event has, stored on save so lists can filter on it in SQL.
@@ -1016,10 +799,6 @@ class Event(BaseEvent):
                 elif user in org.associated_users.all():
                     return True
 
-            instances = self.ccinstances.all()
-            for i in instances:
-                if user == i.crew_chief:
-                    return True
         return False
 
     def return_orgs_and_associates(self):
@@ -1459,6 +1238,8 @@ class StatusChange(models.Model):
     Reopen and Unreview read them to know what to go back to. ``by`` is empty for a scheduled job. ``from_state`` is
     empty on the entry the migration to statuses gave each event."""
     CLIENT, LNL = 'client', 'lnl'
+    #: How the note of an entry starts when the upgrade to statuses gave the event its status and no day was on record.
+    GIVEN = 'Set by migration'
 
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='status_changes')
     at = models.DateTimeField(default=timezone.now)
@@ -1471,6 +1252,12 @@ class StatusChange(models.Model):
 
     class Meta:
         ordering = ['-at', '-pk']
+
+    @property
+    def known(self):
+        """Whether ``at`` is when it really happened. Events from before statuses have an entry for the one they were given,
+        and where nothing recorded the day it has only the day of the upgrade."""
+        return not self.note.startswith(self.GIVEN)
 
     def __str__(self):
         return '%s: %s to %s' % (self.event, self.get_from_state_display() or 'nothing', self.get_to_state_display())
@@ -1718,9 +1505,7 @@ class Service(models.Model):
     """Something LNL charges for, at a level: for example lighting, level 2.
 
     ``base_cost`` is the price when the event has no price list, or its list has no price for this service.
-    ``shortname`` is an old code (L2, S1) that nothing shows any more.
     """
-    shortname = models.CharField(max_length=2)
     longname = models.CharField(max_length=64)
     base_cost = models.DecimalField(max_digits=8, decimal_places=2)
     addtl_cost = models.DecimalField(max_digits=8, decimal_places=2)
@@ -2233,26 +2018,6 @@ class Position(models.Model):
     def __str__(self):
         return '%s%s: %s' % (self.role, ' (%s)' % self.note if self.note else '', self.person or 'open')
 
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
-        self._sync_chief()
-
-    def _sync_chief(self):
-        """Keep the event's old crew chief rows in step with its leads. Most of the site still reads those."""
-        if self.event_id is None:
-            return
-        chief = EventCCInstance.objects.filter(position=self).first()
-        wanted = self.role.is_lead and self.person_id is not None
-        if chief is not None and (not wanted or chief.crew_chief_id != self.person_id):
-            EventCCInstance.objects.filter(pk=chief.pk).delete()
-            chief = None
-        if wanted and chief is None:
-            category = self.role.category or next(
-                iter(sorted(self.event.categories, key=lambda c: (c.order, c.name))), None) or Category.objects.first()
-            if category is not None:
-                EventCCInstance.objects.create(event=self.event, crew_chief=self.person, category=category,
-                                               position=self)
-
 
 class CrewSignup(models.Model):
     """Someone who said they are coming to crew an event, so its leads know who to expect. Not binding."""
@@ -2268,81 +2033,6 @@ class CrewSignup(models.Model):
 
     def __str__(self):
         return '%s for %s' % (self.person, self.event)
-
-
-class EventCCInstance(models.Model):
-    """One crew chief on an event: the row each lead ``Position`` had before positions. It follows the position until every
-    reader has moved, and code that still makes one gets a position with it.
-
-    Old ones also have a category or service each, and where and when that chief's setup started.
-    """
-    position = models.OneToOneField(Position, on_delete=models.CASCADE, null=True, blank=True, editable=False,
-                                    related_name='chief')
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='ccinstances')
-    crew_chief = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ccinstances')
-
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='ccinstances')
-    service = models.ForeignKey(Service, on_delete=models.PROTECT, null=True, related_name='ccinstances')
-    # Optional, and empty on most new events: setup is planned as an occurrence named "Setup".
-    setup_location = models.ForeignKey(Location, on_delete=models.PROTECT, null=True, blank=True,
-                                       related_name='ccinstances')
-    setup_start = models.DateTimeField(null=True, blank=True)
-
-    def save(self, *args, **kwargs):
-        if self.position_id is None and CrewRole.default_lead() is not None:
-            position = Position(event=self.event, role=CrewRole.default_lead(), person=self.crew_chief,
-                                note=self.category.name)
-            super(Position, position).save()  # not its own save, which would make a second chief
-            self.position = position
-        super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        position = self.position
-        gone = super().delete(*args, **kwargs)
-        if position is not None:
-            Position.objects.filter(pk=position.pk).delete()
-        return gone
-
-    # Calendar entry for the setup (see BaseEvent's cal_* methods).
-    def cal_name(self):
-        """Title on calendars: the event, the category and "Setup"."""
-        return self.event.event_name + ' ' + self.category.name + ' Setup'
-
-    def cal_desc(self):
-        """Calendar description: the clients, the chief and the event's description."""
-        desc = ''
-        desc += 'Requested by '
-        orgs = self.event.org.all()
-        for org in orgs:
-            desc += org.name + ', '
-        desc = desc[:-2] + '.\n'  # replaces the last ", " with a full stop
-        desc += 'Crew Chief: ' + self.crew_chief.get_full_name() + '\n'
-        if self.event.description:
-            desc += self.event.description + '\n'
-        return desc
-
-    def cal_location(self):
-        """Where the setup happens."""
-        return (self.setup_location or self.event.location).name
-
-    def cal_start(self):
-        """When the setup starts."""
-        return self.setup_start
-
-    def cal_end(self):
-        """When setup must be done, or the event's start if that isn't set."""
-        return self.event.datetime_setup_complete or self.event.datetime_start
-
-    def cal_link(self):
-        """Link to the event's page."""
-        return get_host() + reverse('events:detail', args=[self.event.id])
-
-    def cal_guid(self):
-        """Calendar ID for the setup entry."""
-        return 'setup' + str(self.id) + '@lnldb'
-
-    class Meta:
-        ordering = ('-event__datetime_start',)
 
 
 class ReportReminder(models.Model):

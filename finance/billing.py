@@ -51,6 +51,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.visibility import visible_to
+from events.states import LOCKED, State
 from finance.calculators import bill_payments, days_owed, latest_bill, received_by_event
 from finance.models import (ZERO, Billing, MultiBilling, books_start_date, client_of, dollars, finance_settings,
                             local_day,
@@ -358,7 +359,8 @@ def sent_on(bill):
 
 def _reviewed_day(event):
     """ The day an event was reviewed for billing, or, with no record of it, the day it ended. """
-    return local_day(event.reviewed_on or event.datetime_end)
+    change = event.reviewed_change
+    return local_day(change.at if change and change.known else event.datetime_end)
 
 
 def _history_days(events, comment):
@@ -457,9 +459,9 @@ def _billing_events(user=None):
     """
     from events.models import BaseEvent
 
-    events = (BaseEvent.objects.filter(reviewed=True, closed=False, kind__billable=True)
+    events = (BaseEvent.objects.filter(state=State.REVIEWED, kind__billable=True)
               .select_related('billing_org', 'contact')
-              .prefetch_related('org', 'no_bill_needed__decided_by', 'billings__billingemail_set',
+              .prefetch_related('org', 'status_changes', 'no_bill_needed__decided_by', 'billings__billingemail_set',
                                 'multibillings__org__user_in_charge', 'multibillings__events',
                                 'multibillings__multibillingemail_set'))
     # A group is billed together, so none of its events is ready until the whole group has been reviewed.
@@ -800,7 +802,7 @@ def close_item(item, user):
     # Fetched again through the polymorphic manager, as the event page fetches
     # the event it closes, so each is saved, and kept in its history, as the
     # kind of event it really is.
-    events = (BaseEvent.objects.filter(pk__in=[event.pk for event in item.events], closed=False)
+    events = (BaseEvent.objects.filter(pk__in=[event.pk for event in item.events]).exclude(state__in=LOCKED)
               .order_by('datetime_start', 'pk'))
     for event in events:
         if State.CLOSED in moves(event):

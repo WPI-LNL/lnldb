@@ -153,7 +153,7 @@ class WritingTests(ViewTestCase):
     def test_never_locked(self):
         lead(self.user, event=self.event)
         BaseEvent.objects.filter(pk=self.event.pk).update(
-            state=State.CLOSED, closed=True, datetime_end=timezone.now() - 900 * DAY)
+            state=State.CLOSED, datetime_end=timezone.now() - 900 * DAY)
         self.assertEqual(self.client.post(self.url, {'report': WORDS}).status_code, 302)
         self.assertFalse(CCReport.objects.get().draft)
 

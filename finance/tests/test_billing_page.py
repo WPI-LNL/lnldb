@@ -19,8 +19,8 @@ from django.utils import timezone
 from reversion.models import Revision
 
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Category, ServiceInstance
-from events.tests.generators import Event2019Factory, OrgFactory, ServiceFactory, UserFactory
+from events.models import BaseEvent, Category, ServiceInstance, StatusChange
+from events.tests.generators import mark, Event2019Factory, OrgFactory, ServiceFactory, UserFactory
 from events.models import EventArbitrary
 from finance import billing
 from finance.billing_forms import billable_events
@@ -41,8 +41,9 @@ def evening(day):
 
 def show(name, client=None, reviewed_days_ago=3, start=None, **extra):
     """ An event reviewed for billing ``reviewed_days_ago`` days ago, booked by ``client``. """
-    event = Event2019Factory.create(event_name=name, reviewed=True,
-                                    reviewed_on=evening(days_ago(reviewed_days_ago)), **extra)
+    event = Event2019Factory.create(event_name=name, reviewed=True, **extra)
+    StatusChange.objects.create(event=event, at=evening(days_ago(reviewed_days_ago)), from_state='happened',
+                                to_state='reviewed')
     if start is not None:
         event.datetime_start = evening(start)
         event.datetime_end = evening(start) + datetime.timedelta(hours=3)
@@ -195,7 +196,7 @@ class StageTests(TestCase):
         bill(gala, emailed_days_ago=30, paid_days_ago=3)
         found = item(gala)
         self.assertEqual((found.stage, found.since), (billing.PAID, days_ago(3)))
-        gala.closed = True
+        mark(gala, closed=True)
         gala.save()
         self.assertEqual(billing.billing_items(), [])
 
@@ -232,9 +233,9 @@ class StageTests(TestCase):
         self.assertEqual(item(films[1]).stage, billing.PAID)
 
         # Still listed while any of its events is open
-        BaseEvent.objects.filter(pk__in=[films[0].pk, films[1].pk]).update(closed=True)
+        BaseEvent.objects.filter(pk__in=[films[0].pk, films[1].pk]).update(state='closed')
         self.assertEqual(len(billing.billing_items()), 1)
-        BaseEvent.objects.filter(pk=films[2].pk).update(closed=True)
+        BaseEvent.objects.filter(pk=films[2].pk).update(state='closed')
         self.assertEqual(billing.billing_items(), [])
 
     def test_hidden_events_are_left_out_for_whoever_cannot_see_them_and_tests_for_everyone(self):
@@ -693,7 +694,7 @@ class WorktagAndISDTests(ViewTestCase):
                              fetch_redirect_response=False)
         self.bill.date_paid = None
         self.bill.save()
-        BaseEvent.objects.filter(pk=self.gala.pk).update(closed=True)
+        BaseEvent.objects.filter(pk=self.gala.pk).update(state='closed')
         self.isd('25090179-ISD')
         self.bill.refresh_from_db()
         self.assertIsNone(self.bill.isd_number)

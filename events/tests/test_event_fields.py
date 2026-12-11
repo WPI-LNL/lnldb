@@ -20,7 +20,7 @@ from events.places import call_rain_plan
 from events.states import State
 from finance.models import Billing, ClientType, NoBillNeeded, client_type_for
 
-from .generators import (BuildingFactory, CCInstanceFactory, Event2019Factory, LocationFactory, OrgFactory,
+from .generators import (BuildingFactory, LeadFactory, Event2019Factory, LocationFactory, OrgFactory,
                          ServiceInstanceFactory, UserFactory)
 
 
@@ -193,7 +193,7 @@ class RainPlanTests(ViewTestCase):
 
     def test_only_officers_and_the_lnl_contact_can_call_it(self):
         self.plan()
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertEqual(self.client.post(self.url, {'on': '1'}).status_code, 403)
         self.event.lnl_contact = self.user
         self.event.contact = UserFactory.create(email='client@example.com')

@@ -30,7 +30,7 @@ from django_ical.views import ICalFeed
 
 
 from events.models import (BaseEvent, CalendarNote, EventOccurrence, events_with_projection, projection_filter)
-from events.states import UNDECIDED
+from events.states import LOCKED, UNDECIDED, UNDER_WAY, State
 from events.visibility import Visibility, public, visible_to
 from meetings.models import Meeting
 from helpers.mixins import HasPermMixin
@@ -77,9 +77,9 @@ class EventFeed(BaseFeed):
     occurrences = True
 
     def items(self):
-        items = list(public(BaseEvent.objects.filter(closed=False)).order_by('datetime_start'))
+        items = list(public(BaseEvent.objects.exclude(state__in=LOCKED)).order_by('datetime_start'))
         if self.occurrences:
-            items += public(EventOccurrence.objects.filter(display_on_cal=True, event__closed=False),
+            items += public(EventOccurrence.objects.filter(display_on_cal=True).exclude(event__state__in=LOCKED),
                             'event__').order_by('start')
         items += CalendarNote.objects.filter(audience=Visibility.PUBLIC)
         items += Meeting.objects.order_by('datetime')
@@ -125,7 +125,7 @@ class PublicFacingCalJsonView(View):
     http_method_names = ['get']
 
     def get(self, request, *args, **kwargs):
-        queryset = public(BaseEvent.objects.filter(closed=False, datetime_end__gte=timezone.now()))
+        queryset = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED))
 
         from_date = request.GET.get('start', False)
         to_date = request.GET.get('end', False)
@@ -138,7 +138,7 @@ class FindChiefCalJsonView(BaseCalJsonView):
 
     def get(self, request, *args, **kwargs):
         from events.views.list import needs_chief
-        queryset = needs_chief(BaseEvent.objects.filter(Q(approved=True) & Q(closed=False) & Q(cancelled=False)))
+        queryset = needs_chief(BaseEvent.objects.filter(UNDER_WAY))
         return super(FindChiefCalJsonView, self).get(request, queryset)
 
 
@@ -162,7 +162,7 @@ class OpenCalJsonView(BaseCalJsonView):
     """Approved events that aren't closed or cancelled."""
 
     def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False).distinct()
+        queryset = BaseEvent.objects.filter(UNDER_WAY).distinct()
         return super(OpenCalJsonView, self).get(request, queryset)
 
 
@@ -171,8 +171,7 @@ class UnreviewedCalJsonView(BaseCalJsonView):
     perms = ['events.review_event']
 
     def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False) \
-            .filter(reviewed=False) \
+        queryset = BaseEvent.objects.filter(state__in=(State.CONFIRMED, State.HAPPENED)) \
             .filter(datetime_end__lte=timezone.now()) \
             .distinct()
         return super(UnreviewedCalJsonView, self).get(request, queryset)
@@ -182,7 +181,7 @@ class ClosedCalJsonView(BaseCalJsonView):
     """Closed events."""
 
     def get(self, request, *args, **kwargs):
-        queryset = BaseEvent.objects.filter(closed=True)
+        queryset = BaseEvent.objects.filter(state__in=LOCKED)
         return super(ClosedCalJsonView, self).get(request, queryset)
 
 

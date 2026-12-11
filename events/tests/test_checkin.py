@@ -11,7 +11,7 @@ from data.tests.util import ViewTestCase
 from events import checkin
 from events.models import Category, CrewAttendanceRecord, EventKind, Hours, ServiceInstance
 
-from .generators import CCInstanceFactory, Event2019Factory, ServiceFactory, UserFactory
+from .generators import LeadFactory, Event2019Factory, ServiceFactory, UserFactory
 
 
 class CheckinWindowTests(TestCase):
@@ -40,13 +40,6 @@ class CheckinWindowTests(TestCase):
         event.occurrences.create(name="Setup", start=self.now - timedelta(minutes=5), end=self.now + timedelta(hours=1))
         self.assertOpen(event)
 
-    def test_a_chiefs_old_setup_time_opens_it(self):
-        event = self.event(3, 5)
-        CCInstanceFactory.create(event=event, crew_chief=UserFactory.create(), setup_start=None)
-        self.assertOpen(event, False)
-        CCInstanceFactory.create(event=event, crew_chief=UserFactory.create(), setup_start=self.now)
-        self.assertOpen(event)
-
     def test_closes_five_hours_after_the_latest_end(self):
         self.assertOpen(self.event(-9, -4))
         event = self.event(-9, -6)
@@ -56,7 +49,7 @@ class CheckinWindowTests(TestCase):
 
     def test_only_agreed_open_events_are_offered(self):
         placeholder = EventKind.objects.get(name='Placeholder')
-        for changed in ({'approved': False}, {'closed': True}, {'cancelled': True}, {'kind': placeholder}):
+        for changed in ({'state': 'accepted'}, {'state': 'closed'}, {'state': 'cancelled'}, {'kind': placeholder}):
             event = self.event(-1, 2)
             type(event).objects.filter(pk=event.pk).update(**changed)
             self.assertFalse(checkin.open_events(self.now).filter(pk=event.pk).exists(), changed)
@@ -132,7 +125,7 @@ class HoursRowTests(ViewTestCase):
         self.sound = ServiceFactory.create(category=Category.objects.create(name="Sound"))
         for service in (self.lighting, self.sound):
             ServiceInstance.objects.create(event=self.event, service=service)
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user, category=self.lighting.category)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
         self.url = reverse("events:add-bulk-crew", args=[self.event.pk])
 

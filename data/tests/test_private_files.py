@@ -61,7 +61,7 @@ class AttachmentFileTests(TwoFolders, ViewTestCase):
         self.assertEqual(b''.join(response.streaming_content), b'plot')
         self.assertIn('stage plot.pdf', response['Content-Disposition'])
 
-        self.event.sensitive = True
+        self.event.set_visibility('involved')
         self.event.save()
         self.assertEqual(self.client.get(url).status_code, 403)
 

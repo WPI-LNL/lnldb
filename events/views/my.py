@@ -1,7 +1,7 @@
 """The "My" pages (``/my/...``): a person's own events, clients, crew chief reports, hours, office hours and the
 client's post-event survey.
 
-Crew chief pages here check that the person chiefs the event (``user.ccinstances``) rather than a permission, so a
+Crew chief pages here check that the person leads the event (``crew.led_event``) rather than a permission, so a
 chief can do these things for their own events only.
 """
 from __future__ import unicode_literals
@@ -23,6 +23,7 @@ from emails.generators import generate_selfservice_notice_email
 from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
 from events import surveys
+from events.crew import led_event, leads_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
 from helpers.util import curry_class
 
@@ -88,8 +89,7 @@ def myorgform(request):
 def myevents(request):
     """My events: what the person chiefed, the events of their clients, what they submitted, and their hours."""
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
-               'ccinstances': request.user.ccinstances.select_related('event__location')
-                                         .order_by('-event__datetime_start'),
+               'led': leads_of(request.user).select_related('event__location').order_by('-event__datetime_start'),
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related('events__location'),
                'submitted_events': request.user.submitter.select_related('location').all(),
@@ -112,11 +112,9 @@ def hours_list(request, eventid):
     context = {}
     user = request.user
 
-    event = user.ccinstances.filter(event__pk=eventid)
-
-    if not event:
+    event = led_event(user, eventid)
+    if event is None:
         return HttpResponse("You must not have cc'd this event, or it's closed")
-    event = event[0].event
     context['event'] = event
     # The one-person form only works for pre-2019 events; newer ones add hours on
     # the crew form, which takes one person as well as many (#582).
@@ -134,12 +132,9 @@ def hours_mk(request, eventid):
     context = {}
 
     user = request.user
-    uevent = user.ccinstances.filter(event__pk=eventid)
-
-    if not uevent:
+    event = led_event(user, eventid)
+    if event is None:
         return HttpResponse("This event must not have been yours, or is closed")
-
-    event = uevent[0].event
 
     if not isinstance(event, Event):
         return HttpResponseRedirect(reverse("my:hours-bulk", args=(event.id,)))
@@ -163,12 +158,9 @@ def hours_edit(request, eventid, userid):
     """Change one person's hours on an event you chief."""
     context = {}
     user = request.user
-    uevent = user.ccinstances.filter(event__pk=eventid)
-
-    if not uevent:
+    event = led_event(user, eventid)
+    if event is None:
         return HttpResponse("You must not have cc'd this event, or it's closed")
-
-    event = uevent[0].event
 
     # Someone with hours in two categories has two rows, so the link says which one (?row=).
     rows = Hours.objects.filter(event=event, user_id=userid)
@@ -198,12 +190,9 @@ def hours_bulk(request, eventid):
     """Hours for many people at once, on an event you chief."""
     context = {}
     user = request.user
-    uevent = user.ccinstances.filter(event__pk=eventid)
-
-    if not uevent:
+    event = led_event(user, eventid)
+    if event is None:
         return HttpResponse("You must not have cc'd this event, or it's closed")
-
-    event = uevent[0].event
     context['msg'] = "Bulk hours entry"
 
     context['event'] = event

@@ -459,7 +459,7 @@ class Events(Kind):
         return qs
 
     def search(self, user, query_words, filters):
-        from events.models import EventCCInstance
+        from events.models import Position
         qs = self.apply_filters(self.visible(user), filters)
         rows = {}
         for pk, name, start, loc, building in qs.values_list(
@@ -468,8 +468,8 @@ class Events(Kind):
         for pk, org, short in qs.filter(org__isnull=False).values_list('pk', 'org__name', 'org__shortname'):
             if pk in rows:
                 rows[pk][0].extend(words_of(org, short))
-        chiefs = EventCCInstance.objects.filter(event__in=qs.values('pk')).values_list(
-            'event_id', 'crew_chief__first_name', 'crew_chief__last_name', 'crew_chief__nickname')
+        chiefs = Position.objects.filter(event__in=qs.values('pk'), role__is_lead=True, person__isnull=False).values_list(
+            'event_id', 'person__first_name', 'person__last_name', 'person__nickname')
         for pk, first, last, nick in chiefs:
             if pk in rows:
                 rows[pk][0].extend(words_of(first, last, nick))

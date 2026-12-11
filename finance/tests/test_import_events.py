@@ -63,7 +63,7 @@ class ImportFromApiShapeTests(TestCase):
     def test_creates_the_event(self):
         self._run([api_row()])
         event = BaseEvent.objects.get(event_name='BRASA Carnival C26')
-        self.assertFalse(event.test_event)
+        self.assertEqual((event.state, event.visibility), ('closed', 'public'))
         self.assertIn(IMPORT_MARKER, event.internal_notes)
 
     def test_is_not_flagged_as_a_test_event(self):
@@ -73,7 +73,7 @@ class ImportFromApiShapeTests(TestCase):
         """
         self._run([api_row()])
         self.assertTrue(BaseEvent.objects.filter(
-            event_name='BRASA Carnival C26', test_event=False).exists())
+            event_name='BRASA Carnival C26', kind__counts_in_stats=True).exists())
 
     def test_running_twice_imports_once(self):
         """ The marker carries the source id precisely so a re-run is a no-op. """
@@ -176,7 +176,6 @@ class ImportFromDumpdataTests(TestCase):
         self._run(self._dump())
         event = BaseEvent.objects.get(event_name='Masque Fall Production B26')
         self.assertEqual(event.submitted_by, self.user)
-        self.assertEqual(event.approved_by, self.user)
 
     def test_an_export_missing_the_parent_rows_is_an_error(self):
         """

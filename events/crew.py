@@ -15,10 +15,21 @@ from django.db import transaction
 from django.utils import timezone
 
 from events import checkin
-from events.models import Category, CrewAttendanceRecord, Hours, Position
+from events.models import BaseEvent, Category, CrewAttendanceRecord, Hours, Position
 from events.states import State
 from events.visibility import Visibility, can_view
 from events.workflow import Caution, Refused
+
+
+def leads_of(user):
+    """The lead positions someone has on events, not on groups."""
+    return Position.objects.filter(person=user, role__is_lead=True, event__isnull=False)
+
+
+def led_event(user, event_id):
+    """The event with this id if the person is a lead on it, or None."""
+    position = leads_of(user).filter(event=event_id).select_related('event').first()
+    return position and BaseEvent.objects.get(pk=position.event_id)
 
 
 # --- Assigning ------------------------------------------------------------------------------------------------------

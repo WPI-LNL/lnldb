@@ -43,6 +43,7 @@ from pypdf import PdfWriter
 from emails.generators import BillingEmailGenerator, DefaultLNLEmailGenerator as DLEG
 from events.documents import keep
 from events.models import BaseEvent, Document
+from events.states import LOCKED
 from finance.billing import (CLOSABLE, CREATE_ISD, NO_BILL_NEEDED, PAID, READY, STAGE_HELP, STAGES,
                              WAITING_ON_APPROVAL, WAITING_ON_CLIENT, BillItem, attach_payments, billing_items,
                              by_stage, closable_items, close_item, event_item, filter_items, ready_sections,
@@ -306,7 +307,7 @@ class MultiBillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, Has
     def get_object(self, *args, **kwargs):
         """ Validate preconditions for deleting a multibill """
         obj = super(MultiBillingDelete, self).get_object(*args, **kwargs)
-        if obj.events.filter(closed=True).exists():
+        if obj.events.filter(state__in=LOCKED).exists():
             raise PermissionDenied
         else:
             return obj
@@ -735,7 +736,7 @@ def _refuse_change(request, bill):
     here. A paid bill only needs marking unpaid first, so that is said rather
     than refused.
     """
-    if bill.events.filter(closed=True).exists():
+    if bill.events.filter(state__in=LOCKED).exists():
         raise PermissionDenied
     if bill.date_paid:
         messages.error(request, "%s was marked paid on %s, so it cannot be changed. Mark it unpaid first."
@@ -750,7 +751,7 @@ def multibill_list(request):
     """ Every multi-bill, newest first, with where each stands. """
     bills = (MultiBilling.objects.select_related('org').prefetch_related('events')
              .annotate(last_emailed=Max('multibillingemail__sent_at'),
-                       closed_events=Count('events', filter=Q(events__closed=True), distinct=True))
+                       closed_events=Count('events', filter=Q(events__state__in=LOCKED), distinct=True))
              .order_by('-date_billed', '-pk'))
     page = Paginator(bills, 40).get_page(request.GET.get('page'))
     for bill in page.object_list:

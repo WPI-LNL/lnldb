@@ -7,8 +7,9 @@ from factory import Faker, LazyAttribute, Sequence, SubFactory
 from factory.django import DjangoModelFactory
 
 from events.models import (Building, CCReport, Event, Event2019, Location, Category, Organization,
-                           EventCCInstance, Service, ServiceInstance)
+                           CrewRole, EventKind, Position, Service, ServiceInstance)
 
+from events.states import AGREED, State
 from events.visibility import Visibility
 
 __author__ = 'jmerdich'
@@ -16,11 +17,54 @@ __author__ = 'jmerdich'
 
 def visibility_for_tests(event):
     """An event made for a test can be seen by anyone, so a test only says who can see it when that is its subject."""
-    if getattr(event, 'sensitive', False):
-        return Visibility.INVOLVED
-    if getattr(event, 'test_event', False):
-        return Visibility.OFFICERS
     return Visibility.PUBLIC
+
+
+FLAGS = ('approved', 'reviewed', 'closed', 'cancelled')
+
+
+def mark(event, **flags):
+    """Give an event the status that some plain words come to: ``mark(event, approved=True, closed=True)``. Remembers the
+    words already given, so ``closed=False`` goes back to what it was. Doesn't save, and skips the checks and the log that
+    ``events.workflow.move`` would do. The factories take the same words."""
+    said = event.__dict__.setdefault('_marked', {name: getattr(event, name) for name in FLAGS})
+    said.update(flags)
+    if said['cancelled']:
+        state = State.DECLINED if said['closed'] and not said['approved'] else State.CANCELLED
+    elif said['closed']:
+        state = State.CLOSED
+    elif said['reviewed']:
+        state = State.REVIEWED
+    elif said['approved']:
+        state = State.HAPPENED if event.datetime_end < timezone.now() else State.CONFIRMED
+    else:
+        state = State.REQUESTED
+    event.state = state
+    if state in AGREED:
+        event.publish()
+
+
+class MarkedFactory(DjangoModelFactory):
+    """An event factory that takes the words ``mark`` does, and ``sensitive`` and ``test_event`` for a hidden event and a
+    test."""
+    class Meta:
+        abstract = True
+
+    @classmethod
+    def _create(cls, model_class, *args, **kwargs):
+        flags = {name: kwargs.pop(name) for name in FLAGS if name in kwargs}
+        if kwargs.pop('test_event', False):
+            kwargs.update(kind=EventKind.for_purpose(EventKind.Purpose.TEST), visibility='officers',
+                          visibility_by_hand=True)
+        if kwargs.pop('sensitive', False):
+            kwargs.update(visibility='involved', visibility_by_hand=True)
+        event = model_class(*args, **kwargs)
+        if flags:
+            if event.kind_id is None:
+                event.kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+            mark(event, **flags)
+        event.save()
+        return event
 
 
 class UserFactory(DjangoModelFactory):
@@ -60,14 +104,13 @@ class CategoryFactory(DjangoModelFactory):
 class ServiceFactory(DjangoModelFactory):
     class Meta:
         model = Service
-    shortname = 'L1'
     longname = Faker('company')
     base_cost = 100000.00
     addtl_cost = 1.00
     category = SubFactory(CategoryFactory)
 
 
-class EventFactory(DjangoModelFactory):
+class EventFactory(MarkedFactory):
     class Meta:
         model = Event
     submitted_ip = '127.0.0.1'
@@ -80,7 +123,7 @@ class EventFactory(DjangoModelFactory):
     visibility = LazyAttribute(visibility_for_tests)
 
 
-class Event2019Factory(DjangoModelFactory):
+class Event2019Factory(MarkedFactory):
     class Meta:
         model = Event2019
     datetime_setup_complete = timezone.now()
@@ -100,14 +143,16 @@ class ServiceInstanceFactory(DjangoModelFactory):
     event = SubFactory(Event2019Factory)
 
 
-class CCInstanceFactory(DjangoModelFactory):
+class LeadFactory(DjangoModelFactory):
+    """Someone in charge of an event: a lead position. ``crew_chief`` is who."""
     class Meta:
-        model = EventCCInstance
+        model = Position
 
     event = SubFactory(Event2019Factory)
-    category = SubFactory(CategoryFactory)
-    service = SubFactory(ServiceFactory)
-    setup_location = SubFactory(LocationFactory)
+
+    @classmethod
+    def _create(cls, model_class, *args, crew_chief=None, **kwargs):
+        return super()._create(model_class, *args, person=crew_chief, role=CrewRole.default_lead(), **kwargs)
 
 
 class CCReportFactory(DjangoModelFactory):

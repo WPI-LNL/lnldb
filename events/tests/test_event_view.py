@@ -13,7 +13,7 @@ from data.tests.util import ViewTestCase
 from finance.models import Billing
 from django.utils import timezone
 
-from .generators import CCReportFactory, EventFactory, Event2019Factory, OrgFactory, CCInstanceFactory, \
+from .generators import mark, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory, \
     ServiceFactory, ServiceInstanceFactory
 from .. import models, lookups, cal
 from ..templatetags import append_get, at_event_linking, gpa_scale_emoji
@@ -222,10 +222,10 @@ class EventBasicViewTest(ViewTestCase):
         self.setup()
 
         category = models.Category.objects.create(name="Projection", is_projection=True)
-        proj = models.Projection.objects.create(longname="Digital Projection", shortname="DP", base_cost=100.00,
+        proj = models.Projection.objects.create(longname="Digital Projection", base_cost=100.00,
                                                 addtl_cost=5.00, category=category)
         self.e.projection = proj
-        self.e.reviewed = True
+        mark(self.e, reviewed=True)
         self.e.save()
 
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e.pk])), 403)
@@ -235,7 +235,7 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse('events:edit', args=[self.e.pk])))
 
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e)
+        LeadFactory.create(crew_chief=self.user, event=self.e)
 
         # Bad input
         self.assertOk(self.client.post(reverse('events:edit', args=[self.e.pk])), status_code=400)
@@ -288,7 +288,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertEqual(self.client.get(reverse("events:edit", args=[self.e3.pk])).context['form'].instance.pricelist, pricelist2)
 
 
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e3)
+        LeadFactory.create(crew_chief=self.user, event=self.e3)
 
         # Bad input
         self.assertOk(self.client.post(reverse('events:edit', args=[self.e3.pk])), status_code=400)
@@ -447,8 +447,8 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.approved = True
-        self.e.reviewed = False
+        mark(self.e, approved=True)
+        mark(self.e, reviewed=False)
         self.e.save()
 
         # Someone who isn't a crew chief of it isn't reminded
@@ -456,7 +456,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertFalse(models.ReportReminder.objects.exists())
 
         # Add CC
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e)
+        LeadFactory.create(crew_chief=self.user, event=self.e)
 
         self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:review", args=[self.e.pk]))
@@ -478,8 +478,8 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.reviewed = False
-        self.e.approved = True
+        mark(self.e, reviewed=False)
+        mark(self.e, approved=True)
         self.e.save()
 
         # All crew chiefs have already submitted reports
@@ -490,7 +490,7 @@ class EventBasicViewTest(ViewTestCase):
         building = models.Building.objects.create(name="New Academic Building Next to the Library", shortname="NABNTTL")
         location = models.Location.objects.create(name="NABNTTL", building=building)
 
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e, setup_location=location)
+        LeadFactory.create(crew_chief=self.user, event=self.e)
 
         self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
@@ -520,7 +520,7 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
         self.assertRedirects(self.client.get(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
@@ -541,12 +541,12 @@ class EventBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:add-crew", args=[self.e.pk])))
 
         # Check that page redirects if event is already closed
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
         self.assertRedirects(self.client.get(reverse("events:add-crew", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # Check that new (2019) events display the crew detail page instead
@@ -575,14 +575,14 @@ class EventBasicViewTest(ViewTestCase):
         building = models.Building.objects.create(name="Waste of Space", shortname="Foisie")
         location = models.Location.objects.create(name="Propaganda Wall", building=building)
         # Adding a user as a crew chief should give them the permissions they need
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e, setup_location=location)
+        LeadFactory.create(crew_chief=self.user, event=self.e)
 
         # Should display the Too Late error
         self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])))
 
         # A closed event still takes hours
         self.e.datetime_end = timezone.now()
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         # Would be best to have view_event permissions for redirect
@@ -591,7 +591,7 @@ class EventBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:add-bulk-crew", args=[self.e.pk])))
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # Otherwise check that everything loads ok
@@ -626,7 +626,7 @@ class EventBasicViewTest(ViewTestCase):
         for event in (self.e, self.e3):
             url = reverse("events:chiefs", args=[event.pk])
             self.assertOk(self.client.get(url))
-            event.closed = True
+            mark(event, closed=True)
             event.save()
             self.assertRedirects(self.client.get(url), reverse("events:detail", args=[event.pk]))
 
@@ -644,24 +644,24 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Check that we redirect to detail page if event is closed
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         self.assertRedirects(self.client.get(reverse("events:files", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # Everything should load ok
         self.assertOk(self.client.get(reverse("events:files", args=[self.e.pk])))
 
         proj = models.Category.objects.create(name="Projection", is_projection=True)
-        dp = models.Projection.objects.create(category=proj, shortname="DP", longname="Digital Projection",
+        dp = models.Projection.objects.create(category=proj, longname="Digital Projection",
                                               base_cost=1.00, addtl_cost=1.00)
         self.e.projection = dp
         self.e.save()
-        CCInstanceFactory(crew_chief=self.user, event=self.e, service=dp)
+        LeadFactory(crew_chief=self.user, event=self.e)
 
         valid_data = {
             "attachments-TOTAL_FORMS": 1,
@@ -709,14 +709,14 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         # Check that we redirect to event detail if event is already closed
         self.assertRedirects(self.client.get(reverse("events:extras", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # Check that page loads ok
@@ -755,13 +755,13 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Check that we redirect to detail page when event is closed
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         self.assertRedirects(self.client.get(reverse("events:oneoffs", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # Check that page loads ok
@@ -799,11 +799,11 @@ class EventBasicViewTest(ViewTestCase):
                              reverse("events:detail", args=[self.e.pk]))
 
         # Check that we redirect to detail page when event is closed
-        self.e3.closed = True
+        mark(self.e3, closed=True)
         self.e3.save()
         self.assertRedirects(self.client.get(reverse("events:rentals", args=[self.e3.pk])),
                              reverse("events:detail", args=[self.e3.pk]))
-        self.e3.closed = False
+        mark(self.e3, closed=False)
         self.e3.save()
 
         # Check that we redirect to detail page for 2019 events that don't have the new discounts enabled
@@ -843,11 +843,11 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Check that we redirect to detail page when event is closed
-        self.e3.closed = True
+        mark(self.e3, closed=True)
         self.e3.save()
         self.assertRedirects(self.client.get(reverse("events:occurrences", args=[self.e3.pk])),
                              reverse("events:detail", args=[self.e3.pk]))
-        self.e3.closed = False
+        mark(self.e3, closed=False)
         self.e3.save()
 
         # Check that page loads ok
@@ -938,12 +938,12 @@ class EventBasicViewTest(ViewTestCase):
         self.assertOk(self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])))
 
         # A closed event keeps its reports
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         self.assertOk(self.client.get(reverse("events:reports:remove", args=[self.e.pk, self.report.pk])), 403)
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         # Check that report is deleted successfully
@@ -990,7 +990,7 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])),
                              reverse("events:detail", args=[self.e3.pk]))
 
-        self.e3.reviewed = True
+        mark(self.e3, reviewed=True)
         self.e3.save()
 
         # Should redirect to detail page - Event has not yet been billed
@@ -998,14 +998,14 @@ class EventBasicViewTest(ViewTestCase):
                              reverse("events:detail", args=[self.e3.pk]))
 
         bill = Billing.objects.create(event=self.e3, date_billed=timezone.now().date(), amount=5000.00)
-        self.e3.closed = True
+        mark(self.e3, closed=True)
         self.e3.save()
 
         # Should redirect to detail page - Event is closed
         self.assertRedirects(self.client.get(reverse("events:worktag-form", args=[self.e3.pk])),
                              reverse("events:detail", args=[self.e3.pk]))
 
-        self.e3.closed = False
+        mark(self.e3, closed=False)
         self.e3.save()
         bill.date_paid = timezone.now().date()
         bill.save()
@@ -1301,7 +1301,7 @@ class EventListBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="approve_event")
         self.user.user_permissions.add(permission)
 
-        self.e2019.approved = False
+        mark(self.e2019, approved=False)
         self.e2019.save()
 
         # Run generic tests
@@ -1345,7 +1345,7 @@ class EventListBasicViewTest(ViewTestCase):
     #     self.e2.save()
 
     #     light = models.Category.objects.create(name="Lighting")
-    #     lighting = models.Lighting.objects.create(category=light, shortname="L1", longname="Lighting", base_cost=20.00,
+    #     lighting = models.Lighting.objects.create(category=light, longname="Lighting", base_cost=20.00,
     #                                               addtl_cost=1.00)
     #     self.e.lighting = lighting
     #     self.e2.lighting = lighting
@@ -1372,8 +1372,8 @@ class EventListBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.e.approved = True
-        self.e2.approved = True
+        mark(self.e, approved=True)
+        mark(self.e2, approved=True)
         self.e.save()
         self.e2.save()
 
@@ -1397,8 +1397,8 @@ class EventListBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
 
-        self.e.approved = True
-        self.e2.approved = True
+        mark(self.e, approved=True)
+        mark(self.e2, approved=True)
         self.e.save()
         self.e2.save()
 
@@ -1436,9 +1436,9 @@ class EventListBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.e.closed = True
-        self.e2.closed = True
-        self.e2019.closed = True
+        mark(self.e, closed=True)
+        mark(self.e2, closed=True)
+        mark(self.e2019, closed=True)
         self.e.save()
         self.e2.save()
         self.e2019.save()
@@ -1464,9 +1464,9 @@ class EventListBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Without approve permission, non-approved events won't appear
-        self.e.approved = True
-        self.e2.approved = True
-        self.e2019.approved = True
+        mark(self.e, approved=True)
+        mark(self.e2, approved=True)
+        mark(self.e2019, approved=True)
         self.e.save()
         self.e2.save()
         self.e2019.save()
@@ -1621,7 +1621,7 @@ class EventTemplateTags(TestCase):
         self.assertEqual(at_event_linking.eventlink(longer), longer)
 
         # A hidden event isn't named.
-        event.sensitive = True
+        event.set_visibility('involved')
         event.save()
         self.assertEqual(at_event_linking.eventlink(text), text)
 

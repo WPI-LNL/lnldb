@@ -123,7 +123,7 @@ class WorkorderSubmit(ModelForm):
 
     class Meta:
         model = Event
-        exclude = ('submitted_by', 'submitted_ip', 'approved', 'crew', 'crew_chief',
+        exclude = ('submitted_by', 'submitted_ip', 'crew', 'crew_chief',
                    'report', 'closed', 'payment_amount', 'paid')
 
     def __init__(self, *args, **kwargs):

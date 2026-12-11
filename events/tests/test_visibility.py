@@ -14,7 +14,7 @@ from events.models import BaseEvent, CalendarNote, Event2019, EventKind, EventSu
 from events.views.list import needs_chief
 from events.visibility import Visibility, can_view, public, visible_to
 
-from .generators import (CCInstanceFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
+from .generators import (LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
 
 
@@ -59,7 +59,7 @@ class VisibilityRuleTests(TestCase):
         org.associated_users.add(client)
         event.org.add(org)
         chief = self.person()
-        CCInstanceFactory.create(event=event, crew_chief=chief)
+        LeadFactory.create(event=event, crew_chief=chief)
         for user in (event.contact, event.submitted_by, org.user_in_charge, client, chief):
             self.assertTrue(can_view(user, event))
 
@@ -105,47 +105,13 @@ class NewEventTests(TestCase):
         event.publish()
         self.assertEqual(event.visibility, 'members')
 
-    def test_approving_in_old_code_opens_it_too(self):
+    def test_saving_again_changes_nothing(self):
         event = bare_event()
-        event.approved = True
-        event.save()
-        self.assertEqual(event.visibility, 'public')
-        self.assertEqual(bare_event(approved=True).visibility, 'public')
-        # Saving again later changes nothing
         event.set_visibility('officers')
         event.save()
         event = BaseEvent.objects.get(pk=event.pk)
         event.save()
         self.assertEqual(event.visibility, 'officers')
-
-    def test_old_flags_are_carried_over(self):
-        event = bare_event(approved=True)
-        event.sensitive = True
-        event.save()
-        self.assertEqual((event.visibility, event.visibility_by_hand), ('involved', True))
-        event.sensitive = False
-        event.save()
-        self.assertEqual(event.visibility, 'public')
-        event.test_event = True
-        event.save()
-        self.assertEqual((event.kind.name, event.visibility), ('Test / Joke', 'officers'))
-        event.refresh_from_db()
-        event.test_event = False
-        event.save()
-        self.assertEqual((event.kind.name, event.visibility), ('Event', 'public'))
-
-    def test_old_flags_follow(self):
-        event = bare_event(kind=kind('Test / Joke'))
-        event.set_visibility('involved')
-        event.save()
-        event.refresh_from_db()
-        self.assertEqual((event.sensitive, event.test_event), (True, True))
-
-    def test_saving_one_field_saves_what_moved_with_it(self):
-        event = bare_event(approved=True)
-        event.sensitive = True
-        event.save(update_fields=['sensitive'])
-        self.assertEqual(Event2019.objects.get(pk=event.pk).visibility, 'involved')
 
 
 class KindBoxTests(TestCase):
@@ -163,14 +129,14 @@ class KindBoxTests(TestCase):
     def test_a_kind_with_no_reports_owes_none(self):
         for name, owed in (('Event', 1), ('Movie', 1), ('Internal', 0)):
             event = Event2019Factory.create(kind=kind(name))
-            CCInstanceFactory.create(event=event, crew_chief=UserFactory.create())
+            LeadFactory.create(event=event, crew_chief=UserFactory.create())
             self.assertEqual(event.num_crew_needing_reports, owed, name)
 
 
 class KindFormTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        self.event = bare_event(approved=True, event_name='Spring Concert')
+        self.event = bare_event(state='confirmed', visibility='public')
         self.url = reverse('events:edit', args=[self.event.pk])
         self.allow('view_events', 'edit_event_text')
 

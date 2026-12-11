@@ -58,6 +58,7 @@ from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, DrawsOn, FundSourc
                             normalise_isd_number, normalise_sga_reference, normalise_term,
                             own_fund_for_account, refund_window, reimbursement_source,
                             revenue_sources_by_fund, spend_category_named, summed_money)
+from events.states import NOT_OFF
 
 HIGH, MEDIUM, LOW = 'high', 'medium', 'low'
 
@@ -1431,7 +1432,7 @@ def suggest_linked_event(txn):
     named = Q()
     for name in names:
         named |= Q(event_name__iexact=name)
-    events = BaseEvent.objects.filter(named, cancelled=False, kind__counts_in_stats=True)
+    events = BaseEvent.objects.filter(named, NOT_OFF, kind__counts_in_stats=True)
     # A term code in the memo says when the show was. Without this, "Convocation
     # CM27" with the code taken off matched a show called plain "Convocation"
     # six years earlier, and filled the box in with it.
@@ -1664,7 +1665,7 @@ def suggest_expense_event(txn, spend_category=None):
         matches = list(BaseEvent.objects.filter(
             named, started_between(*(term or (txn.accounting_date - reach,
                                               txn.accounting_date + reach))),
-            cancelled=False, kind__counts_in_stats=True)[:10])
+            NOT_OFF, kind__counts_in_stats=True)[:10])
         if matches:
             event = min(matches, key=lambda e: abs((local_day(e.datetime_start)
                                                     - txn.accounting_date).days))
@@ -1686,7 +1687,7 @@ def suggest_expense_event(txn, spend_category=None):
         txn.accounting_date - datetime.timedelta(days=EXPENSE_EVENT_GUESS_BEFORE_DAYS),
         txn.accounting_date + datetime.timedelta(days=EXPENSE_EVENT_GUESS_AFTER_DAYS))
     candidates = (BaseEvent.objects
-                  .filter(started_between(*window), cancelled=False, kind__counts_in_stats=True)
+                  .filter(started_between(*window), NOT_OFF, kind__counts_in_stats=True)
                   .prefetch_related('rentals'))
 
     cost = -money(txn.net_amount)

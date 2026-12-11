@@ -7,8 +7,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data import search as engine
-from events.models import Category, CCReport, EventCCInstance, ServiceInstance
-from events.tests.generators import (Event2019Factory, EventFactory, LocationFactory, OrgFactory, ServiceFactory,
+from events.models import Category, CCReport, ServiceInstance
+from events.tests.generators import (Event2019Factory, EventFactory, LeadFactory, LocationFactory, OrgFactory, ServiceFactory,
                                      UserFactory)
 from meetings.models import Meeting, MeetingType
 
@@ -81,8 +81,7 @@ class SearchEngineTests(ViewTestCase):
         self.event.org.add(self.club)
         lighting = ServiceFactory.create(category=Category.objects.create(name='Lighting'))
         ServiceInstance.objects.create(service=lighting, event=self.event)
-        EventCCInstance.objects.create(event=self.event, crew_chief=self.chief, service=lighting, category=lighting.category,
-                                       setup_location=self.alden, setup_start=timezone.now())
+        LeadFactory.create(event=self.event, crew_chief=self.chief)
         self.secret = Event2019Factory.create(event_name='Secret Fling', sensitive=True)
         self.test = Event2019Factory.create(event_name='Test Fling', test_event=True)
         perms(self.user, 'view_events')

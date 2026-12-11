@@ -98,7 +98,8 @@ def orgdetail(request, org_id):
         raise PermissionDenied
     context['org'] = org
     context['history'] = Version.objects.get_for_object(org)
-    context['events'] = BaseEvent.objects.filter(org=org).prefetch_related('hours__user', 'ccinstances__crew_chief',
+    context['events'] = BaseEvent.objects.filter(org=org).prefetch_related('hours__user', 
+                                                                           'positions__role', 'positions__person',
                                                                            'location', 'org')
     return render(request, 'org_detail.html', context)
 

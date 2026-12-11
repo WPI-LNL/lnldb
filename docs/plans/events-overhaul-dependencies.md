@@ -35,9 +35,9 @@ Finance code (and the event page template) reads these from an event, so a new e
 
 | What finance reads | Where it is defined today | What finance uses it for |
 | --- | --- | --- |
-| `reviewed`, `reviewed_on`, `closed` | `BaseEvent` | Which events appear on the Billing page (reviewed and not closed); "ready since" dates. |
-| `approved`, `cancelled` | `BaseEvent` | Which events "ran": `finance/activity.py` counts approved, uncancelled, non-test events; `balances.py`, `calculators.py` and `suggestions.py` filter out cancelled and test events (search finance for `cancelled=False` and `approved=True` before changing either; the word "approved" also appears for SGA funding, which is unrelated). `approved` is read as "LNL agreed to do it", not "published". These matter most for the overhaul's 1.2 (statuses). |
-| `sensitive`, `test_event` | `BaseEvent` | Hiding events from users without `view_hidden_event` / `view_test_event`. |
+| `state`, and the status log for the day it was reviewed or closed (`reviewed_change`, `closed_change`) | `BaseEvent` | Which events appear on the Billing page (reviewed and not closed); "ready since" dates. |
+| `state` and `costs_billed`, through `states.WENT_AHEAD` and `NOT_OFF` | `BaseEvent` | Which events "ran": `finance/activity.py` counts those LNL did, `balances.py`, `calculators.py` and `suggestions.py` leave out the called-off ones. |
+| `visibility`, `kind` | `BaseEvent` | Hiding events through `events.visibility`, and leaving tests out through `kind__counts_in_stats`. |
 | `datetime_start`, `datetime_end`, `event_name`, `contact` | `BaseEvent` | Sorting, fiscal year, display, bill emails. |
 | `billing_org`, `org` (M2M) | `BaseEvent` | `client_of()`: who an event is billed to (billing org, else first client). |
 | `workday_fund`, `worktag`, `workday_form_comments`, `entered_into_workday` | `Event2019` only | Billing stage (a worktag means the client has replied), Workday matching, client type (student org vs department). |

@@ -81,8 +81,7 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         self.assertRedirects(response, self.paid_tab, fetch_redirect_response=False)
         gala = BaseEvent.objects.get(pk=gala.pk)
         self.assertTrue(gala.closed)
-        self.assertEqual(gala.closed_by, self.user)
-        self.assertIsNotNone(gala.closed_on)
+        self.assertEqual(gala.closed_change.by, self.user)
         latest = Version.objects.get_for_object(gala).first()
         self.assertEqual((latest.revision.comment, latest.revision.user), ('Closed', self.user))
 
@@ -99,14 +98,14 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         no_bill(rehearsal, self.user)
         response = self.close('e%s' % gala.pk, 'e%s' % rehearsal.pk)
         self.assertContains(response, 'Closed 2 events: Spring Gala, Rehearsal.')
-        self.assertEqual(BaseEvent.objects.filter(closed=True).count(), 2)
+        self.assertEqual(BaseEvent.objects.filter(state='closed').count(), 2)
         self.assertEqual(billing.billing_items(), [])
 
     def test_a_multibill_row_closes_each_of_its_open_events(self):
         films = [show('Film %s' % n, start=days_ago(40)) for n in (1, 2, 3)]
         bulk = multibill(films, paid_days_ago=2)
         filed(films[0], '300.00', days_ago(3))
-        BaseEvent.objects.filter(pk=films[2].pk).update(closed=True)
+        BaseEvent.objects.filter(pk=films[2].pk).update(state='closed')
         response = self.close('m%s' % bulk.pk)
         self.assertContains(response, 'Closed 2 events: Film 1, Film 2.')
         self.assertTrue(all(BaseEvent.objects.get(pk=film.pk).closed for film in films))
@@ -140,7 +139,7 @@ class CloseTests(CacheResetMixin, FinanceViewTestCase):
         response = self.close('e%s' % gala.pk, 'e%s' % ball.pk)
         self.assertContains(response, 'Closed 1 event: Winter Ball.')
         self.assertContains(response, 'Not closed, because money is still owed. Spring Gala')
-        self.assertEqual(list(BaseEvent.objects.filter(closed=True)), [BaseEvent.objects.get(pk=ball.pk)])
+        self.assertEqual(list(BaseEvent.objects.filter(state='closed')), [BaseEvent.objects.get(pk=ball.pk)])
 
     def test_a_row_at_any_other_stage_is_left_alone(self):
         waiting = show('Waiting')
@@ -318,7 +317,7 @@ class DigestCommandTests(CacheResetMixin, TestCase):
         self.assertIn('Masque Fall Production', said)
 
     def test_nothing_to_say_sends_nothing(self):
-        BaseEvent.objects.update(closed=True)
+        BaseEvent.objects.update(state='closed')
         said = self.run_command()
         self.assertEqual(mail.outbox, [])
         self.assertIn('no digest was sent', said)

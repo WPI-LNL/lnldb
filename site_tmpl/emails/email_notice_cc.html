@@ -42,28 +42,11 @@
                         <td>{{ e.location }}</td>
                     </tr>
                     <tr>
-                        <td colspan="5">
-                            <em>Setup Information </em><br />
-                        </td>
-                    <tr>
-                        <td colspan="1">
-                            {% for c in e.ccinstances.all %}
-                            <strong>{{ c.category }}</strong>{% if c.setup_location %} @ {{ c.setup_location }}{% endif %}
-                            <br />
-                                {% endfor %}
-                        </td>
-                        <td colspan="1">
-                        {% for c in e.ccinstances.all %}
-                        {{ c.setup_start|default:'' }}
-                            <br />
-                        {% endfor %}
-                        
+                        <td colspan="2">
+                            {% for part in e.occurrences.all %}{{ part.name }}: {{ part.start }}<br />{% endfor %}
                         </td>
                         <td colspan="4">
-                            {% for c in e.ccinstances.all %}
-                            CC: {{ c.crew_chief.first_name }} {{ c.crew_chief.last_name }}
-                            <br />
-                            {% endfor %}
+                            {% for lead in e.leads %}CC: {{ lead.person.first_name }} {{ lead.person.last_name }}<br />{% endfor %}
                         </td>
                     </tr>
                     <tr>

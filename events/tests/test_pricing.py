@@ -296,8 +296,7 @@ class DocumentTests(Priced, ViewTestCase):
 
     def test_the_bill_emailed_is_kept(self):
         self.user.user_permissions.add(Permission.objects.get(codename='bill_event'))
-        Event2019.objects.filter(pk=self.event.pk).update(state=State.REVIEWED, approved=True, reviewed=True,
-                                                          billing_org=self.payer)
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.REVIEWED, billing_org=self.payer)
         bill = Billing.objects.create(event=self.event, amount=self.TOTAL, date_billed=timezone.localdate())
         self.client.post(reverse('finance:bill-email', args=[self.event.pk, bill.pk]), {
             'subject': 'Bill', 'message': 'Attached', 'email_to_orgs': [self.payer.pk]})

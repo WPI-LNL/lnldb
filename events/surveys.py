@@ -41,7 +41,8 @@ def may_answer(user, event, key=''):
 
 def may_see_results(user, event):
     """Officers with the permission see every event's answers, and a crew chief sees their own events'."""
-    return user.has_perm('events.view_posteventsurveyresults') or event.ccinstances.filter(crew_chief=user).exists()
+    return user.has_perm('events.view_posteventsurveyresults') or event.positions.filter(
+        role__is_lead=True, person=user).exists()
 
 
 def is_open(event, now=None):

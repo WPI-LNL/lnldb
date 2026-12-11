@@ -27,6 +27,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from events.models import StatusChange
 from events.tests.generators import Event2019Factory
 from finance import balances
 from finance.forms import ReconcileForm
@@ -852,7 +853,8 @@ class EventCostTests(LedgerFixture, TestCase):
                          Decimal('9500.00'))
 
     def test_closing_an_unpaid_event_takes_it_from_legacy_that_day(self):
-        self.show.closed, self.show.closed_on = True, aware(2026, 2, 1)
+        self.show.state = 'closed'
+        StatusChange.objects.create(event=self.show, at=aware(2026, 2, 1), from_state='reviewed', to_state='closed')
         self.show.save()
         year = balances.statement(FY26)
         self.assertEqual(row_for(year, '226-AG', 'legacy').closing, Decimal('9500.00'))
@@ -974,7 +976,8 @@ class BilledUnpaidTests(LedgerFixture, TestCase):
 
     def test_closed_it_drops_off(self):
         """ The balances already treat a closed event as never going to be paid. """
-        self.show.closed, self.show.closed_on = True, aware(2026, 2, 1)
+        self.show.state = 'closed'
+        StatusChange.objects.create(event=self.show, at=aware(2026, 2, 1), from_state='reviewed', to_state='closed')
         self.show.save()
         self.assertEqual(self.legacy().unpaid_bills, ())
 

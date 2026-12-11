@@ -13,6 +13,7 @@ from events import documents, groups, reports
 from events.forms import EventGroupForm, ProgramForm, StepForm
 from events.models import BaseEvent, EventGroup, Program
 from events.workflow import Refused
+from events.states import NOT_OFF, State
 from helpers.revision import set_revision_comment
 
 
@@ -117,7 +118,7 @@ def edit_group(request, id=None):
 def add_to_group(request, id):
     """Put existing events in a group."""
     item = get_object_or_404(EventGroup, pk=id)
-    soon = BaseEvent.objects.filter(group__isnull=True, closed=False, cancelled=False).exclude(
+    soon = BaseEvent.objects.filter(NOT_OFF, group__isnull=True).exclude(state=State.CLOSED).exclude(
         billings__isnull=False).exclude(multibillings__isnull=False).order_by('-datetime_start')
     asked = request.GET.get('q', '').strip()
     found = soon.filter(event_name__icontains=asked)[:30] if asked else soon[:30]

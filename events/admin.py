@@ -61,8 +61,10 @@ class EventBillingInline(admin.TabularInline):
     model = Billing
 
 
-class EventCCInline(admin.TabularInline):
-    model = models.EventCCInstance
+class PositionInline(admin.TabularInline):
+    model = models.Position
+    raw_id_fields = ['person']
+    extra = 0
 
 
 class EventAttachmentInline(admin.TabularInline):
@@ -114,8 +116,7 @@ class EventOccurrenceInline(admin.TabularInline):
 
 
 #: Shown, never edited: the status changes on the event's own page, which checks the move and logs it.
-STATUS_FIELDS = ['state', 'event_status', 'approved', 'approved_on', 'approved_by', 'reviewed', 'reviewed_on',
-                 'reviewed_by', 'closed', 'closed_on', 'closed_by', 'cancelled', 'cancelled_on', 'cancelled_by']
+STATUS_FIELDS = ['state']
 
 
 class StatusChangeInline(admin.TabularInline):
@@ -135,7 +136,7 @@ class EventAdmin(PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
-    inlines = [EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
+    inlines = [PositionInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
     filter_horizontal = ('crew', 'crew_chief', 'org')
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
@@ -145,7 +146,7 @@ class Event2019Admin(PolymorphicChildModelAdmin, VersionAdmin):
     # django-polymorphic's child admin picks its own history templates, ending in Django's,
     # which cannot read the versions django-reversion lists (on Django 5.1+ it crashes).
     object_history_template = "reversion/object_history.html"
-    inlines = [ServiceInstanceInline, EventFeeInline, EventDiscountInline, EventCCInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
+    inlines = [ServiceInstanceInline, EventFeeInline, EventDiscountInline, PositionInline, EventHoursInline, EventAttachmentInline, EventBillingInline, EventOccurrenceInline, StatusChangeInline]
     filter_horizontal = ('org',)
     search_fields = ['event_name']
     readonly_fields = ['submitted_on', *STATUS_FIELDS]
@@ -324,38 +325,6 @@ class CategoryAdmin(admin.ModelAdmin):
     """Service categories: the order they are listed in, and which ones activation asks for."""
     list_display = ('name', 'order', 'required_for_activation', 'is_projection')
     list_editable = ('order', 'required_for_activation')
-
-
-fieldsets = (
-    ("Submitter Information", {
-        'fields': ('submitted_by', 'submitted_ip', 'submitted_on')
-    }),
-    ('Event And Contact Information', {
-        'fields': ('event_name', 'event_status', 'lnl_contact', 'description', 'internal_notes', 'contact', 'org', 'billing_org')
-    }),
-    ('Scheduling & Location', {
-        'fields': ('datetime_setup_complete', 'datetime_start', 'datetime_end',
-            'location', 'reference_code', 'event_id')
-    }),
-    ('Services', {
-        'fields': ('lighting', 'lighting_reqs', 'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices',
-                   'otherservice_reqs')
-    }),
-    ('Status Flags', {
-        'fields': ('billed_in_bulk',
-                   ('approved', 'approved_on', 'approved_by'),
-                   ('reviewed', 'reviewed_on', 'reviewed_by'),
-                   ('closed', 'closed_on', 'closed_by'),
-                   ('cancelled', 'cancelled_on', 'cancelled_by'),
-                   'cancelled_reason')
-    }),
-    ('OLD STYLE DEPRECATED FIELDS', {
-        'classes': ('collapse',),
-        'fields': ('datetime_setup_start',  # now on EventCCInstance
-                   'setup_location',  # now on EventCCInstance
-                   'payment_amount')  # now in finance's Billing
-    }),
-)
 
 
 class OrgAdmin(VersionAdmin):

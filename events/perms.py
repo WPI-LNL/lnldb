@@ -12,7 +12,7 @@ views ask the second, and many ask both with ``or``.
 
 Who gets what on an event (``BaseEvent``):
 
-- crew chiefs (``ccinstances__crew_chief``): view, edit text and times, attachments, reports, hours, billing
+- crew chiefs, in a lead position: view, edit text and times, attachments, reports, hours, billing
   details, charges and sensitive notes, and assign positions;
 - anyone in another position (``positions__person``): view it and upload images, and edit the files and notes of
   their own role's category;
@@ -85,8 +85,19 @@ class AssocUsersCustomPermissionLogic(PermissionLogic):
                 return True
 
 
-class CrewChiefPermLogic(AssocUsersCustomPermissionLogic):
-    field_name = 'ccinstances__crew_chief'
+class _PositionPermLogic(PermissionLogic):
+    """What someone's position on an event lets them do to it."""
+    perms = ()
+    which = {}
+
+    def has_perm(self, user_obj, perm, obj=None):
+        return perm in self.perms and obj is not None and user_obj.is_authenticated and user_obj.is_active \
+            and obj.positions.filter(person=user_obj, **self.which).exists()
+
+
+class CrewChiefPermLogic(_PositionPermLogic):
+    """The event's leads."""
+    which = {'role__is_lead': True}
     perms = ('events.view_events', 'events.event_images',
              'events.event_attachments', 'events.edit_event_times',
              'events.add_event_report', 'events.edit_event_text',
@@ -95,9 +106,9 @@ class CrewChiefPermLogic(AssocUsersCustomPermissionLogic):
              'events.edit_event_hours', 'events.event_view_sensitive', 'events.assign_positions')
 
 
-class PositionPermLogic(AssocUsersCustomPermissionLogic):
-    """Named positions see the event. Their own area's files and notes are ``events.views.crew.my_area``."""
-    field_name = 'positions__person'
+class PositionPermLogic(_PositionPermLogic):
+    """Everyone in a position, named ones included, sees the event. Their own area's files and notes are
+    ``events.views.crew.my_area``."""
     perms = ('events.view_events', 'events.view_hidden_event', 'events.event_images')
 
 

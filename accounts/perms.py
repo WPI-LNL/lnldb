@@ -1,20 +1,32 @@
 """Who may see another person's profile (``accounts.view_user`` on that person), beyond officers.
 
-People who share an event see each other (crew chiefs, contacts, submitters and the LNL contact), and so do people
+People who share an event see each other (everyone in a position, contacts, submitters and the LNL contact), and so do people
 of the same client, or of a client associated with it (one step only). The rules work like those in
 ``events/perms.py``.
 """
+from django.db.models import Q
+from permission.logics import PermissionLogic
+
 from events.perms import AssocUsersCustomPermissionLogic
 
 
-class EventUserPermLogic(AssocUsersCustomPermissionLogic):
+class EventUserPermLogic(PermissionLogic):
     """People tied to the same event."""
-    field_name = ['submitter__contact', 'submitter__crew_chief', 'submitter__ccinstances__crew_chief',
-                  'event__submitted_by', 'event__lnl_contact', 'event__crew_chief', 'event__ccinstances__crew_chief',
-                  'ccinstances__event__submitted_by', 'ccinstances__event__contact', 'ccinstances__event__crew_chief',
-                  'crewchiefx__contact', 'crewchiefx__submitted_by', 'crewchiefx__ccinstances__crew_chief',
-                  'contact__ccinstances__crew_chief', 'contact__crew_chief', 'contact__submitted_by']
     perms = ('accounts.view_user',)
+
+    @staticmethod
+    def events_of(user):
+        """The events someone submitted, asked for or leads, 2012 ones included."""
+        return Q(submitted_by=user) | Q(contact=user) | Q(positions__person=user, positions__role__is_lead=True) \
+            | Q(Event___crew_chief=user)
+
+    def has_perm(self, user_obj, perm, obj=None):
+        from events.models import BaseEvent
+        if perm not in self.perms or obj is None or not user_obj.is_authenticated or not user_obj.is_active:
+            return False
+        theirs = BaseEvent.objects.filter(self.events_of(obj) | Q(Event___crew=obj))
+        return BaseEvent.objects.filter(pk__in=theirs.values('pk')).filter(
+            self.events_of(user_obj) | Q(lnl_contact=user_obj)).exists()
 
 
 class IntraOrgPermLogic(AssocUsersCustomPermissionLogic):

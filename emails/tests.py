@@ -7,7 +7,7 @@ from django.test import override_settings
 from django.utils import timezone
 from . import generators
 from events.models import Category, Service, ServiceInstance
-from events.tests.generators import Event2019Factory
+from events.tests.generators import mark, Event2019Factory
 import logging
 from unittest import mock
 
@@ -22,14 +22,14 @@ class EmailTestCase(ViewTestCase):
         self.event2.datetime_setup_complete = timezone.now() + timezone.timedelta(days=1)
         self.event2.datetime_start = timezone.now() + timezone.timedelta(days=2)
         self.event2.datetime_end = timezone.now() + timezone.timedelta(days=3)
-        self.event2.approved = True
+        mark(self.event2, approved=True)
         self.event2.save()
 
         self.lighting = Category.objects.create(name="Lighting")
         self.sound = Category.objects.create(name="Sound")
-        self.l1 = Service.objects.create(shortname="L1", longname="Basic Lighting", base_cost=10.00, addtl_cost=5.00,
+        self.l1 = Service.objects.create(longname="Basic Lighting", base_cost=10.00, addtl_cost=5.00,
                                          category=self.lighting)
-        self.s1 = Service.objects.create(shortname="S1", longname="Basic Sound", base_cost=10.00, addtl_cost=5.00,
+        self.s1 = Service.objects.create(longname="Basic Sound", base_cost=10.00, addtl_cost=5.00,
                                          category=self.sound)
 
         self.service1 = ServiceInstance.objects.create(service=self.l1, event=self.event1)
@@ -49,7 +49,7 @@ class EmailTestCase(ViewTestCase):
         clock = mock.patch('emails.generators.timezone.now', return_value=now)
         clock.start()
         self.addCleanup(clock.stop)
-        self.event1.approved = True
+        mark(self.event1, approved=True)
         self.event1.datetime_start = now
         self.event1.save()
         self.event2.datetime_start = now - timezone.timedelta(hours=2)
@@ -70,11 +70,11 @@ class EmailTestCase(ViewTestCase):
     @override_settings(SEND_START_END_EMAILS=True)
     def test_event_start_end_emails_leave_events_out(self):
         self.start_one_end_one()
-        for field, value in (('approved', False), ('cancelled', True), ('visibility', 'members'),
+        for field, value in (('state', 'accepted'), ('state', 'cancelled'), ('visibility', 'members'),
                              ('visibility', 'officers')):
             for event in (self.event1, self.event2):
                 type(event).objects.filter(pk=event.pk).update(
-                    **dict({'approved': True, 'cancelled': False, 'visibility': 'public'},
+                    **dict({'state': 'confirmed', 'visibility': 'public'},
                            **{field: value}))
             generators.generate_event_start_end_emails()
             self.assertEqual(mail.outbox, [], field)

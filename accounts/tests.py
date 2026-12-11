@@ -11,8 +11,8 @@ from django.utils import timezone
 from io import StringIO
 
 from data.tests.util import ViewTestCase
-from events.tests.generators import UserFactory, OrgFactory, Event2019Factory
-from events.models import EventCCInstance, Category, Service, Location, Building
+from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory
+from events.models import Category, Service
 from helpers.challenges import is_officer
 from .templatetags import at_user_linking
 from . import ldap, models, lookups
@@ -204,14 +204,7 @@ class AccountsTestCase(ViewTestCase):
         # Make sure user has missing CC report
         event = Event2019Factory.create(event_name="Test Event")
         event.datetime_end = timezone.now() + timezone.timedelta(days=-1)
-        category = Category.objects.create(name="Lighting")
-        service = Service.objects.create(shortname="L1", longname="Lights", base_cost=10.00, addtl_cost=5.00,
-                                         category=category)
-        building = Building.objects.create(name="Some Building", shortname="Building")
-        location = Location.objects.create(name="Some Location", building=building)
-
-        EventCCInstance.objects.create(event=event, crew_chief=self.user2, category=category, service=service,
-                                       setup_location=location)
+        LeadFactory.create(event=event, crew_chief=self.user2)
 
         self.assertOk(self.client.get(reverse("accounts:detail", args=[self.user2.pk])))
 
@@ -349,9 +342,9 @@ class AccountsTestCase(ViewTestCase):
                     for i in range(3)]
         pit1 = PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=0)
         pit2 = PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
-        service = Service.objects.create(shortname="L1", longname="Lighting", base_cost=1, addtl_cost=1,
+        service = Service.objects.create(longname="Lighting", base_cost=1, addtl_cost=1,
                                          category=Category.objects.create(name="Lighting"))
-        service2 = Service.objects.create(shortname="S1", longname="Sound", base_cost=1, addtl_cost=1,
+        service2 = Service.objects.create(longname="Sound", base_cost=1, addtl_cost=1,
                                           category=Category.objects.create(name="Sound"))
 
         def associate(name, n_events, pit=None, pit_valid=True):

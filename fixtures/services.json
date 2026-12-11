@@ -49,7 +49,6 @@
   "model": "events.service",
   "pk": 1,
   "fields": {
-    "shortname": "L1",
     "longname": "L1: Static Lighting",
     "base_cost": "50.00",
     "addtl_cost": "0.00",
@@ -68,7 +67,6 @@
   "model": "events.service",
   "pk": 2,
   "fields": {
-    "shortname": "L2",
     "longname": "L2: Basic Dynamic Lighting",
     "base_cost": "100.00",
     "addtl_cost": "0.00",
@@ -87,7 +85,6 @@
   "model": "events.service",
   "pk": 3,
   "fields": {
-    "shortname": "L3",
     "longname": "L3: Standard Dynamic Lighting",
     "base_cost": "200.00",
     "addtl_cost": "0.00",
@@ -106,7 +103,6 @@
   "model": "events.service",
   "pk": 4,
   "fields": {
-    "shortname": "S1",
     "longname": "S1: House Sound System",
     "base_cost": "30.00",
     "addtl_cost": "0.00",
@@ -125,7 +121,6 @@
   "model": "events.service",
   "pk": 5,
   "fields": {
-    "shortname": "S2",
     "longname": "S2: Basic Sound Event",
     "base_cost": "150.00",
     "addtl_cost": "0.00",
@@ -144,7 +139,6 @@
   "model": "events.service",
   "pk": 6,
   "fields": {
-    "shortname": "S3",
     "longname": "S3: Large Sound Event",
     "base_cost": "250.00",
     "addtl_cost": "0.00",
@@ -163,7 +157,6 @@
   "model": "events.service",
   "pk": 7,
   "fields": {
-    "shortname": "16",
     "longname": "16mm",
     "base_cost": "20.00",
     "addtl_cost": "0.00",
@@ -182,7 +175,6 @@
   "model": "events.service",
   "pk": 8,
   "fields": {
-    "shortname": "35",
     "longname": "35mm",
     "base_cost": "30.00",
     "addtl_cost": "0.00",
@@ -201,7 +193,6 @@
   "model": "events.service",
   "pk": 9,
   "fields": {
-    "shortname": "70",
     "longname": "70mm",
     "base_cost": "55.00",
     "addtl_cost": "0.00",
@@ -220,7 +211,6 @@
   "model": "events.service",
   "pk": 10,
   "fields": {
-    "shortname": "L4",
     "longname": "L4: Advanced Dynamic Lighting",
     "base_cost": "300.00",
     "addtl_cost": "0.00",
@@ -239,7 +229,6 @@
   "model": "events.service",
   "pk": 11,
   "fields": {
-    "shortname": "S4",
     "longname": "S4: Advanced Sound Event",
     "base_cost": "300.00",
     "addtl_cost": "0.00",
@@ -258,7 +247,6 @@
   "model": "events.service",
   "pk": 12,
   "fields": {
-    "shortname": "P1",
     "longname": "P1: 6 X 20A Circuits",
     "base_cost": "30.00",
     "addtl_cost": "0.00",
@@ -272,7 +260,6 @@
   "model": "events.service",
   "pk": 13,
   "fields": {
-    "shortname": "P2",
     "longname": "P2: 12 X 20A Circuits",
     "base_cost": "40.00",
     "addtl_cost": "0.00",
@@ -286,7 +273,6 @@
   "model": "events.service",
   "pk": 14,
   "fields": {
-    "shortname": "P3",
     "longname": "P3: 18 X 20A Circuits",
     "base_cost": "50.00",
     "addtl_cost": "0.00",
@@ -300,7 +286,6 @@
   "model": "events.service",
   "pk": 15,
   "fields": {
-    "shortname": "DP",
     "longname": "Digital Projection",
     "base_cost": "20.00",
     "addtl_cost": "0.00",
@@ -319,7 +304,6 @@
   "model": "events.service",
   "pk": 16,
   "fields": {
-    "shortname": "PS",
     "longname": "Rental",
     "base_cost": "0.00",
     "addtl_cost": "0.00",
@@ -333,7 +317,6 @@
   "model": "events.service",
   "pk": 17,
   "fields": {
-    "shortname": "TS",
     "longname": "Tickets, Sales, Security",
     "base_cost": "0.00",
     "addtl_cost": "0.00",
@@ -347,7 +330,6 @@
   "model": "events.service",
   "pk": 18,
   "fields": {
-    "shortname": "I2",
     "longname": "Medium Inputs",
     "base_cost": "75.00",
     "addtl_cost": "0.00",
@@ -361,7 +343,6 @@
   "model": "events.service",
   "pk": 19,
   "fields": {
-    "shortname": "I1",
     "longname": "Small Inputs",
     "base_cost": "50.00",
     "addtl_cost": "0.00",
@@ -375,7 +356,6 @@
   "model": "events.service",
   "pk": 20,
   "fields": {
-    "shortname": "I3",
     "longname": "Large Inputs",
     "base_cost": "150.00",
     "addtl_cost": "0.00",
@@ -389,7 +369,6 @@
   "model": "events.service",
   "pk": 21,
   "fields": {
-    "shortname": "O1",
     "longname": "House System",
     "base_cost": "0.00",
     "addtl_cost": "0.00",
@@ -403,7 +382,6 @@
   "model": "events.service",
   "pk": 22,
   "fields": {
-    "shortname": "O2",
     "longname": "Small Speakers",
     "base_cost": "80.00",
     "addtl_cost": "0.00",
@@ -417,7 +395,6 @@
   "model": "events.service",
   "pk": 23,
   "fields": {
-    "shortname": "O3",
     "longname": "Large Speakers",
     "base_cost": "120.00",
     "addtl_cost": "0.00",
@@ -431,7 +408,6 @@
   "model": "events.service",
   "pk": 24,
   "fields": {
-    "shortname": "SB",
     "longname": "Subwoofers",
     "base_cost": "50.00",
     "addtl_cost": "0.00",
@@ -445,7 +421,6 @@
   "model": "events.service",
   "pk": 25,
   "fields": {
-    "shortname": "SM",
     "longname": "Stage Monitors",
     "base_cost": "30.00",
     "addtl_cost": "0.00",
@@ -459,7 +434,6 @@
   "model": "events.service",
   "pk": 26,
   "fields": {
-    "shortname": "AF",
     "longname": "Area Fills",
     "base_cost": "20.00",
     "addtl_cost": "0.00",
@@ -473,7 +447,6 @@
   "model": "events.service",
   "pk": 27,
   "fields": {
-    "shortname": "A1",
     "longname": "Basic Area Lighting",
     "base_cost": "50.00",
     "addtl_cost": "0.00",
@@ -487,7 +460,6 @@
   "model": "events.service",
   "pk": 28,
   "fields": {
-    "shortname": "A2",
     "longname": "Advanced Area Lighting",
     "base_cost": "75.00",
     "addtl_cost": "0.00",
@@ -501,7 +473,6 @@
   "model": "events.service",
   "pk": 29,
   "fields": {
-    "shortname": "UP",
     "longname": "Uplighting",
     "base_cost": "50.00",
     "addtl_cost": "0.00",
@@ -515,7 +486,6 @@
   "model": "events.service",
   "pk": 30,
   "fields": {
-    "shortname": "HZ",
     "longname": "Haze",
     "base_cost": "20.00",
     "addtl_cost": "0.00",
@@ -529,7 +499,6 @@
   "model": "events.service",
   "pk": 31,
   "fields": {
-    "shortname": "R1",
     "longname": "Basic Rigging",
     "base_cost": "60.00",
     "addtl_cost": "0.00",
@@ -543,7 +512,6 @@
   "model": "events.service",
   "pk": 32,
   "fields": {
-    "shortname": "R2",
     "longname": "Advanced Rigging",
     "base_cost": "120.00",
     "addtl_cost": "0.00",
@@ -557,7 +525,6 @@
   "model": "events.service",
   "pk": 33,
   "fields": {
-    "shortname": "RP",
     "longname": "Flown Projector",
     "base_cost": "20.00",
     "addtl_cost": "0.00",
@@ -571,7 +538,6 @@
   "model": "events.service",
   "pk": 34,
   "fields": {
-    "shortname": "PD",
     "longname": "Power Distribution",
     "base_cost": "40.00",
     "addtl_cost": "0.00",
@@ -585,7 +551,6 @@
   "model": "events.service",
   "pk": 35,
   "fields": {
-    "shortname": "W1",
     "longname": "Basic Stage Lighting",
     "base_cost": "50.00",
     "addtl_cost": "0.00",
@@ -599,7 +564,6 @@
   "model": "events.service",
   "pk": 36,
   "fields": {
-    "shortname": "W2",
     "longname": "Advanced Stage Lighting",
     "base_cost": "75.00",
     "addtl_cost": "0.00",

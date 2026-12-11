@@ -83,7 +83,7 @@
                                 <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|date:"g:i A" }}–{{ event.datetime_end|date:"g:i A" }}{% endif %} · {{ event.location }}{% for org in event.org.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ org.name }}{% endfor %}</div>
                             </div>
                             <div class="lnl-row-tag">
-                                {% for cc in event.ccinstances.all %}{% if forloop.first %}Chief: {% endif %}<a href="{% url 'accounts:detail' cc.crew_chief.id %}">{{ cc.crew_chief.get_full_name|default:cc.crew_chief }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}
+                                {% for lead in event.leads %}{% if forloop.first %}Chief: {% endif %}<a href="{% url 'accounts:detail' lead.person.id %}">{{ lead.person.get_full_name|default:lead.person }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No chief yet{% endfor %}
                             </div>
                         </li>
                     {% endwith %}

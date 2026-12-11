@@ -12,7 +12,7 @@ from django.utils import timezone
 from data.tests.util import ViewTestCase
 from events import crew, groups, jobs, workflow
 from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewRole, CrewSignup, EventAttachment,
-                           EventCCInstance, EventGroup, EventKind, Hours, Position)
+                           EventGroup, EventKind, Hours, Position)
 from events.progress import chiefs_missing
 from events.states import State
 from events.views.list import needs_chief
@@ -20,7 +20,7 @@ from events.views.steps import tell_crew
 from events.workflow import Refused
 from members.models import Trainee, Training, TrainingType
 
-from .generators import (CCInstanceFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
+from .generators import (LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
 
 HOUR = datetime.timedelta(hours=1)
@@ -60,28 +60,18 @@ class PositionTests(Categories, TestCase):
         super().setUp()
         self.event = on_now()
 
-    def test_a_lead_keeps_the_old_chief_row_in_step(self):
-        self.book(self.event, self.sound)
+    def test_the_events_leads(self):
         first, second = person(), person()
         position = Position.objects.create(event=self.event, role=role('Crew chief'))
-        self.assertFalse(self.event.ccinstances.exists())
-        position.person = first
-        position.save()
-        self.assertEqual([(c.crew_chief, c.category) for c in self.event.ccinstances.all()], [(first, self.sound)])
-        self.assertTrue(first.has_perm('events.assign_positions', self.event))
-        position.person = second
-        position.save()
-        self.assertEqual([c.crew_chief for c in self.event.ccinstances.all()], [second])
-        position.delete()
-        self.assertFalse(self.event.ccinstances.exists())
-
-    def test_old_code_that_makes_a_chief_gets_a_position(self):
-        chief = CCInstanceFactory.create(event=self.event, crew_chief=person())
-        position = self.event.positions.get()
-        self.assertEqual((position.role.is_lead, position.person), (True, chief.crew_chief))
-        self.assertEqual(EventCCInstance.objects.count(), 1)
-        chief.delete()
-        self.assertFalse(self.event.positions.exists())
+        Position.objects.create(event=self.event, role=role('A1'), person=person())
+        self.assertEqual(self.event.leads, [])
+        for someone in (first, second):
+            position.person = someone
+            position.save()
+            self.assertEqual([lead.person for lead in self.event.leads], [someone])
+            self.assertTrue(someone.has_perm('events.assign_positions', self.event))
+        first = type(first).objects.get(pk=first.pk)  # an account remembers its answers for the length of a request
+        self.assertFalse(first.has_perm('events.assign_positions', self.event))
 
     def test_named_positions_see_the_event_and_are_not_in_charge(self):
         lead, engineer = person(), person()
@@ -208,7 +198,7 @@ class GroupPositionTests(Categories, TestCase):
             position = Position.objects.create(group=self.group, role=role(name), person=person(email='x@example.com'))
             crew.save_group_position(position, new=True)
             self.assertEqual([m.subject for m in mail.outbox], ['%s for NSO' % name])
-        self.assertEqual(EventCCInstance.objects.count(), 2)
+        self.assertEqual([len(event.leads) for event in self.shows], [1, 1])
 
 
 class PositionPageTests(Categories, ViewTestCase):
@@ -227,7 +217,7 @@ class PositionPageTests(Categories, ViewTestCase):
 
     def test_leads_fill_positions_and_others_cannot(self):
         self.assertEqual(self.client.get(self.url).status_code, 403)
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertOk(self.client.get(self.url))
         engineer = person()
         self.assertEqual(self.post({'role': role('A1').pk, 'person': engineer.pk, 'note': 'FOH'}).status_code, 302)
@@ -390,12 +380,12 @@ class SwipeTests(Categories, ViewTestCase):
     def test_only_officers_and_the_events_leads(self):
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Hmm')
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertOk(self.client.get(self.url))
         self.assertContains(self.client.get(reverse('events:crew-bulk')), 'Spring Gala')
 
     def test_in_and_out(self):
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         self.assertContains(self.client.post(self.url, {'id': 1}), 'Invalid ID')
         self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Welcome')
         self.assertFalse(Hours.objects.exists())
@@ -405,7 +395,7 @@ class SwipeTests(Categories, ViewTestCase):
                          [(self.helper, None, Decimal('1.5'))])
 
     def test_a_card_at_an_event_they_cannot_see(self):
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         BaseEvent.objects.filter(pk=self.event.pk).update(visibility='involved')
         self.assertContains(self.client.post(self.url, {'id': 123456789}), 'Only the people working on')
         elsewhere = on_now(event_name='Elsewhere')
@@ -472,7 +462,7 @@ class ForgottenTests(Categories, ViewTestCase):
     def test_a_lead_removes_a_check_in(self):
         url = reverse('events:remove-checkin', args=[self.record.pk])
         self.assertEqual(self.client.post(url).status_code, 403)
-        CCInstanceFactory.create(event=self.event, crew_chief=self.user)
+        LeadFactory.create(event=self.event, crew_chief=self.user)
         self.client.post(url)
         self.assertFalse(CrewAttendanceRecord.objects.exists())
 

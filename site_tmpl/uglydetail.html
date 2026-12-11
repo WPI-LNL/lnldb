@@ -185,11 +185,10 @@
                                     <tr>
                                         <th>Confirmed</th>
                                         <td>
-                                            {% if event.approved_by %}
-                                                <a href="{% url "accounts:detail" event.approved_by.id %}">{{ event.approved_by.get_full_name }}</a>
-                                                on {{ event.approved_on }}
+                                            {% if event.confirmed_change.known %}
+                                                {% if event.confirmed_change.by %}<a href="{% url "accounts:detail" event.confirmed_change.by.id %}">{{ event.confirmed_change.by.get_full_name }}</a> on {% endif %}{{ event.confirmed_change.at|when }}
                                             {% else %}
-                                                Not yet
+                                                {{ event.approved|yesno:"Yes,Not yet" }}
                                             {% endif %}
                                         </td>
                                     </tr>
@@ -197,9 +196,8 @@
                                     <tr>
                                         <th>Cancelled</th>
                                         <td>
-                                            {% if event.cancelled_by %}
-                                                <a href="{% url "accounts:detail" event.cancelled_by.id %}">{{ event.cancelled_by.get_full_name }}</a>
-                                                on {{ event.cancelled_on }}
+                                            {% if event.called_off_change.known %}
+                                                {% if event.called_off_change.by %}<a href="{% url "accounts:detail" event.called_off_change.by.id %}">{{ event.called_off_change.by.get_full_name }}</a> on {% endif %}{{ event.called_off_change.at|when }}
                                             {% else %}
                                                 Yes
                                             {% endif %}
@@ -217,9 +215,8 @@
                                             <tr>
                                                 <th>Reviewed for billing</th>
                                                 <td>
-                                                    {% if event.reviewed_by %}
-                                                        <a href="{% url "accounts:detail" event.reviewed_by.id %}">{{ event.reviewed_by.get_full_name }}</a>
-                                                        on {{ event.reviewed_on }}
+                                                    {% if event.reviewed_change.known %}
+                                                        {% if event.reviewed_change.by %}<a href="{% url "accounts:detail" event.reviewed_change.by.id %}">{{ event.reviewed_change.by.get_full_name }}</a> on {% endif %}{{ event.reviewed_change.at|when }}
                                                     {% else %}
                                                         <span class="lnl-na" title="None">&mdash;</span>
                                                     {% endif %}
@@ -231,9 +228,8 @@
                                         <tr>
                                             <th>Closed</th>
                                             <td>
-                                                {% if event.closed_by %}
-                                                    <a href="{% url "accounts:detail" event.closed_by.id %}">{{ event.closed_by.get_full_name }}</a>
-                                                    on {{ event.closed_on }}
+                                                {% if event.closed_change.known %}
+                                                    {% if event.closed_change.by %}<a href="{% url "accounts:detail" event.closed_change.by.id %}">{{ event.closed_change.by.get_full_name }}</a> on {% endif %}{{ event.closed_change.at|when }}
                                                 {% else %}
                                                     Yes
                                                 {% endif %}
@@ -308,9 +304,6 @@
                                 <td>{{ occurrence.start|daterange:occurrence.end }}{% if occurrence.location %} <span class="text-body-secondary">in {{ occurrence.location }}</span>{% endif %}</td>
                             </tr>
                         {% endfor %}
-                        {% for cc in event.chiefs_by_setup %}{% if cc.setup_start %}
-                            {% include 'partials/_event_schedule_row.html' with label="Setup for" what=cc.category at=cc.setup_start only %}
-                        {% endif %}{% endfor %}
                         {% if event.datetime_setup_complete %}{% include 'partials/_event_schedule_row.html' with label="Setup complete by" at=event.datetime_setup_complete only %}{% endif %}
                         {% if event.time_unknown %}
                             <tr><th>When</th><td>{{ event.datetime_nice }}</td></tr>
@@ -455,9 +448,6 @@
                             </tbody>
                         </table>
                     </div>
-                    {% for cc in event.chiefs_by_setup %}{% if cc.setup_start or cc.setup_location %}
-                        <p class="text-body-secondary mb-1">{{ cc.crew_chief.get_full_name }}'s own setup{% if cc.setup_start %}: {{ cc.setup_start|when }}{% endif %}{% if cc.setup_location %} in {{ cc.setup_location }}{% endif %}</p>
-                    {% endif %}{% endfor %}
                     {% if signups or can_sign_up %}
                         <div class="lnl-section-head">
                             <h2 class="lnl-section-title">Coming <span class="lnl-count">{{ signups|length }}</span></h2>

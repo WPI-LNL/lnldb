@@ -6,19 +6,18 @@ from email.mime.base import MIMEBase
 from email.encoders import encode_base64
 from django.dispatch import receiver
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.text import slugify
 
 from accounts.models import UserPreferences
 from emails.generators import CcAddEmailGenerator, DefaultLNLEmailGenerator
-from events.models import EventCCInstance, Position, get_host
+from events.models import Position, get_host
 from events.cal import generate_ics, EventAttendee
 from pdfs.views import generate_pdfs_standalone
 from slack.views import cc_add_notification
 from slack.api import lookup_user, slack_post
 
 __all__ = [
-    'email_cc_notification',
+    'tell_position',
 ]
 
 
@@ -27,49 +26,33 @@ def ways_to_tell(user):
     return UserPreferences.objects.get_or_create(user=user)[0].cc_add_subscriptions or []
 
 
-@receiver(post_save, sender=EventCCInstance)
-def email_cc_notification(sender, instance, created, raw=False, **kwargs):
-    """ Sends an email or Slack message to a crew chief to notify them of being made one """
-    if created and not raw and not getattr(instance.position, 'told_with_group', False):
-        wants = ways_to_tell(instance.crew_chief)
-        if 'email' in wants and instance.crew_chief.email:
-            i = instance
+def tell_lead(position):
+    """Tell someone they are an event's crew chief: an email with the workorder and a calendar invite, Slack, or both."""
+    event, person = position.event, position.person
+    wants = ways_to_tell(person)
+    if 'email' in wants and person.email:
+        attachments = [{"file_handle": generate_pdfs_standalone([event.id]),
+                        "name": "%s.workorder.pdf" % slugify(event.event_name)}]
 
-            event = i.event
-            pdf_handle = generate_pdfs_standalone([event.id])
-            filename = "%s.workorder.pdf" % slugify(event.event_name)
-            attachments = [{"file_handle": pdf_handle, "name": filename}]
+        # A calendar invite as an attachment, in the form Outlook accepts.
+        invite_filename = '%s.invite.ics' % slugify(event.event_name)
+        invite = MIMEBase('text', "calendar", method="PUBLISH", name=invite_filename)
+        invite.set_payload(generate_ics([event], [EventAttendee(event, person)]))
+        encode_base64(invite)
+        invite.add_header('Content-Description', invite_filename)
+        invite.add_header('Content-class', "urn:content-classes:calendarmessage")
+        invite.add_header('Filename', invite_filename)
+        invite.add_header('Path', invite_filename)
+        attachments.append(invite)
 
-            # A calendar invite as an attachment, in the form Outlook accepts.
-            chief = EventAttendee(event, i.crew_chief)
-            invite_filename = '%s.invite.ics' % slugify(event.event_name)
-            invite = MIMEBase('text', "calendar", method="PUBLISH", name=invite_filename)
-            invite.set_payload(generate_ics([event], [chief]))
-            encode_base64(invite)
-            invite.add_header('Content-Description', invite_filename)
-            invite.add_header('Content-class', "urn:content-classes:calendarmessage")
-            invite.add_header('Filename', invite_filename)
-            invite.add_header('Path', invite_filename)
-            attachments.append(invite)
-
-            if i.setup_start:
-                local = timezone.localtime(i.setup_start)
-                local_formatted = local.strftime("%A %B %d at %I:%M %p")
-            else:
-                local_formatted = "a time of your choice "
-
-            context = {
-                    "is_new_cc": i.crew_chief.ccinstances.count() == 1
-                    }
-
-            e = CcAddEmailGenerator(ccinstance=i, attachments=attachments, context=context)
-            e.send()
-        if 'slack' in wants:
-            blocks = cc_add_notification(instance)
-            slack_user = lookup_user(instance.crew_chief.email)
-            if slack_user:
-                message = "You've been added as a crew chief for the event %s." % instance.event.event_name
-                slack_post(slack_user, text=message, content=blocks)
+        first = not Position.objects.filter(person=person, role__is_lead=True, event__isnull=False).exclude(
+            pk=position.pk).exists()
+        CcAddEmailGenerator(position=position, attachments=attachments, context={"is_new_cc": first}).send()
+    if 'slack' in wants:
+        slack_user = lookup_user(person.email)
+        if slack_user:
+            slack_post(slack_user, text="You've been added as a crew chief for the event %s." % event.event_name,
+                       content=cc_add_notification(position))
 
 
 @receiver(pre_save, sender=Position)
@@ -80,12 +63,14 @@ def remember_who_had_it(sender, instance, raw=False, **kwargs):
 
 
 @receiver(post_save, sender=Position)
-def tell_named_position(sender, instance, **kwargs):
-    """Tell someone they have been given a position other than lead, the way they asked to hear about being crew chief.
-    A lead hears through their crew chief row, above."""
+def tell_position(sender, instance, **kwargs):
+    """Tell someone they have been given a position, the way they asked to hear about being crew chief."""
     event, group = instance.event, instance.group
     if not getattr(instance, '_new_person', False) or getattr(instance, 'told_with_group', False) \
-            or event is not None and (instance.role.is_lead or event.is_test):
+            or event is not None and event.is_test:
+        return
+    if event is not None and instance.role.is_lead:
+        tell_lead(instance)
         return
     wants = ways_to_tell(instance.person)
     if event is not None:

@@ -827,3 +827,12 @@ The maintainer asked for every stage to be built in order without stopping for r
   - An officer who can confirm events can make the copies Confirmed, which a term of weekly trainings needs. It skips the confirm page's warnings.
   - A Program isn't copied, only Groups. Events under a Program directly stay in it.
   - Duplicate now refuses an event the person can't see.
+- **1.9** built 2026-12-11: the old status flags and word, `sensitive`, `test_event`, `EventCCInstance` and the services' codes are gone from the database. Differs or added:
+  - `event.approved`, `reviewed`, `closed` and `cancelled` stay as read-only answers worked out from the status, because about a hundred pages and templates ask them and a missing one would fail silently in a template. Nothing can set them, and every query filters on the status.
+  - The computed `status` word stays too. It is the only place that says where a reviewed event's bill is.
+  - Who approved, reviewed, closed and cancelled each event, and when, moved into the status log first (0044). On a copy of real rows, every one of those dates and people is there afterwards. A reviewed or closed day nobody recorded is marked as not known.
+  - Old chiefs' setup times became their position's call time, and a setup place other than the event's went in its note.
+  - Check-in no longer opens at an old chief's setup time, only at the event's or its schedule's.
+  - The flags were dropped in one migration, the crew chief rows in another and the codes in a third, instead of one each.
+  - Rolling back on production fills the old columns in from the status and the log. It doesn't bring back the old status words, the services' codes, or the day a cancelled event was also marked closed, and date columns come back as `datetime(6)`.
+  - The dead workorder code that read the services' codes went with them (`events/managers.py`, `EventManager`).

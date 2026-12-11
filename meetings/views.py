@@ -135,13 +135,11 @@ def viewattendance(request, mtg_id):
     visible = visible_to(request.user, BaseEvent.objects.all())
 
     upcoming = visible.filter(datetime_start__gte=yest, datetime_start__lte=morethanaweek)
-    context['events'] = upcoming.prefetch_related('ccinstances__crew_chief') \
-        .prefetch_related('ccinstances__service')
+    context['events'] = upcoming.prefetch_related('occurrences', 'positions__role', 'positions__person')
 
     lessthantwoweeks = morethanaweek + datetime.timedelta(days=7)
     future = visible.filter(datetime_start__gte=morethanaweek, datetime_start__lte=lessthantwoweeks).order_by(
-        'datetime_start').prefetch_related('ccinstances__crew_chief') \
-        .prefetch_related('ccinstances__service')
+        'datetime_start').prefetch_related('occurrences', 'positions__role', 'positions__person')
     context['future'] = future
     return render(request, 'meeting_view.html', context)
 

@@ -1,6 +1,8 @@
 """Slack messages, as Block Kit blocks: the welcome message, crew chief and report notifications, and event
 edit notices. Each function returns the blocks; ``slack.api.slack_post`` sends them."""
 from django.shortcuts import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 
 from .api import lookup_user, user_profile
 
@@ -78,17 +80,16 @@ def welcome_message():
     return blocks
 
 
-def cc_add_notification(cci):
+def cc_add_notification(position):
     """
     Blocks for a Crew Chief add notification.
     Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
 
-    :param cci: EventCCInstance object
+    :param position: their lead ``Position``
     """
-    text = "You've been added as a crew chief to the event *%s*." % cci.event.event_name
-    if cci.setup_start:
-        text += " Your setup is currently scheduled for *%s*" % cci.setup_start.strftime('%b %-d, %Y at %-I:%M %p')
-        text += " in the *%s*." % cci.setup_location.name.strip() if cci.setup_location else "."
+    text = "You've been added as a crew chief to the event *%s*." % position.event.event_name
+    if position.call_time:
+        text += " Be there at *%s*." % date_format(timezone.localtime(position.call_time), 'M j, Y \\a\\t g:i A')
 
     blocks = [
         {
@@ -109,8 +110,8 @@ def cc_add_notification(cci):
                         "emoji": False
                     },
                     "style": "primary",
-                    "url": "https://lnl.wpi.edu" + reverse("events:detail", args=[cci.event.pk]),
-                    "action_id": "cc-add-%s" % cci.event.pk
+                    "url": "https://lnl.wpi.edu" + reverse("events:detail", args=[position.event.pk]),
+                    "action_id": "cc-add-%s" % position.event.pk
                 },
                 {
                     "type": "button",
@@ -119,8 +120,8 @@ def cc_add_notification(cci):
                         "text": ":calendar:  Add to calendar",
                         "emoji": True
                     },
-                    "url": "https://lnl.wpi.edu" + reverse("events:ics", args=[cci.event.pk]),
-                    "action_id": "ics-download-%s" % cci.event.pk
+                    "url": "https://lnl.wpi.edu" + reverse("events:ics", args=[position.event.pk]),
+                    "action_id": "ics-download-%s" % position.event.pk
                 },
                 {
                     "type": "button",
@@ -129,8 +130,8 @@ def cc_add_notification(cci):
                         "text": ":page_facing_up:  Submit CC Report",
                         "emoji": True
                     },
-                    "url": "https://lnl.wpi.edu" + reverse("my:report", args=[cci.event.pk]),
-                    "action_id": "cc-report-%s" % cci.event.pk
+                    "url": "https://lnl.wpi.edu" + reverse("my:report", args=[position.event.pk]),
+                    "action_id": "cc-report-%s" % position.event.pk
                 }
             ]
         }
@@ -139,12 +140,12 @@ def cc_add_notification(cci):
     return blocks
 
 
-def cc_report_reminder(cci):
+def cc_report_reminder(reminder):
     """
     Blocks for a missing crew chief report reminder
     Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
 
-    :param cci: a ``ReportReminder``, or anything with an ``event``
+    :param reminder: a ``ReportReminder``, or anything with an ``event``
     """
 
     blocks = [
@@ -164,7 +165,7 @@ def cc_report_reminder(cci):
                         "Submitting a crew chief report and recording crew hours are required parts of being a crew "
                         "chief. These tasks are expected to be completed shortly after an event while you still have "
                         "all the details of the event fresh in your mind. Delaying submitting your crew chief report "
-                        "directly delays the billing of this event." % cci.event.event_name
+                        "directly delays the billing of this event." % reminder.event.event_name
             }
         },
         {
@@ -181,8 +182,8 @@ def cc_report_reminder(cci):
                         "emoji": True
                     },
                     "style": "primary",
-                    "url": "https://lnl.wpi.edu" + reverse("my:report", args=[cci.event.pk]),
-                    "action_id": "cc-report-%s" % cci.event.pk
+                    "url": "https://lnl.wpi.edu" + reverse("my:report", args=[reminder.event.pk]),
+                    "action_id": "cc-report-%s" % reminder.event.pk
                 }
             ]
         }

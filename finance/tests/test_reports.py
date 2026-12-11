@@ -23,7 +23,7 @@ from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
-from events.tests.generators import Event2019Factory, OrgFactory
+from events.tests.generators import mark, Event2019Factory, OrgFactory
 from finance import balances
 from finance.calculators import event_billing_kept, event_financials, event_pnl_rows
 from finance.models import Billing, FiscalYearClose, FRLineItem, FundingRequest, ParsedTransaction
@@ -646,13 +646,13 @@ class OwedToLNLTests(CacheResetMixin, TestCase):
 
         # Not yet reviewed for billing, so it has no stage: that step is the VP's.
         self.assertEqual(stage(), '')
-        self.gala.reviewed = True
+        mark(self.gala, reviewed=True)
         self.gala.save()
         self.assertEqual(stage(), 'Ready to bill')  # made, never emailed
         self.gala.worktag = '1234-CC'
         self.gala.save()
         self.assertEqual(stage(), 'Create ISD')
-        self.gala.closed = True
+        mark(self.gala, closed=True)
         self.gala.save()
         self.assertEqual(stage(), 'Closed')
 

@@ -24,8 +24,7 @@
             <tr>
                 <th scope="col">Event name</th>
                 <th scope="col">Location</th>
-                <th scope="col">Setup locations</th>
-                <th scope="col">Setup starts</th>
+                <th scope="col">Schedule</th>
                 <th scope="col">Event start</th>
                 <th scope="col">Event end</th>
                 <th scope="col">Crew chiefs</th>
@@ -37,26 +36,21 @@
             <tr id="{{ event.id }}" class="{{ event|projection_class:films }}">
                 <td data-col="event_name"><a href="{% url "events:detail" event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}{% if event.service_categories %} <span class="text-body-secondary">&middot; {{ event.service_categories }}</span>{% endif %}</td>
                 <td data-label="Location">{{ event.location }}{% if event.location.building %} ({{ event.location.building }}){% endif %}</td>
-                <td data-label="Setup locations">
-                    {% for cc in event.chiefs_by_setup %}
-                        <strong>{{ cc.category }}</strong> {{ cc.setup_location|or_dash }}<br>
-                    {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
-                </td>
-                <td data-label="Setup starts" class="text-nowrap">
-                    {% for cc in event.chiefs_by_setup %}
-                        {{ cc.setup_start|when|or_dash }}<br>
-                    {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
+                <td data-label="Schedule">
+                    {% for part in event.occurrences.all %}{% if part.display_on_cal %}
+                        <strong>{{ part.name }}</strong> {{ part.start|when }}<br>
+                    {% endif %}{% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
                 </td>
                 <td data-label="Event start" class="text-nowrap">{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|when }}{% endif %}</td>
                 <td data-label="Event end" class="text-nowrap">{% if event.time_unknown %}{{ None|or_dash }}{% else %}{{ event.datetime_end|when }}{% endif %}</td>
                 <td data-label="Crew chiefs">
-                    {% for cc in event.chiefs_by_setup %}
-                        <strong>{{ cc.category }}</strong> {{ cc.crew_chief.get_full_name }}<br>
+                    {% for lead in event.leads %}
+                        {{ lead.person.get_full_name }}{% if lead.note %} <span class="text-body-secondary">{{ lead.note }}</span>{% endif %}<br>
                     {% empty %}<span class="lnl-na" title="None">&mdash;</span>{% endfor %}
                 </td>
             </tr>
         {% empty %}
-            <tr><td colspan="7" class="text-body-secondary">No events coming up.</td></tr>
+            <tr><td colspan="6" class="text-body-secondary">No events coming up.</td></tr>
         {% endfor %}
         </tbody>
     </table>

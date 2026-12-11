@@ -6,8 +6,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from model_bakery import baker
 
 from data.tests.util import ViewTestCase
-from ..models import EventCCInstance, OfficeHour, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer
-from .generators import UserFactory, EventFactory, OrgFactory, CCInstanceFactory, Event2019Factory, ServiceFactory, \
+from ..models import OfficeHour, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer
+from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
     LocationFactory
 
 logging.disable(logging.WARNING)
@@ -79,15 +79,15 @@ class MyViewTest(ViewTestCase):
                              reverse('events:detail', args=[self.e.pk]) + '#files')
 
     def test_hours_list(self):
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e, setup_start=timezone.now())
+        LeadFactory.create(crew_chief=self.user, event=self.e)
 
         self.assertOk(self.client.get(reverse("my:hours-list", args=[self.e.pk])))
 
     def test_add_hours(self):
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e, setup_start=timezone.now())
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e3, setup_start=timezone.now())
+        LeadFactory.create(crew_chief=self.user, event=self.e)
+        LeadFactory.create(crew_chief=self.user, event=self.e3)
         category = Category.objects.create(name="Lighting")
-        l1 = Lighting.objects.create(shortname="L1", longname="Lighting", base_cost=1000.00, addtl_cost=1.00,
+        l1 = Lighting.objects.create(longname="Lighting", base_cost=1000.00, addtl_cost=1.00,
                                      category=category)
 
         # Check that lateness doesn't matter
@@ -118,10 +118,10 @@ class MyViewTest(ViewTestCase):
                              reverse("my:hours-bulk", args=[self.e3.pk]))
 
     def test_edit_hours(self):
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e, setup_start=timezone.now())
+        LeadFactory.create(crew_chief=self.user, event=self.e)
         Hours.objects.create(event=self.e, user=self.user, hours=2.00)
         category = Category.objects.create(name="Lighting")
-        l1 = Lighting.objects.create(shortname="L2", longname="More Lighting", base_cost=1000.00, addtl_cost=1.00,
+        l1 = Lighting.objects.create(longname="More Lighting", base_cost=1000.00, addtl_cost=1.00,
                                      category=category)
 
         # Check that lateness doesn't matter
@@ -143,10 +143,10 @@ class MyViewTest(ViewTestCase):
                              reverse("my:hours-list", args=[self.e.pk]))
 
     def test_hours_bulk(self):
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e, setup_start=timezone.now())
-        CCInstanceFactory.create(crew_chief=self.user, event=self.e3, setup_start=timezone.now())
+        LeadFactory.create(crew_chief=self.user, event=self.e)
+        LeadFactory.create(crew_chief=self.user, event=self.e3)
         category = Category.objects.create(name="Lighting")
-        l1 = Lighting.objects.create(shortname="L3", longname="A bit of lighting", base_cost=1000.00, addtl_cost=1.00,
+        l1 = Lighting.objects.create(longname="A bit of lighting", base_cost=1000.00, addtl_cost=1.00,
                                      category=category)
         l2 = ServiceFactory.create(category=category)
         ServiceInstance.objects.create(service=l2, event=self.e3)
@@ -206,7 +206,7 @@ class MyViewTest(ViewTestCase):
     def test_attach(self):
         # I can get to the attachments page of an event I submitted
         self.e.submitted_by = self.user
-        self.e.closed = True
+        mark(self.e, closed=True)
         self.e.save()
 
         # Will need view_event permission for redirect
@@ -217,17 +217,17 @@ class MyViewTest(ViewTestCase):
         self.assertRedirects(self.client.get(reverse("my:event-attach", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
-        self.e.closed = False
+        mark(self.e, closed=False)
         self.e.save()
 
         self.assertOk(self.client.get(reverse("my:event-attach", args=[self.e.pk])))
 
         lighting = Category.objects.create(name="Lighting")
-        l1 = Lighting.objects.create(category=lighting, shortname="LY", longname="Big Lighting",
+        l1 = Lighting.objects.create(category=lighting, longname="Big Lighting",
                                      base_cost=1.00, addtl_cost=1.00)
         self.e.lighting = l1
         self.e.save()
-        CCInstanceFactory(crew_chief=self.user, event=self.e, service=l1)
+        LeadFactory(crew_chief=self.user, event=self.e)
 
         valid_data = {
             "attachments-TOTAL_FORMS": 1,
@@ -329,16 +329,16 @@ class MyViewTest(ViewTestCase):
                              reverse("orgs:detail", args=[self.org.pk]))
 
     def test_cc_report_blank(self):
-        baker.make(EventCCInstance, event=self.e, crew_chief=self.user)
+        LeadFactory.create(event=self.e, crew_chief=self.user)
         self.assertOk(self.client.get(reverse("my:report", args=[self.e.pk])))
 
     def test_cc_report_error_post(self):
-        baker.make(EventCCInstance, event=self.e, crew_chief=self.user)
+        LeadFactory.create(event=self.e, crew_chief=self.user)
         self.assertOk(self.client.post(reverse("my:report", args=[self.e.pk]),))
         self.assertEqual(list(self.e.ccreport_set.filter(crew_chief=self.user)), [])
 
     def test_cc_report_post(self):
-        baker.make(EventCCInstance, event=self.e, crew_chief=self.user)
+        LeadFactory.create(event=self.e, crew_chief=self.user)
         self.assertRedirects(self.client.post(
             reverse("my:report", args=[self.e.pk]),
             data={

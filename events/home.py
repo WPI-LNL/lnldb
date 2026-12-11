@@ -34,7 +34,7 @@ from data.models import HOME_SECTIONS, HomeSection
 from events import reports
 from events.models import BaseEvent
 from events.views.list import events_url, needs_chief
-from events.states import State
+from events.states import NOT_OFF, UNDER_WAY, State
 from events.visibility import visible_to
 
 #: How many rows a section shows before it points to the full list.
@@ -48,7 +48,6 @@ MEETING_HISTORY = datetime.timedelta(days=180)
 #: The meeting type that counts toward staying active (accounts.views.secretary_dashboard).
 GENERAL_MEETING = 'General'
 
-LIVE = Q(cancelled=False) & Q(closed=False)
 
 
 class Section(object):
@@ -75,13 +74,15 @@ class Section(object):
 
 def _my_next_events(user, now):
     """ Events this person chiefs or crews that have not ended yet, soonest first. """
-    events = BaseEvent.objects.filter(LIVE, datetime_end__gte=now)\
-        .filter(Q(ccinstances__crew_chief=user) | Q(hours__user=user)).distinct()\
+    events = BaseEvent.objects.filter(NOT_OFF, datetime_end__gte=now).exclude(state=State.CLOSED)\
+        .filter(Q(positions__person=user) | Q(hours__user=user)).distinct()\
         .select_related('location').order_by('datetime_start')
     rows = []
-    chiefing = set(user.ccinstances.filter(event__in=events).values_list('event_id', flat=True))
+    jobs = {}
+    for position in user.positions.filter(event__in=events).select_related('role'):
+        jobs.setdefault(position.event_id, str(position.role))  # the lead role comes first
     for event in events[:SHOW]:
-        rows.append({'event': event, 'role': 'Crew chief' if event.pk in chiefing else 'Crew',
+        rows.append({'event': event, 'role': jobs.get(event.pk, 'Crew'),
                      'on_now': event.datetime_start <= now})
     return rows, events.count()
 
@@ -176,8 +177,8 @@ def _soon(user, now):
     end_max = timezone.make_aware(datetime.datetime.combine(end.date(), datetime.time.max))
     events = visible_to(user, BaseEvent.objects.filter(
         Q(datetime_start__range=(today_min, end_max)) | Q(datetime_end__range=(today_min, end_max))))\
-        .filter(approved=True).exclude(Q(closed=True) | Q(cancelled=True))\
-        .select_related('location').prefetch_related('org', 'ccinstances__crew_chief').order_by('datetime_start')
+        .filter(UNDER_WAY)\
+        .select_related('location').prefetch_related('org', 'positions__role', 'positions__person').order_by('datetime_start')
     return events, max(round(hours / 24), 2)
 
 
@@ -264,7 +265,7 @@ def build(user, now=None):
     if allowed('money'):
         counts = []
         if user.has_perm('events.review_event'):
-            n = visible_to(user, BaseEvent.objects.filter(LIVE, approved=True, reviewed=False,
+            n = visible_to(user, BaseEvent.objects.filter(state__in=(State.CONFIRMED, State.HAPPENED),
                                                               datetime_end__lte=now)).count()
             counts.append(('Waiting for billing review', n, events_url('pending-review')))
         if user.has_perm('events.bill_event'):
@@ -284,7 +285,7 @@ def build(user, now=None):
             add(Section('money', 'Billing and money', counts=counts))
 
     if allowed('requests') and not user.is_lnl:
-        requests = user.submitter.filter(datetime_end__gte=now).exclude(cancelled=True)\
+        requests = user.submitter.filter(NOT_OFF, datetime_end__gte=now)\
             .select_related('location').order_by('datetime_start')
         add(Section('requests', 'Your upcoming requests', requests[:10], total=requests.count(),
                     more_url=reverse('my:workorders'), more_label='Request an event',

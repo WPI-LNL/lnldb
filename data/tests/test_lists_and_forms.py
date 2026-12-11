@@ -11,8 +11,8 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import EventCCInstance, Category
-from events.tests.generators import (CCInstanceFactory, Event2019Factory, EventFactory, LocationFactory,
+from events.models import Category
+from events.tests.generators import (LeadFactory, Event2019Factory, EventFactory, LocationFactory,
                                      ServiceFactory, UserFactory)
 from meetings.models import Meeting, MeetingType
 
@@ -103,7 +103,7 @@ class CrewHoursTests(ViewTestCase):
     def test_one_person_only_where_that_form_works(self):
         """ #582: for 2019-style events the one-person form sent you to the bulk page. """
         new = Event2019Factory.create(event_name='New Gala')
-        CCInstanceFactory.create(event=new, crew_chief=self.user)
+        LeadFactory.create(event=new, crew_chief=self.user)
         response = self.client.get(reverse('my:hours-list', args=[new.pk]))
         self.assertNotContains(response, reverse('my:hours-new', args=[new.pk]))
         self.assertContains(response, 'Add hours')

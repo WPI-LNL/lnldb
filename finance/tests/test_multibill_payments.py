@@ -29,7 +29,7 @@ from finance.billing import mark_paid_from_payments
 from finance.calculators import (bill_payments, event_financials, event_pnl_rows,
                                  multibill_income, received_by_event, revenue_by_source)
 from finance.forms import ReconcileForm
-from events.tests.generators import UserFactory
+from events.tests.generators import mark, UserFactory
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
 from finance.suggestions import EXPORT, GUESS, MEMO, suggest_all
 from finance.tests.test_bill_payments import payment
@@ -297,7 +297,7 @@ class RefusedBeforeAnythingIsSaidTests(MultibillFixture, CacheResetMixin, TestCa
         self.linked()       # the multi-bill can't be deleted, which its page says by name
         closed = self.films[0]
         bill = Billing.objects.create(event=closed, date_billed=datetime.date(2025, 9, 20), amount=Decimal('150.00'))
-        closed.closed = True
+        mark(closed, closed=True)
         closed.save()
         self.urls = [
             reverse('finance:multibill-delete', args=[self.bill.pk]),

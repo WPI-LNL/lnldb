@@ -2,24 +2,23 @@
 {% load lnldb_tags %}
 {{ subject }}
 
-You've been added as a crew chief to the event {{ ccinstance.event.event_name }}.
-You have signed up to be crew chief for {{ ccinstance.category }}{% if ccinstance.setup_start %}, with your setup starting on {{ ccinstance.setup_start }}{% if ccinstance.setup_location %} in the {{ ccinstance.setup_location }}{% endif %}{% endif %}.
+You've been added as a crew chief to the event {{ event.event_name }}.
+You're in charge{% if position.note %} ({{ position.note }}){% endif %}.{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}
 
-Please note that the attached Workorder PDF contains all services relating to the event, not just your assigned service.
+Please note that the attached Workorder PDF contains all services relating to the event, not just yours.
 
-{{ ccinstance.event.event_name }}
-Location: {{ ccinstance.event.location }}
-Start: {{ ccinstance.event.datetime_start }}
-End: {{ ccinstance.event.datetime_end }}
-{% if ccinstance.setup_start %}Setup start: {{ ccinstance.setup_start }}
-{% endif %}{% if ccinstance.event.datetime_setup_complete %}Setup complete by: {{ ccinstance.event.datetime_setup_complete }}
-{% endif %}{% for part in ccinstance.event.occurrences.all %}{{ part.name }}: {{ part.start }}
+{{ event.event_name }}
+Location: {{ event.location }}
+Start: {{ event.datetime_start }}
+End: {{ event.datetime_end }}
+{% if event.datetime_setup_complete %}Setup complete by: {{ event.datetime_setup_complete }}
+{% endif %}{% for part in event.occurrences.all %}{{ part.name }}: {{ part.start }}
 {% endfor %}
-See full details of this event at {% get_base_url %}{% url 'events:detail' ccinstance.event.id %}.
+See full details of this event at {% get_base_url %}{% url 'events:detail' event.id %}.
 
-Submit your crew chief report at {% get_base_url %}{% url 'my:report' ccinstance.event.id %}.
+Submit your crew chief report at {% get_base_url %}{% url 'my:report' event.id %}.
 
-Submit crew hours at {% get_base_url %}{% url 'my:hours-list' ccinstance.event.id %}.
+Submit crew hours at {% get_base_url %}{% url 'my:hours-list' event.id %}.
 
 {% if is_new_cc %}
 By the way, congratulations on taking your first event as Crew Chief! Since this is your first time as a CC, here are some helpful resources. 

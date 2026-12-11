@@ -26,7 +26,8 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from events.tests.generators import Event2019Factory, OrgFactory
+from events.models import EventKind
+from events.tests.generators import mark, Event2019Factory, OrgFactory
 from finance.models import FundSource, ParsedTransaction, SpendCategory, WorkdayTransaction
 from finance.suggestions import (AWARD, DEFAULT, EXPORT, GUESS, HIGH, LOW, MEDIUM, MEMO,
                                  Suggestion, event_name_from_memo,
@@ -342,12 +343,12 @@ class SuggestLinkedEventTests(TestCase):
         self.assertIsNone(self._suggest('Lens and Lights services for Fall Concert Series'))
 
     def test_a_cancelled_event_is_never_offered(self):
-        self.event.cancelled = True
+        mark(self.event, cancelled=True)
         self.event.save()
         self.assertIsNone(self._suggest('Lens and Lights services for Fall Concert A25'))
 
     def test_a_test_event_is_never_offered(self):
-        self.event.test_event = True
+        self.event.kind = EventKind.for_purpose(EventKind.Purpose.TEST)
         self.event.save()
         self.assertIsNone(self._suggest('Lens and Lights services for Fall Concert A25'))
 

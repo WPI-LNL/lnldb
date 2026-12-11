@@ -38,6 +38,8 @@ from django.utils import timezone
 
 from events.models import (BaseEvent, Event2019, Location, Organization, Service,
                            ServiceInstance)
+from events.visibility import Visibility
+from events.states import State
 from finance.models import WorkdayTransaction, current_fiscal_year, fiscal_year_bounds
 from finance.suggestions import event_name_from_transaction
 
@@ -66,7 +68,7 @@ ORGANIZATIONS = [
     ('Athletics Department', 'Athletics', False),
 ]
 
-#: ``(event name, org shortname, [service shortnames])``. Names are varied on
+#: ``(event name, org shortname, [service codes])``, a code being a category's letter and how big, L1 the smallest. Names are varied on
 #: purpose: a picker is only really tested by terms that match several rows,
 #: terms that match one, and terms that match none.
 EVENT_TEMPLATES = [
@@ -93,6 +95,18 @@ EVENT_TEMPLATES = [
     ('Senior Week Movie Night', 'SAB', ['35']),
     ('Outdoor Film Screening', 'SAB', ['70']),
 ]
+
+
+def services_by_code():
+    """Lighting as L1, L2 and so on from the cheapest up, sound as S1 and up, and one projection service for the films."""
+    found = {}
+    for letter, category in (('L', 'Lighting'), ('S', 'Sound')):
+        for number, service in enumerate(Service.objects.filter(category__name=category).order_by('base_cost', 'pk'), 1):
+            found['%s%d' % (letter, number)] = service
+    film = Service.objects.filter(category__is_projection=True).first()
+    if film is not None:
+        found.update({'35': film, '70': film})
+    return found
 
 
 class Command(BaseCommand):
@@ -165,7 +179,7 @@ class Command(BaseCommand):
                 'Load the events fixtures first.')
 
         orgs = self._create_organizations(user)
-        services = {s.shortname: s for s in Service.objects.all()}
+        services = services_by_code()
         if not services:
             self.stdout.write(self.style.WARNING(
                 'No Service rows exist; events will be created without services, so '
@@ -236,7 +250,7 @@ class Command(BaseCommand):
         user = self._pick_user()
         locations = list(Location.objects.all()[:20])
         orgs = self._create_organizations(user)
-        services = {s.shortname: s for s in Service.objects.all()}
+        services = services_by_code()
         rng = random.Random(20260821)
 
         # Earliest accounting date wins, so an event billed twice is dated from
@@ -349,13 +363,8 @@ class Command(BaseCommand):
             description='Seeded event for exercising the finance event picker.',
             internal_notes=SEED_MARKER,
             workday_fund=org.workday_fund,
-            approved=True,
-            approved_on=timezone.now(),
-            approved_by=user,
-            closed=True,
-            # Explicitly false: EventLookup excludes test events, so flagging
-            # these would hide them from the picker they exist to exercise.
-            test_event=False,
+            state=State.CLOSED,
+            visibility=Visibility.PUBLIC,
         )
         event.org.add(org)
         for service in services:

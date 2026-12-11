@@ -25,7 +25,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from events.tests.generators import OrgFactory, UserFactory
+from events.tests.generators import mark, OrgFactory, UserFactory
 from finance import billing
 from finance.billing_forms import BillingUpdateForm, BillPaidForm
 from finance.models import ZERO, Billing, MultiBilling, ParsedTransaction, TransactionStatus, WorkdayTransaction
@@ -330,7 +330,7 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
         self.assertContains(response, 'The bill for Spring Gala was already marked paid on')
 
     def test_a_closed_event_locks_it(self):
-        self.gala.closed = True
+        mark(self.gala, closed=True)
         self.gala.save()
         response = self.client.post(self.url(), {'date_paid': days_ago(4).isoformat(), 'paid_note': 'Cash'},
                                     follow=True)
@@ -364,7 +364,7 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
         org.associated_users.add(member)
         self.gala.org.add(org)
         self.gala.billing_org = org
-        self.gala.approved = True
+        mark(self.gala, approved=True)
         self.gala.save()
         links = [self.url(), reverse('finance:bill-new', args=[self.gala.pk]),
                  reverse('finance:bill-edit', args=[self.gala.pk, self.bill.pk]),
@@ -440,7 +440,7 @@ class MarkPaidFormTests(CacheResetMixin, FinanceViewTestCase):
                                     follow=True)
         self.assertContains(response, 'Film 1 is on the multi-bill Fall films, so it is billed there.')
         self.assertFalse(Billing.objects.filter(event=films[0]).exists())
-        films[0].approved = True
+        mark(films[0], approved=True)
         films[0].save()
         page = self.client.get(reverse('events:detail', args=[films[0].pk]))
         self.assertNotContains(page, 'href="%s"' % url)
@@ -535,7 +535,7 @@ class PaymentTakenBackTests(CacheResetMixin, FinanceViewTestCase):
         self.assertEqual(self.bill.date_paid, days_ago(2))
 
     def test_a_closed_event_keeps_its_bill_paid_and_says_so(self):
-        self.gala.closed = True
+        mark(self.gala, closed=True)
         self.gala.save()
         response = self.undo()
         self.bill.refresh_from_db()

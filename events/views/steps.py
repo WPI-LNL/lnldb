@@ -22,7 +22,7 @@ from events import workflow
 from events.forms import (CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm,
                           ServiceInstanceForm, StepForm)
 from events.models import BaseEvent, Event2019, ServiceInstance, StatusChange
-from events.states import UNDECIDED, State
+from events.states import NOT_OFF, UNDECIDED, State
 from events.visibility import is_hidden
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
@@ -193,7 +193,7 @@ def _warn_about_client(request, event):
     """Warn about the client's other events that were billed and never paid, and about a delinquent client."""
     unpaid_events = BaseEvent.objects.filter(org__in=event.org.all()) \
         .exclude(billings__date_paid__isnull=False) \
-        .filter(billings__date_billed__isnull=False, closed=False, cancelled=False, kind__counts_in_stats=True) \
+        .filter(NOT_OFF, billings__date_billed__isnull=False, kind__counts_in_stats=True).exclude(state=State.CLOSED) \
         .distinct()
     # Name only the events this officer may see; the rest are counted, not named (#426).
     named, hidden = [], 0

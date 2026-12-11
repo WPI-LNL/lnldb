@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from events.models import BaseEvent
 from events.visibility import public
+from events.states import AGREED
 
 DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
 
@@ -113,7 +114,7 @@ def generate_event_start_end_emails():
 
     this_minute = timezone.now().replace(second=0, microsecond=0)
     next_minute = this_minute + datetime.timedelta(minutes=1)
-    events = public(BaseEvent.objects.filter(approved=True))
+    events = public(BaseEvent.objects.filter(state__in=AGREED))
 
     # The list is a Majordomo list; this header approves the post.
     if settings.EMAIL_KEY_START_END:
@@ -260,8 +261,8 @@ class CcAddEmailGenerator(DefaultLNLEmailGenerator):
     """"You're a crew chief": sent to a new chief with the workorder and a calendar invite."""
 
     def __init__(self,
-                 ccinstance=None,
-                 subject="Crew Chief Add Notification",
+                 position=None,
+                 subject="You're a crew chief",
                  to_emails=None,
                  cc=None,
                  bcc=None,
@@ -272,10 +273,10 @@ class CcAddEmailGenerator(DefaultLNLEmailGenerator):
                  build_html=True,
                  attachments=None):
         if to_emails is None:
-            to_emails = [ccinstance.crew_chief.email]
+            to_emails = [position.person.email]
         if context is None:
             context = {}
-        context['ccinstance'] = ccinstance
+        context.update(position=position, event=position.event)
         super(CcAddEmailGenerator, self).__init__(
             subject=subject,
             to_emails=to_emails,

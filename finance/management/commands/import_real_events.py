@@ -26,8 +26,7 @@ Two sources, and the default needs no server access:
 
 * **The public API** (``/api/v1/events``). Anonymous (``EventViewSet`` sets
   ``authentication_classes = []`` and the project declares no default
-  permission class) and pre-filtered to ``sensitive=False, test_event=False,
-  approved=True``, so everything it returns is already public. It carries the
+  permission class) and pre-filtered to public, confirmed events, so everything it returns is already public. It carries the
   name, date and location and nothing else. That is exactly the set of fields
   the memo lookup compares, and it is *not* enough to exercise
   :func:`finance.models.client_type_for`, which reads a billing org's
@@ -69,6 +68,8 @@ from django.utils.dateparse import parse_datetime
 
 from events.models import (BaseEvent, Building, Event2019, Location, Organization,
                            ServiceInstance)
+from events.visibility import Visibility
+from events.states import NOT_OFF, State
 from finance.models import (ParsedTransaction, WorkdayTransaction, current_fiscal_year,
                             fiscal_year_bounds)
 from finance.suggestions import event_name_from_transaction
@@ -378,17 +379,8 @@ class Command(BaseCommand):
             # never see, and it has no business being copied off the server.
             internal_notes=marker,
             workday_fund=row['workday_fund'],
-            cancelled=row['cancelled'],
-            approved=True,
-            approved_on=start,
-            approved_by=user,
-            closed=past,
-            closed_on=row['datetime_end'] if past else None,
-            closed_by=user if past else None,
-            event_status='Post Event' if past else 'Confirmed',
-            # Explicitly false: EventLookup excludes test events, so flagging
-            # these would hide them from the picker they exist to feed.
-            test_event=False,
+            state=(State.CANCELLED if row['cancelled'] else State.CLOSED if past else State.CONFIRMED),
+            visibility=Visibility.PUBLIC,
         )
         if org:
             event.org.add(org)
@@ -531,7 +523,7 @@ class Command(BaseCommand):
         unmatched = []
         for name in names.values():
             candidates = BaseEvent.objects.filter(
-                event_name__iexact=name, cancelled=False, test_event=False)
+                NOT_OFF, event_name__iexact=name, kind__counts_in_stats=True)
             if candidates.filter(internal_notes__contains=IMPORT_MARKER).exists():
                 real += 1
             elif candidates.exists():

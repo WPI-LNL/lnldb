@@ -25,6 +25,7 @@ from django.utils.formats import date_format
 from django.utils.safestring import mark_safe
 
 from events.models import BaseEvent, Event2019, Organization
+from events.states import State
 from finance.checks import check_form, note_override, trip
 from finance.forms import finance_form_helper
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, BillingEmail, MultiBilling, MultiBillingCharge,
@@ -122,7 +123,7 @@ def billable_events(bill=None, include_unmarked=False):
     others = MultiBilling.objects.all()
     if bill is not None and bill.pk:
         others = others.exclude(pk=bill.pk)
-    events = (BaseEvent.objects.filter(closed=False, reviewed=True, kind__billable=True, billings__isnull=True,
+    events = (BaseEvent.objects.filter(state=State.REVIEWED, kind__billable=True, billings__isnull=True,
                                        no_bill_needed__isnull=True)
               .exclude(multibillings__in=others)
               .exclude(group__isnull=False, group__reviewed_on__isnull=True))

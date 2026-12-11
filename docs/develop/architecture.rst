@@ -138,7 +138,6 @@ Old code still in the tree
 Some code is no longer used but hasn't been removed yet. Docstrings mark it as unused. The main pieces:
 
 - The 2012 ``Event`` model and its forms, kept so old events still open.
-- The old workorder wizard's back end (``events/managers.py``, ``EventManager`` in ``events/models.py``).
 - django-watson registrations in ``accounts``, ``events`` and ``meetings``: nothing searches through it.
 - The ``spotify`` app, until production applies its last migration.
 

@@ -13,6 +13,8 @@ still see it on its own page and on their ``/my/`` pages; visibility decides who
 """
 from django.db import models
 
+from events.states import OFF
+
 
 class Visibility(models.TextChoices):
     PUBLIC = 'public', 'Public'
@@ -35,7 +37,8 @@ def visible_to(user, events, path=''):
 
 def public(events, path=''):
     """The events anyone may see without signing in. A cancelled event drops off the public calendar and the API."""
-    return events.filter(**{path + 'visibility': Visibility.PUBLIC, path + 'cancelled': False})
+    return events.filter(**{path + 'visibility': Visibility.PUBLIC, path + 'costs_billed': False}) \
+        .exclude(**{path + 'state__in': OFF})
 
 
 def is_hidden(event):

@@ -11,8 +11,8 @@ class Event2019PropertyTests(TestCase):
         self.lighting = models.Category.objects.create(name="Lighting")
         self.sound = models.Category.objects.create(name="Sound")
         self.projection = models.Category.objects.create(name="Projection", is_projection=True)
-        self.service = ServiceFactory(category=self.category, shortname="ts", base_cost=10.01)
-        self.service2 = ServiceFactory(category=self.category, shortname="t2", base_cost=20.02)
+        self.service = ServiceFactory(category=self.category, base_cost=10.01)
+        self.service2 = ServiceFactory(category=self.category, base_cost=20.02)
         self.film_service = ServiceFactory(longname="film projection", category=self.projection, base_cost=23.32)
         self.extra = models.Extra.objects.create(name="Mirror Ball", cost=4500.99, desc="A very nice mirror ball.", category=self.lighting)
         self.extra2 = models.Extra.objects.create(name="caring", cost=1.99, desc="", category=self.category)
@@ -48,7 +48,7 @@ class Event2019PropertyTests(TestCase):
                          "Projection, test category")
 
     def test_service_categories_of_a_2012_event(self):
-        lighting = models.Lighting.objects.create(shortname="L2", longname="Big lighting", base_cost=1, addtl_cost=1,
+        lighting = models.Lighting.objects.create(longname="Big lighting", base_cost=1, addtl_cost=1,
                                                   category=models.Category.objects.create(name="Lighting"))
         self.assertEqual(EventFactory.create(lighting=lighting).service_categories, "Lighting")
     

@@ -19,7 +19,7 @@ from django.utils.http import urlencode
 from django.utils.timezone import make_aware
 
 from events.models import BaseEvent, EventKind, projection_filter
-from events.states import UNDECIDED, State
+from events.states import LOCKED, UNDECIDED, UNDER_WAY, State
 from events.visibility import public, visible_to
 
 DEFAULT_ENTRY_COUNT = 40
@@ -163,7 +163,7 @@ def filter_events(request, context, events, start, end, prefetch_org=False, pref
     events = visible_to(request.user, events)
     if prefetch_billing or prefetch_cc:
         events = events.select_related('location__building').prefetch_related('org')\
-            .prefetch_related('ccinstances__crew_chief', 'serviceinstance_set__service__category')
+            .prefetch_related('positions__role', 'positions__person', 'serviceinstance_set__service__category')
     elif prefetch_org:
         events = events.prefetch_related('org')
     else:
@@ -341,7 +341,7 @@ def openworkorders(request, start=None, end=None):
             and request.COOKIES['projection'] != 'show'):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
-    events = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False).distinct()
+    events = BaseEvent.objects.filter(UNDER_WAY).distinct()
     events, context = filter_events(request, context, events, start, end, prefetch_billing=True, sort='datetime_start')
 
     context['h2'] = "Open events"
@@ -393,8 +393,7 @@ def findchief(request, start=None, end=None):
             and request.COOKIES['projection'] != 'show'):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
-    events = needs_chief(BaseEvent.objects.filter(state=State.CONFIRMED)
-                         .exclude(Q(closed=True) | Q(cancelled=True)))
+    events = needs_chief(BaseEvent.objects.filter(state=State.CONFIRMED))
 
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')
 
@@ -454,7 +453,7 @@ def unreviewed(request, start=None, end=None):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
     now = datetime.datetime.now(datetime.timezone.utc)
-    events = BaseEvent.objects.filter(approved=True, closed=False, cancelled=False).filter(reviewed=False)\
+    events = BaseEvent.objects.filter(state__in=(State.CONFIRMED, State.HAPPENED))\
         .filter(datetime_end__lte=now).distinct()
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True, sort='datetime_start')
 
@@ -504,7 +503,7 @@ def closed(request, start=None, end=None):
             and request.COOKIES['projection'] != 'show'):
         return build_redirect(request, projection=request.COOKIES['projection'], **request.GET.dict())
 
-    events = BaseEvent.objects.filter(closed=True)
+    events = BaseEvent.objects.filter(state__in=LOCKED)
     events, context = filter_events(request, context, events, start, end, prefetch_cc=True)
 
     context['h2'] = "Closed events"
@@ -636,10 +635,11 @@ def public_facing(request):
     """
     context = {}
     now = datetime.datetime.now(datetime.timezone.utc)
-    events = public(BaseEvent.objects.filter(closed=False, datetime_end__gte=now))
+    events = public(BaseEvent.objects.filter(datetime_end__gte=now).exclude(state__in=LOCKED))
     events = events.order_by('datetime_start')
     events = events.select_related('location__building').prefetch_related('org') \
-        .prefetch_related('ccinstances__crew_chief', 'ccinstances__category', 'serviceinstance_set__service__category')
+        .prefetch_related('occurrences', 'positions__role', 'positions__person',
+                          'serviceinstance_set__service__category')
     context['h2'] = "Active events"
     context['events'] = events
     context['bootcal_endpoint'] = reverse('cal:api-public')

@@ -77,14 +77,16 @@ scheduled jobs and finance depend on exactly these.
      - Called off by either side
      - The same, or Reviewed to bill costs still owed
 
-**Every change goes through** ``events.workflow.move``, which checks the move exists, keeps the old flags in step and
-writes a ``StatusChange`` (who, when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is the table.
+**Every change goes through** ``events.workflow.move``, which checks the move exists and writes a
+``StatusChange`` (who, when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is the table.
 ``events/views/steps.py`` has the pages, and ``steps.buttons`` decides what the event page offers. Warnings (no client,
 a missing report, an event that isn't over) never stop a move. Some ask for a reason, which goes in the log.
 
-The old fields (``approved``, ``reviewed``, ``closed``, ``cancelled``, each with who and when, and ``event_status``)
-follow the status until every reader has moved. Code that still sets one moves the status with it, but nothing in the
-site does.
+``event.approved``, ``reviewed``, ``closed`` and ``cancelled`` answer from the status and can't be set. A query asks about
+``state``; ``events/states.py`` has the filters worth sharing (``UNDER_WAY``, ``WENT_AHEAD``, ``NOT_OFF``, ``LOCKED``). Who
+did something and when comes from the log: ``event.confirmed_change``, ``reviewed_change``, ``closed_change`` and
+``called_off_change``. Events from before statuses have their old dates and people there; where nothing recorded the day,
+``StatusChange.known`` is false.
 
 An event's life
 ---------------
@@ -138,8 +140,8 @@ it needs an active member, and a training it needs. Code reads those, never a ro
 - Being given a position sends an email, a Slack message or both, as the person's preferences say
   (``events/signals.py``). A position on a group is one message.
 
-``EventCCInstance`` is the old crew chief row. Each lead position keeps one in step, and code that still makes one gets a
-position with it, until every reader has moved.
+``event.leads`` is the event's crew chiefs. From before positions, a chief's category is their position's note and their setup
+time its call time.
 
 **Sign-ups** (``CrewSignup``) are members saying they're coming, and to which parts. Nobody needs one to turn up.
 
@@ -433,9 +435,7 @@ which then stays. People tied to an event see its page whatever the visibility. 
 list, calendar, feeds and API, and stays on members' pages.
 
 ``visible_to(user, events)`` filters a list, ``public(events)`` is what a page with no login may show, and
-``can_view(user, event)`` is the rule for one event's page. ``sensitive`` and ``test_event`` are the flags visibility
-and kind replaced. ``BaseEvent.save`` keeps them in step until they are removed, and nothing should read or set them.
-``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
+``can_view(user, event)`` is the rule for one event's page. ``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
 
 Pages
 -----
@@ -515,7 +515,7 @@ Calendars
 ---------
 
 Anything shown on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``,
-``cal_location``, ``cal_link``, ``cal_guid``): events, crew chief setups (``EventCCInstance``), occurrences and
+``cal_location``, ``cal_link``, ``cal_guid``): events, occurrences and
 meetings. ``events.cal`` turns them into subscribable feeds, calendar JSON for the list views, and invites
 (``generate_ics``) for crew chief emails and meeting invites.
 
@@ -524,8 +524,6 @@ Old code still here
 
 These stay until the events overhaul replaces them; nothing live calls them:
 
-- ``EventManager`` and ``consume_workorder_formwiz`` in ``models.py``, and all of ``managers.py``: the old workorder
-  wizard's back end.
 - ``WorkorderSubmit``, ``EventMeetingForm`` and ``WorkorderRepeatForm`` in ``forms.py``; the
   extras widgets in ``widgets.py`` and ``fields.py``.
 - The django-watson registrations in ``apps.py``. Site search is ``data/search.py``.

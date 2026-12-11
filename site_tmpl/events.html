@@ -108,12 +108,12 @@
                                     {% endpermission %}
                                     {{ cc }}{% permission request.user has 'accounts.view_member' %}</a>{% endpermission %}{% if not forloop.last %},{% endif %}
                                 {% endfor %}
-                                {% elif event.ccinstances %}
-                                    {% for cc in event.ccinstances.all %}
+                                {% elif event.leads %}
+                                    {% for lead in event.leads %}
                                         {% permission request.user has 'accounts.view_member' %}
-                                            <a href="{% url 'accounts:detail' cc.crew_chief.id %}">
+                                            <a href="{% url 'accounts:detail' lead.person.id %}">
                                         {% endpermission %}
-                                        {{ cc.crew_chief }}{% permission request.user has 'accounts.view_member' %}</a>{% endpermission %}{% if not forloop.last %},{% endif %}
+                                        {{ lead.person }}{% permission request.user has 'accounts.view_member' %}</a>{% endpermission %}{% if not forloop.last %},{% endif %}
                                     {% endfor %}
                                 {% else %}
                                     None Assigned
