@@ -5,11 +5,15 @@ A document is made when it is sent, not when it is looked at: the PDF, the total
 quote freezes the event's prices (``events/pricing.py``), or every event's in the group, so the bill matches it. An
 estimate is the same page with another word in its corner, and freezes nothing.
 
-A client accepting a quote is recorded here and exec is told. It confirms nothing: an officer does that.
+Each estimate and quote has a page of its own, opened by the link in its email without signing in. Accepting there takes
+signing in as one of the client's people; an officer can also record a yes that came another way. Either way exec is told,
+and nothing is confirmed: an officer does that.
 """
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.core.signing import Signer
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from events import pricing
@@ -59,6 +63,7 @@ def history(about):
         key = (document.event_id, document.group_id, document.kind)
         newest[key] = max(newest.get(key, 0), document.version)
     for document in sent:
+        document.page = link_to(document) if document.lines else ''
         document.counts = newest[document.event_id, document.group_id, document.kind] == document.version
     return sent
 
@@ -91,11 +96,75 @@ def recipients(about):
     return list(found.items())
 
 
+def _row(name, quantity, unit, total, about=''):
+    return {'name': str(name), 'about': about or '', 'quantity': quantity, 'unit': None if unit is None else '%.2f' % unit,
+            'total': '%.2f' % total}
+
+
+def snapshot(about):
+    """What a document says, one entry for each event with its lines in sections, so its page can show the version that was
+    sent and never what the event comes to today. Amounts are strings with two decimals."""
+    found = []
+    for event in events_of(about):
+        sections = []
+        for category in sorted(event.categories | {line.extra.category for line in event.extrainstance_set.all()},
+                               key=lambda category: (category.order, category.name)):
+            rows = [_row(line.service, 1, line.cost, line.cost, line.service.help_desc)
+                    for line in event.serviceinstance_set.filter(service__category=category)]
+            rows += [_row(line.extra, line.quant, line.cost, line.totalcost)
+                     for line in event.extrainstance_set.filter(extra__category=category)]
+            if rows:
+                sections.append({'title': category.name, 'rows': rows, 'covered': event.is_sga_funded})
+        # Over everything they cover rather than by category, where each rounding could leave the total a cent out
+        rows = [_row('%s (%g%%)' % (fee, percent), None, None, value) for (fee, percent), value in event.fee_values.items()]
+        rows += [_row('%s (%g%%)' % (discount, percent), None, None, -value)
+                 for (discount, percent), value in event.discount_values.items()]
+        if event.discount_applied:
+            rows.append(_row('Lighting and sound together (15%)', None, None, -event.discount_value))
+        if rows:
+            sections.append({'title': 'Fees and discounts', 'rows': rows, 'covered': event.is_sga_funded})
+        rentals = [_row(rental.name, rental.quantity, rental.cost, rental.totalcost) for rental in event.rentals.all()]
+        if rentals and event.uses_new_discounts:
+            if event.rental_fee_total and not event.is_sga_funded:
+                rentals.append(_row('LNL rental fee (%g%%)' % event.rental_fee_percent, None, None, event.rental_fee_total))
+            sections.append({'title': 'Rentals', 'rows': rentals, 'covered': False})
+        oneoffs = [_row(oneoff.key_name, oneoff.key_quantity, oneoff.key_value, oneoff.totalcost) for oneoff in event.oneoffs]
+        if oneoffs:
+            sections.append({'title': 'Other charges', 'rows': oneoffs, 'covered': False})
+        found.append({'name': event.event_name, 'when': event.datetime_nice, 'where': str(event.location),
+                      'sections': sections, 'total': '%.2f' % event.cost_total})
+    return found
+
+
+def key_for(document):
+    """The part of a document's link that lets someone see it without signing in."""
+    return Signer(salt='events.document').signature(str(document.pk))
+
+
+def link_to(document):
+    return get_host() + reverse('events:document-page', args=[document.pk, key_for(document)])
+
+
+def is_client(user, document):
+    """Whether someone can accept for the client: the requester, or one of the client's people."""
+    if any(event.contact_id == user.pk for event in events_of(document.about)):
+        return True
+    return any(org.user_in_charge_id == user.pk or org.associated_users.filter(pk=user.pk).exists()
+               for org in clients_of(document.about))
+
+
+def can_accept(document):
+    """Whether a quote is still waiting for an answer: the latest version, not accepted, for an event not yet reviewed."""
+    return document.kind == Document.Kind.QUOTE and not document.accepted_on and document.is_latest \
+        and can_quote(document.about)
+
+
 def keep(about, kind, pdf, total, user=None, sent_to=()):
     """Store a document as it was sent, as the next version of its kind."""
     where = {'event': about} if isinstance(about, BaseEvent) else {'group': about}
     last = Document.objects.filter(kind=kind, **where).order_by('-version').values_list('version', flat=True).first()
-    document = Document(kind=kind, version=(last or 0) + 1, total=total, sent_by=user, sent_to=', '.join(sent_to), **where)
+    document = Document(kind=kind, version=(last or 0) + 1, total=total, sent_by=user, sent_to=', '.join(sent_to),
+                        lines=[] if kind == Document.Kind.INVOICE else snapshot(about), **where)
     document.file.save('document.pdf', ContentFile(pdf), save=False)
     document.save()
     return document
@@ -114,7 +183,8 @@ def send(about, kind, user, to=(), message=''):
         document = keep(about, kind, pdf, total_of(about), user, to)
     if to:
         DefaultLNLEmailGenerator(
-            subject='%s for %s' % (document.get_kind_display(), about), to_emails=list(to), body=message,
+            subject='%s for %s' % (document.get_kind_display(), about), to_emails=list(to),
+            body='%s\n\nSee it%s online: %s' % (message, ' and accept it' if kind == Document.Kind.QUOTE else '', link_to(document)),
             bcc=[settings.EMAIL_TARGET_VP_DB], reply_to=[settings.EMAIL_TARGET_VP],
             attachments=[{'file_handle': pdf, 'name': file_name(document)}]).send()
     return document

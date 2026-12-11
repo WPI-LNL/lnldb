@@ -3,9 +3,10 @@ in ``events/documents.py`` and ``events/pricing.py``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
+from django.utils.crypto import constant_time_compare
 
 from data.views import serve_file
 from events import documents, pricing
@@ -83,6 +84,41 @@ def read_document(request, document_id):
     document = get_object_or_404(Document, pk=document_id)
     if not can_read(request.user, document):
         raise PermissionDenied
+    return serve_file(request, document.file, forced_name=documents.file_name(document))
+
+
+def _by_link(document_id, key):
+    """The document a link is for. A link to one that isn't there and a wrong key look the same."""
+    document = Document.objects.exclude(kind=Document.Kind.INVOICE).filter(pk=document_id).first()
+    if document is None or not constant_time_compare(key, documents.key_for(document)):
+        raise Http404
+    return document
+
+
+def document_page(request, document_id, key):
+    """An estimate or a quote for whoever has its link, with no sign-in: its lines as they were sent, the PDF, and Accept.
+    Accepting takes signing in as one of the client's people."""
+    document = _by_link(document_id, key)
+    waiting = documents.can_accept(document)
+    client = request.user.is_authenticated and documents.is_client(request.user, document)
+    if request.method == 'POST':
+        if not client:
+            raise PermissionDenied
+        if waiting:
+            documents.accept(document, request.user.get_full_name() or str(request.user), request.user,
+                             request.POST.get('note', '')[:255])
+            messages.success(request, "Thank you! We've told Lens and Lights. They'll confirm your event.")
+        return HttpResponseRedirect(request.path)
+    response = render(request, 'document_page.html', {
+        'document': document, 'waiting': waiting, 'client': client, 'latest': document.is_latest,
+        'pdf': reverse('events:document-page-pdf', args=[document.pk, key])})
+    response['X-Robots-Tag'] = 'noindex'
+    return response
+
+
+def document_page_pdf(request, document_id, key):
+    """The PDF, for whoever has the document's link."""
+    document = _by_link(document_id, key)
     return serve_file(request, document.file, forced_name=documents.file_name(document))
 
 

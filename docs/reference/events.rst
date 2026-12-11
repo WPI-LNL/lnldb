@@ -300,8 +300,12 @@ only the latest of its kind counts. The bill a client is emailed is kept the sam
 another word in its corner, and freezes nothing. A group's is one PDF, a page listing its events and then each event's own
 pages, and a quote freezes every event in it.
 
-Officers with ``events.send_event_documents`` send them, preview them, and record that the client accepted a quote. That
-tells exec and confirms nothing; confirming an event with no accepted quote warns. Before review, a client who opens the
+Each has a page of its own (``documents.document_page``), opened by the link in its email with no sign-in. It shows the lines
+kept with that version (``documents.snapshot``), never today's prices, with what each service includes, the PDF, and a print
+button for funding requests. Accepting a quote there takes signing in as the requester or one of the client's people.
+
+Officers with ``events.send_event_documents`` send them, preview them, and can record a yes that came another way. Either way
+exec is told and nothing is confirmed; confirming an event with no accepted quote warns. Before review, a client who opens the
 event's quote gets the latest one they were sent.
 
 ``Quote`` rows are the HTML of quotes and bills from before this. They can still be opened, and nothing makes new ones.

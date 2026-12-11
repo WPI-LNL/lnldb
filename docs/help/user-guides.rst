@@ -20,6 +20,7 @@ Customer Resources
     clients/new-organization
     clients/organization-transfer
     Upload Media Files / Documents for Your Event <events/event-attachments>
+    clients/accept-quote
     clients/pay-bill
 
 -----

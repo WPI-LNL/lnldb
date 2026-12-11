@@ -9,7 +9,7 @@
             <thead><tr><th scope="col">Document</th><th scope="col">Sent</th><th scope="col" class="text-end">Total</th><th scope="col">Answer</th></tr></thead>
             {% for document in documents %}
                 <tr{% if not document.counts %} class="text-body-secondary"{% endif %}>
-                    <td><a href="{{ document.file.url }}">{{ document.get_kind_display }} {{ document.version }}</a>{% if document.about != about %} for {{ document.about }}{% endif %}{% if not document.counts %} <span class="lnl-tag">Replaced</span>{% endif %}</td>
+                    <td><a href="{{ document.file.url }}">{{ document.get_kind_display }} {{ document.version }}</a>{% if document.about != about %} for {{ document.about }}{% endif %}{% if not document.counts %} <span class="lnl-tag">Replaced</span>{% endif %}{% if document.page %}<div class="small"><a href="{{ document.page }}">Its page</a></div>{% endif %}</td>
                     <td>{{ document.sent_on|when }}{% if document.sent_to %}<div class="small text-body-secondary">{{ document.sent_to }}</div>{% else %}<div class="small text-body-secondary">Not emailed</div>{% endif %}</td>
                     <td class="lnl-num">{{ document.total|money }}</td>
                     <td>

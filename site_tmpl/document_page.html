@@ -1,0 +1,65 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags humanize %}
+{% comment %}
+    A quote or an estimate, opened from the link in its email with no sign-in (events.views.documents.document_page). It
+    shows what was sent, never today's prices. It prints cleanly, for attaching to a funding request.
+{% endcomment %}
+
+{% block title %}{{ document.get_kind_display }} for {{ document.about }} | Lens and Lights at WPI{% endblock %}
+{% block page_title %}{{ document.get_kind_display }} for {{ document.about }}{% endblock %}
+{% block page_sub %}From WPI Lens and Lights · {{ document.get_kind_display|lower }} {{ document.version }} · sent {{ document.sent_on|date:"F j, Y" }}{% endblock %}
+{% block page_actions %}
+    <a class="btn btn-outline-secondary" href="{{ pdf }}">Download the PDF</a>
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Print for a funding request</button>
+{% endblock %}
+
+{% block page %}
+    {% if not latest %}<div class="alert alert-warning" role="alert">A newer version has been sent. This one no longer counts.</div>{% endif %}
+    {% if document.accepted_on %}<div class="alert alert-success" role="status">Accepted by {{ document.accepted_by }} on {{ document.accepted_on|date:"F j, Y" }}.</div>{% endif %}
+    {% for event in document.lines %}
+        <section class="mb-4">
+            <h2 class="lnl-section-title">{{ event.name }}</h2>
+            <p class="text-body-secondary">{{ event.when }} · {{ event.where }}</p>
+            <table class="table lnl-price">
+                <thead><tr><th scope="col">What</th><th scope="col" class="text-end">How many</th><th scope="col" class="text-end">Each</th><th scope="col" class="text-end">Total</th></tr></thead>
+                {% for section in event.sections %}
+                    <tr class="lnl-row-group"><th colspan="4" scope="colgroup">{{ section.title }}{% if section.covered %} <span class="lnl-tag lnl-tag-ok">Paid for by SGA</span>{% endif %}</th></tr>
+                    {% for row in section.rows %}
+                        <tr>
+                            <td>{{ row.name }}{% if row.about %}<div class="small text-body-secondary">{{ row.about|linebreaksbr }}</div>{% endif %}</td>
+                            <td class="lnl-num">{{ row.quantity|default_if_none:"" }}</td>
+                            <td class="lnl-num">{% if row.unit %}${{ row.unit|floatformat:"2g" }}{% endif %}</td>
+                            <td class="lnl-num{% if section.covered %} text-body-secondary{% endif %}">{% if row.total|slice:":1" == "-" %}-${{ row.total|slice:"1:"|floatformat:"2g" }}{% else %}${{ row.total|floatformat:"2g" }}{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                {% endfor %}
+                <tr class="lnl-price-total"><td colspan="3">You pay{% if document.lines|length > 1 %} for this event{% endif %}</td><td class="lnl-num">${{ event.total|floatformat:"2g" }}</td></tr>
+            </table>
+        </section>
+    {% empty %}
+        <p><a href="{{ pdf }}">Open the PDF</a> to see what it says.</p>
+    {% endfor %}
+    <p class="fs-5">Total: <strong>${{ document.total|floatformat:"2g" }}</strong></p>
+    {% if document.kind == 'estimate' %}<p>This is an estimate. A quote comes later, once the details are settled.</p>{% endif %}
+    <p class="text-body-secondary">These are the expected charges based on what you've told us so far. They can change if what you ask for does. Questions? Email <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
+
+    {% if waiting %}
+        <div class="card card-body lnl-form-page d-print-none">
+            <h2 class="lnl-section-title">Accept this quote</h2>
+            {% if client %}
+                <form method="post">
+                    {% csrf_token %}
+                    <label class="form-label" for="note">Anything we should know? (optional)</label>
+                    <input class="form-control mb-3" id="note" name="note" maxlength="255">
+                    <button type="submit" class="btn btn-primary">Accept for {{ document.about }}</button>
+                    <p class="form-text">This tells us yes. Your event is confirmed once one of our officers confirms it.</p>
+                </form>
+            {% elif user.is_authenticated %}
+                <p class="mb-0">Only the person who asked for the event, or someone in the client's group, can accept it. Pass this link on to one of them, or reply to the email.</p>
+            {% else %}
+                <p>Sign in with your WPI account to accept it. You need to be the person who asked for the event, or in the client's group.</p>
+                <p class="mb-0"><a class="btn btn-primary" href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Sign in to accept</a></p>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

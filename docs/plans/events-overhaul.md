@@ -843,3 +843,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - There is no request form in the DB yet (2.4), so "on the first request of the year" became: asked on a Monday once something is coming up.
   - The year starts on August 1. A client that is one person is never asked.
   - Only the person in charge can do it, the same people who can already edit its billing and its people. They can't change the fund from student organization to department, or back.
+- **2.3** built 2026-12-11: a page for each quote and estimate, opened by a link, with Accept for the client's people and a print button. Differs or added:
+  - Each version keeps its own lines, so the page shows what was sent even after the event changes. Documents sent before this have only the PDF.
+  - "Print for FR" is a print button on the same page, not a separate mode.
+  - The link's key is worked out from the document, like the survey's, so there is no token to store or to cancel.

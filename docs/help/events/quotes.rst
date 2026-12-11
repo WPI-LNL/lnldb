@@ -25,8 +25,10 @@ For a group of events with one payer, send it from the group's page instead. One
 When the client says yes
 ------------------------
 
-Click `They accepted it` beside the quote and say who. Exec are told. The event isn't confirmed until an officer confirms
-it.
+The email has a link to the quote's own page. The person who asked for the event, or anyone in the client's group, can sign
+in there and click `Accept`. If they say yes another way, click `They accepted it` beside the quote and say who.
+
+Exec are told either way. The event isn't confirmed until an officer confirms it.
 
 You can confirm an event without an accepted quote. The site points out that it's confirmed on an estimate.
 

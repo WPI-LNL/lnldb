@@ -315,6 +315,85 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual(self.fresh().cost_total, self.TOTAL + 90)
 
 
+class DocumentLinkTests(Priced, ViewTestCase):
+    """ The page a client opens from the email, with no sign-in. """
+
+    def setUp(self):
+        super().setUp()
+        drawing = mock.patch('pdfs.views.write_weasyprint_pdf', blank_page)
+        drawing.start()
+        self.addCleanup(drawing.stop)
+        self.client_org = OrgFactory.create(name='Masque')
+        self.event.org.add(self.client_org)
+        self.lights.help_desc = 'Six moving lights and someone to run them'
+        self.lights.save()
+        mail.outbox = []
+        self.quote = documents.send(self.event, 'quote', self.user, ['client@example.com'], 'Attached.')
+        self.url = reverse('events:document-page', args=[self.quote.pk, documents.key_for(self.quote)])
+
+    def test_it_shows_what_was_sent_to_whoever_has_the_link(self):
+        self.assertIn(self.url, mail.outbox[0].body)
+        self.client.logout()
+        pricing.reprice(self.event)
+        self.raise_prices()
+        page = self.client.get(self.url)
+        for words in ('Six moving lights', 'Combo (20%)', '-$34.00', 'LNL rental fee (15%)', '378.00', 'Sign in to accept'):
+            self.assertContains(page, words)
+        self.assertEqual(page['X-Robots-Tag'], 'noindex')
+        self.assertEqual(self.client.get(self.url + 'pdf/')['Content-Type'], 'application/pdf')
+        self.assertEqual(self.client.post(self.url).status_code, 403)
+
+    def test_something_free_is_listed_too(self):
+        free = ServiceFactory.create(category=self.lighting, longname='Stage management', base_cost=0)
+        ServiceInstance.objects.create(event=self.event, service=free)
+        documents.send(self.event, 'estimate', self.user)
+        self.assertIn('0.00', [row['unit'] for row in Document.objects.get(kind='estimate').lines[0]['sections'][0]['rows']])
+
+    def test_the_lines_add_up(self):
+        for funded in (False, True):
+            Event2019.objects.filter(pk=self.event.pk).update(is_sga_funded=funded)
+            event = self.fresh()
+            shown, = documents.snapshot(event)
+            paid = sum(Decimal(row['total']) for section in shown['sections'] if not section['covered']
+                       for row in section['rows'])
+            self.assertEqual(paid, event.cost_total, funded)
+            self.assertEqual(Decimal(shown['total']), event.cost_total)
+
+    def test_a_wrong_link(self):
+        other = documents.send(self.booked(), 'quote', self.user)
+        self.assertEqual(self.client.get(
+            reverse('events:document-page', args=[other.pk, documents.key_for(self.quote)])).status_code, 404)
+
+    def test_accepting_takes_one_of_the_clients_people(self):
+        self.assertContains(self.client.get(self.url), 'Pass this link on')
+        self.assertEqual(self.client.post(self.url).status_code, 403)
+        self.client_org.associated_users.add(self.user)
+        self.assertContains(self.client.get(self.url), 'Accept for Spring Gala')
+        mail.outbox = []
+        self.assertRedirects(self.client.post(self.url, {'note': 'See you there'}), self.url)
+        self.quote.refresh_from_db()
+        self.assertEqual((self.quote.accepted_recorded_by, self.quote.accepted_note), (self.user, 'See you there'))
+        self.assertIn('See you there', mail.outbox[0].body)
+        self.assertEqual(self.fresh().state, State.ACCEPTED)
+        self.client.post(self.url)
+        self.assertEqual(len(mail.outbox), 1)  # once
+
+    def test_an_old_version_cannot_be_accepted(self):
+        self.client_org.associated_users.add(self.user)
+        documents.send(self.event, 'quote', self.user)
+        page = self.client.get(self.url)
+        self.assertContains(page, 'A newer version has been sent')
+        self.assertNotContains(page, 'Accept for')
+        self.client.post(self.url)
+        self.quote.refresh_from_db()
+        self.assertIsNone(self.quote.accepted_on)
+
+    def test_invoices_have_no_page(self):
+        bill = documents.keep(self.event, 'invoice', b'%PDF', 10)
+        self.assertEqual(self.client.get(
+            reverse('events:document-page', args=[bill.pk, documents.key_for(bill)])).status_code, 404)
+
+
 class LineTests(Priced, ViewTestCase):
     def setUp(self):
         super().setUp()

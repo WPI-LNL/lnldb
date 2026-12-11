@@ -1731,6 +1731,8 @@ class Document(models.Model):
     version = models.PositiveIntegerField()
     total = models.DecimalField(max_digits=10, decimal_places=2)
     file = PrivateFileField(upload_to=document_file_name)
+    lines = models.JSONField(default=list, blank=True, editable=False,
+                             help_text="What it says, for showing it on a page (documents.snapshot). Empty on invoices.")
     sent_on = models.DateTimeField(default=timezone.now)
     sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                 related_name='+')
