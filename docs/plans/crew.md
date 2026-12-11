@@ -1,10 +1,10 @@
 # Crew, revisited
 
-Status: **plan only, nothing built.** Written 2026-12-11 from a proposal by the club's officers and the maintainer's answers. It reopens stage 1.5 (crew and check-in) and part of 2.1 (CC interest) of `events-overhaul.md`. Where the two disagree, this plan wins. A few questions are still open (see "Open questions"); settle them before Phase 1.
+Status: **plan only, nothing built; every decision made, ready for Phase 1.** Written 2026-12-11 from a proposal by the club's officers and the maintainer's answers. It reopens stage 1.5 (crew and check-in) and part of 2.1 (CC interest) of `events-overhaul.md`. Where the two disagree, this plan wins. It is built on `events-overhaul` before that branch merges (CR15), in a worktree of its own.
 
 ## Goal
 
-Make crew on an event match how LNL talks about it: **crew chiefs**, each over one or more departments, with a lead per department; **named crew** who are expected to show up; and **stagehands** who turn up or say they're coming. Fewer ways onto an event than the overhaul built, and one place to see who was expected and who came.
+Make crew on an event match how LNL talks about it: **crew chiefs**, each over one or more departments; **named crew** who are expected to show up; and **stagehands** who turn up or say they're coming. Fewer ways onto an event than the overhaul built, and one place to see who was expected and who came.
 
 ## Why
 
@@ -32,27 +32,29 @@ Migration 0036 turned every old `EventCCInstance` into a "Crew chief" position w
 
 ## The new model
 
-Three tiers. Each person appears once per event.
+Three tiers. Each person appears once per event, in one row (CR8).
 
 | Tier | Who | Departments | Roles | Lead | Owes a CC report | Rights |
 |---|---|---|---|---|---|---|
-| **Crew chief** | Active member (anyone else needs a reason) | One or more | Optional, several | A tick per department | Yes, every chief | Today's lead rights |
-| **Named crew** | Anyone | One or more | Optional, several | No | No | See the event; their departments' notes and files |
+| **Crew chief** | Active member (anyone else needs a reason) | At least one | Optional, several | Optional tick per department, a label only | Yes, every chief | Today's lead rights, on the whole event |
+| **Named crew** | Anyone | At least one | Optional, several | No | No | See the event; their departments' notes and files |
 | **Stagehand** | Anyone who can see the event | None (they pick at check-out, as walk-ups do today) | None | No | No | See the event |
 
-- **Lead is per department** (decided 2026-12-11). A chief over Lighting and Sound can be the lead for Lighting only. "Lead" says who is in charge of that department on this event, nothing else. Above the chiefs is the event's LNL Contact, as today.
-- **No limit on leads** (decided 2026-12-11). On saving, the page warns when a department has more than one lead, since the usual is one per department. It never refuses.
-- **Every chief owes a CC report and gets chief rights** (decided 2026-12-11), lead or not, as before the overhaul. The lead tick changes neither.
-- **A role belongs to a department.** LD and Spot op are Lighting, A1 and Monitors are Sound, and so on, from `CrewRole.category` in the admin. A row's roles are picked from its departments, so a role never needs its own lead tick or department. "Crew chief" stops being a role: it is the tier.
-- **Wanted rows** (decided 2026-12-11). A chief or named crew row can have no person yet, shown as **Wanted** ("Wanted: crew chief, Sound"). Members can still say they're interested, from the event or the Open positions page. Giving the row to someone ends the other interest, as today.
-- **Stagehands are the old "I'm coming"** (decided 2026-12-11), renamed. Signing up opens as soon as the person can see the event (Members or Public, or Involved for those who can see it), not only once it is Confirmed. Stagehands have their own list on the Crew tab, and anyone can still just turn up and check in without signing up.
-- **Who came** (new). The Crew tab shows every chief, named crew member and stagehand with where they are: not here yet, checked in, done (hours filed), or didn't check in once the event's check-in window has closed. It is worked out from the check-in records and hours, not stored. Walk-ups who checked in without signing up are listed too, so the leads see everyone.
+- **Departments.** Every chief and every named crew member covers at least one department (CR10, CR11). A role belongs to a department (LD and Spot op are Lighting, A1 and Monitors are Sound, from `CrewRole.category` in the admin), so picking a role ticks its department, and a row's roles are offered from its departments. "Crew chief" stops being a role: it is the tier.
+- **Lead is a label** (CR3, CR9). A chief can be ticked as lead of any department they cover, to tell people who is in charge of it. It is optional and changes nothing else: not the rights, not the report, not the daily email. It is shown on the Crew tab, the event list and the work order. Above the chiefs is the event's LNL Contact, as today.
+- **No limit on leads** (CR4). Saving warns, and never refuses, when a department has more than one lead. That is the only warning about leads (CR12).
+- **Every chief owes a CC report and has chief rights** (CR2), on the whole event, lead or not. Any chief can add, change or remove any crew on the event, in any department, as officers can (CR17).
+- **Wanted rows** (CR5). A chief or named crew row can have no person yet, shown as **Wanted** ("Wanted: crew chief, Sound"). Members can still say they're interested, from the event or the Open positions page. Giving the row to someone ends the other interest, as today.
+- **Stagehands are the old "I'm coming"** (CR6), renamed. Signing up opens as soon as the person can see the event (Members or Public, or Involved for those who can see it), not only once it is Confirmed. Stagehands have their own list on the Crew tab, and anyone can still just turn up and check in without signing up.
+- **Who came** (CR7). The Crew tab shows every chief, named crew member and stagehand with where they are: not here yet, checked in, done (hours filed), or didn't check in once the event's check-in window has closed. It is worked out from the check-in records and hours, never stored, and nobody marks a no-show as excused (CR16). Walk-ups who checked in without signing up are listed too, so the chiefs see everyone.
+- **Needs a chief** (CR13). An event needs a chief when it has none, or when a department it books (has services in) is covered by no chief, or when it has a Wanted chief row. The daily email to the VP list (the Head Projectionist's for projection-only events) lists the confirmed events in the next week that need one, and says which departments: "Spring Concert: no Sound chief". The "Needs a chief" list and the event page use the same rule.
+- **Telling people** (CR14). Chiefs and named crew alike get the work order PDF and a calendar invite, by email, Slack or both as their preferences say, since both are expected to show up.
 
 Example of the Crew tab:
 
 > **Crew chiefs**
 > Sam Rivera · Lighting (lead), Sound · LD, A1 · checked in 6:02 PM
-> Wanted · Projection (lead)
+> Wanted · Projection
 >
 > **Named crew**
 > Jordan Lee · Sound · A2 · call 5:30 PM · not here yet
@@ -67,44 +69,42 @@ Example of the Crew tab:
 | # | Decision | Date |
 |---|---|---|
 | CR1 | Three tiers: crew chief (must be active), named crew (anyone), stagehand (anyone; the old walk-up and "I'm coming"). Open positions and interest stay only as Wanted rows of the first two. | 2026-12-11 |
-| CR2 | Every crew chief owes a CC report and gets chief rights. Lead or not makes no difference to either. | 2026-12-11 |
+| CR2 | Every crew chief owes a CC report and has chief rights on the whole event. Lead or not makes no difference to either. | 2026-12-11 |
 | CR3 | Lead is per department: a tick on each department a chief covers. | 2026-12-11 |
 | CR4 | No limit on leads. Saving warns when a department has more than one lead. | 2026-12-11 |
 | CR5 | Chiefs and named crew can be Wanted (no person yet), and members can ask for them. | 2026-12-11 |
 | CR6 | "I'm coming" becomes the stagehand sign-up, open once the person can see the event, with its own list showing who turned up. | 2026-12-11 |
 | CR7 | The Crew tab shows who was expected and who came, worked out from check-ins and hours. | 2026-12-11 |
+| CR8 | One row per person per event (was CQ1). Departments are a small list on the row, each with its lead tick; call time, roles, note and who came are stored once. | 2026-12-11 |
+| CR9 | Lead is an optional label to tell people who is in charge. It changes no rights, reports, emails or lists; it is shown on the Crew tab, the event list and the work order. | 2026-12-11 |
+| CR10 | Every crew chief covers at least one department (was CQ3). | 2026-12-11 |
+| CR11 | Every named crew member covers at least one department; picking a role ticks its department. | 2026-12-11 |
+| CR12 | The only warning about leads is more than one lead in a department (was CQ2). A booked department with no lead is fine. | 2026-12-11 |
+| CR13 | The daily VP (or HP) email lists the confirmed events in the next week missing a chief: no chief at all, or a booked department no chief covers, or a Wanted chief. "Needs a chief" uses the same rule (was CQ4). | 2026-12-11 |
+| CR14 | Named crew get the work order and a calendar invite like chiefs, by their preferences (was CQ7). | 2026-12-11 |
+| CR15 | Built on `events-overhaul` before it merges, in a worktree of its own, so production goes straight from the old crew chief rows to the new model and never runs with `Position` (was CQ6). | 2026-12-11 |
+| CR16 | "Didn't check in" is worked out, never stored, and can't be excused (was CQ8). | 2026-12-11 |
+| CR17 | Any chief can edit all the crew on the event, in any department; officers too. | 2026-12-11 |
+| CR18 | Old crew chiefs become chiefs over their old category, not ticked as lead (was CQ5). | 2026-12-11 |
 
-Kept from the overhaul: hours one row per person, event and category (C12); check-in on the event, by anyone who can see it (C7, V1b); typed hours marked as typed (C6); forgotten check-outs closed by the job and fixable by the person or a lead; a missing training warns (C8); a Group can hold crew that its events copy (G5); one person can't be in two places at once, warned (C2). Replaced: C3 and C10 (by CR1 to CR4), and C4 stays (exec and the event's chiefs fill crew).
+Kept from the overhaul: hours one row per person, event and category (C12); check-in on the event, by anyone who can see it (C7, V1b); typed hours marked as typed (C6); forgotten check-outs closed by the job and fixable by the person or a chief; a missing training warns (C8); a Group can hold crew that its events copy (G5); one person can't be in two places at once, warned (C2). Replaced: C3 and C10 (by CR1 to CR4 and CR9), and C4 stays (exec and the event's chiefs fill crew).
 
-## Open questions
-
-| # | Question | Recommendation |
-|---|---|---|
-| CQ1 | **Row shape.** One row per person per event, with a small table of the departments it covers and a lead tick on each; or one row per person, event and department, grouped by person on the page. | One row per person, with a department table. Call time, roles, notes and the "who came" state belong to the person, not to each department, so one row keeps them in one place. "Who leads Sound?" is still a single query on the department table. |
-| CQ2 | **Read of CR4.** The maintainer said "no limit but warn if it's one per department upon saving the change". This plan reads it as: warn when a department has more than one lead. Should it also warn when a booked department (the event has services in it) has no lead? | Warn for both: more than one lead, and a booked department with no lead. Both are warnings that can be saved past. |
-| CQ3 | **Must a chief have a department?** The old `EventCCInstance` required one. | Yes, at least one. A chief with no department is the LNL Contact's job. |
-| CQ4 | **The daily no-lead email.** Today it lists confirmed events in the next week with no lead at all. | List events where a booked department has no lead, by department ("Spring Concert: no Sound lead"). Projection-only events still go to the Head Projectionist. |
-| CQ5 | **Old chiefs.** Migrated chiefs carry their old category as the note. | Each becomes a chief over that category, ticked as its lead, since the old rule was one chief per category. Old events then show leads by department. |
-| CQ6 | **Where it is built.** `events-overhaul` hasn't merged, so production has never run 0035. | Build it on `events-overhaul` before it merges, so production goes straight from `EventCCInstance` to the new model and never sees `Position`. Its migrations are still new ones: 0035 onward are committed and are never edited. |
-| CQ7 | **Named crew notices.** Today a named position gets a short message, and a lead gets the work order email and invite. | Named crew get the work order and invite too, since they are expected to show up, by their preference. |
-| CQ8 | **Didn't check in.** Should a chief be able to mark a no-show as excused, or is the computed state enough? | Computed only, for now. Add an excuse later if the Hall of Shame or activation ever reads it. |
-
-## Data model (proposal, for review with CQ1)
+## Data model
 
 - `CrewMember`: `event` or `group` (one of the two, as `Position` today), `tier` (chief or named, fixed in code like statuses, since the permissions and reports depend on exactly these), `person` (empty while Wanted), `roles` (many `CrewRole`), `note`, `call_time`, `occurrences`, `override_reason`, `from_group`.
-- `CrewArea`: `member`, `category`, `is_lead`. Unique on member and category.
+- `CrewArea`: `member`, `category`, `is_lead`. Unique on member and category. A chief or named crew row has at least one, checked by the form, since the database can't.
 - `CrewRole` loses `is_lead` and `requires_active`; those belong to the tier now. The seeded "Crew chief" role is retired (`active` off), not deleted, so a rollback has it.
 - `CrewSignup` stays as the stagehand sign-up (its name in code can stay). `PositionInterest` points at a `CrewMember`.
 - `Hours.position` and `CrewAttendanceRecord.position` point at a `CrewMember`.
 
-Everything that reads the tier or the lead tick asks the model, never a role's name: `event.chiefs`, `event.leads_of(category)`, `crew.chief_of(user, event)`.
+Everything that reads the tier or the lead tick asks the model, never a role's name: `event.chiefs`, `crew.chief_of(user, event)`, `crew.uncovered(event)` (the booked departments no chief covers).
 
 ## Migration from today's rows
 
 New migrations only. 0035 and later are committed (f0575eb and after) and are never edited.
 
 1. Make one `CrewMember` per event (or group) and person from their `Position` rows: chief if any of their positions had a lead role, otherwise named. Each open position becomes its own Wanted row.
-2. Departments: a role's category for named roles; for migrated old chiefs, the category named in the note (CQ5); for a lead position with neither, the event's first service category, as the old sync rule did.
+2. Departments: a role's category for named roles; for migrated old chiefs, the category named in the note, not ticked as lead (CR18); for a lead position with neither, the event's first service category, as the old sync rule did. A named row whose roles have no category (Stage manager) gets the event's first service category, and the rehearsal counts them.
 3. Point `Hours`, `CrewAttendanceRecord` and `PositionInterest` at the new rows, and keep `from_group` links.
 4. Drop `Position` in a later migration, once every reader has moved.
 5. Rolling back makes one `Position` per row and role (a chief with no role gets "Crew chief"). Departments with no role are lost on the way back; the rehearsal counts them.
@@ -113,24 +113,25 @@ Rehearse with `tools/checks/check_migration.py` (SQLite, a copy of real rows, My
 
 ## What else changes
 
-- **Permissions** (`events/perms.py`): the chief rules read the chief tier instead of `role__is_lead`. Named crew get their departments' notes and files, read from `CrewArea` instead of the role.
+- **Permissions** (`events/perms.py`): the chief rules read the chief tier instead of `role__is_lead`, with `assign_positions` on the whole event (CR17). Named crew get their departments' notes and files, read from `CrewArea` instead of the role.
 - **Reports and the Hall of Shame** (`events/reports.py`, `accounts`): every chief owes a report, as today's leads do.
-- **"Needs a chief"** (`events/lists.py`, `events/progress.py`): an event with no chief, a Wanted chief, or (with CQ2) a booked department with no lead.
+- **"Needs a chief"** (`events/lists.py`, `events/progress.py`, `events/jobs.py`): the CR13 rule, in one function that all three read.
 - **Check-out** (`events/crew.py`, `categories_on`, `suggested_split`): the split offers the person's departments; stagehands pick, as walk-ups do.
-- **Notices** (`events/signals.py`, `events/tell.py`): chiefs as today; named crew per CQ7; Cancel and Reopen still tell everyone on the crew and the stagehands.
-- **Pages:** the Crew tab (three lists and who came), an "Edit crew" page replacing "Edit positions" (with the URL and name changed from `chiefs`), the Open positions page and board listing Wanted rows, a Group's crew, "My calls".
+- **Notices** (`events/signals.py`, `events/tell.py`): the work order and invite to chiefs and named crew (CR14); Cancel and Reopen still tell everyone on the crew and the stagehands.
+- **Pages:** the Crew tab (three lists and who came), an "Edit crew" page replacing "Edit positions" (with the URL and name changed from `chiefs`), the Open positions page and board listing Wanted rows, a Group's crew, "My calls", and the lead label on the event list and the work order.
 - **Copying** (`events/copying.py`): rows copied as Wanted or with their people, as positions are today.
 - **Docs:** `docs/reference/events.rst`, `docs/help/events/` (including `whats-new.rst`), `events/CLAUDE.md` (the `Position` rule), and `events-overhaul.md` stage 1.5.
 
 ## Phases
 
 1. **Model and migration.** `CrewMember` and `CrewArea`, the data moved, every reader in Python moved off `Position` (permissions, reports, lists, jobs, check-out, copying, search, Slack, profiles). Pages keep working with the least change. Rehearsed both ways.
-2. **Pages.** The Crew tab with chiefs, named crew, stagehands and who came; the Edit crew page with departments, lead ticks, roles and the save warnings (CR4, CQ2); the Group's crew page.
-3. **Stagehands and Wanted.** Sign-up opens with visibility (CR6); the Open positions page and board list Wanted rows; the no-lead email by department (CQ4); notices (CQ7).
+2. **Pages.** The Crew tab with chiefs, named crew, stagehands and who came; the Edit crew page with departments, lead ticks, roles and the CR4 warning; the Group's crew page; the lead label on the event list and work order.
+3. **Stagehands, Wanted and notices.** Sign-up opens with visibility (CR6); the Open positions page and board list Wanted rows; the CR13 email; the work order and invite to named crew (CR14).
 4. **Clean-up.** Drop `Position`, retire the "Crew chief" role and the role flags that moved to the tier, and update the docs and help pages.
 
 Each phase stops for the maintainer's review.
 
 ## Progress
 
-- 2026-12-11: plan written from the officers' proposal and the maintainer's answers (CR1 to CR7). Open: CQ1 to CQ8. Nothing built.
+- 2026-12-11: plan written from the officers' proposal and the maintainer's answers (CR1 to CR7), committed as 35adc00.
+- 2026-12-11: the open questions decided with the maintainer (CR8 to CR18). Lead became a label only; the daily email asks for a chief in every booked department instead. Ready for Phase 1. Nothing built.
