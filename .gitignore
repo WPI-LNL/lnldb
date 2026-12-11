@@ -21,3 +21,13 @@ docs/_build/*
 
 # Per-worker test databases left behind by parallel test runs
 /default_*.sqlite3
+
+# Claude Code: personal settings, tools and worktrees stay on your machine. The skills named here are the project's
+# own, shared with every developer; a new one needs its own line.
+/.impeccable/
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/check-migration/
+!/.claude/skills/check-page/
+!/.claude/skills/next-phase/

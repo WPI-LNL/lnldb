@@ -213,6 +213,63 @@ time to learn more about it! And if you are struggling with writing any of your 
 that have already been written for the existing code.
 
 
+Checking pages and migrations
+=============================
+
+Two things the test suite can't tell you are whether a page looks right and whether a migration is safe on a database
+that already has rows in it. The scripts in ``tools/checks/`` cover those. Both copy your database and work on the
+copy. They refuse to run on any other, and email, Slack and error reports are turned off.
+
+They bring in what they need with `uv <https://docs.astral.sh/uv/>`_, so nothing is added to your virtualenv. In the
+commands below, ``.venv/bin/python`` is your virtualenv's Python (``.venv/Scripts/python.exe`` on Windows).
+
+Pages
+-----
+
+.. code-block:: bash
+
+    uv run --no-project --python .venv/bin/python --with playwright tools/checks/check_page.py db/finance/ db/events/
+
+This opens each page in the Chrome or Edge you already have, in light and dark mode, at desktop and phone width. It
+saves a picture of each in ``runtime/checks/`` and reports error pages, JavaScript errors, files that failed to load,
+and anything that makes a phone scroll sideways. ``--as <username>`` shows the pages as someone else sees them. Look at
+the pictures too: a page with no errors can still look wrong.
+
+.. warning::
+    The pictures show whatever is in your database. Never post them if that is real data, and delete them with
+    ``--clean`` when you are done.
+
+Migrations
+----------
+
+.. code-block:: bash
+
+    .venv/bin/python tools/checks/check_migration.py
+
+This checks the migrations you have not committed yet, or everything your branch adds with ``--base dev``. It fails if
+a committed migration was edited or a model change has no migration. Then it takes the new ones forward, back and
+forward again, on an empty database and on a copy of yours, and lists everything they changed.
+
+If you edited seeded data on purpose, name the seed with ``--seed-edit finance.0002``. It then also checks that an
+existing install ends up with the same rows as a new one.
+
+Production is MySQL, so run it there as well before a migration is merged. Start a MariaDB on your own machine (see
+:doc:`dev-data`) and name the database to copy:
+
+.. code-block:: bash
+
+    uv run --no-project --python .venv/bin/python --with mysqlclient tools/checks/check_migration.py \
+        --mysql mysql://root@127.0.0.1:3307/lnldb_prod
+
+With Claude Code
+----------------
+
+The repository has three skills in ``.claude/skills/``: ``check-page`` and ``check-migration`` run these scripts and
+work through the results, and ``next-phase`` builds one phase of a plan in ``docs/plans/`` and stops for review. Type
+``/check-page``, for example, or ask for the job in your own words. They are plain files, so other agents can follow
+them too.
+
+
 Dependencies
 ============
 
