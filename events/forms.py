@@ -1215,6 +1215,29 @@ class ExternalOrgUpdateForm(forms.ModelForm):
         fields = ('exec_email', 'address', 'phone', 'associated_users', 'workday_fund', 'worktag')
 
 
+class ClientCheckForm(ExternalOrgUpdateForm):
+    """The yearly check: the same details, with a button that says they are right."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper.form_tag = False
+        self.helper.layout = Layout('exec_email', 'address', Field('phone', data_lnl_phone="true"), 'associated_users',
+                                    'workday_fund', 'worktag')
+        self.fields['exec_email'].help_text = "An address your officers read, so it outlives any one of you."
+        self.fields['associated_users'].label = "Who can act for it"
+        self.fields['associated_users'].help_text = "They can see its events and bills, and accept quotes. Take off " \
+                                                    "anyone who has left."
+
+    def clean_workday_fund(self):
+        """A fund of the other kind would reclassify all the client's past events, so the Treasurer has to change it."""
+        from finance.models import changes_client_type
+        fund = self.cleaned_data['workday_fund']
+        if changes_client_type(Organization.objects.get(pk=self.instance.pk), fund):
+            raise ValidationError("That would change whether you're a student organization. Email the Treasurer at "
+                                  "lnl-t@wpi.edu to change it.")
+        return fund
+
+
 class OrgXFerForm(forms.ModelForm):
     """Start handing a client to another of its associated people. Saving makes an ``OrganizationTransfer`` with a
     new link ID; the view emails the link."""

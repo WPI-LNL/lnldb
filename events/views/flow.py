@@ -33,7 +33,7 @@ from events.forms import (
                           WorkdayForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
-from events import crew, documents, pricing, reports, surveys
+from events import clients, crew, documents, pricing, reports, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
@@ -487,6 +487,9 @@ def viewevent(request, id):
         from finance.calculators import costs_of
         context['costs'] = costs_of([event])
     if request.user.has_perm('events.view_event_billing', event):
+        payer = event.org_to_be_billed
+        if payer is not None and event.kind.billable and not event.lnl_own:
+            context['payer_check'] = {'latest': clients.last_check(payer), 'due': clients.is_due(payer)}
         context['documents'] = documents.history(event)
         context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
         context['price_problems'] = pricing.problems(event)

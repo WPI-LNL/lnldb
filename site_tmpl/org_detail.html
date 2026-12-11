@@ -14,6 +14,7 @@
 {% block page_title %}{{ org }}{% if org.personal %} <span class="lnl-tag">Personal</span>{% endif %}{% endblock %}
 {% block page_sub %}{{ org.shortname|default:'' }}{% endblock %}
 {% block page_actions %}
+    {% if can_check and check_due %}<a class="btn btn-primary" href="{% url 'orgs:check' org.id %}">Check its details</a>{% endif %}
     {% permission user has 'events.edit_org' %}
         <a class="btn btn-outline-secondary" href="{% url "orgs:edit" org.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         {% if user.is_superuser %}
@@ -49,6 +50,10 @@
                 <tr>
                     <th>User in charge</th>
                     <td>{{ org.user_in_charge|or_dash }}</td>
+                </tr>
+                <tr>
+                    <th>Details checked</th>
+                    <td>{{ latest_check.date|or_dash }}{% if check_due %} <span class="lnl-tag lnl-tag-warn">Due</span>{% endif %}</td>
                 </tr>
                 <tr>
                     <th>Info last updated</th>

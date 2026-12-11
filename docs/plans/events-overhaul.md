@@ -839,3 +839,7 @@ The maintainer asked for every stage to be built in order without stopping for r
 - **2.1** built 2026-12-11: the Open positions page, asking for one, exec's view of who asked, and the full-screen board. Differs or added:
   - An event with no lead position is offered as needing a crew chief, since few events have their positions added up front. The position is made when the first person asks.
   - New permission `see_crew_interest`, granted to the Officer and AVP groups. Assigning still takes `assign_positions`, so an AVP sees who asked and an officer assigns.
+- **2.2** built 2026-12-11: the yearly check, the email that asks for it, and "Its details checked" on the event page. Differs or added:
+  - There is no request form in the DB yet (2.4), so "on the first request of the year" became: asked on a Monday once something is coming up.
+  - The year starts on August 1. A client that is one person is never asked.
+  - Only the person in charge can do it, the same people who can already edit its billing and its people. They can't change the fund from student organization to department, or back.

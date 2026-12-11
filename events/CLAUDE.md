@@ -8,6 +8,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 
 - `models.py`: `BaseEvent` and its two subclasses, clients, services and price lists, crew chiefs, hours, reports, attachments, survey, office hours, check-in.
 - `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `views/steps.py`: the pages that make the moves.
+- `clients.py`: the yearly check of a client's details.
 - `interest.py`: open positions and who wants them.
 - `crew.py`: positions, sign-ups, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as sent. `views/documents.py` and `views/lines.py`: their pages.

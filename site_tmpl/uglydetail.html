@@ -260,6 +260,12 @@
                                         <th>Payer</th>
                                         <td>{% if event.lnl_own %}Nobody: LNL's own event{% else %}{{ event.org_to_be_billed|or_dash }}{% if event.org_to_be_billed and not event.billing_org_id %} <span class="text-body-secondary">(the first client, since no payer is set)</span>{% endif %}{% endif %}</td>
                                     </tr>
+                                    {% if payer_check %}
+                                        <tr>
+                                            <th>Its details checked</th>
+                                            <td>{{ payer_check.latest.date|default:"Never" }}{% if payer_check.due %} <span class="lnl-tag lnl-tag-warn">Due</span>{% endif %}</td>
+                                        </tr>
+                                    {% endif %}
                                     {% if event.worktag %}
                                         <tr>
                                             <th>Worktag to be billed</th>

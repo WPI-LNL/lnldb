@@ -10,9 +10,9 @@ from django.utils import timezone
 
 from data.jobs import daily, every, weekly
 from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
-from events import checkin, reports, surveys
+from events import checkin, clients, reports, surveys
 from events.live25 import LookupFailed, find_event_id
-from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Position, ReportReminder,
+from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Organization, Position, ReportReminder,
                            get_host)
 from events.reminders import remind
 from events.states import State
@@ -168,6 +168,32 @@ def report_reminders():
     if problem:
         raise problem
     return '%d reminders sent.' % sent if sent else ''
+
+
+@weekly('client-checks', weekday=0, hour=9)
+def client_checks():
+    """Whoever is in charge of a client with something coming up is asked to check its details, once a year."""
+    asked, problem = 0, None
+    for org in clients.to_ask():
+        to = [address for address in (org.user_in_charge.email, org.exec_email) if address]
+        if not to:
+            continue
+        try:
+            DefaultLNLEmailGenerator(
+                subject="Are %s's details up to date?" % org.name, to_emails=list(dict.fromkeys(to)),
+                reply_to=[settings.EMAIL_TARGET_VP],
+                body='%s has something coming up with Lens and Lights. Once a year we ask whoever is in charge to check its '
+                     'email address, who can act for it, and the worktag it pays from.\n\n%s can do that here: %s%s\n\n'
+                     "If someone else is in charge now, transfer it to them from the client's page." % (
+                         org.name, org.user_in_charge, get_host(), reverse('orgs:check', args=[org.pk]))).send()
+        except Exception as error:
+            problem = error  # the others still go out; the log gets this one
+            continue
+        Organization.objects.filter(pk=org.pk).update(asked_to_check_on=timezone.localdate())
+        asked += 1
+    if problem:
+        raise problem
+    return '%d clients asked.' % asked if asked else ''
 
 
 @every('close-events-with-no-bill', minutes=15)

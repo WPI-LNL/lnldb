@@ -1872,6 +1872,8 @@ class Organization(models.Model):
     archived = models.BooleanField(default=False)
 
     locked = models.BooleanField(default=False, blank=True)
+    asked_to_check_on = models.DateField(null=True, blank=True, editable=False,
+                                         help_text="When its person in charge was last asked to check its details.")
 
     def __str__(self):
         return self.name

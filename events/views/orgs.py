@@ -18,7 +18,8 @@ from reversion.models import Version
 import reversion
 
 from emails.generators import generate_transfer_email
-from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
+from events import clients
+from events.forms import (ClientCheckForm, ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
 from events.models import (BaseEvent, Organization, OrganizationTransfer, OrgBillingVerificationEvent)
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
@@ -98,6 +99,9 @@ def orgdetail(request, org_id):
         raise PermissionDenied
     context['org'] = org
     context['history'] = Version.objects.get_for_object(org)
+    context['latest_check'], context['check_due'] = clients.last_check(org), clients.is_due(org)
+    context['can_check'] = request.user.has_perm('events.edit_org_billing', org) \
+        and request.user.has_perm('events.edit_org_members', org)
     context['events'] = BaseEvent.objects.filter(org=org).prefetch_related('hours__user', 
                                                                            'positions__role', 'positions__person',
                                                                            'location', 'org')
@@ -213,6 +217,23 @@ def org_acceptxfer(request, idstr):
         context['msgclass'] = 'alert-success'
 
     return render(request, 'mytransfer.html', context)
+
+
+@login_required
+def check_details(request, org_id):
+    """The yearly check: the person in charge of a client corrects its details and says they are right."""
+    org = get_object_or_404(Organization, pk=org_id)
+    if not all(request.user.has_perm(perm, org) for perm in ('events.edit_org_billing', 'events.edit_org_members')):
+        raise PermissionDenied
+    form = ClientCheckForm(request.POST or None, instance=org)
+    if request.method == 'POST' and form.is_valid():
+        set_revision_comment('Checked its details', form)
+        form.save()
+        OrgBillingVerificationEvent.objects.create(org=org, date=timezone.localdate(), verified_by=request.user,
+                                                   note='Checked on the yearly check page.')
+        messages.success(request, "Thank you! That's everything until next year.")
+        return HttpResponseRedirect(org.get_absolute_url())
+    return render(request, 'org_check.html', {'org': org, 'form': form, 'latest': clients.last_check(org)})
 
 
 class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, CreateView):

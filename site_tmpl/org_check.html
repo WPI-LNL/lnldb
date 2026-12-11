@@ -1,0 +1,22 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags lnldb_tags %}
+{% comment %}
+    The yearly check of a client's details, for whoever is in charge of it (events.views.orgs.check_details).
+{% endcomment %}
+
+{% block title %}Check {{ org }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ org.get_absolute_url }}">&larr; {{ org }}</a>{% endblock %}
+{% block page_title %}Is this up to date?{% endblock %}
+{% block page_sub %}{{ org }}{% if latest %} · last checked {{ latest.date }}{% endif %}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        <p>Correct anything that has changed since last year, then say it's right.</p>
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">This is right</button>
+        <p class="form-text">{{ org.user_in_charge }} is in charge of it. To hand it to someone else, <a href="{% url 'my:org-transfer' org.id %}">transfer it</a>.</p>
+    </form>
+{% endblock %}
+
+{% block extras %}{{ form.media }}{% endblock %}

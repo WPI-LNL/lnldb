@@ -501,6 +501,15 @@ Who may open each list status is set by ``EVENT_VIEWS`` in ``data/navigation.py`
 Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
 order set on the categories in the admin. A service's short name (L1, S2) is an old code and is never shown.
 
+Checking clients
+----------------
+
+Once each academic year (from August 1) the person in charge of a client checks its email, people, fund and worktag and says
+they are right (``orgs.check_details``). A scheduled job asks them on a Monday when the client has something coming up and
+this year's check isn't done, at most every 30 days (``events/clients.py``). Each check is an
+``OrgBillingVerificationEvent``, the record officers could already make by hand, and the event page shows the payer's latest
+one. It doesn't replace confirming the worktag for each bill.
+
 Survey
 ------
 
