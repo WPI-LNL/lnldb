@@ -669,9 +669,11 @@
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download invoice</a>
                     {% elif event.approved %}
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
+                        <a class="btn btn-outline-secondary" href="{% url "events:bills:pdf" event.id %}?estimate=1">Download as estimate</a>
                     {% else %}
                         {% permission request.user has 'events.bill_event' of event %}
                             <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
+                            <a class="btn btn-outline-secondary" href="{% url "events:bills:pdf" event.id %}?estimate=1">Download as estimate</a>
                         {% endpermission %}
                     {% endif %}
 

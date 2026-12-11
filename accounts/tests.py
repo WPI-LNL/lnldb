@@ -379,6 +379,19 @@ class AccountsTestCase(ViewTestCase):
         self.assertCountEqual(context['members_to_activate'], [ready, higher_pit])
         self.assertCountEqual(context['members_waiting_on_pit1'], [no_pit, invalid_pit])
 
+        # With categories marked as required, all five events in lighting are no longer enough
+        Category.objects.update(required_for_activation=True)
+        Hours.objects.create(event=events[4], user=ready, category=service2.category, hours=1)
+        # An empty row, left by a check-in, doesn't count
+        Hours.objects.create(event=events[4], user=higher_pit, category=service2.category)
+        response = self.client.get(reverse("accounts:secretary_dashboard"))
+        context = response.context
+        self.assertCountEqual(context['members_to_activate'], [ready])
+        self.assertCountEqual(context['members_waiting_on_pit1'], [])
+        self.assertEqual({m.pk: m.activation_missing for m in context['members_missing_categories']},
+                         {higher_pit.pk: ['Sound'], no_pit.pk: ['Sound', 'PIT 1'], invalid_pit.pk: ['Sound', 'PIT 1']})
+        self.assertContains(response, "missing: sound")
+
     def test_shame(self):
         self.setup()
 

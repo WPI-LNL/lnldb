@@ -1313,9 +1313,7 @@ def _item_label(line):
     item = line.item
     if line.kind == activity.Line.EXTRA:
         return '%s (add-on)' % item.name
-    if item.longname.startswith(item.shortname):
-        return item.longname
-    return '%s: %s' % (item.shortname, item.longname)
+    return item.longname
 
 
 def activity_trends(fiscal_year, by='term', measure='events', today=None):

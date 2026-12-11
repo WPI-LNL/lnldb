@@ -10,7 +10,7 @@ PAY HERE --> {% get_base_url %}{% url 'events:worktag-form' event.pk %}
 Location: {{ event.location }}
 Start: {{ event.datetime_start }}
 End: {{ event.datetime_end }}
-Services: {{ event.short_services }}
+Services: {{ event.service_categories }}
 Organization to be billed: {{ event.org_to_be_billed }}
 
 See full details of this event at {% get_base_url %}{% url 'events:detail' event.id %}.

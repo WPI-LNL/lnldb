@@ -27,7 +27,7 @@
 
                 </td>
                 <td class="head">
-                    <h1 class="megatext">{% if event.reviewed %}INVOICE{% else %}QUOTE{% endif %}</h1>
+                    <h1 class="megatext">{{ document }}</h1>
                     <h2 class="subtext">{{ event.event_name }}</h2>
                     <p class="subtext"><b>Generated Date:</b> {% now "M. j, Y" %}</h2>
                 </td>

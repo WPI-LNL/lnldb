@@ -130,12 +130,12 @@
                             </td>
                         {% elif field.name == 'lighting' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-lighting">
-                                {% if event.lighting %} {{ event.lighting.shortname }} {% endif %}
+                                {% if event.lighting %} {{ event.lighting.longname }} {% endif %}
                             </td>
 
                         {% elif field.name == 'sound' %}
                             <td data-col="{{ field.name }}" data-label="{{ field.verbose_name|capfirst|lnl_caps }}" class="event-sound">
-                                {% if event.sound %} {{ event.sound.shortname }} {% endif %}
+                                {% if event.sound %} {{ event.sound.longname }} {% endif %}
                             </td>
 
                         {% elif field.name == 'projection' %}

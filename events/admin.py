@@ -3,7 +3,10 @@
 Every event model is registered with django-reversion's ``VersionAdmin``, so admin edits keep a history. Day-to-day
 work happens in the site; the admin is for reference data (price lists, services, extras, locations) and repairs.
 """
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
+from django.db.models import Q
 from polymorphic.admin import PolymorphicChildModelAdmin, PolymorphicParentModelAdmin
 from reversion.admin import VersionAdmin
 
@@ -72,17 +75,55 @@ class EventHoursInline(admin.TabularInline):
 class ServiceInstanceInline(admin.TabularInline):
     model = models.ServiceInstance
 
+
+def billed_events_using(pricelist):
+    """How many events on this price list already have a bill. Prices are read live, so changing one changes what
+    those events come to."""
+    if pricelist is None or pricelist.pk is None:
+        return 0
+    return models.Event2019.objects.filter(pricelist=pricelist).filter(
+        Q(billings__isnull=False) | Q(multibillings__isnull=False)).distinct().count()
+
+
+CHANGE_BILLED = 'change_billed_events'
+USE_A_COPY = ('This price list is used by %d billed event%s, and changing it changes what they come to. Use "Save as '
+              'new" to make a copy with the new prices, or tick "Change billed events too".')
+
+
+def refuse_changing_billed_events(pricelist):
+    """Raise unless no billed event uses the price list."""
+    count = billed_events_using(pricelist)
+    if count:
+        raise ValidationError(USE_A_COPY % (count, '' if count == 1 else 's'))
+
+
+class PriceFormSet(forms.BaseInlineFormSet):
+    """Prices on one price list. A change to a list that billed events use needs the tick box on the list's form."""
+
+    def clean(self):
+        super().clean()
+        if self.has_changed() and not self.data.get(CHANGE_BILLED):
+            refuse_changing_billed_events(self.instance)
+
+
 class ServicePriceInline(admin.TabularInline):
     model = models.ServicePrice
+    formset = PriceFormSet
+
 
 class ExtraPriceInline(admin.TabularInline):
     model = models.ExtraPrice
+    formset = PriceFormSet
+
 
 class FeePriceInline(admin.TabularInline):
     model = models.FeePrice
+    formset = PriceFormSet
+
 
 class DiscountPriceInline(admin.TabularInline):
     model = models.DiscountPrice
+    formset = PriceFormSet
 
 class EventOccurrenceInline(admin.TabularInline):
     model = models.EventOccurrence
@@ -113,10 +154,44 @@ class BaseEventAdmin(VersionAdmin, PolymorphicParentModelAdmin):
     child_models = models.Event, models.Event2019
     
 
+class PricelistForm(forms.ModelForm):
+    change_billed_events = forms.BooleanField(
+        required=False, label="Change billed events too",
+        help_text="Saves new prices on this list even though billed events use it.")
+
+    def clean(self):
+        cleaned = super().clean()
+        if 'rental_fee_percentage' in self.changed_data and not cleaned.get(CHANGE_BILLED):
+            refuse_changing_billed_events(self.instance)
+        return cleaned
+
+
 class PricelistAdmin(admin.ModelAdmin):
-    """A price list with its prices for services, extras, fees and discounts on one page."""
+    """A price list with its prices for services, extras, fees and discounts on one page.
+
+    Until prices are frozen on each event, changing a list changes the total of every event on it. So a list that
+    billed events use warns when opened, offers "Save as new", and takes a tick to change anyway."""
+    form = PricelistForm
     inlines = [ServicePriceInline, ExtraPriceInline, FeePriceInline, DiscountPriceInline]
     search_fields = ['name']
+    save_as = True
+
+    def get_fields(self, request, obj=None):
+        fields = [name for name in super().get_fields(request, obj) if name != CHANGE_BILLED]
+        return fields + [CHANGE_BILLED] if billed_events_using(obj) else fields
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        if request.method == 'GET':
+            count = billed_events_using(self.get_object(request, object_id))
+            if count:
+                messages.warning(request, USE_A_COPY % (count, '' if count == 1 else 's'))
+        return super().change_view(request, object_id, form_url, extra_context)
+
+
+class CategoryAdmin(admin.ModelAdmin):
+    """Service categories: the order they are listed in, and which ones activation asks for."""
+    list_display = ('name', 'order', 'required_for_activation')
+    list_editable = ('order', 'required_for_activation')
 
 
 fieldsets = (
@@ -189,7 +264,7 @@ admin.site.register(models.ExtraInstance)
 admin.site.register(models.Lighting)
 admin.site.register(models.Sound)
 admin.site.register(models.Projection)
-admin.site.register(models.Category)
+admin.site.register(models.Category, CategoryAdmin)
 admin.site.register(models.Service)
 admin.site.register(models.PostEventSurvey)
 admin.site.register(models.OfficeHour)

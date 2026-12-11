@@ -111,6 +111,7 @@ def get_quote_data(event):
         'extras': {},
         'categories': [],
         'is_event2019': is_event2019,
+        'document': document_word(event),
         'expiry_date': timezone.now() + datetime.timedelta(days=7)
     }
     if is_event2019 and event.uses_new_discounts:
@@ -205,14 +206,23 @@ def currency(dollars):
     return "$%s%s" % (intcomma(int(dollars)), ("%0.2f" % dollars)[-3:])
 
 
+def document_word(event, estimate=False):
+    """The word in the corner of an event's bill: INVOICE once it is reviewed, and before that QUOTE, or ESTIMATE when
+    that was asked for."""
+    if event.reviewed:
+        return 'INVOICE'
+    return 'ESTIMATE' if estimate else 'QUOTE'
+
+
 @login_required
 def generate_event_bill_pdf(request, event):
     """Draw an event's quote (before review) or invoice (after), save it as a ``Quote`` so the document sent is
-    kept, and show it. Events on the new discount system use the 2025 template and WeasyPrint; older ones the old
+    kept, and show it. ``?estimate=1`` prints ESTIMATE in the quote's corner instead; nothing else changes. Events on the new discount system use the 2025 template and WeasyPrint; older ones the old
     template and xhtml2pdf."""
     event = get_object_or_404(BaseEvent, pk=event)
     check_can_view_bill(request.user, event)
     data = get_quote_data(event)
+    data['document'] = document_word(event, estimate=bool(request.GET.get('estimate')))
 
     if isinstance(event, Event2019) and event.uses_new_discounts:
         html = render_to_string('pdf_templates/bill-itemized-2025.html', context=data, request=request)
@@ -287,10 +297,8 @@ def view_quote(request, id):
         pdf_file = render_quote_to_pdf(quote)
         resp = HttpResponse(pdf_file.getvalue(), content_type='application/pdf')
 
-    if quote.is_invoice:
-        resp['Content-Disposition'] = 'inline; filename="%s-bill.pdf"' % slugify(quote.event.event_name)
-    else:
-        resp['Content-Disposition'] = 'inline; filename="%s-quote.pdf"' % slugify(quote.event.event_name)
+    word = 'bill' if quote.is_invoice else 'estimate' if request.GET.get('estimate') else 'quote'
+    resp['Content-Disposition'] = 'inline; filename="%s-%s.pdf"' % (slugify(quote.event.event_name), word)
     return resp
 
 

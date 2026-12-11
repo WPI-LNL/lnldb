@@ -23,7 +23,7 @@ from django_saml2_auth.views import signin as saml_login
 
 from data.forms import form_footer
 from emails.generators import DefaultLNLEmailGenerator
-from events.models import Event2019, OfficeHour, CCReport
+from events.models import Category, Event2019, Hours, OfficeHour, CCReport
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
 from slack.api import lookup_user, user_profile, check_presence, user_add, user_kick
@@ -406,6 +406,20 @@ def mdc_xpr_raw(request):
     return response
 
 
+def missing_activation_categories(members, since):
+    """For each member, the names of the categories activation asks for that they have no hours in since a date. Hours
+    count in their own category, or their service's when they have none of their own."""
+    missing = {pk: [] for pk in members.values_list('pk', flat=True)}
+    for category in Category.objects.filter(required_for_activation=True):
+        done = set(Hours.objects.filter(Q(category=category) | Q(category__isnull=True, service__category=category),
+                                        user__in=missing, hours__gt=0, event__datetime_start__gte=since)
+                   .values_list('user', flat=True))
+        for pk, names in missing.items():
+            if pk not in done:
+                names.append(category.name)
+    return missing
+
+
 @login_required
 @permission_required('accounts.change_membership', raise_exception=True)
 def secretary_dashboard(request):
@@ -415,8 +429,10 @@ def secretary_dashboard(request):
 
     An associate is suggested for activation when, in the last 17 weeks, they have crewed at least 5 different
     events (several hour entries on one event count once) and attended at least 3 meetings, and they have a valid
-    PIT 1 or any higher PIT. Associates who meet the events and meetings but have no PIT 1 are listed separately as
-    waiting on PIT 1.
+    PIT 1 or any higher PIT. At least one of those events has to be in each category ticked "required for
+    activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
+    it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
+    with everything but PIT 1 as waiting on PIT 1.
     """
     semester_ago = timezone.now() - timedelta(weeks=17)
     term_ago = timezone.now() - timedelta(weeks=8)
@@ -433,8 +449,17 @@ def secretary_dashboard(request):
     pit1 = PITLevel.objects.filter(name_short='P1').order_by('ordering').first()
     pit1_holders = PitInstance.objects.filter(valid=True, pit_level__ordering__gte=pit1.ordering) \
         .values('projectionist__user') if pit1 else PitInstance.objects.none().values('projectionist__user')
-    members_to_activate = activation_candidates.filter(pk__in=pit1_holders)
-    members_waiting_on_pit1 = activation_candidates.exclude(pk__in=pit1_holders)
+    missing = missing_activation_categories(activation_candidates, semester_ago)
+    holders = set(pit1_holders.values_list('projectionist__user', flat=True))
+    members_to_activate, members_waiting_on_pit1, members_missing_categories = [], [], []
+    for member in activation_candidates:
+        if missing[member.pk]:
+            member.activation_missing = missing[member.pk] + ([] if member.pk in holders else ['PIT 1'])
+            members_missing_categories.append(member)
+        elif member.pk in holders:
+            members_to_activate.append(member)
+        else:
+            members_waiting_on_pit1.append(member)
     members_to_deactivate = get_user_model().objects.filter(groups__name='Active').exclude(groups__name='Away') \
         .annotate(hours_count=Count(Case(When(hours__event__datetime_start__gte=term_ago, then=F('hours'))),
                                     distinct=True)).filter(hours_count__lt=4) \
@@ -450,6 +475,8 @@ def secretary_dashboard(request):
     context['two_thirds_majority'] = two_thirds_majority
     context['members_to_activate'] = members_to_activate
     context['members_waiting_on_pit1'] = members_waiting_on_pit1
+    context['members_missing_categories'] = members_missing_categories
+    context['required_categories'] = Category.objects.filter(required_for_activation=True)
     context['members_to_deactivate'] = members_to_deactivate
     context['members_to_associate'] = members_to_associate
     context['members_on_away'] = members_on_away

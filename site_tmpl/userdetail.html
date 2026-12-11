@@ -184,14 +184,14 @@
             <h2 class="lnl-section-title">Events worked</h2>
             <ul class="list-unstyled">
                 {% for h in hours|dictsortreversed:"event.datetime_start"|slice:":10" %}
-                    <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.service %}{{ h.service.shortname }} · {% elif h.category %}{{ h.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
+                    <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.category %}{{ h.category }} · {% elif h.service %}{{ h.service.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
                 {% endfor %}
             </ul>
             {% if hours|length > 10 %}
                 <details class="lnl-more"><summary>All {{ hours|length }} events</summary>
                     <ul class="list-unstyled">
                         {% for h in hours|dictsortreversed:"event.datetime_start"|slice:"10:" %}
-                            <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.service %}{{ h.service.shortname }} · {% elif h.category %}{{ h.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
+                            <li><a href="{% url "events:detail" h.event.id %}">{{ h.event }}</a> <span class="text-body-secondary">{% if h.category %}{{ h.category }} · {% elif h.service %}{{ h.service.category }} · {% endif %}{{ h.hours }} h · {{ h.event.datetime_start|date:'M j, Y' }}</span></li>
                         {% endfor %}
                     </ul>
                 </details>

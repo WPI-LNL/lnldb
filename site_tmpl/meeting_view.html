@@ -195,10 +195,7 @@
                             <tr class="{{ e|projection_class:films }}" data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
                                 <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}</td>
                                 <td>
-                                    {% if e.lighting %} {{ e.lighting.shortname }} {% endif %}
-                                    {% if e.sound %} {{ e.sound.shortname }} {% endif %}
-                                    {% if e.projection %} {{ e.projection.shortname }} {% endif %}
-                                    {% if e.otherservices %} {{ e.otherservices.shortname }} {% endif %}
+                                    {{ e.service_categories|or_dash }}
                                 </td>
                                 <td>
                                     {% for c in e.ccinstances.all %}
@@ -247,10 +244,7 @@
                             <tr class="{{ e|projection_class:films }}" data-bs-toggle="collapse" data-bs-target="#entry{{e.id}}">
                                 <td><a href="{% url "events:detail" e.id %}">{{ e.event_name }}</a>{{ e|projection_word:films }}</td>
                                 <td>
-                                    {% if e.lighting %} {{ e.lighting.shortname }} {% endif %}
-                                    {% if e.sound %} {{ e.sound.shortname }} {% endif %}
-                                    {% if e.projection %} {{ e.projection.shortname }} {% endif %}
-                                    {% if e.otherservices %} {{ e.otherservices.shortname }} {% endif %}
+                                    {{ e.service_categories|or_dash }}
                                 </td>
                                 <td>{{ e.datetime_setup_start }}</td>
                                 <td>{{ e.datetime_setup_complete }}</td>

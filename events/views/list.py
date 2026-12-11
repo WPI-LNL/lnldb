@@ -174,7 +174,7 @@ def filter_events(request, context, events, start, end, prefetch_org=False, pref
         events = events.exclude(approved=False)
     if prefetch_billing or prefetch_cc:
         events = events.select_related('location__building').prefetch_related('org')\
-            .prefetch_related('ccinstances__crew_chief')
+            .prefetch_related('ccinstances__crew_chief', 'serviceinstance_set__service__category')
     elif prefetch_org:
         events = events.prefetch_related('org')
     else:
@@ -278,7 +278,7 @@ def prerequest(request, start=None, end=None):
     context['takes_param_projection'] = True
     context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
                        'submitted_on', FakeExtendedField('datetime_start', verbose_name="Starts At"),
-                       FakeField('short_services', verbose_name="Services", sortable=False)]
+                       FakeField('service_categories', verbose_name="Services", sortable=False)]
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -330,7 +330,7 @@ def prospective(request, start=None, end=None):
     context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
                        'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
                        FakeExtendedField('datetime_end', verbose_name="Ends At"),
-                       FakeField('short_services', verbose_name="Services", sortable=False), FakeField('approval')]
+                       FakeField('service_categories', verbose_name="Services", sortable=False), FakeField('approval')]
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -382,7 +382,7 @@ def incoming(request, start=None, end=None):
     context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
                        'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
                        FakeExtendedField('datetime_end', verbose_name="Ends At"),
-                       FakeField('short_services', verbose_name="Services", sortable=False), FakeField('approval')]
+                       FakeField('service_categories', verbose_name="Services", sortable=False), FakeField('approval')]
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -434,7 +434,7 @@ def confirmed(request, start=None, end=None):
     context['cols'] = ['event_name', 'org', 'location', FakeField('lnl_contact', verbose_name='LNL Contact'),
                        'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
                        FakeExtendedField('datetime_end', verbose_name="Ends At"),
-                       FakeField('short_services', verbose_name="Services", sortable=False)]
+                       FakeField('service_categories', verbose_name="Services", sortable=False)]
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -480,7 +480,7 @@ def openworkorders(request, start=None, end=None):
     context['takes_param_projection'] = True
     context['cols'] = ['event_name', 'org', 'location', 'crew_chief', FakeField('lnl_contact', verbose_name='LNL Contact'),
                        FakeExtendedField('datetime_start', verbose_name="Starting At"),
-                       FakeField('short_services', verbose_name="Services", sortable=False), FakeField('tasks')]
+                       FakeField('service_categories', verbose_name="Services", sortable=False), FakeField('tasks')]
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -536,7 +536,7 @@ def findchief(request, start=None, end=None):
                        'crew_chief', FakeExtendedField('datetime_start', verbose_name="Starts At"),
                        FakeExtendedField('datetime_end', verbose_name="Ends At"),
                        'num_ccs', FakeField('eventcount', verbose_name="# Services"),
-                       FakeField('short_services', verbose_name="Services", sortable=False),FakeField('approval')]
+                       FakeField('service_categories', verbose_name="Services", sortable=False),FakeField('approval')]
     # #804 asks for name, client, location, LNL contact, chiefs, times and services here; the
     # rest start hidden and are one click away in the Columns menu.
     context['hidden_cols'] = ['event_status', 'num_ccs', 'eventcount', 'approval']
@@ -595,7 +595,7 @@ def unreviewed(request, start=None, end=None):
     context['cols'] = ['event_name', 'org', 'location', FakeExtendedField('datetime_start', verbose_name="Event Time"),
                        FakeField('lnl_contact', verbose_name='LNL Contact'), 'crew_chief',
                        FakeField('num_crew_needing_reports', sortable=True, verbose_name="Missing Reports"),
-                       FakeField('short_services', verbose_name="Services", sortable=False), FakeField('tasks')]
+                       FakeField('service_categories', verbose_name="Services", sortable=False), FakeField('tasks')]
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -642,7 +642,7 @@ def closed(request, start=None, end=None):
     context['pdfurl_bills'] = reverse('events:bill-pdf-multi')
     context['calurl'] = reverse('events:closed-cal')
     context['cols'] = ['event_name', 'org', 'location', FakeExtendedField('datetime_start', verbose_name="Event Time"),
-                       'crew_chief', FakeField('short_services', verbose_name="Services", sortable=False)]
+                       'crew_chief', FakeField('service_categories', verbose_name="Services", sortable=False)]
     response = generate_response(request, context, start, end, time_range_unspecified)
     return response
 
@@ -691,7 +691,7 @@ def all(request, start=None, end=None):
     context['cols'] = ['event_name', 'org', 'location', 'event_status', FakeField('lnl_contact', verbose_name='LNL Contact'), 'crew_chief',
                        FakeExtendedField('datetime_start', verbose_name="Event Start"),
                        FakeExtendedField('datetime_end', verbose_name="Event End"),
-                       FakeField('short_services', verbose_name="Services", sortable=False)]
+                       FakeField('service_categories', verbose_name="Services", sortable=False)]
     if request.user.has_perm('events.approve_event'):
         context['cols'].append(FakeField('approval'))
     response = generate_response(request, context, start, end, time_range_unspecified)
@@ -742,7 +742,7 @@ def allfuture(request, start=None, end=None):
     context['cols'] = ['event_name', 'org', 'location', 'event_status', FakeField('lnl_contact', verbose_name='LNL Contact'), 'crew_chief',
                        FakeExtendedField('datetime_start', verbose_name="Event Start"),
                        FakeExtendedField('datetime_end', verbose_name="Event End"),
-                       FakeField('short_services', verbose_name="Services", sortable=False)]
+                       FakeField('service_categories', verbose_name="Services", sortable=False)]
     if request.user.has_perm('events.approve_event'):
         context['cols'].append(FakeField('approval'))
     response = generate_response(request, context, start, end, time_range_unspecified)
@@ -768,7 +768,7 @@ def public_facing(request):
         .filter(datetime_end__gte=now)
     events = events.order_by('datetime_start')
     events = events.select_related('location__building').prefetch_related('org') \
-        .prefetch_related('ccinstances__crew_chief')
+        .prefetch_related('ccinstances__crew_chief', 'ccinstances__category', 'serviceinstance_set__service__category')
     context['h2'] = "Active events"
     context['events'] = events
     context['bootcal_endpoint'] = reverse('cal:api-public')

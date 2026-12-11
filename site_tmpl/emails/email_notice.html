@@ -35,7 +35,7 @@
                                 <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;"><strong>{{ e.datetime_start|localtime|date:"D M j" }}</strong><br>{{ e.datetime_start|localtime|time:"g:i A" }} – {{ e.datetime_end|localtime|time:"g:i A" }}</td>
                                 <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;"><a href="{% get_base_url %}{% url 'events:detail' e.pk %}">{{ e.event_name }}</a></td>
                                 <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;">{{ e.location }}</td>
-                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;">{% for s in e.eventservices %}{{ s.shortname }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;">{{ e.service_categories }}</td>
                             </tr>
                         {% endfor %}
                         </tbody>

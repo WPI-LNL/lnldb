@@ -29,7 +29,7 @@ class EventsConfig(AppConfig):
                    'location__name',
                    'org',
                    'status',
-                   'short_services'))
+                   'service_categories'))
         search.register(Organization)
         search.register(CCReport)
         from . import signals # NOQA

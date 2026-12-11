@@ -221,7 +221,7 @@ def event_edited_notification(event, triggered_by, fields_changed):
                 "text": "*Fields changed*: %s\n\n> *%s*\n> _%s_\n> *Start*: %s\n> *End*: %s\n> *Services*: %s\n"
                         "> *Client*: %s" % (', '.join(fields_changed), event.event_name, event.location,
                                             event.datetime_start.strftime('%b %-d, %Y, %-I:%M %p'),
-                                            event.datetime_end.strftime('%b %-d, %Y, %-I:%M %p'), event.short_services,
+                                            event.datetime_end.strftime('%b %-d, %Y, %-I:%M %p'), event.service_categories,
                                             event.org_to_be_billed)
             }
         },

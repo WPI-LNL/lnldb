@@ -50,8 +50,8 @@ Checked against this branch on 2026-12-09. A requirements and analysis document 
 The outside analysis also reported these. Confirm each with a test before fixing it:
 
 - One permission bug, listed in the addendum (confirmed 2026-12-10).
-- An automatic discount stays after the service that earned it is removed.
-- A ticked discount is worth $0 when the event has no pricelist.
+- An automatic discount stays after the service that earned it is removed (confirmed; fixed in 1.6).
+- A ticked discount is worth $0 when the event has no pricelist (confirmed; fixed in 1.6).
 - Duplicate hours rows, and the edit-hours page crashing on a person with hours in two categories.
 - Deny then Reopen leaves the event cancelled (confirmed 2026-12-10: Reopen only clears `closed`, `flow.py`, `reopen`).
 - Check-out crashes on an event with no crew chief (confirmed 2026-12-10: `flow.py`, `checkout`, takes the earliest chief setup time).
@@ -752,3 +752,5 @@ The maintainer asked for every stage to be built in order without stopping for r
 - **0.3** built 2026-12-10: private storage, a permission-checked page for event files, and the `private_files` command that moves existing ones (steps in `docs/develop/deploy.rst`). Differs: receipts keep their stored names and their files are not deleted with the entry, because finance copies and restores entries; only their folder changes. Uploaded bank exports waiting to be confirmed are stored privately too. Deleting a meeting's file is now a confirmed POST, since it deletes the file for good. Production still has to set `PRIVATE_MEDIA_ROOT` and run the command.
 - **0.4 and 0.8** built 2026-12-10: check-in and check-out share one window (`events/checkin.py`), long shifts keep their days, and chief setup time and place are optional. Differs: check-in now also asks that the event is approved, because without the need for a chief's setup time every unanswered request would have been offered once its date came. Also fixed on the way: check-out overwrote hours typed with no category; the edit-hours link names its row, for people with two.
 - **0.9** built 2026-12-10: the 25Live lookup (`events/live25.py`) gives up after 5 seconds, after everything else is saved, and says so.
+- **0.5, 0.7, 0.10 and 0.11** built 2026-12-10. 0.5: a price list billed events use warns, offers Django's "Save as new", and takes a tick to change anyway; it covers price lists only, not the base price on a service or extra. 0.7: `Category` gained an order. 0.11: someone missing both a category and PIT 1 is listed once, under the missing category. Differs: nothing.
+- **0.6**: each bug fixed in Phase 0 has a regression test. Both discount bugs are real (an automatic discount is only ever added, and one with no price list is skipped without a word); they are fixed in 1.6, as planned there.

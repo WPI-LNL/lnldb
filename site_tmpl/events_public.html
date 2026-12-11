@@ -35,7 +35,7 @@
         {% projection_rows events as films %}
         {% for event in events %}
             <tr id="{{ event.id }}" class="{{ event|projection_class:films }}">
-                <td data-col="event_name"><a href="{% url "events:detail" event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}{% if event.short_services %} <span class="text-body-secondary">&middot; {{ event.short_services }}</span>{% endif %}</td>
+                <td data-col="event_name"><a href="{% url "events:detail" event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}{% if event.service_categories %} <span class="text-body-secondary">&middot; {{ event.service_categories }}</span>{% endif %}</td>
                 <td data-label="Location">{{ event.location }}{% if event.location.building %} ({{ event.location.building }}){% endif %}</td>
                 <td data-label="Setup locations">
                     {% for cc in event.chiefs_by_setup %}

@@ -4,5 +4,5 @@
 {% with events=object.reverse_ordered_events %}{% if events %}
 Events this week
 {% for e in events %}
-- {{ e.datetime_start|localtime|date:"D M j" }}, {{ e.datetime_start|localtime|time:"g:i A" }} to {{ e.datetime_end|localtime|time:"g:i A" }}: {{ e.event_name }} at {{ e.location }}{% if e.eventservices %} ({% for s in e.eventservices %}{{ s.shortname }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}{% endfor %}
+- {{ e.datetime_start|localtime|date:"D M j" }}, {{ e.datetime_start|localtime|time:"g:i A" }} to {{ e.datetime_end|localtime|time:"g:i A" }}: {{ e.event_name }} at {{ e.location }}{% if e.service_categories %} ({{ e.service_categories }}){% endif %}{% endfor %}
 {% endif %}{% endwith %}

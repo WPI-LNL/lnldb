@@ -1,7 +1,7 @@
 from django.test import TestCase
 from decimal import Decimal
 
-from .generators import Event2019Factory, ServiceFactory, ServiceInstanceFactory
+from .generators import Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 from .. import models
 
 class Event2019PropertyTests(TestCase):
@@ -34,12 +34,23 @@ class Event2019PropertyTests(TestCase):
         ServiceInstanceFactory(service=self.service, event=self.event)
         self.assertEqual(list(self.event.eventservices), [self.service])
     
-    def test_short_services(self):
+    def test_service_categories(self):
         self.setup()
-        self.assertEqual(self.event.short_services, "")
+        self.assertEqual(self.event.service_categories, "")
+        # Two services in one category name it once, and categories come in their own order, not the booking order
         ServiceInstanceFactory(service=self.service, event=self.event)
         ServiceInstanceFactory(service=self.service2, event=self.event)
-        self.assertEqual(self.event.short_services, "ts, t2")
+        self.assertEqual(self.event.service_categories, "test category")
+        ServiceInstanceFactory(service=self.film_service, event=self.event)
+        self.projection.order = 1
+        self.projection.save()
+        self.assertEqual(models.Event2019.objects.get(pk=self.event.pk).service_categories,
+                         "Projection, test category")
+
+    def test_service_categories_of_a_2012_event(self):
+        lighting = models.Lighting.objects.create(shortname="L2", longname="Big lighting", base_cost=1, addtl_cost=1,
+                                                  category=models.Category.objects.create(name="Lighting"))
+        self.assertEqual(EventFactory.create(lighting=lighting).service_categories, "Lighting")
     
     def test_event_count(self):
         self.setup()

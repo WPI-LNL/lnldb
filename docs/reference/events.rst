@@ -81,7 +81,9 @@ A 2019 event's price comes from, in order:
 - one-offs.
 
 ``Event2019.is_sga_funded`` charges the client only for rentals (without the fee) and one-offs: LNL's own services come
-to $0. ``cost_total`` is the figure billed. Finance reads ``cost_total`` and its parts, so changing any of these
+to $0. Prices are read live from the price list, so editing one changes every event on it, billed ones included. The
+admin warns when a price list is used by billed events, and takes a tick to change it anyway; *Save as new* makes a
+copy with the new prices instead. ``cost_total`` is the figure billed. Finance reads ``cost_total`` and its parts, so changing any of these
 properties changes bills.
 
 Who can do what
@@ -171,6 +173,12 @@ Every list marks an event that has a projection service with a purple bar at its
 (``models.events_with_projection``), and so do the calendars.
 
 Who may open each list status is set by ``EVENT_VIEWS`` in ``data/navigation.py``, which also draws the tab row.
+
+Before review, the event page's Billing tab offers the bill as a quote or as an estimate. They are the same document
+with a different word in the corner (``pdfs.views.document_word``); after review it is the invoice.
+
+Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
+order set on the categories in the admin. A service's short name (L1, S2) is an old code and is never shown.
 
 Files
 -----

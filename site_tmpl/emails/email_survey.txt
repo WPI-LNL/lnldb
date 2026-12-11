@@ -11,7 +11,7 @@ Take the survey here:
 Location: {{ event.location }}
 Start: {{ event.datetime_start }}
 End: {{ event.datetime_end }}
-Services: {{ event.short_services }}
+Services: {{ event.service_categories }}
 Organization to be billed: {{ event.org_to_be_billed }}
 
 You can find the full details for this event at {% get_base_url %}{% url 'events:detail' event.id %}.

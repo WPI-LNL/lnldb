@@ -98,6 +98,7 @@ class PdfViewTest(TestCase):
             'is_event2019': False,
             'extras': {},
             'categories': [],
+            'document': 'QUOTE',
             'expiry_date': timezone.now() + datetime.timedelta(days=7)
         }
         response = views.get_quote_data(self.e)
@@ -251,6 +252,16 @@ class PdfViewTest(TestCase):
         self.organization.associated_users.add(self.log_in_with())
         self.assertEqual(self.client.get(reverse('events:bill-pdf-multi', args=[str(self.e4.pk)])).status_code, 200)
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_estimate(self):
+        """ Before review the quote can say ESTIMATE in its corner instead. An invoice never does. """
+        url = reverse("events:bills:pdf", args=[self.e.pk])
+        for reviewed, asked, word in ((False, '', 'QUOTE'), (False, '&estimate=1', 'ESTIMATE'),
+                                      (True, '&estimate=1', 'INVOICE')):
+            self.e.reviewed = reviewed
+            self.e.save()
+            response = self.client.get(url + '?raw=1' + asked)
+            self.assertContains(response, '>%s</h1>' % word)
 
     def test_quote_logging(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))

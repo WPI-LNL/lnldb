@@ -262,7 +262,7 @@ class BaseEvent(PolymorphicModel):
     An event moves through four flags, each with who set it and when: ``approved`` (the VP accepted it),
     ``reviewed`` (checked after the show and ready to bill), ``closed`` (done and locked) and ``cancelled``.
     ``status`` turns them and the bills into the one word shown on pages. Subclasses must implement
-    ``has_projection``, ``eventservices``, ``short_services`` and ``eventcount``.
+    ``has_projection``, ``eventservices``, ``categories`` and ``eventcount``.
     """
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='submitter')
     submitted_ip = models.GenericIPAddressField(max_length=16)
@@ -327,7 +327,7 @@ class BaseEvent(PolymorphicModel):
         if len(ccs) > 0:
             desc += "Crew Chiefs: "
             for cc in ccs:
-                desc += cc.crew_chief.get_full_name() + " [" + (cc.service.shortname if cc.service else cc.category.name) + "], "
+                desc += cc.crew_chief.get_full_name() + " [" + cc.category.name + "], "
             desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
         if self.description:
             desc += self.description[0:50] + "..." if (len(self.description) > 50) else self.description
@@ -486,8 +486,14 @@ class BaseEvent(PolymorphicModel):
         assert False, 'You did not implement eventservices in your subclass!'
 
     @property
-    def short_services(self):
-        assert False, 'You did not implement short_services in your subclass!'
+    def categories(self):
+        assert False, 'You did not implement categories in your subclass!'
+
+    @property
+    def service_categories(self):
+        """The kinds of service booked, in the categories' own order, for example ``Lighting, Sound``. This is what
+        pages and emails show; a service's short name is never shown."""
+        return ", ".join(category.name for category in sorted(self.categories, key=lambda c: (c.order, c.name)))
 
     @property
     def eventcount(self):
@@ -800,19 +806,6 @@ class Event(BaseEvent):
             return decimal.Decimal("0.0")
 
     @property
-    def pretty_title(self):
-        """The name with each service's short name in front, for example ``[L2] [S1] Spring Concert``."""
-        name = ""
-        if self.lighting:
-            name += "[" + self.lighting.shortname + "] "
-        if self.projection:
-            name += "[" + self.projection.shortname + "] "
-        if self.sound:
-            name += "[" + self.sound.shortname + "] "
-        name += self.event_name
-        return name
-
-    @property
     def cost_total(self):
         return self.cost_projection_total + self.cost_lighting_total \
             - self.discount_value + self.cost_sound_total + self.extras_total + self.oneoff_total
@@ -843,8 +836,8 @@ class Event(BaseEvent):
         return False
 
     @property
-    def short_services(self):
-        return ", ".join(map(lambda m: m.shortname, self.eventservices))
+    def categories(self):
+        return {service.category for service in self.eventservices}
 
     @property
     def has_projection(self):
@@ -927,9 +920,10 @@ class Event2019(BaseEvent):
         return Service.objects.filter(serviceinstance__in=self.serviceinstance_set.all())
 
     @property
-    def short_services(self):
-        """The booked services' short names, for example ``L2, S1``."""
-        return ", ".join(self.eventservices.values_list('shortname', flat=True))
+    def categories(self):
+        """The service categories booked. A list that shows them prefetches
+        ``serviceinstance_set__service__category``."""
+        return {instance.service.category for instance in self.serviceinstance_set.all()}
 
     @property
     def eventcount(self):
@@ -1234,15 +1228,25 @@ class Category(models.Model):
     one in the admin changes prices and pages.
     """
     name = models.CharField(max_length=16)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists of categories. "
+                                                                    "Lowest first.")
+    required_for_activation = models.BooleanField(
+        default=False, help_text="Someone needs hours on at least one event in this category, in the term, to be "
+                                 "suggested for activation.")
+
+    class Meta:
+        ordering = ['order', 'name']
+        verbose_name_plural = 'categories'
 
     def __str__(self):
         return self.name
 
 
 class Service(models.Model):
-    """Something LNL charges for, at a level: for example L2 (lighting, level 2) or S1.
+    """Something LNL charges for, at a level: for example lighting, level 2.
 
     ``base_cost`` is the price when the event has no price list, or its list has no price for this service.
+    ``shortname`` is an old code (L2, S1) that nothing shows any more.
     """
     shortname = models.CharField(max_length=2)
     longname = models.CharField(max_length=64)
@@ -1595,8 +1599,8 @@ class EventCCInstance(models.Model):
 
     # Calendar entry for the setup (see BaseEvent's cal_* methods).
     def cal_name(self):
-        """Title on calendars: the event, the service and "Setup"."""
-        return self.event.event_name + ' ' + (self.service.shortname if self.service else self.category.name) + ' Setup'
+        """Title on calendars: the event, the category and "Setup"."""
+        return self.event.event_name + ' ' + self.category.name + ' Setup'
 
     def cal_desc(self):
         """Calendar description: the clients, the chief and the event's description."""

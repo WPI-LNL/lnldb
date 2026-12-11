@@ -1,35 +1,45 @@
 [
 {
   "fields": {
-    "name": "Lighting"
+    "name": "Lighting",
+    "order": 10,
+    "required_for_activation": true
   },
   "model": "events.category",
   "pk": 1
 },
 {
   "fields": {
-    "name": "Sound"
+    "name": "Sound",
+    "order": 20,
+    "required_for_activation": true
   },
   "model": "events.category",
   "pk": 2
 },
 {
   "fields": {
-    "name": "Projection"
+    "name": "Projection",
+    "order": 30,
+    "required_for_activation": true
   },
   "model": "events.category",
   "pk": 3
 },
 {
   "fields": {
-    "name": "Power"
+    "name": "Power",
+    "order": 50,
+    "required_for_activation": false
   },
   "model": "events.category",
   "pk": 4
 },
 {
   "fields": {
-    "name": "Misc"
+    "name": "Misc",
+    "order": 90,
+    "required_for_activation": false
   },
   "model": "events.category",
   "pk": 5

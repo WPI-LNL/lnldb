@@ -55,7 +55,7 @@
                             <h5>Service Description</h5>
                             {% if category_data %}
                                 {% for serviceinstance_data in category_data.serviceinstances_data %}
-                                    <b>{{ serviceinstance_data.serviceinstance.service.longname }} [{{ serviceinstance_data.serviceinstance.service.shortname }}]</b> <br />
+                                    <b>{{ serviceinstance_data.serviceinstance.service.longname }}</b> <br />
                                     {% if serviceinstance_data.serviceinstance.detail %}
                                         {{ serviceinstance_data.serviceinstance.detail | markdown }}
                                     {% else %}
@@ -67,12 +67,12 @@
                                     <br />
                                 {% endfor %}
                             {% else %}
-                                <b>{{ service.longname }} [{{ service.shortname }}]</b> <br />
+                                <b>{{ service.longname }}</b> <br />
                                 {% if service.category.name == "Lighting" %}
                                     {% if event.lighting_reqs %}
                                         {{ event.lighting_reqs | markdown }}
                                     {% else %}
-                                        No requirements specific to the {{ service.shortname }}.
+                                        No requirements specific to {{ service.longname }}.
                                     {% endif %}
 
                                     {% if event.attachment_for_lighting %}
@@ -84,7 +84,7 @@
                                     {% if event.sound_reqs %}
                                         {{ event.sound_reqs  | markdown }}
                                     {% else %}
-                                        No requirements specific to the {{ service.shortname }}.
+                                        No requirements specific to {{ service.longname }}.
                                     {% endif %}
 
                                     {% if event.attachment_for_sound %}
@@ -95,7 +95,7 @@
                                     {% if event.proj_reqs %}
                                         {{ event.proj_reqs | markdown }}
                                     {% else %}
-                                        No requirements specific to the {{ service.shortname }}.
+                                        No requirements specific to {{ service.longname }}.
                                     {% endif %}
 
                                     {% if event.attachment_for_projection %}
@@ -106,7 +106,7 @@
                                     {% if event.otherservice_reqs %}
                                         {{ event.otherservice_reqs | markdown }}
                                     {% else %}
-                                        No requirements specific to the {{ service.shortname }}.
+                                        No requirements specific to {{ service.longname }}.
                                     {% endif %}
                                 {% endif %}
                                 <br/>
