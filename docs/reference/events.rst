@@ -307,6 +307,20 @@ needed* with a box for anything else. Rentals can name the company they come fro
 Officers who can see billing but not the subledger see *Costs from finance* on the event's and its group's page: what has
 been paid for it and what is encumbered, such as a film's rights.
 
+Copying
+-------
+
+``events/copying.py`` copies an event, or a group with its events, to another date. The *Duplicate* page picks what comes
+along: times, the schedule, other places, what is booked, positions (open, or with their people), files and internal notes.
+Everything moves by the same number of whole days and keeps its time of day, so nothing shifts across a clock change.
+
+A copy starts again: its own status, the default price list with nothing frozen, the kind's usual visibility, and no hours,
+reports, documents or bills. A position whose person isn't active or has lost the training stays open, and each person is
+told once about everything they were put down for. ``BaseEvent.copied_from`` remembers the source, which is where "last
+time" looks first. A copy of a cancelled event can be marked ``rescheduled``, and each page then links to the other.
+
+*Repeat* makes a series, weekly or every two weeks, up to 30 at once. Each is an event of its own afterwards.
+
 Who can do what
 ---------------
 
@@ -545,6 +559,9 @@ Pricing and documents
     :members:
 
 .. automodule:: events.documents
+    :members:
+
+.. automodule:: events.copying
     :members:
 
 Report rules

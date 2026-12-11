@@ -175,10 +175,13 @@ def plain_name(name):
 
 
 def last_time(event, user):
-    """The last event like this one with a report on it, if this person can see it: one for the same client with the same
-    name apart from the year, at least two months earlier. None if there isn't one."""
+    """The last event like this one with a report on it, if this person can see it: the one it was copied from, or one for
+    the same client with the same name apart from the year, at least two months earlier. None if there isn't one."""
     from events.visibility import can_view
 
+    source = event.copied_from
+    if source is not None and source.submitted_reports.exists():
+        return source if can_view(user, source) else None
     name = plain_name(event.event_name)
     if not name:
         return None

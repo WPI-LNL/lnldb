@@ -10,6 +10,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `views/steps.py`: the pages that make the moves.
 - `crew.py`: positions, sign-ups, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as sent. `views/documents.py` and `views/lines.py`: their pages.
+- `copying.py`: duplicating an event, a group or a series. A new field on an event, or a new table that points at one, needs a decision there: does a copy keep it?
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.

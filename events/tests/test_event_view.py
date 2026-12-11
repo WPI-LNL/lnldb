@@ -384,52 +384,10 @@ class EventBasicViewTest(ViewTestCase):
         # should be unable to duplicate old events (pre-Event19)
         self.assertOk(self.client.get(reverse('events:duplicate', args=[self.e.pk])), 404)
 
-        # should be able to duplicate an Event2019
+        # nor one they can't see
+        self.assertOk(self.client.get(reverse('events:duplicate', args=[self.e3.pk])), 403)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_events", "view_hidden_event")))
         self.assertOk(self.client.get(reverse('events:duplicate', args=[self.e3.pk])))
-
-        # create a new service instance
-        category = models.Category.objects.create(name="Test Category")
-        service = ServiceFactory.create(category=category, longname="Test Service")
-        service_instance = ServiceInstanceFactory.create(event=self.e3, service=service, detail="An instance of a test service.")
-        
-        # make sure said service instance shows up correctly in the duplicated form
-        self.assertEqual(self.client.get(reverse('events:duplicate', args=[self.e3.pk])).context['services_formset'][0].initial['service'], service)
-        self.assertEqual(self.client.get(reverse('events:duplicate', args=[self.e3.pk])).context['services_formset'][0].initial['detail'], 'An instance of a test service.')
-        
-        # should be able to post to events:duplicate just like you would events:new
-        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_times"))
-        self.user.user_permissions.add(Permission.objects.get(codename="edit_event_text"))
-        building = models.Building.objects.create(name="Fuller Laboratories", shortname="FL")
-        booth = models.Location.objects.create(name="Booth", building=building)
-        valid_data = {
-            "event_name": "New Event",
-            "location": str(booth.pk),
-            "description": "A new test event for stuff",
-            "internal_notes": "",
-            "billed_in_bulk": False,
-            "sensitive": False,
-            "test_event": True,
-            "entered_into_workday": False,
-            "send_survey": True,
-            "org": "|",
-            "reference_code": "",
-            "datetime_setup_complete_0": timezone.now().date(),
-            "datetime_setup_complete_1": timezone.now().time(),
-            "datetime_start_0": timezone.now().date(),
-            "datetime_start_1": timezone.now().time(),
-            "datetime_end_0": timezone.now().date(),
-            "datetime_end_1": timezone.now().time(),
-            "serviceinstance_set-TOTAL_FORMS": 1,
-            "serviceinstance_set-INITIAL_FORMS": 0,
-            "serviceinstance_set-MIN_NUM_FORMS": 0,
-            "serviceinstance_set-MAX_NUM_FORMS": 1000,
-            "serviceinstance_set-0-id": '',
-            "serviceinstance_set-0-service": str(service.pk),
-            "serviceinstance_set-0-detail": "Services for things and stuff",
-            "save": "Save Changes"
-        }
-        self.assertRedirects(self.client.post(reverse("events:duplicate", args=[self.e3.pk]), valid_data), reverse("events:detail", args=[4]))
-        self.assertTrue(models.Event2019.objects.filter(event_name="New Event").exists())
 
     def test_approve_does_not_name_sensitive_unbilled_events(self):
         """ The approval page warns about a client's unpaid bills without naming hidden events (#426). """

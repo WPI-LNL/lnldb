@@ -1,0 +1,186 @@
+"""Copying events and groups: what comes along, where it lands, series, and rescheduling a cancelled event."""
+import datetime
+import zoneinfo
+
+from django.contrib.auth.models import Group, Permission
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+
+from data.tests.util import ViewTestCase
+from events import copying, crew, groups, pricing, reports
+from events.models import (Category, CrewRole, Event2019, EventArbitrary, EventAttachment, EventGroup, EventLocation,
+                           Hours, LocationRole, Position, Pricelist, Rental, ServiceAnswer, ServiceInstance,
+                           ServicePrice, ServicePrompt)
+from events.states import State
+
+from .generators import CCReportFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
+
+EASTERN = zoneinfo.ZoneInfo('America/New_York')
+
+
+class CopyTests(ViewTestCase):
+    """A show on Friday, October 9, 2026, at 7 PM, with a bit of everything on it."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=(
+            'add_raw_event', 'view_events', 'view_hidden_event', 'assign_positions', 'edit_event_groups')))
+        self.old, self.new = (Pricelist.objects.create(name=name) for name in ('FY27', 'FY28'))
+        self.new.is_default_pricelist = True
+        self.new.save()
+        self.service = ServiceFactory.create(category=Category.objects.create(name='Sound'), base_cost=1)
+        for pricelist, cost in ((self.old, 100), (self.new, 120)):
+            ServicePrice.objects.create(pricelist=pricelist, service=self.service, cost=cost)
+        self.chief = UserFactory.create(email='cc@example.com', is_superuser=False)
+        Group.objects.create(name='Active').user_set.add(self.chief)
+        self.place, self.rain = LocationFactory.create(show_in_wo_form=True), LocationFactory.create()
+        self.event = self.show(datetime.datetime(2026, 10, 9, 19, 0, tzinfo=EASTERN))
+        mail.outbox = []
+
+    def show(self, start, **values):
+        event = Event2019Factory.create(**dict(dict(
+            event_name='Gala', state=State.HAPPENED, pricelist=self.old, uses_new_discounts=True, location=self.place,
+            datetime_start=start, datetime_end=start + datetime.timedelta(hours=3), internal_notes='Mind the piano'),
+            **values))
+        event.org.add(OrgFactory.create())
+        line = ServiceInstance.objects.create(event=event, service=self.service, detail='Quiet')
+        prompt = ServicePrompt.objects.get_or_create(service=self.service, question='How many microphones?')[0]
+        ServiceAnswer.objects.create(line=line, prompt=prompt, text='4')
+        Rental.objects.create(event=event, name='Lift', cost=200)
+        EventArbitrary.objects.create(event=event, key_name='Tape', key_value=5)
+        EventLocation.objects.create(event=event, location=self.rain, role=LocationRole.objects.get(purpose='rain'))
+        setup = event.occurrences.create(name='Setup', start=start - datetime.timedelta(hours=5), end=start)
+        position = Position.objects.create(event=event, role=CrewRole.objects.get(name='Crew chief'), person=self.chief,
+                                           call_time=start - datetime.timedelta(hours=5))
+        position.occurrences.add(setup)
+        Hours.objects.create(event=event, user=self.chief, hours=3)
+        pricing.freeze(event)
+        return event
+
+    #: What the browser sends with every box as it starts
+    TICKED = {'name': 'Gala', 'starts_as': 'requested', 'times': 'on', 'occurrences': 'on', 'places': 'on', 'lines': 'on',
+              'positions': 'open', 'notes': 'on', 'repeat': '0'}
+
+    def copy(self, event=None, **data):
+        event = event or self.event
+        before = set(Event2019.objects.values_list('pk', flat=True))
+        values = {**self.TICKED, 'location': event.location_id, 'date': '2027-10-08', **data}
+        response = self.client.post(reverse('events:duplicate', args=[event.pk]),
+                                    {key: value for key, value in values.items() if value is not None})
+        self.assertEqual(response.status_code, 302)
+        return list(Event2019.objects.exclude(pk__in=before).order_by('datetime_start'))
+
+    def test_next_year_on_the_same_weekday(self):
+        page = self.client.get(reverse('events:duplicate', args=[self.event.pk]))
+        self.assertEqual(page.context['form'].fields['date'].initial, datetime.date(2027, 10, 8))
+        copy, = self.copy()
+        self.assertEqual(timezone.localtime(copy.datetime_start, EASTERN).strftime('%a %H:%M'), 'Fri 19:00')
+        self.assertEqual((copy.state, copy.visibility, copy.copied_from.pk, copy.rescheduled, copy.internal_notes),
+                         (State.REQUESTED, 'officers', self.event.pk, False, 'Mind the piano'))
+        self.assertEqual(list(copy.org.all()), list(self.event.org.all()))
+        self.assertEqual(copy.places.get().location, self.rain)
+        line = copy.serviceinstance_set.get()
+        self.assertEqual((line.detail, line.answers.get().text), ('Quiet', '4'))
+        self.assertEqual((copy.rentals.get().name, copy.arbitraryfees.get().key_name), ('Lift', 'Tape'))
+        self.assertFalse(copy.hours.exists())
+
+    def test_priced_from_todays_list(self):
+        copy, = self.copy()
+        self.assertEqual((copy.pricelist, copy.prices_frozen_on, copy.serviceinstance_set.get().cost), (self.new, None, 120))
+        self.assertEqual(self.event.serviceinstance_set.get().cost, 100)
+        ServicePrice.objects.filter(pricelist=self.new).delete()
+        self.assertEqual(copying.not_on_the_list(copy), [str(self.service)])
+
+    def test_a_show_keeps_its_hour_across_a_clock_change(self):
+        copy, = self.copy(date='2026-12-04')
+        self.assertEqual(timezone.localtime(copy.datetime_start, EASTERN).hour, 19)
+        setup = copy.occurrences.get()
+        self.assertEqual(timezone.localtime(setup.start, EASTERN).strftime('%b %d %H'), 'Dec 04 14')
+
+    def test_positions_open_or_filled(self):
+        position = self.copy()[0].positions.get()
+        self.assertEqual((position.person, position.role.is_lead), (None, True))
+        self.assertEqual(position.occurrences.get().event_id, position.event_id)
+        self.assertEqual(mail.outbox, [])
+        copies = self.copy(positions='people', repeat='7', count='3')
+        self.assertEqual([copy.positions.get().person for copy in copies], [self.chief] * 3)
+        self.assertEqual([(m.to, m.body.count('Crew chief for Gala')) for m in mail.outbox], [(['cc@example.com'], 3)])
+
+    def test_someone_who_left_is_not_put_back(self):
+        self.chief.groups.clear()
+        self.assertIsNone(self.copy(positions='people')[0].positions.get().person)
+
+    def test_leaving_things_behind(self):
+        copy, = self.copy(times=None, occurrences=None, places=None, lines=None, positions='', notes=None)
+        self.assertTrue(copy.time_unknown)
+        self.assertEqual(timezone.localtime(copy.datetime_start).date(), datetime.date(2027, 10, 8))
+        for related in (copy.occurrences, copy.places, copy.serviceinstance_set, copy.rentals, copy.positions):
+            self.assertFalse(related.exists())
+        self.assertFalse(copy.internal_notes)
+
+    def test_files_are_copies(self):
+        attachment = EventAttachment.objects.create(event=self.event, attachment=SimpleUploadedFile('plot.txt', b'plot'))
+        attachment.for_service.add(self.service)
+        self.assertFalse(self.copy()[0].attachments.exists())
+        copied = self.copy(files='on')[0].attachments.get()
+        self.assertEqual((copied.file_name, list(copied.for_service.all())), ('plot.txt', [self.service]))
+        self.assertNotEqual(copied.attachment.name, attachment.attachment.name)
+        with self.captureOnCommitCallbacks(execute=True):
+            attachment.delete()
+        with copied.attachment.open('rb') as stored:
+            self.assertEqual(stored.read(), b'plot')
+
+    def test_a_series(self):
+        copies = self.copy(repeat='7', count='4', date='2026-10-16')
+        self.assertEqual([timezone.localtime(copy.datetime_start, EASTERN).strftime('%b %d %H') for copy in copies],
+                         ['Oct 16 19', 'Oct 23 19', 'Oct 30 19', 'Nov 06 19'])
+        page = self.client.post(reverse('events:duplicate', args=[self.event.pk]), dict(
+            self.TICKED, location=self.place.pk, date='2026-10-16', repeat='7'))
+        self.assertContains(page, 'Say how many there are.')
+
+    def test_confirming_needs_the_permission(self):
+        url = reverse('events:duplicate', args=[self.event.pk])
+        data = dict(self.TICKED, location=self.place.pk, date='2026-10-16', starts_as='confirmed')
+        self.assertContains(self.client.post(url, data), 'Select a valid choice')
+        self.user.user_permissions.add(Permission.objects.get(codename='approve_event'))
+        copy, = self.copy(starts_as='confirmed')
+        self.assertEqual((copy.state, copy.approved, copy.visibility), (State.CONFIRMED, True, 'public'))
+
+    def test_rescheduling(self):
+        self.assertNotIn('rescheduled', self.client.get(
+            reverse('events:duplicate', args=[self.event.pk])).context['form'].fields)
+        cancelled = self.show(datetime.datetime(2026, 10, 10, 19, 0, tzinfo=EASTERN), state=State.CANCELLED)
+        copy, = self.copy(cancelled, rescheduled='on', date='2026-11-07')
+        self.assertTrue(copy.rescheduled)
+        self.assertContains(self.client.get(reverse('events:detail', args=[copy.pk])), 'Rescheduled from')
+        self.assertContains(self.client.get(reverse('events:detail', args=[cancelled.pk])), 'Rescheduled to')
+
+    def test_last_time_is_the_event_it_was_copied_from(self):
+        copy, = self.copy(name='Something else', date='2026-10-16')
+        self.assertIsNone(reports.last_time(copy, self.user))
+        CCReportFactory.create(event=self.event, crew_chief=self.chief, report='All went well that evening.')
+        self.assertEqual(reports.last_time(copy, self.user).pk, self.event.pk)
+
+    def test_a_group_and_its_events(self):
+        group = EventGroup.objects.create(name='NSO 2026', payer=OrgFactory.create())
+        start = datetime.datetime(2026, 8, 20, 19, 0, tzinfo=EASTERN)
+        shows = [self.show(start + datetime.timedelta(days=number)) for number in (0, 2)]
+        gone = self.show(start + datetime.timedelta(days=1), state=State.CANCELLED)
+        for event in (*shows, gone):
+            groups.join(event, group, self.user)
+        crew.save_group_position(Position.objects.create(
+            group=group, role=CrewRole.objects.get(name='LD'), person=self.chief), new=True)
+        url = reverse('events:group-duplicate', args=[group.pk])
+        self.assertEqual(self.client.get(url).context['form'].fields['date'].initial, datetime.date(2027, 8, 19))
+        self.assertContains(self.client.get(group.get_absolute_url()), url)
+        response = self.client.post(url, dict(self.TICKED, name='NSO 2027', date='2027-08-19'))
+        copy = EventGroup.objects.get(name='NSO 2027')
+        self.assertRedirects(response, copy.get_absolute_url())
+        events = list(copy.events.order_by('datetime_start'))
+        self.assertEqual([timezone.localtime(event.datetime_start, EASTERN).day for event in events], [19, 21])
+        self.assertEqual([event.billing_org for event in events], [group.payer] * 2)
+        for event in events:
+            self.assertCountEqual([position.role.name for position in event.positions.all()], ['Crew chief', 'LD'])
+            self.assertEqual(event.positions.get(role__name='LD').from_group, copy.positions.get())

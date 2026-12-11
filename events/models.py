@@ -474,6 +474,10 @@ class BaseEvent(PolymorphicModel):
     group = models.ForeignKey(EventGroup, on_delete=models.PROTECT, null=True, blank=True, related_name='events')
     program = models.ForeignKey(Program, on_delete=models.PROTECT, null=True, blank=True, related_name='events',
                                 help_text="For an event in a group, the group's.")
+    copied_from = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, editable=False,
+                                    related_name='copies')
+    rescheduled = models.BooleanField(default=False, editable=False,
+                                      help_text="It replaces the event it was copied from, which was called off.")
     event_status = models.CharField(max_length=20, choices=settings.EVENT_STATUSES, default='Prospective')
     description = models.TextField(null=True, blank=True)
     location = models.ForeignKey('Location', on_delete=models.PROTECT)

@@ -1519,6 +1519,75 @@ class RequestsForm(forms.Form):
                     ServiceAnswer.objects.filter(line=booked, prompt=prompt).delete()
 
 
+class CopyForm(forms.Form):
+    """When a copy of an event or a group is, what comes along, and whether to repeat it (``events/copying.py``)."""
+    name = forms.CharField(max_length=128)
+    date = forms.DateField(label="Starts on", help_text="Everything moves by the same number of days. It begins at the "
+                           "same weekday next year.", widget=forms.DateInput(attrs={'type': 'date'}))
+    location = GroupedModelChoiceField(
+        queryset=Location.objects.filter(show_in_wo_form=True).select_related('building'), label="Place",
+        group_by_field="building", group_label=lambda group: group.name)
+    starts_as = forms.ChoiceField(label="Status")
+    rescheduled = forms.BooleanField(required=False, initial=True, label="It replaces this cancelled event",
+                                     help_text="Each links to the other.")
+    times = forms.BooleanField(required=False, initial=True, label="Times",
+                               help_text="Without them, the copy has a date and \"time not known yet\".")
+    occurrences = forms.BooleanField(required=False, initial=True, label="Schedule", help_text="Setup, strike and its other "
+                                     "parts. Needs the times.")
+    places = forms.BooleanField(required=False, initial=True, label="Rain plan and other places")
+    lines = forms.BooleanField(required=False, initial=True, label="What's booked",
+                               help_text="Services, extras, rentals and charges, at today's price list.")
+    positions = forms.ChoiceField(label="Positions", initial='open', choices=(
+        ('', "Don't copy them"), ('open', 'As open positions'), ('people', 'With the people in them')), required=False)
+    files = forms.BooleanField(required=False, label="Files")
+    notes = forms.BooleanField(required=False, initial=True, label="Internal notes")
+    repeat = forms.TypedChoiceField(coerce=int, empty_value=0, required=False, choices=(
+        (0, "Just once"), (7, "Every week"), (14, "Every two weeks")), label="Repeat")
+    count = forms.IntegerField(required=False, min_value=2, max_value=30, label="How many",
+                               help_text="For a series, such as a term's movies or weekly trainings.")
+
+    def __init__(self, *args, about, user, first, **kwargs):
+        super().__init__(*args, **kwargs)
+        event = about if isinstance(about, BaseEvent) else None
+        self.first = first
+        self.fields['name'].initial = str(about)
+        self.fields['date'].initial = first + datetime.timedelta(weeks=52) if first else None
+        choices = [(state.value, state.label) for state in (State.REQUESTED, State.EXPECTED)]
+        if user.has_perm('events.approve_event'):
+            choices.append((State.CONFIRMED.value, State.CONFIRMED.label))
+        self.fields['starts_as'].choices = choices
+        if event is None:
+            for name in ('location', 'rescheduled', 'repeat', 'count'):
+                del self.fields[name]
+        else:
+            self.fields['location'].queryset = (
+                self.fields['location'].queryset | Location.objects.filter(pk=event.location_id)).distinct()
+            self.fields['location'].initial = event.location_id
+            if event.state != State.CANCELLED:
+                del self.fields['rescheduled']
+        if not user.has_perm('events.assign_positions'):
+            del self.fields['positions']
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.include_media = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('repeat') and not cleaned.get('count') and 'count' not in self.errors:
+            self.add_error('count', "Say how many there are.")
+        return cleaned
+
+    @property
+    def days(self):
+        return (self.cleaned_data['date'] - self.first).days
+
+    def what(self):
+        from events.copying import What
+        data = self.cleaned_data
+        return What(starts_as=data['starts_as'], positions=data.get('positions', ''), **{
+            name: data[name] for name in ('times', 'occurrences', 'places', 'lines', 'files', 'notes')})
+
+
 class SendDocumentForm(forms.Form):
     """Who an estimate or a quote goes to, and what the email says. With nobody picked it is only kept."""
     to = forms.MultipleChoiceField(widget=forms.CheckboxSelectMultiple, required=False, label="Email it to")

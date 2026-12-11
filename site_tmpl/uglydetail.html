@@ -19,6 +19,8 @@
     · {{ event.location }}
     {% if event.group %}· <a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
     · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
+    {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
+    {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
     <p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>
 {% endblock %}
 {% block page_actions %}

@@ -820,3 +820,10 @@ The maintainer asked for every stage to be built in order without stopping for r
   - A Group's quote is a page listing its events, then each event's own pages.
   - The questions start empty, like the services' descriptions. They are written in the admin.
   - WeasyPrint can't run on the machine this was built on. Its drawing of a Group's page was checked as HTML only, so look at one before relying on it.
+- **1.8** built 2026-12-11: duplicating an event or a Group, with what to copy ticked, rescheduling a cancelled event, and a series. Differs or added:
+  - The date starts at the same weekday next year and can be changed, so an offset isn't typed separately.
+  - It is a page, not a dialog, and it makes the copy at once instead of opening the New event form filled in.
+  - A series is weekly or every two weeks, up to 30 events. It is worked out with plain dates, so `django-recurrence` isn't used directly.
+  - An officer who can confirm events can make the copies Confirmed, which a term of weekly trainings needs. It skips the confirm page's warnings.
+  - A Program isn't copied, only Groups. Events under a Program directly stay in it.
+  - Duplicate now refuses an event the person can't see.

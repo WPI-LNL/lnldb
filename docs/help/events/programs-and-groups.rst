@@ -27,6 +27,12 @@ One event or a group?
 If a show over several days is one job, with the same crew and the rig left up, make it one event with an occurrence for
 each day. If the days differ, make a group with an event for each day.
 
+Copying one to next year
+------------------------
+
+Open the group and click `Duplicate`. It copies the group and every event in it that wasn't cancelled, all moved by the same
+number of days. :doc:`duplicating` explains the choices.
+
 Reviewing and billing
 ---------------------
 

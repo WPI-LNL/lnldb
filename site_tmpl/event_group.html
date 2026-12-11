@@ -13,6 +13,9 @@
         <a class="btn btn-outline-secondary" href="{% url 'events:group-add' group.pk %}">Add existing events</a>
         <a class="btn btn-outline-secondary" href="{% url 'events:new' %}?group={{ group.pk }}">New event in it</a>
     {% endif %}
+    {% if copies %}
+        <a class="btn btn-outline-secondary" href="{% url 'events:group-duplicate' group.pk %}">Duplicate</a>
+    {% endif %}
 {% endblock %}
 
 {% block page %}

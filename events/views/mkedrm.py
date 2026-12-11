@@ -19,8 +19,8 @@ from accounts.models import UserPreferences
 from emails.generators import EventEmailGenerator
 from slack.views import event_edited_notification
 from slack.api import slack_post, lookup_user
-from events import pricing
-from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
+from events import copying, pricing
+from events.forms import AddToClientsForm, CopyForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
 from events.groups import join
 from events.models import BaseEvent, Event2019, EventGroup, EventKind, Organization, Program, ServiceInstance, Pricelist, Discount, Fee, Service
 from events.views.flow import check_can_view
@@ -30,18 +30,14 @@ from helpers.util import curry_class
 
 
 @login_required
-def eventnew(request, id=None, initial=None):
+def eventnew(request, id=None):
     """
     Create or edit an event
 
     :param id: Defaults to None (create a new event). Otherwise, this is the primary key value of the event you intend \
     to edit
-    :param initial: Starting values for a new event, used by ``duplicate_event``
     """
-    context = {}
-
-    if initial is None:
-        initial = {}
+    context, initial = {}, {}
 
     if id:
         instance = get_object_or_404(BaseEvent, pk=id)
@@ -176,7 +172,7 @@ def eventnew(request, id=None, initial=None):
                 context['services_formset'] = services_formset
     else:
         if is_event2019:
-            if not instance and 'pricelist' not in initial:
+            if not instance:
                 try: 
                     initial['pricelist'] = Pricelist.objects.get(is_default_pricelist=True)
                 except (Pricelist.DoesNotExist, Pricelist.MultipleObjectsReturned):
@@ -191,14 +187,13 @@ def eventnew(request, id=None, initial=None):
                     initial.update(program=program, billing_org=program.default_payer_id,
                                    lnl_contact=program.lnl_contact_id)
             if not instance and 'lnl_own' not in initial:
-                kind = initial.get('kind') or EventKind.for_purpose(EventKind.Purpose.DEFAULT)
+                kind = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
                 initial['lnl_own'] = kind.default_lnl_own
                 if not initial.get('billing_org'):
                     initial['billing_org'] = kind.default_payer_id
             context['form'] = InternalEventForm2019(request_user=request.user, instance=instance, initial=initial)
             if edits_services:
-                context['services_formset'] = mk_serviceinstance_formset(instance=instance,
-                                                                         initial=initial.get("services", []))
+                context['services_formset'] = mk_serviceinstance_formset(instance=instance)
         else:
             context['form'] = InternalEventForm(request_user=request.user, instance=instance)
     if not instance:
@@ -281,30 +276,61 @@ def load_pricelist(request):
 
 @login_required
 def duplicate_event(request, id):
-    """The New event page, filled in from a 2019 event: its kind, contact, clients, client to bill and services. Name,
-    times and place start empty."""
-    perms = ['events.add_raw_event']
-    if not request.user.has_perms(perms):
+    """Copy a 2019 event to another date, once or as a series, picking what comes along (``events/copying.py``)."""
+    if not request.user.has_perm('events.add_raw_event'):
         raise PermissionDenied
-
     original = get_object_or_404(BaseEvent, pk=id)
     if not isinstance(original, Event2019):
         raise Http404("Cannot duplicate this event")
+    check_can_view(request.user, original)
+    form = CopyForm(request.POST or None, about=original, user=request.user, first=copying.first_day(original))
+    if request.method == 'POST' and form.is_valid():
+        data, what = form.cleaned_data, form.what()
+        what.ip = request.META.get('REMOTE_ADDR')
+        set_revision_comment('Copied from %s' % original, None)
+        days = copying.series(form.days, data['repeat'], data['count']) if data['repeat'] else [form.days]
+        copies = [copying.copy_event(original, day, what, request.user, name=data['name'], location=data['location'],
+                                     rescheduled=data.get('rescheduled', False)) for day in days]
+        copying.tell(what.people)
+        _say_copied(request, copies)
+        return HttpResponseRedirect(reverse('events:detail', args=(copies[0].id,)))
+    return render(request, 'event_copy.html', {'form': form, 'event': original, 'about': original})
 
-    initial = {
-        "kind": original.kind,
-        "subtype": original.subtype,
-        "contact": original.contact.pk if original.contact else None,
-        "org": original.org.all(),
-        "billing_org": original.billing_org.pk if original.billing_org else None,
-        "services": [
-            {
-                "service": s.service,
-                "detail": s.detail
-            } for s in original.serviceinstance_set.all()
-        ]
-    }
-    return eventnew(request, id=None, initial=initial)
+
+def _say_copied(request, copies):
+    """What was made, and any booked service with no price on today's list."""
+    if len(copies) == 1:
+        messages.success(request, "Copied. Check it over: it's a new event with its own status.")
+    else:
+        messages.success(request, "Made %d events, from %s to %s." % (
+            len(copies), copies[0].datetime_nice, copies[-1].datetime_nice))
+    unpriced = copying.not_on_the_list(copies[0])
+    if unpriced:
+        messages.warning(request, "Today's price list has no price for %s, so it's at its old base price." %
+                         ', '.join(sorted(set(unpriced))))
+
+
+@login_required
+def duplicate_group(request, id):
+    """Copy a group and all its events to other dates."""
+    if not (request.user.has_perm('events.add_raw_event') and request.user.has_perm('events.edit_event_groups')):
+        raise PermissionDenied
+    original = get_object_or_404(EventGroup, pk=id)
+    events = copying.events_to_copy(original)
+    if not events:
+        messages.error(request, "There are no events in this group to copy.")
+        return HttpResponseRedirect(original.get_absolute_url())
+    form = CopyForm(request.POST or None, about=original, user=request.user, first=copying.first_day(original))
+    if request.method == 'POST' and form.is_valid():
+        what = form.what()
+        what.ip = request.META.get('REMOTE_ADDR')
+        set_revision_comment('Copied from %s' % original, None)
+        copy, made = copying.copy_group(original, form.days, what, request.user, form.cleaned_data['name'])
+        copying.tell(what.people)
+        _say_copied(request, made)
+        return HttpResponseRedirect(copy.get_absolute_url())
+    return render(request, 'event_copy.html', {'form': form, 'group': original, 'about': original, 'events': events})
+
 
 def clear_to_send(to, triggered_by, fields_edited):
     """

@@ -438,6 +438,9 @@ def viewevent(request, id):
     context['next_step'] = next_step(event)
     context['steps'] = buttons(request.user, event)
     context['rain'] = rain_place(event)
+    if event.rescheduled and event.copied_from and can_view(request.user, event.copied_from):
+        context['replaces'] = event.copied_from
+    context['replaced_by'] = [copy for copy in event.copies.filter(rescheduled=True) if can_view(request.user, copy)]
     context['can_call_rain'] = event.state in (*UNDECIDED, State.CONFIRMED)
     context['tab_flags'] = tab_flags(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.

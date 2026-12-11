@@ -83,6 +83,7 @@ urlpatterns = [
     re_path(r'^load-pricelist/', mkedrm_views.load_pricelist, name="load-pricelist"),
     re_path(r'^edit/(?P<id>[0-9a-f]+)/$', mkedrm_views.eventnew, name="edit"),
     re_path(r'^duplicate/(?P<id>[0-9a-f]+)/$', mkedrm_views.duplicate_event, name="duplicate"),
+    re_path(r'^groups/duplicate/(?P<id>[0-9]+)/$', mkedrm_views.duplicate_group, name="group-duplicate"),
     re_path(r'^approve/(?P<id>[0-9a-f]+)/$', step_views.approval, name="approve"),
     re_path(r'^deny/(?P<id>[0-9a-f]+)/$', step_views.denial, name="deny"),
     re_path(r'^review/(?P<id>[0-9a-f]+)/$', step_views.review, name="review"),

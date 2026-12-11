@@ -1,0 +1,20 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags %}
+{% comment %}
+    Copying an event or a whole group to another date (events.views.mkedrm.duplicate_event and duplicate_group).
+{% endcomment %}
+
+{% block title %}Duplicate {{ about }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{% include 'partials/_back_to_event.html' %}{% endif %}{% endblock %}
+{% block page_title %}Duplicate {% if group %}a group{% else %}an event{% endif %}{% endblock %}
+{% block page_sub %}{{ about }}{% if event %} · {{ event.datetime_nice }}{% endif %}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        {% if events %}<p>Copies {{ events|length }} event{{ events|length|pluralize }}: {% for each in events %}{{ each.event_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Cancelled ones stay behind.</p>{% endif %}
+        {% crispy form %}
+        <button type="submit" class="btn btn-primary">Duplicate</button>
+        <a class="btn btn-outline-secondary" href="{% if group %}{{ group.get_absolute_url }}{% else %}{% url 'events:detail' event.pk %}{% endif %}">Go back</a>
+    </form>
+{% endblock %}

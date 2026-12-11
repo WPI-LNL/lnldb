@@ -60,6 +60,7 @@ def group(request, id):
         'positions': item.positions.select_related('role', 'person'),
         'assigns': user.has_perm('events.assign_positions'),
         'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
+        'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,
         'sees_reports': user.has_perm('events.view_event_reports'),
         'reports': item.ccreport_set.filter(draft=False).select_related('crew_chief'),
         'owing': [duty for duty in reports.missing(over=False, event__group=item) if duty.group],

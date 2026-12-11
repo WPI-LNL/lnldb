@@ -53,6 +53,7 @@ Events
     events/event-attachments
     events/statuses
     events/programs-and-groups
+    events/duplicating
     events/quotes
     events/create-bill
 
