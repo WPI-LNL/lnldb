@@ -383,6 +383,8 @@ Four levels, decided 2026-12-10 from the New Student Orientation case (five show
 
 ### 1.5 Crew and check-in
 
+**Reopened 2026-12-11:** crew is being redesigned in `docs/plans/crew.md` (crew chiefs with a lead per department, named crew, stagehands, and who came). Where the two disagree, `crew.md` wins.
+
 **The problem:** today every service on an event gets its own crew chief, so a large event ends up with too many chiefs and no way to name anyone else's job. The fix is a small number of people in charge, more named positions under them, and a separate, informal way for anyone who shows up to log hours. (Decided 2026-12-09.)
 
 Three ways to be on an event:
