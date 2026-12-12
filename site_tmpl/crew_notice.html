@@ -1,0 +1,14 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    Why a check-in step can't go on (events.views.crew._notice): a title, maybe a sentence, and the way back.
+{% endcomment %}
+
+{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
+
+{% block page %}
+    <div class="lnl-checkin-form">
+        {% if body %}<p>{{ body }}</p>{% endif %}
+        <a class="btn btn-primary w-100" href="{{ back_url }}">{{ back_label }}</a>
+    </div>
+{% endblock %}

@@ -22,11 +22,6 @@ body.lnl-public-light { background-color: #fff; }
 .lnl-public-error { min-height: 100vh; }
 .lnl-error-card { color: #212529; background-color: #eee; }
 
-/* The crew check-in kiosk. */
-.lnl-kiosk { max-width: 330px; margin: 0 auto; color: #000; }
-.lnl-kiosk-title { color: #000; }
-.lnl-kiosk .btn + .btn { margin-top: .5rem; }
-
 /* The login page: a card over the background picture, the footer links quiet. */
 body.lnl-login-page { background-color: #343a40; }
 .lnl-login {

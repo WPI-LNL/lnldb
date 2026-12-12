@@ -242,7 +242,21 @@ td .wmd-input { height: 100px; }
 .lnl-drag-col { width: 2.5rem; }
 .lnl-drag { cursor: grab; touch-action: none; }
 .lnl-dragging { opacity: .6; }
-.lnl-checkin-form { max-width: 28rem; margin: 0 auto; padding: 1rem; }
-.lnl-checkin-form .btn, .lnl-kiosk .btn { min-height: 3rem; display: inline-flex; align-items: center; justify-content: center; }
-.lnl-checkin-form .form-check { padding-top: .6rem; padding-bottom: .6rem; }
-.lnl-checkin-form input:not([type="radio"], [type="checkbox"], [type="submit"]) { min-height: 2.75rem; }
+/* Mostly opened on a phone at the venue: thumb-height buttons, and each event a whole row to tap. Boxes are 16px so
+   a phone doesn't zoom in on them. */
+.lnl-checkin-form { max-width: 28rem; }
+.lnl-checkin-menu .btn + .btn { margin-top: .5rem; }
+.lnl-checkin-form .btn { min-height: 3rem; display: inline-flex; align-items: center; justify-content: center; font-size: var(--lnl-fs-panel); }
+.lnl-checkin-form .form-check {
+    position: relative; margin-bottom: .5rem; padding: .75rem .75rem .75rem 2.5rem;
+    border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius);
+}
+.lnl-checkin-form .form-check .form-check-input { margin-left: -1.75rem; }
+.lnl-checkin-form .form-check-label { font-size: var(--lnl-fs-panel); cursor: pointer; }
+.lnl-checkin-form .form-check-label::after { content: ""; position: absolute; inset: 0; }
+.lnl-checkin-form .form-check:has(.form-check-input:checked) { border-color: var(--bs-primary); background-color: var(--bs-primary-bg-subtle); }
+.lnl-checkin-form .form-control { min-height: 2.75rem; font-size: var(--lnl-fs-section); }
+.lnl-checkin-links { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1.25rem; }
+.lnl-checkin-links a { padding: .25rem 0; }
+.lnl-bulk-result { font-size: var(--lnl-fs-title); font-weight: 600; }
+.lnl-bulk-checkin .form-control { min-height: 3.5rem; font-size: var(--lnl-fs-title); letter-spacing: .2em; }

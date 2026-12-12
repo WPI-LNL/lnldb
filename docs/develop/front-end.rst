@@ -63,7 +63,7 @@ Our own styles and scripts
 
 ``static/css/public.css``
     What LNLDB adds to the pages framed like the public website (``base_static.html`` and ``base_error.html``: the
-    login page, the check-in kiosk, error pages, public pages kept in the database). Those pages take their look from
+    login page, error pages, public pages kept in the database). Those pages take their look from
     the public site's own ``assets/css/main.css`` and do not load ``lnl-theme.css``.
 
 ``static/js/lnl.js``

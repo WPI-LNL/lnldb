@@ -27,15 +27,18 @@ from .files import uploaded
 #: How long step one's times wait for step two of checking out, and what stands for none kept.
 KEEP_TIMES = timedelta(minutes=30)
 EPOCH = '1970-01-01T00:00:00+00:00'
-#: What the check-in pages leave out, so they can run on a kiosk.
-KIOSK = {'NO_FOOT': True, 'NO_NAV': True, 'NO_API': True, 'LIGHT_THEME': True}
-
-
 def _notice(request, title, body=''):
-    """A full-page message on the check-in pages, with a way back."""
-    return render(request, 'static_page.html', dict(KIOSK, page={
-        'title': title, 'body': "%s<a href='%s' class='btn btn-primary'>Back</a>" % (
-            '<p>%s</p>' % body if body else '', reverse('events:crew-tracker'))}))
+    """A page saying why a check-in step can't go on, with a way back to the check-in menu."""
+    return render(request, 'crew_notice.html', {'msg': title, 'body': body,
+                                                'back_url': reverse('events:crew-tracker'),
+                                                'back_label': 'Back to check in or out'})
+
+
+def _step(request, form, title, back_url=None, back_label='Check in or out', sub=''):
+    """One step of checking in or out, on the members' frame, with a link back above the title: to the check-in menu
+    unless ``back_url`` says otherwise. ``sub`` goes under the title, where a long event name fits on a phone."""
+    return render(request, 'crew_form.html', {'form': form, 'msg': title, 'sub': sub, 'back_label': back_label,
+                                              'back_url': back_url or reverse('events:crew-tracker')})
 
 
 # --- The crew -------------------------------------------------------------------------------------------------------
@@ -152,7 +155,7 @@ def my_calls(request):
 @require_GET
 def crew_tracker(request):
     """ The check-in menu: in, out, and the ID card page for officers and leads. """
-    return render(request, 'crew_checkin.html', dict(KIOSK, record=crew.current_check_in(request.user)))
+    return render(request, 'crew_checkin.html', {'record': crew.current_check_in(request.user)})
 
 
 @login_required
@@ -173,7 +176,7 @@ def checkin(request):
         messages.success(request, "Welcome, %s. You have checked in successfully!" % (
             request.user.nickname or request.user.first_name), extra_tags="success")
         return HttpResponseRedirect(reverse("events:crew-tracker"))
-    return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+    return _step(request, form, "Check in")
 
 
 def _check_out(request, record, by=None):
@@ -183,10 +186,17 @@ def _check_out(request, record, by=None):
     What was posted says which step it answers: only step one sends the times. They are kept in the session for step two,
     and forgotten after ``KEEP_TIMES``, so a check-out someone walked away from starts again."""
     key = 'checkout_%d' % record.pk
+
+    def page(form):
+        if by is not None:
+            return _step(request, form, "Check %s out" % record.user,
+                         reverse("events:detail", args=[record.event_id]) + '#crew', str(record.event), sub=record.event)
+        return _step(request, form, "Check out", sub=record.event)
+
     if request.method == 'POST' and 'checkout_0' in request.POST:
         form = CrewCheckoutForm(request.POST)
         if not form.is_valid():
-            return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+            return page(form)
         came = max(form.cleaned_data['checkin'], checkin_rules.opens_at(record.event))
         request.session[key] = [moment.isoformat() for moment in (came, form.cleaned_data['checkout'], timezone.now())]
         return HttpResponseRedirect(request.path)
@@ -196,14 +206,14 @@ def _check_out(request, record, by=None):
     if timezone.now() - kept > KEEP_TIMES:
         left = checkin_rules.last_end(record.event) if record.forgot else timezone.now()
         form = CrewCheckoutForm(initial={'checkin': record.checkin, 'checkout': left})
-        return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+        return page(form)
     posted = request.POST if request.method == 'POST' else None
     total = checkin_rules.hours_between(came, left)
     categories, _ = crew.categories_for(record)
     form = CheckoutHoursForm(posted, categories=categories, total_hrs=total, retime=True,
                              split=crew.suggested_split(record, total))
     if posted is None or not form.is_valid():
-        return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+        return page(form)
     record.checkin = came
     crew.finish(record, left, form.split(), by=by)
     del request.session[key]
@@ -248,7 +258,7 @@ def share_hours(request, id):
             return _notice(request, str(refusal))
         messages.success(request, "Thanks, that's changed.")
         return HttpResponseRedirect(reverse('my:events') + '#worked')
-    return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+    return _step(request, form, "Your hours", reverse('my:events') + '#worked', "My events", sub=event)
 
 
 @login_required
@@ -279,14 +289,14 @@ def bulk_checkin(request):
                                                         event=event.event_name).is_valid():
             result, name = _swipe(event, request.POST['id'])
         form = BulkCheckinForm(result=result, user_name=name, event=event.event_name)
-        return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+        return _step(request, form, "Bulk check-in", reverse("events:crew-bulk"), "Pick another event", sub=event)
     if not events.exists():
         return _notice(request, "Hmm. We couldn't find any eligible events.",
                        "If you are not a crew chief, please use the standard checkin / checkout tools.")
     form = CrewCheckinForm(request.POST or None, events=events, title="Bulk check-in")
     if request.method == 'POST' and form.is_valid():
         return HttpResponseRedirect(reverse("events:crew-bulk") + "?id=" + form.cleaned_data['event'])
-    return render(request, 'form_crispy_static.html', dict(KIOSK, form=form))
+    return _step(request, form, "Bulk check-in")
 
 
 def _swipe(event, student_id):

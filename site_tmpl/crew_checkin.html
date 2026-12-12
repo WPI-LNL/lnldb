@@ -1,18 +1,27 @@
-{% extends 'base_static.html' %}
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    The check-in menu (events.views.crew.crew_tracker): in, out, and bulk check-in (the door scanner) for members.
+    Opened on a phone at the venue, so the buttons come first, a thumb's height, in one narrow column, and the links to
+    other pages sit under them rather than in the header, where a phone would put them above.
+{% endcomment %}
 
-{% block content %}
-<h3 class="h2 text-center lnl-kiosk-title">Crew check-in / check-out</h3>
-<div class="text-center lnl-kiosk">
-    {% if record %}
-        <p>You are checked in to <strong>{{ record.event }}</strong>.</p>
-        <a class="btn btn-primary w-100" href="{% url 'events:crew-checkout' %}">Check out</a>
-    {% else %}
-        <a class="btn btn-primary w-100" href="{% url 'events:crew-checkin' %}">Check in</a>
-        <a class="btn btn-outline-secondary w-100 mt-2" href="{% url 'events:crew-checkout' %}">Check out</a>
-    {% endif %}
-    <p class="mt-3"><a href="{% url 'my:calls' %}" class="link-secondary">My calls</a></p>
-    {% if request.user.is_lnl %}
-        <p><a href="{% url 'events:crew-bulk' %}" class="small link-secondary" target="_blank">Open bulk check-in <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a></p>
-    {% endif %}
-</div>
+{% block title %}Check in or out | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Check in or out{% endblock %}
+{% block page_sub %}{% if record %}You're checked in to <a href="{% url 'events:detail' record.event_id %}">{{ record.event }}</a>, since {{ record.checkin|when }}.{% else %}You aren't checked in to anything.{% endif %}{% endblock %}
+
+{% block page %}
+    <div class="lnl-checkin-form lnl-checkin-menu">
+        {% if record %}
+            <a class="btn btn-primary w-100" href="{% url 'events:crew-checkout' %}">Check out</a>
+        {% else %}
+            <a class="btn btn-primary w-100" href="{% url 'events:crew-checkin' %}">Check in</a>
+        {% endif %}
+        <div class="lnl-checkin-links">
+            <a href="{% url 'my:calls' %}">My calls</a>
+            {% if request.user.is_lnl %}
+                <a href="{% url 'events:crew-bulk' %}" target="_blank" rel="noopener">Bulk check-in <i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a>
+            {% endif %}
+        </div>
+    </div>
 {% endblock %}

@@ -175,9 +175,9 @@ PEOPLE_PERM = ('accounts.view_user', 'accounts.view_member')
 ADD_CLIENT = all_of('events.list_org_members', 'events.transfer_org_ownership')
 
 AREAS = [
-    Area('home', 'Home', paths=('/my/',), icon='house', tabs=[
+    Area('home', 'Home', paths=('/my/', '/db/events/crew/'), icon='house', tabs=[
         Tab('My work', 'home', names=('home',)),
-        Tab('My calls', 'my:calls', paths=('/my/calls/',)),
+        Tab('My calls', 'my:calls', paths=('/my/calls/', '/db/events/crew/')),
         Tab('My events', 'my:events', paths=('/my/events/',)),
         Tab('My organizations', 'my:orgs', paths=('/my/orgs/',)),
         Tab('My workorders', 'my:workorders', paths=('/my/workorders/',)),

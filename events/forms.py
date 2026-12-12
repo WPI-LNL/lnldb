@@ -1899,7 +1899,6 @@ class CrewCheckinForm(forms.Form):
         self.helper.form_class = "lnl-checkin-form"
         self.helper.form_method = "post"
         self.helper.layout = Layout(
-            HTML('<h2 class="h3 mb-3">' + title + '</h2>'),
             Field('event'),
             FormActions(Submit('save', 'Check in' if title == 'Check in' else 'Open', css_class='w-100')))
 
@@ -1982,36 +1981,32 @@ class BulkCheckinForm(forms.Form):
     secure_widget = forms.PasswordInput(attrs={'autofocus': 'autofocus'})
     id = forms.IntegerField(required=True, label="Scan / swipe student ID", widget=secure_widget)
 
+    #: What to say after a swipe: the alert's colour and its words.
+    RESULTS = {
+        'checkin-success': ('success', "Welcome {{ form.user_name }}"),
+        'checkin-fail': ('danger', "Checkin Failed - User is checked into another event"),
+        'not-involved': ('warning', "Checkin Failed - Only the people working on this event can check in to it. A crew "
+                                    "chief can add their hours afterwards."),
+        'checkout-success': ('success', "Bye. Thanks for your help!"),
+        'fail': ('danger', "Invalid ID"),
+    }
+
     def __init__(self, *args, **kwargs):
         result = kwargs.pop('result')
         # Names are people's own words, so the page escapes them rather than building them into a template
         self.event_name, self.user_name = kwargs.pop('event'), kwargs.pop('user_name')
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal col-md-8 m-auto"
+        self.helper.form_class = "lnl-checkin-form lnl-bulk-checkin"
         self.helper.form_method = 'post'
         self.helper.form_action = ""
         output = HTML("")
-        if result == 'checkin-success':
-            output = HTML("<div class='alert alert-success w-75 m-auto'>Welcome {{ form.user_name }}</div>")
-        elif result == 'checkin-fail':
-            output = HTML("<div class='alert alert-danger w-75 m-auto'>Checkin Failed - User is checked into "
-                          "another event</div>")
-        elif result == 'not-involved':
-            output = HTML("<div class='alert alert-warning w-100 m-auto'>Checkin Failed - Only the people working on "
-                          "this event can check in to it. A crew chief can add their hours afterwards.</div>")
-        elif result == 'checkout-success':
-            output = HTML("<div class='alert alert-success w-75 m-auto'>Bye. Thanks for your help!</div>")
-        elif result == 'fail':
-            output = HTML("<div class='alert alert-danger w-75 m-auto'>Invalid ID</div>")
-        elif result:
-            output = HTML("<div class='alert w-75 m-auto' style='background-color: black; color: white'>"
-                          "An unknown error occurred.</div>")
+        if result:
+            colour, words = self.RESULTS.get(result, ('danger', "An unknown error occurred."))
+            output = HTML('<div class="alert alert-%s lnl-bulk-result" role="status">%s</div>' % (colour, words))
+        # The result sits above the box, where the keyboard of a phone or tablet doesn't cover it.
         self.helper.layout = Layout(
-            HTML('<h2 class="h6"><strong>Event:</strong> {{ form.event_name }}</h2><br>'),
+            output,
             Field('id'),
-            FormActions(
-                Submit('save', 'Enter', css_class="d-none")
-            ),
-            Div(output, css_class="mt-4 text-center")
+            FormActions(Submit('save', 'Enter', css_class="d-none")),
         )
         super(BulkCheckinForm, self).__init__(*args, **kwargs)

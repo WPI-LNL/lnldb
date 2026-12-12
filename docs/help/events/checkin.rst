@@ -91,7 +91,7 @@ departments.
 Checking people in by ID card
 -----------------------------
 
-On the check-in page, `Open bulk check-in` lets officers and the event's crew chiefs check people in and out by scanning or
+On the check-in page, `Bulk check-in` lets officers and the event's crew chiefs check people in and out by scanning or
 swiping their WPI ID. The first swipe checks them in, the next one checks them out. Nobody is asked how their hours split,
 so correct those afterwards if it matters.
 
