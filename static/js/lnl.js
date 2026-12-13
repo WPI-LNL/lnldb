@@ -80,6 +80,25 @@
     };
     document.addEventListener('lnl:theme', function () { window.lnlThemeCharts(); });
 
+    /* ---- Printing ------------------------------------------------------------
+       Pages print in their colours (local_styles.css), so a page open in dark mode
+       is switched to light for the print and back afterwards: paper is white.
+       Charts are redrawn at once, as the print is taken before an animation runs. */
+    var printedDark = false;
+    function setPrintTheme(theme) {
+        document.documentElement.setAttribute('data-bs-theme', theme);
+        document.dispatchEvent(new CustomEvent('lnl:theme', {detail: {theme: theme}}));
+        if (window.Chart) { Chart.helpers.each(Chart.instances, function (chart) { chart.update(0); }); }
+    }
+    window.addEventListener('beforeprint', function () {
+        if (window.lnlTheme() !== 'dark') { return; }
+        printedDark = true;
+        setPrintTheme('light');
+    });
+    window.addEventListener('afterprint', function () {
+        if (printedDark) { printedDark = false; setPrintTheme('dark'); }
+    });
+
     /* ---- Tabs kept across reloads and the back button -------------------- */
     var TABS = '[data-bs-toggle="tab"], [data-bs-toggle="pill"]';
 

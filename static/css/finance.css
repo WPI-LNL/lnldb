@@ -126,7 +126,7 @@
     align-items: start;
 }
 .fin-form-grid.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 991px) {
+@media screen and (max-width: 991px) {
     .fin-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
@@ -1035,7 +1035,7 @@ input.hidden-file-input { display: none; }
    request-only boxes are cells FundingRequestForm's layout marks. */
 #fin-fr-form.is-request .fin-budget-only,
 #fin-fr-form.is-budget .fin-request-only { display: none; }
-@media (min-width: 992px) {
+@media print, (min-width: 992px) {
     #fin-fr-form.is-request #div_id_notes { grid-column: span 3; }
     #fin-fr-form.is-budget #div_id_notes { grid-column: 1 / -1; }
 }

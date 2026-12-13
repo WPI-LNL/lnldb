@@ -89,6 +89,23 @@ To keep a page working in both modes:
 - The public pages pass ``public=True`` to ``_vendor_assets.html`` and always stay light.
 
 
+Printing
+========
+
+A printed page looks like the desktop page, in its colours:
+
+- ``local_styles.css`` prints backgrounds and colours without the browser's "Background graphics" box, lays the page
+  out about 985px wide and shrinks it to the paper (``zoom: .75``), so wide tables fit. The app's bars, page actions
+  and buttons stay off the paper; ``d-print-none`` hides anything else.
+- A Letter page is about 740px wide, under Bootstrap's md breakpoint, so Bootstrap alone would print the narrow layout.
+  ``static/css/print-layout.css`` gives print Bootstrap's md and lg rules. It is generated: after upgrading Bootstrap,
+  run ``python tools/print_layout.py``. A test fails while it is out of step.
+- Our own stylesheets do the same by hand: a ``min-width`` rule for 768px or 992px is written
+  ``@media print, (min-width: ...)``, and a ``max-width`` rule for narrower screens ``@media screen and (max-width: ...)``,
+  so a printed table never stacks like a phone's. ``data/tests/test_front_end.py`` checks this.
+- A page open in dark mode switches to light while it prints (``lnl.js``, on ``beforeprint``) and back afterwards.
+
+
 Dates, times and empty values
 =============================
 

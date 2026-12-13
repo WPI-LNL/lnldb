@@ -517,7 +517,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
    line of navigation rather than a stack of them. */
 .lnl-navbar .navbar-nav .nav-link { padding-left: .75rem; padding-right: .75rem; }
 .lnl-navbar .navbar-nav .nav-link.active { box-shadow: inset 0 -3px 0 var(--lnl-yellow); }
-@media (max-width: 991.98px) {
+@media screen and (max-width: 991.98px) {
     .lnl-navbar .navbar-nav .nav-link.active { box-shadow: none; font-weight: 700; }
 }
 .lnl-navbar .lnl-account .btn, .lnl-navbar .lnl-theme-switch .btn { color: var(--bs-navbar-color); }
@@ -980,7 +980,7 @@ label, .form-label { font-weight: 700; }
 /* Side-by-side forms: Bootstrap 3 lined a label up with its box and set it flush right.
    crispy-bootstrap5 draws it at the top and on the left (col-form-label pt-0). */
 .form-horizontal .col-form-label.pt-0 { padding-top: calc(.375rem + var(--bs-border-width)) !important; }
-@media (min-width: 992px) {
+@media print, (min-width: 992px) {
     /* Only a label that sits beside its box lines up with it; one above its box, with no width of its own, stays left. */
     .form-horizontal .row > .col-form-label:is([class*="col-sm-"], [class*="col-md-"], [class*="col-lg-"]) { text-align: right; }
 }
@@ -1006,7 +1006,7 @@ label, .form-label { font-weight: 700; }
 
 /* ---- Inline forms (Bootstrap 3's form-inline, which Bootstrap 5 dropped) -----------
    From 768px up, fields sit on one line at their natural width. */
-@media (min-width: 768px) {
+@media print, (min-width: 768px) {
     .lnl-form-inline .mb-3 { display: inline-block; margin-bottom: 0 !important; vertical-align: middle; }
     .lnl-form-inline .form-control, .lnl-form-inline .form-select { display: inline-block; width: auto; vertical-align: middle; }
     .lnl-form-inline .input-group { display: inline-flex; width: auto; vertical-align: middle; }
@@ -1288,7 +1288,7 @@ label, .form-label { font-weight: 700; }
 .lnl-columns-menu { min-width: 14rem; max-height: 60vh; overflow-y: auto; }
 .lnl-columns-item { display: flex; align-items: center; cursor: pointer; }
 .lnl-columns-item:has(input:disabled) { cursor: default; color: var(--bs-secondary-color); }
-@media (max-width: 767.98px) {
+@media screen and (max-width: 767.98px) {
     .lnl-stack-table > thead { display: none; }
     .lnl-stack-table, .lnl-stack-table > tbody, .lnl-stack-table > tbody > tr { display: block; }
     .lnl-stack-table > tbody > tr { padding: .6rem 8px; border-bottom: 1px solid var(--bs-border-color); }
@@ -1397,7 +1397,7 @@ label, .form-label { font-weight: 700; }
 .lnl-form-with-nav { max-width: 64rem; }
 .lnl-form-nav { display: none; }
 .lnl-form-with-nav .lnl-form-section { scroll-margin-top: 1rem; }
-@media (min-width: 992px) {
+@media print, (min-width: 992px) {
     .lnl-form-with-nav { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 2.5rem; max-width: 76rem; }
     .lnl-form-nav { display: block; }
     .lnl-form-nav ul { position: sticky; top: 1rem; margin: 0; padding: 0; list-style: none; }
@@ -1442,7 +1442,7 @@ label, .form-label { font-weight: 700; }
 /* The event form's services: each row's boxes start at the top. On a phone each row is a
    stack, the service over its detail, with the X at the top corner. */
 .lnl-event-form #services td { vertical-align: top; }
-@media (max-width: 767.98px) {
+@media screen and (max-width: 767.98px) {
     .lnl-event-form #services thead { display: none; }
     .lnl-event-form #services :is(table, tbody, tr, td) { display: block; width: 100%; }
     .lnl-event-form #services tr { position: relative; padding: .5rem 2.5rem .75rem 0; border-bottom: 1px solid var(--bs-border-color); }

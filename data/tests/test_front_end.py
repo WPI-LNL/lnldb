@@ -7,6 +7,7 @@ a template nobody happens to open in a test.
 """
 import os
 import re
+import sys
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
@@ -191,6 +192,34 @@ class FrontEndTests(SimpleTestCase):
         self.assertIn("I don't know what went wrong!", html)
         self.assertIn('vendor/bootstrap-5.3.9/css/bootstrap.min.css', html)
         self.assertNotIn('<script', html)
+
+    def test_print_layout_is_generated_from_the_vendored_bootstrap(self):
+        """ print-layout.css gives printed pages Bootstrap's desktop layout; after a Bootstrap upgrade it must be
+        made again, or print keeps the old version's rules. """
+        sys.path.insert(0, os.path.join(REPO, 'tools'))
+        try:
+            import print_layout
+        finally:
+            sys.path.pop(0)
+        with open(print_layout.OUTPUT, encoding='utf-8') as f:
+            self.assertEqual(f.read(), print_layout.build(), 'run python tools/print_layout.py')
+        with open(os.path.join(TEMPLATES, 'partials', '_vendor_assets.html'), encoding='utf-8') as f:
+            self.assertIn(print_layout.bootstrap_css().relative_to(REPO).as_posix().replace('static/', '', 1), f.read())
+
+    def test_print_uses_the_desktop_layout(self):
+        """ A printed page is narrower than the md breakpoint but laid out at desktop width (local_styles.css), so
+        our own md and lg rules must name print too, and our rules for narrow screens must be screen only. """
+        found = []
+        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css'):
+            with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
+                for query in re.findall(r'@media([^{]*)\{', f.read()):
+                    width = re.search(r'(min|max)-width:\s*(\d+)', query)
+                    if not width or not 700 < int(width.group(2)) < 1000:
+                        continue
+                    needed = 'print' if width.group(1) == 'min' else 'screen'
+                    if needed not in query:
+                        found.append('%s: @media%s' % (name, query))
+        self.assertEqual(found, [], 'a min-width rule from 768px to 992px needs "print, ", a max-width one "screen and "')
 
     def test_our_stylesheets_have_no_stray_comment_text(self):
         """ A comment that closes without opening turns the text before it into a selector, and the browser drops
