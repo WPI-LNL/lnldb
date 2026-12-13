@@ -28,6 +28,10 @@ Module                                  What it holds
 :mod:`analytics.classify`               What a charge line is: the rules read in order, and keeping stored rows in step
 :mod:`analytics.facts`                  Every event in a span of years with its figures, and every charge line
 :mod:`analytics.metrics`                One function per report, from the facts to a finance ``Report``
+:mod:`analytics.quality`                The "to check" list
+:mod:`analytics.editing`                The pages where people classify, and leaving an event out
+:mod:`analytics.forms`                  Their forms
+``analytics/templatetags/``             The Analytics box on the event page
 ``tools/checks/check_analytics.py``     The check against figures someone already trusts
 :mod:`analytics.signals`                Classifying a line when it is saved, and keeping a person's choices on a copy
 ``analytics/management/commands/``      ``classify_charges`` and ``load_analytics_choices``
@@ -229,6 +233,35 @@ multi-bill's own charges count once, in the fiscal year of the bill's earliest e
 spreadsheet all read them. An event someone can't see (``events.visibility.visible_to``) is counted in every total,
 and a table that names events leaves it out and says how many it left out.
 
+The pages where people classify
+-------------------------------
+
+All need ``analytics.edit_analytics`` (``analytics/editing.py``):
+
+======================  ===========================================================================================
+Page                    What it does
+======================  ===========================================================================================
+Review                  Charge lines to look at: decided by a rule and not looked at, mixed and not split, still
+                        Other, or hired in with no vendor. Each line's kind, type and vendor can be saved (it
+                        becomes ``hand``), the rule's answer accepted (``reviewed``), or the line split
+Split                   Rows of equipment type and amount, with what is left to place worked out as you type
+                        (``static/js/analytics_split.js``). Splits that don't add up save only with a reason
+Clients                 Every client that paid for a counted event in the years, its type and where that came
+                        from. Several types are saved at once; a loaded type can be marked right. Views: not
+                        classified, loaded, and a type that disagrees with the fund. This writes the same
+                        ``Organization.client_type`` the client's page does, so finance's figures move too
+Rules                   Every rule in order; add, change, switch off. *Preview* shows the lines a rule would
+                        change and saves nothing; saving runs the rules again on every line a rule decided
+Equipment               Purchase price, yearly upkeep and the share of hiring a purchase would replace
+To check                What makes the figures less trustworthy (:mod:`analytics.quality`), each with where it is
+                        fixed. Trends shows how many there are to people who classify
+======================  ===========================================================================================
+
+**Leaving an event out.** The event page has a small Analytics box for people who classify (the ``analytics_box``
+template tag, so events' code never imports analytics). It says whether the event counts and why, its client type and
+where that came from, and leaves it out with a reason or puts it back. A test, a joke or something LNL isn't doing is
+better given a kind that doesn't count, and the box says so.
+
 Checking against trusted figures
 --------------------------------
 
@@ -256,6 +289,12 @@ Modules
     :members:
 
 .. automodule:: analytics.metrics
+    :members:
+
+.. automodule:: analytics.quality
+    :members:
+
+.. automodule:: analytics.editing
     :members:
 
 .. automodule:: analytics.views

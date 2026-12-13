@@ -61,3 +61,20 @@ Print or download
 -----------------
 
 Each report has **Download CSV** and **Print** at the top. The download has the same rows as the page.
+
+Classifying (officers who classify for analytics)
+-------------------------------------------------
+
+- **Review** lists the charge lines worth a look. Change a line's kind, sort of gear or vendor and *Save*, or *Accept*
+  what the rules decided. Either way the rules never change that line again.
+- **Split** a mixed package (one line for several sorts of gear) into amounts for each sort. What is left to place
+  updates as you type. If the amounts don't come to the line's total, say why and it saves anyway.
+- **Clients** shows each client's type and where it came from. Pick a type and *Save types*; several at once is fine.
+  A type loaded from the old spreadsheet says so until you tick *This is right* or change it. The type changes the
+  finance reports too.
+- **Rules** decide what a new line is. *Preview* shows what a new or changed rule would change before you save it.
+- **Equipment** holds what buying each sort of gear would cost, for *Buy or rent* on the Rentals page.
+- **To check** lists what makes the figures less trustworthy, each with a link to fix it.
+- **Leaving an event out**: on the event's page, the *Analytics* box. Give a reason. For a test or a joke, change the
+  event's kind instead, so it leaves finance's figures too.
+

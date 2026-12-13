@@ -284,6 +284,13 @@ AREAS = [
         Tab('Charges', 'analytics:charges', 'analytics.view_analytics'),
         Tab('Students and departments', 'analytics:work-split', 'analytics.view_analytics'),
         Tab('Activity', 'analytics:activity', 'analytics.view_analytics'),
+        # Classifying: each page checks edit_analytics.
+        Tab('Review', 'analytics:review', 'analytics.edit_analytics',
+            names=('analytics:charge-edit', 'analytics:split')),
+        Tab('Clients', 'analytics:clients', 'analytics.edit_analytics'),
+        Tab('Rules', 'analytics:rules', 'analytics.edit_analytics', names=('analytics:rule-*',)),
+        Tab('Equipment', 'analytics:equipment', 'analytics.edit_analytics'),
+        Tab('To check', 'analytics:quality', 'analytics.edit_analytics'),
     ]),
 ]
 

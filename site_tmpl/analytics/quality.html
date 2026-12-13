@@ -1,0 +1,27 @@
+{# What makes the figures less trustworthy, each with where to fix it. #}
+{% extends 'analytics/base_analytics.html' %}
+
+{% block page_title %}To check <span class="fin-page-note">{{ options.period }} &middot; {{ total }}</span>{% endblock %}
+
+{% block page %}
+    {% for item in items %}
+        <div class="card fin-report-section" id="{{ item.key }}">
+            <div class="card-header"><span>{{ item.title }}{% if item.count %} <span class="lnl-tag lnl-tag-warn">{{ item.count }}</span>{% endif %}</span>
+                {% if item.fix_url %}<a href="{{ item.fix_url }}">{{ item.fix_words|default:"Fix them" }}</a>{% endif %}
+            </div>
+            <div class="card-body">
+                <p class="text-body-secondary mb-2">{{ item.why }}</p>
+                {% if item.rows %}
+                    <ul class="list-unstyled mb-0">
+                        {% for row in item.shown %}
+                            <li>{% if row.url %}<a href="{{ row.url }}">{{ row.words }}</a>{% else %}{{ row.words }}{% endif %}{% if row.note %} <span class="text-body-secondary">&middot; {{ row.note }}</span>{% endif %}</li>
+                        {% endfor %}
+                        {% if item.count > item.shown|length %}<li class="text-body-secondary">and {{ item.count|add:0 }} in all</li>{% endif %}
+                    </ul>
+                {% elif item.key != 'likely-kinds' %}
+                    <p class="mb-0">Nothing to check.</p>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+{% endblock %}

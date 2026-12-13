@@ -1,0 +1,46 @@
+{# Charge lines to look at, each with its kind, equipment type and vendor to change, accept, or split. #}
+{% extends 'analytics/base_analytics.html' %}
+{% load finance_extras %}
+
+{% block page_title %}Charge lines to look at <span class="fin-page-note">{{ options.period }} &middot; {{ rows|length }}</span>{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'analytics:rules' %}">Rules</a>{% endblock %}
+
+{% block page %}
+    {% include 'analytics/_views.html' %}
+    <div class="card">
+        <div class="lnl-table-wrap">
+            <table class="table lnl-table">
+                <thead><tr>
+                    <th>Line</th><th class="lnl-num">Amount</th><th>Kind</th><th>Equipment type</th><th>Vendor</th><th></th>
+                </tr></thead>
+                <tbody>
+                    {% for row in rows %}
+                        {% with line=row.line %}
+                            <tr {% if row.projection %}class="lnl-row-projection"{% endif %}>
+                                <td>
+                                    {{ line.item }}
+                                    <div class="text-body-secondary">{% if line.fact %}<a href="{{ line.fact.event.get_absolute_url }}">{{ line.fact.name }}</a> &middot; {{ line.fact.day|date:"M j, Y" }}{% else %}{{ line.event_name|default:"A multi-bill" }}{% endif %} &middot; {% if line.decided_by == 'hand' %}set by a person{% elif line.decided_by == 'auto' %}a rule{% else %}a rule, not saved yet{% endif %}</div>
+                                </td>
+                                <td class="lnl-num">{{ line.amount|money }}</td>
+                                <td>{{ row.form.kind }}</td>
+                                <td>{{ row.form.equipment_type }}{% for split in line.splits %}<div class="text-body-secondary">{{ split.equipment_type }} {{ split.amount|money }}</div>{% endfor %}</td>
+                                <td>{{ row.form.vendor }}</td>
+                                <td class="text-nowrap">
+                                    <form id="{{ row.form_id }}" method="post" action="{% url 'analytics:charge-edit' line.source line.row.pk %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button type="submit" name="action" value="save" class="btn btn-outline-secondary">Save</button>
+                                        <button type="submit" name="action" value="accept" class="btn btn-outline-secondary" title="The rule's answer is right">Accept</button>
+                                        <a class="btn btn-outline-secondary" href="{% url 'analytics:split' line.source line.row.pk %}?next={{ request.get_full_path|urlencode }}">Split</a>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endwith %}
+                    {% empty %}
+                        <tr><td colspan="6" class="text-body-secondary">Nothing to look at here.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

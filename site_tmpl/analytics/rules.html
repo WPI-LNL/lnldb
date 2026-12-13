@@ -1,0 +1,36 @@
+{# Every classification rule, in the order they are read. #}
+{% extends 'analytics/base_analytics.html' %}
+{% load finance_extras %}
+
+{% block page_title %}Rules <span class="fin-page-note">{{ rules|length }}</span>{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{% url 'analytics:rule-new' %}"><span class="bi bi-plus-lg" aria-hidden="true"></span> Add a rule</a>{% endblock %}
+
+{% block page %}
+    <p class="text-body-secondary">Rules decide each charge line's kind, the first that matches winning, then for gear its equipment type: a rule that isn't a word for a sort of gear decides outright, and the words a line matches are gathered, several sorts making a mixed package. A line a person classified or accepted is never changed.</p>
+    <div class="card">
+        <div class="lnl-table-wrap">
+            <table class="table table-hover lnl-table">
+                <thead><tr>
+                    <th class="lnl-num">Order</th><th>Matches</th><th>On</th><th>Decides</th><th>For</th><th></th>
+                </tr></thead>
+                <tbody>
+                    {% for rule in rules %}
+                        <tr {% if not rule.active %}class="fin-report-muted"{% endif %}>
+                            <td class="lnl-num">{{ rule.priority }}</td>
+                            <td><a href="{% url 'analytics:rule-edit' rule.pk %}"><code>{{ rule.pattern|default:"every line" }}</code></a>{% if rule.min_value is not None or rule.max_value is not None %}<div class="text-body-secondary">{% if rule.min_value is not None %}at least {{ rule.min_value|money }} {% endif %}{% if rule.max_value is not None %}at most {{ rule.max_value|money }}{% endif %}</div>{% endif %}</td>
+                            <td>{{ rule.get_match_on_display }}{% if rule.applies_to != 'any' %}<div class="text-body-secondary">{{ rule.get_applies_to_display }}</div>{% endif %}{% if rule.event_kind %}<div class="text-body-secondary">{{ rule.event_kind }} events</div>{% endif %}</td>
+                            <td>{{ rule.kind|default:"" }}{% if rule.kind and rule.equipment_type %}, {% endif %}{{ rule.equipment_type|default:"" }}{% if rule.collect %} <span class="lnl-tag">word</span>{% endif %}</td>
+                            <td class="text-body-secondary">{{ rule.notes }}</td>
+                            <td class="text-nowrap">
+                                <form method="post" action="{% url 'analytics:rule-switch' rule.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-secondary">{% if rule.active %}Switch off{% else %}Switch on{% endif %}</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{# What buying each sort of gear would take, for buy or rent on the Rentals page. #}
+{% extends 'analytics/base_analytics.html' %}
+
+{% block page_title %}Equipment types{% endblock %}
+
+{% block page %}
+    <p class="text-body-secondary">Buy or rent sets these against what LNL hired in a year. The share replaced is how much of that hiring owning the gear would save, from 0 to 1.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ formset.management_form }}
+        <div class="card">
+            <div class="lnl-table-wrap">
+                <table class="table lnl-table">
+                    <thead><tr><th>Equipment type</th><th>Purchase price</th><th>Upkeep a year</th><th>Share replaced</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        {% for form in formset %}
+                            <tr id="type-{{ form.instance.pk }}">
+                                <td>{{ form.id }}{{ form.instance.name }}</td>
+                                <td>{{ form.purchase_price }}{{ form.purchase_price.errors }}</td>
+                                <td>{{ form.yearly_upkeep }}{{ form.yearly_upkeep.errors }}</td>
+                                <td>{{ form.replace_share }}{{ form.replace_share.errors }}</td>
+                                <td>{{ form.notes }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="lnl-form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
+    </form>
+{% endblock %}

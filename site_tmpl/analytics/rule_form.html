@@ -1,0 +1,46 @@
+{# Add or change a classification rule, with a preview of what it would change. #}
+{% extends 'analytics/base_analytics.html' %}
+{% load finance_extras %}
+
+{% block page_back %}<a class="lnl-page-back" href="{% url 'analytics:rules' %}">&larr; Rules</a>{% endblock %}
+{% block page_title %}{% if rule %}Rule {{ rule.priority }}{% else %}A new rule{% endif %}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+            <div class="mb-3">
+                {% if field.name == 'active' or field.name == 'collect' %}
+                    <label class="lnl-check">{{ field }} {{ field.label }}</label>
+                {% else %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                {% endif %}
+                {% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+                {% if field.help_text %}<div class="text-body-secondary">{{ field.help_text }}</div>{% endif %}
+            </div>
+        {% endfor %}
+        <div class="lnl-form-actions">
+            <button type="submit" name="action" value="save" class="btn btn-primary">Save and run the rules</button>
+            <button type="submit" name="action" value="preview" class="btn btn-outline-secondary">Preview</button>
+        </div>
+    </form>
+    {% if preview is not None %}
+        <div class="card mt-3">
+            <div class="card-header"><span>Saving this would change {{ preview|length }} line{{ preview|length|pluralize }}</span></div>
+            <div class="lnl-table-wrap">
+                <table class="table lnl-table">
+                    <thead><tr><th>Line</th><th class="lnl-num">Amount</th><th>Would be</th></tr></thead>
+                    <tbody>
+                        {% for line, before, after in preview %}
+                            <tr><td>{{ line.item }}<div class="text-body-secondary">{{ line.event_name }}</div></td><td class="lnl-num">{{ line.amount|money }}</td><td>{{ after.kind }}{% if after.equipment_type %}, {{ after.equipment_type }}{% endif %}</td></tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-body-secondary">No line would change. Lines a person classified are never changed.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

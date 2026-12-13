@@ -1,0 +1,6 @@
+<tr data-saved="{% if form.instance.pk %}1{% else %}0{% endif %}">
+    <td>{{ form.id }}{{ form.equipment_type }}{{ form.equipment_type.errors }}</td>
+    <td class="lnl-num">{{ form.amount }}{{ form.amount.errors }}</td>
+    <td>{{ form.notes }}</td>
+    <td class="lnl-row-remove">{% include 'partials/_row_remove.html' with form=form %}</td>
+</tr>

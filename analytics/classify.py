@@ -117,6 +117,23 @@ def line_for_stored(row):
     return line_for_multibill_charge(row)
 
 
+def stored_lines(everything=False):
+    """Every rental, one-off charge and multi-bill charge as a line; without ``everything``, only those with no
+    classification yet."""
+    from events.models import EventArbitrary, Rental
+    from finance.models import MultiBillingCharge
+    rentals = Rental.objects.select_related('event', 'vendor')
+    oneoffs = EventArbitrary.objects.select_related('event')
+    charges = MultiBillingCharge.objects.select_related('multibilling')
+    if not everything:
+        rentals = rentals.filter(classification__isnull=True)
+        oneoffs = oneoffs.filter(classification__isnull=True)
+        charges = charges.filter(classification__isnull=True)
+    prices = {}
+    lines = [line_for_rental(row) for row in rentals] + [line_for_oneoff(row) for row in oneoffs]
+    return lines + [line_for_multibill_charge(row, prices) for row in charges]
+
+
 class Rules(object):
     """Every active rule, and the kinds and types code has to pick itself, read once."""
 

@@ -125,7 +125,11 @@ def trends(request):
     """The headline year by year, client types, service mix, fall and spring, billing status and the top clients."""
     options = analytics_options(request)
     facts, lines = figures_for(request, options)
-    return page(request, metrics.trends(facts, lines, options), options, 'trends',
+    to_check = None
+    if request.user.has_perm('analytics.edit_analytics'):
+        from analytics import quality
+        to_check = quality.count(quality.find(facts, lines, options))
+    return page(request, metrics.trends(facts, lines, options), options, 'trends', to_check=to_check,
                 chart_data=metrics.chart_data(facts, lines, options),
                 projection_categories=list(Category.objects.filter(is_projection=True).values_list('name', flat=True)))
 
@@ -181,3 +185,4 @@ def _filter_rows(filters, choices, labels):
     """``[(name, label, [(value, words, chosen)])]`` for the filter boxes."""
     return [(name, labels[name], [(value, words, filters.get(name) == value) for value, words in choices[name]])
             for name in labels]
+

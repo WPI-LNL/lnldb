@@ -73,6 +73,9 @@
         </div>
     </div>
 
+    {% if to_check %}
+        <p class="d-print-none"><a href="{% url 'analytics:quality' %}?from={{ options.first_fy }}&amp;to={{ options.last_fy }}"><span class="lnl-tag lnl-tag-warn">{{ to_check }}</span> thing{{ to_check|pluralize }} to check</a> that make{{ to_check|pluralize:"s," }} these figures less trustworthy.</p>
+    {% endif %}
     {% include 'finance/partials/_report_body.html' %}
 
     {% if chart_data %}

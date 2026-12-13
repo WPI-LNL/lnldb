@@ -1,0 +1,45 @@
+{# The clients that paid for counted events, with their types: change several and save once. #}
+{% extends 'analytics/base_analytics.html' %}
+
+{% block page_title %}Client types <span class="fin-page-note">{{ options.period }}</span>{% endblock %}
+
+{% block page %}
+    {% include 'analytics/_views.html' %}
+    <form method="post">
+        {% csrf_token %}
+        <div class="card">
+            <div class="lnl-table-wrap">
+                <table class="table lnl-table">
+                    <thead><tr>
+                        <th>Client</th><th class="lnl-num">Events</th><th>Fund on file</th><th>Where the type comes from</th><th>Type</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for row in rows %}
+                            <tr>
+                                <td><a href="{{ row.org.get_absolute_url }}">{{ row.org.name }}</a></td>
+                                <td class="lnl-num">{{ row.events }}</td>
+                                <td>{% if row.org.workday_fund %}{{ row.org.workday_fund }}{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                                <td>{{ row.source }}</td>
+                                <td>
+                                    <select name="type-{{ row.org.pk }}" class="form-select" aria-label="Type of {{ row.org.name }}">
+                                        <option value="">Go by its Workday fund{% if not row.org.client_type and row.answer.type %} ({{ row.answer.type }}){% endif %}</option>
+                                        {% for kind in types %}<option value="{{ kind.pk }}" {% if row.org.client_type_id == kind.pk %}selected{% endif %}>{{ kind }}</option>{% endfor %}
+                                    </select>
+                                    {% if row.loaded %}
+                                        <label class="lnl-check mt-1"><input type="checkbox" name="right-{{ row.org.pk }}" value="1"> This is right</label>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="text-body-secondary">No clients here.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if rows %}
+            <div class="lnl-form-actions"><button type="submit" class="btn btn-primary">Save types</button></div>
+        {% endif %}
+    </form>
+    <p class="text-body-secondary">A type saved here is set by hand: finance's figures read it too, and nothing loaded or worked out changes it again. "Go by its Workday fund" clears it.</p>
+{% endblock %}

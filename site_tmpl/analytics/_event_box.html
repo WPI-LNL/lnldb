@@ -1,0 +1,27 @@
+{% if show %}
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Analytics</h2></div>
+        <table class="lnl-facts-table table">
+            <tr><th>Counts</th><td>{% if why_not %}No: {{ why_not|lower }}{% if excluded %} ({{ excluded.reason }}){% endif %}{% else %}Yes{% endif %}</td></tr>
+            <tr><th>Client type</th><td>{{ answer.type|default:"Not classified" }} <span class="text-body-secondary">&middot; {{ source }}</span></td></tr>
+        </table>
+        <div class="card-body">
+            {% if excluded %}
+                <form method="post" action="{% url 'analytics:exclude' event.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" name="action" value="put-back" class="btn btn-outline-secondary">Put it back</button>
+                </form>
+            {% elif kind_counts and not why_not %}
+                <form method="post" action="{% url 'analytics:exclude' event.pk %}" class="lnl-form-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <div class="mb-3"><label class="fw-normal" for="analytics-reason-{{ event.pk }}">Why leave it out</label>
+                        <input type="text" name="reason" id="analytics-reason-{{ event.pk }}" class="form-control" required></div>
+                    <button type="submit" class="btn btn-outline-secondary">Leave out of analytics</button>
+                </form>
+                <div class="text-body-secondary mt-2">For a real event with charges that make its price meaningless. A test, a joke or something LNL isn't doing is better given a kind that doesn't count, which takes it out of finance's figures too.</div>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}

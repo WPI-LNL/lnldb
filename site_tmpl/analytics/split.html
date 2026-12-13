@@ -1,0 +1,39 @@
+{# Split one charge line across equipment types, with what is left to place as you type. #}
+{% extends 'analytics/base_analytics.html' %}
+{% load finance_extras %}
+
+{% block page_back %}<a class="lnl-page-back" href="{% if next %}{{ next }}{% else %}{% url 'analytics:review' %}{% endif %}">&larr; Charge lines</a>{% endblock %}
+{% block page_title %}Split &ldquo;{{ line.item }}&rdquo;{% endblock %}
+{% block page_sub %}{{ line.amount|money }}{% if line.event %} &middot; {{ line.event_name }}{% endif %}{% endblock %}
+
+{% block page %}
+    <form method="post" id="analytics-split" data-total="{{ line.amount }}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+        <div class="card">
+            <div class="lnl-table-wrap">
+                <table class="table lnl-table" id="analytics-split-rows">
+                    <thead><tr><th>Equipment type</th><th class="lnl-num">Amount</th><th>Notes</th><th class="lnl-x-col"></th></tr></thead>
+                    <tbody>
+                        {% for form in formset %}{% include 'analytics/_split_row.html' %}{% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="lnl-row-apart"><td>Left to place</td><td class="lnl-num" id="analytics-split-left">{{ line.amount|money }}</td><td colspan="2"></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <template id="analytics-split-empty">{% with form=formset.empty_form %}{% include 'analytics/_split_row.html' %}{% endwith %}</template>
+        <div class="lnl-row-add">{% include 'partials/_row_add.html' with rows='#analytics-split-rows tbody' empty='#analytics-split-empty' label='Add a type' %}</div>
+        <div class="mb-3">
+            <label for="id_split_note">{{ note.split_note.label }}</label>
+            {{ note.split_note }}
+            {% for error in note.split_note.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+            <div class="text-body-secondary">Only needed when the amounts don't come to {{ line.amount|money }}.</div>
+        </div>
+        <div class="lnl-form-actions"><button type="submit" class="btn btn-primary">Save the split</button></div>
+    </form>
+    <script src="{% asset 'js/analytics_split.js' %}"></script>
+{% endblock %}

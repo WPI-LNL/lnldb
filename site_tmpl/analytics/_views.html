@@ -1,0 +1,6 @@
+{# The views of a classifying page, as a row of links that keeps the page's years. #}
+<nav class="lnl-filters d-print-none" aria-label="Views">
+    {% for value, words in views %}
+        <a href="?show={{ value }}&amp;from={{ options.first_fy }}&amp;to={{ options.last_fy }}" class="btn btn-outline-secondary{% if show == value %} active{% endif %}" {% if show == value %}aria-current="page"{% endif %}>{{ words }}</a>
+    {% endfor %}
+</nav>
