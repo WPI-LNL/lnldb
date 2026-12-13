@@ -199,6 +199,22 @@ To roll back: check out the noted commit, move the new environment away, move ``
 has run without trouble for a while, delete ``<venv>-previous``.
 
 
+Event analytics, once
+=====================
+
+The release that brings event analytics needs two steps after ``migrate``, run once:
+
+.. code-block:: bash
+
+    python manage.py classify_charges              # classify every rental and one-off charge already on file
+    python manage.py load_analytics_choices <file> --dry-run   # read what it would do
+    python manage.py load_analytics_choices <file>
+
+The file holds the Treasurer's choices about real clients and events (client types, events to leave out, and the
+rules that name a real event or client), which can't be in the repository because it is public. The Treasurer gives
+it to the webmaster. Delete it from the server afterwards. Both commands are safe to run again, and neither changes a
+choice someone made on a page. :doc:`../reference/analytics` explains them.
+
 Checks after a release
 ======================
 

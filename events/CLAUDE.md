@@ -14,7 +14,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `interest.py`: wanted crew rows and who wants them.
 - `crew.py`: the crew, stagehand sign-ups, who came, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as sent. `views/documents.py` and `views/lines.py`: their pages.
-- `copying.py`: duplicating an event, a group or a series. A new field on an event, or a new table that points at one, needs a decision there: does a copy keep it?
+- `copying.py`: duplicating an event, a group or a series. A new field on an event, or a new table that points at one, needs a decision there: does a copy keep it? Each copied rental and one-off sends `line_copied`, which event analytics listens for.
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/copies.py`: Duplicate. `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.

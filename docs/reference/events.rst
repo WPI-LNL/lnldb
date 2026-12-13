@@ -391,6 +391,10 @@ isn't active or has lost a training it needs stays wanted, and each person is to
 ``BaseEvent.copied_from`` remembers the source, which is where "last time" looks first. A copy of a cancelled event can be
 marked ``rescheduled``, and each page then links to the other.
 
+Each rental and one-off charge copied sends ``events.copying.line_copied`` with the original and the copy, so an app
+that keeps something about a line can keep it for the copy. Event analytics keeps what a person decided about the line
+(its kind, equipment type and splits). Events itself imports no such app.
+
 *Who can see it* is for people with ``events.edit_event_visibility``: the kind's usual, or any visibility picked by hand. It
 starts at the original's if an officer had hidden the original, and a group's offers that for each of its events. Anyone else
 doesn't see the choice, and their copy of a hidden event is hidden the same way.

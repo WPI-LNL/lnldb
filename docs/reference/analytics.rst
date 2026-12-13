@@ -23,6 +23,11 @@ Where the code is
 Module                                  What it holds
 ======================================  =================================================================================
 :mod:`analytics.work`                   Every show in a stretch of time, priced, with who it was for (``load_work``)
+:mod:`analytics.models`                 The charge lists, the rules, each line's classification and splits, and the
+                                        events left out
+:mod:`analytics.classify`               What a charge line is: the rules read in order, and keeping stored rows in step
+:mod:`analytics.signals`                Classifying a line when it is saved, and keeping a person's choices on a copy
+``analytics/management/commands/``      ``classify_charges`` and ``load_analytics_choices``
 :mod:`analytics.reports`                The reports, as finance's ``Report`` objects, so finance's tables draw them and
                                         ``as_csv`` writes them out
 :mod:`analytics.views`                  The pages: a fiscal year or dates, and the CSV
@@ -103,6 +108,62 @@ services it counts the events that used each one; under service tiers and
 add-ons, how many were booked; and for hired-in gear, how many items were
 hired, or what they cost.
 
+Charge lines
+------------
+
+A **charge line** is anything on an event or a bill that is not a service or an extra:
+
+- a rental (``events.Rental``);
+- a one-off charge (``events.EventArbitrary``). Before August 2025 hired gear was typed here as "RENTAL ...", with LNL's
+  fee on a line of its own;
+- a charge on a multi-bill that belongs to none of its events (``finance.MultiBillingCharge``): gear hired for a whole
+  run, a one-off, or a percentage of the events' total;
+- the rental fee, which is worked out (``Event2019.rental_fee_total``) and never stored, so it is never classified by
+  hand: its kind is the one marked ``rental-fee``.
+
+Each stored line has one ``ChargeClassification``: its **kind** (``ChargeKind``: rented in, rental transport, LNL rental
+fee, LNL gear rented out, fee or surcharge, discount or credit, content, other charge), for gear its **equipment type**
+(``EquipmentType``), and optionally a **vendor** (``events.Vendor``; a rental's own vendor wins). A kind's
+``pass_through`` box says the money was passed on at cost, so it isn't LNL's work; ``takes_equipment_type`` says a line
+of that kind is gear. A line that is several sorts of gear at once is a **mixed package**, and its ``ChargeSplit`` rows
+say how much was each. Splits that don't add up to the line save only with a reason (``split_note``).
+
+The lists are edited in the admin. Code reads their boxes and their ``purpose``, never a name: the kinds marked
+``rented-in`` (what buy or rent weighs), ``gear-out``, ``rental-fee`` and ``fallback``, and the equipment types marked
+``mixed`` and ``fallback``.
+
+**The rules** (``ClassificationRule``) decide a line's kind and type, read in two passes in order of priority (see
+:mod:`analytics.classify`). A rule matches on the line's name or the event's name with a regular expression, and can be
+narrowed to rentals, one-offs or multi-bill charges, an amount range, or an event kind (a gear-only kind, say). For the
+equipment type, a rule ticked as *a word for a sort of gear* is gathered with the other words a line matches: one sort
+found is the type, several a mixed package, unless every other one *goes with* the first (``EquipmentType.goes_with``:
+lighting with its own power cable is lighting). Migration ``0004`` seeds the kinds, the types and the prototype's
+rules, except the ones that name a real event or client.
+
+**Who decided.** A rule's row is ``auto`` and records the rule. Saving a rental, one-off or multi-bill charge runs the
+rules on it (``analytics.signals``), and ``manage.py classify_charges`` classifies every line with no row yet;
+``--all`` runs the rules again on every ``auto`` row and ``--dry-run`` only says what would change. A row a person saved
+is ``hand``, and one they accepted as it was is ``reviewed``: no rule, command or signal touches either again.
+Deleting a line deletes its row. A copied event's lines keep a person's choices, splits and all
+(``events.copying.line_copied``), so a weekly series is classified once.
+
+Events left out
+---------------
+
+An event can be left out of the analysis with a reason (``EventExclusion``): a real event whose charges make its price
+meaningless. A test, a joke or something LNL isn't doing is better given a kind that doesn't count in stats, which takes
+it out of finance's figures too. A copy of an event is never left out.
+
+Real choices, from a private file
+---------------------------------
+
+The repository is public, so no migration names a real client or event. ``manage.py load_analytics_choices <file>``
+reads a JSON file kept outside git with the Treasurer's choices: client types by the client's exact name, events left
+out by id and exact name together, and rules that name a real event or client. It skips and reports anything that
+doesn't match, marks the client types it sets as *loaded* (so the Clients page can show which a person hasn't looked
+at), never overwrites a type set by hand, and is safe to run twice. Its docstring shows the file's shape with invented
+rows. :doc:`../develop/deploy` says when it is run.
+
 Modules
 -------
 
@@ -110,6 +171,12 @@ Modules
     :members:
 
 .. automodule:: analytics.reports
+    :members:
+
+.. automodule:: analytics.models
+    :members:
+
+.. automodule:: analytics.classify
     :members:
 
 .. automodule:: analytics.views

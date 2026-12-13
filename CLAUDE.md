@@ -38,7 +38,7 @@ The internal database and website of Lens and Lights (LNL), WPI's student lighti
 - **Hard to get wrong, never impossible.** Make the common mistake hard to make by accident (a warning, a confirmation, a default), but leave a deliberate way through for the unusual case. Finance's checks are the model for this.
 - **django-reversion:** a model saved through a view must be registered (`@reversion.register`), or the save fails with `RegistrationError`. A page that reads history must cope with versions saved before a schema change, which raise `RevertError`.
 - **Changing the events models** (fields, relations, primary keys, pricing, migrations 0017 or 0019) affects finance's money records. Read `docs/plans/events-overhaul-dependencies.md` first.
-- Areas have their own CLAUDE.md with rules that apply only there: `events/`, `finance/`, `accounts/`, `members/`, `meetings/` and `data/`. Read it before working in that area.
+- Areas have their own CLAUDE.md with rules that apply only there: `events/`, `finance/`, `analytics/`, `accounts/`, `members/`, `meetings/` and `data/`. Read it before working in that area.
 - **Comments and docs are in the maintainer's plain style:** lead with what the code does or why, plain words, no em dashes or ` -- ` to join clauses. Docstrings say what something is for and any rule it keeps, not its name again. Mark unused code as unused rather than describing it as live. `docs/plans/documentation.md` has the full rule.
 
 ## How work is done

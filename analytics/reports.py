@@ -180,7 +180,7 @@ def work_split(period, today=None):
         warning = ("%s event%s worth %s cannot be placed: the client has no type set and "
                    "neither it nor the event has a Workday fund on file, so %s left out of "
                    "the external wear percentage." % (count, '' if count == 1 else 's', _dollars(amount),
-                                    'it is' if count == 1 else 'they are'))
+                                                      'it is' if count == 1 else 'they are'))
         if amount and everything:
             warning += (" Counting them all as departmental would make it %s%%; all as "
                         "student organizations, %s%%. Setting a type on the client's page "
