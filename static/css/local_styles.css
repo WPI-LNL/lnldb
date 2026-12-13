@@ -260,3 +260,7 @@ td .wmd-input { height: 100px; }
 .lnl-checkin-links a { padding: .25rem 0; }
 .lnl-bulk-result { font-size: var(--lnl-fs-title); font-weight: 600; }
 .lnl-bulk-checkin .form-control { min-height: 3.5rem; font-size: var(--lnl-fs-title); letter-spacing: .2em; }
+
+/* Event analytics: a chart drawn above the report table it comes from, and a short number box in a row of controls. */
+.lnl-report-chart { position: relative; height: 260px; }
+.lnl-form-inline .lnl-input-short { width: 6rem; }

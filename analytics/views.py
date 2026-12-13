@@ -1,15 +1,25 @@
 """Event analytics' pages. Each works out what the request asks for and answers with the page, or with the same figures
-as CSV; the figures themselves come from :mod:`analytics.reports`."""
+as CSV; the figures themselves come from :mod:`analytics.metrics` and :mod:`analytics.reports`.
+
+The controls live in the address, so a view can be bookmarked or sent: ``from`` and ``to`` (fiscal years, default the
+last three including this one), ``cutoff`` (the day of the year to compare years up to, default today's),
+``not_confirmed=1`` to count events not confirmed yet, and ``lnl_own=0`` to leave LNL's own events out."""
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from analytics import reports
-from finance.models import current_fiscal_year, fiscal_year_choices
+from analytics import metrics, reports
+from analytics.facts import BILLING_STATUSES, STAGE_WORDS, build_facts, charge_lines
+from analytics.models import ChargeKind, EquipmentType
+from events.models import BaseEvent, Category, ClientType, events_with_projection
+from events.visibility import visible_to
+from finance.models import current_fiscal_year, fiscal_year_bounds, fiscal_year_choices
 from finance.reports import parse_period
 
 VIEW = 'analytics.view_analytics'
+#: Where each page's Help link goes, under the docs site.
+HELP_PATH = 'help/analytics/reports.html'
 
 
 def chosen_fiscal_year(request):
@@ -36,6 +46,7 @@ def show(request, report, takes, **context):
         'csv_url': '?' + params.urlencode(),
         'fiscal_year_choices': fiscal_year_choices(),
         'printed_on': timezone.localtime(),
+        'HELP_PATH': HELP_PATH,
     })
     return render(request, 'analytics/report.html', context)
 
@@ -64,3 +75,109 @@ def activity(request):
     built = reports.activity_trends(fiscal_year, by, measure, timezone.localdate())
     return show(request, built, 'trend', fiscal_year=fiscal_year, trend_by=by, trend_measure=measure,
                 trend_groupings=reports.TREND_GROUPINGS.items(), trend_measures=reports.TREND_MEASURES.items())
+
+
+def _year(raw, default):
+    raw = (raw or '').strip()
+    return int(raw) if raw.isdigit() and 2000 < int(raw) < 2100 else default
+
+
+def analytics_options(request):
+    """The :class:`~analytics.metrics.Options` the address asks for."""
+    current = current_fiscal_year()
+    first, last = _year(request.GET.get('from'), current - 2), _year(request.GET.get('to'), current)
+    first, last = min(first, last), max(first, last)
+    raw = (request.GET.get('cutoff') or '').strip()
+    cutoff = int(raw) if raw.isdigit() and int(raw) <= 366 else None
+    return metrics.Options(first_fy=first, last_fy=last, cutoff_day=cutoff,
+                           include_not_confirmed=request.GET.get('not_confirmed') == '1',
+                           include_lnl_own=request.GET.get('lnl_own') != '0', today=timezone.localdate())
+
+
+def figures_for(request, options):
+    """The facts and charge lines for these years, with who may be named and which events carry the purple bar."""
+    facts = build_facts(options.first_fy, options.last_fy)
+    pks = [fact.pk for fact in facts]
+    options.visible = set(visible_to(request.user, BaseEvent.objects.filter(pk__in=pks)).values_list('pk', flat=True))
+    options.projection = events_with_projection(pks)
+    return facts, charge_lines(facts)
+
+
+def page(request, report, options, name, **context):
+    """An analytics page with its controls, or the same figures as CSV."""
+    if request.GET.get('format') == 'csv':
+        return csv_response(report)
+    params = request.GET.copy()
+    params['format'] = 'csv'
+    years = sorted(year for year, _ in fiscal_year_choices())
+    context.update({
+        'report': report, 'options': options, 'page_name': name, 'csv_url': '?' + params.urlencode(),
+        'years': [(year, 'FY%02d' % (year % 100)) for year in years], 'printed_on': timezone.localtime(),
+        'cutoff_now': options.cutoff, 'HELP_PATH': HELP_PATH,
+        'first_day': fiscal_year_bounds(options.first_fy)[0],
+    })
+    return render(request, 'analytics/page.html', context)
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def trends(request):
+    """The headline year by year, client types, service mix, fall and spring, billing status and the top clients."""
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    return page(request, metrics.trends(facts, lines, options), options, 'trends',
+                chart_data=metrics.chart_data(facts, lines, options),
+                projection_categories=list(Category.objects.filter(is_projection=True).values_list('name', flat=True)))
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def rentals(request):
+    """Hired-in gear by type and year, the other charge kinds, vendors, buy or rent, gear rented out, extras and the
+    biggest lines."""
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    return page(request, metrics.rentals(facts, lines, options), options, 'rentals',
+                chart_data=metrics.chart_data(facts, lines, options))
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def events(request):
+    """Every event in the years, one row each, filtered by client type, service, billing status, stage and whether it
+    counts."""
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    filters = {name: (request.GET.get(name) or '').strip()
+               for name in ('client_type', 'category', 'status', 'stage', 'counts')}
+    choices = {
+        'client_type': [(name, name) for name in ClientType.objects.values_list('name', flat=True)]
+        + [(metrics.NOT_CLASSIFIED, metrics.NOT_CLASSIFIED)],
+        'category': [(name, name) for name in Category.objects.values_list('name', flat=True)],
+        'status': [(status, status) for status in BILLING_STATUSES],
+        'stage': list(STAGE_WORDS.items()),
+        'counts': [('yes', 'Counted'), ('no', "Not counted")],
+    }
+    return page(request, metrics.events_table(facts, lines, options, filters), options, 'events', filters=filters,
+                filter_choices=_filter_rows(filters, choices, {
+                    'client_type': 'Client type', 'category': 'Service', 'status': 'Billing status',
+                    'stage': 'Stage', 'counts': 'Counts'}))
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def charges(request):
+    """Every charge line in the years, with its kind, equipment type, vendor and splits."""
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    filters = {name: (request.GET.get(name) or '').strip() for name in ('kind', 'equipment_type')}
+    choices = {'kind': [(name, name) for name in ChargeKind.objects.values_list('name', flat=True)],
+               'equipment_type': [(name, name) for name in EquipmentType.objects.values_list('name', flat=True)]}
+    return page(request, metrics.charges_table(facts, lines, options, filters), options, 'charges', filters=filters,
+                filter_choices=_filter_rows(filters, choices, {'kind': 'Kind', 'equipment_type': 'Equipment type'}))
+
+
+def _filter_rows(filters, choices, labels):
+    """``[(name, label, [(value, words, chosen)])]`` for the filter boxes."""
+    return [(name, labels[name], [(value, words, filters.get(name) == value) for value, words in choices[name]])
+            for name in labels]

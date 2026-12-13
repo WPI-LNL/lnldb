@@ -53,6 +53,28 @@ Event activity          terms or years, up to   Who the work was for, which serv
                                                 over term or year over year
 ======================  ======================  ==========================================
 
+The pages, each with its CSV download, all under ``analytics.view_analytics``:
+
+======================  ===========================================================================================
+Page                    What it shows
+======================  ===========================================================================================
+Trends (``/``)          The headline year by year (events held and booked, called off, SGA-funded, full price,
+                        pass-through, LNL work, charged, covered by SGA, average, and the same stretch of each
+                        year), client types, service mix, fall and spring, billing status and the top clients
+Rentals                 Hired-in gear by equipment type and year, every charge kind by year, vendors, buy or rent,
+                        LNL's gear rented out, extras, and the biggest hired-in lines
+Events                  Every event in the years, counted or not and why, filtered by client type, service,
+                        billing status, stage and whether it counts
+Charges                 Every charge line, with its kind, type, vendor, splits and who decided
+======================  ===========================================================================================
+
+The controls are in the address, so a view can be bookmarked: ``from`` and ``to`` (fiscal years, default the last
+three, this one included), ``cutoff`` (the day of each year the same stretch runs to, default today's),
+``not_confirmed=1`` and ``lnl_own=0``. A year still running is labelled "so far". Every table is a finance ``Report``
+drawn by ``finance/partials/_report_body.html``; a section can name a chart (``Section.chart``) that
+``static/js/analytics.js`` draws above its table from ``metrics.chart_data``, and a row of an event with projection
+carries the purple bar (``Row.projection``).
+
 Both were finance's reports until the analytics app was made. ``/db/finance/reports/work-split/`` and
 ``/db/finance/reports/activity/`` redirect to them, keeping the query string.
 

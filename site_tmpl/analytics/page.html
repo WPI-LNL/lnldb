@@ -1,0 +1,83 @@
+{# An event analytics report with its controls: the years, what counts, and the page's own filters. Prints as it reads. #}
+{% extends 'analytics/base_analytics.html' %}
+{% load finance_extras %}
+
+{% block page_head_class %}d-print-none{% endblock %}
+{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates %} &middot; {{ report.dates }}{% endif %}</span>{% endblock %}
+{% block page_actions %}
+    <a href="{{ csv_url }}" class="btn btn-outline-secondary">
+        <span class="bi bi-download"></span> Download CSV
+    </a>
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print();">
+        <span class="bi bi-printer"></span> Print
+    </button>
+{% endblock %}
+
+{% block page %}
+    <div class="fin-print-header">
+        <h3>Lens and Lights &middot; {{ report.title }}</h3>
+        <div>{{ report.period }}{% if report.dates %} ({{ report.dates }}){% endif %}</div>
+        <div class="text-body-secondary">
+            Printed {{ printed_on|date:"M j, Y" }}{% if request.user.get_full_name %} by {{ request.user.get_full_name }}{% endif %}
+        </div>
+    </div>
+
+    <div class="card d-print-none">
+        <div class="card-body">
+            <form method="get" class="lnl-form-inline">
+                <div class="mb-3">
+                    <label class="fw-normal" for="analytics-from">From</label>
+                    <select name="from" id="analytics-from" class="form-select">
+                        {% for value, label in years %}<option value="{{ value }}" {% if value == options.first_fy %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="fw-normal" for="analytics-to">to</label>
+                    <select name="to" id="analytics-to" class="form-select">
+                        {% for value, label in years %}<option value="{{ value }}" {% if value == options.last_fy %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                {% if page_name == 'trends' %}
+                    <div class="mb-3">
+                        <label class="fw-normal" for="analytics-cutoff">Same stretch to day</label>
+                        <input type="number" min="0" max="366" id="analytics-cutoff" name="cutoff" value="{{ options.cutoff }}" class="form-control lnl-input-short">
+                    </div>
+                {% endif %}
+                <div class="mb-3">
+                    <select name="not_confirmed" class="form-select" aria-label="Events not confirmed yet">
+                        <option value="0" {% if not options.include_not_confirmed %}selected{% endif %}>Held and booked events</option>
+                        <option value="1" {% if options.include_not_confirmed %}selected{% endif %}>And events not confirmed yet</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <select name="lnl_own" class="form-select" aria-label="LNL's own events">
+                        <option value="1" {% if options.include_lnl_own %}selected{% endif %}>With LNL's own events</option>
+                        <option value="0" {% if not options.include_lnl_own %}selected{% endif %}>Without LNL's own events</option>
+                    </select>
+                </div>
+                {% for name, label, choices in filter_choices %}
+                    <div class="mb-3">
+                        <select name="{{ name }}" class="form-select" aria-label="{{ label }}">
+                            <option value="">Any {{ label|lower }}</option>
+                            {% for value, words, chosen in choices %}<option value="{{ value }}" {% if chosen %}selected{% endif %}>{{ words }}</option>{% endfor %}
+                        </select>
+                    </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-outline-secondary">Apply</button>
+            </form>
+            <div class="text-body-secondary mt-2">
+                {% if page_name == 'trends' %}The same stretch compares each year up to that many days after its first day; today is day {{ cutoff_now }}.{% endif %}
+                The Event Production / Projection switch does not apply: films count under the Projection service.
+                <a href="https://lnldb.readthedocs.io/en/latest/{{ HELP_PATH }}">How these figures work</a>
+            </div>
+        </div>
+    </div>
+
+    {% include 'finance/partials/_report_body.html' %}
+
+    {% if chart_data %}
+        {{ chart_data|json_script:"analytics-chart-data" }}
+        {{ projection_categories|default_if_none:''|json_script:"analytics-projection" }}
+        <script src="{% asset 'js/analytics.js' %}"></script>
+    {% endif %}
+{% endblock %}

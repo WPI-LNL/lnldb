@@ -31,6 +31,9 @@
     {% for section in report.sections %}{% if not budget_form %}
         <div class="card fin-report-section">
             <div class="card-header"><span>{{ section.title }}</span></div>
+            {% if section.chart %}
+                <div class="card-body lnl-report-chart"><canvas id="chart-{{ section.chart }}" aria-label="{{ section.title }}, as a chart" role="img"></canvas></div>
+            {% endif %}
             <div class="lnl-table-wrap">
                 <table class="table table-hover lnl-table fin-report-table">
                     <thead>
@@ -42,7 +45,7 @@
                     </thead>
                     <tbody>
                         {% for row, cells in section.lines %}
-                            <tr {% if row.tone == 'muted' %}class="fin-report-muted"{% elif row.tone == 'danger' %}class="table-danger"{% endif %}>
+                            <tr class="{% if row.tone == 'muted' %}fin-report-muted{% elif row.tone == 'danger' %}table-danger{% endif %}{% if row.projection %} lnl-row-projection{% endif %}">
                                 {% for column, value in cells %}
                                     <td class="{% if column.is_numeric %}lnl-num{% endif %} {% if column.wraps %}fin-wrap{% endif %} {% if column.coloured and value %}{{ value|money_class }}{% endif %}">
                                         {% if column.key == row.link and row.url %}<a href="{{ row.url }}">{% include 'finance/_report_cell.html' %}</a>{% else %}{% include 'finance/_report_cell.html' %}{% endif %}

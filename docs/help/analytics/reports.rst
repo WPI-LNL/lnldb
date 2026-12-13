@@ -9,6 +9,17 @@ can see the finance books have it.
 ======================================  ==================  ===========================================================
 Report                                  Covers              Use it for
 ======================================  ==================  ===========================================================
+Trends                                  fiscal years        How each year compares: events held and booked, what they
+                                                            were worth at full price, what clients were charged and
+                                                            what SGA covered, by client type and by service, fall
+                                                            against spring, billing status and the top clients.
+Rentals                                 fiscal years        What was hired in, by sort of gear and year, from whom,
+                                                            and whether buying it would pay for itself. Also LNL's
+                                                            own gear rented out and the extras booked.
+Events                                  fiscal years        Every event, one a row, with its figures and whether it
+                                                            counts. Filter by client type, service or status.
+Charges                                 fiscal years        Every rental, one-off charge and multi-bill charge, with
+                                                            what it was for and who decided that.
 Student organizations and departments   a fiscal year, or   The value of LNL's work for each kind of client at full
                                         any dates           rates, whether billed or not, service by service: the
                                                             *external wear percentage*.
@@ -16,8 +27,22 @@ Event activity                          terms or years      What LNL is doing mo
                                                             over year: who for, which services and which clients.
 ======================================  ==================  ===========================================================
 
-Both include every confirmed show that has already run, whether or not anyone was billed. Events called off, tests and
-placeholders are left out.
+**What counts.** An event counts unless it was called off, its kind doesn't count in stats (tests and placeholders), or
+it was left out of analytics. The first four pages count events held and booked; pick *And events not confirmed yet*
+to count requests too. *Without LNL's own events* leaves those out. *Students and departments* and *Event activity*
+count only shows that have already run.
+
+**The years.** Pick the first and last fiscal year. A year still running is marked "so far". On Trends, *Same stretch
+to day* compares every year up to that many days after July 1, so this year so far is set against the same days of
+earlier years. It starts at today's.
+
+**Prices, not bills.** Every figure is what the events app prices an event at, frozen once it was quoted or billed. A
+bill typed wrong doesn't change a year. *Full price* is before the SGA-funded rule; *charged* is what the client is
+charged; the difference is what SGA covers. *Pass-through* is money passed on at cost: hired gear, its transport and
+film rights.
+
+**Hidden events** count in every total. A table that names events leaves out the ones you can't see, and says how
+many.
 
 *Event activity* has its own choices on the page: whether to compare terms or years, and whether to count events or add
 up what the work was worth. *Student organizations and departments* covers the fiscal year you pick, or any dates in the

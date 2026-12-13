@@ -22,7 +22,7 @@ STATIC_JS = os.path.join(REPO, 'static', 'js')
 #: Django admin's templates.
 SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
 #: Our own scripts; the vendored libraries in static/js are left alone.
-OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'formset_rows.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
+OWN_JS = ('analytics.js', 'budget.js', 'charts.js', 'encumbrance.js', 'formset_rows.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
           'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js')
 
 #: Bootstrap 3 and 4 class names with no meaning in Bootstrap 5.
