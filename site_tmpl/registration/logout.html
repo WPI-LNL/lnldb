@@ -1,15 +1,14 @@
-{% extends 'base.html' %}
+{% extends 'base_admin.html' %}
+{% comment %}
+    After logging out of a local account (accounts/urls.py).
+{% endcomment %}
 
-{% block nav %}
-    {% include "my.nav.html" %}
-{% endblock %}
+{% block title %}Signed out | Lens and Lights at WPI{% endblock %}
+{% block page_title %}You are now signed out{% endblock %}
+{% block page_sub %}Come again soon!{% endblock %}
 
-{% block content %}
-<div class="container card card-body bg-body-tertiary text-center lnl-measure">
-    <div class="col-md-12">
-        <h2 class="h3">You are now signed&nbsp;out</h2>
-        <p class="lead">Come again soon!<br></p>
+{% block page %}
+    <div class="lnl-narrow">
+        <a class="btn btn-outline-secondary w-100" href="{% url 'accounts:login' %}">Log in again</a>
     </div>
-</div>
-
 {% endblock %}

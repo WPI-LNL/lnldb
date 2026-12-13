@@ -1,18 +1,13 @@
-{% extends 'base.html' %}
+{% extends 'base_admin.html' %}
+{% comment %}
+    After logging out through Microsoft SSO (django_saml2_auth renders it).
+{% endcomment %}
 
-{% block nav %}
-    {% include "my.nav.html" %}
-{% endblock %}
+{% block title %}Signed out | Lens and Lights at WPI{% endblock %}
+{% block page_title %}You have been logged out successfully{% endblock %}
 
-{% block extras %}
-{% endblock %}
-
-{% block content %}
-<div class="container card card-body bg-body-tertiary text-center lnl-measure">
-    <div class="col-md-12">
-        <h2 class="h3">You have been logged out successfully</h2>
-        <p class="text-success-emphasis lead"><br><i class="bi bi-check-circle lnl-icon-3x"></i><br></p>
+{% block page %}
+    <div class="lnl-narrow">
+        <a class="btn btn-outline-secondary w-100" href="{% url 'accounts:login' %}">Log in again</a>
     </div>
-</div>
-
 {% endblock %}

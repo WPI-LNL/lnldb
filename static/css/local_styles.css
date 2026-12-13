@@ -69,29 +69,6 @@ footer {
     margin-top: 2em;
 }
 
-/* The banner at the top of the event and equipment pages (Bootstrap 3's "jumbotron"). */
-.lnl-jumbotron {
-    padding: 2rem 2.5rem;
-    margin-bottom: 1.5rem;
-    background-color: var(--bs-tertiary-bg);
-    border-radius: var(--bs-border-radius-lg);
-}
-
-@media print, (min-width: 768px) {
-    .lnl-jumbotron { padding: 3rem 4rem; }
-    .lnl-jumbotron h1, .lnl-jumbotron .h1 { font-size: 2.5rem; }
-}
-.lnl-jumbotron p { font-size: var(--lnl-fs-section); }
-
-.lnl-jumbotron .actions {
-    margin-top: -1rem;
-    max-width: 100%;
-}
-/* Bootstrap 3's button groups wrapped on a narrow screen; Bootstrap 5's don't. */
-.lnl-jumbotron .actions .btn-group {
-    flex-wrap: wrap;
-}
-
 input[type="file"] {
     height: auto;
 }
@@ -242,6 +219,10 @@ td .wmd-input { height: 100px; }
 .lnl-drag-col { width: 2.5rem; }
 .lnl-drag { cursor: grab; touch-action: none; }
 .lnl-dragging { opacity: .6; }
+/* A short form or message on its own: one column a phone's width, on every screen. */
+.lnl-narrow { max-width: 28rem; }
+.lnl-narrow .btn { min-height: 2.75rem; }
+
 /* Mostly opened on a phone at the venue: thumb-height buttons, and each event a whole row to tap. Boxes are 16px so
    a phone doesn't zoom in on them. */
 .lnl-checkin-form { max-width: 28rem; }

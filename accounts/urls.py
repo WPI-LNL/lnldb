@@ -67,21 +67,24 @@ urlpatterns = [
 
     # Password resets, for local accounts.
     re_path(r'^local/reset/', include(([
+        # Each view is given its template here: as an extra URL argument, as these once were, it is ignored and
+        # Django's admin pages show instead.
         re_path(r'^$', auth_views.PasswordResetView.as_view(
             success_url=reverse_lazy('accounts:reset:sent'),
             from_email=settings.DEFAULT_FROM_ADDR,
-            email_template_name='registration/password_reset_email.txt'
-        ), {'template_name': 'registration/reset_password.html'}, name='start'),
+            email_template_name='registration/password_reset_email.txt',
+            template_name='registration/reset_password.html'
+        ), name='start'),
 
         re_path(r'^confirm/(?P<uidb64>[0-9A-Za-z]+)-(?P<token>.+)/$', auth_views.PasswordResetConfirmView.as_view(
-            success_url=reverse_lazy('accounts:reset:done')),
-            {'template_name': 'registration/reset_password_form.html'}, name='confirm'),
+            success_url=reverse_lazy('accounts:reset:done'), template_name='registration/reset_password_form.html'),
+            name='confirm'),
 
-        re_path(r'^sent/$', auth_views.PasswordResetDoneView.as_view(),
-            {'template_name': 'registration/reset_password_sent.html'}, name='sent'),
+        re_path(r'^sent/$', auth_views.PasswordResetDoneView.as_view(
+            template_name='registration/reset_password_sent.html'), name='sent'),
 
-        re_path(r'^done/$', auth_views.PasswordResetCompleteView.as_view(),
-            {'template_name': 'registration/reset_password_finished.html'}, name='done'),
+        re_path(r'^done/$', auth_views.PasswordResetCompleteView.as_view(
+            template_name='registration/reset_password_finished.html'), name='done'),
     ], 'accounts'), namespace="reset")),
 
 ]

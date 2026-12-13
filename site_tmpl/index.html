@@ -1,34 +1,19 @@
-{% extends 'base.html' %}
-{% block content %}    
-<div class="row">
+{% extends 'base_admin.html' %}
+{% comment %}
+    The landing page at /welcome/ (events.views.indices.index), for anyone: where to ask for a show, your account, and
+    for members, Home.
+{% endcomment %}
 
-    <div class="col-md-12">
-        <div class="lnl-jumbotron">
-            <h2>Welcome to the LNL database</h2>
-            <p>Your next great experience starts here!</p>
-        </div>
+{% block title %}Welcome | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Welcome to the LNL database{% endblock %}
+{% block page_sub %}Your next great experience starts here!{% endblock %}
 
-        <div class="row text-center mx-auto">
-            <div {% if request.user.is_lnl %}class="col-md-4" {% else %}class="col-md-6"{% endif %}>
-                <h2>Workorders</h2>
-
-                <p><a class="btn btn-primary" href="/workorder">Submit a workorder</a></p>
-            </div><!--/span-->
-
-            <div {% if request.user.is_lnl %}class="col-md-4" {% else %}class="col-md-6"{% endif %}>
-                <h2>Your account</h2>
-                <p><a class="btn btn-outline-secondary" href="{% url "accounts:me" %}">View profile</a></p>
-            </div><!--/span-->
-
-            {% if request.user.is_lnl %}
-            <div class="col-md-4">
-                <h2>Dashboard</h2>
-                <p><a class="btn btn-outline-secondary" href="{% url "home" %}">Open my work</a></p>
-            </div><!--/span-->
-            {% endif %}
-        </div><!--/row-->
-         
-    </div><!--/span-->
-</div><!--/row-->
-<hr>
+{% block page %}
+    <ul class="lnl-links lnl-narrow">
+        <li><a href="/workorder">Submit a workorder</a></li>
+        <li><a href="{% url 'accounts:me' %}">View profile</a></li>
+        {% if request.user.is_lnl %}
+            <li><a href="{% url 'home' %}">Open my work</a></li>
+        {% endif %}
+    </ul>
 {% endblock %}
