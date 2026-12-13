@@ -357,8 +357,12 @@ Possible because of the overhaul, not in the prototype, and not in any phase abo
 
 The proposed answers were built; each is the maintainer's to confirm or change.
 
-- A10: no client type for one event. A7: the three events the prototype left out are loaded as exclusions; giving them a kind that doesn't count would also take them out of finance's figures. A6: client types, charge kinds and equipment types are admin lists.
-- Who edits: `edit_analytics` went to the same groups as `view_analytics`, which on the copies of production is the Officer group alone. Setting a client's type moves finance's figures, so it may belong to fewer people.
-- Events not confirmed yet are left out by default.
+- A10: no client type for one event. A6: client types, charge kinds and equipment types are admin lists.
+
+Decided by the maintainer on 2026-12-13:
+
+- **Who edits:** the Officer group, as built (the same people who read finance's books).
+- **A7:** the events the prototype left out are given the Test / Joke kind by hand, which takes them out of finance's figures too, rather than being left out of analytics alone. The private choices file no longer loads them as exclusions; exclusions stay for a real event with a junk charge.
+- **Events not confirmed yet** stay out by default, as built.
 - Still the maintainer's to supply: the breakdowns of the mixed packages (typed on the Split page), a look through the loaded client types on the Clients page (*Loaded, not looked at*), and purchase prices for buy or rent on the Equipment page.
 
