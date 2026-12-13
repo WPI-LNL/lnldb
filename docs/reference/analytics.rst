@@ -26,6 +26,9 @@ Module                                  What it holds
 :mod:`analytics.models`                 The charge lists, the rules, each line's classification and splits, and the
                                         events left out
 :mod:`analytics.classify`               What a charge line is: the rules read in order, and keeping stored rows in step
+:mod:`analytics.facts`                  Every event in a span of years with its figures, and every charge line
+:mod:`analytics.metrics`                One function per report, from the facts to a finance ``Report``
+``tools/checks/check_analytics.py``     The check against figures someone already trusts
 :mod:`analytics.signals`                Classifying a line when it is saved, and keeping a person's choices on a copy
 ``analytics/management/commands/``      ``classify_charges`` and ``load_analytics_choices``
 :mod:`analytics.reports`                The reports, as finance's ``Report`` objects, so finance's tables draw them and
@@ -164,6 +167,54 @@ doesn't match, marks the client types it sets as *loaded* (so the Clients page c
 at), never overwrites a type set by hand, and is safe to run twice. Its docstring shows the file's shape with invented
 rows. :doc:`../develop/deploy` says when it is run.
 
+Which events count, and their figures
+-------------------------------------
+
+:func:`analytics.facts.build_facts` loads every event that starts in a span of fiscal years, both event models, each in
+one go with what it is priced from, so the number of queries doesn't grow with the number of events
+(``analytics.tests.test_facts`` holds it to that). Each becomes an ``EventFact``:
+
+=====================  ===========================================================================================
+Figure                 Where it comes from
+=====================  ===========================================================================================
+Payer                  The multi-bill's *Bill to* when it went out on one, else ``finance.models.client_of``
+Client type            ``finance.models.client_type_answer``: the group finance sums by, the finer type, and where
+                       it came from
+Full price             ``cost_total_pre_sga``, worked out in bulk by ``finance.activity.event_price_parts``
+Charged                ``cost_total``, the same way. On an SGA-funded event LNL's own services come to $0
+Covered by SGA         Full price less charged
+Service value          Each service and extra after its share of discounts and fees (``finance.activity.Line.net``)
+Pass-through           Charge lines of a kind marked ``pass_through``
+LNL work               Full price less pass-through
+Billing status         Paid, billed and unpaid, not billed, no bill needed, not billable (a kind with ``billable``
+                       off), cancelled, or cancelled with its costs billed: from the latest bill or multi-bill
+Stage                  Held (Happened, Reviewed, Closed, or Confirmed and over), booked (Confirmed, still to come),
+                       not confirmed (Expected, Requested, Accepted), or called off
+Half, day of the year  Fall is the fiscal year's first six months. The day of the year compares the same stretch
+=====================  ===========================================================================================
+
+An event **counts** when its kind has ``counts_in_stats``, it wasn't called off (``events.states.NOT_OFF``), and it has
+no ``EventExclusion``. The pages count held and booked events, and events not confirmed yet only when asked. Prices
+are added up, never bill amounts, so a bill typed wrong can't move a year. On the old discount system rentals aren't in
+an event's price (a known oddity in the events reference); the full price follows the model, and the rentals still
+count as hired-in spend.
+
+:func:`analytics.facts.charge_lines` gives every charge line with its kind, type, vendor and splits: the stored
+classification, or what the rules make of a line nobody has classified, worked out for the page and never saved. A
+multi-bill's own charges count once, in the fiscal year of the bill's earliest event.
+
+:mod:`analytics.metrics` turns these into reports, one function each, with no HTML in them: the pages, the CSV and the
+spreadsheet all read them. An event someone can't see (``events.visibility.visible_to``) is counted in every total,
+and a table that names events leaves it out and says how many it left out.
+
+Checking against trusted figures
+--------------------------------
+
+``tools/checks/check_analytics.py`` copies a database into ``runtime/checks/``, migrates the copy, loads a choices file
+and classifies every line, then compares each fiscal year's headline figures with expected ones and prints each
+difference. It was built to hold analytics to the spreadsheet the analysis started as; both files are kept out of git
+because they hold real names and figures.
+
 Modules
 -------
 
@@ -177,6 +228,12 @@ Modules
     :members:
 
 .. automodule:: analytics.classify
+    :members:
+
+.. automodule:: analytics.facts
+    :members:
+
+.. automodule:: analytics.metrics
     :members:
 
 .. automodule:: analytics.views

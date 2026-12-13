@@ -17,7 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from events.models import (Discount, DiscountPrice, EventArbitrary, Extra, ExtraInstance, ExtraPrice, Fee, FeePrice,
                            Lighting, Pricelist, Rental, Service, ServiceInstance, ServicePrice, Sound)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
-from finance.activity import _allocate
+from finance.activity import PriceBook, _allocate, event_price_parts
 from finance.calculators import event_prices
 from finance.models import money
 
@@ -105,6 +105,9 @@ class EventPriceTests(Catalogue, TestCase):
         for event in events:
             model = type(event).objects.get(pk=event.pk)
             self.assertEqual(prices[event.pk], money(model.cost_total), event.event_name)
+            full = event_price_parts(model, PriceBook()).full
+            self.assertEqual(money(full), money(getattr(model, 'cost_total_pre_sga', model.cost_total)),
+                             event.event_name)
         return prices
 
     def extras(self, event):

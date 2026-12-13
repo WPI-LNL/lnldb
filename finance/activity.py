@@ -19,6 +19,7 @@ and event analytics (``analytics/work.py``) prices every show in a stretch of
 time with it.
 """
 import decimal
+from collections import namedtuple
 
 from finance.models import ZERO, money
 
@@ -195,11 +196,26 @@ def event_price(event, book):
     show's discount is not rounded. ``finance.tests.test_activity``
     holds it to the model.
     """
+    return event_price_parts(event, book).charged
+
+
+#: A show's full price before the SGA-funded rule (``cost_total_pre_sga``) and
+#: what it is charged (``cost_total``).
+Price = namedtuple('Price', 'full charged')
+
+
+def event_price_parts(event, book, lines=None):
+    """
+    :func:`event_price`, with the full price beside it: a :data:`Price`.
+    ``lines`` are the show's priced lines when the caller already has them.
+    A 2012 show has no SGA-funded rule, so the two are the same.
+    """
     from events.models import Event, Event2019
 
     oneoffs = sum((fee.totalcost for fee in event.arbitraryfees.all()), ZERO)
     if isinstance(event, Event2019):
-        services = sum((line.net for line in lines_2019(event, book)), ZERO)
+        lines = lines_2019(event, book) if lines is None else lines
+        services = sum((line.net for line in lines), ZERO)
         rentals = list(event.rentals.all())
         # The original discount never charged for hired gear, so there is no fee to take back off.
         rental_fee = rental_fee_of(event, rentals) if event.uses_new_discounts else ZERO
@@ -209,8 +225,8 @@ def event_price(event, book):
         else:
             before_sga = services + oneoffs
         if event.is_sga_funded:
-            return before_sga - services - rental_fee
-        return before_sga
+            return Price(before_sga, before_sga - services - rental_fee)
+        return Price(before_sga, before_sga)
     if isinstance(event, Event):
         total = sum((service.base_cost for service in (event.lighting, event.sound, event.projection)
                      if service is not None), ZERO)
@@ -222,8 +238,9 @@ def event_price(event, book):
         if event.lighting is not None and event.sound is not None:
             total -= (decimal.Decimal(event.sound.base_cost + event.lighting.base_cost)
                       * OLD_DISCOUNT_RATE)
-        return total + oneoffs
-    return getattr(event, 'cost_total', ZERO)
+        return Price(total + oneoffs, total + oneoffs)
+    total = getattr(event, 'cost_total', ZERO)
+    return Price(total, total)
 
 
 def rental_fee_of(event, rentals):

@@ -1,0 +1,747 @@
+"""
+Event analytics' figures: one function per report, from the facts (:mod:`analytics.facts`) to a finance
+:class:`~finance.reports.Report`.
+
+Nothing here draws HTML or writes a spreadsheet. The pages, the CSV downloads and the spreadsheet all read these
+reports, so they can't disagree. Each takes the facts, the charge lines and the :class:`Options` a page was asked for.
+
+A figure follows the site's rule: ``None`` is a cell that doesn't apply (a grey dash), ``UNKNOWN`` one not known
+(``?``), and money going out or below zero is below zero.
+"""
+import datetime
+from collections import OrderedDict, defaultdict
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from django.urls import reverse
+from django.utils import timezone
+
+from analytics.facts import (BILLING_STATUSES, BOOKED, CALLED_OFF, HELD, NOT_CONFIRMED, NOT_COUNTED_LEFT_OUT,
+                             STAGE_WORDS, counted, splits_by_type)
+from analytics.models import ChargeKind
+from finance.activity import Line
+from finance.calculators import _percent
+from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, money
+from finance.reports import UNKNOWN, Column, Report, Row, Section, Stat, _short
+
+RENTED_IN, GEAR_OUT, RENTAL_FEE = ChargeKind.RENTED_IN, ChargeKind.GEAR_OUT, ChargeKind.RENTAL_FEE
+NOT_CLASSIFIED = 'Not classified'
+#: How many rows the "top" tables list.
+TOP = 20
+
+
+@dataclass
+class Options:
+    """What a page asked for: the fiscal years, the day of the year to compare years up to, and what counts."""
+    first_fy: int
+    last_fy: int
+    cutoff_day: int = None
+    include_not_confirmed: bool = False
+    include_lnl_own: bool = True
+    today: datetime.date = field(default_factory=timezone.localdate)
+    visible: object = None  # pks of events the person may see by name; None for all
+    projection: set = field(default_factory=set)  # pks of events with projection, for the purple bar
+
+    @property
+    def years(self):
+        return list(range(self.first_fy, self.last_fy + 1))
+
+    @property
+    def cutoff(self):
+        """Days into each fiscal year to compare up to: as asked, else today's."""
+        if self.cutoff_day is not None:
+            return self.cutoff_day
+        return (self.today - fiscal_year_bounds(fiscal_year_for(self.today))[0]).days
+
+    def label(self, year):
+        """``FY27``, or ``FY27 so far`` while it runs."""
+        first, last = fiscal_year_bounds(year)
+        if first <= self.today <= last:
+            return '%s so far' % _short(year)
+        return _short(year)
+
+    def complete(self, year):
+        """Whether the fiscal year has ended."""
+        return fiscal_year_bounds(year)[1] < self.today
+
+    @property
+    def period(self):
+        if self.first_fy == self.last_fy:
+            return self.label(self.first_fy)
+        return '%s to %s' % (_short(self.first_fy), self.label(self.last_fy))
+
+    @property
+    def file_part(self):
+        return ('%s-%s' % (_short(self.first_fy), _short(self.last_fy))).lower()
+
+
+def type_name(fact):
+    """The client type a fact counts under: the finer type's name, or not classified."""
+    return fact.client_type.type.name if fact.client_type.type is not None else NOT_CLASSIFIED
+
+
+def _wanted(facts, options):
+    """The facts a report counts: counted, in the years asked for, with or without LNL's own."""
+    years = set(options.years)
+    out = [fact for fact in counted(facts, options.include_not_confirmed) if fact.fiscal_year in years]
+    if not options.include_lnl_own:
+        out = [fact for fact in out if fact.group != ClientType.INTERNAL]
+    return out
+
+
+def _counted_lines(lines, options, wanted):
+    """Charge lines that count: on a counted event, or a multi-bill's whose earliest event counts."""
+    keep = {fact.pk for fact in wanted}
+    return [line for line in lines if line.fact is not None and line.fact.pk in keep]
+
+
+def _by_year(items, key=lambda item: item.fiscal_year):
+    out = defaultdict(list)
+    for item in items:
+        out[key(item)].append(item)
+    return out
+
+
+def _sum(values):
+    return sum(values, ZERO)
+
+
+def _kind_purpose_lines(lines, test):
+    return [line for line in lines if line.kind is not None and test(line.kind)]
+
+
+def _year_columns(options, kind, change=True, key='y'):
+    columns = [Column('%s%s' % (key, year), options.label(year), kind) for year in options.years]
+    if change and len(options.years) > 1:
+        columns.append(Column('change', 'Change', kind, signed=True,
+                              title='The last year less the one before it'))
+    return columns
+
+
+def _year_row(label, values, options, change=True, key='y', **row):
+    """A row with one cell for each year from ``values`` (``{year: value}``), and the change over the last year."""
+    cells = {'line': label}
+    for year in options.years:
+        cells['%s%s' % (key, year)] = values.get(year)
+    years = options.years
+    if change and len(years) > 1:
+        last, before = values.get(years[-1]), values.get(years[-2])
+        cells['change'] = last - before if last is not None and before is not None else None
+    return Row(cells, **row)
+
+
+# ---------------------------------------------------------------------------
+# The figures the check against the prototype reads
+# ---------------------------------------------------------------------------
+
+def year_figures(facts, lines, options):
+    """``{year: {figure: value}}`` for the headline: what the check against the prototype compares."""
+    wanted = _wanted(facts, options)
+    mine = _counted_lines(lines, options, wanted)
+    out = {}
+    for year in options.years:
+        shows = [fact for fact in wanted if fact.fiscal_year == year]
+        year_lines = [line for line in mine if line.fiscal_year == year]
+        out[year] = {
+            'events': len(shows),
+            'full_price': _sum(fact.full_price for fact in shows),
+            'charged': _sum(fact.charged for fact in shows),
+            'pass_through': _sum(line.amount for line in _kind_purpose_lines(year_lines, lambda k: k.pass_through)),
+            'student_events': sum(1 for fact in shows if fact.client_type.type is not None
+                                  and fact.client_type.type.purpose == ClientType.STUDENT_ORG),
+            'department_events': sum(1 for fact in shows if fact.client_type.type is not None
+                                     and fact.client_type.type.purpose == ClientType.DEPARTMENT),
+            'rented_in': _purpose_total(year_lines, RENTED_IN),
+            'rental_fee': _purpose_total(year_lines, RENTAL_FEE),
+            'gear_out': _purpose_total(year_lines, GEAR_OUT),
+        }
+    return out
+
+
+def _purpose_total(lines, purpose):
+    return _sum(line.amount for line in _kind_purpose_lines(lines, lambda k: k.purpose == purpose))
+
+
+# ---------------------------------------------------------------------------
+# 1. The headline, year by year
+# ---------------------------------------------------------------------------
+
+def headline(facts, lines, options):
+    wanted = _wanted(facts, options)
+    mine = _counted_lines(lines, options, wanted)
+    by_year, lines_by_year = _by_year(wanted), _by_year(mine)
+    years = options.years
+    called_off = [fact for fact in facts if fact.stage == CALLED_OFF and fact.why_not != NOT_COUNTED_LEFT_OUT
+                  and fact.event.kind.counts_in_stats and fact.fiscal_year in years]
+
+    def per_year(make):
+        return {year: make(by_year.get(year, []), lines_by_year.get(year, [])) for year in years}
+
+    money_rows = [
+        ('Full price', lambda shows, ls: _sum(f.full_price for f in shows),
+         "Services, extras, discounts, fees, rentals with LNL's fee, and one-off charges"),
+        ('Pass-through', lambda shows, ls: _sum(line.amount for line in ls if line.kind and line.kind.pass_through),
+         'Hired-in gear, its transport and film rights: passed on at cost'),
+        ('LNL work', lambda shows, ls: _sum(f.full_price for f in shows) - _sum(
+            line.amount for line in ls if line.kind and line.kind.pass_through), 'Full price less pass-through'),
+        ('Charged to clients', lambda shows, ls: _sum(f.charged for f in shows),
+         "What clients are charged: an SGA-funded event pays only its rentals and one-off charges"),
+        ('Covered by SGA', lambda shows, ls: _sum(f.covered_by_sga for f in shows), 'Full price less charged'),
+        ('Average full price', lambda shows, ls: money(_sum(f.full_price for f in shows) / len(shows))
+         if shows else None, 'Full price over events'),
+    ]
+    count_rows = [
+        ('Events', lambda shows, ls: len(shows), 'Counted events'),
+        ('Held', lambda shows, ls: sum(1 for f in shows if f.stage == HELD), 'Happened, reviewed or closed'),
+        ('Booked', lambda shows, ls: sum(1 for f in shows if f.stage == BOOKED), 'Confirmed, still to come'),
+    ]
+    if options.include_not_confirmed:
+        count_rows.append(('Not confirmed', lambda shows, ls: sum(1 for f in shows if f.stage == NOT_CONFIRMED),
+                           'Expected, requested or accepted'))
+    count_rows += [
+        ('SGA-funded', lambda shows, ls: sum(1 for f in shows if f.sga_funded), 'Events SGA funds in full'),
+    ]
+    columns = [Column('line', 'Line')] + _year_columns(options, Column.NUMBER)
+    money_columns = [Column('line', 'Line')] + _year_columns(options, Column.MONEY)
+    counts = [_year_row(label, per_year(make), options, note=note) for label, make, note in count_rows]
+    counts.append(_year_row('Called off', {year: sum(1 for f in called_off if f.fiscal_year == year)
+                                           for year in years}, options, note='Cancelled or declined, not counted'))
+    money_lines = [_year_row(label, per_year(make), options, note=note) for label, make, note in money_rows]
+
+    # The same stretch of each year, so a year still running is compared with the same days of the others.
+    cutoff = options.cutoff
+    same = _by_year([fact for fact in wanted if fact.day_of_year <= cutoff])
+    stretch = 'Day 0 to day %s of each year' % cutoff
+    counts.append(_year_row('Events, same stretch', {y: len(same.get(y, [])) for y in years}, options, note=stretch))
+    money_lines += [
+        _year_row('Full price, same stretch', {y: _sum(f.full_price for f in same.get(y, [])) for y in years},
+                  options, note=stretch),
+        _year_row('Charged, same stretch', {y: _sum(f.charged for f in same.get(y, [])) for y in years}, options,
+                  note=stretch),
+    ]
+    sections = [Section('Events', counts, columns=columns), Section('Money', money_lines, columns=money_columns)]
+    stats = []
+    if years:
+        last = by_year.get(years[-1], [])
+        stats = [
+            Stat('Events, %s' % options.label(years[-1]), len(last), kind=Column.NUMBER),
+            Stat('Full price, %s' % options.label(years[-1]), _sum(f.full_price for f in last)),
+            Stat('Charged, %s' % options.label(years[-1]), _sum(f.charged for f in last)),
+        ]
+    return Report('trends', 'Trends', options.period, _dates(options), options.file_part, columns, sections, stats,
+                  notes=notes(options))
+
+
+def _dates(options):
+    """``Jul 2024 – Jun 2027``: the months the fiscal years cover."""
+    first, last = fiscal_year_bounds(options.first_fy)[0], fiscal_year_bounds(options.last_fy)[1]
+    return '%s %s – %s %s' % (first.strftime('%b'), first.year, last.strftime('%b'), last.year)
+
+
+def notes(options):
+    out = [
+        "An event counts when its kind counts in stats, it wasn't called off, and nobody left it out. "
+        + ("Events not confirmed yet are counted." if options.include_not_confirmed else
+           "Held and booked events count; events not confirmed yet don't."),
+        "Full price is what the events app prices an event at before the SGA-funded rule, at its frozen prices once "
+        "it was quoted or billed. Prices, not bills, are what is added up, so a bill typed wrong can't move a year.",
+        "A client's type is the one set on its page, or else its Workday fund decides.",
+        "A multi-bill's own charges count once, in the year of the bill's earliest event.",
+    ]
+    if not options.include_lnl_own:
+        out.append("LNL's own events are left out.")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 2. Client types
+# ---------------------------------------------------------------------------
+
+def client_types(facts, lines, options):
+    wanted = _wanted(facts, options)
+    names = _type_order(wanted)
+    columns = [Column('type', 'Client type'), Column('events', 'Events', Column.NUMBER),
+               Column('events_share', 'Share of events', Column.PERCENT),
+               Column('full', 'Full price', Column.MONEY), Column('full_share', 'Share', Column.PERCENT),
+               Column('charged', 'Charged', Column.MONEY), Column('charged_share', 'Share', Column.PERCENT),
+               Column('average', 'Average full price', Column.MONEY)]
+    sections = []
+    for year in options.years:
+        shows = [fact for fact in wanted if fact.fiscal_year == year]
+        groups = _by_year(shows, key=type_name)
+        events, full, charged = len(shows), _sum(f.full_price for f in shows), _sum(f.charged for f in shows)
+        rows = []
+        for name in names:
+            mine = groups.get(name, [])
+            if not mine:
+                continue
+            mine_full, mine_charged = _sum(f.full_price for f in mine), _sum(f.charged for f in mine)
+            rows.append(Row({'type': name, 'events': len(mine), 'events_share': _percent(len(mine), events),
+                             'full': mine_full, 'full_share': _percent(mine_full, full),
+                             'charged': mine_charged, 'charged_share': _percent(mine_charged, charged),
+                             'average': money(mine_full / len(mine))}))
+        total = Row({'type': 'All events', 'events': events, 'full': full, 'charged': charged,
+                     'average': money(full / events) if events else None})
+        sections.append(Section(options.label(year), rows, total, empty="No events this year."))
+    return Report('client-types', 'Client types', options.period, _dates(options), options.file_part, columns,
+                  sections, notes=notes(options))
+
+
+def _type_order(facts):
+    from events.models import ClientType as ClientTypeRow
+    known = list(ClientTypeRow.objects.values_list('name', flat=True))
+    seen = {type_name(fact) for fact in facts}
+    return [name for name in known if name in seen] + sorted(seen - set(known) - {NOT_CLASSIFIED}) + \
+        ([NOT_CLASSIFIED] if NOT_CLASSIFIED in seen else [])
+
+
+# ---------------------------------------------------------------------------
+# 3. Service mix
+# ---------------------------------------------------------------------------
+
+def _categories():
+    from events.models import Category
+    return list(Category.objects.order_by('order', 'name').values_list('name', flat=True))
+
+
+def service_mix(facts, lines, options):
+    wanted = _wanted(facts, options)
+    categories = _categories()
+    columns = [Column('category', 'Service'), Column('events', 'Events booking it', Column.NUMBER),
+               Column('events_share', 'Share of events', Column.PERCENT),
+               Column('value', 'Service value', Column.MONEY), Column('value_share', 'Share of value', Column.PERCENT),
+               Column('student', 'Student organization events', Column.NUMBER),
+               Column('department', 'Department and external events', Column.NUMBER)]
+    sections = []
+    for year in options.years:
+        shows = [fact for fact in wanted if fact.fiscal_year == year]
+        value = _sum(f.value for f in shows)
+        names = categories + sorted({c for f in shows for c in f.categories} - set(categories))
+        rows = []
+        for name in names:
+            using = [f for f in shows if name in f.categories]
+            if not using:
+                continue
+            mine = _sum(f.value_in(name) for f in using)
+            rows.append(Row({'category': name, 'events': len(using), 'events_share': _percent(len(using), len(shows)),
+                             'value': mine, 'value_share': _percent(mine, value),
+                             'student': sum(1 for f in using if f.group == ClientType.STUDENT_ORG),
+                             'department': sum(1 for f in using if f.group == ClientType.DEPARTMENT)}))
+        total = Row({'category': 'All events', 'events': len(shows), 'value': value,
+                     'student': sum(1 for f in shows if f.group == ClientType.STUDENT_ORG),
+                     'department': sum(1 for f in shows if f.group == ClientType.DEPARTMENT)})
+        sections.append(Section(options.label(year), rows, total, empty="No service was booked this year."))
+    return Report('service-mix', 'Service mix', options.period, _dates(options), options.file_part, columns, sections,
+                  notes=notes(options) + [
+                      "Service value is each service and extra after its share of the event's discounts and fees, so "
+                      "the services add up to the event's value to the cent. An event books a service when any "
+                      "service or extra in its category is on it."])
+
+
+# ---------------------------------------------------------------------------
+# 4. Fall and spring
+# ---------------------------------------------------------------------------
+
+def halves(facts, lines, options):
+    wanted = _wanted(facts, options)
+    columns = [Column('half', 'Half'), Column('events', 'Events', Column.NUMBER),
+               Column('full', 'Full price', Column.MONEY),
+               Column('student', 'Student organization events', Column.NUMBER),
+               Column('department', 'Department and external events', Column.NUMBER)]
+    rows = []
+    for year in options.years:
+        for half in ('Fall', 'Spring'):
+            shows = [f for f in wanted if f.fiscal_year == year and f.half == half]
+            rows.append(Row({'half': '%s %s' % (options.label(year), half.lower()), 'events': len(shows),
+                             'full': _sum(f.full_price for f in shows),
+                             'student': sum(1 for f in shows if f.group == ClientType.STUDENT_ORG),
+                             'department': sum(1 for f in shows if f.group == ClientType.DEPARTMENT)}))
+    return Report('halves', 'Fall and spring', options.period, _dates(options), options.file_part, columns,
+                  [Section('Fall and spring', rows)],
+                  notes=["Fall is the first six months of the fiscal year, spring the rest."])
+
+
+# ---------------------------------------------------------------------------
+# 5. Billing status
+# ---------------------------------------------------------------------------
+
+def billing(facts, lines, options):
+    years = set(options.years)
+    shows = [f for f in facts if f.fiscal_year in years and f.event.kind.counts_in_stats
+             and f.why_not != NOT_COUNTED_LEFT_OUT and (options.include_not_confirmed or f.stage != NOT_CONFIRMED)]
+    columns = [Column('line', 'Status')]
+    for year in options.years:
+        columns += [Column('n%s' % year, '%s events' % options.label(year), Column.NUMBER),
+                    Column('c%s' % year, '%s charged' % options.label(year), Column.MONEY)]
+    rows = []
+    for status in BILLING_STATUSES:
+        cells = {'line': status}
+        mine = [f for f in shows if f.billing_status == status]
+        if not mine:
+            continue
+        for year in options.years:
+            those = [f for f in mine if f.fiscal_year == year]
+            cells['n%s' % year], cells['c%s' % year] = len(those), _sum(f.charged for f in those)
+        rows.append(Row(cells))
+    return Report('billing', 'Billing status', options.period, _dates(options), options.file_part, columns,
+                  [Section('Billing status', rows, empty="No events in these years.")],
+                  notes=["Charged is the price, not what the bill says. A cancelled event whose costs were still "
+                         "billed has a line of its own."])
+
+
+# ---------------------------------------------------------------------------
+# 6. Top clients
+# ---------------------------------------------------------------------------
+
+def top_clients(facts, lines, options):
+    wanted = [f for f in _wanted(facts, options) if f.group != ClientType.INTERNAL]
+    clients, by_client = {}, defaultdict(list)
+    for fact in wanted:
+        key = fact.payer.pk if fact.payer is not None else None
+        clients[key] = fact.payer
+        by_client[key].append(fact)
+    ranked = sorted(by_client, key=lambda key: (-_sum(f.full_price for f in by_client[key]),
+                                                clients[key].name if clients[key] else ''))
+    columns = [Column('client', 'Client'), Column('type', 'Type')]
+    for year in options.years:
+        columns += [Column('n%s' % year, '%s events' % options.label(year), Column.NUMBER),
+                    Column('f%s' % year, '%s full price' % options.label(year), Column.MONEY)]
+    rows = []
+    for key in ranked[:TOP]:
+        mine = by_client[key]
+        cells = {'client': clients[key].name if clients[key] else 'No client on file', 'type': type_name(mine[0])}
+        for year in options.years:
+            those = [f for f in mine if f.fiscal_year == year]
+            cells['n%s' % year], cells['f%s' % year] = len(those), _sum(f.full_price for f in those)
+        rows.append(Row(cells, url=reverse('orgs:detail', args=[key]) if key else None))
+    return Report('top-clients', 'Top clients', options.period, _dates(options), options.file_part, columns,
+                  [Section('The %s clients with the highest full price' % TOP, rows, empty="No events.")],
+                  notes=["LNL's own events are left out. The client is who paid: a multi-bill's Bill to, else the "
+                         "event's payer, else its first client."])
+
+
+# ---------------------------------------------------------------------------
+# 7. Rentals and buy or rent
+# ---------------------------------------------------------------------------
+
+def _gear_lines(lines, test):
+    return [line for line in lines if line.kind is not None and test(line.kind)]
+
+
+def _type_rows(gear, options, count=True):
+    """Spend by equipment type and year, with times hired and distinct events: a split counts toward its own types."""
+    spend, times, events = defaultdict(lambda: defaultdict(lambda: ZERO)), defaultdict(int), defaultdict(set)
+    names = {}
+    for line in gear:
+        for kind_type, amount in splits_by_type(line):
+            name = kind_type.name if kind_type is not None else 'Other'
+            names[name] = kind_type.order if kind_type is not None else 999
+            spend[name][line.fiscal_year] += amount
+            times[name] += 1
+            if line.fact is not None:
+                events[name].add(line.fact.pk)
+    rows = []
+    for name in sorted(spend, key=lambda n: (-_sum(spend[n].values()), names[n], n)):
+        row = _year_row(name, dict(spend[name]), options)
+        if count:
+            row.cells['times'], row.cells['events'] = times[name], len(events[name])
+        rows.append(row)
+    return rows
+
+
+def rentals(facts, lines, options):
+    wanted = _wanted(facts, options)
+    mine = _counted_lines(lines, options, wanted)
+    sections = []
+
+    rented = _gear_lines(mine, lambda k: k.purpose == RENTED_IN)
+    type_columns = [Column('line', 'Equipment type')] + _year_columns(options, Column.MONEY) + [
+        Column('times', 'Times hired', Column.NUMBER), Column('events', 'Events', Column.NUMBER)]
+    rows = _type_rows(rented, options)
+    total = _year_row('All hired-in gear', {y: _sum(line.amount for line in rented if line.fiscal_year == y)
+                                            for y in options.years}, options)
+    sections.append(Section('Hired in, by equipment type', rows, total, columns=type_columns,
+                            empty="No gear was hired in these years.", chart='rented-in'))
+
+    kinds = OrderedDict()
+    for line in mine:
+        if line.kind is not None:
+            kinds.setdefault(line.kind.name, (line.kind.order, []))[1].append(line)
+    kind_rows = [_year_row(name, {y: _sum(line.amount for line in group if line.fiscal_year == y) for y in options.years},
+                           options) for name, (order, group) in sorted(kinds.items(), key=lambda i: (i[1][0], i[0]))]
+    sections.append(Section('Charge lines, by kind', kind_rows,
+                            columns=[Column('line', 'Kind')] + _year_columns(options, Column.MONEY),
+                            empty="No charge lines in these years."))
+
+    vendors = defaultdict(lambda: ZERO)
+    for line in _gear_lines(mine, lambda k: k.pass_through):
+        vendors[line.vendor.name if line.vendor is not None else 'No vendor on file'] += line.amount
+    vendor_rows = [Row({'vendor': name, 'spend': amount}) for name, amount in
+                   sorted(vendors.items(), key=lambda item: (-item[1], item[0]))[:TOP]]
+    vendor_columns = [Column('vendor', 'Vendor'), Column('spend', 'Passed through', Column.MONEY)]
+    sections.append(Section('Top vendors', vendor_rows, columns=vendor_columns,
+                            empty="No vendor was paid through LNL in these years."))
+
+    sections.append(buy_or_rent(rented, options))
+
+    out = _gear_lines(mine, lambda k: k.purpose == GEAR_OUT)
+    sections.append(Section("LNL's gear rented out, by equipment type", _type_rows(out, options, count=False),
+                            columns=[Column('line', 'Equipment type')] + _year_columns(options, Column.MONEY),
+                            empty="No gear was rented out in these years."))
+
+    sections.append(extras(wanted, options))
+
+    biggest = sorted(rented, key=lambda line: -line.amount)[:TOP]
+    sections.append(Section('The %s biggest hired-in lines' % TOP, [_line_row(line, options) for line in biggest],
+                            columns=_line_columns(), empty="No gear was hired in these years."))
+    return Report('rentals', 'Rentals and buy or rent', options.period, _dates(options), options.file_part,
+                  type_columns, sections, notes=notes(options) + [
+                      "Hired-in gear is every line of the kind for gear hired in. A mixed package "
+                      "counts toward each of its splits' types; one not split yet counts as a mixed package.",
+                      "Buy or rent uses the complete fiscal years in range only: average yearly hire, times the share "
+                      "a purchase would replace, less yearly upkeep, is the yearly gain. Payback is the price over "
+                      "that gain."])
+
+
+def buy_or_rent(rented, options):
+    complete = [year for year in options.years if options.complete(year)]
+    from analytics.models import EquipmentType
+    spend = defaultdict(lambda: ZERO)
+    for line in rented:
+        if line.fiscal_year in complete:
+            for kind_type, amount in splits_by_type(line):
+                if kind_type is not None:
+                    spend[kind_type.pk] += amount
+    columns = [Column('type', 'Equipment type'),
+               Column('average', 'Hired a year', Column.MONEY,
+                      title='Average over the complete fiscal years in range'),
+               Column('price', 'Purchase price', Column.MONEY), Column('upkeep', 'Upkeep a year', Column.MONEY),
+               Column('share', 'Share replaced', Column.PERCENT), Column('gain', 'Gain a year', Column.MONEY),
+               Column('payback', 'Payback (years)', Column.NUMBER),
+               Column('five', 'Five-year return', Column.MONEY, coloured=True)]
+    rows = []
+    for kind_type in EquipmentType.objects.filter(active=True).exclude(purpose__in=('mixed', 'fallback')):
+        average = money(spend[kind_type.pk] / len(complete)) if complete else None
+        if not average and kind_type.purchase_price is None:
+            continue
+        price = kind_type.purchase_price
+        upkeep = kind_type.yearly_upkeep or ZERO
+        gain = money(average * kind_type.replace_share - upkeep) if average is not None else None
+        cells = {'type': kind_type.name, 'average': average, 'price': price if price is not None else UNKNOWN,
+                 'upkeep': kind_type.yearly_upkeep if kind_type.yearly_upkeep is not None else UNKNOWN,
+                 'share': money(kind_type.replace_share * 100), 'gain': gain}
+        if price is None or gain is None:
+            cells['payback'], cells['five'] = UNKNOWN, UNKNOWN
+        else:
+            cells['payback'] = (price / gain).quantize(Decimal('0.1')) if gain > 0 else None
+            cells['five'] = gain * 5 - price
+        rows.append(Row(cells, url=reverse('analytics:equipment') + '#type-%s' % kind_type.pk
+                        if _has_url('analytics:equipment') else None))
+    return Section('Buy or rent', rows, columns=columns,
+                   empty="No complete fiscal year in range, or no gear hired in it." if not complete else
+                   "No gear was hired in the complete years in range, and no purchase price is set.")
+
+
+def _has_url(name):
+    try:
+        reverse(name)
+        return True
+    except Exception:
+        return False
+
+
+def extras(wanted, options):
+    qty, amount, names = defaultdict(lambda: defaultdict(int)), defaultdict(lambda: defaultdict(lambda: ZERO)), {}
+    for fact in wanted:
+        for line in fact.lines:
+            if line.kind != Line.EXTRA:
+                continue
+            names[line.item.pk] = line.item.name
+            qty[line.item.pk][fact.fiscal_year] += line.quantity
+            amount[line.item.pk][fact.fiscal_year] += line.amount
+    columns = [Column('line', 'Extra')]
+    for year in options.years:
+        columns += [Column('q%s' % year, '%s how many' % options.label(year), Column.NUMBER),
+                    Column('a%s' % year, '%s at list price' % options.label(year), Column.MONEY)]
+    rows = []
+    for pk in sorted(names, key=lambda pk: (-_sum(amount[pk].values()), names[pk])):
+        cells = {'line': names[pk]}
+        for year in options.years:
+            cells['q%s' % year], cells['a%s' % year] = qty[pk].get(year, 0), amount[pk].get(year, ZERO)
+        rows.append(Row(cells))
+    return Section('Extras booked', rows, columns=columns, empty="No extras were booked in these years.")
+
+
+def _line_columns():
+    return [Column('event', 'Event'), Column('day', 'Date', Column.DATE), Column('item', 'Line'),
+            Column('kind', 'Kind'), Column('type', 'Equipment type'), Column('vendor', 'Vendor'),
+            Column('amount', 'Amount', Column.MONEY)]
+
+
+def _line_row(line, options):
+    fact = line.fact
+    shown = fact is not None and (options.visible is None or fact.pk in options.visible)
+    event = fact.name if shown else ('A hidden event' if fact is not None else line.event_name or 'A multi-bill')
+    type_words = ''
+    if line.splits:
+        type_words = ', '.join('%s %s' % (split.equipment_type, split.amount) for split in line.splits)
+    elif line.equipment_type is not None:
+        type_words = line.equipment_type.name
+    return Row({'event': event, 'day': fact.day if fact is not None else None, 'item': line.item,
+                'kind': line.kind.name if line.kind else NOT_CLASSIFIED, 'type': type_words or None,
+                'vendor': line.vendor.name if line.vendor is not None else None, 'amount': line.amount},
+               url=fact.event.get_absolute_url() if shown else None,
+               projection=shown and fact.pk in options.projection)
+
+
+# ---------------------------------------------------------------------------
+# The tables of events and of charge lines
+# ---------------------------------------------------------------------------
+
+def events_table(facts, lines, options, filters=None):
+    """Every event in the years, counted or not, as one row each, with ``filters`` (``client_type``, ``category``,
+    ``status``, ``counts``) applied. Events the person can't see by name are counted in a note, not listed."""
+    filters = filters or {}
+    years = set(options.years)
+    shown, hidden = [], 0
+    for fact in facts:
+        if fact.fiscal_year not in years or not _matches(fact, filters, options):
+            continue
+        if options.visible is not None and fact.pk not in options.visible:
+            hidden += 1
+            continue
+        shown.append(fact)
+    columns = [Column('event', 'Event'), Column('day', 'Date', Column.DATE), Column('stage', 'Stage'),
+               Column('client', 'Client'), Column('type', 'Client type'), Column('services', 'Services'),
+               Column('full', 'Full price', Column.MONEY), Column('charged', 'Charged', Column.MONEY),
+               Column('pass', 'Pass-through', Column.MONEY), Column('status', 'Billing status'),
+               Column('counts', 'Counts', title="Why not, if it doesn't")]
+    rows = [Row({'event': f.name, 'day': f.day, 'stage': STAGE_WORDS[f.stage],
+                 'client': f.payer.name if f.payer else None, 'type': type_name(f),
+                 'services': ', '.join(sorted(f.categories)) or None, 'full': f.full_price, 'charged': f.charged,
+                 'pass': f.pass_through, 'status': f.billing_status, 'counts': f.why_not or 'Yes'},
+                url=f.event.get_absolute_url(), tone='' if f.counts else 'muted', projection=f.pk in options.projection)
+            for f in shown]
+    warnings = ['%s event%s you can\'t see by name %s left out of this table.' % (
+        hidden, '' if hidden == 1 else 's', 'is' if hidden == 1 else 'are')] if hidden else []
+    total = Row({'event': '%s event%s' % (len(shown), '' if len(shown) == 1 else 's'),
+                 'full': _sum(f.full_price for f in shown if f.counts),
+                 'charged': _sum(f.charged for f in shown if f.counts),
+                 'pass': _sum(f.pass_through for f in shown if f.counts)})
+    return Report('events', 'Events', options.period, _dates(options), options.file_part, columns,
+                  [Section('Events', rows, total, empty="No events match.")], warnings=warnings,
+                  notes=["Totals add up the events that count. One that doesn't is greyed, with why."])
+
+
+def _matches(fact, filters, options):
+    if filters.get('client_type') and type_name(fact) != filters['client_type']:
+        return False
+    if filters.get('category') and filters['category'] not in fact.categories:
+        return False
+    if filters.get('status') and fact.billing_status != filters['status']:
+        return False
+    if filters.get('stage') and fact.stage != filters['stage']:
+        return False
+    counts = filters.get('counts')
+    if counts == 'yes' and not (fact.counts and (options.include_not_confirmed or fact.stage != NOT_CONFIRMED)):
+        return False
+    if counts == 'no' and fact.counts:
+        return False
+    return True
+
+
+def charges_table(facts, lines, options, filters=None):
+    """Every charge line in the years, with its kind, type, vendor and splits."""
+    filters = filters or {}
+    years = set(options.years)
+    mine = [line for line in lines if line.fiscal_year in years]
+    if filters.get('kind'):
+        mine = [line for line in mine if line.kind is not None and line.kind.name == filters['kind']]
+    if filters.get('equipment_type'):
+        mine = [line for line in mine if any(t is not None and t.name == filters['equipment_type']
+                                             for t, _ in splits_by_type(line))]
+    columns = _line_columns() + [Column('source', 'From'), Column('decided', 'Decided by'),
+                                 Column('counts', 'Counts')]
+    words = {'rental': 'Rental', 'oneoff': 'One-off charge', 'multibill_charge': 'Multi-bill charge',
+             'rental-fee': 'Worked out'}
+    decided = {'auto': 'A rule', 'hand': 'A person', 'rule, not saved': 'A rule, not saved yet', '': 'Its kind'}
+    rows, hidden = [], 0
+    for line in sorted(mine, key=lambda line: (line.fact.day if line.fact else datetime.date.min, line.key)):
+        if line.fact is not None and options.visible is not None and line.fact.pk not in options.visible:
+            hidden += 1
+            continue
+        row = _line_row(line, options)
+        row.cells.update({'source': words.get(line.source, line.source),
+                          'decided': decided.get(line.decided_by, line.decided_by),
+                          'counts': 'Yes' if line.fact is not None and line.fact.counts else 'No'})
+        rows.append(row)
+    warnings = ["%s line%s on events you can't see by name %s left out." % (
+        hidden, '' if hidden == 1 else 's', 'is' if hidden == 1 else 'are')] if hidden else []
+    return Report('charges', 'Charge lines', options.period, _dates(options), options.file_part, columns,
+                  [Section('Charge lines', rows, empty="No charge lines match.")], warnings=warnings)
+
+
+# ---------------------------------------------------------------------------
+# The Trends page: the headline and the tables under it, as one report
+# ---------------------------------------------------------------------------
+
+#: The parts of the Trends page, in order, each with the words its tables are headed with.
+TREND_PARTS = (
+    (headline, ''),
+    (client_types, 'Client types'),
+    (service_mix, 'Service mix'),
+    (halves, ''),
+    (billing, ''),
+    (top_clients, ''),
+)
+
+
+def trends(facts, lines, options):
+    """Every part of the Trends page as one report, so the page and its CSV hold the same tables."""
+    parts = [(build(facts, lines, options), words) for build, words in TREND_PARTS]
+    charts = {client_types: 'client-types', service_mix: 'service-mix', halves: 'halves'}
+    for (report, words), (build, _) in zip(parts, TREND_PARTS):
+        if build in charts and report.sections:
+            report.sections[0].chart = charts[build]
+    sections, seen_notes = [], []
+    for report, words in parts:
+        for section in report.sections:
+            if words:
+                section.title = '%s, %s' % (words, section.title)
+            sections.append(section)
+        for note in report.notes:
+            if note not in seen_notes:
+                seen_notes.append(note)
+    first = parts[0][0]
+    return Report('trends', 'Trends', options.period, _dates(options), options.file_part, first.columns, sections,
+                  first.stats, seen_notes, first.warnings)
+
+
+def chart_data(facts, lines, options):
+    """What the Trends and Rentals charts draw, as plain lists: each chart sits beside the table it comes from."""
+    wanted = _wanted(facts, options)
+    years = options.years
+    labels = [options.label(year) for year in years]
+    names = _type_order(wanted)
+    by_type = [{'label': name, 'data': [sum(1 for f in wanted if f.fiscal_year == y and type_name(f) == name)
+                                        for y in years]} for name in names]
+    categories = _categories()
+    mix = []
+    for name in categories:
+        shares = []
+        for year in years:
+            shows = [f for f in wanted if f.fiscal_year == year]
+            value = _sum(f.value for f in shows)
+            shares.append(float(_percent(_sum(f.value_in(name) for f in shows), value)) if value else 0)
+        if any(shares):
+            mix.append({'label': name, 'data': shares})
+    halves_data = [{'label': half, 'data': [sum(1 for f in wanted if f.fiscal_year == y and f.half == half)
+                                            for y in years]} for half in ('Fall', 'Spring')]
+    rented = _gear_lines(_counted_lines(lines, options, wanted), lambda k: k.purpose == RENTED_IN)
+    spend = defaultdict(lambda: ZERO)
+    for line in rented:
+        for kind_type, amount in splits_by_type(line):
+            spend[kind_type.name if kind_type is not None else 'Other'] += amount
+    gear = sorted(spend.items(), key=lambda item: -item[1])[:12]
+    return {'years': labels, 'client_types': by_type, 'service_mix': mix, 'halves': halves_data,
+            'rented_in': {'labels': [name for name, _ in gear], 'data': [float(amount) for _, amount in gear]}}

@@ -115,12 +115,14 @@ class Row(object):
     the CSV, which carries figures only.
     """
 
-    def __init__(self, cells, url=None, note='', tone='', link=None):
+    def __init__(self, cells, url=None, note='', tone='', link=None, projection=False):
         self.cells = cells
         self.url = url
         self.note = note
         self.tone = tone
         self.link = link
+        # An event with projection: the site's thin purple bar at the row's left (DESIGN.md, "The two sides").
+        self.projection = projection
 
     def values(self, columns):
         """ The row's cells in column order. """
@@ -133,12 +135,14 @@ class Section(object):
     columns of its own; without them it has the report's.
     """
 
-    def __init__(self, title, rows, total=None, empty='', columns=None):
+    def __init__(self, title, rows, total=None, empty='', columns=None, chart=''):
         self.title = title
         self.rows = rows
         self.total = total
         self.empty = empty
         self.columns = columns
+        # The name of a chart drawn above the table from the same figures, if the page draws one.
+        self.chart = chart
 
 
 class Stat(object):
