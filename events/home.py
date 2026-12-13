@@ -151,7 +151,7 @@ def _next_meetings(user, now):
 
 def _this_term(user, now):
     """ This person's events crewed, hours and General meetings in the current WPI term (finance's term dates). """
-    from finance.activity import term_for
+    from data.terms import term_for
     from meetings.models import Meeting
     term = term_for(timezone.localdate(now))
     start = timezone.make_aware(datetime.datetime.combine(term.first, datetime.time.min))

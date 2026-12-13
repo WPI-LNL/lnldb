@@ -456,6 +456,16 @@
         "parsedtransaction"
       ],
       [
+        "edit_analytics",
+        "analytics",
+        "access"
+      ],
+      [
+        "view_analytics",
+        "analytics",
+        "access"
+      ],
+      [
         "manage_projecttag",
         "finance",
         "projecttag"

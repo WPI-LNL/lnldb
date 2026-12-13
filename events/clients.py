@@ -54,9 +54,9 @@ def to_ask(today=None):
         .exclude(asked_to_check_on__gt=today - ASK_AGAIN).select_related('user_in_charge').distinct()
 
 
-#: The permission that sets a client's type. Checked site-wide only, never on the client: a client's own people must not
-#: be able to change how their client is counted.
-SET_TYPE_PERMISSION = 'events.edit_org_billing'
+#: The permission that sets a client's type (event analytics' editing permission). Checked site-wide only, never on the
+#: client: a client's own people must not be able to change how their client is counted.
+SET_TYPE_PERMISSION = 'analytics.edit_analytics'
 
 
 def can_set_type(user):

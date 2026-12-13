@@ -1,0 +1,9 @@
+{# Every event analytics page: the site's page, with finance's stylesheet for the report tables they share. #}
+{% extends 'base_admin.html' %}
+{% load finance_extras %}
+
+{% block title %}{{ report.title|default:"Event analytics" }} | LNL Analytics{% endblock %}
+
+{% block extras %}
+    <link href="{% asset 'css/finance.css' %}" rel="stylesheet" type="text/css">
+{% endblock %}

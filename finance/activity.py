@@ -1,89 +1,26 @@
 """
-What LNL's work was worth, and who it was for, read from the events app.
-
-The ledger knows what was paid. This module answers a different question
-(what LNL *did*) from the events lnldb holds: every approved event that has
-run, priced at its own price list whether or not anybody was charged for it.
-From FY27 an SGA-funded show is charged only for its rentals and one-off
-charges, so it brings in little or nothing, but the work and the wear on the
-gear are the same as any other show's. Comparing what each kind of client used
-means pricing every show.
+What LNL's work was worth, read from the events app, priced in bulk.
 
 **Service value** is what the events app would charge for LNL's own services
 and extras, after its discounts and fees: ``Event2019.lnl_services_subtotal``.
 It leaves out two things the client may also be charged for, because neither is
 LNL's work or LNL's gear: hired-in gear (passed through at cost, plus a fee)
-and one-off charges.
+and one-off charges. :func:`event_price` is what a show is charged,
+``cost_total``.
 
 Pricing one show through the model costs a query for every service on it, and
-a report prices hundreds. :class:`PriceBook` loads every price once and
-:func:`load_work` works the same figures out in memory, line by line, with the
+a page prices hundreds. :class:`PriceBook` loads every price once and the
+functions here work the same figures out in memory, line by line, with the
 discounts and fees shared out across the lines they apply to so that each
 service, each category and each show add up to the cent. The arithmetic
 mirrors the events app's; ``finance.tests.test_activity`` holds the two
-together.
+together. :func:`finance.calculators.event_prices` prices multi-bills with it,
+and event analytics (``analytics/work.py``) prices every show in a stretch of
+time with it.
 """
-import datetime
 import decimal
-from collections import OrderedDict, namedtuple
 
-from django.utils import timezone
-
-from events.states import WENT_AHEAD
-
-from finance.models import ZERO, ClientType, client_of, client_type_for, money, started_between
-
-#: Who a show was for, as the reports group them. A client on the student
-#: organization Workday fund (810, set in the Finance Configuration) is a
-#: student organization; any other fund is a department or an outside client
-#: billed at full rates; no fund on the event or its client cannot be placed.
-#: An event LNL put on itself is neither, whatever client it is on.
-#: See :func:`finance.models.client_type_for`.
-CLIENT_GROUPS = OrderedDict((
-    (ClientType.STUDENT_ORG, 'Student organizations'),
-    (ClientType.DEPARTMENT, 'Departments and external'),
-    (ClientType.INTERNAL, "LNL's own events"),
-    (ClientType.UNKNOWN, 'Not classified'),
-))
-
-
-# ---------------------------------------------------------------------------
-# WPI terms
-#
-# WPI's year is four seven-week terms, A and B in the fall and C and D in the
-# spring, and E over the summer. The exact dates move by a few days each year,
-# so each term here starts on a fixed day that sits in the break before it: an
-# event is only put in the wrong term if it falls in the days a break moved by.
-# New student orientation, in mid-August, counts as A term.
-# ---------------------------------------------------------------------------
-
-#: ``(term letter, month, day)`` each term starts on, in calendar order.
-TERM_STARTS = (('C', 1, 1), ('D', 3, 10), ('E', 5, 20), ('A', 8, 15), ('B', 10, 15))
-
-Term = namedtuple('Term', 'code first last')
-
-
-def term_for(day):
-    """ The :class:`Term` a date falls in, e.g. ``A25`` for Sep 3, 2025. """
-    starts = [(letter, datetime.date(day.year, month, date))
-              for letter, month, date in TERM_STARTS]
-    index = max(i for i, (_, start) in enumerate(starts) if start <= day)
-    letter, first = starts[index]
-    if index + 1 < len(starts):
-        last = starts[index + 1][1] - datetime.timedelta(days=1)
-    else:
-        last = datetime.date(day.year, 12, 31)
-    return Term('%s%02d' % (letter, day.year % 100), first, last)
-
-
-def terms_between(first, last):
-    """ Every term that starts on or before ``last`` and ends on or after ``first``. """
-    terms, day = [], first
-    while day <= last:
-        term = term_for(day)
-        terms.append(term)
-        day = term.last + datetime.timedelta(days=1)
-    return terms
+from finance.models import ZERO, money
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +109,7 @@ def _percent_of(total, percent):
     return value.quantize(CENT, rounding=decimal.ROUND_DOWN)
 
 
-def _lines_2019(event, book):
+def lines_2019(event, book):
     """ A 2019 event's services and extras, priced and with discounts and fees shared out. A frozen price wins. """
     pricelist = event.pricelist_id
     lines = []
@@ -222,7 +159,7 @@ def _lines_2019(event, book):
     return lines
 
 
-def _lines_legacy(event):
+def lines_legacy(event):
     """
     A 2012 event's services and extras, as ``Event.cost_total`` prices them:
     list prices, extras only in the four categories it counts, and 15% off the
@@ -262,10 +199,10 @@ def event_price(event, book):
 
     oneoffs = sum((fee.totalcost for fee in event.arbitraryfees.all()), ZERO)
     if isinstance(event, Event2019):
-        services = sum((line.net for line in _lines_2019(event, book)), ZERO)
+        services = sum((line.net for line in lines_2019(event, book)), ZERO)
         rentals = list(event.rentals.all())
         # The original discount never charged for hired gear, so there is no fee to take back off.
-        rental_fee = _rental_fee(event, rentals) if event.uses_new_discounts else ZERO
+        rental_fee = rental_fee_of(event, rentals) if event.uses_new_discounts else ZERO
         if event.uses_new_discounts:
             before_sga = (services + oneoffs + sum((rental.totalcost for rental in rentals), ZERO)
                           + rental_fee)
@@ -289,62 +226,7 @@ def event_price(event, book):
     return getattr(event, 'cost_total', ZERO)
 
 
-# ---------------------------------------------------------------------------
-# Every show in a stretch of time
-# ---------------------------------------------------------------------------
-
-class Work(object):
-    """ One show: who it was for, what LNL brought to it, and what that was worth. """
-
-    def __init__(self, event, lines, billed):
-        self.event = event
-        self.lines = lines
-        self.billed = billed
-        self.day = timezone.localtime(event.datetime_start).date()
-        self.client = client_of(event)
-        self.client_type = client_type_for(event)
-        rentals = list(event.rentals.all())
-        self.rental_items = sum((rental.quantity for rental in rentals), 0)
-        self.rental_cost = sum((money(rental.totalcost) for rental in rentals), ZERO)
-        self.rental_fee = _rental_fee(event, rentals)
-        self.oneoff_cost = sum((money(fee.totalcost) for fee in event.arbitraryfees.all()), ZERO)
-        self.is_sga_funded = getattr(event, 'is_sga_funded', False)
-
-    @property
-    def value(self):
-        """ The show's service value: every line after discounts and fees. """
-        return sum((line.net for line in self.lines), ZERO)
-
-    @property
-    def full_price(self):
-        """
-        What the show costs at full price: its service value, its one-off
-        charges, the gear hired in for it and LNL's fee on that gear.
-        """
-        return self.value + self.oneoff_cost + self.rental_cost + self.rental_fee
-
-    @property
-    def charged(self):
-        """
-        What the show is charged: an SGA-funded show only its hired gear, at
-        cost, and its one-off charges (``Event2019.cost_total``), any other
-        show its full price.
-        """
-        if self.is_sga_funded:
-            return self.oneoff_cost + self.rental_cost
-        return self.full_price
-
-    def value_in(self, category_name):
-        """ The part of its value in one service category. """
-        return sum((line.net for line in self.lines if line.category_name == category_name),
-                   ZERO)
-
-    def uses(self, category_name):
-        """ Whether LNL brought anything in that category. """
-        return any(line.category_name == category_name for line in self.lines)
-
-
-def _rental_fee(event, rentals):
+def rental_fee_of(event, rentals):
     """
     LNL's fee on a 2019 event's hired gear, as ``Event2019.rental_fee_total``
     works it out. A 2012 event charged none.
@@ -355,54 +237,3 @@ def _rental_fee(event, rentals):
     applicable = sum((decimal.Decimal(rental.totalcost) for rental in rentals
                       if rental.rental_fee_applied), ZERO)
     return (applicable * decimal.Decimal(percent) / 100).quantize(CENT, rounding=decimal.ROUND_DOWN)
-
-
-def load_work(first=None, last=None, today=None):
-    """
-    Every approved show that ran between ``first`` and ``last`` (and no later
-    than today, since a show still to come is a booking, not work done)
-    priced. Either end may be ``None`` for no limit. Cancelled and test events
-    are left out.
-    """
-    from events.models import Event, Event2019
-
-    from finance.calculators import event_billed
-
-    today = today or timezone.localdate()
-    last = min(last, today) if last is not None else today
-    book = PriceBook()
-
-    def shows(model, *related, **selected):
-        queryset = model.objects.filter(started_between(first, last), WENT_AHEAD,
-                                        kind__counts_in_stats=True)
-        return (queryset.select_related('billing_org', *selected.get('select', ()))
-                .prefetch_related('org', 'rentals', 'arbitraryfees', 'billings',
-                                  'multibillings__events', 'extrainstance_set__extra__category',
-                                  *related))
-
-    cache, out = {}, []
-    for event in shows(Event2019, 'serviceinstance_set__service__category',
-                       'discount_rows__discount__categories', 'fee_rows__fee__categories',
-                       select=('pricelist',)):
-        out.append(Work(event, _lines_2019(event, book), event_billed(event, cache)[0]))
-    for event in shows(Event, 'otherservices__category',
-                       select=('lighting__category', 'sound__category', 'projection__category')):
-        out.append(Work(event, _lines_legacy(event), event_billed(event, cache)[0]))
-    out.sort(key=lambda work: (work.event.datetime_start, work.event.pk))
-    return out
-
-
-def category_names():
-    """ The events app's service categories, in its own order. """
-    from events.models import Category
-
-    return list(Category.objects.order_by('pk').values_list('name', flat=True))
-
-
-def earliest_event_date():
-    """ The day the first approved show ran, or ``None`` with none on file. """
-    from events.models import BaseEvent
-
-    first = (BaseEvent.objects.filter(WENT_AHEAD, kind__counts_in_stats=True)
-             .order_by('datetime_start').values_list('datetime_start', flat=True).first())
-    return timezone.localtime(first).date() if first is not None else None

@@ -34,11 +34,6 @@ Owed to LNL                             today               What SGA owes on eac
                                                             on each bill, and for how long: 0-30, 31-60, 61-90 and over
                                                             90 days. Each bill shows its stage, and the
                                                             :doc:`Billing page <billing>` shows the same days.
-Student organizations and departments   a fiscal year, or   The value of LNL's work for each kind of client at full
-                                        any dates           rates, whether billed or not, service by service: the
-                                                            *external wear percentage*.
-Event activity                          terms or years      What LNL is doing more or less of, term over term or year
-                                                            over year: who for, which services and which clients.
 Funding Request Report Form             one funding         What SGA asks for before it pays a funding request back:
                                         request             every purchase charged to it, line by line, with its
                                                             receipt. Downloads as the PDF to submit. See below.
@@ -64,9 +59,8 @@ While a year is still running, the report covers it up to today and calls it, fo
 Reports that can cover any dates have **From** and **To** boxes on the report page. Leave them blank for the whole
 fiscal year.
 
-*Event activity* has its own choices on the page: whether to compare terms or years, and whether to count events or add
-up what the work was worth. *Student organizations and departments* and *Event activity* are worked out from the events
-app, not the ledger, so they include every approved show that ran, whether or not anyone was billed.
+*Student organizations and departments* and *Event activity* moved to the **Analytics** tab at the top of the page,
+with the rest of what LNL did and who for. See :doc:`../analytics/reports`. Old links to them still work.
 
 Every report that splits by client goes by the client's **type**. A client with a type set on its page (student
 organization, department, external, LNL's own, or can't be placed) is counted as that. Otherwise the Workday fund on

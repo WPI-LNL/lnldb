@@ -597,8 +597,8 @@ External is in the department group, which finance labels "Departments and exter
 
 A client can have a type set on it (``Organization.client_type``), by an officer on its page or loaded from a file
 (``client_type_source`` says which). Clearing it goes back to the client's Workday fund. Setting it takes
-``events.edit_org_billing`` held site-wide: a client's own people have that permission on their client, and must not be
-able to change how it is counted. Who set it and when is in the client's history.
+``analytics.edit_analytics``, held site-wide (``events.clients.can_set_type``): a client's own people must never be able
+to change how it is counted. Who set it and when is in the client's history.
 
 ``finance.models.client_type_answer`` decides an event's type, in this order: ticked LNL's own; a type set on the payer;
 the event's own Workday fund; the payer's fund; otherwise unknown. A type set on the client comes before the funds

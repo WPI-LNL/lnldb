@@ -20,7 +20,6 @@
                                 <div class="text-body-secondary">
                                     {% if item.takes == 'range' %}Fiscal year or any dates
                                     {% elif item.takes == 'year' %}Fiscal year
-                                    {% elif item.takes == 'trend' %}Terms or years, up to the fiscal year
                                     {% elif item.takes == 'request' %}One funding request
                                     {% elif item.takes == 'budget' %}One budget
                                     {% else %}As of today{% endif %}
@@ -49,6 +48,18 @@
                             </a>
                         </td>
                     </tr>
+                    {% if perms.analytics.view_analytics %}
+                        <tr>
+                            <td><a href="{% url 'analytics:work-split' %}"><strong>Event analytics</strong></a></td>
+                            <td>
+                                Student organizations and departments, and event activity term over term, are under
+                                Analytics now, with the rest of what LNL did and who for.
+                            </td>
+                            <td class="text-nowrap">
+                                <a href="{% url 'analytics:work-split' %}" class="btn btn-outline-secondary">Open</a>
+                            </td>
+                        </tr>
+                    {% endif %}
                 </tbody>
             </table>
         </div>

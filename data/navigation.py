@@ -276,6 +276,11 @@ AREAS = [
              icon='upload'),
         Link('Add encumbrance', 'finance:encumbrance-new', 'finance.edit_subledger', icon='plus-lg'),
     ]),
+    # What LNL did and who for, read from events and their prices (analytics/). Each page checks view_analytics.
+    Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[
+        Tab('Students and departments', 'analytics:work-split', 'analytics.view_analytics'),
+        Tab('Activity', 'analytics:activity', 'analytics.view_analytics'),
+    ]),
 ]
 
 

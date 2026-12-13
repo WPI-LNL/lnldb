@@ -1,0 +1,76 @@
+{# One event analytics report: what it covers, its headline figures, tables and notes. Prints as it reads. #}
+{% extends 'analytics/base_analytics.html' %}
+{% load finance_extras %}
+
+{% block page_head_class %}d-print-none{% endblock %}
+{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates and report.dates != report.period %} &middot; {{ report.dates }}{% endif %}</span>{% endblock %}
+{% block page_actions %}
+    <a href="{{ csv_url }}" class="btn btn-outline-secondary">
+        <span class="bi bi-download"></span> Download CSV
+    </a>
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print();">
+        <span class="bi bi-printer"></span> Print
+    </button>
+{% endblock %}
+
+{% block page %}
+    <div class="fin-print-header">
+        <h3>Lens and Lights &middot; {{ report.title }}</h3>
+        <div>{{ report.period }}{% if report.dates and report.dates != report.period %} ({{ report.dates }}){% endif %}</div>
+        <div class="text-body-secondary">
+            Printed {{ printed_on|date:"M j, Y" }}{% if request.user.get_full_name %} by {{ request.user.get_full_name }}{% endif %}
+        </div>
+    </div>
+
+    <div class="card d-print-none">
+        <div class="card-body">
+            <form method="get" class="lnl-form-inline">
+                <div class="mb-3">
+                    <select name="fy" class="form-select" aria-label="Fiscal year">
+                        {% for value, label in fiscal_year_choices %}
+                            <option value="{{ value }}" {% if value == fiscal_year %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if takes == 'range' %}
+                    <div class="mb-3">
+                        <label class="fw-normal" for="analytics-from">From</label>
+                        <input type="date" id="analytics-from" name="from" value="{{ range_from }}" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="fw-normal" for="analytics-to">to</label>
+                        <input type="date" id="analytics-to" name="to" value="{{ range_to }}" class="form-control">
+                    </div>
+                {% else %}
+                    <div class="mb-3">
+                        <select name="by" class="form-select" aria-label="Columns">
+                            {% for value, label in trend_groupings %}
+                                <option value="{{ value }}" {% if trend_by == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <select name="measure" class="form-select" aria-label="Count">
+                            {% for value, label in trend_measures %}
+                                <option value="{{ value }}" {% if trend_measure == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                <button type="submit" class="btn btn-outline-secondary">Apply</button>
+                {% if range_from or range_to %}
+                    <a href="?fy={{ fiscal_year }}" class="btn btn-link">Back to the fiscal year</a>
+                {% endif %}
+            </form>
+            <div class="text-body-secondary mt-2">
+                {% if takes == 'range' %}With no dates, the report covers the fiscal year chosen.{% else %}Ends with the fiscal year chosen.{% endif %}
+                The Event Production / Projection switch does not apply: films count under the Projection service.
+            </div>
+            {% if period_error %}
+                <div class="alert alert-warning m-0 mt-3">{{ period_error }} Showing the fiscal year instead.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% include 'finance/partials/_report_body.html' %}
+{% endblock %}

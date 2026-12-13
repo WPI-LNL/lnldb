@@ -21,6 +21,9 @@ from finance import brf, frrf, reports
 from finance.filters import filter_context, get_filter_state
 from finance.models import FundingRequest, FundSource, current_fiscal_year
 
+#: Reports that moved to event analytics, and where they went. Old links and bookmarks follow them there.
+MOVED_TO_ANALYTICS = {'work-split': 'analytics:work-split', 'activity': 'analytics:activity'}
+
 #: The partition as a report's printed header says it.
 PARTITION_WORDS = {True: 'Projection only', False: 'Event Production only'}
 
@@ -104,11 +107,13 @@ def report(request, slug):
 
     ``?from=&to=`` reports on any dates instead of the year, for the reports
     that can; ``?fund=<slug>`` narrows income and spending to one fund;
-    ``?by=term|year`` and ``?measure=events|value`` cut and count event
-    activity; ``?request=<pk>`` picks the funding request for its report
+    ``?request=<pk>`` picks the funding request for its report
     form; and ``?format=csv`` downloads it. ``?format=pdf`` is the report
     form's PDF, receipts and all, which takes permission to view receipts.
     """
+    if slug in MOVED_TO_ANALYTICS:
+        target = reverse(MOVED_TO_ANALYTICS[slug])
+        return HttpResponseRedirect(target + ('?' + request.GET.urlencode() if request.GET else ''))
     if slug not in reports.REPORTS:
         raise Http404
     title, _, takes = reports.REPORTS[slug]
@@ -119,10 +124,6 @@ def report(request, slug):
     fund = None
     fr_choices, fr = None, None
     budget_choices, budget, budget_form = None, None, None
-    by = request.GET.get('by') if request.GET.get('by') in reports.TREND_GROUPINGS else 'term'
-    measure = (request.GET.get('measure') if request.GET.get('measure') in reports.TREND_MEASURES
-               else 'events')
-
     if takes == 'range':
         period, period_error = reports.parse_period(
             state.fiscal_year, request.GET.get('from'), request.GET.get('to'), today)
@@ -136,14 +137,6 @@ def report(request, slug):
         built = reports.fund_balances(state.fiscal_year or current_fiscal_year(), today)
     elif slug == 'events':
         built = reports.event_report(period, projection, today)
-    elif slug == 'work-split':
-        # The events app's work, not the ledger's entries: no side applies.
-        projection = None
-        built = reports.work_split(period, today)
-    elif slug == 'activity':
-        projection = None
-        built = reports.activity_trends(state.fiscal_year or current_fiscal_year(), by, measure,
-                                        today)
     elif slug == 'fr-report-form':
         # One request, whenever its spending was, so neither the year nor the
         # side narrows it; the year only decides which requests are offered.
@@ -223,10 +216,6 @@ def report(request, slug):
         'fund_choices': (FundSource.objects.active() if slug == 'income-and-spending'
                          else None),
         'partition_words': PARTITION_WORDS.get(projection, ''),
-        'trend_by': by,
-        'trend_measure': measure,
-        'trend_groupings': reports.TREND_GROUPINGS.items(),
-        'trend_measures': reports.TREND_MEASURES.items(),
         'csv_url': '?' + params.urlencode(),
         'fr': fr,
         'fr_choices': fr_choices,

@@ -22,6 +22,9 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``finance``
      - The Treasurer's books: bills and multi-bills, the Workday import queue, funds, SGA funding requests and
        budgets, encumbrances, balances and reports. See :doc:`../reference/finance` and ``finance/CLAUDE.md``.
+   * - ``analytics``
+     - Event analytics: what LNL did, who for, what it was worth and what was hired in, read from events and finance's
+       bulk prices, never the ledger. See :doc:`../reference/analytics`.
    * - ``accounts``
      - People (the ``User`` model), Preferences, officer positions, member lists, the radio (MDC) lists, login.
    * - ``members``
@@ -59,7 +62,7 @@ From address to page
 
 ``lnldb/urls.py`` mounts each app's URLs:
 
-- ``/db/...`` is the members' side: ``/db/events/``, ``/db/clients/``, ``/db/meetings/``, ``/db/finance/``,
+- ``/db/...`` is the members' side: ``/db/events/``, ``/db/clients/``, ``/db/meetings/``, ``/db/finance/``, ``/db/analytics/``,
   ``/db/members/`` and so on. ``/db/`` itself is Home.
 - ``/my/...`` is a person's own pages (their events, workorders, Preferences).
 - ``/list/`` is the calendars, ``/api/`` the public API, ``/admin/`` Django's admin.
@@ -127,6 +130,9 @@ How the apps depend on each other
 - **Finance owns billing.** Bills and multi-bills are ``finance.models.Billing`` and ``MultiBilling``, pointing at
   ``events.BaseEvent``. Once an event is reviewed, its billing is finance's. Before changing the events models, read
   ``docs/plans/events-overhaul-dependencies.md``.
+- **Analytics reads events and finance**, and nothing imports it. It prices shows with ``finance.activity``, draws its
+  reports with finance's report pieces, and asks ``finance.models.client_type_for`` what sort of client an event was
+  for, so its figures and finance's can't disagree.
 - **Meetings** list events in notices and use ``events.cal`` for invites.
 - **Accounts** imports ``events.Organization`` and ``meetings.MeetingType`` for preferences and profiles.
 - **data** is imported by everything for navigation, template tags and forms, and imports from other apps only

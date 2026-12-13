@@ -144,7 +144,7 @@ class ShellTests(TestCase):
             shell = _shell_for(self.admin, reverse('projection:' + name))
             self.assertEqual(shell['area'].key, 'projection', name)
             self.assertEqual([t.label for t in shell['tabs'] if t.active], [tab], name)
-        self.assertEqual([a.label for a in shell['areas']][-2:], ['Projection', 'Finance'])
+        self.assertEqual([a.label for a in shell['areas']][-3:], ['Projection', 'Finance', 'Analytics'])
 
     def test_projection_opens_on_the_first_page_a_member_may_see(self):
         # Inactive members may see PITs but not events: Projection still opens, on the projectionists.

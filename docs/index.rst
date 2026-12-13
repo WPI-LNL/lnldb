@@ -88,6 +88,7 @@ Table of Contents
    :caption: Reference
 
    reference/accounts
+   reference/analytics
    reference/data
    reference/devices
    reference/emails

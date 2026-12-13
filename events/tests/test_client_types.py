@@ -148,7 +148,7 @@ class ClientTypePageTests(ViewTestCase):
         self.assertNotContains(page, self.url)
 
     def test_setting_and_clearing_it(self):
-        self.grant('edit_org_billing')
+        self.grant('edit_analytics')
         self.assertContains(self.client.get(self.org.get_absolute_url()), self.url)
         department = seeded('Department')
         self.assertRedirects(self.client.post(self.url, {'client_type': department.pk}), self.org.get_absolute_url())
@@ -159,7 +159,7 @@ class ClientTypePageTests(ViewTestCase):
         self.assertEqual((self.org.client_type, self.org.client_type_source), (None, ''))
 
     def test_saving_a_loaded_type_marks_it_looked_at(self):
-        self.grant('edit_org_billing')
+        self.grant('edit_analytics')
         external = seeded('External')
         self.org.set_client_type(external, Organization.TYPE_LOADED)
         self.client.post(self.url, {'client_type': external.pk})
@@ -176,6 +176,11 @@ class ClientTypePageTests(ViewTestCase):
         self.org.refresh_from_db()
         self.assertIsNone(self.org.client_type)
 
-    def test_only_by_post(self):
+    def test_editing_billing_isnt_enough(self):
         self.grant('edit_org_billing')
+        self.assertNotContains(self.client.get(self.org.get_absolute_url()), self.url)
+        self.assertEqual(self.client.post(self.url, {'client_type': ''}).status_code, 403)
+
+    def test_only_by_post(self):
+        self.grant('edit_analytics')
         self.assertEqual(self.client.get(self.url).status_code, 405)

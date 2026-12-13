@@ -78,6 +78,14 @@ Finance (Treasurer)
     finance/when-things-go-differently
     finance/settings
 
+Analytics
+^^^^^^^^^
+
+.. toctree::
+    :maxdepth: 1
+
+    analytics/reports
+
 Meetings
 ^^^^^^^^
 
