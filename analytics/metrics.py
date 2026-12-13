@@ -21,7 +21,7 @@ from analytics.facts import (BILLING_STATUSES, BOOKED, CALLED_OFF, HELD, NOT_CON
 from analytics.models import ChargeKind
 from finance.activity import Line
 from finance.calculators import _percent
-from finance.models import ZERO, ClientType, fiscal_year_bounds, fiscal_year_for, money
+from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, money
 from finance.reports import UNKNOWN, Column, Report, Row, Section, Stat, _short
 
 RENTED_IN, GEAR_OUT, RENTAL_FEE = ChargeKind.RENTED_IN, ChargeKind.GEAR_OUT, ChargeKind.RENTAL_FEE
@@ -110,21 +110,34 @@ def _kind_purpose_lines(lines, test):
     return [line for line in lines if line.kind is not None and test(line.kind)]
 
 
-def _year_columns(options, kind, change=True, key='y'):
+def _running(options):
+    """Whether the last year asked for hasn't ended, so its figures are part of a year."""
+    return bool(options.years) and not options.complete(options.years[-1])
+
+
+def _year_columns(options, kind, change=True, key='y', stretch=False):
+    """A column for each year, then the change over the last year. While the last year runs, a part year less a whole
+    one would mislead, so the change is only given for a table with same-stretch rows (``stretch``), and only on them."""
     columns = [Column('%s%s' % (key, year), options.label(year), kind) for year in options.years]
     if change and len(options.years) > 1:
-        columns.append(Column('change', 'Change', kind, signed=True,
-                              title='The last year less the one before it'))
+        if not _running(options):
+            columns.append(Column('change', 'Change', kind, signed=True,
+                                  title='The last year less the one before it'))
+        elif stretch:
+            columns.append(Column('change', 'Change, same stretch', kind, signed=True,
+                                  title='The same days of the last year less those of the one before it. '
+                                        'While a year runs, only the same stretch is compared'))
     return columns
 
 
-def _year_row(label, values, options, change=True, key='y', **row):
-    """A row with one cell for each year from ``values`` (``{year: value}``), and the change over the last year."""
+def _year_row(label, values, options, change=True, key='y', stretch=False, **row):
+    """A row with one cell for each year from ``values`` (``{year: value}``), and the change over the last year: on
+    every row once the last year has ended, and while it runs only on a same-stretch row (``stretch``)."""
     cells = {'line': label}
     for year in options.years:
         cells['%s%s' % (key, year)] = values.get(year)
     years = options.years
-    if change and len(years) > 1:
+    if change and len(years) > 1 and (stretch or not _running(options)):
         last, before = values.get(years[-1]), values.get(years[-2])
         cells['change'] = last - before if last is not None and before is not None else None
     return Row(cells, **row)
@@ -201,32 +214,42 @@ def headline(facts, lines, options):
     count_rows += [
         ('SGA-funded', lambda shows, ls: sum(1 for f in shows if f.sga_funded), 'Events SGA funds in full'),
     ]
-    columns = [Column('line', 'Line')] + _year_columns(options, Column.NUMBER)
-    money_columns = [Column('line', 'Line')] + _year_columns(options, Column.MONEY)
+    columns = [Column('line', 'Line')] + _year_columns(options, Column.NUMBER, stretch=True)
+    money_columns = [Column('line', 'Line')] + _year_columns(options, Column.MONEY, stretch=True)
     counts = [_year_row(label, per_year(make), options, note=note) for label, make, note in count_rows]
     counts.append(_year_row('Called off', {year: sum(1 for f in called_off if f.fiscal_year == year)
                                            for year in years}, options, note='Cancelled or declined, not counted'))
     money_lines = [_year_row(label, per_year(make), options, note=note) for label, make, note in money_rows]
 
-    # The same stretch of each year, so a year still running is compared with the same days of the others.
+    # The same stretch of each year, so a year still running is compared with the same days of the others. Each sits
+    # under the figure it is a stretch of, so the like-for-like change reads beside the whole year's.
     cutoff = options.cutoff
     same = _by_year([fact for fact in wanted if fact.day_of_year <= cutoff])
     stretch = 'Day 0 to day %s of each year' % cutoff
-    counts.append(_year_row('Events, same stretch', {y: len(same.get(y, [])) for y in years}, options, note=stretch))
-    money_lines += [
-        _year_row('Full price, same stretch', {y: _sum(f.full_price for f in same.get(y, [])) for y in years},
-                  options, note=stretch),
-        _year_row('Charged, same stretch', {y: _sum(f.charged for f in same.get(y, [])) for y in years}, options,
-                  note=stretch),
-    ]
+    same_events = {y: len(same.get(y, [])) for y in years}
+    same_full = {y: _sum(f.full_price for f in same.get(y, [])) for y in years}
+    same_charged = {y: _sum(f.charged for f in same.get(y, [])) for y in years}
+    counts.insert(1, _year_row('Events, same stretch', same_events, options, note=stretch, stretch=True))
+    money_lines.insert(1, _year_row('Full price, same stretch', same_full, options, note=stretch, stretch=True))
+    money_lines.insert(5, _year_row('Charged, same stretch', same_charged, options, note=stretch, stretch=True))
     sections = [Section('Events', counts, columns=columns), Section('Money', money_lines, columns=money_columns)]
     stats = []
     if years:
         last = by_year.get(years[-1], [])
+        label = options.label(years[-1])
+
+        def compared(figures, words):
+            """Under a year still running, its same stretch against the year before's: the fair comparison, since
+            the year's figure counts events booked for later in it."""
+            if len(years) < 2 or not _running(options):
+                return ''
+            return 'By day %s: %s, against %s in %s' % (cutoff, words(figures[years[-1]]),
+                                                        words(figures[years[-2]]), _short(years[-2]))
+
         stats = [
-            Stat('Events, %s' % options.label(years[-1]), len(last), kind=Column.NUMBER),
-            Stat('Full price, %s' % options.label(years[-1]), _sum(f.full_price for f in last)),
-            Stat('Charged, %s' % options.label(years[-1]), _sum(f.charged for f in last)),
+            Stat('Events, %s' % label, len(last), kind=Column.NUMBER, sub=compared(same_events, str)),
+            Stat('Full price, %s' % label, _sum(f.full_price for f in last), sub=compared(same_full, dollars)),
+            Stat('Charged, %s' % label, _sum(f.charged for f in last), sub=compared(same_charged, dollars)),
         ]
     return Report('trends', 'Trends', options.period, _dates(options), options.file_part, columns, sections, stats,
                   notes=notes(options))
@@ -537,7 +560,13 @@ def buy_or_rent(rented, options):
             cells['five'] = gain * 5 - price
         rows.append(Row(cells, url=reverse('analytics:equipment') + '#type-%s' % kind_type.pk
                         if _has_url('analytics:equipment') else None))
-    return Section('Buy or rent', rows, columns=columns,
+    unpriced = sum(1 for row in rows if row.cells['price'] is UNKNOWN)
+    note = ''
+    if rows and unpriced == len(rows):
+        note = "No purchase price is set yet, so payback and return show ?. Prices are set under Classify, Equipment."
+    elif unpriced:
+        note = "%s of %s types have no purchase price yet, so their payback shows ?." % (unpriced, len(rows))
+    return Section('Buy or rent', rows, columns=columns, note=note,
                    empty="No complete fiscal year in range, or no gear hired in it." if not complete else
                    "No gear was hired in the complete years in range, and no purchase price is set.")
 
@@ -573,7 +602,7 @@ def extras(wanted, options):
 
 
 def _line_columns():
-    return [Column('event', 'Event'), Column('day', 'Date', Column.DATE), Column('item', 'Line'),
+    return [Column('event', 'Event'), Column('day', 'Date', Column.DATE), Column('item', 'Line', wraps=True),
             Column('kind', 'Kind'), Column('type', 'Equipment type'), Column('vendor', 'Vendor'),
             Column('amount', 'Amount', Column.MONEY)]
 
@@ -612,7 +641,8 @@ def events_table(facts, lines, options, filters=None):
             continue
         shown.append(fact)
     columns = [Column('event', 'Event'), Column('day', 'Date', Column.DATE), Column('stage', 'Stage'),
-               Column('client', 'Client'), Column('type', 'Client type'), Column('services', 'Services'),
+               Column('client', 'Client', wraps=True), Column('type', 'Client type'),
+               Column('services', 'Services', wraps=True),
                Column('full', 'Full price', Column.MONEY), Column('charged', 'Charged', Column.MONEY),
                Column('pass', 'Pass-through', Column.MONEY), Column('status', 'Billing status'),
                Column('counts', 'Counts', title="Why not, if it doesn't")]
@@ -629,7 +659,7 @@ def events_table(facts, lines, options, filters=None):
                  'charged': _sum(f.charged for f in shown if f.counts),
                  'pass': _sum(f.pass_through for f in shown if f.counts)})
     return Report('events', 'Events', options.period, _dates(options), options.file_part, columns,
-                  [Section('Events', rows, total, empty="No events match.")], warnings=warnings,
+                  [Section('Events', rows, total, empty="No events match.", find=True)], warnings=warnings,
                   notes=["Totals add up the events that count. One that doesn't is greyed, with why."])
 
 
@@ -678,7 +708,7 @@ def charges_table(facts, lines, options, filters=None):
     warnings = ["%s line%s on events you can't see by name %s left out." % (
         hidden, '' if hidden == 1 else 's', 'is' if hidden == 1 else 'are')] if hidden else []
     return Report('charges', 'Charge lines', options.period, _dates(options), options.file_part, columns,
-                  [Section('Charge lines', rows, empty="No charge lines match.")], warnings=warnings)
+                  [Section('Charge lines', rows, empty="No charge lines match.", find=True)], warnings=warnings)
 
 
 # ---------------------------------------------------------------------------
@@ -697,12 +727,22 @@ TREND_PARTS = (
 
 
 def trends(facts, lines, options):
-    """Every part of the Trends page as one report, so the page and its CSV hold the same tables."""
+    """Every part of the Trends page as one report, so the page and its CSV hold the same tables.
+
+    A part with a table a year (client types, service mix) puts the latest year first, open, with the chart of every
+    year above it, and folds the earlier years under their headings: one year's table is what most people read."""
     parts = [(build(facts, lines, options), words) for build, words in TREND_PARTS]
     charts = {client_types: 'client-types', service_mix: 'service-mix', halves: 'halves'}
     for (report, words), (build, _) in zip(parts, TREND_PARTS):
+        if words and len(report.sections) > 1:
+            report.sections.reverse()
+            for section in report.sections[1:]:
+                section.folded = True
         if build in charts and report.sections:
             report.sections[0].chart = charts[build]
+            if words and len(options.years) > 1:
+                report.sections[0].note = 'The chart shows every year, %s; the table, %s only.' % (
+                    options.period, options.label(options.years[-1]))
     sections, seen_notes = [], []
     for report, words in parts:
         for section in report.sections:

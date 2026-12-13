@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from analytics.facts import NOT_CONFIRMED, counted
 from analytics.models import ChargeKind, EquipmentType
-from finance.models import ClientType, MultiBilling, org_client_type, student_org_workday_fund
+from finance.models import ClientType, MultiBilling, dollars, org_client_type, student_org_workday_fund
 
 #: How far a bill may be from its event's price before it is worth a look.
 BILL_TOLERANCE = Decimal('0.10')
@@ -22,13 +22,15 @@ SHOWN = 50
 
 @dataclass
 class Item:
-    """One thing to check: what it is, how many, a few of them, and where they are fixed."""
+    """One thing to check: what it is, how many, a few of them, and where they are fixed. One that can't be counted
+    (``countable`` off) is only a link to a list to look over by eye."""
     key: str
     title: str
     why: str
     fix_url: str = ''
     fix_words: str = ''
     rows: list = field(default_factory=list)
+    countable: bool = True
 
     @property
     def count(self):
@@ -41,14 +43,15 @@ class Item:
 
 @dataclass
 class Found:
-    """One row of an item: words, and a link to the record."""
+    """One row of an item: words, and a link to the record, with the event's day when it is about one."""
     words: str
     url: str = ''
     note: str = ''
+    day: object = None
 
 
 def _event_row(fact, note=''):
-    return Found(fact.name, fact.event.get_absolute_url(), note or fact.day.strftime('%b %d, %Y'))
+    return Found(fact.name, fact.event.get_absolute_url(), note, fact.day)
 
 
 def _fund_group(fund):
@@ -79,10 +82,8 @@ def find(facts, lines, options, today=None):
         bill = fact.latest_bill
         if bill is None or isinstance(bill, MultiBilling):
             continue
-        if bill.amount < 0:
-            bills.append(_event_row(fact, 'billed %s, priced %s' % (bill.amount, fact.charged)))
-        elif fact.charged and abs(bill.amount - fact.charged) > fact.charged * BILL_TOLERANCE:
-            bills.append(_event_row(fact, 'billed %s, priced %s' % (bill.amount, fact.charged)))
+        if bill.amount < 0 or (fact.charged and abs(bill.amount - fact.charged) > fact.charged * BILL_TOLERANCE):
+            bills.append(_event_row(fact, 'billed %s, priced %s' % (dollars(bill.amount), dollars(fact.charged))))
     items.append(Item('bills', 'Bills far from their price',
                       "A bill below zero, or more than 10% away from what its event is priced at. The figures use "
                       "prices, so they aren't moved; the bill may still be wrong.", rows=bills,
@@ -119,9 +120,9 @@ def find(facts, lines, options, today=None):
         url = reverse('analytics:split', args=[line.source, line.row.pk])
         words = '%s: %s' % (line.fact.name, line.item)
         if line.equipment_type is not None and line.equipment_type.purpose == EquipmentType.MIXED and not line.splits:
-            mixed.append(Found(words, url, '%s' % line.amount))
+            mixed.append(Found(words, url, dollars(line.amount)))
         if line.splits and line.classification is not None and line.classification.split_gap(line.splits):
-            gaps.append(Found(words, url, 'off by %s' % line.classification.split_gap(line.splits)))
+            gaps.append(Found(words, url, 'off by %s' % dollars(line.classification.split_gap(line.splits))))
         if (line.kind is not None and line.kind.purpose == ChargeKind.FALLBACK) or \
                 (line.equipment_type is not None and line.equipment_type.purpose == EquipmentType.FALLBACK):
             other.append(Found(words, review + '?show=other'))
@@ -152,7 +153,7 @@ def find(facts, lines, options, today=None):
 
     items.append(Item('likely-kinds', 'Events that may be the wrong kind',
                       "Events of the ordinary kind whose names say rental, internal or placeholder. The events admin "
-                      "lists them.", reverse('admin:events_baseevent_changelist'), 'Open the list'))
+                      "lists them.", reverse('admin:events_baseevent_changelist'), 'Open the list', countable=False))
     return items
 
 

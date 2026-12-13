@@ -32,9 +32,16 @@ it was left out of analytics. The first four pages count events held and booked;
 to count requests too. *Without LNL's own events* leaves those out. *Students and departments* and *Event activity*
 count only shows that have already run.
 
-**The years.** Pick the first and last fiscal year. A year still running is marked "so far". On Trends, *Same stretch
-to day* compares every year up to that many days after July 1, so this year so far is set against the same days of
-earlier years. It starts at today's.
+**The years.** Pick the first and last fiscal year. A year still running is marked "so far". On Trends, *Same stretch:
+first ... days* compares every year up to that many days after July 1, so this year so far is set against the same
+days of earlier years. It starts at today's.
+
+**The change column** is the last year less the one before. While the last year is still running, it is given only on
+the *same stretch* rows, because this year so far against all of last year would always look like a drop. The tiles at
+the top say the same: under this year's figure, where it stood by today and where last year stood by the same day.
+
+On Trends, *Client types* and *Service mix* show the latest year's table under a chart of every year. The earlier years'
+tables are folded under their headings: click one to open it. Printing opens them all.
 
 **Prices, not bills.** Every figure is what the events app prices an event at, frozen once it was quoted or billed. A
 bill typed wrong doesn't change a year. *Full price* is before the SGA-funded rule; *charged* is what the client is
@@ -71,16 +78,22 @@ figure.
 Classifying (officers who classify for analytics)
 -------------------------------------------------
 
-- **Review** lists the charge lines worth a look. Change a line's kind, sort of gear or vendor and *Save*, or *Accept*
-  what the rules decided. Either way the rules never change that line again.
+All of this is under the **Classify** tab, one view for each job. **Events** and **Charges** have a find box over the
+table, and so do *Review lines* and *Clients*.
+
+- **To check** lists what makes the figures less trustworthy, each with a button to where it is fixed. What is all
+  clear is listed once at the bottom.
+- **Review lines** lists the charge lines worth a look. *Accept* says the rules got a line right. Change its kind, sort
+  of gear or vendor first and the same button says *Save* and keeps your choice. Either way the rules never change that
+  line again.
 - **Split** a mixed package (one line for several sorts of gear) into amounts for each sort. What is left to place
   updates as you type. If the amounts don't come to the line's total, say why and it saves anyway.
-- **Clients** shows each client's type and where it came from. Pick a type and *Save types*; several at once is fine.
+- **Clients** shows each client's type and where it came from. Pick a type and *Save types*, which stays at the foot of
+  the screen; several at once is fine.
   A type loaded from the old spreadsheet says so until you tick *This is right* or change it. The type changes the
   finance reports too.
 - **Rules** decide what a new line is. *Preview* shows what a new or changed rule would change before you save it.
 - **Equipment** holds what buying each sort of gear would cost, for *Buy or rent* on the Rentals page.
-- **To check** lists what makes the figures less trustworthy, each with a link to fix it.
 - **Leaving an event out**: on the event's page, the *Analytics* box. Give a reason. For a test or a joke, change the
   event's kind instead, so it leaves finance's figures too.
 

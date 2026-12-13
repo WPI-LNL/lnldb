@@ -4,28 +4,46 @@
 {% block page_title %}Equipment types{% endblock %}
 
 {% block page %}
-    <p class="text-body-secondary">Buy or rent sets these against what LNL hired in a year. The share replaced is how much of that hiring owning the gear would save, from 0 to 1.</p>
+    <p class="text-body-secondary">
+        Buy or rent on the Rentals page sets these against what LNL hired in a year. Leave a price empty until you know
+        it; its payback shows ? until then. <strong>Share replaced</strong> is how much of that hiring owning the gear
+        would save, from 0 (none) to 1 (all of it).
+    </p>
     <form method="post">
         {% csrf_token %}
         {{ formset.management_form }}
         <div class="card">
             <div class="lnl-table-wrap">
-                <table class="table lnl-table">
+                <table class="table lnl-table align-middle">
                     <thead><tr><th>Equipment type</th><th>Purchase price</th><th>Upkeep a year</th><th>Share replaced</th><th>Notes</th></tr></thead>
                     <tbody>
                         {% for form in formset %}
+                            {% with name=form.instance.name %}
                             <tr id="type-{{ form.instance.pk }}">
-                                <td>{{ form.id }}{{ form.instance.name }}</td>
-                                <td>{{ form.purchase_price }}{{ form.purchase_price.errors }}</td>
-                                <td>{{ form.yearly_upkeep }}{{ form.yearly_upkeep.errors }}</td>
-                                <td>{{ form.replace_share }}{{ form.replace_share.errors }}</td>
-                                <td>{{ form.notes }}</td>
+                                <td>{{ form.id }}{{ name }}</td>
+                                <td>
+                                    <label for="{{ form.purchase_price.id_for_label }}" class="visually-hidden">Purchase price of {{ name }}</label>
+                                    <div class="input-group"><span class="input-group-text">$</span>{{ form.purchase_price }}</div>{{ form.purchase_price.errors }}
+                                </td>
+                                <td>
+                                    <label for="{{ form.yearly_upkeep.id_for_label }}" class="visually-hidden">Upkeep a year of {{ name }}</label>
+                                    <div class="input-group"><span class="input-group-text">$</span>{{ form.yearly_upkeep }}</div>{{ form.yearly_upkeep.errors }}
+                                </td>
+                                <td>
+                                    <label for="{{ form.replace_share.id_for_label }}" class="visually-hidden">Share replaced for {{ name }}, from 0 to 1</label>
+                                    {{ form.replace_share }}{{ form.replace_share.errors }}
+                                </td>
+                                <td>
+                                    <label for="{{ form.notes.id_for_label }}" class="visually-hidden">Notes on {{ name }}</label>
+                                    {{ form.notes }}
+                                </td>
                             </tr>
+                            {% endwith %}
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
-        <div class="lnl-form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
+        <div class="lnl-form-actions lnl-form-actions-sticky"><button type="submit" class="btn btn-primary">Save</button></div>
     </form>
 {% endblock %}

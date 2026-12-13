@@ -22,10 +22,12 @@ class LineForm(forms.Form):
 
     def __init__(self, *args, current=None, form_id='', **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
+        for name, field in self.fields.items():
             if form_id:
                 field.widget.attrs['form'] = form_id
-            field.widget.attrs['aria-label'] = field.label or ''
+            # A row of boxes in a table has no labels on screen, so each says what it is to a screen reader.
+            field.widget.attrs['aria-label'] = field.label or name.replace('_', ' ').capitalize()
+            field.widget.attrs['class'] = 'form-select lnl-row-select'
         self.fields['kind'].queryset = ChargeKind.objects.all()
         self.fields['equipment_type'].queryset = EquipmentType.objects.all()
         self.fields['vendor'].queryset = Vendor.objects.all()

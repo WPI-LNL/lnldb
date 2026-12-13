@@ -44,8 +44,9 @@
                 </div>
                 {% if page_name == 'trends' %}
                     <div class="mb-3">
-                        <label class="fw-normal" for="analytics-cutoff">Same stretch to day</label>
-                        <input type="number" min="0" max="366" id="analytics-cutoff" name="cutoff" value="{{ options.cutoff }}" class="form-control lnl-input-short">
+                        <label class="fw-normal" for="analytics-cutoff">Same stretch: first</label>
+                        <input type="number" min="0" max="366" id="analytics-cutoff" name="cutoff" value="{{ options.cutoff }}" class="form-control lnl-input-short" aria-describedby="analytics-cutoff-help">
+                        <span class="fw-normal">days</span>
                     </div>
                 {% endif %}
                 <div class="mb-3">
@@ -71,15 +72,19 @@
                 <button type="submit" class="btn btn-outline-secondary">Apply</button>
             </form>
             <div class="text-body-secondary mt-2">
-                {% if page_name == 'trends' %}The same stretch compares each year up to that many days after its first day; today is day {{ cutoff_now }}.{% endif %}
-                The Event Production / Projection switch does not apply: films count under the Projection service.
+                {% if page_name == 'trends' %}<span id="analytics-cutoff-help">Same stretch compares the first days of each year, so a year still running is compared fairly. Today is day {{ cutoff_now }}.</span>{% endif %}
+                Films count under the Projection service; the Event Production / Projection switch does not apply here.
                 <a href="https://lnldb.readthedocs.io/en/latest/{{ HELP_PATH }}">How these figures work</a>
             </div>
         </div>
     </div>
 
     {% if to_check %}
-        <p class="d-print-none"><a href="{% url 'analytics:quality' %}?from={{ options.first_fy }}&amp;to={{ options.last_fy }}"><span class="lnl-tag lnl-tag-warn">{{ to_check }}</span> thing{{ to_check|pluralize }} to check</a> that make{{ to_check|pluralize:"s," }} these figures less trustworthy.</p>
+        <div class="alert alert-warning d-print-none lnl-report-check">
+            <span class="bi bi-exclamation-triangle" aria-hidden="true"></span>
+            <span><strong>{{ to_check }} thing{{ to_check|pluralize }} to check</strong> make{{ to_check|pluralize:"s," }} these figures less certain: clients with no type, lines no rule knew, and the like.</span>
+            <a class="ms-auto text-nowrap" href="{% url 'analytics:quality' %}?from={{ options.first_fy }}&amp;to={{ options.last_fy }}">Look at them</a>
+        </div>
     {% endif %}
     {% include 'finance/partials/_report_body.html' %}
 

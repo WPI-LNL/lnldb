@@ -133,9 +133,16 @@ class Section(object):
     """
     A table under a heading, with an optional total line. ``columns`` gives it
     columns of its own; without them it has the report's.
+
+    ``note`` is one short line between the heading and the table, for what the
+    reader needs before reading it. ``folded`` closes the section under its
+    heading, for a table most people won't want (an earlier year's), and
+    ``find`` puts a box above a long table that hides the rows not matching
+    what is typed. None of the three reaches the CSV.
     """
 
-    def __init__(self, title, rows, total=None, empty='', columns=None, chart=''):
+    def __init__(self, title, rows, total=None, empty='', columns=None, chart='', note='', folded=False,
+                 find=False):
         self.title = title
         self.rows = rows
         self.total = total
@@ -143,6 +150,9 @@ class Section(object):
         self.columns = columns
         # The name of a chart drawn above the table from the same figures, if the page draws one.
         self.chart = chart
+        self.note = note
+        self.folded = folded
+        self.find = find
 
 
 class Stat(object):

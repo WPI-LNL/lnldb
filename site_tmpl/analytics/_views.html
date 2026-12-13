@@ -1,6 +1,20 @@
-{# The views of a classifying page, as a row of links that keeps the page's years. #}
-<nav class="lnl-filters d-print-none" aria-label="Views">
-    {% for value, words in views %}
-        <a href="?show={{ value }}&amp;from={{ options.first_fy }}&amp;to={{ options.last_fy }}" class="btn btn-outline-secondary{% if show == value %} active{% endif %}" {% if show == value %}aria-current="page"{% endif %}>{{ words }}</a>
-    {% endfor %}
-</nav>
+{% comment %}
+    Which rows a classifying page shows, as a row of links that keeps the page's years. With ``find`` (the table's
+    selector) a find box ends the row, hiding the rows that don't match; ``find_words`` is its hint and ``find_count``
+    the element that says how many are left.
+{% endcomment %}
+<div class="lnl-filters d-print-none">
+    <nav class="d-flex flex-wrap align-items-center gap-2" aria-label="Which rows to show">
+        <span class="text-body-secondary">Show</span>
+        {% for value, words in views %}
+            <a href="?show={{ value }}&amp;from={{ options.first_fy }}&amp;to={{ options.last_fy }}" class="btn btn-outline-secondary{% if show == value %} active{% endif %}" {% if show == value %}aria-current="page"{% endif %}>{{ words }}</a>
+        {% endfor %}
+    </nav>
+    {% if find %}
+        <div class="lnl-filter flex-grow-1">
+            <label for="analytics-find" class="visually-hidden">Find in this list</label>
+            <input id="analytics-find" class="form-control lnl-find" type="search" placeholder="{{ find_words }}"
+                   data-lnl-find="{{ find }}"{% if find_count %} data-lnl-find-count="{{ find_count }}"{% endif %} autocomplete="off">
+        </div>
+    {% endif %}
+</div>

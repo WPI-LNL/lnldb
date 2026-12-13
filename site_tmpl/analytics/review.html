@@ -1,17 +1,21 @@
-{# Charge lines to look at, each with its kind, equipment type and vendor to change, accept, or split. #}
+{# Charge lines to look at, each with its kind, equipment type and vendor: accept the rule's answer, change it, or split the line. #}
 {% extends 'analytics/base_analytics.html' %}
 {% load finance_extras %}
 
-{% block page_title %}Charge lines to look at <span class="fin-page-note">{{ options.period }} &middot; {{ rows|length }}</span>{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'analytics:rules' %}">Rules</a>{% endblock %}
+{% block page_title %}Charge lines to look at <span class="fin-page-note">{{ options.period }} &middot; <span id="review-count">{{ rows|length }}</span> line{{ rows|length|pluralize }}</span>{% endblock %}
 
 {% block page %}
-    {% include 'analytics/_views.html' %}
+    <p class="text-body-secondary">
+        Each line shows what the rules made of it. <strong>Accept</strong> says the rules got it right; change a box first
+        and the same button saves your choice instead, which no rule changes again. <strong>Split</strong> shares one line
+        across several equipment types.
+    </p>
+    {% include 'analytics/_views.html' with find='#review-table' find_words='Find by line, event or date' find_count='#review-count' %}
     <div class="card">
         <div class="lnl-table-wrap">
-            <table class="table lnl-table">
+            <table class="table lnl-table align-middle" id="review-table">
                 <thead><tr>
-                    <th>Line</th><th class="lnl-num">Amount</th><th>Kind</th><th>Equipment type</th><th>Vendor</th><th></th>
+                    <th>Line</th><th class="lnl-num">Amount</th><th>Kind</th><th>Equipment type</th><th>Vendor</th><th><span class="visually-hidden">Actions</span></th>
                 </tr></thead>
                 <tbody>
                     {% for row in rows %}
@@ -19,28 +23,28 @@
                             <tr {% if row.projection %}class="lnl-row-projection"{% endif %}>
                                 <td>
                                     {{ line.item }}
-                                    <div class="text-body-secondary">{% if line.fact %}<a href="{{ line.fact.event.get_absolute_url }}">{{ line.fact.name }}</a> &middot; {{ line.fact.day|date:"M j, Y" }}{% else %}{{ line.event_name|default:"A multi-bill" }}{% endif %} &middot; {% if line.decided_by == 'hand' %}set by a person{% elif line.decided_by == 'auto' %}a rule{% else %}a rule, not saved yet{% endif %}</div>
+                                    <div class="text-body-secondary">{% if line.fact %}<a href="{{ line.fact.event.get_absolute_url }}">{{ line.fact.name }}</a> &middot; {{ line.fact.day|date:"M j, Y" }}{% else %}{{ line.event_name|default:"A multi-bill" }}{% endif %} &middot; {% if line.decided_by == 'hand' %}set by a person{% elif line.decided_by == 'auto' %}decided by a rule{% else %}a rule, not saved yet{% endif %}</div>
                                 </td>
                                 <td class="lnl-num">{{ line.amount|money }}</td>
                                 <td>{{ row.form.kind }}</td>
                                 <td>{{ row.form.equipment_type }}{% for split in line.splits %}<div class="text-body-secondary">{{ split.equipment_type }} {{ split.amount|money }}</div>{% endfor %}</td>
                                 <td>{{ row.form.vendor }}</td>
                                 <td class="text-nowrap">
-                                    <form id="{{ row.form_id }}" method="post" action="{% url 'analytics:charge-edit' line.source line.row.pk %}">
+                                    <form id="{{ row.form_id }}" method="post" action="{% url 'analytics:charge-edit' line.source line.row.pk %}" data-analytics-line>
                                         {% csrf_token %}
                                         <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                        <button type="submit" name="action" value="save" class="btn btn-outline-secondary">Save</button>
-                                        <button type="submit" name="action" value="accept" class="btn btn-outline-secondary" title="The rule's answer is right">Accept</button>
-                                        <a class="btn btn-outline-secondary" href="{% url 'analytics:split' line.source line.row.pk %}?next={{ request.get_full_path|urlencode }}">Split</a>
+                                        <button type="submit" name="action" value="accept" class="btn btn-outline-secondary" data-analytics-accept>Accept</button>
+                                        <a class="btn btn-link" href="{% url 'analytics:split' line.source line.row.pk %}?next={{ request.get_full_path|urlencode }}">Split</a>
                                     </form>
                                 </td>
                             </tr>
                         {% endwith %}
                     {% empty %}
-                        <tr><td colspan="6" class="text-body-secondary">Nothing to look at here.</td></tr>
+                        <tr><td colspan="6" class="text-body-secondary">Nothing to look at in this view for these years.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     </div>
+    <script src="{% asset 'js/analytics_review.js' %}"></script>
 {% endblock %}

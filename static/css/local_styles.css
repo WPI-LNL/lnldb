@@ -264,3 +264,22 @@ td .wmd-input { height: 100px; }
 /* Event analytics: a chart drawn above the report table it comes from, and a short number box in a row of controls. */
 .lnl-report-chart { position: relative; height: 260px; }
 .lnl-form-inline .lnl-input-short { width: 6rem; }
+/* A report section folded under its heading (an earlier year's table): the whole heading opens it, and Show / Hide
+   at its right says which way it goes. */
+.lnl-report-fold > summary { cursor: pointer; list-style: none; }
+.lnl-report-fold > summary::-webkit-details-marker { display: none; }
+.lnl-report-fold > summary:hover { background: var(--lnl-surface-soft); }
+.lnl-report-fold:not([open]) > summary { border-bottom: 0; }
+.lnl-report-fold .lnl-fold-show, .lnl-report-fold .lnl-fold-hide { color: var(--bs-link-color); font-size: var(--lnl-fs-body); font-weight: 400; }
+.lnl-report-fold[open] .lnl-fold-show, .lnl-report-fold:not([open]) .lnl-fold-hide { display: none; }
+/* What to know before reading a section, and its find box, inside the card under the heading. */
+.lnl-report-note { margin: 0; padding: .6rem var(--bs-card-cap-padding-x, 14px) 0; color: var(--bs-secondary-color); }
+.lnl-report-find { padding: .6rem var(--bs-card-cap-padding-x, 14px); max-width: 28rem; }
+/* The classifying pages: a choice in a table row wide enough to read what is chosen. */
+.lnl-row-select { min-width: 11rem; }
+/* A line of things to check under a report's controls. */
+.lnl-report-check { display: flex; align-items: center; gap: .5rem; }
+/* To check: a row of links to each thing with something in it, and long lists in two columns on a wide screen. */
+.lnl-check-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-bottom: 1rem; }
+.lnl-check-list { columns: 2 24rem; column-gap: 2rem; }
+.lnl-check-list li { break-inside: avoid; padding: .1rem 0; }

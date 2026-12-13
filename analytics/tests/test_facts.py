@@ -205,11 +205,36 @@ class ReportTests(Catalogue, TestCase):
                          (Decimal('400.00'), Decimal('0.00')))
 
     def test_the_headline_has_a_column_a_year_and_the_change(self):
+        """While the last year runs, the change is only on the same-stretch rows: a part year less a whole one
+        would mislead."""
         report = metrics.headline(self.facts, self.lines, options())
-        self.assertEqual([c.label for c in report.columns], ['Line', 'FY26', 'FY27 so far', 'Change'])
+        self.assertEqual([c.label for c in report.columns], ['Line', 'FY26', 'FY27 so far', 'Change, same stretch'])
         money_rows = {row.cells['line']: row.cells for row in self.section(report, 'Money').rows}
         self.assertEqual(money_rows['Covered by SGA']['y2027'], Decimal('400.00'))
-        self.assertEqual(money_rows['Full price']['change'], Decimal('400.00') - Decimal('2100.00'))
+        self.assertIsNone(money_rows['Full price'].get('change'))
+        same = money_rows['Full price, same stretch']
+        self.assertEqual(same['change'], same['y2027'] - same['y2026'])
+        self.assertEqual([row.cells['line'] for row in self.section(report, 'Money').rows][:2],
+                         ['Full price', 'Full price, same stretch'])
+        self.assertIn('against', report.stats[0].sub)
+
+    def test_a_finished_year_has_the_change_on_every_row(self):
+        report = metrics.headline(self.facts, self.lines, options(first_fy=2025, last_fy=2026))
+        self.assertEqual(report.columns[-1].label, 'Change')
+        money_rows = {row.cells['line']: row.cells for row in self.section(report, 'Money').rows}
+        self.assertEqual(money_rows['Full price']['change'], money_rows['Full price']['y2026'])
+        self.assertEqual(report.stats[0].sub, '')
+
+    def test_a_table_with_no_same_stretch_has_no_change_while_the_year_runs(self):
+        report = metrics.rentals(self.facts, self.lines, options())
+        hired = self.section(report, 'Hired in, by equipment type')
+        self.assertNotIn('change', [column.key for column in hired.columns])
+
+    def test_trends_folds_the_earlier_years(self):
+        report = metrics.trends(self.facts, self.lines, options())
+        titles = [(s.title, s.folded, s.chart) for s in report.sections if s.title.startswith('Client types')]
+        self.assertEqual(titles, [('Client types, FY27 so far', False, 'client-types'),
+                                  ('Client types, FY26', True, '')])
 
     def test_a_split_counts_toward_its_own_types(self):
         report = metrics.rentals(self.facts, self.lines, options())

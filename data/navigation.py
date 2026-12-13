@@ -171,6 +171,16 @@ MEMBER_VIEWS = [
 
 PEOPLE_PERM = ('accounts.view_user', 'accounts.view_member')
 
+# Analytics' classifying pages (analytics/editing.py): what to check, then the charge lines, then the lists behind them.
+ANALYTICS_CLASSIFY = [
+    Link('To check', 'analytics:quality', 'analytics.edit_analytics', group='check'),
+    Link('Review lines', 'analytics:review', 'analytics.edit_analytics',
+         names=('analytics:charge-edit', 'analytics:split'), group='check'),
+    Link('Clients', 'analytics:clients', 'analytics.edit_analytics', group='lists'),
+    Link('Rules', 'analytics:rules', 'analytics.edit_analytics', names=('analytics:rule-*',), group='lists'),
+    Link('Equipment', 'analytics:equipment', 'analytics.edit_analytics', group='lists'),
+]
+
 #: What the new-client page checks (events.views.orgs.addeditorgs): its form sets the client's owner and people.
 ADD_CLIENT = all_of('events.list_org_members', 'events.transfer_org_ownership')
 
@@ -284,13 +294,9 @@ AREAS = [
         Tab('Charges', 'analytics:charges', 'analytics.view_analytics'),
         Tab('Students and departments', 'analytics:work-split', 'analytics.view_analytics'),
         Tab('Activity', 'analytics:activity', 'analytics.view_analytics'),
-        # Classifying: each page checks edit_analytics.
-        Tab('Review', 'analytics:review', 'analytics.edit_analytics',
-            names=('analytics:charge-edit', 'analytics:split')),
-        Tab('Clients', 'analytics:clients', 'analytics.edit_analytics'),
-        Tab('Rules', 'analytics:rules', 'analytics.edit_analytics', names=('analytics:rule-*',)),
-        Tab('Equipment', 'analytics:equipment', 'analytics.edit_analytics'),
-        Tab('To check', 'analytics:quality', 'analytics.edit_analytics'),
+        # Classifying, one tab with a view for each page, so the reports' tabs stay few. To check comes first: it
+        # says what is wrong and links to the view that fixes it. Each page checks edit_analytics.
+        Tab('Classify', perm='analytics.edit_analytics', views=ANALYTICS_CLASSIFY),
     ]),
 ]
 

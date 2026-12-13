@@ -78,7 +78,18 @@ three, this one included), ``cutoff`` (the day of each year the same stretch run
 ``not_confirmed=1`` and ``lnl_own=0``. A year still running is labelled "so far". Every table is a finance ``Report``
 drawn by ``finance/partials/_report_body.html``; a section can name a chart (``Section.chart``) that
 ``static/js/analytics.js`` draws above its table from ``metrics.chart_data``, and a row of an event with projection
-carries the purple bar (``Row.projection``).
+carries the purple bar (``Row.projection``). A section can also carry a line to read first (``Section.note``), be folded
+under its heading (``Section.folded``, opened again for printing) or have a find box over a long table
+(``Section.find``, the site's ``data-lnl-find``); none of the three reaches the CSV.
+
+**The change column** is the last year less the one before it, once the last year has ended. While it runs, a part year
+less a whole one would mislead, so a table gives the change only on its same-stretch rows, headed *Change, same
+stretch*, and a table with no such rows (Rentals') has no change column until the year ends. The headline tiles say the
+same stretch under the year's figure for the same reason. Each same-stretch row sits under the figure it is a stretch
+of.
+
+On Trends, client types and service mix have a table a year: the latest year comes first, open, with the chart of every
+year above it, and the earlier years are folded under their headings.
 
 Both were finance's reports until the analytics app was made. ``/db/finance/reports/work-split/`` and
 ``/db/finance/reports/activity/`` redirect to them, keeping the query string.
@@ -237,14 +248,21 @@ and a table that names events leaves it out and says how many it left out.
 The pages where people classify
 -------------------------------
 
-All need ``analytics.edit_analytics`` (``analytics/editing.py``):
+All need ``analytics.edit_analytics`` (``analytics/editing.py``). They are one tab, *Classify*, with a view for each
+page (``ANALYTICS_CLASSIFY`` in ``data/navigation.py``), so the reports' tabs stay few:
 
 ======================  ===========================================================================================
 Page                    What it does
 ======================  ===========================================================================================
-Review                  Charge lines to look at: decided by a rule and not looked at, mixed and not split, still
-                        Other, or hired in with no vendor. Each line's kind, type and vendor can be saved (it
-                        becomes ``hand``), the rule's answer accepted (``reviewed``), or the line split
+To check                What makes the figures less trustworthy (:mod:`analytics.quality`), each with where it is
+                        fixed: what has something in it first, with a row of links to each, then what can only be
+                        looked over by eye, then what is all clear. Trends shows how many there are to people who
+                        classify. The Classify tab opens here
+Review lines            Charge lines to look at: decided by a rule and not looked at, mixed and not split, still
+                        Other, or hired in with no vendor. Each row has one button: with its boxes as they were it
+                        accepts the rule's answer (``reviewed``), and with any box changed it saves them (``hand``);
+                        the server decides by comparing the boxes, and ``static/js/analytics_review.js`` only
+                        changes the button's word to match. Or the line is split
 Split                   Rows of equipment type and amount, with what is left to place worked out as you type
                         (``static/js/analytics_split.js``). Splits that don't add up save only with a reason
 Clients                 Every client that paid for a counted event in the years, its type and where that came
@@ -253,9 +271,8 @@ Clients                 Every client that paid for a counted event in the years,
                         ``Organization.client_type`` the client's page does, so finance's figures move too
 Rules                   Every rule in order; add, change, switch off. *Preview* shows the lines a rule would
                         change and saves nothing; saving runs the rules again on every line a rule decided
-Equipment               Purchase price, yearly upkeep and the share of hiring a purchase would replace
-To check                What makes the figures less trustworthy (:mod:`analytics.quality`), each with where it is
-                        fixed. Trends shows how many there are to people who classify
+Equipment               Purchase price, yearly upkeep and the share of hiring a purchase would replace. Buy or
+                        rent on Rentals says when no price is set yet, rather than leaving a column of ?
 ======================  ===========================================================================================
 
 **Leaving an event out.** The event page has a small Analytics box for people who classify (the ``analytics_box``

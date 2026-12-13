@@ -142,6 +142,13 @@ def review(request):
         request, rows=rows, show=show, views=REVIEW_VIEWS, options=options))
 
 
+def _unchanged(form, stored):
+    """Whether the boxes say what the stored classification already does."""
+    data = form.cleaned_data
+    return (data['kind'], data['equipment_type'], data['vendor']) == (
+        stored.kind, stored.equipment_type, stored.vendor)
+
+
 def _stored(source, pk):
     model = SOURCES.get(source)
     if model is None:
@@ -164,15 +171,18 @@ def _classification_of(row, source):
 @permission_required(EDIT, raise_exception=True)
 @require_POST
 def charge_edit(request, source, pk):
-    """Save one line's kind, equipment type and vendor, or accept the rule's answer as it is."""
+    """Save one line's kind, equipment type and vendor, or accept the rule's answer as it is.
+
+    The review page has one button for both: *Accept* with the boxes as they were accepts the rule's answer, and with
+    any box changed saves the person's choice, whatever the button was called when it was pressed."""
     row = _stored(source, pk)
     stored = _classification_of(row, source)
-    if request.POST.get('action') == 'accept':
+    form = LineForm(request.POST, prefix='%s-%s' % (source, pk))
+    if request.POST.get('action') == 'accept' and (not form.is_valid() or _unchanged(form, stored)):
         stored.reviewed, stored.updated_by = True, request.user
         stored.save()
         messages.success(request, 'Accepted "%s" as %s.' % (line_for_stored(row).item, stored.kind))
         return _back(request, reverse('analytics:review'))
-    form = LineForm(request.POST, prefix='%s-%s' % (source, pk))
     if form.is_valid():
         stored.kind, stored.equipment_type = form.cleaned_data['kind'], form.cleaned_data['equipment_type']
         stored.vendor = form.cleaned_data['vendor']
@@ -333,5 +343,10 @@ def to_check(request):
     options = analytics_options(request)
     facts, lines = figures_for(request, options)
     items = quality.find(facts, lines, options)
+    # What has something in it comes first; what is all clear is listed once at the end; and what can only be looked
+    # at by eye (no rows, only a link) sits between.
+    found = [item for item in items if item.count]
+    by_eye = [item for item in items if not item.count and not item.countable]
+    clear = [item for item in items if not item.count and item.countable]
     return render(request, 'analytics/quality.html', _context(
-        request, items=items, total=quality.count(items), options=options))
+        request, items=items, found=found, by_eye=by_eye, clear=clear, total=quality.count(items), options=options))

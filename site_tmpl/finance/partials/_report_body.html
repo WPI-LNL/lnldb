@@ -29,13 +29,26 @@
     {% endif %}
 
     {% for section in report.sections %}{% if not budget_form %}
+        {% if section.folded %}
+        <details class="card fin-report-section lnl-report-fold">
+            <summary class="card-header"><span>{{ section.title }}</span><span class="lnl-fold-show">Show</span><span class="lnl-fold-hide">Hide</span></summary>
+        {% else %}
         <div class="card fin-report-section">
-            <div class="card-header"><span>{{ section.title }}</span></div>
+            <div class="card-header"><span>{{ section.title }}{% if section.find %} <span class="lnl-count" id="report-count-{{ forloop.counter }}">{{ section.rows|length }}</span>{% endif %}</span></div>
+        {% endif %}
+            {% if section.note %}<p class="lnl-report-note">{{ section.note }}</p>{% endif %}
             {% if section.chart %}
                 <div class="card-body lnl-report-chart"><canvas id="chart-{{ section.chart }}" aria-label="{{ section.title }}, as a chart" role="img"></canvas></div>
             {% endif %}
+            {% if section.find and section.rows %}
+                <div class="lnl-report-find d-print-none">
+                    <label for="report-find-{{ forloop.counter }}" class="visually-hidden">Find in {{ section.title|lower }}</label>
+                    <input id="report-find-{{ forloop.counter }}" class="form-control lnl-find" type="search" placeholder="Find by any word in a row"
+                           data-lnl-find="#report-table-{{ forloop.counter }}" data-lnl-find-count="#report-count-{{ forloop.counter }}" autocomplete="off">
+                </div>
+            {% endif %}
             <div class="lnl-table-wrap">
-                <table class="table table-hover lnl-table fin-report-table">
+                <table class="table table-hover lnl-table fin-report-table" id="report-table-{{ forloop.counter }}">
                     <thead>
                         <tr>
                             {% for column in section.columns %}
@@ -72,7 +85,7 @@
                     {% endif %}
                 </table>
             </div>
-        </div>
+        {% if section.folded %}</details>{% else %}</div>{% endif %}
     {% endif %}{% endfor %}
 
     {% if report.notes %}

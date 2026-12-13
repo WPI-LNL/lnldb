@@ -89,6 +89,20 @@ class EditingTests(Catalogue, ViewTestCase):
         rows = self.client.get(reverse('analytics:review'), {'show': 'auto'}).context['rows']
         self.assertNotIn(self.rental.pk, [row['line'].row.pk for row in rows if row['line'].source == 'rental'])
 
+    def test_accept_with_a_box_changed_saves_it(self):
+        """The review page's one button accepts the boxes as they were, and saves them when one was changed."""
+        prefix = 'rental-%s' % self.rental.pk
+        url = reverse('analytics:charge-edit', args=['rental', self.rental.pk])
+        self.client.post(url, {'action': 'accept', prefix + '-kind': self.stored.kind_id,
+                               prefix + '-equipment_type': self.stored.equipment_type_id})
+        self.stored.refresh_from_db()
+        self.assertEqual((self.stored.source, self.stored.reviewed), ('auto', True))
+        staging = EquipmentType.objects.get(name='Staging')
+        self.client.post(url, {'action': 'accept', prefix + '-kind': self.stored.kind_id,
+                               prefix + '-equipment_type': staging.pk})
+        self.stored.refresh_from_db()
+        self.assertEqual((self.stored.source, self.stored.equipment_type), ('hand', staging))
+
     def test_a_line_never_classified_is_classified_when_saved(self):
         oneoff = EventArbitrary.objects.create(event=self.event, key_name='Gels', key_value=Decimal('5.00'))
         ChargeClassification.objects.filter(oneoff=oneoff).delete()
@@ -189,8 +203,11 @@ class EditingTests(Catalogue, ViewTestCase):
         self.assertContains(page, 'Bills far from their price')
         self.assertContains(page, 'Spring Gala')
         self.assertContains(page, 'Mixed packages with no split')
+        self.assertContains(page, 'billed ($5,000.00)')
+        self.assertIn('Splits that don\'t add up', [item.title for item in page.context['clear']])
         trends = self.client.get(reverse('analytics:trends'), {'from': 2026, 'to': 2026})
-        self.assertContains(trends, 'to check</a>')
+        self.assertContains(trends, 'to check</strong>')
+        self.assertContains(trends, 'href="%s?from=2026&amp;to=2026"' % reverse('analytics:quality'))
 
 
 class OrgFactoryLike(object):

@@ -4,6 +4,19 @@
 (function () {
     'use strict';
 
+    /* A printed report has every year's table, so the folded ones open for printing and close again after. */
+    var opened = [];
+    window.addEventListener('beforeprint', function () {
+        opened = Array.prototype.filter.call(document.querySelectorAll('details.lnl-report-fold'), function (d) {
+            return !d.open;
+        });
+        opened.forEach(function (d) { d.open = true; });
+    });
+    window.addEventListener('afterprint', function () {
+        opened.forEach(function (d) { d.open = false; });
+        opened = [];
+    });
+
     if (typeof Chart === 'undefined') { return; }
     var payload = document.getElementById('analytics-chart-data');
     if (!payload) { return; }
