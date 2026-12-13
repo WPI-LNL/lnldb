@@ -32,9 +32,10 @@ Module                                  What it holds
 :mod:`analytics.editing`                The pages where people classify, and leaving an event out
 :mod:`analytics.forms`                  Their forms
 ``analytics/templatetags/``             The Analytics box on the event page
+:mod:`analytics.spreadsheet`            The workbook
 ``tools/checks/check_analytics.py``     The check against figures someone already trusts
 :mod:`analytics.signals`                Classifying a line when it is saved, and keeping a person's choices on a copy
-``analytics/management/commands/``      ``classify_charges`` and ``load_analytics_choices``
+``analytics/management/commands/``      ``classify_charges``, ``load_analytics_choices`` and ``export_event_analytics``
 :mod:`analytics.reports`                The reports, as finance's ``Report`` objects, so finance's tables draw them and
                                         ``as_csv`` writes them out
 :mod:`analytics.views`                  The pages: a fiscal year or dates, and the CSV
@@ -262,6 +263,19 @@ template tag, so events' code never imports analytics). It says whether the even
 where that came from, and leaves it out with a reason or puts it back. A test, a joke or something LNL isn't doing is
 better given a kind that doesn't count, and the box says so.
 
+The workbook
+------------
+
+*Workbook* on Trends and Rentals (``analytics:workbook``), or ``manage.py export_event_analytics --from 25 --to 27
+--out file.xlsx``, writes the whole analysis as an Excel workbook (:mod:`analytics.spreadsheet`). The data sheets
+(Clients, Events, Charges, Services, Extras) hold values, one row per client, event, charge line (one per split),
+service or extra. Trends and Rentals & ROI are formulas over them, using only ``SUMIFS``, ``COUNTIFS``, ``INDEX`` and
+``MATCH``: an event's client type looks its client up on the Clients sheet, so changing a type there moves every
+summary, and buy or rent's purchase price, upkeep and share are yellow cells to change. A Read me sheet has the
+definitions. ``analytics.tests.test_spreadsheet`` checks every formula points at a range that exists and, where
+LibreOffice is installed (``soffice`` on the path, ``LNL_SOFFICE``, or its usual Windows place), that the workbook
+recalculates with no error cell.
+
 Checking against trusted figures
 --------------------------------
 
@@ -292,6 +306,9 @@ Modules
     :members:
 
 .. automodule:: analytics.quality
+    :members:
+
+.. automodule:: analytics.spreadsheet
     :members:
 
 .. automodule:: analytics.editing

@@ -20,6 +20,7 @@ urlpatterns = [
     re_path(r'^equipment/$', editing.equipment, name="equipment"),
     re_path(r'^events/(?P<pk>\d+)/exclude/$', editing.exclude, name="exclude"),
     re_path(r'^quality/$', editing.to_check, name="quality"),
+    re_path(r'^workbook/$', views.workbook, name="workbook"),
     re_path(r'^work-split/$', views.work_split, name="work-split"),
     re_path(r'^activity/$', views.activity, name="activity"),
 ]

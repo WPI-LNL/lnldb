@@ -5,6 +5,11 @@
 {% block page_head_class %}d-print-none{% endblock %}
 {% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates %} &middot; {{ report.dates }}{% endif %}</span>{% endblock %}
 {% block page_actions %}
+    {% if page_name == 'trends' or page_name == 'rentals' %}
+        <a href="{% url 'analytics:workbook' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary" title="Every sheet, with summaries as formulas you can change">
+            <span class="bi bi-file-earmark-spreadsheet"></span> Workbook
+        </a>
+    {% endif %}
     <a href="{{ csv_url }}" class="btn btn-outline-secondary">
         <span class="bi bi-download"></span> Download CSV
     </a>

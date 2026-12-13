@@ -186,3 +186,16 @@ def _filter_rows(filters, choices, labels):
     return [(name, labels[name], [(value, words, filters.get(name) == value) for value, words in choices[name]])
             for name in labels]
 
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def workbook(request):
+    """The whole analysis for the years asked for, as an Excel workbook whose summaries are formulas. An event the
+    person can't see by name is a row like any other, so the totals hold, without its name."""
+    from analytics import spreadsheet
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    response = HttpResponse(spreadsheet.build(facts, lines, options),
+                            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="lnl-event-analytics-%s.xlsx"' % options.file_part
+    return response

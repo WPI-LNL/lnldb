@@ -62,6 +62,12 @@ Print or download
 
 Each report has **Download CSV** and **Print** at the top. The download has the same rows as the page.
 
+**Workbook**, on Trends and Rentals, downloads the whole analysis for the years you picked as one Excel file. The
+*Events*, *Charges*, *Services*, *Extras* and *Clients* sheets are the data; *Trends* and *Rentals & ROI* are formulas
+over them. Change a client's type on the *Clients* sheet, or a purchase price, upkeep or share in a yellow cell, and the
+summaries follow. Changes in the file don't go back to lnldb: to keep one, make it on the site. *Read me* explains each
+figure.
+
 Classifying (officers who classify for analytics)
 -------------------------------------------------
 
