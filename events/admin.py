@@ -333,11 +333,23 @@ class CategoryAdmin(admin.ModelAdmin):
 
 
 class OrgAdmin(VersionAdmin):
-    list_display = ('name', 'shortname', 'exec_email', 'user_in_charge', 'archived')
-    list_filter = ('archived',)
+    list_display = ('name', 'shortname', 'exec_email', 'user_in_charge', 'client_type', 'archived')
+    list_filter = ('archived', 'client_type')
     filter_horizontal = ('associated_users', 'associated_orgs')
     search_fields = ['name', 'shortname', 'email', 'exec_email', 'worktag']
     actions = [client_archive, client_unarchive]
+
+    def save_model(self, request, obj, form, change):
+        """A type chosen here was chosen by a person."""
+        if 'client_type' in form.changed_data:
+            obj.client_type_source = obj.TYPE_SET_BY_HAND if obj.client_type_id else ''
+        super().save_model(request, obj, form, change)
+
+
+class ClientTypeAdmin(admin.ModelAdmin):
+    list_display = ('name', 'group', 'purpose', 'active', 'order')
+    list_editable = ('order',)
+    list_filter = ('group', 'active')
 
 
 class OTAdmin(admin.ModelAdmin):
@@ -364,6 +376,7 @@ admin.site.register(models.Event2019, Event2019Admin)
 admin.site.register(models.BaseEvent, BaseEventAdmin)
 admin.site.register(models.CCReport)
 admin.site.register(models.Organization, OrgAdmin)
+admin.site.register(models.ClientType, ClientTypeAdmin)
 admin.site.register(models.OrganizationTransfer, OTAdmin)
 admin.site.register(models.Extra, ExtraAdmin)
 admin.site.register(models.ExtraInstance)

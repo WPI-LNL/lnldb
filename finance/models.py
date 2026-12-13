@@ -31,6 +31,7 @@ import datetime
 import hashlib
 import re
 import time
+from collections import namedtuple
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 import reversion
@@ -48,6 +49,7 @@ from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
 from data.storage import PrivateFieldFile, PrivateFileField, delete_files_with_rows, random_file_name
+from events.models import ClientGroup
 from finance.checks import check, note_override, trip
 
 # ---------------------------------------------------------------------------
@@ -495,8 +497,9 @@ def fiscal_year_choices(back=None, forward=None):
 # * TransactionStatus is a state machine. ``settle()``, ``clean()`` and a
 #   database CheckConstraint all branch on these two values, so adding a third
 #   from the admin would change nothing without code to go with it.
-# * ClientType is *derived* from the linked event's billing fund. It is never
-#   stored or chosen, so there is nothing to configure.
+# * ClientType is the few groups finance sums clients into. It lives in the
+#   events app as ``ClientGroup``, because a client's finer type (a row in
+#   ``events.ClientType``, edited in the admin) belongs to one of them.
 # * FundBehaviour is what the year-end close and the balance page branch on.
 #   The funds themselves are rows anyone can add; how money in one behaves at
 #   June 30 is one of three things SGA does, and a fourth would need code.
@@ -518,12 +521,10 @@ class TransactionStatus(models.TextChoices):
     SETTLED = 'settled', 'Settled'
 
 
-class ClientType(models.TextChoices):
-    """ Derived from the linked event and its billing org; never entered by hand. """
-    STUDENT_ORG = 'student_org', 'Student Organization'
-    DEPARTMENT = 'department', 'Department'
-    INTERNAL = 'internal', "LNL's own"
-    UNKNOWN = 'unknown', 'Unknown'
+#: Student organization, department, LNL's own or unknown: what an event's
+#: client is counted as. See :func:`client_type_for`. The finer types people
+#: set on a client are ``events.ClientType`` rows, each in one of these.
+ClientType = ClientGroup
 
 
 class FundBehaviour(models.TextChoices):
@@ -688,55 +689,145 @@ def client_of(event):
     """
     if event is None:
         return None
-    return event.billing_org or event.org.first()
+    if event.billing_org_id:
+        return event.billing_org
+    # The same client .first() gives (clients sort by name), read from the clients a list already loaded when it did.
+    first = event.org.all()[:1]
+    return first[0] if first else None
+
+
+#: Where an event's client type came from, as :func:`client_type_answer` says.
+TYPE_FROM_LNL_OWN = 'lnl_own'
+TYPE_FROM_HAND = 'hand'
+TYPE_FROM_LOADED = 'loaded'
+TYPE_FROM_EVENT_FUND = 'event_fund'
+TYPE_FROM_CLIENT_FUND = 'client_fund'
+TYPE_FROM_NOTHING = ''
+TYPE_SOURCE_WORDS = {
+    TYPE_FROM_LNL_OWN: "Ticked LNL's own",
+    TYPE_FROM_HAND: 'Set by hand',
+    TYPE_FROM_LOADED: 'Loaded, not looked at yet',
+    TYPE_FROM_EVENT_FUND: "The event's Workday fund",
+    TYPE_FROM_CLIENT_FUND: "The client's Workday fund",
+    TYPE_FROM_NOTHING: 'Nothing on file',
+}
+
+#: An answer to "what sort of client is this?": the ``group`` finance sums by
+#: (a :class:`ClientType` value), the finer ``type`` (an ``events.ClientType``
+#: row, or ``None`` when nothing places it), and ``source``, one of the
+#: ``TYPE_FROM_*`` values.
+ClientAnswer = namedtuple('ClientAnswer', 'group type source')
+
+
+def _client_types():
+    """ ``{pk: events.ClientType}``, read once and kept like the other lists here. """
+    from events.models import ClientType as ClientTypeRow
+
+    return _cached('client_types', lambda: {row.pk: row for row in ClientTypeRow.objects.all()}, {})
+
+
+def _type_row(pk):
+    """ The ``events.ClientType`` with this key. A new one another worker made is read straight from the table. """
+    from events.models import ClientType as ClientTypeRow
+
+    row = _client_types().get(pk)
+    return row if row is not None else ClientTypeRow.objects.filter(pk=pk).first()
+
+
+def _type_for_group(group):
+    """ The type the site shows for a client placed in ``group`` by its fund or the LNL's own tick, or ``None``. """
+    for row in _client_types().values():
+        if row.purpose == group:
+            return row
+    return None
+
+
+def _answer_from_fund(fund, source):
+    group = _client_type_of_fund(fund)
+    return ClientAnswer(group, _type_for_group(group), source)
+
+
+def org_client_type(org):
+    """
+    What sort of client ``org`` is on its own, without any one event: the type
+    set on it, else its Workday fund, else nothing. A :data:`ClientAnswer`.
+    """
+    if org is None:
+        return ClientAnswer(ClientType.UNKNOWN, None, TYPE_FROM_NOTHING)
+    if org.client_type_id:
+        row = _type_row(org.client_type_id)
+        if row is not None:
+            source = TYPE_FROM_LOADED if org.client_type_source == 'loaded' else TYPE_FROM_HAND
+            return ClientAnswer(row.group, row, source)
+    fund = getattr(org, 'workday_fund', None)
+    if fund is not None:
+        return _answer_from_fund(fund, TYPE_FROM_CLIENT_FUND)
+    return ClientAnswer(ClientType.UNKNOWN, None, TYPE_FROM_NOTHING)
+
+
+def client_type_answer(event):
+    """
+    What sort of client an event is for, the finer type, and where that came
+    from. The rule, in order:
+
+    1. An event ticked LNL's own is LNL's own, whatever client it is on, so one
+       of LNL's movies on a student org's client never counts as a $0 student
+       org show. (A group's tick is copied onto its events.)
+    2. A type set on the payer, by hand or loaded, wins next. It comes before
+       any fund on purpose: a client can have the student org fund on file and
+       still be a department, and the fund is copied onto its events, so only
+       a type set on the client can correct it.
+    3. The event's own Workday fund: the student org fund is a student
+       organization, any other a department.
+    4. The payer's Workday fund, the same way.
+    5. Otherwise unknown, rather than guessed into a group: a department
+       miscounted as a student org would distort the split on the dashboard.
+
+    The payer is :func:`client_of`.
+    """
+    if event is None:
+        return ClientAnswer(ClientType.UNKNOWN, None, TYPE_FROM_NOTHING)
+    if event.lnl_own:
+        return ClientAnswer(ClientType.INTERNAL, _type_for_group(ClientType.INTERNAL), TYPE_FROM_LNL_OWN)
+    org = client_of(event)
+    if org is not None and org.client_type_id:
+        answer = org_client_type(org)
+        if answer.source in (TYPE_FROM_HAND, TYPE_FROM_LOADED):
+            return answer
+    fund = getattr(event, 'workday_fund', None)
+    if fund is not None:
+        return _answer_from_fund(fund, TYPE_FROM_EVENT_FUND)
+    return org_client_type(org)
 
 
 def client_type_for(event):
     """
-    Classify an event's payer as a student org or a university department.
-
-    The Workday fund is the signal, and it can hang off either the event
-    (``Event2019`` carries its own) or the org billing for it, so both are
-    tried before giving up. Anything that cannot be placed is
-    :attr:`ClientType.UNKNOWN` rather than being guessed into a bucket: a
-    department miscounted as a student org would distort the revenue split on
-    the dashboard.
-
-    An event ticked as LNL's own is :attr:`ClientType.INTERNAL` before any of
-    that, whatever client it is on, so one of LNL's movies on a student org's
-    client never counts as a $0 student org show.
+    Classify an event's client: a :class:`ClientType` value (student org,
+    department, LNL's own or unknown). The rule is :func:`client_type_answer`'s.
 
     Deliberately a free function rather than a method. The same question is
     asked from two directions (of a slice, through
     :attr:`ParsedTransaction.client_type`, and of a bare event, by the
     dashboard calculators) and it used to be answered by two separate
-    implementations of the same four rules. Two copies of a classification rule
+    implementations of the same rules. Two copies of a classification rule
     is two answers the day one of them is updated, and the symptom would be a
     dashboard that disagrees with the ledger about who paid for something.
     """
-    if event is None:
-        return ClientType.UNKNOWN
-    if event.lnl_own:
-        return ClientType.INTERNAL
-    fund = getattr(event, 'workday_fund', None)
-    if fund is None:
-        org = client_of(event)
-        fund = getattr(org, 'workday_fund', None) if org else None
-    return _client_type_of_fund(fund)
+    return client_type_answer(event).group
 
 
 def client_type_for_multibill(bill):
     """
     Classify a multi-bill's payer, as :func:`client_type_for` classifies an
-    event's: by the Workday fund of its *Bill to*, or, with none set, as its
-    first event's client.
+    event's: by the type set on its *Bill to*, else that client's Workday fund,
+    or, with no *Bill to*, as its first event's client.
     """
     if bill is None:
         return ClientType.UNKNOWN
     if bill.org_id is None:
         events = sorted(bill.events.all(), key=lambda event: event.pk)
         return client_type_for(events[0]) if events else ClientType.UNKNOWN
-    return _client_type_of_fund(getattr(bill.org, 'workday_fund', None))
+    return org_client_type(bill.org).group
 
 
 def changes_client_type(org, fund):
@@ -746,8 +837,11 @@ def changes_client_type(org, fund):
 
     The fund on file is what classifies the client's events that have no fund
     of their own (:func:`client_type_for`), so one show paid from another
-    department's fund must not reclassify the rest of them.
+    department's fund must not reclassify the rest of them. A client with a
+    type set on it is classified by that type, so no fund changes it.
     """
+    if getattr(org, 'client_type_id', None):
+        return False
     held = getattr(org, 'workday_fund', None)
     return (held is not None and fund is not None
             and _client_type_of_fund(held) != _client_type_of_fund(fund))

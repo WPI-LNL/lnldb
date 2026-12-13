@@ -14,6 +14,7 @@ urlpatterns = [
         re_path(r'^$', views.orgs.orgdetail, name="detail"),
         re_path(r'^edit/$', views.orgs.addeditorgs, name="edit"),
         re_path(r'^check/$', views.orgs.check_details, name="check"),
+        re_path(r'^type/$', views.orgs.set_client_type, name="client-type"),
         re_path(r'^verify/$', views.orgs.OrgVerificationCreate.as_view(), name="verify"),
     ])),
 

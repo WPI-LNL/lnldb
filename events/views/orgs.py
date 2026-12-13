@@ -13,13 +13,14 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 from django.views.generic import CreateView
 from reversion.models import Version
 import reversion
 
 from emails.generators import generate_transfer_email
 from events import clients
-from events.forms import (ClientCheckForm, ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
+from events.forms import (ClientCheckForm, ClientTypeForm, ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
 from events.models import (BaseEvent, Organization, OrganizationTransfer, OrgBillingVerificationEvent)
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
@@ -102,10 +103,36 @@ def orgdetail(request, org_id):
     context['latest_check'], context['check_due'] = clients.last_check(org), clients.is_due(org)
     context['can_check'] = request.user.has_perm('events.edit_org_billing', org) \
         and request.user.has_perm('events.edit_org_members', org)
+    if clients.can_see_type(request.user):
+        from finance.models import TYPE_SOURCE_WORDS, org_client_type
+        answer = org_client_type(org)
+        context['client_type'] = answer
+        context['client_type_source'] = TYPE_SOURCE_WORDS[answer.source]
+        if clients.can_set_type(request.user):
+            context['client_type_form'] = ClientTypeForm(current=org.client_type)
     context['events'] = BaseEvent.objects.filter(org=org).prefetch_related('hours__user', 
                                                                            'positions__areas__category', 'positions__person',
                                                                            'location', 'org')
     return render(request, 'org_detail.html', context)
+
+
+@login_required
+@require_POST
+def set_client_type(request, org_id):
+    """Set or clear a client's type from its page. Officers only: finance counts the client's events by it."""
+    if not clients.can_set_type(request.user):
+        raise PermissionDenied
+    org = get_object_or_404(Organization, pk=org_id)
+    form = ClientTypeForm(request.POST, current=org.client_type)
+    if form.is_valid():
+        chosen = form.cleaned_data['client_type']
+        if chosen != org.client_type or (chosen is not None and org.client_type_source != org.TYPE_SET_BY_HAND):
+            reversion.set_comment("Client type: %s" % (chosen or "go by its Workday fund"))
+            org.set_client_type(chosen)
+        messages.success(request, "Client type saved." if chosen else "This client now goes by its Workday fund.")
+    else:
+        messages.error(request, "Pick a client type from the list.")
+    return HttpResponseRedirect(reverse('orgs:detail', args=[org.pk]))
 
 
 @login_required

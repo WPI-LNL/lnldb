@@ -3,6 +3,8 @@
 The person in charge confirms them once each academic year, which starts in August. A scheduled job asks them when their
 client has something coming up and this year's check hasn't been done. Each check is an ``OrgBillingVerificationEvent``,
 the record officers already made by hand. It never replaces confirming the worktag for each bill, which finance does.
+
+Also who may set a client's type, which finance's figures read (``finance.models.client_type_for``).
 """
 import datetime
 
@@ -50,3 +52,18 @@ def to_ask(today=None):
     return Organization.objects.filter(Q(events__in=coming) | Q(billedevents__in=coming), personal=False, archived=False) \
         .exclude(verifications__date__gte=year_start(today)) \
         .exclude(asked_to_check_on__gt=today - ASK_AGAIN).select_related('user_in_charge').distinct()
+
+
+#: The permission that sets a client's type. Checked site-wide only, never on the client: a client's own people must not
+#: be able to change how their client is counted.
+SET_TYPE_PERMISSION = 'events.edit_org_billing'
+
+
+def can_set_type(user):
+    """Whether ``user`` may set or clear a client's type."""
+    return user.has_perm(SET_TYPE_PERMISSION)
+
+
+def can_see_type(user):
+    """Whether ``user`` sees a client's type and where it came from: officers who see billing site-wide."""
+    return user.has_perm('events.show_org_billing') or can_set_type(user)

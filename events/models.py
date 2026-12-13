@@ -1787,6 +1787,57 @@ class CrewNote(models.Model):
         return '%s on %s' % (self.author, self.event)
 
 
+class ClientGroup(models.TextChoices):
+    """The few sorts of client that finance's figures are summed by. Fixed here because finance's sums depend on exactly
+    these; the finer types people name are ``ClientType`` rows, each in one group. Finance knows this as
+    ``finance.models.ClientType``."""
+    STUDENT_ORG = 'student_org', 'Student Organization'
+    DEPARTMENT = 'department', 'Department'
+    INTERNAL = 'internal', "LNL's own"
+    UNKNOWN = 'unknown', 'Unknown'
+
+
+class ClientType(models.Model):
+    """What sort of client someone is: student organization, department, external and so on. Edited in the admin.
+
+    Each type belongs to one ``ClientGroup``, which is what finance adds up. ``purpose`` marks the type a client is
+    shown as when only a Workday fund or the "LNL's own" tick places it, so code never looks a type up by name.
+    ``finance.models.client_type_for`` decides an event's type.
+    """
+    PURPOSES = (
+        (ClientGroup.STUDENT_ORG, 'Clients placed as student organizations by their fund'),
+        (ClientGroup.DEPARTMENT, 'Clients placed as departments by their fund'),
+        (ClientGroup.INTERNAL, "Events ticked LNL's own"),
+    )
+
+    name = models.CharField(max_length=48, unique=True)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in lists. Lowest first.")
+    active = models.BooleanField(default=True, help_text="Offered when setting a client's type. Untick instead of "
+                                                         "deleting.")
+    group = models.CharField(max_length=16, choices=ClientGroup.choices,
+                             help_text="What finance counts clients of this type as.")
+    purpose = models.CharField(max_length=16, choices=PURPOSES, blank=True,
+                               help_text="What the site itself uses this type for, if anything. One type for each.")
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['order', 'name']
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        if self.purpose and ClientType.objects.filter(purpose=self.purpose).exclude(pk=self.pk).exists():
+            raise ValidationError({'purpose': 'Another type is already used for this.'})
+        if self.purpose and self.purpose != self.group:
+            raise ValidationError({'purpose': 'A type used for this has to be in the same group.'})
+
+    @classmethod
+    def for_purpose(cls, purpose):
+        """The type the site uses for something, or None if the admin has none marked for it."""
+        return cls.objects.filter(purpose=purpose).first()
+
+
 class Organization(models.Model):
     """A client: a student group, department or person LNL works for. Pages call it a client; the code says
     organization (or org).
@@ -1819,6 +1870,14 @@ class Organization(models.Model):
     ))
     worktag = models.CharField(max_length=10, null=True, blank=True)
 
+    # A type set on the client beats its fund (finance.models.client_type_for). Who set it and when is in its history.
+    TYPE_SET_BY_HAND, TYPE_LOADED = 'hand', 'loaded'
+    TYPE_SOURCES = ((TYPE_SET_BY_HAND, 'Set by hand'), (TYPE_LOADED, 'Loaded, not looked at yet'))
+    client_type = models.ForeignKey(ClientType, on_delete=models.PROTECT, null=True, blank=True,
+                                    related_name='clients',
+                                    help_text="Leave empty to go by the client's Workday fund.")
+    client_type_source = models.CharField(max_length=8, choices=TYPE_SOURCES, blank=True, editable=False)
+
     user_in_charge = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orgowner')
     associated_users = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='orgusers')
 
@@ -1850,6 +1909,12 @@ class Organization(models.Model):
 
     def get_absolute_url(self):
         return reverse('orgs:detail', args=[self.id])
+
+    def set_client_type(self, client_type, source=TYPE_SET_BY_HAND):
+        """Give the client a type, or ``None`` to go by its fund again, and save only that."""
+        self.client_type = client_type
+        self.client_type_source = source if client_type is not None else ''
+        self.save(update_fields=['client_type', 'client_type_source'])
 
     class Meta:
         ordering = ['name']

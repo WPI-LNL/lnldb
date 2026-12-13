@@ -587,6 +587,25 @@ this year's check isn't done, at most every 30 days (``events/clients.py``). Eac
 ``OrgBillingVerificationEvent``, the record officers could already make by hand, and the event page shows the payer's latest
 one. It doesn't replace confirming the worktag for each bill.
 
+Client types
+------------
+
+What sort of client someone is: student organization, department, external, LNL's own, or can't be placed. The types
+are ``ClientType`` rows edited in the admin. Each belongs to one ``ClientGroup`` (student organization, department, LNL's
+own, unknown), the few groups finance's figures are summed by; finance knows the groups as ``finance.models.ClientType``.
+External is in the department group, which finance labels "Departments and external".
+
+A client can have a type set on it (``Organization.client_type``), by an officer on its page or loaded from a file
+(``client_type_source`` says which). Clearing it goes back to the client's Workday fund. Setting it takes
+``events.edit_org_billing`` held site-wide: a client's own people have that permission on their client, and must not be
+able to change how it is counted. Who set it and when is in the client's history.
+
+``finance.models.client_type_answer`` decides an event's type, in this order: ticked LNL's own; a type set on the payer;
+the event's own Workday fund; the payer's fund; otherwise unknown. A type set on the client comes before the funds
+because a client can have the student organization fund on file and still be a department, and the fund is copied onto
+its events. A type's ``purpose`` marks the one shown when only a fund or the LNL's own tick places a client, so code never
+looks a type up by name. The type never decides what an event is charged; ``is_sga_funded`` does.
+
 Survey
 ------
 

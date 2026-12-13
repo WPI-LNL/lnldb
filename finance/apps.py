@@ -65,6 +65,17 @@ class FinanceConfig(AppConfig):
             post_delete.connect(_invalidate, sender=model, weak=False,
                                 dispatch_uid='finance.cache_delete.%s' % model_name)
 
+        # The client types live in the events app; a renamed or regrouped one changes how clients are counted.
+        from events.models import ClientType as ClientTypeRow
+
+        def _forget_client_types(sender, **kwargs):
+            finance_models.reset_finance_cache('client_types')
+
+        post_save.connect(_forget_client_types, sender=ClientTypeRow, weak=False,
+                          dispatch_uid='finance.cache_save.ClientType')
+        post_delete.connect(_forget_client_types, sender=ClientTypeRow, weak=False,
+                            dispatch_uid='finance.cache_delete.ClientType')
+
         # Billing an event fixes its prices, however the bill was made: a page, the admin or a multi-bill
         # (events/pricing.py).
         from events.pricing import freeze

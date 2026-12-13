@@ -68,6 +68,12 @@ fiscal year.
 up what the work was worth. *Student organizations and departments* and *Event activity* are worked out from the events
 app, not the ledger, so they include every approved show that ran, whether or not anyone was billed.
 
+Every report that splits by client goes by the client's **type**. A client with a type set on its page (student
+organization, department, external, LNL's own, or can't be placed) is counted as that. Otherwise the Workday fund on
+the event, or on the client, decides: 810 is a student organization, any other fund a department. A client with neither
+is *Not classified*. To place it, open the client's page and pick a type under *Client type*. That changes every
+report and the dashboard at once.
+
 
 Print, Save as PDF, or Download
 -------------------------------

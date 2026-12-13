@@ -86,6 +86,23 @@
                 {% endfor %}
             </ul>
         </div>
+        {% if client_type %}
+            <div class="col-md-3">
+                <h2 class="lnl-section-title">Client type</h2>
+                <p class="mb-1">{% if client_type.type %}{{ client_type.type }}{% else %}Not classified{% endif %}</p>
+                <p class="text-body-secondary">{{ client_type_source }}{% if org.workday_fund %} &middot; fund {{ org.workday_fund }}{% endif %}</p>
+                {% if client_type_form %}
+                    <form method="post" action="{% url 'orgs:client-type' org.id %}" class="lnl-form-inline mb-3">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="visually-hidden" for="id_client_type">Client type</label>
+                            {{ client_type_form.client_type }}
+                        </div>
+                        <button type="submit" class="btn btn-outline-secondary">Save</button>
+                    </form>
+                {% endif %}
+            </div>
+        {% endif %}
         <div class="col-md-3">
             <h2 class="lnl-section-title">Related clients</h2>
             <ul class="list-unstyled">

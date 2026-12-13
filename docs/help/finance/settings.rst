@@ -45,7 +45,8 @@ Setting                                             What it does
 Fiscal year starts in                               July. Change it only if WPI moves its fiscal year: every line ever
                                                     recorded moves to a different year.
 Student organization fund                           The Workday fund number (810) that marks a client as a student
-                                                    organization rather than a department.
+                                                    organization rather than a department, unless the client has a type
+                                                    set on its page.
 Past years / Future years in the picker             How many fiscal years the filter bar offers.
 Billing digest: waiting on client after (days)      How long after a bill was last emailed the weekly billing digest
                                                     lists it, if the client hasn't sent the worktag (14). See

@@ -1155,6 +1155,21 @@ class ClientCheckForm(ExternalOrgUpdateForm):
         return fund
 
 
+class ClientTypeForm(forms.Form):
+    """Set a client's type, or clear it to go by its Workday fund again. On the client's page, for officers only."""
+    client_type = forms.ModelChoiceField(queryset=None, required=False, empty_label="Go by its Workday fund",
+                                         label="Client type", widget=forms.Select(attrs={'class': 'form-select'}))
+
+    def __init__(self, *args, current=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from events.models import ClientType
+        types = ClientType.objects.filter(active=True)
+        if current is not None:
+            types = ClientType.objects.filter(Q(active=True) | Q(pk=current.pk))
+        self.fields['client_type'].queryset = types
+        self.fields['client_type'].initial = current
+
+
 class OrgXFerForm(forms.ModelForm):
     """Start handing a client to another of its associated people. Saving makes an ``OrganizationTransfer`` with a
     new link ID; the view emails the link."""

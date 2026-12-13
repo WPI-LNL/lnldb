@@ -2693,7 +2693,8 @@ between them (:func:`~finance.billing_forms.bills_with_isd`).
   fund is of the other kind: the fund on file says whether the client is a
   student organization or a department (:func:`finance.models.client_type_for`),
   so one show paid from elsewhere stays on that event alone
-  (:func:`finance.models.changes_client_type`).
+  (:func:`finance.models.changes_client_type`). A client with a type set on it
+  is placed by the type, so its fund is always updated.
 * **Recording the ISD** (:class:`~finance.billing_forms.BillISDForm`) ticks
   the events app's ``entered_into_workday`` on each event the bill covers, so
   the client's worktag form stays locked once the ISD exists, as it always
@@ -2935,9 +2936,12 @@ than netting them, so a month with heavy activity in both directions doesn't
 flatten to nothing. Months with no activity still appear, as gaps are
 themselves informative.
 
-**Client type** is never entered by hand: it is inherited from each event's
-billing organisation. Non-event revenue (SGA's payments, donations) has no
-client and is excluded rather than silently bucketed as "Unknown".
+**Client type** is inherited from each event and its client, by
+:func:`finance.models.client_type_answer`: ticked LNL's own, else a type an
+officer set on the client (or one loaded from a file), else the event's Workday
+fund, else the client's. "Client types" in the events reference explains the
+order. Non-event revenue (SGA's payments, donations) has no client and is
+excluded rather than silently bucketed as "Unknown".
 
 **Expenses and spending** count what has left the account
 (``ParsedTransaction.objects.spending()``), so an open encumbrance is on neither
@@ -3204,11 +3208,12 @@ every pricing path. A show's discounts and fees are shared out across the
 services and extras they apply to, rounded so that each service, each
 category and each show adds up to the cent.
 
-**Who the work was for** is the client type the rest of the app uses: Workday
-fund 810, on the event or else its client, is a student organization, and any
-other fund is a department or an outside client billed at full rates. A show
-with no fund on either cannot be placed. It is listed, but left out of the
-percentage below.
+**Who the work was for** is the client type the rest of the app uses
+(:func:`finance.models.client_type_for`): a type set on the client, else
+Workday fund 810, on the event or else its client, is a student organization,
+and any other fund is a department or an outside client billed at full rates.
+A show with nothing to go by cannot be placed. It is listed, but left out of
+the percentage below.
 
 **The external wear percentage** is the share of the value of LNL's work (and
 so of the wear on its gear) that went to clients billed at full rates:
@@ -3298,9 +3303,13 @@ What stays in code, and why:
     A state machine, not a vocabulary. ``settle()``, ``clean()`` and a database
     ``CheckConstraint`` all branch on ``pending``/``settled``; a third value
     added from the admin would do nothing without code to go with it.
-``ClientType`` and ``entry_type``
-    Derived from the billing fund and the sign of the amount. Never stored,
-    never chosen: there is nothing to configure.
+``ClientType``
+    The four groups finance sums clients into. It is the events app's
+    ``ClientGroup``. The finer types a client can be given are rows in the
+    events app, each in one of these groups, so a new type needs no code.
+``entry_type``
+    Derived from the sign of the amount. Never stored, never chosen: there is
+    nothing to configure.
 ``FundBehaviour``
     Carries forward, returns to SGA, or reimbursed after spending. The funds are
     rows; what SGA does with money at June 30 is one of three things, and the
