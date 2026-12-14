@@ -9,6 +9,7 @@ A figure follows the site's rule: ``None`` is a cell that doesn't apply (a grey 
 (``?``), and money going out or below zero is below zero.
 """
 import datetime
+import statistics
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -18,11 +19,12 @@ from django.utils import timezone
 
 from analytics.facts import (BILLING_STATUSES, BOOKED, CALLED_OFF, HELD, NOT_CONFIRMED, NOT_COUNTED_LEFT_OUT,
                              STAGE_WORDS, counted, splits_by_type)
-from analytics.models import ChargeKind
+from analytics.models import ChargeKind, Milestone
+from data.terms import term_for, terms_between
 from finance.activity import Line
 from finance.calculators import _percent
 from finance.models import ZERO, ClientType, dollars, fiscal_year_bounds, fiscal_year_for, money
-from finance.reports import UNKNOWN, Column, Report, Row, Section, Stat, _short
+from finance.reports import UNKNOWN, Column, Report, Row, Section, Stat, _day, _short
 
 RENTED_IN, GEAR_OUT, RENTAL_FEE = ChargeKind.RENTED_IN, ChargeKind.GEAR_OUT, ChargeKind.RENTAL_FEE
 NOT_CLASSIFIED = 'Not classified'
@@ -232,7 +234,8 @@ def headline(facts, lines, options):
     counts.insert(1, _year_row('Events, same stretch', same_events, options, note=stretch, stretch=True))
     money_lines.insert(1, _year_row('Full price, same stretch', same_full, options, note=stretch, stretch=True))
     money_lines.insert(5, _year_row('Charged, same stretch', same_charged, options, note=stretch, stretch=True))
-    sections = [Section('Events', counts, columns=columns), Section('Money', money_lines, columns=money_columns)]
+    sections = [Section('Events', counts, columns=columns),
+                Section('Money', money_lines, columns=money_columns, chart='worth' if len(years) > 1 else '')]
     stats = []
     if years:
         last = by_year.get(years[-1], [])
@@ -309,6 +312,105 @@ def client_types(facts, lines, options):
         sections.append(Section(options.label(year), rows, total, empty="No events this year."))
     return Report('client-types', 'Client types', options.period, _dates(options), options.file_part, columns,
                   sections, notes=notes(options))
+
+
+# ---------------------------------------------------------------------------
+# 2b. Terms
+# ---------------------------------------------------------------------------
+
+def _terms(options):
+    """Every term that overlaps the years asked for, with whether the years cut it short."""
+    first, last = fiscal_year_bounds(options.first_fy)[0], fiscal_year_bounds(options.last_fy)[1]
+    return [(term, term.first < first or term.last > last) for term in terms_between(first, last)]
+
+
+def _year_before(code):
+    """``A25`` for ``A26``: the same term a year earlier."""
+    return '%s%02d' % (code[0], (int(code[1:]) - 1) % 100)
+
+
+def terms(facts, lines, options):
+    """Events in each term by client type, each against the same term a year earlier. A term still running, still to
+    come or cut short by the years asked for has no change: a part term against a whole one would mislead."""
+    wanted = _wanted(facts, options)
+    names = _type_order(wanted)
+    by_term = _by_year(wanted, key=lambda fact: term_for(fact.day).code)
+    shown = [(term, cut) for term, cut in _terms(options) if term.first <= options.today or by_term.get(term.code)]
+    codes = {term.code for term, cut in shown if not cut}
+    columns = ([Column('term', 'Term')] + [Column('t%s' % index, name, Column.NUMBER) for index, name in enumerate(names)]
+               + [Column('events', 'Events', Column.NUMBER),
+                  Column('before', 'A year earlier', Column.NUMBER, title='The same term the year before'),
+                  Column('change', 'Change', Column.NUMBER, signed=True)])
+    rows = []
+    for term, cut in shown:
+        shows = by_term.get(term.code, [])
+        cells = {'term': term.code, 'events': len(shows)}
+        for index, name in enumerate(names):
+            cells['t%s' % index] = sum(1 for fact in shows if type_name(fact) == name)
+        before = _year_before(term.code)
+        if before in codes and not cut:
+            cells['before'] = len(by_term.get(before, []))
+            if term.last < options.today:
+                cells['change'] = cells['events'] - cells['before']
+        if cut:
+            note = 'Part of the term: only the days in the years asked for'
+        elif term.first > options.today:
+            note = 'Still to come: booked events only'
+        elif term.last >= options.today:
+            note = 'Still running'
+        else:
+            note = ''
+        rows.append(Row(cells, note=note))
+    return Report('terms', 'Terms', options.period, _dates(options), options.file_part, columns,
+                  [Section('Events by term', rows, empty="No terms in these years.")],
+                  notes=["Each term starts on a fixed day in the break before it, so new student orientation is A term. "
+                         "Change is given only for a term that has ended, against the same term a year earlier."])
+
+
+# ---------------------------------------------------------------------------
+# 2c. What one event costs
+# ---------------------------------------------------------------------------
+
+def _quarters(values):
+    """The value a quarter fall below, the median, and the value a quarter rise above."""
+    values = sorted(values)
+    if not values:
+        return None, None, None
+    if len(values) == 1:
+        return values[0], values[0], values[0]
+    low, middle, high = statistics.quantiles(values, n=4, method='inclusive')
+    return money(low), money(middle), money(high)
+
+
+def price_spread(facts, lines, options):
+    """Full price per event for each client type and each kind of event: the median and the middle half, so "what
+    does an event cost" has an answer a few big shows don't skew."""
+    wanted = _wanted(facts, options)
+    columns = [Column('line', 'Events'), Column('events', 'Events', Column.NUMBER),
+               Column('low', 'A quarter cost less than', Column.MONEY),
+               Column('median', 'Median', Column.MONEY),
+               Column('high', 'A quarter cost more than', Column.MONEY),
+               Column('largest', 'Largest', Column.MONEY), Column('total', 'Full price', Column.MONEY)]
+
+    def row(label, shows):
+        prices = [fact.full_price for fact in shows]
+        low, middle, high = _quarters(prices)
+        return Row({'line': label, 'events': len(shows), 'low': low, 'median': middle, 'high': high,
+                    'largest': max(prices) if prices else None, 'total': _sum(prices)})
+
+    by_type = _by_year(wanted, key=type_name)
+    by_kind = _by_year(wanted, key=lambda fact: fact.event.kind)
+    kinds = sorted(by_kind, key=lambda kind: (kind.order, kind.name))
+    total = row('All events', wanted)
+    sections = [
+        Section('Full price per event, by client type', [row(name, by_type[name]) for name in _type_order(wanted)],
+                total, empty="No events.", note='Every year asked for together.'),
+        Section('Full price per event, by kind of event', [row(kind.name, by_kind[kind]) for kind in kinds],
+                total, empty="No events."),
+    ]
+    return Report('price-spread', 'Full price per event', options.period, _dates(options), options.file_part, columns,
+                  sections, notes=["The median is the middle event: half cost less and half more. Between the two "
+                                   "quarter figures lie the middle half of events."])
 
 
 def _type_order(facts):
@@ -720,6 +822,8 @@ def charges_table(facts, lines, options, filters=None):
 TREND_PARTS = (
     (headline, ''),
     (client_types, 'Client types'),
+    (terms, ''),
+    (price_spread, ''),
     (service_mix, 'Service mix'),
     (halves, ''),
     (billing, ''),
@@ -733,7 +837,7 @@ def trends(facts, lines, options):
     A part with a table a year (client types, service mix) puts the latest year first, open, with the chart of every
     year above it, and folds the earlier years under their headings: one year's table is what most people read."""
     parts = [(build(facts, lines, options), words) for build, words in TREND_PARTS]
-    charts = {client_types: 'client-types', service_mix: 'service-mix', halves: 'halves'}
+    charts = {client_types: 'client-types', terms: 'terms', service_mix: 'service-mix', halves: 'halves'}
     for (report, words), (build, _) in zip(parts, TREND_PARTS):
         if words and len(report.sections) > 1:
             report.sections.reverse()
@@ -744,8 +848,12 @@ def trends(facts, lines, options):
             if words and len(options.years) > 1:
                 report.sections[0].note = 'The chart shows every year, %s; the table, %s only.' % (
                     options.period, options.label(options.years[-1]))
+    marked = _milestone_words(options)
     sections, seen_notes = [], []
     for report, words in parts:
+        for section in report.sections:
+            if marked and section.chart and section.chart in MARKED_CHARTS:
+                section.note = ' '.join(part for part in (section.note, marked) if part)
         for section in report.sections:
             if words:
                 section.title = '%s, %s' % (words, section.title)
@@ -758,11 +866,59 @@ def trends(facts, lines, options):
                   first.stats, seen_notes, first.warnings)
 
 
+#: The charts whose axis is years or terms, which draw the milestones.
+MARKED_CHARTS = ('client-types', 'terms', 'service-mix', 'halves', 'worth')
+
+
+def _milestones(options):
+    first, last = fiscal_year_bounds(options.first_fy)[0], fiscal_year_bounds(options.last_fy)[1]
+    return list(Milestone.objects.filter(day__gte=first, day__lte=last))
+
+
+def _milestone_words(options):
+    """The milestones in the years, in words, for the line under a chart that draws them: a chart can't be read
+    aloud, and a printed one has no tooltips."""
+    found = _milestones(options)
+    if not found:
+        return ''
+    return '%s %s.' % ('The dashed line marks' if len(found) == 1 else 'The dashed lines mark', '; '.join(
+        '%s (%s)' % (milestone.label, _day(milestone.day)) for milestone in found))
+
+
+def _place(day, spans):
+    """Where a day falls on a chart whose columns are ``spans`` (``[(first, last)]``): the column and how far through
+    it, from 0 to 1. ``None`` when it is in none of them."""
+    for index, (first, last) in enumerate(spans):
+        if first <= day <= last:
+            return index, (day - first).days / ((last - first).days + 1)
+    return None
+
+
+def marks(spans, options):
+    """The milestones on a chart whose columns are ``spans``, for ``static/js/analytics.js`` to draw."""
+    out = []
+    for milestone in _milestones(options):
+        found = _place(milestone.day, spans)
+        if found is not None:
+            out.append({'index': found[0], 'fraction': round(found[1], 3), 'label': milestone.label})
+    return out
+
+
+def chart(kind, labels, series, money_ticks=False, percent=False, stacked=False, horizontal=False, spans=None,
+          options=None):
+    """One chart for ``static/js/analytics.js``: bars or lines, its labels and series, how to write its figures, and
+    the milestones on it."""
+    return {'type': kind, 'labels': labels, 'series': series, 'money': money_ticks, 'percent': percent,
+            'stacked': stacked, 'horizontal': horizontal,
+            'marks': marks(spans, options) if spans is not None and options is not None else []}
+
+
 def chart_data(facts, lines, options):
-    """What the Trends and Rentals charts draw, as plain lists: each chart sits beside the table it comes from."""
+    """What the Trends and Rentals charts draw, by the name of the section each sits in: ``{name: chart}``."""
     wanted = _wanted(facts, options)
     years = options.years
     labels = [options.label(year) for year in years]
+    year_spans = [fiscal_year_bounds(year) for year in years]
     names = _type_order(wanted)
     by_type = [{'label': name, 'data': [sum(1 for f in wanted if f.fiscal_year == y and type_name(f) == name)
                                         for y in years]} for name in names]
@@ -784,5 +940,33 @@ def chart_data(facts, lines, options):
         for kind_type, amount in splits_by_type(line):
             spend[kind_type.name if kind_type is not None else 'Other'] += amount
     gear = sorted(spend.items(), key=lambda item: -item[1])[:12]
-    return {'years': labels, 'client_types': by_type, 'service_mix': mix, 'halves': halves_data,
-            'rented_in': {'labels': [name for name, _ in gear], 'data': [float(amount) for _, amount in gear]}}
+
+    # What the work was worth against what was charged: the Money table's main lines.
+    mine = _counted_lines(lines, options, wanted)
+    by_year, lines_by_year = _by_year(wanted), _by_year(mine)
+    full = [_sum(f.full_price for f in by_year.get(y, [])) for y in years]
+    passed = [_sum(line.amount for line in lines_by_year.get(y, []) if line.kind and line.kind.pass_through)
+              for y in years]
+    worth = [
+        {'label': 'Full price', 'data': [float(value) for value in full]},
+        {'label': 'LNL work', 'data': [float(value - through) for value, through in zip(full, passed)]},
+        {'label': 'Charged to clients', 'data': [float(_sum(f.charged for f in by_year.get(y, []))) for y in years]},
+        {'label': 'Covered by SGA', 'data': [float(_sum(f.covered_by_sga for f in by_year.get(y, []))) for y in years]},
+    ]
+
+    # Events by term and client type, the Terms table's columns.
+    by_term = _by_year(wanted, key=lambda fact: term_for(fact.day).code)
+    shown = [term for term, cut in _terms(options) if term.first <= options.today or by_term.get(term.code)]
+    term_series = [{'label': name, 'data': [sum(1 for f in by_term.get(term.code, []) if type_name(f) == name)
+                                            for term in shown]} for name in names]
+    return {
+        'client-types': chart('bar', labels, by_type, stacked=True, spans=year_spans, options=options),
+        'terms': chart('bar', [term.code for term in shown], term_series, stacked=True,
+                       spans=[(term.first, term.last) for term in shown], options=options),
+        'service-mix': chart('bar', labels, mix, stacked=True, percent=True, spans=year_spans, options=options),
+        'halves': chart('bar', labels, halves_data, spans=year_spans, options=options),
+        'worth': chart('line', labels, worth, money_ticks=True, spans=year_spans, options=options),
+        'rented-in': chart('bar', [name for name, _ in gear],
+                           [{'label': 'Hired in', 'data': [float(amount) for _, amount in gear]}],
+                           money_ticks=True, horizontal=True),
+    }

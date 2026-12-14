@@ -1,6 +1,6 @@
 """
 What event analytics stores: its two permissions, the lists a charge line is classified by, the rules that classify
-it, what was decided for each line, how a mixed package splits, and the events left out.
+it, what was decided for each line, how a mixed package splits, the events left out, and the days marked on charts.
 
 Every list here is edited in the admin and on analytics' pages, so a change to one needs no code push. Code reads a row's
 boxes (``pass_through``, ``takes_equipment_type``) and its ``purpose``, never its name.
@@ -289,3 +289,18 @@ class EventExclusion(models.Model):
     def clean(self):
         if not (self.reason or '').strip():
             raise ValidationError({'reason': 'Say why it is left out.'})
+
+
+@reversion.register()
+class Milestone(models.Model):
+    """A day that explains a jump or a drop in the figures, such as a new price list or a change in how events are
+    funded. Every chart of years or terms draws a line on it. The list is the club's to keep, so nothing is seeded."""
+    day = models.DateField()
+    label = models.CharField(max_length=48, help_text="A few words, shown on the chart beside the line.")
+    notes = models.TextField(blank=True, help_text="What happened, for whoever reads the list later.")
+
+    class Meta:
+        ordering = ['day', 'pk']
+
+    def __str__(self):
+        return '%s: %s' % (self.day, self.label)

@@ -23,8 +23,8 @@ Where the code is
 Module                                  What it holds
 ======================================  =================================================================================
 :mod:`analytics.work`                   Every show in a stretch of time, priced, with who it was for (``load_work``)
-:mod:`analytics.models`                 The charge lists, the rules, each line's classification and splits, and the
-                                        events left out
+:mod:`analytics.models`                 The charge lists, the rules, each line's classification and splits, the
+                                        events left out, and the milestones on the charts
 :mod:`analytics.classify`               What a charge line is: the rules read in order, and keeping stored rows in step
 :mod:`analytics.facts`                  Every event in a span of years with its figures, and every charge line
 :mod:`analytics.metrics`                One function per report, from the facts to a finance ``Report``
@@ -65,7 +65,8 @@ Page                    What it shows
 ======================  ===========================================================================================
 Trends (``/``)          The headline year by year (events held and booked, called off, SGA-funded, full price,
                         pass-through, LNL work, charged, covered by SGA, average, and the same stretch of each
-                        year), client types, service mix, fall and spring, billing status and the top clients
+                        year, with the money as lines), client types, events by term, full price per event,
+                        service mix, fall and spring, billing status and the top clients
 Rentals                 Hired-in gear by equipment type and year, every charge kind by year, vendors, buy or rent,
                         LNL's gear rented out, extras, and the biggest hired-in lines
 Events                  Every event in the years, counted or not and why, filtered by client type, service,
@@ -90,6 +91,18 @@ of.
 
 On Trends, client types and service mix have a table a year: the latest year comes first, open, with the chart of every
 year above it, and the earlier years are folded under their headings.
+
+**Events by term** (``metrics.terms``) has a row for every term that overlaps the years and has started or has events
+booked, by client type, with the same term a year earlier. The change is given only for a term that has ended and that
+the years don't cut short (the summer term crosses the start of a fiscal year). **Full price per event**
+(``metrics.price_spread``) gives the median and quartiles for each client type and each event kind, over every year
+asked for.
+
+**Charts.** ``metrics.chart_data`` gives one chart for each section that names one: bars or lines, labels, series, how
+to write the figures and the milestones on it. ``static/js/analytics.js`` draws them all the same way. A **milestone**
+(``analytics.Milestone``, edited in the admin and seeded with nothing) is drawn as a dashed line on every chart whose
+columns are years or terms (``metrics.MARKED_CHARTS``), placed as far through its column as its day is, and the line
+under the chart names it, so a reader without the chart has it too.
 
 Both were finance's reports until the analytics app was made. ``/db/finance/reports/work-split/`` and
 ``/db/finance/reports/activity/`` redirect to them, keeping the query string.
@@ -123,9 +136,10 @@ services and extras they apply to, rounded so that each service, each
 category and each show adds up to the cent.
 
 **Who the work was for** is the client type the rest of the app uses
-(:func:`finance.models.client_type_for`): a type set on the client, else
-Workday fund 810, on the event or else its client, is a student organization,
-and any other fund is a department or an outside client billed at full rates.
+(:func:`finance.models.client_type_answer`): a type set on the event or on
+the client, else Workday fund 810, on the event or else its client, is a
+student organization, and any other fund is a department or an outside client
+billed at full rates.
 A show with nothing to go by cannot be placed. It is listed, but left out of
 the percentage below.
 

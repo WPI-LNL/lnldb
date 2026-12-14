@@ -1,6 +1,7 @@
 /* Event analytics' charts. Each sits above the report table it is drawn from, and the table is the record: the chart
    only shows its shape. Chart.js 2.4 is loaded by base.html, and lnl.js gives it the colour mode's text and grid colours.
-   The data arrives in a json_script block, so nothing is escaped by hand. */
+   The data arrives in a json_script block, one chart for each section that names one (analytics.metrics.chart_data),
+   so nothing is escaped by hand. */
 (function () {
     'use strict';
 
@@ -20,7 +21,7 @@
     if (typeof Chart === 'undefined') { return; }
     var payload = document.getElementById('analytics-chart-data');
     if (!payload) { return; }
-    var data = JSON.parse(payload.textContent);
+    var charts = JSON.parse(payload.textContent);
     var projectionNode = document.getElementById('analytics-projection');
     var projection = projectionNode ? JSON.parse(projectionNode.textContent) || [] : [];
 
@@ -48,44 +49,83 @@
         return n < 0 ? '(' + body + ')' : body;
     }
 
-    function bars(id, labels, series, options) {
-        var canvas = document.getElementById(id);
-        if (!canvas || !series.length) { return; }
-        var fills = colours(series.map(function (s) { return s.label; }));
-        var stacked = !!options.stacked;
-        var tick = options.tick || function (value) { return value; };
+    function percent(value) { return Math.round(value) + '%'; }
+
+    /* Milestones (analytics.Milestone): a dashed line through the column a day falls in, as far through it as the day
+       is, with its label at the top. The line under the chart says the same in words. */
+    Chart.plugins.register({
+        afterDatasetsDraw: function (chart) {
+            var marks = chart.options.lnlMarks || [];
+            if (!marks.length) { return; }
+            var metas = chart.data.datasets.map(function (d, i) { return chart.getDatasetMeta(i); })
+                .filter(function (meta) { return !meta.hidden && meta.data.length; });
+            if (!metas.length) { return; }
+            function centre(index) {
+                var xs = metas.map(function (meta) { return meta.data[index] ? meta.data[index]._model.x : null; })
+                    .filter(function (x) { return x !== null; });
+                return xs.reduce(function (a, b) { return a + b; }, 0) / xs.length;
+            }
+            var count = metas[0].data.length;
+            var area = chart.chartArea;
+            var step = count > 1 ? centre(1) - centre(0) : area.right - area.left;
+            var ctx = chart.chart.ctx;
+            ctx.save();
+            ctx.strokeStyle = token('--lnl-muted');
+            ctx.fillStyle = token('--lnl-muted');
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 3]);
+            ctx.font = '11px ' + Chart.defaults.global.defaultFontFamily;
+            ctx.textBaseline = 'top';
+            marks.forEach(function (mark) {
+                var x = centre(mark.index) + (mark.fraction - 0.5) * step;
+                x = Math.max(area.left, Math.min(area.right, x));
+                ctx.beginPath();
+                ctx.moveTo(x, area.top);
+                ctx.lineTo(x, area.bottom);
+                ctx.stroke();
+                ctx.fillText(mark.label, x + 3, area.top + 2);
+            });
+            ctx.restore();
+        }
+    });
+
+    function draw(name, spec) {
+        var canvas = document.getElementById('chart-' + name);
+        if (!canvas || !spec.series.length) { return; }
+        var fills = colours(spec.series.map(function (s) { return s.label; }));
+        var tick = spec.money ? money : spec.percent ? percent : function (value) { return value; };
+        var line = spec.type === 'line';
+        var horizontal = !!spec.horizontal;
         new Chart(canvas, {
-            type: options.horizontal ? 'horizontalBar' : 'bar',
+            type: line ? 'line' : horizontal ? 'horizontalBar' : 'bar',
             data: {
-                labels: labels,
-                datasets: series.map(function (s, i) {
+                labels: spec.labels,
+                datasets: spec.series.map(function (s, i) {
+                    if (line) {
+                        return {label: s.label, data: s.data, borderColor: fills[i], backgroundColor: fills[i],
+                                fill: false, lineTension: 0, borderWidth: 2, pointRadius: 3};
+                    }
                     return {label: s.label, data: s.data, backgroundColor: fills[i], borderWidth: 0};
                 })
             },
             options: {
                 maintainAspectRatio: false,
-                legend: {display: series.length > 1, position: 'bottom'},
+                lnlMarks: spec.marks || [],
+                legend: {display: spec.series.length > 1, position: 'bottom'},
                 tooltips: {callbacks: {label: function (item, chart) {
-                    return chart.datasets[item.datasetIndex].label + ': ' + tick(options.horizontal ? item.xLabel
-                                                                                                   : item.yLabel);
+                    return chart.datasets[item.datasetIndex].label + ': ' + tick(horizontal ? item.xLabel
+                                                                                           : item.yLabel);
                 }}},
                 scales: {
-                    xAxes: [{stacked: stacked, ticks: options.horizontal ? {beginAtZero: true, callback: tick} : {}}],
-                    yAxes: [{stacked: stacked, ticks: options.horizontal ? {} : {
-                        beginAtZero: true, callback: tick, max: options.max
+                    xAxes: [{stacked: !!spec.stacked, ticks: horizontal ? {beginAtZero: true, callback: tick} : {}}],
+                    yAxes: [{stacked: !!spec.stacked, ticks: horizontal ? {} : {
+                        beginAtZero: true, callback: tick, max: spec.percent && spec.stacked ? 100 : undefined
                     }}]
                 }
             }
         });
     }
 
-    bars('chart-client-types', data.years, data.client_types, {stacked: true});
-    bars('chart-service-mix', data.years, data.service_mix, {
-        stacked: true, max: 100, tick: function (value) { return Math.round(value) + '%'; }
-    });
-    bars('chart-halves', data.years, data.halves, {});
-    bars('chart-rented-in', data.rented_in.labels, [{label: 'Hired in', data: data.rented_in.data}], {
-        horizontal: true, tick: money
-    });
+    Object.keys(charts).forEach(function (name) { draw(name, charts[name]); });
     if (window.lnlThemeCharts) { window.lnlThemeCharts(); }
 }());

@@ -11,8 +11,9 @@ Report                                  Covers              Use it for
 ======================================  ==================  ===========================================================
 Trends                                  fiscal years        How each year compares: events held and booked, what they
                                                             were worth at full price, what clients were charged and
-                                                            what SGA covered, by client type and by service, fall
-                                                            against spring, billing status and the top clients.
+                                                            what SGA covered, by client type, by term and by service,
+                                                            what one event costs, fall against spring, billing status
+                                                            and the top clients.
 Rentals                                 fiscal years        What was hired in, by sort of gear and year, from whom,
                                                             and whether buying it would pay for itself. Also LNL's
                                                             own gear rented out and the extras booked.
@@ -42,6 +43,15 @@ the top say the same: under this year's figure, where it stood by today and wher
 
 On Trends, *Client types* and *Service mix* show the latest year's table under a chart of every year. The earlier years'
 tables are folded under their headings: click one to open it. Printing opens them all.
+
+*Events by term* counts each term's events by client type, beside the same term a year earlier. A term still running,
+still to come (its booked events only) or cut short by the years you picked has no change, so a part term is never set
+against a whole one. *Full price per event* gives the median event and the middle half of events for each client type
+and each kind of event, which a few big shows can't skew the way an average can.
+
+**Milestones.** A dashed line on a chart of years or terms marks a day that explains a jump or a drop, such as a new
+price list. The line under the chart names each one. Add them in the Django admin, under *Analytics*, *Milestones*: a
+day, a few words for the chart, and notes.
 
 **Prices, not bills.** Every figure is what the events app prices an event at, frozen once it was quoted or billed. A
 bill typed wrong doesn't change a year. *Full price* is before the SGA-funded rule; *charged* is what the client is

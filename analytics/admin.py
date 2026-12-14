@@ -47,3 +47,9 @@ class ChargeClassificationAdmin(VersionAdmin):
 class EventExclusionAdmin(VersionAdmin):
     list_display = ('event', 'reason', 'added_by', 'added_on')
     raw_id_fields = ('event',)
+
+
+@admin.register(models.Milestone)
+class MilestoneAdmin(VersionAdmin):
+    list_display = ('day', 'label')
+    search_fields = ('label', 'notes')
