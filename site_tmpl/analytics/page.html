@@ -29,60 +29,51 @@
 
     <div class="card d-print-none">
         <div class="card-body">
-            <form method="get" class="lnl-form-inline">
-                <div class="mb-3">
-                    <label class="fw-normal" for="analytics-from">From</label>
+            <form method="get" class="lnl-report-filters">
+                <div class="lnl-filter-label" id="analytics-years">Years</div>
+                <div class="lnl-filter-fields" role="group" aria-labelledby="analytics-years">
+                    <label for="analytics-from">From</label>
                     <select name="from" id="analytics-from" class="form-select">
                         {% for value, label in years %}<option value="{{ value }}" {% if value == options.first_fy %}selected{% endif %}>{{ label }}</option>{% endfor %}
                     </select>
-                </div>
-                <div class="mb-3">
-                    <label class="fw-normal" for="analytics-to">to</label>
+                    <label for="analytics-to">to</label>
                     <select name="to" id="analytics-to" class="form-select">
                         {% for value, label in years %}<option value="{{ value }}" {% if value == options.last_fy %}selected{% endif %}>{{ label }}</option>{% endfor %}
                     </select>
-                </div>
-                {% if page_name == 'trends' %}
-                    <div class="mb-3">
-                        <label class="fw-normal" for="analytics-cutoff">Same stretch: first</label>
+                    {% if page_name == 'trends' %}
+                        <label for="analytics-cutoff" class="lnl-filter-gap">Same stretch: first</label>
                         <input type="number" min="0" max="366" id="analytics-cutoff" name="cutoff" value="{{ options.cutoff }}" class="form-control lnl-input-short" aria-describedby="analytics-cutoff-help">
-                        <span class="fw-normal">days</span>
-                    </div>
-                {% endif %}
-                <div class="mb-3">
+                        <span>days</span>
+                    {% endif %}
+                </div>
+                <div class="lnl-filter-label" id="analytics-which">Events</div>
+                <div class="lnl-filter-fields" role="group" aria-labelledby="analytics-which">
                     <select name="not_confirmed" class="form-select" aria-label="Events not confirmed yet">
-                        <option value="0" {% if not options.include_not_confirmed %}selected{% endif %}>Held and booked events</option>
-                        <option value="1" {% if options.include_not_confirmed %}selected{% endif %}>And events not confirmed yet</option>
+                        <option value="0" {% if not options.include_not_confirmed %}selected{% endif %}>Held and booked</option>
+                        <option value="1" {% if options.include_not_confirmed %}selected{% endif %}>And not confirmed yet</option>
                     </select>
-                </div>
-                <div class="mb-3">
                     <select name="lnl_own" class="form-select" aria-label="LNL's own events">
-                        <option value="1" {% if options.include_lnl_own %}selected{% endif %}>With LNL's own events</option>
-                        <option value="0" {% if not options.include_lnl_own %}selected{% endif %}>Without LNL's own events</option>
+                        <option value="1" {% if options.include_lnl_own %}selected{% endif %}>With LNL's own</option>
+                        <option value="0" {% if not options.include_lnl_own %}selected{% endif %}>Without LNL's own</option>
                     </select>
+                    {% for name, label, blank, choices in scope_choices %}
+                        <select name="{{ name }}" class="form-select" aria-label="{{ label }}">
+                            <option value="">{{ blank }}</option>
+                            {% for value, words, chosen in choices %}<option value="{{ value }}" {% if chosen %}selected{% endif %}>{{ words }}</option>{% endfor %}
+                        </select>
+                    {% endfor %}
+                    {% for name, label, blank, choices in filter_choices %}
+                        <select name="{{ name }}" class="form-select" aria-label="{{ label }}">
+                            <option value="">{{ blank }}</option>
+                            {% for value, words, chosen in choices %}<option value="{{ value }}" {% if chosen %}selected{% endif %}>{{ words }}</option>{% endfor %}
+                        </select>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-outline-secondary">Apply</button>
                 </div>
-                {% for name, label, choices in scope_choices %}
-                    <div class="mb-3">
-                        <select name="{{ name }}" class="form-select" aria-label="{{ label }}">
-                            <option value="">{% if name == 'sga' %}Funded or not{% else %}Any {{ label|lower }}{% endif %}</option>
-                            {% for value, words, chosen in choices %}<option value="{{ value }}" {% if chosen %}selected{% endif %}>{{ words }}</option>{% endfor %}
-                        </select>
-                    </div>
-                {% endfor %}
-                {% for name, label, choices in filter_choices %}
-                    <div class="mb-3">
-                        <select name="{{ name }}" class="form-select" aria-label="{{ label }}">
-                            <option value="">Any {{ label|lower }}</option>
-                            {% for value, words, chosen in choices %}<option value="{{ value }}" {% if chosen %}selected{% endif %}>{{ words }}</option>{% endfor %}
-                        </select>
-                    </div>
-                {% endfor %}
-                <button type="submit" class="btn btn-outline-secondary">Apply</button>
             </form>
             <div class="text-body-secondary mt-2">
                 {% if page_name == 'trends' %}<span id="analytics-cutoff-help">Same stretch compares the first days of each year, so a year still running is compared fairly. Today is day {{ cutoff_now }}.</span>{% endif %}
                 {% if page_name == 'people' and perms.accounts.change_membership %}Who to activate or deactivate is on the <a href="{% url 'accounts:secretary_dashboard' %}">Secretary dashboard</a>.{% endif %}
-                Films count under the Projection service; the Event Production / Projection switch does not apply here.
                 <a href="https://lnldb.readthedocs.io/en/latest/{{ HELP_PATH }}">How these figures work</a>
             </div>
         </div>

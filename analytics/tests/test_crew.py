@@ -16,6 +16,7 @@ from data.tests.util import ViewTestCase
 from events.models import BaseEvent, CCReport, CrewAttendanceRecord, EventKind, Hours, Position
 from events.states import State
 from events.tests.generators import UserFactory
+from finance.reports import Column
 from finance.tests.test_activity import Catalogue, show, when
 from members.models import Trainee, Training, TrainingType
 
@@ -87,7 +88,9 @@ class CrewTests(Catalogue, TestCase):
         rows = self.rows(report, 'How the work is shared')
         self.assertEqual(rows['5 to 20 hours']['y2027'], 1)
         self.assertEqual(rows['Under 5 hours']['y2027'], 1)
-        self.assertEqual(report.sections[1].rows[0].cells['y2027'], Decimal('100.0'))
+        self.assertEqual(rows['Share of hours by the 10 with the most']['y2027'], Decimal('100.0'))
+        self.assertEqual(report.sections[0].rows[-1].kind, Column.PERCENT, 'The share sits at the foot, as a share')
+        self.assertEqual(len(report.sections), 1)
 
     def test_who_stays(self):
         self.work(self.event('Old', when(2025, 9, 7)), self.ann, '3')
@@ -128,6 +131,9 @@ class CrewTests(Catalogue, TestCase):
         self.assertEqual((reports['Reports owed']['y2027'], reports['Written']['y2027'],
                           reports['Still missing']['y2027']), (2, 1, 1))
         self.assertEqual(reports['Median days to write one']['y2027'], 2)
+        self.assertEqual(reports['Share written']['y2027'], Decimal('50.0'))
+        series = crew.chart_data(*self.page()[::-1], self.options)['reports']['series']
+        self.assertEqual([s['label'] for s in series], ['Written', 'Still missing'], 'The share is not drawn')
 
     def test_check_in_counts_from_its_first_year(self):
         play = self.event('Play', when(2026, 9, 7))
@@ -136,7 +142,7 @@ class CrewTests(Catalogue, TestCase):
         CrewAttendanceRecord.objects.create(user=self.ann, event=play, checkin=when(2026, 9, 7))
         self.work(self.event('Before check-in', when(2025, 9, 7)), self.ann, '2')
         report = crew.checkin(*reversed(self.page()), self.options)
-        share = report.sections[1].rows[0].cells
+        share = self.rows(report, 'Hours and check-in')['Share with a check-in']
         self.assertEqual(share['y2027'], Decimal('50.0'))
         self.assertIsNone(share['y2026'], 'Nobody had checked in yet that year')
 

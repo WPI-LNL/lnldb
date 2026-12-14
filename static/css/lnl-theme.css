@@ -98,6 +98,7 @@
     --lnl-chart-6: #edc948;
     --lnl-chart-7: #76b7b2;
     --lnl-chart-8: #9c755f;
+    --lnl-chart-none: #9aa5b1;        /* a series with no answer: not classified, entered after it started */
     --lnl-ok-strong: #59a14f;
     --lnl-alert-strong: #e15759;
     --lnl-warn-strong: #d9a441;

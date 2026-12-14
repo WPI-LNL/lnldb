@@ -27,6 +27,7 @@ To add a report: write a function here that returns a :class:`Report`, list
 it in :data:`REPORTS`, and give it a branch in
 :func:`finance.views.reports.report`.
 """
+import copy
 import csv
 import datetime
 import io
@@ -118,9 +119,13 @@ class Row(object):
     zero; a figure not known yet is :data:`UNKNOWN`. ``url`` links one cell (the first, or the column
     ``link`` names) and ``note`` is a muted line beneath it; neither reaches
     the CSV, which carries figures only.
+
+    ``kind`` draws the row's figures as another kind than their columns', such
+    as a share at the foot of a table of counts. A change on such a row would
+    be a change of a share, so leave it out of the cells.
     """
 
-    def __init__(self, cells, url=None, note='', tone='', link=None, projection=False):
+    def __init__(self, cells, url=None, note='', tone='', link=None, projection=False, kind=''):
         self.cells = cells
         self.url = url
         self.note = note
@@ -128,10 +133,23 @@ class Row(object):
         self.link = link
         # An event with projection: the site's thin purple bar at the row's left (DESIGN.md, "The two sides").
         self.projection = projection
+        self.kind = kind
 
     def values(self, columns):
         """ The row's cells in column order. """
         return [self.cells.get(column.key) for column in columns]
+
+    def columns_for(self, columns):
+        """ The columns as this row's figures are drawn: its own ``kind`` in place of a figure column's. """
+        if not self.kind:
+            return columns
+        out = []
+        for column in columns:
+            if column.is_numeric and column.kind != self.kind:
+                column = copy.copy(column)
+                column.kind, column.signed, column.coloured = self.kind, False, False
+            out.append(column)
+        return out
 
 
 class Section(object):
@@ -221,7 +239,7 @@ class Report(object):
                        if section.heat else 0)
             section.lines = [(row, [(column, value, heat_class(value, largest)
                                      if column.is_numeric and column.shaded else '')
-                                    for column, value in zip(own, row.values(own))])
+                                    for column, value in zip(row.columns_for(own), row.values(own))])
                              for row in section.rows]
             section.total_cells = (list(zip(own, section.total.values(own)))
                                    if section.total is not None else None)
@@ -288,7 +306,7 @@ def as_csv(report):
     def lines(section):
         rows = list(section.rows) + ([section.total] if section.total is not None else [])
         columns = section.columns or report.columns
-        return [[_csv_value(c, v) for c, v in zip(columns, row.values(columns))]
+        return [[_csv_value(c, v) for c, v in zip(row.columns_for(columns), row.values(columns))]
                 for row in rows]
 
     if any((section.columns or report.columns) is not report.columns

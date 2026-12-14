@@ -106,19 +106,20 @@ def _pk(raw):
 
 
 def scope_choices(options):
-    """``[(name, label, [(value, words, chosen)])]`` for the filters every page shares: which events its figures are
-    about. Program is offered only once there are programs."""
+    """``[(name, label, words for none chosen, [(value, words, chosen)])]`` for the filters every page shares: which
+    events its figures are about. Program is offered only once there are programs."""
     from events.models import Building, EventKind, Program
     rows = [
-        ('kind', 'Kind of event', [(kind.pk, kind.name, kind.pk == options.kind) for kind in EventKind.objects.all()]),
-        ('building', 'Building', [(building.pk, building.name, building.pk == options.building)
-                                  for building in Building.objects.all()]),
-        ('sga', 'SGA-funded', [('yes', 'SGA-funded', options.sga == 'yes'),
-                               ('no', 'Not SGA-funded', options.sga == 'no')]),
+        ('kind', 'Kind of event', 'Any kind of event',
+         [(kind.pk, kind.name, kind.pk == options.kind) for kind in EventKind.objects.all()]),
+        ('building', 'Building', 'Any building', [(building.pk, building.name, building.pk == options.building)
+                                                  for building in Building.objects.all()]),
+        ('sga', 'SGA-funded', 'Funded or not', [('yes', 'SGA-funded', options.sga == 'yes'),
+                                                ('no', 'Not SGA-funded', options.sga == 'no')]),
     ]
     programs = [(program.pk, program.name, program.pk == options.program) for program in Program.objects.all()]
     if programs:
-        rows.append(('program', 'Program', programs))
+        rows.append(('program', 'Program', 'Any program', programs))
     return rows
 
 
@@ -250,7 +251,7 @@ def events(request):
     return page(request, metrics.events_table(facts, lines, options, filters), options, 'events', filters=filters,
                 filter_choices=_filter_rows(filters, choices, {
                     'client_type': 'Client type', 'category': 'Service', 'status': 'Billing status',
-                    'stage': 'Stage', 'counts': 'Counts'}))
+                    'stage': 'Stage', 'counts': 'Counts'}, blanks={'counts': 'Counted or not'}))
 
 
 @login_required
@@ -266,9 +267,12 @@ def charges(request):
                 filter_choices=_filter_rows(filters, choices, {'kind': 'Kind', 'equipment_type': 'Equipment type'}))
 
 
-def _filter_rows(filters, choices, labels):
-    """``[(name, label, [(value, words, chosen)])]`` for the filter boxes."""
-    return [(name, labels[name], [(value, words, filters.get(name) == value) for value, words in choices[name]])
+def _filter_rows(filters, choices, labels, blanks=None):
+    """``[(name, label, words for none chosen, [(value, words, chosen)])]`` for a page's own filter boxes, as
+    :func:`scope_choices` gives the shared ones. None chosen is "Any ..." unless ``blanks`` says otherwise."""
+    blanks = blanks or {}
+    return [(name, labels[name], blanks.get(name) or 'Any %s' % labels[name].lower(),
+             [(value, words, filters.get(name) == value) for value, words in choices[name]])
             for name in labels]
 
 

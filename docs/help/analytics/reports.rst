@@ -37,11 +37,11 @@ Event activity                          terms or years      What LNL is doing mo
 ======================================  ==================  ===========================================================
 
 **What counts.** An event counts unless it was called off, its kind doesn't count in stats (tests and placeholders), or
-it was left out of analytics. The first four pages count events held and booked; pick *And events not confirmed yet*
-to count requests too. *Without LNL's own events* leaves those out. *Students and departments* and *Event activity*
+it was left out of analytics. The pages count events held and booked; in the *Events* row, pick *And not confirmed
+yet* to count requests too, and *Without LNL's own* to leave those out. *Students and departments* and *Event activity*
 count only shows that have already run.
 
-**Narrowing it down.** Every page has the same four boxes beside the years: *kind of event* (movies only, say),
+**Narrowing it down.** Every page has the same four boxes in the *Events* row: *kind of event* (movies only, say),
 *building*, *SGA-funded* or not, and *program* once there are programs. They narrow every figure, chart, download and
 the workbook to those events, and the title says *only ...* while one is on. Who stays and the pipeline's firsts are
 about people over every year, so they don't change.

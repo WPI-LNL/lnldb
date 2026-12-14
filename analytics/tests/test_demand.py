@@ -14,7 +14,7 @@ from data.tests.util import ViewTestCase
 from events.models import BaseEvent, Building, EventKind, Location, StatusChange
 from events.states import State
 from events.tests.generators import OrgFactory
-from finance.reports import Column, Report, Row, Section, heat_class
+from finance.reports import Column, Report, Row, Section, as_csv, heat_class
 from finance.tests.test_activity import Catalogue, show, when
 
 TODAY = datetime.date(2026, 12, 8)
@@ -78,7 +78,7 @@ class DemandTests(Catalogue, TestCase):
         self.assertEqual(rows['Cancelled by the client']['y2027'], 1)
         self.assertEqual(rows['Declined']['y2027'], 1)
         self.assertEqual(rows['Cancelled, not said by whom']['y2027'], 1)
-        self.assertEqual(report.sections[1].rows[0].cells['y2027'], Decimal('25.0'))
+        self.assertEqual(rows['Share held or booked']['y2027'], Decimal('25.0'))
 
     def test_the_calendar_counts_each_day_in_its_week(self):
         self.book(show('Monday show', when(2026, 9, 7), self.student), self.l2)
@@ -138,6 +138,18 @@ class DemandTests(Catalogue, TestCase):
         data = demand.chart_data(*self.figures(), self.options)
         self.assertEqual(set(data), {'lead-time', 'clients', 'outcomes', 'films'})
 
+    def test_each_series_is_coloured_by_what_it_is(self):
+        self.book(show('Play', when(2026, 9, 7), self.student), self.l2)
+        data = demand.chart_data(*self.figures(), self.options)
+        self.assertTrue(data['lead-time']['ordered'], 'How far ahead is a scale in order')
+        self.assertEqual(data['lead-time']['series'][-1], {**data['lead-time']['series'][-1], 'tone': 'none'})
+        self.assertEqual([s['tone'] for s in data['films']['series']], ['projection', 'soft'])
+        self.assertEqual(data['clients']['series'][1]['tone'], 'soft')
+        outcomes = [s['label'] for s in data['outcomes']['series']]
+        self.assertNotIn('Share held or booked', outcomes, 'A share at the foot of the table is not a series')
+        rows = self.rows(demand.outcomes(*self.figures(), self.options), 'What became of requests')
+        self.assertEqual(rows['Share held or booked']['y2027'], Decimal('100.0'))
+
 
 class HeatTests(TestCase):
     def test_the_shade_follows_the_share_of_the_largest(self):
@@ -158,6 +170,17 @@ class HeatTests(TestCase):
         self.assertEqual(hot[1][1][2], 'lnl-heat-2')
         self.assertEqual(hot[0][0][2], '', 'Words are never shaded')
         self.assertEqual(report.sections[1].lines[0][1][1][2], '')
+
+    def test_a_row_can_draw_its_figures_as_another_kind(self):
+        columns = [Column('line', 'Line'), Column('n', 'N', Column.NUMBER),
+                   Column('change', 'Change', Column.NUMBER, signed=True)]
+        share = Row({'line': 'Share', 'n': Decimal('62.5')}, kind=Column.PERCENT)
+        report = Report('x', 'X', '', '', 'x', columns, [Section('Counts', [Row({'line': 'a', 'n': 1200}), share])])
+        counted, shared = [cells for row, cells in report.sections[0].lines]
+        self.assertEqual([column.kind for column, value, heat in shared], ['text', 'percent', 'percent'])
+        self.assertFalse(shared[2][0].signed, 'A share is not a change')
+        self.assertEqual(counted[1][0].kind, 'number', "The table's own columns are left as they were")
+        self.assertIn('62.5', as_csv(report))
 
     def test_a_column_of_totals_is_left_out_of_the_shading(self):
         columns = [Column('line', 'Line'), Column('n', 'N', Column.NUMBER),

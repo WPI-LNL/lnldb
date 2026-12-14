@@ -180,14 +180,12 @@ def outcomes(facts, lines, options):
                                         if outcome_of(fact, who.get(fact.pk)) == label) for year in options.years},
                       options, note=note) for label, note in OUTCOMES]
     total = _year_row('Every request', {year: len(by_year.get(year, [])) for year in options.years}, options)
-    share_columns = [Column('line', 'Share')] + _year_columns(options, Column.PERCENT, change=False)
-    went = Row({'line': 'Went ahead or booked', **{
+    went = Row({'line': 'Share held or booked', **{
         'y%s' % year: _percent(sum(1 for f in by_year.get(year, []) if f.stage in (HELD, BOOKED)),
                                len(by_year.get(year, []))) if by_year.get(year) else None
-        for year in options.years}})
+        for year in options.years}}, kind=Column.PERCENT, note='Requests that went ahead')
     return Report('outcomes', 'What became of requests', options.period, _dates(options), options.file_part, columns, [
-        Section('What became of requests', rows, total, chart='outcomes'),
-        Section('Requests that went ahead', [went], columns=share_columns),
+        Section('What became of requests', rows + [went], total, chart='outcomes'),
     ], notes=["Every event of a kind that counts in stats, by the year it was for. Who called an event off is asked "
               "when it is cancelled, so older ones don't say."])
 
@@ -460,20 +458,26 @@ def chart_data(facts, lines, options):
     by_year = _by_year(wanted)
     bands = [band for band, _ in LEAD_BANDS] + [ENTERED_AFTER]
     lead = [{'label': band, 'data': [sum(1 for fact in by_year.get(year, []) if lead_band(fact.event) == band)
-                                     for year in years]} for band in bands]
+                                     for year in years], **({'tone': 'none'} if band == ENTERED_AFTER else {})}
+            for band in bands]
     client_report = clients(facts, lines, options).sections[0]
     client_series = [{'label': row.cells['line'], 'data': [row.cells.get('y%s' % year) or 0 for year in years]}
                      for row in client_report.rows[:2]]
+    client_series[1:2] = [dict(series, tone='soft') for series in client_series[1:2]]
     outcome_report = outcomes(facts, lines, options).sections[0]
-    outcome_series = [{'label': row.cells['line'], 'data': [row.cells.get('y%s' % year) or 0 for year in years]}
-                      for row in outcome_report.rows if any(row.cells.get('y%s' % year) for year in years)]
+    tones = {'Booked': 'soft', 'Not confirmed yet': 'none'}
+    outcome_series = [{'label': row.cells['line'], 'data': [row.cells.get('y%s' % year) or 0 for year in years],
+                       'tone': tones.get(row.cells['line'], '')}
+                      for row in outcome_report.rows
+                      if not row.kind and any(row.cells.get('y%s' % year) for year in years)]
     film_rows = films(facts, lines, options).sections[0].rows
     shown = {term.code: term for term, cut in _terms(options)}
-    film_series = [{'label': 'Movies shown', 'data': [row.cells['own'] for row in film_rows]},
-                   {'label': 'Projection at other events', 'data': [row.cells['clients'] for row in film_rows]}]
+    film_series = [{'label': 'Movies shown', 'data': [row.cells['own'] for row in film_rows], 'tone': 'projection'},
+                   {'label': 'Projection at other events', 'data': [row.cells['clients'] for row in film_rows],
+                    'tone': 'soft'}]
     film_spans = [(shown[row.cells['term']].first, shown[row.cells['term']].last) for row in film_rows]
     return {
-        'lead-time': chart('bar', labels, lead, stacked=True, spans=spans, options=options),
+        'lead-time': chart('bar', labels, lead, stacked=True, spans=spans, options=options, ordered=True),
         'clients': chart('bar', labels, client_series, stacked=True, spans=spans, options=options),
         'outcomes': chart('bar', labels, outcome_series, stacked=True, spans=spans, options=options),
         'films': chart('bar', [row.cells['term'] for row in film_rows], film_series, stacked=True, spans=film_spans,

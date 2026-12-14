@@ -22,6 +22,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.contrib.humanize.templatetags.humanize import intcomma
 from django.db.models import Count
 from django.urls import reverse
 from django.utils import timezone
@@ -236,16 +237,13 @@ def sharing(crew, facts, options):
                                                 if hours >= lower and (under is None or hours < under))
                                       for year in options.years}, options))
         lower = under or lower
-    share_columns = [Column('line', 'Share')] + _year_columns(options, Column.PERCENT, change=False)
     top = Row({'line': 'Share of hours by the %s with the most' % TOP_PEOPLE, **{
         'y%s' % year: _percent(sum(sorted(per_person[year].values(), reverse=True)[:TOP_PEOPLE], ZERO),
                                sum(per_person[year].values(), ZERO)) if per_person[year] else None
-        for year in options.years}})
+        for year in options.years}}, kind=Column.PERCENT, note='High when a few people carry the work')
     hours = _year_row('Crew-hours', {year: _hours(by_year.get(year, [])) for year in options.years}, options)
     return Report('sharing', 'How the work is shared', options.period, _dates(options), options.file_part, columns, [
-        Section('How the work is shared', [hours] + rows),
-        Section('How much rests on a few', [top], columns=share_columns,
-                note='A high share means a few people carry the work.'),
+        Section('How the work is shared', [hours] + rows + [top]),
     ])
 
 
@@ -372,14 +370,12 @@ def chiefs(crew, facts, options):
         _year_row('Median days to write one', {year: _median(days.get(year, [])) for year in options.years},
                   options, change=False, note='From the end of the event to when the report was first saved'),
     ]
-    share_columns = [Column('line', 'Share')] + _year_columns(options, Column.PERCENT, change=False)
-    share = Row({'line': 'Reports written', **{
+    share = Row({'line': 'Share written', **{
         'y%s' % year: _percent(sum(1 for duty in duties[year] if duty.written), len(duties[year]))
-        if duties.get(year) else None for year in options.years}})
+        if duties.get(year) else None for year in options.years}}, kind=Column.PERCENT)
     return Report('chiefs', 'Crew chiefs', options.period, _dates(options), options.file_part, columns, [
         Section('Crew chiefs', rows),
-        Section('Crew chief reports', report_rows, chart='reports'),
-        Section('Reports written', [share], columns=share_columns),
+        Section('Crew chief reports', report_rows[:3] + [share] + report_rows[3:], chart='reports'),
     ], notes=["Who owes a report is the rule the Hall of Shame reads: every crew chief on an event that is over, of a "
               "kind that asks for one. A report written for a whole group counts on the Hall of Shame, not here."])
 
@@ -400,16 +396,14 @@ def checkin(crew, facts, options):
         hours[year] = _hours(mine)
         backed[year] = (_hours([row for row in mine if (row.event, row.person) in checked])
                         if started is not None and fiscal_year_for(started) <= year else None)
-    share_columns = [Column('line', 'Share')] + _year_columns(options, Column.PERCENT, change=False)
-    share = Row({'line': 'Crew-hours with a check-in', **{
+    share = Row({'line': 'Share with a check-in', **{
         'y%s' % year: _percent(backed[year], hours[year]) if backed[year] is not None and hours[year] else None
-        for year in options.years}})
+        for year in options.years}}, kind=Column.PERCENT)
     return Report('checkin', 'Check-in', options.period, _dates(options), options.file_part, columns, [
         Section('Hours and check-in', [_year_row('Crew-hours', hours, options, change=False),
                                        _year_row('With a check-in', backed, options, change=False,
-                                                 note='The person checked in to that event')]),
-        Section('Hours with a check-in', [share], columns=share_columns,
-                note="Hours typed in for someone who never checked in still count; this says how many were."),
+                                                 note='The person checked in to that event'), share],
+                note="Hours typed in for someone who never checked in still count; the share says how many were."),
     ])
 
 
@@ -515,9 +509,10 @@ def headline(options):
     if not options.complete(year):
         now_hours, now_who = by_day(year, options.cutoff)
         then_hours, then_who = by_day(year - 1, options.cutoff)
-        sub_hours = 'By day %s: %s, against %s in FY%02d' % (options.cutoff, _tidy(now_hours), _tidy(then_hours),
-                                                             (year - 1) % 100)
-        sub_people = 'By day %s: %s, against %s in FY%02d' % (options.cutoff, now_who, then_who, (year - 1) % 100)
+        sub_hours = 'By day %s: %s, against %s in FY%02d' % (options.cutoff, intcomma(_tidy(now_hours)),
+                                                             intcomma(_tidy(then_hours)), (year - 1) % 100)
+        sub_people = 'By day %s: %s, against %s in FY%02d' % (options.cutoff, intcomma(now_who), intcomma(then_who),
+                                                              (year - 1) % 100)
     return [Stat('Crew-hours, %s' % label, _tidy(hours), kind=Column.NUMBER, sub=sub_hours),
             Stat('People who worked, %s' % label, who, kind=Column.NUMBER, sub=sub_people)]
 

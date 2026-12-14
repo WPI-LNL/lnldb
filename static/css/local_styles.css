@@ -264,6 +264,23 @@ td .wmd-input { height: 100px; }
 /* Event analytics: a chart drawn above the report table it comes from, and a short number box in a row of controls. */
 .lnl-report-chart { position: relative; height: 260px; }
 .lnl-form-inline .lnl-input-short { width: 6rem; }
+/* An analytics page's controls: a row for the years and a row for which events, each named at its left, its boxes
+   at their natural width and wrapping as a group, Apply at the end of the last. On a phone each name sits above. */
+.lnl-report-filters { display: grid; grid-template-columns: max-content 1fr; gap: .6rem 1rem; align-items: start; }
+.lnl-report-filters .lnl-filter-label { color: var(--bs-secondary-color); font-size: var(--lnl-fs-label);
+                                        font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+                                        padding-top: .5rem; }
+.lnl-report-filters .lnl-filter-fields { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.lnl-report-filters .lnl-filter-fields > label { margin: 0; font-weight: 400; }
+.lnl-report-filters .form-select { width: auto; max-width: 100%; }
+.lnl-report-filters .lnl-input-short { width: 5.5rem; }
+.lnl-report-filters .lnl-filter-gap { margin-left: .75rem !important; }
+@media screen and (max-width: 767.98px) {
+    .lnl-report-filters { grid-template-columns: 1fr; gap: .35rem; }
+    .lnl-report-filters .lnl-filter-fields + .lnl-filter-label { margin-top: .5rem; }
+    .lnl-report-filters .lnl-filter-label { padding-top: 0; }
+    .lnl-report-filters .lnl-filter-gap { margin-left: 0 !important; }
+}
 /* A report section folded under its heading (an earlier year's table): the whole heading opens it, and Show / Hide
    at its right says which way it goes. */
 .lnl-report-fold > summary { cursor: pointer; list-style: none; }
@@ -274,6 +291,7 @@ td .wmd-input { height: 100px; }
 .lnl-report-fold[open] .lnl-fold-show, .lnl-report-fold:not([open]) .lnl-fold-hide { display: none; }
 /* What to know before reading a section, and its find box, inside the card under the heading. */
 .lnl-report-note { margin: 0; padding: .6rem var(--bs-card-cap-padding-x, 14px) 0; color: var(--bs-secondary-color); }
+.lnl-report-note + .lnl-table-wrap { margin-top: .6rem; }
 .lnl-report-find { padding: .6rem var(--bs-card-cap-padding-x, 14px); max-width: 28rem; }
 /* A heat table (finance.reports Section.heat): each figure shaded by its size against the table's largest, in the
    first chart colour, five steps, through Bootstrap's state shade so hover doesn't cover it. The figure is always

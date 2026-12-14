@@ -121,7 +121,11 @@ asked for.
 to write the figures and the milestones on it. ``static/js/analytics.js`` draws them all the same way. A **milestone**
 (``analytics.Milestone``, edited in the admin and seeded with nothing) is drawn as a dashed line on every chart whose
 columns are years or terms (``metrics.MARKED_CHARTS``), placed as far through its column as its day is, and the line
-under the chart names it, so a reader without the chart has it too.
+under the chart names it, so a reader without the chart has it too. A series' colour comes from what it is, never its
+place (``metrics.chart``): ``'tone': 'none'`` is grey (not classified, entered after it started), ``'soft'`` is the
+series before it, lighter (booked after held), ``'projection'`` is purple, and an ``ordered`` chart (how far ahead)
+draws its series as steps of one blue. A share kept at the foot of a table of counts is a row with
+``Row(kind=Column.PERCENT)``, which draws its figures as percentages in the table's figure columns.
 
 Demand
 ~~~~~~

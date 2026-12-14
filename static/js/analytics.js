@@ -28,18 +28,61 @@
     function token(name) { return window.lnlCssVar ? window.lnlCssVar(name) : ''; }
 
     /* The site's chart colours. The fifth is purple, which means Projection and nothing else (DESIGN.md), so a series
-       only gets it when it is a projection service. */
-    var plain = [1, 2, 3, 4, 6, 7, 8].map(function (n) { return token('--lnl-chart-' + n); });
+       only gets it when it is a projection service or says it is projection. Green and red come last, since elsewhere
+       they mean money in and money out. */
+    var plain = [1, 2, 7, 6, 8, 3, 4].map(function (n) { return token('--lnl-chart-' + n); });
     var purple = token('--lnl-chart-5');
+    var none = token('--lnl-chart-none');
 
-    function colours(labels) {
+    function channels(colour) {
+        var hex = (colour || '').replace('#', '');
+        if (hex.length === 3) { hex = hex.replace(/(.)/g, '$1$1'); }
+        if (!/^[0-9a-f]{6}$/i.test(hex)) { return null; }
+        var n = parseInt(hex, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    /* A colour at a share of its strength, so it reads as a lighter step of the same thing: mixed toward a light page,
+       or toward the words on a dark one, since mixing toward a dark page would sink it into the page. It is solid,
+       so the legend and a hover show it as drawn. */
+    function fade(colour, strength) {
+        var from = channels(colour);
+        var page = channels(token('--bs-body-bg'));
+        var to = page && page[0] + page[1] + page[2] < 384 ? channels(token('--bs-body-color')) : page;
+        if (!from || !to) { return colour; }
+        return '#' + from.map(function (c, i) {
+            var mixed = Math.round(c * strength + to[i] * (1 - strength));
+            return (mixed < 16 ? '0' : '') + mixed.toString(16);
+        }).join('');
+    }
+
+    /* Each series' colour, from what it is (analytics.metrics.chart): "none" is grey, for what has no answer
+       (not classified, entered after it started); "soft" is the series before it, lighter, for its pair (booked
+       after held, other projection after movies); "projection" is purple. In an ordered chart (how far ahead) the
+       series are steps of one blue, strongest first. */
+    function colours(series, ordered) {
         var next = 0;
-        return labels.map(function (label) {
-            if (projection.indexOf(label) !== -1) { return purple; }
-            var colour = plain[next % plain.length];
-            next += 1;
-            return colour;
+        var steps = series.filter(function (s) { return s.tone !== 'none'; }).length;
+        var step = 0;
+        var out = [];
+        series.forEach(function (s, i) {
+            var colour;
+            if (s.tone === 'none') {
+                colour = none;
+            } else if (s.tone === 'soft' && i > 0) {
+                colour = fade(out[i - 1], 0.5);
+            } else if (s.tone === 'projection' || projection.indexOf(s.label) !== -1) {
+                colour = purple;
+            } else if (ordered) {
+                colour = fade(plain[0], 1 - 0.7 * step / Math.max(1, steps - 1));
+                step += 1;
+            } else {
+                colour = plain[next % plain.length];
+                next += 1;
+            }
+            out.push(colour);
         });
+        return out;
     }
 
     function money(value) {
@@ -92,7 +135,7 @@
     function draw(name, spec) {
         var canvas = document.getElementById('chart-' + name);
         if (!canvas || !spec.series.length) { return; }
-        var fills = colours(spec.series.map(function (s) { return s.label; }));
+        var fills = colours(spec.series, spec.ordered);
         var tick = spec.money ? money : spec.percent ? percent : function (value) { return value; };
         var line = spec.type === 'line';
         var horizontal = !!spec.horizontal;
@@ -106,7 +149,7 @@
             yAxes.push({id: 'right', position: 'right', gridLines: {drawOnChartArea: false},
                         ticks: {beginAtZero: true}});
         }
-        new Chart(canvas, {
+        drawn.push({spec: spec, chart: new Chart(canvas, {
             type: line ? 'line' : horizontal ? 'horizontalBar' : 'bar',
             data: {
                 labels: spec.labels,
@@ -134,9 +177,22 @@
                     yAxes: yAxes
                 }
             }
-        });
+        })});
     }
 
+    var drawn = [];
     Object.keys(charts).forEach(function (name) { draw(name, charts[name]); });
     if (window.lnlThemeCharts) { window.lnlThemeCharts(); }
+
+    /* A lighter step is mixed toward the page, so a change of mode (or printing from dark) mixes it again. */
+    document.addEventListener('lnl:theme', function () {
+        drawn.forEach(function (item) {
+            var fills = colours(item.spec.series, item.spec.ordered);
+            item.chart.data.datasets.forEach(function (dataset, i) {
+                dataset.backgroundColor = fills[i];
+                if (dataset.type === 'line') { dataset.borderColor = fills[i]; }
+            });
+            item.chart.update(0);
+        });
+    });
 }());

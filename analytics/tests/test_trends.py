@@ -7,6 +7,7 @@ from django.test import TestCase
 from analytics import metrics
 from analytics.facts import build_facts, charge_lines
 from analytics.models import Milestone
+from events.tests.generators import OrgFactory
 from finance.tests.test_activity import Catalogue, show, when
 
 TODAY = datetime.date(2026, 12, 8)
@@ -79,6 +80,15 @@ class TrendsTests(Catalogue, TestCase):
         self.assertEqual(report.sections[0].total.cells['events'], 4)
         kinds = report.sections[1].rows
         self.assertEqual(sum(row.cells['events'] for row in kinds), 4)
+        self.assertEqual([section.columns[0].label for section in report.sections], ['Client type', 'Kind of event'])
+
+    def test_not_classified_is_drawn_grey(self):
+        self.book(show('Nobody knows', when(2026, 2, 1), OrgFactory.create(name='Chess Club', workday_fund=None)), self.l2)
+        self.book(show('Play', when(2026, 2, 2), self.student), self.l2)
+        data = metrics.chart_data(*self.figures(), self.options)
+        tones = {series['label']: series.get('tone', '') for series in data['client-types']['series']}
+        self.assertEqual(tones[metrics.NOT_CLASSIFIED], 'none')
+        self.assertEqual(tones['Student organization'], '')
 
     def test_worth_against_charged_is_drawn_from_the_money_table(self):
         self.book(show('Funded', when(2026, 2, 1), self.student, is_sga_funded=True), self.l2)

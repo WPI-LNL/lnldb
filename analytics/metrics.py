@@ -14,6 +14,7 @@ from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.contrib.humanize.templatetags.humanize import intcomma
 from django.urls import reverse
 from django.utils import timezone
 
@@ -279,7 +280,7 @@ def headline(facts, lines, options):
                                                         words(figures[years[-2]]), _short(years[-2]))
 
         stats = [
-            Stat('Events, %s' % label, len(last), kind=Column.NUMBER, sub=compared(same_events, str)),
+            Stat('Events, %s' % label, len(last), kind=Column.NUMBER, sub=compared(same_events, intcomma)),
             Stat('Full price, %s' % label, _sum(f.full_price for f in last), sub=compared(same_full, dollars)),
             Stat('Charged, %s' % label, _sum(f.charged for f in last), sub=compared(same_charged, dollars)),
         ]
@@ -297,7 +298,8 @@ def notes(options):
     out = [
         "An event counts when its kind counts in stats, it wasn't called off, and nobody left it out. "
         + ("Events not confirmed yet are counted." if options.include_not_confirmed else
-           "Held and booked events count; events not confirmed yet don't."),
+           "Held and booked events count; events not confirmed yet don't.")
+        + " Event Production and Projection count together here, and films count under the Projection service.",
         "Full price is what the events app prices an event at before the SGA-funded rule, at its frozen prices once "
         "it was quoted or billed. Prices, not bills, are what is added up, so a bill typed wrong can't move a year.",
         "A client's type is the one set on its page, or else its Workday fund decides. An event with a type set "
@@ -420,7 +422,7 @@ def price_spread(facts, lines, options):
     """Full price per event for each client type and each kind of event: the median and the middle half, so "what
     does an event cost" has an answer a few big shows don't skew."""
     wanted = _wanted(facts, options)
-    columns = [Column('line', 'Events'), Column('events', 'Events', Column.NUMBER),
+    columns = [Column('line', 'Client type'), Column('events', 'Events', Column.NUMBER),
                Column('low', 'A quarter cost less than', Column.MONEY),
                Column('median', 'Median', Column.MONEY),
                Column('high', 'A quarter cost more than', Column.MONEY),
@@ -440,7 +442,7 @@ def price_spread(facts, lines, options):
         Section('Full price per event, by client type', [row(name, by_type[name]) for name in _type_order(wanted)],
                 total, empty="No events.", note='Every year asked for together.'),
         Section('Full price per event, by kind of event', [row(kind.name, by_kind[kind]) for kind in kinds],
-                total, empty="No events."),
+                total, empty="No events.", columns=[Column('line', 'Kind of event')] + columns[1:]),
     ]
     return Report('price-spread', 'Full price per event', options.period, _dates(options), options.file_part, columns,
                   sections, notes=["The median is the middle event: half cost less and half more. Between the two "
@@ -512,10 +514,11 @@ def halves(facts, lines, options):
     for year in options.years:
         for half in ('Fall', 'Spring'):
             shows = [f for f in wanted if f.fiscal_year == year and f.half == half]
-            rows.append(Row({'half': '%s %s' % (options.label(year), half.lower()), 'events': len(shows),
+            rows.append(Row({'half': '%s %s' % (_short(year), half.lower()), 'events': len(shows),
                              'full': _sum(f.full_price for f in shows),
                              'student': sum(1 for f in shows if f.group == ClientType.STUDENT_ORG),
-                             'department': sum(1 for f in shows if f.group == ClientType.DEPARTMENT)}))
+                             'department': sum(1 for f in shows if f.group == ClientType.DEPARTMENT)},
+                            note='' if options.complete(year) else 'So far'))
     return Report('halves', 'Fall and spring', options.period, _dates(options), options.file_part, columns,
                   [Section('Fall and spring', rows)],
                   notes=["Fall is the first six months of the fiscal year, spring the rest."])
@@ -939,12 +942,21 @@ def marks(spans, options):
 
 
 def chart(kind, labels, series, money_ticks=False, percent=False, stacked=False, horizontal=False, spans=None,
-          options=None):
+          options=None, ordered=False):
     """One chart for ``static/js/analytics.js``: bars or lines, its labels and series, how to write its figures, and
-    the milestones on it."""
+    the milestones on it.
+
+    A series' colour comes from what it is, never its place: a series may say ``'tone': 'none'`` (grey, for what has
+    no answer, such as not classified), ``'soft'`` (the series before it, lighter, for its pair) or ``'projection'``
+    (purple, which means nothing else). ``ordered`` draws the series as steps of one blue, for a scale in order."""
     return {'type': kind, 'labels': labels, 'series': series, 'money': money_ticks, 'percent': percent,
-            'stacked': stacked, 'horizontal': horizontal,
+            'stacked': stacked, 'horizontal': horizontal, 'ordered': ordered,
             'marks': marks(spans, options) if spans is not None and options is not None else []}
+
+
+def _tone(name):
+    """Not classified is drawn grey, as having no answer."""
+    return {'tone': 'none'} if name == NOT_CLASSIFIED else {}
 
 
 def chart_data(facts, lines, options):
@@ -955,7 +967,7 @@ def chart_data(facts, lines, options):
     year_spans = [fiscal_year_bounds(year) for year in years]
     names = _type_order(wanted)
     by_type = [{'label': name, 'data': [sum(1 for f in wanted if f.fiscal_year == y and type_name(f) == name)
-                                        for y in years]} for name in names]
+                                        for y in years], **_tone(name)} for name in names]
     categories = _categories()
     mix = []
     for name in categories:
@@ -992,7 +1004,7 @@ def chart_data(facts, lines, options):
     by_term = _by_year(wanted, key=lambda fact: term_for(fact.day).code)
     shown = [term for term, cut in _terms(options) if term.first <= options.today or by_term.get(term.code)]
     term_series = [{'label': name, 'data': [sum(1 for f in by_term.get(term.code, []) if type_name(f) == name)
-                                            for term in shown]} for name in names]
+                                            for term in shown], **_tone(name)} for name in names]
     return {
         'client-types': chart('bar', labels, by_type, stacked=True, spans=year_spans, options=options),
         'terms': chart('bar', [term.code for term in shown], term_series, stacked=True,

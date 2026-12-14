@@ -1,12 +1,14 @@
-{% load finance_extras %}{% comment %}
+{% load finance_extras humanize %}{% comment %}
     A report from finance.reports' pieces, below its controls: warnings, headline figures, tables and notes. Finance's
     reports and event analytics' both draw with it, so a report reads the same wherever it is.
 {% endcomment %}
     {% if report.warnings %}
         <div class="alert alert-warning">
+            {% if report.warnings|length == 1 %}{{ report.warnings.0 }}{% else %}
             <ul class="fin-list-tight">
                 {% for warning in report.warnings %}<li>{{ warning }}</li>{% endfor %}
             </ul>
+            {% endif %}
         </div>
     {% endif %}
 
@@ -16,7 +18,7 @@
                 <div class="lnl-stat">
                     <div class="lnl-stat-label">{{ stat.label }}</div>
                     <div class="lnl-stat-value {{ stat.tone }}">
-                        {% if stat.value.is_unknown %}<span class="fin-unknown" title="Not known yet">?</span>{% elif stat.value is None %}<span class="lnl-na" title="Does not apply here">&mdash;</span>{% elif stat.kind == 'money' %}{{ stat.value|money }}{% elif stat.kind == 'percent' %}{{ stat.value }}%{% else %}{{ stat.value }}{% endif %}
+                        {% if stat.value.is_unknown %}<span class="fin-unknown" title="Not known yet">?</span>{% elif stat.value is None %}<span class="lnl-na" title="Does not apply here">&mdash;</span>{% elif stat.kind == 'money' %}{{ stat.value|money }}{% elif stat.kind == 'percent' %}{{ stat.value }}%{% elif stat.kind == 'number' %}{{ stat.value|intcomma }}{% else %}{{ stat.value }}{% endif %}
                     </div>
                     {% if stat.sub %}<div class="lnl-stat-sub">{{ stat.sub }}</div>{% endif %}
                 </div>
