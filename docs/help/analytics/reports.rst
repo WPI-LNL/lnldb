@@ -14,6 +14,10 @@ Trends                                  fiscal years        How each year compar
                                                             what SGA covered, by client type, by term and by service,
                                                             what one event costs, fall against spring, billing status
                                                             and the top clients.
+Demand                                  fiscal years        When requests come and how far ahead, which clients are
+                                                            new, what became of requests, the busiest weeks, days,
+                                                            hours and moments, which buildings book what, films by
+                                                            term, and what clients said in the survey.
 Rentals                                 fiscal years        What was hired in, by sort of gear and year, from whom,
                                                             and whether buying it would pay for itself. Also LNL's
                                                             own gear rented out and the extras booked.
@@ -48,6 +52,13 @@ tables are folded under their headings: click one to open it. Printing opens the
 still to come (its booked events only) or cut short by the years you picked has no change, so a part term is never set
 against a whole one. *Full price per event* gives the median event and the middle half of events for each client type
 and each kind of event, which a few big shows can't skew the way an average can.
+
+**Demand.** *How far ahead* sorts events by the time between the request being recorded and the event. *Entered after
+it started* means it was typed in afterwards, or came from the old system, so it has no lead time and isn't counted in
+the short notice share. *What became of requests* counts every request, including the ones called off; who called one
+off is only known for ones cancelled since the site started asking. The calendar is the last year you picked, a row a
+week; grids like it shade each number by its size, darkest for the largest, and the number is always in the cell.
+*Movies shown* are events of the movie kind; *projection at other events* is every other event with a projector.
 
 **Milestones.** A dashed line on a chart of years or terms marks a day that explains a jump or a drop, such as a new
 price list. The line under the chart names each one. Add them in the Django admin, under *Analytics*, *Milestones*: a

@@ -30,8 +30,10 @@ it in :data:`REPORTS`, and give it a branch in
 import csv
 import datetime
 import io
+import math
 import re
 from collections import OrderedDict, defaultdict
+from decimal import Decimal
 
 from django.db.models import Q, Sum
 from django.urls import reverse
@@ -63,12 +65,14 @@ class Column(object):
     margin, wrong for a change in spending, where more is not better.
     ``wraps`` is for a column of sentences, which would otherwise push the
     columns after it off the page: report cells don't wrap by default.
+    ``shaded`` off keeps a column of totals out of a heat table's shading,
+    so the days of a week are shaded against each other, not the week.
     """
 
     MONEY, TEXT, DATE, PERCENT, NUMBER = 'money', 'text', 'date', 'percent', 'number'
 
     def __init__(self, key, label, kind=TEXT, title='', signed=False, coloured=False,
-                 wraps=False):
+                 wraps=False, shaded=True):
         self.key = key
         self.label = label
         self.kind = kind
@@ -76,6 +80,7 @@ class Column(object):
         self.signed = signed
         self.coloured = coloured
         self.wraps = wraps
+        self.shaded = shaded
 
     @property
     def is_numeric(self):
@@ -138,11 +143,14 @@ class Section(object):
     reader needs before reading it. ``folded`` closes the section under its
     heading, for a table most people won't want (an earlier year's), and
     ``find`` puts a box above a long table that hides the rows not matching
-    what is typed. None of the three reaches the CSV.
+    what is typed. ``heat`` shades each figure by its size against the
+    largest in the table, for a table read as a grid (a calendar, a weekday
+    by the hour); the shade is one of :data:`HEAT_LEVELS` classes, so no page
+    writes a colour. None of these reaches the CSV.
     """
 
     def __init__(self, title, rows, total=None, empty='', columns=None, chart='', note='', folded=False,
-                 find=False):
+                 find=False, heat=False):
         self.title = title
         self.rows = rows
         self.total = total
@@ -153,6 +161,19 @@ class Section(object):
         self.note = note
         self.folded = folded
         self.find = find
+        self.heat = heat
+
+
+#: How many shades a heat table has above none (``lnl-heat-1`` to ``lnl-heat-5`` in ``local_styles.css``).
+HEAT_LEVELS = 5
+
+
+def heat_class(value, largest):
+    """The shade of a figure in a heat table: none for nothing, else ``lnl-heat-1`` to ``lnl-heat-5`` by its share
+    of the largest."""
+    if not largest or not isinstance(value, (int, float, Decimal)) or isinstance(value, bool) or value <= 0:
+        return ''
+    return 'lnl-heat-%d' % max(1, min(HEAT_LEVELS, math.ceil(value / largest * HEAT_LEVELS)))
 
 
 class Stat(object):
@@ -194,7 +215,14 @@ class Report(object):
             own = section.columns
             for row in section.rows:
                 row.link = row.link or (own[0].key if own else None)
-            section.lines = [(row, list(zip(own, row.values(own)))) for row in section.rows]
+            largest = (max([value for row in section.rows for column, value in zip(own, row.values(own))
+                            if column.is_numeric and column.shaded and isinstance(value, (int, float, Decimal))
+                            and not isinstance(value, bool)] or [0])
+                       if section.heat else 0)
+            section.lines = [(row, [(column, value, heat_class(value, largest)
+                                     if column.is_numeric and column.shaded else '')
+                                    for column, value in zip(own, row.values(own))])
+                             for row in section.rows]
             section.total_cells = (list(zip(own, section.total.values(own)))
                                    if section.total is not None else None)
 

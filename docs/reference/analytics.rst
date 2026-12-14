@@ -28,6 +28,7 @@ Module                                  What it holds
 :mod:`analytics.classify`               What a charge line is: the rules read in order, and keeping stored rows in step
 :mod:`analytics.facts`                  Every event in a span of years with its figures, and every charge line
 :mod:`analytics.metrics`                One function per report, from the facts to a finance ``Report``
+:mod:`analytics.demand`                 The Demand page's reports
 :mod:`analytics.quality`                The "to check" list
 :mod:`analytics.editing`                The pages where people classify, and leaving an event out
 :mod:`analytics.forms`                  Their forms
@@ -67,6 +68,9 @@ Trends (``/``)          The headline year by year (events held and booked, calle
                         pass-through, LNL work, charged, covered by SGA, average, and the same stretch of each
                         year, with the money as lines), client types, events by term, full price per event,
                         service mix, fall and spring, billing status and the top clients
+Demand                  How far ahead events were asked for and the share at short notice, new and returning
+                        clients, what became of requests, the last year's calendar, weekday by hour, the most
+                        events running at once, buildings and what they book, films by term, and the survey
 Rentals                 Hired-in gear by equipment type and year, every charge kind by year, vendors, buy or rent,
                         LNL's gear rented out, extras, and the biggest hired-in lines
 Events                  Every event in the years, counted or not and why, filtered by client type, service,
@@ -103,6 +107,25 @@ to write the figures and the milestones on it. ``static/js/analytics.js`` draws 
 (``analytics.Milestone``, edited in the admin and seeded with nothing) is drawn as a dashed line on every chart whose
 columns are years or terms (``metrics.MARKED_CHARTS``), placed as far through its column as its day is, and the line
 under the chart names it, so a reader without the chart has it too.
+
+Demand
+~~~~~~
+
+:mod:`analytics.demand` reads the same facts. **Lead time** is from the day a request was recorded
+(``submitted_on``) to the event's start. An event recorded after it started has none and is counted as *entered
+after*: events from the old system carry the day they were imported, so their lead time means nothing, and no date is
+written in code to say so. Short notice is under 14 days. **A new client** is one whose first counted event on file,
+as payer or as a client in any year, is in that year (``first_years``, two queries). **What became of requests**
+counts every event of a kind that counts, called off or not, and splits the cancelled ones by who called them off
+(``StatusChange.called_off_by``), which the status log asks only from when it was added. **The calendar** is the last
+year asked for, a row a week, stopping at today or the last event booked while the year runs. **Most at once** runs
+each event from its start to its end, leaving out events whose times aren't known. **Films** split events with
+projection into movies shown (the kind whose ``purpose`` is ``movie``) and projection at other events. **The survey**
+averages every rating answer on the year's events (``events.surveys.ratings``), Poor 0 to Excellent 4.
+
+A grid is a **heat table** (``Section(heat=True)`` in finance's report pieces): each figure gets a class
+``lnl-heat-1`` to ``lnl-heat-5`` by its share of the largest, the stripes are off, and ``Column(shaded=False)`` keeps a
+column of totals out of the shading. The CSV is the same as any table's.
 
 Both were finance's reports until the analytics app was made. ``/db/finance/reports/work-split/`` and
 ``/db/finance/reports/activity/`` redirect to them, keeping the query string.
@@ -336,6 +359,9 @@ Modules
     :members:
 
 .. automodule:: analytics.metrics
+    :members:
+
+.. automodule:: analytics.demand
     :members:
 
 .. automodule:: analytics.quality

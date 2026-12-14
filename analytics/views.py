@@ -136,6 +136,19 @@ def trends(request):
 
 @login_required
 @permission_required(VIEW, raise_exception=True)
+def demand(request):
+    """When requests arrive and how far ahead, new clients, what became of requests, the busiest days and hours,
+    buildings, films and the survey."""
+    from analytics import demand as figures
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    return page(request, figures.demand(facts, lines, options), options, 'demand',
+                chart_data=figures.chart_data(facts, lines, options),
+                projection_categories=list(Category.objects.filter(is_projection=True).values_list('name', flat=True)))
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
 def rentals(request):
     """Hired-in gear by type and year, the other charge kinds, vendors, buy or rent, gear rented out, extras and the
     biggest lines."""

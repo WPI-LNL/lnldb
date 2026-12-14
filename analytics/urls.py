@@ -5,6 +5,7 @@ from analytics import editing, views
 
 urlpatterns = [
     re_path(r'^$', views.trends, name="trends"),
+    re_path(r'^demand/$', views.demand, name="demand"),
     re_path(r'^rentals/$', views.rentals, name="rentals"),
     re_path(r'^events/$', views.events, name="events"),
     re_path(r'^charges/$', views.charges, name="charges"),

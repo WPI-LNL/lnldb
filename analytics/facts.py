@@ -136,7 +136,7 @@ def _classifications():
 def _events(model, first, last, *related, select=()):
     queryset = model.objects.filter(datetime_start__gte=first, datetime_start__lt=last)
     return (queryset.select_related('kind', 'billing_org', 'billing_org__client_type', 'program', 'group', 'location',
-                                    'analytics_exclusion', 'no_bill_needed', *select)
+                                    'location__building', 'analytics_exclusion', 'no_bill_needed', *select)
             .prefetch_related('org', 'billings', 'multibillings__org', 'multibillings__events',
                               'extrainstance_set__extra__category',
                               Prefetch('rentals', queryset=_rentals_queryset()),

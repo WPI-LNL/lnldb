@@ -154,7 +154,7 @@ What counts as Projection depends on the record:
 
 On a calendar the fill is the event's status, so projection is the same purple bar on the left of the event, named in the key under the calendar.
 
-Two places keep other colours on purpose. The service mix chart uses chart colours that officers set in the admin. Event analytics' charts use the `--lnl-chart-*` colours, skipping the purple one for every series but a projection service. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
+Two places keep other colours on purpose. The service mix chart uses chart colours that officers set in the admin. Event analytics' charts use the `--lnl-chart-*` colours, skipping the purple one for every series but a projection service. A heat table (a calendar, weekday by hour) shades each figure in the first chart colour, stronger in dark mode, with the figure always written in the cell and no row stripes; a milestone on a chart is a dashed line in `--lnl-muted`, named in words under the chart. A card in finance's queue has a green or red left edge for money in or out, so its account tag shows the side instead.
 
 ### Other colours
 

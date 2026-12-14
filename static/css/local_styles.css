@@ -275,6 +275,27 @@ td .wmd-input { height: 100px; }
 /* What to know before reading a section, and its find box, inside the card under the heading. */
 .lnl-report-note { margin: 0; padding: .6rem var(--bs-card-cap-padding-x, 14px) 0; color: var(--bs-secondary-color); }
 .lnl-report-find { padding: .6rem var(--bs-card-cap-padding-x, 14px); max-width: 28rem; }
+/* A heat table (finance.reports Section.heat): each figure shaded by its size against the table's largest, in the
+   first chart colour, five steps, through Bootstrap's state shade so hover doesn't cover it. The figure is always
+   written in the cell, so the shade is never the only way to read it. A heat table has no row stripes, which the
+   lightest shade would be mistaken for, and on a dark page the steps are stronger, since a faint blue barely shows. */
+.lnl-heat-table.table
+    > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) > * {
+    --bs-table-bg-type: transparent;
+}
+.lnl-table > tbody > tr > td:is(.lnl-heat-1, .lnl-heat-2, .lnl-heat-3, .lnl-heat-4, .lnl-heat-5) {
+    --bs-table-bg-state: color-mix(in srgb, var(--lnl-chart-1) var(--lnl-heat), transparent);
+}
+.lnl-heat-1 { --lnl-heat: 15%; }
+.lnl-heat-2 { --lnl-heat: 27%; }
+.lnl-heat-3 { --lnl-heat: 39%; }
+.lnl-heat-4 { --lnl-heat: 51%; }
+.lnl-heat-5 { --lnl-heat: 62%; }
+[data-bs-theme="dark"] .lnl-heat-1 { --lnl-heat: 26%; }
+[data-bs-theme="dark"] .lnl-heat-2 { --lnl-heat: 40%; }
+[data-bs-theme="dark"] .lnl-heat-3 { --lnl-heat: 54%; }
+[data-bs-theme="dark"] .lnl-heat-4 { --lnl-heat: 68%; }
+[data-bs-theme="dark"] .lnl-heat-5 { --lnl-heat: 82%; }
 /* The classifying pages: a choice in a table row wide enough to read what is chosen. */
 .lnl-row-select { min-width: 11rem; }
 /* A line of things to check under a report's controls. */

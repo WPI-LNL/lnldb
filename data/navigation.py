@@ -289,6 +289,7 @@ AREAS = [
     # What LNL did and who for, read from events and their prices (analytics/). Each page checks view_analytics.
     Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[
         Tab('Trends', 'analytics:trends', 'analytics.view_analytics'),
+        Tab('Demand', 'analytics:demand', 'analytics.view_analytics'),
         Tab('Rentals', 'analytics:rentals', 'analytics.view_analytics'),
         Tab('Events', 'analytics:events', 'analytics.view_analytics'),
         Tab('Charges', 'analytics:charges', 'analytics.view_analytics'),

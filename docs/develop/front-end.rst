@@ -34,7 +34,10 @@ Icons instead. A new toolbar button needs a rule there, or it has no icon.
 ``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
 loads only ``bootstrap.min.css``.
 
-Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for the finance dashboard.
+Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for the finance dashboard and event
+analytics. A grid of figures (a calendar, weekday by hour) is not a chart: it is a report table with
+``Section(heat=True)``, which gives each figure a class ``lnl-heat-1`` to ``lnl-heat-5`` by its size, so no page writes
+a colour, and ``Column(shaded=False)`` keeps a column of totals out of it.
 
 
 Design rules
