@@ -129,7 +129,10 @@ def trends(request):
     if request.user.has_perm('analytics.edit_analytics'):
         from analytics import quality
         to_check = quality.count(quality.find(facts, lines, options))
-    return page(request, metrics.trends(facts, lines, options), options, 'trends', to_check=to_check,
+    from analytics import crew
+    report = metrics.trends(facts, lines, options)
+    report.stats += crew.headline(options)
+    return page(request, report, options, 'trends', to_check=to_check,
                 chart_data=metrics.chart_data(facts, lines, options),
                 projection_categories=list(Category.objects.filter(is_projection=True).values_list('name', flat=True)))
 
@@ -158,6 +161,16 @@ def crew(request):
     loaded = figures.load(options)
     return page(request, figures.crew_page(facts, lines, options, loaded), options, 'crew',
                 chart_data=figures.chart_data(loaded, facts, options))
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def people(request):
+    """Everyone who worked in the years, one row each: hours, events, crew chief, reports, meetings and trainings."""
+    from analytics import crew as figures
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    return page(request, figures.people(figures.load(options, people=True), facts, options), options, 'people')
 
 
 @login_required

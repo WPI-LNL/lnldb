@@ -73,6 +73,7 @@
             </form>
             <div class="text-body-secondary mt-2">
                 {% if page_name == 'trends' %}<span id="analytics-cutoff-help">Same stretch compares the first days of each year, so a year still running is compared fairly. Today is day {{ cutoff_now }}.</span>{% endif %}
+                {% if page_name == 'people' and perms.accounts.change_membership %}Who to activate or deactivate is on the <a href="{% url 'accounts:secretary_dashboard' %}">Secretary dashboard</a>.{% endif %}
                 Films count under the Projection service; the Event Production / Projection switch does not apply here.
                 <a href="https://lnldb.readthedocs.io/en/latest/{{ HELP_PATH }}">How these figures work</a>
             </div>

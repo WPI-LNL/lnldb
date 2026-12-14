@@ -68,7 +68,9 @@ week; grids like it shade each number by its size, darkest for the largest, and 
 checked in. An hours row with more hours than its event lasted plus three days is almost certainly typed wrong, so it
 is left out and the page says how many; *To check* lists each with a link to the event's hours, where you can correct
 it. *Who stays* follows the people who worked for the first time in a year into the years after. *Reports owed* are
-the ones the Hall of Shame counts.
+the ones the Hall of Shame counts. **People**, under the Crew tab, lists everyone who worked in the years you picked,
+most hours first, with their events, times as crew chief, reports, meetings and trainings; click a name for their
+profile. Who to activate is still decided on the Secretary dashboard, linked from the page.
 
 **Milestones.** A dashed line on a chart of years or terms marks a day that explains a jump or a drop, such as a new
 price list. The line under the chart names each one. Add them in the Django admin, under *Analytics*, *Milestones*: a

@@ -7,6 +7,7 @@ urlpatterns = [
     re_path(r'^$', views.trends, name="trends"),
     re_path(r'^demand/$', views.demand, name="demand"),
     re_path(r'^crew/$', views.crew, name="crew"),
+    re_path(r'^crew/people/$', views.people, name="people"),
     re_path(r'^rentals/$', views.rentals, name="rentals"),
     re_path(r'^events/$', views.events, name="events"),
     re_path(r'^charges/$', views.charges, name="charges"),

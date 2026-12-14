@@ -171,6 +171,12 @@ MEMBER_VIEWS = [
 
 PEOPLE_PERM = ('accounts.view_user', 'accounts.view_member')
 
+# Analytics' crew pages (analytics/crew.py): the figures, then everyone who worked, one row each.
+ANALYTICS_CREW = [
+    Link('Crew', 'analytics:crew', 'analytics.view_analytics'),
+    Link('People', 'analytics:people', 'analytics.view_analytics'),
+]
+
 # Analytics' classifying pages (analytics/editing.py): what to check, then the charge lines, then the lists behind them.
 ANALYTICS_CLASSIFY = [
     Link('To check', 'analytics:quality', 'analytics.edit_analytics', group='check'),
@@ -290,7 +296,7 @@ AREAS = [
     Area('analytics', 'Analytics', paths=('/db/analytics/',), tabs=[
         Tab('Trends', 'analytics:trends', 'analytics.view_analytics'),
         Tab('Demand', 'analytics:demand', 'analytics.view_analytics'),
-        Tab('Crew', 'analytics:crew', 'analytics.view_analytics'),
+        Tab('Crew', perm='analytics.view_analytics', views=ANALYTICS_CREW),
         Tab('Rentals', 'analytics:rentals', 'analytics.view_analytics'),
         Tab('Events', 'analytics:events', 'analytics.view_analytics'),
         Tab('Charges', 'analytics:charges', 'analytics.view_analytics'),

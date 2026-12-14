@@ -76,6 +76,10 @@ Demand                  How far ahead events were asked for and the share at sho
 Crew                    Crew-hours and people who worked by term, how the work is shared, who stays, the pipeline
                         (first hours, first time as crew chief, trainings), crew chiefs and their reports, hours with a
                         check-in, and projection hours and PIT levels
+People                  A view of the Crew tab: everyone who worked in the years, one row each, with hours, events,
+                        times as crew chief, reports, meetings, trainings, first year, last day worked, and the last
+                        year against the one before. Names link to profiles; the Secretary dashboard is linked for
+                        those who can change membership
 Rentals                 Hired-in gear by equipment type and year, every charge kind by year, vendors, buy or rent,
                         LNL's gear rented out, extras, and the biggest hired-in lines
 Events                  Every event in the years, counted or not and why, filtered by client type, service,
@@ -149,6 +153,12 @@ projection, and PIT levels passed (``projection.PitInstance``, still valid).
 
 To check gained two items from it: *Hours longer than the event* (the impossible rows) and *Held events with no crew
 chief*.
+
+**People** (``crew.people``, ``load(people=True)`` adds three queries for names, meetings attended and trainings
+received) names everyone who worked to whoever can see analytics, the maintainer's choice. It doesn't say who should
+be activated or deactivated: that rule is the Secretary dashboard's (``accounts.views.secretary_dashboard``), and the
+page links to it rather than keep a second copy. **Trends** shows crew-hours and people who worked for the last year in
+its tiles (``crew.headline``, two queries), with the same stretch of the year before beneath while it runs.
 
 Both were finance's reports until the analytics app was made. ``/db/finance/reports/work-split/`` and
 ``/db/finance/reports/activity/`` redirect to them, keeping the query string.

@@ -157,6 +157,39 @@ class CrewTests(Catalogue, TestCase):
         self.assertIn('99 hours, Ann Example', items['impossible-hours'].rows[0].note)
         self.assertEqual(items['no-chief'].count, 1)
 
+    def test_people_one_row_each(self):
+        from meetings.models import Meeting, MeetingType
+        play = self.event('Play', when(2026, 9, 7))
+        self.work(play, self.ann, '5')
+        self.chief(play, self.ann)
+        CCReport.objects.create(crew_chief=self.ann, event=play, report='Everything went to plan.')
+        self.work(self.event('Earlier', when(2025, 10, 1)), self.ann, '2')
+        CrewAttendanceRecord.objects.create(user=self.bo, event=play, checkin=when(2026, 9, 7))
+        meeting = Meeting.objects.create(datetime=when(2026, 9, 10),
+                                         meeting_type=MeetingType.objects.get_or_create(name='General')[0])
+        meeting.attendance.add(self.ann)
+        social = EventKind.objects.create(name='Social', counts_for_activity=False)
+        self.work(self.event('Party', when(2026, 9, 8), kind=social), UserFactory.create(username='dee'), '4')
+        loaded = crew.load(self.options, people=True)
+        report = crew.people(loaded, build_facts(2026, 2027), self.options)
+        rows = {row.cells['person']: row for row in report.sections[0].rows}
+        self.assertEqual(set(rows), {'Ann Example', 'Bo Sample'}, 'Hours on a kind that does not count are left out')
+        ann = rows['Ann Example'].cells
+        self.assertEqual((ann['hours'], ann['events'], ann['chief'], ann['reports'], ann['meetings']),
+                         (Decimal('7.0'), 2, 1, 1, 1))
+        self.assertEqual((ann['last'], ann['before'], ann['first']), (Decimal('5.0'), Decimal('2.0'), 'FY26'))
+        self.assertEqual(rows['Bo Sample'].cells['events'], 1, 'A check-in with no hours is an event worked')
+        self.assertEqual(rows['Ann Example'].url, reverse('accounts:detail', args=[self.ann.pk]))
+
+    def test_trends_tiles_for_the_crew(self):
+        self.work(self.event('Last fall', when(2025, 9, 7)), self.ann, '4')
+        self.work(self.event('This fall', when(2026, 9, 7)), self.bo, '6')
+        stats = {stat.label: stat for stat in crew.headline(self.options)}
+        hours = stats['Crew-hours, FY27 so far']
+        self.assertEqual(hours.value, 6)
+        self.assertIn('against 4 in FY26', hours.sub)
+        self.assertEqual(stats['People who worked, FY27 so far'].value, 1)
+
     def test_the_queries_do_not_grow_with_the_crew(self):
         def queries_for(count):
             for index in range(count):
@@ -168,6 +201,7 @@ class CrewTests(Catalogue, TestCase):
             facts = build_facts(2026, 2027)
             with CaptureQueriesContext(connection) as captured:
                 crew.crew_page(facts, [], self.options)
+                crew.people(crew.load(self.options, people=True), facts, self.options)
             return len(captured)
 
         self.assertEqual(queries_for(2), queries_for(8))
@@ -181,6 +215,19 @@ class CrewPageTests(Catalogue, ViewTestCase):
 
     def test_it_needs_the_permission(self):
         self.assertEqual(self.client.get(reverse('analytics:crew')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('analytics:people')).status_code, 403)
+
+    def test_people_draws_names_the_crew_and_links_the_secretary_dashboard(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))
+        play = self.book(show('Play', when(2026, 9, 7), self.student), self.l2)
+        Hours.objects.create(event=play, user=self.user, hours=Decimal('3'), category=self.lighting)
+        page = self.client.get(reverse('analytics:people'))
+        self.assertOk(page)
+        self.assertContains(page, reverse('accounts:detail', args=[self.user.pk]))
+        self.assertNotContains(page, reverse('accounts:secretary_dashboard'))
+        self.user.user_permissions.add(Permission.objects.get(codename='change_membership'))
+        self.assertContains(self.client.get(reverse('analytics:people')), reverse('accounts:secretary_dashboard'))
+        self.assertContains(self.client.get(reverse('analytics:crew')), reverse('analytics:people'))
 
     def test_it_draws_downloads_and_is_a_tab(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_analytics'))

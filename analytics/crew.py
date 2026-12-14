@@ -86,10 +86,15 @@ class Crew:
     reports: dict = field(default_factory=dict)      # {(event, person): when the report was written}
     trainings: list = field(default_factory=list)    # (day, training type, people trained)
     pits: list = field(default_factory=list)         # (day, PIT level)
+    # Only for the People view (load(people=True)):
+    names: dict = field(default_factory=dict)        # {person: (name, username)}
+    meetings: dict = field(default_factory=dict)     # {person: meetings attended in the years}
+    trained: dict = field(default_factory=dict)      # {person: trainings received in the years}
 
 
-def load(options):
-    """A :class:`Crew` for the years in ``options``."""
+def load(options, people=False):
+    """A :class:`Crew` for the years in ``options``; with ``people``, also each person's name, meetings and
+    trainings, for the People view."""
     from events.reports import duties
     from members.models import Training
     from projection.models import PitInstance
@@ -127,7 +132,25 @@ def load(options):
         'date', 'training_type__name').annotate(people=Count('trainees')))
     crew.pits = list(PitInstance.objects.filter(created_on__gte=first, created_on__lte=last, valid=True)
                      .values_list('created_on', 'pit_level__name_long').order_by('pit_level__ordering'))
+    if people:
+        _load_people(crew, first, last)
     return crew
+
+
+def _load_people(crew, first, last):
+    """Names, meetings attended and trainings received, for everyone who worked in the years. Three queries."""
+    from django.contrib.auth import get_user_model
+    from meetings.models import Meeting
+    from members.models import Trainee
+    who = {row.person for row in crew.worked} | {person for event, person, day in crew.checkins}
+    crew.names = {pk: (' '.join(part for part in (given, family) if part) or username, username)
+                  for pk, given, family, username in get_user_model().objects.filter(pk__in=who).values_list(
+                      'pk', 'first_name', 'last_name', 'username')}
+    crew.meetings = dict(Meeting.attendance.through.objects.filter(
+        started_between(first, last, field='meeting__datetime'), user__in=who).values_list('user').annotate(
+        count=Count('meeting')).values_list('user', 'count'))
+    crew.trained = dict(Trainee.objects.filter(training__date__gte=first, training__date__lte=last, person__in=who)
+                        .values_list('person').annotate(count=Count('pk')).values_list('person', 'count'))
 
 
 # ---------------------------------------------------------------------------
@@ -401,6 +424,94 @@ def projection(crew, facts, options):
         Section('Projection', rows),
         Section('PIT levels passed', pit_rows, empty="No PIT levels passed in these years."),
     ], notes=["Projection hours are hours in a category marked as projection."])
+
+
+# ---------------------------------------------------------------------------
+# People
+# ---------------------------------------------------------------------------
+
+def people(crew, facts, options):
+    """One row per person who worked in the years: their hours, events, times as crew chief, reports, meetings and
+    trainings, their first year and last day of work, and the last year against the one before. Needs
+    ``load(people=True)``."""
+    last, before = options.years[-1], (options.years[-2] if len(options.years) > 1 else None)
+    hours, events, days = defaultdict(lambda: ZERO), defaultdict(set), defaultdict(set)
+    by_year = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for row in crew.worked:
+        hours[row.person] += row.hours
+        events[row.person].add(row.event)
+        days[row.person].add(row.day)
+        by_year[row.person][row.fiscal_year] += row.hours
+    for event, person, day in crew.checkins:
+        events[person].add(event)
+        days[person].add(day)
+    chief = defaultdict(int)
+    for event, person, day in crew.chiefs:
+        chief[person] += 1
+    written = defaultdict(int)
+    for event, person in crew.reports:
+        written[person] += 1
+    columns = [Column('person', 'Person'), Column('hours', 'Hours', Column.NUMBER),
+               Column('events', 'Events', Column.NUMBER), Column('chief', 'Crew chief', Column.NUMBER),
+               Column('reports', 'Reports', Column.NUMBER), Column('meetings', 'Meetings', Column.NUMBER),
+               Column('trained', 'Trainings', Column.NUMBER), Column('first', 'First year'),
+               Column('last_day', 'Last worked', Column.DATE),
+               Column('last', 'Hours, %s' % options.label(last), Column.NUMBER)]
+    if before is not None:
+        columns.append(Column('before', 'Hours, %s' % options.label(before), Column.NUMBER))
+    rows = []
+    for person in sorted(days, key=lambda pk: (-hours[pk], crew.names.get(pk, ('', ''))[0])):
+        name, username = crew.names.get(person, ('', ''))
+        first = crew.first_hours.get(person)
+        cells = {'person': name or username, 'hours': hours[person].quantize(Decimal('0.1')),
+                 'events': len(events[person]), 'chief': chief[person], 'reports': written[person],
+                 'meetings': crew.meetings.get(person, 0), 'trained': crew.trained.get(person, 0),
+                 'first': options.label(fiscal_year_for(first)) if first else None,
+                 'last_day': max(days[person]), 'last': by_year[person][last].quantize(Decimal('0.1'))}
+        if before is not None:
+            cells['before'] = by_year[person][before].quantize(Decimal('0.1'))
+        rows.append(Row(cells, url=reverse('accounts:detail', args=[person])))
+    return Report('people', 'People', options.period, _dates(options), options.file_part, columns,
+                  [Section('Everyone who worked', rows, find=True, empty="Nobody worked in these years.",
+                           note='Most hours first. Hours and events are in every year asked for; a check-in with '
+                                'no hours still counts as an event worked.')],
+                  notes=["Meetings are every meeting attended in the years; trainings are the trainings a person "
+                         "received in them. Reports are crew chief reports handed in for events in the years."])
+
+
+def headline(options):
+    """Crew-hours and people who worked in the last year asked for, with the same stretch of the year before while it
+    runs, for Trends' tiles: ``[Stat]``. Two queries."""
+    year = options.years[-1]
+    first = fiscal_year_bounds(year - 1)[0]
+    last = fiscal_year_bounds(year)[1]
+    span = started_between(first, last, field='event__datetime_start')
+    rows = [Worked(event, person, hours, None, start, end) for event, person, hours, start, end in Hours.objects.filter(
+        span, event__kind__counts_for_activity=True, hours__gt=0).values_list(
+        'event', 'user', 'hours', 'event__datetime_start', 'event__datetime_end')]
+    rows = [row for row in rows if not row.impossible]
+    checkins = [(person, _day(start)) for person, start in CrewAttendanceRecord.objects.filter(
+        span, event__kind__counts_for_activity=True).values_list('user', 'event__datetime_start')]
+
+    def by_day(fiscal_year, cutoff=None):
+        def wanted(day):
+            return fiscal_year_for(day) == fiscal_year and (
+                cutoff is None or (day - fiscal_year_bounds(fiscal_year)[0]).days <= cutoff)
+        mine = [row for row in rows if wanted(row.day)]
+        who = {row.person for row in mine} | {person for person, day in checkins if wanted(day)}
+        return _hours(mine), len(who)
+
+    hours, who = by_day(year)
+    label = options.label(year)
+    sub_hours = sub_people = ''
+    if not options.complete(year):
+        now_hours, now_who = by_day(year, options.cutoff)
+        then_hours, then_who = by_day(year - 1, options.cutoff)
+        sub_hours = 'By day %s: %s, against %s in FY%02d' % (options.cutoff, _tidy(now_hours), _tidy(then_hours),
+                                                             (year - 1) % 100)
+        sub_people = 'By day %s: %s, against %s in FY%02d' % (options.cutoff, now_who, then_who, (year - 1) % 100)
+    return [Stat('Crew-hours, %s' % label, _tidy(hours), kind=Column.NUMBER, sub=sub_hours),
+            Stat('People who worked, %s' % label, who, kind=Column.NUMBER, sub=sub_people)]
 
 
 # ---------------------------------------------------------------------------
