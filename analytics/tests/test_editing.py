@@ -210,6 +210,19 @@ class EditingTests(Catalogue, ViewTestCase):
         self.assertContains(trends, 'href="%s?from=2026&amp;to=2026"' % reverse('analytics:quality'))
 
 
+    def test_an_event_counted_as_another_type_is_listed_not_counted(self):
+        from analytics import quality
+        before = self.client.get(reverse('analytics:quality')).context['total']
+        self.event.client_type_override = ClientType.objects.get(name='Department')
+        self.event.client_type_reason = 'Run for the department this once'
+        self.event.save()
+        page = self.client.get(reverse('analytics:quality'))
+        self.assertEqual(page.context['total'], before)
+        self.assertEqual([item.key for item in page.context['by_eye']][:1], ['overridden'])
+        self.assertContains(page, 'Department, over its client: Run for the department this once')
+        self.assertTrue(quality.count([item for item in page.context['items'] if item.key == 'overridden']) == 0)
+
+
 class OrgFactoryLike(object):
     @staticmethod
     def make(name):

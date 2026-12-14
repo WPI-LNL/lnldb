@@ -289,7 +289,36 @@
                                             <td>{{ event.pricelist }}{% if event.prices_frozen_on %} <span class="text-body-secondary">prices fixed {{ event.prices_frozen_on|when }}</span>{% endif %}</td>
                                         </tr>
                                     {% endif %}
+                                    {% if client_type %}
+                                        <tr>
+                                            <th>Counts as</th>
+                                            <td>{{ client_type.type|default:"Not classified" }} <span class="text-body-secondary">&middot; {{ client_type_source }}{% if client_type.source == 'event' and event.client_type_reason %}: {{ event.client_type_reason }}{% endif %}</span></td>
+                                        </tr>
+                                    {% endif %}
                                 </table>
+                                {% if event_type_form %}
+                                    <div class="card-body">
+                                        <details class="lnl-fold">
+                                            <summary>
+                                                <span class="lnl-fold-sum">{% if event.client_type_override %}Counted as {{ event.client_type_override }} on this event, not as its client{% else %}Counted as its client. Count this event as another type{% endif %}</span>
+                                                <span class="lnl-fold-show">Change</span><span class="lnl-fold-hide">Hide</span>
+                                            </summary>
+                                            <form method="post" action="{% url 'events:client-type' event.pk %}" class="lnl-fold-body">
+                                                {% csrf_token %}
+                                                <div class="mb-2">
+                                                    <label class="form-label" for="{{ event_type_form.client_type.id_for_label }}">Counts as</label>
+                                                    {{ event_type_form.client_type }}
+                                                </div>
+                                                <div class="mb-2">
+                                                    <label class="form-label" for="{{ event_type_form.reason.id_for_label }}">Why, when it isn't as its client</label>
+                                                    {{ event_type_form.reason }}
+                                                </div>
+                                                <button type="submit" class="btn btn-outline-secondary">Save</button>
+                                                <div class="form-text">Finance's figures and event analytics both count the event this way. A type for every event of the client belongs on the client's page.</div>
+                                            </form>
+                                        </details>
+                                    </div>
+                                {% endif %}
                             </div>
                             {% endpermission %}
                             {% load analytics_tags %}{% analytics_box event %}

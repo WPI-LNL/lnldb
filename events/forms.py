@@ -1170,6 +1170,31 @@ class ClientTypeForm(forms.Form):
         self.fields['client_type'].initial = current
 
 
+class EventClientTypeForm(forms.Form):
+    """Count one event as another client type than its client's, with the reason, or clear it to count as its client
+    again. On the event's page. LNL's own types aren't offered: the event's "LNL's own" tick decides those."""
+    client_type = forms.ModelChoiceField(queryset=None, required=False, empty_label="As its client",
+                                         label="Counts as", widget=forms.Select(attrs={'class': 'form-select'}))
+    reason = forms.CharField(max_length=200, required=False, label="Why",
+                             widget=forms.TextInput(attrs={'class': 'form-control'}))
+
+    def __init__(self, *args, current=None, reason='', **kwargs):
+        super().__init__(*args, **kwargs)
+        from events.models import ClientGroup, ClientType
+        types = ClientType.objects.filter(active=True).exclude(group=ClientGroup.INTERNAL)
+        if current is not None:
+            types = ClientType.objects.filter(Q(pk=current.pk) | Q(pk__in=types))
+        self.fields['client_type'].queryset = types
+        self.fields['client_type'].initial = current
+        self.fields['reason'].initial = reason
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('client_type') is not None and not (cleaned.get('reason') or '').strip():
+            self.add_error('reason', "Say why this event isn't counted as its client is.")
+        return cleaned
+
+
 class OrgXFerForm(forms.ModelForm):
     """Start handing a client to another of its associated people. Saving makes an ``OrganizationTransfer`` with a
     new link ID; the view emails the link."""

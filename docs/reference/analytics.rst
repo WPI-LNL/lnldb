@@ -255,8 +255,10 @@ page (``ANALYTICS_CLASSIFY`` in ``data/navigation.py``), so the reports' tabs st
 Page                    What it does
 ======================  ===========================================================================================
 To check                What makes the figures less trustworthy (:mod:`analytics.quality`), each with where it is
-                        fixed: what has something in it first, with a row of links to each, then what can only be
-                        looked over by eye, then what is all clear. Trends shows how many there are to people who
+                        fixed: what has something in it first, with a row of links to each, then what is only to
+                        look over by eye (events counted as another type than their client, with the reason, and
+                        the events admin's list of likely wrong kinds; neither adds to the count), then what is all
+                        clear. Trends shows how many there are to people who
                         classify. The Classify tab opens here
 Review lines            Charge lines to look at: decided by a rule and not looked at, mixed and not split, still
                         Other, or hired in with no vendor. Each row has one button: with its boxes as they were it

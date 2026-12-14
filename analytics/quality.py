@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from analytics.facts import NOT_CONFIRMED, counted
 from analytics.models import ChargeKind, EquipmentType
-from finance.models import ClientType, MultiBilling, dollars, org_client_type, student_org_workday_fund
+from finance.models import TYPE_FROM_EVENT, MultiBilling, client_type_of_fund, dollars, org_client_type
 
 #: How far a bill may be from its event's price before it is worth a look.
 BILL_TOLERANCE = Decimal('0.10')
@@ -22,8 +22,9 @@ SHOWN = 50
 
 @dataclass
 class Item:
-    """One thing to check: what it is, how many, a few of them, and where they are fixed. One that can't be counted
-    (``countable`` off) is only a link to a list to look over by eye."""
+    """One thing to check: what it is, how many, a few of them, and where they are fixed. One that isn't
+    ``countable`` is to look over by eye, not a problem: it adds nothing to the count, and may have rows or only a link
+    to a list."""
     key: str
     title: str
     why: str
@@ -54,17 +55,11 @@ def _event_row(fact, note=''):
     return Found(fact.name, fact.event.get_absolute_url(), note, fact.day)
 
 
-def _fund_group(fund):
-    if fund is None:
-        return None
-    return ClientType.STUDENT_ORG if fund == student_org_workday_fund() else ClientType.DEPARTMENT
-
-
 def disagrees_with_fund(org):
     """A client whose type is set on it and puts it in another group than its Workday fund would."""
     if org is None or not org.client_type_id or org.workday_fund is None:
         return False
-    return org_client_type(org).group != _fund_group(org.workday_fund)
+    return org_client_type(org).group != client_type_of_fund(org.workday_fund)
 
 
 def find(facts, lines, options, today=None):
@@ -151,6 +146,12 @@ def find(facts, lines, options, today=None):
                       "Asked for, expected or accepted, and over. Confirm them, or call them off.",
                       rows=[_event_row(fact) for fact in mine if fact.stage == NOT_CONFIRMED and fact.day < today]))
 
+    overridden = [_event_row(fact, '%s, over its client: %s' % (fact.client_type.type, fact.event.client_type_reason))
+                  for fact in mine if fact.client_type.source == TYPE_FROM_EVENT]
+    items.append(Item('overridden', 'Events counted as another type than their client',
+                      "Set on the event's page, with a reason. Listed to look over, not as problems.",
+                      rows=overridden, countable=False))
+
     items.append(Item('likely-kinds', 'Events that may be the wrong kind',
                       "Events of the ordinary kind whose names say rental, internal or placeholder. The events admin "
                       "lists them.", reverse('admin:events_baseevent_changelist'), 'Open the list', countable=False))
@@ -174,5 +175,5 @@ def _price_problems(facts):
 
 
 def count(items):
-    """How many things there are to check, all items together."""
-    return sum(item.count for item in items)
+    """How many things there are to check, all items together. What is only to look over by eye isn't counted."""
+    return sum(item.count for item in items if item.countable)

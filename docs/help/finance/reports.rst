@@ -68,6 +68,10 @@ the event, or on the client, decides: 810 is a student organization, any other f
 is *Not classified*. To place it, open the client's page and pick a type under *Client type*. That changes every
 report and the dashboard at once.
 
+One event can count differently from its client, such as a department's show paid from the student fund. On the
+event's page, in the *Billing* panel, *Counts as* says what the event counts as and why; *Change* under it sets a type
+for that event alone, with a reason. Leave it at *As its client* for everything else.
+
 
 Print, Save as PDF, or Download
 -------------------------------

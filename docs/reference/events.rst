@@ -604,10 +604,18 @@ A client can have a type set on it (``Organization.client_type``), by an officer
 ``analytics.edit_analytics``, held site-wide (``events.clients.can_set_type``): a client's own people must never be able
 to change how it is counted. Who set it and when is in the client's history.
 
-``finance.models.client_type_answer`` decides an event's type, in this order: ticked LNL's own; a type set on the payer;
-the event's own Workday fund; the payer's fund; otherwise unknown. A type set on the client comes before the funds
-because a client can have the student organization fund on file and still be a department, and the fund is copied onto
-its events. A type's ``purpose`` marks the one shown when only a fund or the LNL's own tick places a client, so code never
+One event can count as another type than its client (``BaseEvent.client_type_override``, with
+``client_type_reason``): a department's show paid from the student fund, say. It is set with a reason in the Billing
+panel on the event's page (``events:client-type``), by anyone with the site-wide ``events.edit_event_fund`` or
+``analytics.edit_analytics`` (``events.clients.can_set_event_type``). LNL's own types aren't offered and an event ticked
+LNL's own refuses one, because the tick decides those. It can be set on a closed event: it changes no money and no
+record of what happened, only how the event is counted, as a client's type already does. A copy keeps it.
+
+``finance.models.client_type_answer`` decides an event's type, in this order: ticked LNL's own; a type set on the event;
+a type set on the payer; the event's own Workday fund; the payer's fund; otherwise unknown. A type set on the client
+comes before the funds because a client can have the student organization fund on file and still be a department, and
+the fund is copied onto its events, so only a deliberate choice beats it. ``finance.models.client_type_of_fund`` is the
+one place a fund is read as a group. A type's ``purpose`` marks the one shown when only a fund or the LNL's own tick places a client, so code never
 looks a type up by name. The type never decides what an event is charged; ``is_sga_funded`` does.
 
 Survey

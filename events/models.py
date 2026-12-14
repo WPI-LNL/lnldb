@@ -325,6 +325,15 @@ class BaseEvent(PolymorphicModel):
     lnl_own = models.BooleanField(
         "LNL's own event", default=False,
         help_text="LNL is putting this on itself, so nobody is billed, whatever client it is on.")
+    # What sort of client this one event counts as, when it isn't what its client is (a department's show paid from
+    # the student fund, say). Finance's rule (finance.models.client_type_answer) puts it after the LNL's own tick and
+    # before everything else. Set from the event page with a reason, never on the event form.
+    client_type_override = models.ForeignKey(
+        'ClientType', on_delete=models.PROTECT, null=True, blank=True, editable=False, related_name='events',
+        verbose_name="counts as", help_text="This event's own client type, over its client's.")
+    client_type_reason = models.CharField(
+        "why it counts as that", max_length=200, blank=True, editable=False,
+        help_text="Why this event isn't counted as its client is.")
 
     datetime_setup_complete = models.DateTimeField(
         "setup complete by", null=True, blank=True, help_text="Only when the client gave a real deadline.")

@@ -27,7 +27,7 @@ from accounts.models import UserPreferences
 from data.views import serve_file
 from emails.generators import (EventEmailGenerator)
 from events.forms import (
-    AttachmentForm, CrewAssign, ExtraForm, RentalForm, MKHoursForm,
+    AttachmentForm, CrewAssign, EventClientTypeForm, ExtraForm, RentalForm, MKHoursForm,
                           WorkdayForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
@@ -505,8 +505,45 @@ def viewevent(request, id):
         context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
         context['price_problems'] = pricing.problems(event)
         context['loose_lines'] = pricing.loose_lines(event)
+        if clients.can_see_type(request.user):
+            # Finance's one rule for what sort of client an event is for; finance imports events, so import it here.
+            from finance.models import TYPE_SOURCE_WORDS, client_type_answer
+            answer = context['client_type'] = client_type_answer(event)
+            context['client_type_source'] = TYPE_SOURCE_WORDS[answer.source]
+            if clients.can_set_event_type(request.user) and not event.lnl_own:
+                context['event_type_form'] = EventClientTypeForm(prefix='counts', current=event.client_type_override,
+                                                                 reason=event.client_type_reason)
 
     return render(request, 'uglydetail.html', context)
+
+
+@login_required
+@require_POST
+def set_event_client_type(request, id):
+    """Count one event as another client type than its client's, with a reason, or clear it. From the event's page.
+
+    Allowed on a closed event: it changes no money and no record of what happened, only how the event is counted, as a
+    client's type already does for its closed events."""
+    if not clients.can_set_event_type(request.user):
+        raise PermissionDenied
+    event = get_object_or_404(BaseEvent, pk=id)
+    back = reverse('events:detail', args=[event.pk])
+    if event.lnl_own:
+        messages.error(request, "An event ticked LNL's own counts as LNL's own. Untick that first.")
+        return HttpResponseRedirect(back)
+    form = EventClientTypeForm(request.POST, prefix='counts', current=event.client_type_override,
+                               reason=event.client_type_reason)
+    if not form.is_valid():
+        messages.error(request, ' '.join(error for errors in form.errors.values() for error in errors))
+        return HttpResponseRedirect(back)
+    chosen, reason = form.cleaned_data['client_type'], form.cleaned_data['reason'].strip()
+    event.client_type_override = chosen
+    event.client_type_reason = reason if chosen is not None else ''
+    set_revision_comment("Counts as: %s" % (chosen or "as its client"), None)
+    event.save(update_fields=['client_type_override', 'client_type_reason'])
+    messages.success(request, "This event now counts as %s." % chosen if chosen else
+                     "This event now counts as its client does.")
+    return HttpResponseRedirect(back)
 
 
 class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):

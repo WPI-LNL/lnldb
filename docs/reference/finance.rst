@@ -2937,9 +2937,9 @@ flatten to nothing. Months with no activity still appear, as gaps are
 themselves informative.
 
 **Client type** is inherited from each event and its client, by
-:func:`finance.models.client_type_answer`: ticked LNL's own, else a type an
-officer set on the client (or one loaded from a file), else the event's Workday
-fund, else the client's. "Client types" in the events reference explains the
+:func:`finance.models.client_type_answer`: ticked LNL's own, else a type set
+on the event itself, else a type an officer set on the client (or one loaded
+from a file), else the event's Workday fund, else the client's. "Client types" in the events reference explains the
 order. Non-event revenue (SGA's payments, donations) has no client and is
 excluded rather than silently bucketed as "Unknown".
 

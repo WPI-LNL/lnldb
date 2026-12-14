@@ -343,10 +343,10 @@ def to_check(request):
     options = analytics_options(request)
     facts, lines = figures_for(request, options)
     items = quality.find(facts, lines, options)
-    # What has something in it comes first; what is all clear is listed once at the end; and what can only be looked
-    # at by eye (no rows, only a link) sits between.
-    found = [item for item in items if item.count]
-    by_eye = [item for item in items if not item.count and not item.countable]
+    # What has something in it comes first; what is all clear is listed once at the end; and what is only to look
+    # over by eye, not a problem, sits between.
+    found = [item for item in items if item.count and item.countable]
+    by_eye = [item for item in items if not item.countable and (item.count or item.fix_url)]
     clear = [item for item in items if not item.count and item.countable]
     return render(request, 'analytics/quality.html', _context(
         request, items=items, found=found, by_eye=by_eye, clear=clear, total=quality.count(items), options=options))

@@ -36,10 +36,20 @@
     {% for item in by_eye %}
         <div class="card fin-report-section" id="{{ item.key }}">
             <div class="card-header">
-                <span>{{ item.title }}</span>
+                <span>{{ item.title }}{% if item.count %} <span class="lnl-count">{{ item.count }}</span>{% endif %}</span>
                 {% if item.fix_url %}<a class="btn btn-outline-secondary" href="{{ item.fix_url }}">{{ item.fix_words|default:"Open the list" }}</a>{% endif %}
             </div>
-            <div class="card-body"><p class="text-body-secondary mb-0">{{ item.why }} Not counted above: these need a look by eye.</p></div>
+            <div class="card-body">
+                <p class="text-body-secondary {% if item.count %}mb-2{% else %}mb-0{% endif %}">{{ item.why }} Not counted above.</p>
+                {% if item.count %}
+                    <ul class="list-unstyled mb-0 lnl-check-list">
+                        {% for row in item.shown %}
+                            <li><a href="{{ row.url }}">{{ row.words }}</a>{% if row.day %} <span class="text-body-secondary">&middot; {{ row.day|day }}</span>{% endif %}{% if row.note %} <span class="text-body-secondary">&middot; {{ row.note }}</span>{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                    {% if item.count > item.shown|length %}<p class="text-body-secondary mt-2 mb-0">The first {{ item.shown|length }} of {{ item.count }}.</p>{% endif %}
+                {% endif %}
+            </div>
         </div>
     {% endfor %}
 

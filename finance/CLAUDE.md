@@ -18,7 +18,7 @@ The Treasurer's books: Workday exports are imported into a queue, and every line
 - **Billing an event freezes its prices** (`events/pricing.py`, connected in `finance/apps.py`), and `finance/activity.py` reads the frozen price first. A correction bill freezes what changed since.
 - **A second bill for an event is always a correction.** Payments are measured against `latest_bill`.
 - `Event2019.is_sga_funded` decides what a show is charged: rentals and one-offs only if it is SGA-funded, otherwise the full price. The client's type never decides it. An event ticked "LNL's own event" is `ClientType.INTERNAL` whatever client it is on.
-- **A client's type has one answer everywhere** (`client_type_answer`): LNL's own, then a type set on the client (by an officer, or loaded), then the event's fund, then the client's. `ClientType` here is the events app's `ClientGroup`; the finer types are `events.ClientType` rows. Analytics reads the same answer, so a type set on a client moves finance's figures too.
+- **A client's type has one answer everywhere** (`client_type_answer`): LNL's own, then a type set on the event (with a reason), then a type set on the client (by an officer, or loaded), then the event's fund, then the client's. `client_type_of_fund` is the one place a fund is read as a group. `ClientType` here is the events app's `ClientGroup`; the finer types are `events.ClientType` rows. Analytics reads the same answer, so a type set on a client moves finance's figures too.
 
 ## More rules that are easy to break
 

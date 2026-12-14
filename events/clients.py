@@ -4,7 +4,7 @@ The person in charge confirms them once each academic year, which starts in Augu
 client has something coming up and this year's check hasn't been done. Each check is an ``OrgBillingVerificationEvent``,
 the record officers already made by hand. It never replaces confirming the worktag for each bill, which finance does.
 
-Also who may set a client's type, which finance's figures read (``finance.models.client_type_for``).
+Also who may set a client's type, or one event's own, which finance's figures read (``finance.models.client_type_for``).
 """
 import datetime
 
@@ -64,6 +64,18 @@ def can_set_type(user):
     return user.has_perm(SET_TYPE_PERMISSION)
 
 
+#: Either of these, site-wide, sets one event's own client type: officers who set what a show is charged (SGA-funded,
+#: the price list), and those who classify for event analytics.
+SET_EVENT_TYPE_PERMISSIONS = ('events.edit_event_fund', 'analytics.edit_analytics')
+
+
+def can_set_event_type(user):
+    """Whether ``user`` may set or clear one event's own client type. Site-wide only, never on the event: a client's
+    people and its crew chiefs must not change how their show is counted."""
+    return any(user.has_perm(perm) for perm in SET_EVENT_TYPE_PERMISSIONS)
+
+
 def can_see_type(user):
-    """Whether ``user`` sees a client's type and where it came from: officers who see billing site-wide."""
-    return user.has_perm('events.show_org_billing') or can_set_type(user)
+    """Whether ``user`` sees a client's type and where it came from, on a client or an event: officers who see billing
+    site-wide, and anyone who may set one."""
+    return user.has_perm('events.show_org_billing') or can_set_type(user) or can_set_event_type(user)

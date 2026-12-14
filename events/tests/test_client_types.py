@@ -1,14 +1,16 @@
-"""A client's type: the list, the rule finance reads, and setting it on the client's page."""
+"""A client's type: the list, the rule finance reads, and setting it on the client's page, or for one event on
+the event's."""
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from data.tests.util import ViewTestCase
+from events.copying import What, copy_event
 from events.models import ClientGroup, ClientType, Organization
-from finance.models import (TYPE_FROM_CLIENT_FUND, TYPE_FROM_EVENT_FUND, TYPE_FROM_HAND, TYPE_FROM_LNL_OWN,
+from finance.models import (TYPE_FROM_CLIENT_FUND, TYPE_FROM_EVENT, TYPE_FROM_EVENT_FUND, TYPE_FROM_HAND, TYPE_FROM_LNL_OWN,
                             TYPE_FROM_LOADED, TYPE_FROM_NOTHING, MultiBilling, changes_client_type,
                             client_type_answer, client_type_for, client_type_for_multibill, org_client_type,
-                            reset_finance_cache)
+                            client_type_of_fund, reset_finance_cache)
 
 from .generators import Event2019Factory, OrgFactory
 
@@ -81,6 +83,27 @@ class ClientTypeRuleTests(ViewTestCase):
         answer = client_type_answer(self.event)
         self.assertEqual((answer.group, answer.type, answer.source),
                          (ClientGroup.INTERNAL, seeded("LNL's own"), TYPE_FROM_LNL_OWN))
+
+    def test_a_type_set_on_the_event_beats_the_clients(self):
+        self.org.set_client_type(seeded('Department'))
+        self.event.workday_fund = 110
+        self.event.client_type_override = seeded('Student organization')
+        self.event.client_type_reason = 'Paid from the student fund this once'
+        self.event.save()
+        answer = client_type_answer(self.event)
+        self.assertEqual((answer.group, answer.type, answer.source),
+                         (ClientGroup.STUDENT_ORG, seeded('Student organization'), TYPE_FROM_EVENT))
+        self.assertEqual(client_type_for(self.event), ClientGroup.STUDENT_ORG)
+
+    def test_lnl_own_beats_a_type_set_on_the_event(self):
+        self.event.client_type_override = seeded('Department')
+        self.event.lnl_own = True
+        self.event.save()
+        self.assertEqual(client_type_answer(self.event).source, TYPE_FROM_LNL_OWN)
+
+    def test_the_fund_rule(self):
+        self.assertEqual((client_type_of_fund(810), client_type_of_fund(110), client_type_of_fund(None)),
+                         (ClientGroup.STUDENT_ORG, ClientGroup.DEPARTMENT, ClientGroup.UNKNOWN))
 
     def test_clearing_the_type_goes_back_to_the_fund(self):
         self.org.workday_fund = 110
@@ -184,3 +207,82 @@ class ClientTypePageTests(ViewTestCase):
     def test_only_by_post(self):
         self.grant('edit_analytics')
         self.assertEqual(self.client.get(self.url).status_code, 405)
+
+
+class EventClientTypeTests(ViewTestCase):
+    """One event counted as another type than its client, set on the event's page."""
+
+    def setUp(self):
+        super().setUp()
+        reset_finance_cache('client_types')
+        self.addCleanup(reset_finance_cache, 'client_types')
+        self.org = OrgFactory.create(name='Physics Department', workday_fund=110)
+        self.event = Event2019Factory.create(event_name='Physics Show', billing_org=self.org)
+        self.url = reverse('events:client-type', args=[self.event.pk])
+        for codename in ('view_events', 'view_event_billing'):
+            self.grant(codename)
+
+    def grant(self, codename):
+        self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+
+    def post(self, client_type, reason=''):
+        return self.client.post(self.url, {'counts-client_type': client_type.pk if client_type else '',
+                                           'counts-reason': reason})
+
+    def test_either_permission_sets_it(self):
+        student = seeded('Student organization')
+        for codename in ('edit_event_fund', 'edit_analytics'):
+            self.user.user_permissions.clear()
+            for needed in ('view_events', 'view_event_billing', codename):
+                self.grant(needed)
+            page = self.client.get(self.event.get_absolute_url())
+            self.assertContains(page, self.url, msg_prefix=codename)
+            self.assertRedirects(self.post(student, 'Paid from the student fund'), self.event.get_absolute_url(),
+                                 fetch_redirect_response=False)
+            self.event.refresh_from_db()
+            self.assertEqual((self.event.client_type_override, self.event.client_type_reason),
+                             (student, 'Paid from the student fund'))
+            self.post(None)
+            self.event.refresh_from_db()
+            self.assertEqual((self.event.client_type_override, self.event.client_type_reason), (None, ''))
+
+    def test_seeing_billing_isnt_enough(self):
+        self.grant('show_org_billing')
+        page = self.client.get(self.event.get_absolute_url())
+        self.assertContains(page, 'Counts as')
+        self.assertNotContains(page, self.url)
+        self.assertEqual(self.post(seeded('Student organization'), 'x').status_code, 403)
+
+    def test_a_reason_is_needed(self):
+        self.grant('edit_event_fund')
+        self.post(seeded('Student organization'))
+        self.event.refresh_from_db()
+        self.assertIsNone(self.event.client_type_override)
+
+    def test_not_on_lnl_own_and_lnl_owns_type_isnt_offered(self):
+        self.grant('edit_event_fund')
+        page = self.client.get(self.event.get_absolute_url())
+        self.assertNotIn(seeded("LNL's own"), page.context['event_type_form'].fields['client_type'].queryset)
+        self.post(seeded("LNL's own"), 'ours')
+        self.event.refresh_from_db()
+        self.assertIsNone(self.event.client_type_override)
+        self.event.lnl_own = True
+        self.event.save()
+        self.post(seeded('Student organization'), 'x')
+        self.event.refresh_from_db()
+        self.assertIsNone(self.event.client_type_override)
+
+    def test_the_page_says_where_it_came_from(self):
+        self.grant('edit_event_fund')
+        self.post(seeded('Student organization'), 'Paid from the student fund')
+        page = self.client.get(self.event.get_absolute_url())
+        self.assertContains(page, 'Set on this event: Paid from the student fund')
+
+    def test_a_copy_keeps_it(self):
+        self.event.client_type_override = seeded('Student organization')
+        self.event.client_type_reason = 'Paid from the student fund'
+        self.event.save()
+        copy = copy_event(self.event, 7, What(), self.user)
+        self.assertEqual((copy.client_type_override, copy.client_type_reason),
+                         (seeded('Student organization'), 'Paid from the student fund'))

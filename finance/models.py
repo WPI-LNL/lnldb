@@ -698,6 +698,7 @@ def client_of(event):
 
 #: Where an event's client type came from, as :func:`client_type_answer` says.
 TYPE_FROM_LNL_OWN = 'lnl_own'
+TYPE_FROM_EVENT = 'event'
 TYPE_FROM_HAND = 'hand'
 TYPE_FROM_LOADED = 'loaded'
 TYPE_FROM_EVENT_FUND = 'event_fund'
@@ -705,6 +706,7 @@ TYPE_FROM_CLIENT_FUND = 'client_fund'
 TYPE_FROM_NOTHING = ''
 TYPE_SOURCE_WORDS = {
     TYPE_FROM_LNL_OWN: "Ticked LNL's own",
+    TYPE_FROM_EVENT: 'Set on this event',
     TYPE_FROM_HAND: 'Set by hand',
     TYPE_FROM_LOADED: 'Loaded, not looked at yet',
     TYPE_FROM_EVENT_FUND: "The event's Workday fund",
@@ -743,7 +745,7 @@ def _type_for_group(group):
 
 
 def _answer_from_fund(fund, source):
-    group = _client_type_of_fund(fund)
+    group = client_type_of_fund(fund)
     return ClientAnswer(group, _type_for_group(group), source)
 
 
@@ -773,14 +775,16 @@ def client_type_answer(event):
     1. An event ticked LNL's own is LNL's own, whatever client it is on, so one
        of LNL's movies on a student org's client never counts as a $0 student
        org show. (A group's tick is copied onto its events.)
-    2. A type set on the payer, by hand or loaded, wins next. It comes before
+    2. A type set on the event itself (``client_type_override``, with a
+       reason), for the one show that isn't what its client is.
+    3. A type set on the payer, by hand or loaded, wins next. It comes before
        any fund on purpose: a client can have the student org fund on file and
        still be a department, and the fund is copied onto its events, so only
        a type set on the client can correct it.
-    3. The event's own Workday fund: the student org fund is a student
+    4. The event's own Workday fund: the student org fund is a student
        organization, any other a department.
-    4. The payer's Workday fund, the same way.
-    5. Otherwise unknown, rather than guessed into a group: a department
+    5. The payer's Workday fund, the same way.
+    6. Otherwise unknown, rather than guessed into a group: a department
        miscounted as a student org would distort the split on the dashboard.
 
     The payer is :func:`client_of`.
@@ -789,6 +793,11 @@ def client_type_answer(event):
         return ClientAnswer(ClientType.UNKNOWN, None, TYPE_FROM_NOTHING)
     if event.lnl_own:
         return ClientAnswer(ClientType.INTERNAL, _type_for_group(ClientType.INTERNAL), TYPE_FROM_LNL_OWN)
+    override_id = getattr(event, 'client_type_override_id', None)
+    if override_id:
+        row = _type_row(override_id)
+        if row is not None:
+            return ClientAnswer(row.group, row, TYPE_FROM_EVENT)
     org = client_of(event)
     if org is not None and org.client_type_id:
         answer = org_client_type(org)
@@ -844,11 +853,12 @@ def changes_client_type(org, fund):
         return False
     held = getattr(org, 'workday_fund', None)
     return (held is not None and fund is not None
-            and _client_type_of_fund(held) != _client_type_of_fund(fund))
+            and client_type_of_fund(held) != client_type_of_fund(fund))
 
 
-def _client_type_of_fund(fund):
-    """ A student org for SGA's student-org fund, a department for any other, unknown for none. """
+def client_type_of_fund(fund):
+    """ What a Workday fund says a client is: a student org for SGA's student-org fund, a department for any other,
+    unknown for none. The one copy of this rule; anything else that reads a fund asks here. """
     if fund is None:
         return ClientType.UNKNOWN
     return (ClientType.STUDENT_ORG if fund == student_org_workday_fund()

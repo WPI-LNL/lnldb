@@ -268,7 +268,8 @@ def notes(options):
            "Held and booked events count; events not confirmed yet don't."),
         "Full price is what the events app prices an event at before the SGA-funded rule, at its frozen prices once "
         "it was quoted or billed. Prices, not bills, are what is added up, so a bill typed wrong can't move a year.",
-        "A client's type is the one set on its page, or else its Workday fund decides.",
+        "A client's type is the one set on its page, or else its Workday fund decides. An event with a type set "
+        "on its own page counts as that instead.",
         "A multi-bill's own charges count once, in the year of the bill's earliest event.",
     ]
     if not options.include_lnl_own:

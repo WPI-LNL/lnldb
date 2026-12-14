@@ -3,7 +3,7 @@
         <div class="card-header"><h2 class="card-title">Analytics</h2></div>
         <table class="lnl-facts-table table">
             <tr><th>Counts</th><td>{% if why_not %}No: {{ why_not|lower }}{% if excluded %} ({{ excluded.reason }}){% endif %}{% else %}Yes{% endif %}</td></tr>
-            <tr><th>Client type</th><td>{{ answer.type|default:"Not classified" }} <span class="text-body-secondary">&middot; {{ source }}</span></td></tr>
+            {% if show_type %}<tr><th>Client type</th><td>{{ answer.type|default:"Not classified" }} <span class="text-body-secondary">&middot; {{ source }}</span></td></tr>{% endif %}
         </table>
         <div class="card-body">
             {% if excluded %}

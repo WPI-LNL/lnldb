@@ -160,8 +160,8 @@ def build(facts, lines, options):
     event_rows = []
     for index, fact in enumerate(shown, 2):
         client = fact.client.name if fact.client is not None else ''
-        # A type that comes from the client follows the Clients sheet; one from the event itself (its own fund, or
-        # LNL's own) is a value.
+        # A type that comes from the client follows the Clients sheet; one from the event itself (a type set on it, its
+        # own fund, or LNL's own) is a value.
         from_client = fact.client_type.source in (TYPE_FROM_HAND, TYPE_FROM_LOADED, TYPE_FROM_CLIENT_FUND,
                                                   TYPE_FROM_NOTHING)
         typed = (type_of % ('J%d' % index)) if client and from_client else type_name(fact)
@@ -332,7 +332,8 @@ def _write_readme(ws, options):
         'Pass-through is money passed on at cost: hired gear, its transport and film rights. Service value is each '
         'service and extra after its share of discounts and fees.',
         'A client\'s type is the one set on it in lnldb, or else its Workday fund decides (810 is a student '
-        'organization, any other fund a department).',
+        'organization, any other fund a department). An event with a type set on it counts as that instead, and its '
+        'Client type cell is a value rather than a lookup on the Clients sheet.',
         'A multi-bill\'s own charges count once, in the year of the bill\'s earliest event.',
         'Buy or rent uses the complete fiscal years in range: average yearly hire, times the share a purchase would '
         'replace, less upkeep, is the yearly gain. Payback is the price over that gain.',
