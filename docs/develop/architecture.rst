@@ -23,8 +23,9 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - The Treasurer's books: bills and multi-bills, the Workday import queue, funds, SGA funding requests and
        budgets, encumbrances, balances and reports. See :doc:`../reference/finance` and ``finance/CLAUDE.md``.
    * - ``analytics``
-     - Event analytics: what LNL did, who for, what it was worth and what was hired in, read from events and finance's
-       bulk prices, never the ledger. See :doc:`../reference/analytics`.
+     - Event analytics: what LNL did, who for, what it was worth, what was hired in, when demand comes and how the
+       crew works, read from events, finance's bulk prices, trainings and PIT levels, never the ledger. See
+       :doc:`../reference/analytics`.
    * - ``accounts``
      - People (the ``User`` model), Preferences, officer positions, member lists, the radio (MDC) lists, login.
    * - ``members``
@@ -131,8 +132,10 @@ How the apps depend on each other
   ``events.BaseEvent``. Once an event is reviewed, its billing is finance's. Before changing the events models, read
   ``docs/plans/events-overhaul-dependencies.md``.
 - **Analytics reads events and finance**, and nothing imports it. It prices shows with ``finance.activity``, draws its
-  reports with finance's report pieces, and asks ``finance.models.client_type_for`` what sort of client an event was
-  for, so its figures and finance's can't disagree.
+  reports with finance's report pieces, and asks ``finance.models.client_type_answer`` what sort of client an event was
+  for, so its figures and finance's can't disagree. Its Crew page also reads hours, check-ins and crew chiefs from
+  events, trainings from ``members`` and PIT levels from ``projection``, and asks ``events.reports.duties`` who owes a
+  report.
 - **Meetings** list events in notices and use ``events.cal`` for invites.
 - **Accounts** imports ``events.Organization`` and ``meetings.MeetingType`` for preferences and profiles.
 - **data** is imported by everything for navigation, template tags and forms, and imports from other apps only

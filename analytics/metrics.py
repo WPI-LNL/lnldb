@@ -337,7 +337,8 @@ def terms(facts, lines, options):
     by_term = _by_year(wanted, key=lambda fact: term_for(fact.day).code)
     shown = [(term, cut) for term, cut in _terms(options) if term.first <= options.today or by_term.get(term.code)]
     codes = {term.code for term, cut in shown if not cut}
-    columns = ([Column('term', 'Term')] + [Column('t%s' % index, name, Column.NUMBER) for index, name in enumerate(names)]
+    columns = ([Column('term', 'Term')]
+               + [Column('t%s' % index, name, Column.NUMBER) for index, name in enumerate(names)]
                + [Column('events', 'Events', Column.NUMBER),
                   Column('before', 'A year earlier', Column.NUMBER, title='The same term the year before'),
                   Column('change', 'Change', Column.NUMBER, signed=True)])
@@ -363,8 +364,9 @@ def terms(facts, lines, options):
         rows.append(Row(cells, note=note))
     return Report('terms', 'Terms', options.period, _dates(options), options.file_part, columns,
                   [Section('Events by term', rows, empty="No terms in these years.")],
-                  notes=["Each term starts on a fixed day in the break before it, so new student orientation is A term. "
-                         "Change is given only for a term that has ended, against the same term a year earlier."])
+                  notes=["Each term starts on a fixed day in the break before it, so new student orientation is A "
+                         "term. Change is given only for a term that has ended, against the same term a year "
+                         "earlier."])
 
 
 # ---------------------------------------------------------------------------

@@ -146,6 +146,18 @@ def find(facts, lines, options, today=None):
                       "Asked for, expected or accepted, and over. Confirm them, or call them off.",
                       rows=[_event_row(fact) for fact in mine if fact.stage == NOT_CONFIRMED and fact.day < today]))
 
+    from analytics.crew import SETUP_AND_STRIKE, chief_events, events_without_chief, hours_url, impossible_hours
+    items.append(Item('impossible-hours', 'Hours longer than the event',
+                      "More hours than the event lasted, plus %s hours for setup and strike: most likely typed "
+                      "wrong. The Crew page leaves them out until they are corrected." % SETUP_AND_STRIKE,
+                      rows=[Found(row.name, hours_url(row.event),
+                                  '%s hours, %s' % (format(row.hours.normalize(), 'f'), who), row.day)
+                            for row, who in impossible_hours(options)]))
+    items.append(Item('no-chief', 'Held events with no crew chief',
+                      "Events that need crew and were held with nobody as crew chief, so nobody owed a report.",
+                      rows=[_event_row(fact) for fact in events_without_chief(None, facts, options,
+                                                                               chief_events(options))]))
+
     overridden = [_event_row(fact, '%s, over its client: %s' % (fact.client_type.type, fact.event.client_type_reason))
                   for fact in mine if fact.client_type.source == TYPE_FROM_EVENT]
     items.append(Item('overridden', 'Events counted as another type than their client',

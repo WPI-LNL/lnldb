@@ -149,6 +149,19 @@ def demand(request):
 
 @login_required
 @permission_required(VIEW, raise_exception=True)
+def crew(request):
+    """Crew-hours and people by term, how the work is shared, who stays, the pipeline, crew chiefs and their reports,
+    check-in and projection."""
+    from analytics import crew as figures
+    options = analytics_options(request)
+    facts, lines = figures_for(request, options)
+    loaded = figures.load(options)
+    return page(request, figures.crew_page(facts, lines, options, loaded), options, 'crew',
+                chart_data=figures.chart_data(loaded, facts, options))
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
 def rentals(request):
     """Hired-in gear by type and year, the other charge kinds, vendors, buy or rent, gear rented out, extras and the
     biggest lines."""

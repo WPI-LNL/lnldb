@@ -29,6 +29,8 @@ Module                                  What it holds
 :mod:`analytics.facts`                  Every event in a span of years with its figures, and every charge line
 :mod:`analytics.metrics`                One function per report, from the facts to a finance ``Report``
 :mod:`analytics.demand`                 The Demand page's reports
+:mod:`analytics.crew`                   The Crew page: hours, check-ins, crew chiefs, reports, trainings and PIT
+                                        levels, loaded once for the years
 :mod:`analytics.quality`                The "to check" list
 :mod:`analytics.editing`                The pages where people classify, and leaving an event out
 :mod:`analytics.forms`                  Their forms
@@ -71,6 +73,9 @@ Trends (``/``)          The headline year by year (events held and booked, calle
 Demand                  How far ahead events were asked for and the share at short notice, new and returning
                         clients, what became of requests, the last year's calendar, weekday by hour, the most
                         events running at once, buildings and what they book, films by term, and the survey
+Crew                    Crew-hours and people who worked by term, how the work is shared, who stays, the pipeline
+                        (first hours, first time as crew chief, trainings), crew chiefs and their reports, hours with a
+                        check-in, and projection hours and PIT levels
 Rentals                 Hired-in gear by equipment type and year, every charge kind by year, vendors, buy or rent,
                         LNL's gear rented out, extras, and the biggest hired-in lines
 Events                  Every event in the years, counted or not and why, filtered by client type, service,
@@ -126,6 +131,24 @@ averages every rating answer on the year's events (``events.surveys.ratings``), 
 A grid is a **heat table** (``Section(heat=True)`` in finance's report pieces): each figure gets a class
 ``lnl-heat-1`` to ``lnl-heat-5`` by its share of the largest, the stripes are off, and ``Column(shaded=False)`` keeps a
 column of totals out of the shading. The CSV is the same as any table's.
+
+Crew
+~~~~
+
+:func:`analytics.crew.load` reads everything the Crew page needs for the years in a fixed number of queries
+(``analytics.tests.test_crew`` holds it to that). **Hours count** on an event whose kind has ``counts_for_activity``,
+called off or not, and **someone worked** in a term or year when they have hours or a check-in on such an event.
+**An impossible row**, more hours than the event lasted plus three days (``SETUP_AND_STRIKE``, 72 hours), is left out
+of every figure, the page warns how many, and To check lists each with a link to the event's hours. A day or two of
+building before a show is ordinary, so the margin only catches what nobody could have worked, such as a year typed
+into the hours box. **Who stays** follows each year's newcomers (first hours on file in that year) into later years.
+**Who owes a report** is ``events.reports.duties``, the Hall of Shame's rule, for events in the years; the days to
+write one run from the event's end to when the report was first saved. **Check-in** counts the hours whose person
+checked in to that event, from the first year anyone did. **Projection** is hours in a category marked as
+projection, and PIT levels passed (``projection.PitInstance``, still valid).
+
+To check gained two items from it: *Hours longer than the event* (the impossible rows) and *Held events with no crew
+chief*.
 
 Both were finance's reports until the analytics app was made. ``/db/finance/reports/work-split/`` and
 ``/db/finance/reports/activity/`` redirect to them, keeping the query string.
@@ -362,6 +385,9 @@ Modules
     :members:
 
 .. automodule:: analytics.demand
+    :members:
+
+.. automodule:: analytics.crew
     :members:
 
 .. automodule:: analytics.quality

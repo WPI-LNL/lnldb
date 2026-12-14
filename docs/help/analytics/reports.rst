@@ -18,6 +18,10 @@ Demand                                  fiscal years        When requests come a
                                                             new, what became of requests, the busiest weeks, days,
                                                             hours and moments, which buildings book what, films by
                                                             term, and what clients said in the survey.
+Crew                                    fiscal years        How much work the crew did each term and how many people
+                                                            did it, how the work is shared, whether newcomers stay,
+                                                            who is coming up, crew chiefs and their reports, check-in
+                                                            and projection.
 Rentals                                 fiscal years        What was hired in, by sort of gear and year, from whom,
                                                             and whether buying it would pay for itself. Also LNL's
                                                             own gear rented out and the extras booked.
@@ -59,6 +63,12 @@ the short notice share. *What became of requests* counts every request, includin
 off is only known for ones cancelled since the site started asking. The calendar is the last year you picked, a row a
 week; grids like it shade each number by its size, darkest for the largest, and the number is always in the cell.
 *Movies shown* are events of the movie kind; *projection at other events* is every other event with a projector.
+
+**Crew.** Hours count on events whose kind counts toward member activation. Someone *worked* when they have hours or
+checked in. An hours row with more hours than its event lasted plus three days is almost certainly typed wrong, so it
+is left out and the page says how many; *To check* lists each with a link to the event's hours, where you can correct
+it. *Who stays* follows the people who worked for the first time in a year into the years after. *Reports owed* are
+the ones the Hall of Shame counts.
 
 **Milestones.** A dashed line on a chart of years or terms marks a day that explains a jump or a drop, such as a new
 price list. The line under the chart names each one. Add them in the Django admin, under *Analytics*, *Milestones*: a

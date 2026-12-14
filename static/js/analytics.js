@@ -96,16 +96,29 @@
         var tick = spec.money ? money : spec.percent ? percent : function (value) { return value; };
         var line = spec.type === 'line';
         var horizontal = !!spec.horizontal;
+        /* A bar chart can carry a series as a line on an axis of its own at the right, such as people beside
+           crew-hours, when the two are counted in different units. */
+        var right = spec.series.some(function (s) { return s.axis === 'right'; });
+        var yAxes = [{id: 'left', stacked: !!spec.stacked, ticks: horizontal ? {} : {
+            beginAtZero: true, callback: tick, max: spec.percent && spec.stacked ? 100 : undefined
+        }}];
+        if (right) {
+            yAxes.push({id: 'right', position: 'right', gridLines: {drawOnChartArea: false},
+                        ticks: {beginAtZero: true}});
+        }
         new Chart(canvas, {
             type: line ? 'line' : horizontal ? 'horizontalBar' : 'bar',
             data: {
                 labels: spec.labels,
                 datasets: spec.series.map(function (s, i) {
-                    if (line) {
-                        return {label: s.label, data: s.data, borderColor: fills[i], backgroundColor: fills[i],
-                                fill: false, lineTension: 0, borderWidth: 2, pointRadius: 3};
+                    var axis = horizontal ? {} : {yAxisID: s.axis === 'right' ? 'right' : 'left'};
+                    if (line || s.type === 'line') {
+                        return Object.assign({label: s.label, data: s.data, borderColor: fills[i],
+                                              backgroundColor: fills[i], fill: false, lineTension: 0, borderWidth: 2,
+                                              pointRadius: 3, type: 'line'}, axis);
                     }
-                    return {label: s.label, data: s.data, backgroundColor: fills[i], borderWidth: 0};
+                    return Object.assign({label: s.label, data: s.data, backgroundColor: fills[i], borderWidth: 0},
+                                         axis);
                 })
             },
             options: {
@@ -118,9 +131,7 @@
                 }}},
                 scales: {
                     xAxes: [{stacked: !!spec.stacked, ticks: horizontal ? {beginAtZero: true, callback: tick} : {}}],
-                    yAxes: [{stacked: !!spec.stacked, ticks: horizontal ? {} : {
-                        beginAtZero: true, callback: tick, max: spec.percent && spec.stacked ? 100 : undefined
-                    }}]
+                    yAxes: yAxes
                 }
             }
         });
