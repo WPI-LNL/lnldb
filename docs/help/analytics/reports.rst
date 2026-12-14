@@ -41,6 +41,11 @@ it was left out of analytics. The first four pages count events held and booked;
 to count requests too. *Without LNL's own events* leaves those out. *Students and departments* and *Event activity*
 count only shows that have already run.
 
+**Narrowing it down.** Every page has the same four boxes beside the years: *kind of event* (movies only, say),
+*building*, *SGA-funded* or not, and *program* once there are programs. They narrow every figure, chart, download and
+the workbook to those events, and the title says *only ...* while one is on. Who stays and the pipeline's firsts are
+about people over every year, so they don't change.
+
 **The years.** Pick the first and last fiscal year. A year still running is marked "so far". On Trends, *Same stretch:
 first ... days* compares every year up to that many days after July 1, so this year so far is set against the same
 days of earlier years. It starts at today's.

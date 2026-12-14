@@ -3,7 +3,8 @@ as CSV; the figures themselves come from :mod:`analytics.metrics` and :mod:`anal
 
 The controls live in the address, so a view can be bookmarked or sent: ``from`` and ``to`` (fiscal years, default the
 last three including this one), ``cutoff`` (the day of the year to compare years up to, default today's),
-``not_confirmed=1`` to count events not confirmed yet, and ``lnl_own=0`` to leave LNL's own events out."""
+``not_confirmed=1`` to count events not confirmed yet, ``lnl_own=0`` to leave LNL's own events out, and the filters
+every page shares: ``kind``, ``building``, ``sga=yes|no`` and ``program``."""
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -89,14 +90,58 @@ def analytics_options(request):
     first, last = min(first, last), max(first, last)
     raw = (request.GET.get('cutoff') or '').strip()
     cutoff = int(raw) if raw.isdigit() and int(raw) <= 366 else None
-    return metrics.Options(first_fy=first, last_fy=last, cutoff_day=cutoff,
-                           include_not_confirmed=request.GET.get('not_confirmed') == '1',
-                           include_lnl_own=request.GET.get('lnl_own') != '0', today=timezone.localdate())
+    sga = request.GET.get('sga')
+    options = metrics.Options(first_fy=first, last_fy=last, cutoff_day=cutoff,
+                              include_not_confirmed=request.GET.get('not_confirmed') == '1',
+                              include_lnl_own=request.GET.get('lnl_own') != '0', today=timezone.localdate(),
+                              kind=_pk(request.GET.get('kind')), building=_pk(request.GET.get('building')),
+                              sga=sga if sga in ('yes', 'no') else '', program=_pk(request.GET.get('program')))
+    options.scope = scope_words(options)
+    return options
+
+
+def _pk(raw):
+    raw = (raw or '').strip()
+    return int(raw) if raw.isdigit() else None
+
+
+def scope_choices(options):
+    """``[(name, label, [(value, words, chosen)])]`` for the filters every page shares: which events its figures are
+    about. Program is offered only once there are programs."""
+    from events.models import Building, EventKind, Program
+    rows = [
+        ('kind', 'Kind of event', [(kind.pk, kind.name, kind.pk == options.kind) for kind in EventKind.objects.all()]),
+        ('building', 'Building', [(building.pk, building.name, building.pk == options.building)
+                                  for building in Building.objects.all()]),
+        ('sga', 'SGA-funded', [('yes', 'SGA-funded', options.sga == 'yes'),
+                               ('no', 'Not SGA-funded', options.sga == 'no')]),
+    ]
+    programs = [(program.pk, program.name, program.pk == options.program) for program in Program.objects.all()]
+    if programs:
+        rows.append(('program', 'Program', programs))
+    return rows
+
+
+def scope_words(options):
+    """The filters that are on, in words, for the page's title and its printout: ``Movie, Arts Hall``."""
+    from events.models import Building, EventKind, Program
+    words = []
+    for model, pk in ((EventKind, options.kind), (Building, options.building), (Program, options.program)):
+        if pk:
+            found = model.objects.filter(pk=pk).first()
+            words.append(found.name if found is not None else 'nothing (no longer on file)')
+    if options.sga:
+        words.append('SGA-funded' if options.sga == 'yes' else 'not SGA-funded')
+    return ', '.join(words)
 
 
 def figures_for(request, options):
-    """The facts and charge lines for these years, with who may be named and which events carry the purple bar."""
+    """The facts and charge lines for these years, only the events the filters ask for, with who may be named and which
+    events carry the purple bar. The filters are applied here, once, so every figure built from these agrees."""
     facts = build_facts(options.first_fy, options.last_fy)
+    if options.filtered:
+        facts = [fact for fact in facts if options.matches(fact)]
+        options.allowed = {fact.pk for fact in facts}
     pks = [fact.pk for fact in facts]
     options.visible = set(visible_to(request.user, BaseEvent.objects.filter(pk__in=pks)).values_list('pk', flat=True))
     options.projection = events_with_projection(pks)
@@ -114,6 +159,7 @@ def page(request, report, options, name, **context):
         'report': report, 'options': options, 'page_name': name, 'csv_url': '?' + params.urlencode(),
         'years': [(year, 'FY%02d' % (year % 100)) for year in years], 'printed_on': timezone.localtime(),
         'cutoff_now': options.cutoff, 'HELP_PATH': HELP_PATH,
+        'scope_choices': scope_choices(options), 'scope_words': options.scope,
         'first_day': fiscal_year_bounds(options.first_fy)[0],
     })
     return render(request, 'analytics/page.html', context)

@@ -43,6 +43,35 @@ class Options:
     today: datetime.date = field(default_factory=timezone.localdate)
     visible: object = None  # pks of events the person may see by name; None for all
     projection: set = field(default_factory=set)  # pks of events with projection, for the purple bar
+    # Which events every figure is about (the address's kind, building, sga and program), and the pks of the events
+    # that match while any is set, for figures read from crew rows rather than facts. None when no filter is on.
+    kind: int = None
+    building: int = None
+    sga: str = ''  # 'yes', 'no' or ''
+    program: int = None
+    allowed: object = None
+    scope: str = ''  # the filters that are on, in words, for notes and the workbook
+
+    @property
+    def filtered(self):
+        return bool(self.kind or self.building or self.sga or self.program)
+
+    def matches(self, fact):
+        """Whether an event is one the filters ask for."""
+        event = fact.event
+        if self.kind and event.kind_id != self.kind:
+            return False
+        if self.building and (event.location is None or event.location.building_id != self.building):
+            return False
+        if self.sga and fact.sga_funded != (self.sga == 'yes'):
+            return False
+        if self.program and event.program_id != self.program:
+            return False
+        return True
+
+    def keeps(self, event_pk):
+        """Whether a row about this event (hours, a check-in, a crew chief) is one the filters ask for."""
+        return self.allowed is None or event_pk in self.allowed
 
     @property
     def years(self):
@@ -277,6 +306,9 @@ def notes(options):
     ]
     if not options.include_lnl_own:
         out.append("LNL's own events are left out.")
+    if options.filtered:
+        out.append("Only %s events count. A multi-bill's own charges count when the bill's earliest event is one of "
+                   "them." % (options.scope or 'the filtered'))
     return out
 
 

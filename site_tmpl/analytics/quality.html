@@ -2,7 +2,7 @@
 {% extends 'analytics/base_analytics.html' %}
 {% load lnldb_tags %}
 
-{% block page_title %}To check <span class="fin-page-note">{{ options.period }} &middot; {{ total }} thing{{ total|pluralize }}</span>{% endblock %}
+{% block page_title %}To check <span class="fin-page-note">{{ options.period }}{% if options.scope %} &middot; only {{ options.scope }}{% endif %} &middot; {{ total }} thing{{ total|pluralize }}</span>{% endblock %}
 
 {% block page %}
     {% if found %}

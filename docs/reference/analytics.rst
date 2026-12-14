@@ -89,7 +89,13 @@ Charges                 Every charge line, with its kind, type, vendor, splits a
 
 The controls are in the address, so a view can be bookmarked: ``from`` and ``to`` (fiscal years, default the last
 three, this one included), ``cutoff`` (the day of each year the same stretch runs to, default today's),
-``not_confirmed=1`` and ``lnl_own=0``. A year still running is labelled "so far". Every table is a finance ``Report``
+``not_confirmed=1`` and ``lnl_own=0``, and the filters every page shares: ``kind`` (an event kind), ``building``,
+``sga=yes`` or ``no``, and ``program`` (offered once there are programs). The filters are applied once, where the page
+builds its facts (``Options.matches``), so every table, chart, CSV, To check and the workbook hold the same events; the
+crew figures keep only rows about those events (``Options.keeps``); a multi-bill's own charges count when the bill's
+earliest event matches. The page's title, its printout, its notes and the workbook's Read me say which filters are on.
+A person's firsts (first hours, first time as crew chief) and who stays are about the person over every year on file,
+so the filters don't change them. A year still running is labelled "so far". Every table is a finance ``Report``
 drawn by ``finance/partials/_report_body.html``; a section can name a chart (``Section.chart``) that
 ``static/js/analytics.js`` draws above its table from ``metrics.chart_data``, and a row of an event with projection
 carries the purple bar (``Row.projection``). A section can also carry a line to read first (``Section.note``), be folded

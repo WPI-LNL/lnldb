@@ -11,6 +11,10 @@ toward member activation, called off or not. **Someone worked** in a stretch of 
 in, on such an event in it. **An impossible row** is an hours row with more hours than its event lasted plus
 :data:`SETUP_AND_STRIKE`; it is left out of every figure here and listed on To check, because one typed wrong can
 multiply a year's hours. Who owes a crew chief report is ``events.reports.duties``, the rule the Hall of Shame reads.
+
+**The filters** (an event's kind, building, SGA funding or program) keep only rows about events that match
+(``Options.keeps``). A person's first hours, first time as crew chief and the years they worked are about the person,
+over every year on file, so who stays and the pipeline's firsts don't change with them.
 """
 import datetime
 import statistics
@@ -106,6 +110,8 @@ def load(options, people=False):
     for event, person, hours, own, service, start, end, name in counting.filter(in_years).values_list(
             'event', 'user', 'hours', 'category', 'service__category', 'event__datetime_start', 'event__datetime_end',
             'event__event_name'):
+        if not options.keeps(event):
+            continue
         row = Worked(event, person, hours, categories.get(own or service), start, end, name)
         (crew.impossible if row.impossible else crew.worked).append(row)
     for person, start in counting.values_list('user', 'event__datetime_start'):
@@ -114,20 +120,21 @@ def load(options, people=False):
         if person not in crew.first_hours or day < crew.first_hours[person]:
             crew.first_hours[person] = day
     crew.checkins = [(event, person, _day(start)) for event, person, start in CrewAttendanceRecord.objects.filter(
-        in_years, event__kind__counts_for_activity=True).values_list('event', 'user', 'event__datetime_start')]
+        in_years, event__kind__counts_for_activity=True).values_list('event', 'user', 'event__datetime_start')
+        if options.keeps(event)]
     for event, person, start in Position.objects.filter(
             tier=Position.CHIEF, person__isnull=False, event__isnull=False).values_list(
             'event', 'person', 'event__datetime_start'):
         day = _day(start)
         if person not in crew.first_chief or day < crew.first_chief[person]:
             crew.first_chief[person] = day
-        if first <= day <= last:
+        if first <= day <= last and options.keeps(event):
             crew.chiefs.append((event, person, day))
     # duties() filters crew chief rows, so the limits on the event's start go through the event.
     which = {'event__' + key: value for key, value in started_between(first, last).children}
-    crew.duties = [duty for duty in duties(**which) if duty.event is not None]
+    crew.duties = [duty for duty in duties(**which) if duty.event is not None and options.keeps(duty.event.pk)]
     crew.reports = {(event, person): written for event, person, written in CCReport.objects.filter(
-        in_years, draft=False).values_list('event', 'crew_chief', 'created_on')}
+        in_years, draft=False).values_list('event', 'crew_chief', 'created_on') if options.keeps(event)}
     crew.trainings = list(Training.objects.filter(date__gte=first, date__lte=last).values_list(
         'date', 'training_type__name').annotate(people=Count('trainees')))
     crew.pits = list(PitInstance.objects.filter(created_on__gte=first, created_on__lte=last, valid=True)
@@ -489,9 +496,10 @@ def headline(options):
     rows = [Worked(event, person, hours, None, start, end) for event, person, hours, start, end in Hours.objects.filter(
         span, event__kind__counts_for_activity=True, hours__gt=0).values_list(
         'event', 'user', 'hours', 'event__datetime_start', 'event__datetime_end')]
-    rows = [row for row in rows if not row.impossible]
-    checkins = [(person, _day(start)) for person, start in CrewAttendanceRecord.objects.filter(
-        span, event__kind__counts_for_activity=True).values_list('user', 'event__datetime_start')]
+    rows = [row for row in rows if not row.impossible and options.keeps(row.event)]
+    checkins = [(person, _day(start)) for event, person, start in CrewAttendanceRecord.objects.filter(
+        span, event__kind__counts_for_activity=True).values_list('event', 'user', 'event__datetime_start')
+        if options.keeps(event)]
 
     def by_day(fiscal_year, cutoff=None):
         def wanted(day):
@@ -596,7 +604,7 @@ def impossible_hours(options):
             hours__gt=0).values_list('event', 'user', 'hours', 'event__datetime_start', 'event__datetime_end',
                                      'event__event_name', 'user__first_name', 'user__last_name'):
         row = Worked(event, person, hours, None, start, end, name)
-        if row.impossible:
+        if row.impossible and options.keeps(event):
             found.append((row, ' '.join(part for part in (given, family) if part)))
     return found
 

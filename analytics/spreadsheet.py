@@ -317,7 +317,8 @@ def _write_rentals(sheet, book, labels, options):
 def _write_readme(ws, options):
     ws.column_dimensions['A'].width = 110
     lines = [
-        'Lens and Lights: event analytics, %s' % options.period,
+        'Lens and Lights: event analytics, %s%s' % (options.period, ', only %s' % options.scope if options.scope
+                                                     else ''),
         '',
         'Events, Charges, Services, Extras and Clients are data: one row per event, charge line (one per split of a '
         'mixed package), service or extra line, and client. Trends and Rentals & ROI are formulas over them.',
@@ -334,7 +335,9 @@ def _write_readme(ws, options):
         'A client\'s type is the one set on it in lnldb, or else its Workday fund decides (810 is a student '
         'organization, any other fund a department). An event with a type set on it counts as that instead, and its '
         'Client type cell is a value rather than a lookup on the Clients sheet.',
-        'A multi-bill\'s own charges count once, in the year of the bill\'s earliest event.',
+        'A multi-bill\'s own charges count once, in the year of the bill\'s earliest event.'
+        + (' Only %s events are in this workbook, and a multi-bill\'s own charges only when its earliest event is one '
+           'of them.' % options.scope if options.scope else ''),
         'Buy or rent uses the complete fiscal years in range: average yearly hire, times the share a purchase would '
         'replace, less upkeep, is the yearly gain. Payback is the price over that gain.',
     ]

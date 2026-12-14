@@ -3,7 +3,7 @@
 {% load finance_extras %}
 
 {% block page_head_class %}d-print-none{% endblock %}
-{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates %} &middot; {{ report.dates }}{% endif %}</span>{% endblock %}
+{% block page_title %}{{ report.title }} <span class="fin-page-note">{{ report.period }}{% if report.dates %} &middot; {{ report.dates }}{% endif %}{% if scope_words %} &middot; only {{ scope_words }}{% endif %}</span>{% endblock %}
 {% block page_actions %}
     {% if page_name == 'trends' or page_name == 'rentals' %}
         <a href="{% url 'analytics:workbook' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary" title="Every sheet, with summaries as formulas you can change">
@@ -21,7 +21,7 @@
 {% block page %}
     <div class="fin-print-header">
         <h3>Lens and Lights &middot; {{ report.title }}</h3>
-        <div>{{ report.period }}{% if report.dates %} ({{ report.dates }}){% endif %}</div>
+        <div>{{ report.period }}{% if report.dates %} ({{ report.dates }}){% endif %}{% if scope_words %}, only {{ scope_words }}{% endif %}</div>
         <div class="text-body-secondary">
             Printed {{ printed_on|date:"M j, Y" }}{% if request.user.get_full_name %} by {{ request.user.get_full_name }}{% endif %}
         </div>
@@ -61,6 +61,14 @@
                         <option value="0" {% if not options.include_lnl_own %}selected{% endif %}>Without LNL's own events</option>
                     </select>
                 </div>
+                {% for name, label, choices in scope_choices %}
+                    <div class="mb-3">
+                        <select name="{{ name }}" class="form-select" aria-label="{{ label }}">
+                            <option value="">{% if name == 'sga' %}Funded or not{% else %}Any {{ label|lower }}{% endif %}</option>
+                            {% for value, words, chosen in choices %}<option value="{{ value }}" {% if chosen %}selected{% endif %}>{{ words }}</option>{% endfor %}
+                        </select>
+                    </div>
+                {% endfor %}
                 {% for name, label, choices in filter_choices %}
                     <div class="mb-3">
                         <select name="{{ name }}" class="form-select" aria-label="{{ label }}">
@@ -84,7 +92,7 @@
         <div class="alert alert-warning d-print-none lnl-report-check">
             <span class="bi bi-exclamation-triangle" aria-hidden="true"></span>
             <span><strong>{{ to_check }} thing{{ to_check|pluralize }} to check</strong> make{{ to_check|pluralize:"s," }} these figures less certain: clients with no type, lines no rule knew, and the like.</span>
-            <a class="ms-auto text-nowrap" href="{% url 'analytics:quality' %}?from={{ options.first_fy }}&amp;to={{ options.last_fy }}">Look at them</a>
+            <a class="ms-auto text-nowrap" href="{% url 'analytics:quality' %}?{{ request.GET.urlencode }}">Look at them</a>
         </div>
     {% endif %}
     {% include 'finance/partials/_report_body.html' %}
