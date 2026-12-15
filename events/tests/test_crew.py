@@ -291,6 +291,19 @@ class PositionPageTests(Categories, ViewTestCase):
                             'Only a crew chief can be the lead')
         self.assertFalse(self.event.positions.exists())
 
+    def test_the_booked_departments_come_first(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        video = Category.objects.create(name='Video', order=30)
+        form = self.client.get(self.url).context['formset'].empty_form
+        self.assertEqual([label for _, label in form.fields['department'].choices][1:], ['Lighting', 'Sound', 'Video'])
+        self.book(self.event, self.sound)
+        form = self.client.get(self.url).context['formset'].empty_form
+        self.assertEqual([(group, [name for _, name in rows]) for group, rows in form.fields['department'].choices[1:]],
+                         [('Booked on this event', ['Sound']), ('Other departments', ['Lighting', 'Video'])])
+        # Anything can still be picked.
+        self.assertEqual(self.post({'tier': 'assigned', 'person': person().pk, 'department': video.pk}).status_code, 302)
+        self.assertEqual(self.event.positions.get().departments, 'Video')
+
     def test_one_row_per_person_and_department(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         twice = person()

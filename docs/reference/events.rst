@@ -163,7 +163,10 @@ Crew
 Each chief or assigned crew member has one crew row per department (``Position``): its tier, the person or nobody while
 wanted, its role, its one department (a single ``PositionArea``), whether they lead it, an optional call time and the
 occurrences it is called for. Someone in two departments has two rows; the same person twice in one department is
-refused by the form, since the department is in a table of its own and the database can't. The role is free text. The
+refused by the form, since the department is in a table of its own and the database can't. The *Edit crew* page lists
+the departments the event books first, under "Booked on this event", and every other under "Other departments", since
+crew are often picked before the services are settled; a group, or an event that books nothing, gets one plain list. The
+role is free text. The
 roles in the admin (``CrewRole``) are only suggestions: the *Edit crew* page offers a row those for its department and
 those for every department (``static/js/crew-form.js``). A typed role that matches one by name, in any case, fills in
 the department when none was picked. Nothing checks a role against trainings. Code reads the tier and the department,

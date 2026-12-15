@@ -1390,6 +1390,7 @@ class PositionForm(forms.ModelForm):
                 self.initial['lead'] = area.is_lead
         else:
             self.initial.setdefault('tier', Position.CHIEF)  # most rows added are crew chiefs
+        self._booked_first(parent)
         parts = EventOccurrence.objects.filter(event=parent.pk) if isinstance(parent, BaseEvent) \
             else EventOccurrence.objects.none()
         if isinstance(parent, EventGroup):
@@ -1400,6 +1401,22 @@ class PositionForm(forms.ModelForm):
             self.fields['occurrences'].label_from_instance = lambda part: part.name
         else:
             del self.fields['occurrences']
+
+    def _booked_first(self, parent):
+        """Offer the departments the event books first, and every other one under them, since crew are often picked
+        before the services are settled, and a stage manager may have nothing to book. A group, or an event that books
+        nothing, gets one plain list."""
+        from events.crew import booked
+        if not isinstance(parent, BaseEvent):
+            return
+        everything = list(Category.objects.all())
+        theirs = set(booked(parent).values_list('pk', flat=True))
+        if not theirs:
+            return
+        field = self.fields['department']
+        field.choices = [('', field.empty_label),
+                         ("Booked on this event", [(c.pk, c.name) for c in everything if c.pk in theirs]),
+                         ("Other departments", [(c.pk, c.name) for c in everything if c.pk not in theirs])]
 
     def has_changed(self):
         """A new row left alone isn't a row, even though it starts as a crew chief."""
