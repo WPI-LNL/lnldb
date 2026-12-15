@@ -30,6 +30,7 @@ from django.db import models, transaction
 from django.db.models import Count, Q
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.formats import time_format
 from polymorphic.models import PolymorphicManager, PolymorphicModel
 import reversion
 
@@ -2056,11 +2057,15 @@ class PositionInterest(models.Model):
 
 
 class CrewSignup(models.Model):
-    """Someone who said they are coming to crew an event, so its leads know who to expect. Not binding."""
+    """Someone who said they are coming to crew an event, so its crew chiefs know who to expect. Not binding. A
+    stagehand can say they'll be late (``arrives``) or have to leave early (``leaves``); either left empty means from
+    the start, or to the end. Only a plan: hours still come from checking in and out."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='signups')
     person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='crew_signups')
     occurrences = models.ManyToManyField('EventOccurrence', blank=True, related_name='signups')
     note = models.CharField(max_length=128, blank=True)
+    arrives = models.DateTimeField(null=True, blank=True, help_text="When they'll get there, if late. Empty: from the start.")
+    leaves = models.DateTimeField(null=True, blank=True, help_text="When they have to leave, if early. Empty: to the end.")
     signed_up_on = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2069,6 +2074,20 @@ class CrewSignup(models.Model):
 
     def __str__(self):
         return '%s for %s' % (self.person, self.event)
+
+    @property
+    def hours_text(self):
+        """Their times in a few words: "from 7:00 PM", "until 9:30 PM", "7:00 PM to 9:30 PM", or "" for the whole
+        time."""
+        def at(moment):
+            return time_format(timezone.localtime(moment), 'g:i A')
+        if self.arrives and self.leaves:
+            return '%s to %s' % (at(self.arrives), at(self.leaves))
+        if self.arrives:
+            return 'from %s' % at(self.arrives)
+        if self.leaves:
+            return 'until %s' % at(self.leaves)
+        return ''
 
 
 class ReportReminder(models.Model):

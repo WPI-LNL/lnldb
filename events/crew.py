@@ -47,11 +47,13 @@ class Call:
     end: datetime.datetime
     key: str  # tells it apart from the person's others, for a calendar app
     note: str = ''
-    #: Whether someone gave them a time, rather than it being when the event starts.
+    #: Whether they have a time of their own (a call time, or a stagehand's late arrival), rather than the event's start.
     called: bool = False
     #: The parts of the event to show with it: theirs, or all of them when they are called for the whole event.
     parts: list = field(default_factory=list)
     signed_up: bool = False
+    #: Whether a stagehand said they have to leave early, at ``end``.
+    leaves_early: bool = False
 
 
 def calls_of(user, since):
@@ -66,11 +68,15 @@ def calls_of(user, since):
         event, signed_up = row.event, isinstance(row, CrewSignup)
         theirs, whole = list(row.occurrences.all()), list(event.occurrences.all())
         call_time = None if signed_up else row.call_time
+        if signed_up:
+            call_time = row.arrives  # a stagehand who said they'd be late is expected then
+        leaves = row.leaves if signed_up else None
         found.append(Call(
             event=event, job='Stagehand' if signed_up else row.job, note=row.note if signed_up else '', signed_up=signed_up,
             start=call_time or min([part.start for part in theirs] or [event.datetime_start, *(p.start for p in whole)]),
-            end=max([part.end for part in theirs] or [event.datetime_end, *(p.end for p in whole)]),
-            called=call_time is not None, parts=theirs or whole, key='%s%d' % ('signup' if signed_up else 'position', row.pk)))
+            end=leaves or max([part.end for part in theirs] or [event.datetime_end, *(p.end for p in whole)]),
+            called=call_time is not None, leaves_early=leaves is not None, parts=theirs or whole,
+            key='%s%d' % ('signup' if signed_up else 'position', row.pk)))
     return sorted(found, key=lambda call: call.start)
 
 
@@ -441,6 +447,23 @@ def categories_to_share(user, event):
     found = [*areas_of(user, event), *categories_on(event),
              *(category for category in split_of(user, event) if category is not None)]
     return list(dict.fromkeys(found))
+
+
+def on_the_day(event, time):
+    """A time of day a stagehand picked, as a moment on ``event``: on whichever of its days puts it nearest the event,
+    so 12:30 AM on a show that runs past midnight is the next morning."""
+    start, end = timezone.localtime(event.datetime_start), timezone.localtime(event.datetime_end)
+    days = [start.date() + datetime.timedelta(days=n) for n in range((end.date() - start.date()).days + 1)]
+
+    def outside(moment):
+        return max(start - moment, moment - end, datetime.timedelta(0))
+    return min((timezone.make_aware(datetime.datetime.combine(day, time)) for day in days), key=outside)
+
+
+def outside_the_event(event, moment):
+    """Whether a stagehand's time is before the event starts or after it ends, to warn about, never refuse. An event
+    with no times yet can't tell."""
+    return not event.time_unknown and not event.datetime_start <= moment <= event.datetime_end
 
 
 def can_sign_up(user, event):

@@ -443,7 +443,7 @@
                         </div>
                         <ul class="list-unstyled">
                             {% for signup, came in stagehand_rows %}
-                                <li>{{ signup.person }} <span class="text-body-secondary">{% for part in signup.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if signup.note %} · {{ signup.note }}{% endif %}</span> {% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}</li>
+                                <li>{{ signup.person }} <span class="text-body-secondary">{% for part in signup.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if signup.hours_text %}{% if signup.occurrences.all %} · {% endif %}{{ signup.hours_text }}{% endif %}{% if signup.note %} · {{ signup.note }}{% endif %}</span> {% include 'partials/_crew_came.html' with came=came checkin_open=checkin_open only %}</li>
                             {% empty %}<li class="text-body-secondary">Nobody has signed up yet. Anyone can also just turn up.</li>{% endfor %}
                         </ul>
                     {% endif %}

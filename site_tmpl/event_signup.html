@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load crispy_forms_tags static %}
 
 {% block title %}Coming to {{ event }}? | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% include 'partials/_back_to_event.html' %}{% endblock %}
@@ -14,4 +14,9 @@
         <button type="submit" class="btn btn-primary">{% if mine %}Save{% else %}I'm coming{% endif %}</button>
         {% if mine %}<button type="submit" name="cancel" value="1" class="btn btn-outline-danger" formnovalidate>I can't make it</button>{% endif %}
     </form>
+{% endblock %}
+
+{% block extras %}
+    {{ block.super }}
+    <script src="{% static 'js/signup-times.js' %}"></script>
 {% endblock %}

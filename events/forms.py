@@ -1477,7 +1477,21 @@ class ChooseForm(forms.Form):
 
 
 class SignupForm(forms.ModelForm):
-    """ "I'm coming": which parts of the event, and a note for its leads."""
+    """ "I'm coming": which parts of the event, whether they're there the whole time or late or leaving early (with the
+    time, picked as a time of day and put on the event's day by ``crew.on_the_day``), and a note for the crew chiefs.
+    The time boxes for a choice that doesn't need them are hidden by static/js/signup-times.js and ignored here."""
+    WHOLE, LATE, EARLY, BOTH = 'whole', 'late', 'early', 'both'
+    PLANS = ((WHOLE, "The whole time"), (LATE, "I'll be late"), (EARLY, "I have to leave early"),
+             (BOTH, "Late, and leaving early"))
+
+    plan = forms.ChoiceField(label="How long can you stay?", choices=PLANS, initial=WHOLE, required=False,
+                             widget=forms.RadioSelect(attrs={'data-signup-plan': ''}))
+    arrive_time = forms.TimeField(label="I'll get there at", required=False,
+                                  widget=forms.TimeInput(attrs={'type': 'time', 'data-signup-for': 'late both'}))
+    leave_time = forms.TimeField(label="I have to leave at", required=False,
+                                 widget=forms.TimeInput(attrs={'type': 'time', 'data-signup-for': 'early both'}))
+
+    field_order = ('occurrences', 'plan', 'arrive_time', 'leave_time', 'note')
 
     class Meta:
         model = CrewSignup
@@ -1486,17 +1500,48 @@ class SignupForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        parts = self.instance.event.occurrences.all()
+        signup = self.instance
+        parts = signup.event.occurrences.all()
         if parts:
             self.fields['occurrences'].queryset = parts
             self.fields['occurrences'].label = "Which parts?"
             self.fields['occurrences'].help_text = "Tick none if you aren't sure yet."
         else:
             del self.fields['occurrences']
+        if signup.arrives or signup.leaves:
+            self.initial['plan'] = {(True, False): self.LATE, (False, True): self.EARLY, (True, True): self.BOTH}[
+                (bool(signup.arrives), bool(signup.leaves))]
+        if signup.arrives:
+            self.initial['arrive_time'] = timezone.localtime(signup.arrives).time()
+        if signup.leaves:
+            self.initial['leave_time'] = timezone.localtime(signup.leaves).time()
         self.fields['note'].label = "Anything the crew chiefs should know?"
         self.fields['note'].required = False
         self.helper = FormHelper()
         self.helper.form_tag = False
+
+    def clean(self):
+        from events.crew import on_the_day
+        cleaned = super().clean()
+        plan, event = cleaned.get('plan'), self.instance.event
+        late, early = plan in (self.LATE, self.BOTH), plan in (self.EARLY, self.BOTH)
+        if late and not cleaned.get('arrive_time'):
+            self.add_error('arrive_time', "When will you get there?")
+        if early and not cleaned.get('leave_time'):
+            self.add_error('leave_time', "When do you have to leave?")
+        arrives = on_the_day(event, cleaned['arrive_time']) if late and cleaned.get('arrive_time') else None
+        leaves = on_the_day(event, cleaned['leave_time']) if early and cleaned.get('leave_time') else None
+        if arrives and leaves and leaves <= arrives:
+            self.add_error('leave_time', "That's before you get there.")
+        self.instance.arrives, self.instance.leaves = arrives, leaves
+        return cleaned
+
+    def outside_the_event(self):
+        """The times they gave that fall outside the event, to warn about after saving."""
+        from events.crew import outside_the_event
+        signup = self.instance
+        return [moment for moment in (signup.arrives, signup.leaves)
+                if moment and outside_the_event(signup.event, moment)]
 
 
 class RequestsForm(forms.Form):

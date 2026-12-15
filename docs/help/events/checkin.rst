@@ -23,8 +23,9 @@ Sign up as a stagehand
 ----------------------
 
 Open an event and click `I'm coming` on its `Crew` tab. You can do this as soon as you can see the event, before it is
-confirmed. Pick the parts you'll be there for, such as setup or strike, and leave the crew chiefs a note if you need to. It
-only tells them who to expect.
+confirmed. Pick the parts you'll be there for, such as setup or strike, and say how long you can stay: the whole time,
+late, leaving early, or both, with the time. Leave the crew chiefs a note if you need to. It only tells them who to
+expect, and you can change it any time; your hours still come from checking in and out.
 
 `My work` > `My calls` lists where you're expected: the events you're crew on, with your call time if you were given one,
 and the confirmed ones you signed up for.

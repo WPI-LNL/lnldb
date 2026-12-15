@@ -13,6 +13,7 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from data.templatetags.lnldb_tags import when
 from events import checkin as checkin_rules
 from events import crew
 from events.forms import (AttachmentForm, BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm,
@@ -27,6 +28,8 @@ from .files import uploaded
 #: How long step one's times wait for step two of checking out, and what stands for none kept.
 KEEP_TIMES = timedelta(minutes=30)
 EPOCH = '1970-01-01T00:00:00+00:00'
+
+
 def _notice(request, title, body=''):
     """A page saying why a check-in step can't go on, with a way back to the check-in menu."""
     return render(request, 'crew_notice.html', {'msg': title, 'body': body,
@@ -135,6 +138,9 @@ def sign_up(request, id):
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, "See you there! The crew chiefs can see you're coming.")
+        for moment in form.outside_the_event():
+            messages.warning(request, "%s is outside the event (%s). Check the time if that isn't what you meant."
+                             % (when(moment), event.datetime_nice))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#crew')
     return render(request, 'event_signup.html', {'event': event, 'form': form, 'mine': mine})
 

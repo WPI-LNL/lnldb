@@ -153,7 +153,13 @@ Crew
   departments (``crew_views.my_area``), nothing else.
 - **Stagehands** have no row. They sign up (``CrewSignup``), saying which parts they're coming to, or just turn up. Signing
   up opens as soon as they can see the event, before it is confirmed, and closes once it is over or called off
-  (``crew.can_sign_up``).
+  (``crew.can_sign_up``). It replaces reacting to the call for crew in Slack's #work-announcements.
+- A stagehand also says how long they can stay: the whole time, late, leaving early, or both. They pick a time of day,
+  and ``crew.on_the_day`` puts it on whichever of the event's days is nearest the event, so 12:30 AM on a show that runs
+  past midnight is the next morning. A time outside the event warns after saving, and is kept. The times show on the
+  Crew tab ("from 7:00 PM", "until 9:30 PM"), in My calls and in their calendar feed. They are only a plan: hours come
+  from checking in and out, and nobody is told when they change. Assigned crew have no such times, since they are
+  there the whole time.
 
 Each chief or assigned crew member has one crew row per department (``Position``): its tier, the person or nobody while
 wanted, its role, its one department (a single ``PositionArea``), whether they lead it, an optional call time and the

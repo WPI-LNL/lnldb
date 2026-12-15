@@ -52,7 +52,6 @@ class Categories:
         return ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
 
 
-
 class PositionTests(Categories, TestCase):
     def setUp(self):
         super().setUp()
@@ -391,6 +390,43 @@ class PositionPageTests(Categories, ViewTestCase):
         BaseEvent.objects.filter(pk=self.event.pk).update(state=State.CANCELLED)
         self.assertEqual(self.client.get(url).status_code, 403)
 
+    def evening(self, start_hour, hours):
+        """A members' event starting at ``start_hour`` local time tomorrow, ``hours`` long."""
+        day = timezone.localdate() + datetime.timedelta(days=1)
+        start = timezone.make_aware(datetime.datetime.combine(day, datetime.time(start_hour)))
+        return on_now(visibility='members', datetime_start=start, datetime_end=start + hours * HOUR)
+
+    def test_a_stagehand_can_be_late_or_leave_early(self):
+        event = self.evening(19, 4)  # 7 PM to 11 PM
+        url = reverse('events:sign-up', args=[event.pk])
+        self.assertContains(self.client.post(url, {'plan': 'late'}), 'When will you get there?')
+        self.assertContains(self.client.post(url, {'plan': 'both', 'arrive_time': '21:00', 'leave_time': '20:00'}),
+                            "before you get there")
+        self.client.post(url, {'plan': 'both', 'arrive_time': '20:00', 'leave_time': '22:30'})
+        signup = CrewSignup.objects.get()
+        self.assertEqual(signup.hours_text, '8:00 PM to 10:30 PM')
+        self.assertEqual(timezone.localtime(signup.arrives).date(), timezone.localdate(event.datetime_start))
+        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), '8:00 PM to 10:30 PM')
+        call = crew.calls_of(self.user, timezone.now())[0]
+        self.assertEqual((call.start, call.end, call.called, call.leaves_early),
+                         (signup.arrives, signup.leaves, True, True))
+        self.assertEqual(self.client.get(url).context['form'].initial['plan'], 'both')
+        self.client.post(url, {'plan': 'early', 'arrive_time': '20:00', 'leave_time': '22:00'})  # the arrival is ignored
+        signup.refresh_from_db()
+        self.assertEqual((signup.arrives, signup.hours_text), (None, 'until 10:00 PM'))
+        self.client.post(url, {'plan': 'whole', 'leave_time': '22:00'})
+        signup.refresh_from_db()
+        self.assertEqual((signup.arrives, signup.leaves, signup.hours_text), (None, None, ''))
+
+    def test_a_time_after_midnight_is_the_next_day_and_odd_times_only_warn(self):
+        event = self.evening(21, 5)  # 9 PM to 2 AM
+        leaves = crew.on_the_day(event, datetime.time(0, 30))
+        self.assertEqual(timezone.localtime(leaves).date(), timezone.localdate(event.datetime_end))
+        url = reverse('events:sign-up', args=[event.pk])
+        page = self.client.post(url, {'plan': 'late', 'arrive_time': '18:00'}, follow=True)
+        self.assertContains(page, 'outside the event')
+        self.assertEqual(CrewSignup.objects.get().hours_text, 'from 6:00 PM')
+
     def test_signing_up_opens_before_the_event_is_confirmed(self):
         start = timezone.now() + 24 * HOUR
         event = on_now(state=State.REQUESTED, datetime_start=start, datetime_end=start + HOUR, visibility='members')
@@ -608,7 +644,6 @@ class TypedHoursTests(Categories, ViewTestCase):
         crew.file_hours(event, helper, None, 1)
         self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))
         self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), 'General')
-
 
     def test_hours_filed_under_a_position_can_be_saved_again(self):
         """ Check-out offers what someone's position is for, booked or not, so the typed form has to as well. """

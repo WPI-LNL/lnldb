@@ -1,7 +1,7 @@
 // The Edit crew page (formset_crispy_positions.html). Each row's Role box is free text with suggestions from the admin
 // (CrewRole): the shared list of suggestions is rebuilt for the row being typed in, so it offers that row's department's
 // roles, and those for every department, and not the others. The Lead box is only for a crew chief, so it is greyed out
-// and cleared on a assigned crew row. Works on rows added after the page loads, since it listens on the whole page.
+// and cleared on an assigned crew row. Works on rows added after the page loads, since it listens on the whole page.
 document.addEventListener('DOMContentLoaded', function () {
     const data = document.getElementById('crew-role-suggestions');
     const list = document.getElementById('crew-roles');
