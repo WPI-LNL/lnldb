@@ -58,6 +58,8 @@ def history(about):
         newest[key] = max(newest.get(key, 0), document.version)
     for document in sent:
         document.counts = newest[document.event_id, document.group_id, document.kind] == document.version
+        # On an event's page, one made for its whole group says so
+        document.for_group = isinstance(about, BaseEvent) and document.group_id is not None
     return sent
 
 
@@ -78,6 +80,22 @@ def revised_quote(event):
     accepted = {(document.event_id, document.group_id) for document in quotes if document.accepted_on}
     return next((document for document in quotes if document.counts and not document.accepted_on
                  and (document.event_id, document.group_id) in accepted), None)
+
+
+def stale_quote(about):
+    """The latest quote for an event (or its group's) or a group, when what it comes to now differs from what the quote
+    said, so the client hasn't seen the price: ``(quote, total now)``. None when there is no quote, the prices still
+    match, or it can't be quoted any more (reviewed, cancelled, LNL's own). Estimates aren't checked: they are rough."""
+    quotes = [document for document in history(about) if document.kind == Document.Kind.QUOTE and document.counts]
+    if not quotes:
+        return None
+    latest = max(quotes, key=lambda document: document.sent_on)
+    # The page's own event rather than the quote's, which is loaded as a plain BaseEvent with no price
+    quoted = about if latest.group_id is None or not isinstance(about, BaseEvent) else latest.group
+    if not can_quote(quoted):
+        return None
+    now = total_of(quoted)
+    return None if now == latest.total else (latest, now)
 
 
 def _row(name, quantity, unit, total, about=''):

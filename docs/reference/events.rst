@@ -367,7 +367,9 @@ the client, and should read like it. Making one keeps the PDF, the total, who ma
 (``documents.snapshot``) as a ``Document`` that never changes, and downloads the PDF (the page comes back with
 ``?download=`` and ``lnl.js`` fetches it). Making another is the next version, and only the latest of its kind counts.
 After a quote was accepted, a newer one says "Revised quote not yet accepted" at the top of the event until somebody says
-yes to it (``documents.revised_quote``). The bill a client is emailed (by finance) is kept the same way, and a group's
+yes to it (``documents.revised_quote``). When what the event (or group) comes to differs from its latest quote, the top
+of the event or group says so with both totals until a new quote is made, and confirming warns
+(``documents.stale_quote``). Estimates aren't checked. The bill a client is emailed (by finance) is kept the same way, and a group's
 bill with its group. An estimate is the quote with another word in its corner, and freezes nothing; a quote freezes the
 prices. A group's is one PDF, a page listing its events and then each event's own pages, and a quote freezes every event
 in it.

@@ -214,6 +214,34 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertContains(page, reverse('events:accept-quote', args=[document.pk]))
         self.assertNotContains(self.client.get(detail), 'data-auto-download')
 
+    def test_a_quote_waits_for_an_answer(self):
+        self.allow()
+        self.make()
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(page, 'Waiting for the client')
+        self.assertContains(page, 'Record their yes')
+        self.assertNotContains(page, 'Accepted by')
+        self.assertNotContains(page, 'Quote 1</a> for')  # it is this event's own
+
+    def test_a_price_change_after_the_quote_says_so(self):
+        self.allow()
+        detail = reverse('events:detail', args=[self.event.pk])
+        self.make('estimate')
+        Rental.objects.all().delete()
+        self.assertIsNone(documents.stale_quote(self.fresh()))  # estimates are rough
+        self.make()
+        self.assertIsNone(documents.stale_quote(self.fresh()))
+        self.assertNotContains(self.client.get(detail), 'The price has changed')
+        Rental.objects.create(event=self.event, name='Haze machine', quantity=1, cost=50, rental_fee_applied=False)
+        quote, now = documents.stale_quote(self.fresh())
+        self.assertEqual((quote.version, now), (1, quote.total + 50))
+        self.assertContains(self.client.get(detail), 'The price has changed since quote 1')
+        Event2019.objects.filter(pk=self.event.pk).update(state=State.ACCEPTED)
+        self.assertTrue(any('price has changed' in caution.text
+                            for caution in workflow.warnings_for(self.fresh(), State.CONFIRMED)))
+        self.make()
+        self.assertIsNone(documents.stale_quote(self.fresh()))
+
     def test_an_estimate_freezes_nothing(self):
         self.allow()
         self.make('estimate')

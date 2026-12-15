@@ -502,6 +502,7 @@ def viewevent(request, id):
             context['payer_check'] = {'latest': clients.last_check(payer), 'due': clients.is_due(payer)}
         context['documents'] = documents.history(event)
         context['revised_quote'] = documents.revised_quote(event)
+        context['stale_quote'] = documents.stale_quote(event)
         context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
         context['price_problems'] = pricing.problems(event)
         context['loose_lines'] = pricing.loose_lines(event)

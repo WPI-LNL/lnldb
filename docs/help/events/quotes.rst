@@ -25,7 +25,9 @@ and a problem asks you why before it's made.
 Every version stays listed under `Quotes and estimates` on the `Billing` tab, with when it was made, by whom and its total.
 Click one to download it again.
 
-If something changed, make another. It becomes version 2 and replaces the first. If the client had accepted the first, the
+If something changed, make another. It becomes version 2 and replaces the first. If the price changes after a quote,
+the top of the event says *The price has changed since quote 1*, with both totals, until you make a new one; confirming
+warns about it too. Estimates aren't checked, since they're rough anyway. If the client had accepted the first, the
 event's page says *Revised quote not yet accepted* until they accept the new one. The event stays confirmed.
 
 For a group of events with one payer, make it from the group's page instead. One document covers them all.
@@ -33,7 +35,7 @@ For a group of events with one payer, make it from the group's page instead. One
 When the client says yes
 ------------------------
 
-Click `They accepted it` beside the quote and say who, and anything they added, such as "by email, if we can start at 6".
+A new quote says `Waiting for the client`. When they say yes, click `Record their yes` beside it and say who, and anything they added, such as "by email, if we can start at 6".
 
 Exec are told. The event isn't confirmed until an officer confirms it.
 

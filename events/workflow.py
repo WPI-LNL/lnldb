@@ -91,7 +91,7 @@ def allowed(user, event, to):
 def warnings_for(event, to):
     """What to say before a move. It can always go ahead; some ask why."""
     from events import pricing
-    from events.documents import accepted_quote
+    from events.documents import accepted_quote, stale_quote
     found = []
     if to == State.CONFIRMED and event.state in (*UNDECIDED, *OFF):
         if event.kind.billable and not event.billing_org_id and not event.lnl_own:
@@ -104,6 +104,11 @@ def warnings_for(event, to):
             # A note is welcome but not required: until clients are used to accepting quotes, this is most confirmations.
             found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate. If you know how "
                                  "they agreed, say so in the note.", False))
+        stale = event.kind.billable and stale_quote(event)
+        if stale:
+            quote, now = stale
+            found.append(Caution("The price has changed since quote %d (${:,.2f}, now ${:,.2f}), so the client hasn't "
+                                 "seen it. Make a new quote.".format(quote.total, now) % quote.version, False))
     if to == State.REVIEWED and event.state != State.CLOSED:
         found += [Caution(problem, True) for problem in pricing.problems(event)]
         if event.state == State.CANCELLED:

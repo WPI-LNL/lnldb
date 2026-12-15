@@ -52,6 +52,7 @@
                 </form>
             {% endif %}
         </div>
+        {% if stale_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>The price has changed since quote {{ stale_quote.0.version }} ({{ stale_quote.0.total|money }}, now {{ stale_quote.1|money }}). Make a new quote so the client sees it.</span></p>{% endif %}
         {% if documents %}{% include 'partials/_documents.html' with about=group %}{% else %}<p class="lnl-empty">None made yet.</p>{% endif %}
     {% endif %}
     {% include 'partials/_event_costs.html' %}

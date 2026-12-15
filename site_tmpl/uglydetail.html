@@ -22,6 +22,7 @@
     {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
     {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
     {% if revised_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>Revised quote not yet accepted. The client said yes to an earlier one.</span></p>{% endif %}
+    {% if stale_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>The price has changed since quote {{ stale_quote.0.version }}{% if stale_quote.0.group_id %} for {{ stale_quote.0.group }}{% endif %} ({{ stale_quote.0.total|money }}, now {{ stale_quote.1|money }}). Make a new quote so the client sees it.</span></p>{% endif %}
     <p class="lnl-next-step lnl-status-{{ next_step.0 }}"><span class="bi bi-{% if event.cancelled %}slash-circle{% elif next_step.0 == 'done' %}check-circle{% elif next_step.0 == 'waiting' %}clock{% else %}exclamation-circle{% endif %}" aria-hidden="true"></span><span><span class="visually-hidden">Next: </span>{{ next_step.1 }}</span></p>
 {% endblock %}
 {% block page_actions %}

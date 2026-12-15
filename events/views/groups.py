@@ -67,6 +67,7 @@ def group(request, id):
         'owing': [duty for duty in reports.missing(over=False, event__group=item) if duty.group],
         'my_report_url': reports.write_url(group=item) if reports.is_chief(user, item) else None,
         'documents': documents.history(item) if sees_money else [],
+        'stale_quote': documents.stale_quote(item) if sees_money else None,
         'sends': user.has_perm('events.send_event_documents') and documents.can_quote(item),
         'costs': costs_of(item.events.all()) if sees_money else [], 'several': True,
         'sees_money': sees_money, 'total': groups.total(events) if sees_money else None,
