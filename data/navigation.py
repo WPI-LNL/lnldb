@@ -207,10 +207,8 @@ AREAS = [
         Tab('Training', 'members:training:list', 'members.view_training',
             names=('members:training:*',), paths=('/db/members/training/',),
             views=[
-                Link('Active members', 'members:training:list', 'members.view_training', query={'who': 'active'},
-                     group='a'),
-                Link('Everyone trained', 'members:training:list', 'members.view_training', query={'who': 'all'},
-                     group='a'),
+                # Active members or everyone trained is a switch on the page itself.
+                Link('Who is trained', 'members:training:list', 'members.view_training', group='a'),
                 Link('Sessions', 'members:training:sessions', 'members.view_training', group='a'),
                 # The list Campus Police are given: who may call in and who may work a show. The page is open
                 # to any signed-in account on purpose (campus staff sign in with their own WPI accounts), so

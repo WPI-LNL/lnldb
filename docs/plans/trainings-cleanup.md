@@ -58,3 +58,4 @@ Projection (PIT) training is a separate system and is not touched. No change to 
   - `docs/help/training/training-records.rst` rewritten: how records work (per-person expiry, valid/expired/revoked, which record counts), the views, recording (Record anyway), changing a session, and one person's Edit, Expire now, Revoke and Restore with the permission each needs.
   - Checked: members + data + accounts only the known Windows failure; the merged list screenshotted on the database copy.
   - Not done, could be next: the CPD authorization page still runs about 70 queries (group look-ups per person in its template), and its wording is unchanged.
+- 2026-12-15: the menu's "Active members" and "Everyone trained" became one entry, "Who is trained", with a switch above the table (Active members / Everyone trained, each with its count) that keeps `?who=active` and `?who=all`.

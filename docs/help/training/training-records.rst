@@ -44,9 +44,10 @@ View Training Records
 
 Select `People` > `Training` from the navigation bar. The row of views under the tabs offers:
 
-- **Active members**: every active member with a training on record, and where they stand on each type. Each cell
-  shows Valid, Expired or Revoked and the expiry date; click it to open the session that record came from.
-- **Everyone trained**: the same table for everyone, including alumni and inactive members.
+- **Who is trained**: everyone with a training on record, and where they stand on each type. Each cell shows Valid,
+  Expired or Revoked and the expiry date; click it to open the session that record came from. It starts with active
+  members only. Click `Everyone trained` above the table to add alumni, associates and inactive members; each button
+  says how many people it shows.
 - **Sessions**: every training session, newest first. Click one to see who was trained in it.
 - **Authorized for CPD**: the list given to Campus Police of who may call in for LNL and who may work above the Alden
   stage.

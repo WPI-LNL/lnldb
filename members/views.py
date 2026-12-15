@@ -24,19 +24,21 @@ from .models import TrainingType, Training, Trainee, current_standing
 def training_list(request):
     """ Who holds which training: one row per person, one column per type, showing the record that counts.
 
-    ``?who=active`` (the default) lists active members only; ``?who=all`` everyone with a training on record.
+    ``?who=active`` (the default) lists active members only; ``?who=all`` everyone with a training on record. The
+    switch above the table shows how many each choice lists.
     """
     everyone = request.GET.get('who') == 'all'
-    users = get_user_model().objects.filter(trainings__isnull=False)
-    if not everyone:
-        users = users.filter(groups__name="Active")
-    users = list(users.distinct())
+    trained = get_user_model().objects.filter(trainings__isnull=False).distinct()
+    active = trained.filter(groups__name="Active")
+    users = list(trained if everyone else active)
     training_types = list(TrainingType.objects.all())
     standing = current_standing(
         Trainee.objects.filter(person__in=users).select_related('training__training_type'))
     rows = [(user, [standing.get((user.pk, t.pk)) for t in training_types]) for user in users]
-    return render(request, 'traininglist.html', {'training_types': training_types, 'training_data': rows,
-                                                 'everyone': everyone})
+    return render(request, 'traininglist.html', {
+        'training_types': training_types, 'training_data': rows, 'everyone': everyone,
+        'active_count': len(users) if not everyone else active.count(),
+        'everyone_count': len(users) if everyone else trained.count()})
 
 
 @require_GET
