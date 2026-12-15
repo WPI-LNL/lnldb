@@ -623,14 +623,18 @@ Files
 An event's files (``EventAttachment``) are private. They are stored under a random name in the private folder
 (``data/storage.py``), and ``flow.download_attachment`` sends one, under the name it was uploaded with, to anyone who
 can see the event. Deleting or replacing a file removes it from the server too. A row can hold a link to something kept in
-SharePoint or Google Drive instead of a file, and has a kind (``FileType``, edited in the admin).
+SharePoint or Google Drive instead of a file, and a note. Files tagged before with the services they are for
+(``for_service``) keep the tags, and the workorder still says "attachment available" under those services, but the Edit
+files page no longer asks, and nothing shows them on the event page. Kinds of file were tried on this branch and dropped
+by migration 0069.
 
-Anyone with ``events.event_images`` on the event, which working it gives, can add photos and say whether they may be used for
-marketing (``views/files.py``).
+A copy of an event made with its files gets copies of all of them, so deleting one event's leaves the other's.
+``events.event_images`` is a permission from before, given to crew and clients on their own events, and nothing checks
+it now: the Add photos page that used it was removed on 2026-12-15 (migration 0068 dropped its marks).
 
 The pull list (``PullItem``) is the gear to bring, a line for each thing, and anyone on the crew keeps it (``crew.on_crew``)
 until the event is closed. Each line says where it is pulled from: one of the locations marked ``holds_equipment`` in the
-admin, or none. The Files tab shows it split by place (``crew.pull_list_by_place``), so whoever is at one shelf reads only
+admin, or none. The Resources tab (``#files``) shows it split by place (``crew.pull_list_by_place``), so whoever is at one shelf reads only
 theirs. Tapping a line ticks it off at once (``files.mark_pulled``, with ``static/js/pull-list.js``), and a short form
 under it adds a line, starting at the place used last. The page keeps itself current, since several people pull at once
 from their own phones: the script fetches the lines again (``files.pull_list_now``) every ten seconds while the page is on

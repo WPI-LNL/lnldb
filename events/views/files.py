@@ -1,4 +1,4 @@
-"""Photos of an event and its pull list. Other files are edited in ``flow.assignattach``, and sent by
+"""An event's pull list, and saving its files. The files are edited in ``flow.assignattach``, and sent by
 ``flow.download_attachment``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -10,8 +10,8 @@ from django.urls.base import reverse
 from django.views.decorators.http import require_POST
 
 from events import copying, crew
-from events.forms import PhotosForm, PullItemForm
-from events.models import BaseEvent, EventAttachment, FileType, PullItem
+from events.forms import PullItemForm
+from events.models import BaseEvent, EventAttachment, PullItem
 from events.visibility import can_view, visible_to
 from helpers.revision import set_revision_comment
 
@@ -27,29 +27,6 @@ def uploaded(formset, user):
 
 def _files_of(event):
     return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#files')
-
-
-@login_required
-def add_photos(request, id):
-    """Add photos, from anyone who worked the event."""
-    event = get_object_or_404(BaseEvent, pk=id)
-    if not request.user.has_perm('events.event_images', event):
-        raise PermissionDenied
-    if event.closed:
-        messages.error(request, 'Event is closed.')
-        return _files_of(event)
-    form = PhotosForm(request.POST or None, request.FILES or None)
-    if request.method == 'POST' and form.is_valid():
-        photo = FileType.objects.filter(is_photo=True).first()
-        set_revision_comment('Added photos', None)
-        for picture in form.cleaned_data['photos']:
-            EventAttachment.objects.create(
-                event=event, attachment=picture, type=photo, note=form.cleaned_data['note'],
-                may_market=form.cleaned_data['may_market'], uploaded_by=request.user)
-        event.save()  # saving the event gives the change a revision in its history
-        messages.success(request, "Thanks for the photos!")
-        return _files_of(event)
-    return render(request, 'event_photos.html', {'event': event, 'form': form})
 
 
 def _pull_list_editor(request, id):

@@ -1,4 +1,4 @@
-"""Files on an event: kinds, links, photos and the pull list."""
+"""Files on an event: links and the pull list."""
 import io
 
 from django.contrib.auth.models import Permission
@@ -9,7 +9,7 @@ from pypdf import PdfReader
 
 from data.tests.util import ViewTestCase
 from events import copying
-from events.models import EventAttachment, FileType, Hours, PullItem
+from events.models import EventAttachment, PullItem
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, LocationFactory, OrgFactory
@@ -37,11 +37,10 @@ class FileTests(ViewTestCase):
 
     def test_a_link_instead_of_a_file(self):
         self.allow('event_attachments', 'view_events')
-        rider = FileType.objects.get(name='Rider')
-        self.assertEqual(self.post_files(type=rider.pk, link='https://wpi0.sharepoint.com/sites/gr-lnl/rider.pdf',
+        self.assertEqual(self.post_files(link='https://wpi0.sharepoint.com/sites/gr-lnl/rider.pdf',
                                          note='Final').status_code, 302)
         saved = EventAttachment.objects.get()
-        self.assertEqual((saved.file_name, saved.type, saved.uploaded_by), ('wpi0.sharepoint.com', rider, self.user))
+        self.assertEqual((saved.file_name, saved.uploaded_by), ('wpi0.sharepoint.com', self.user))
         self.assertContains(self.client.get(self.page), saved.link)
         self.assertRedirects(self.client.get(reverse('events:attachment', args=[self.event.pk, saved.pk])), saved.link,
                              fetch_redirect_response=False)
@@ -60,20 +59,6 @@ class FileTests(ViewTestCase):
         self.assertEqual(self.post_files(attachment=picture()).status_code,
                          302)
         self.assertEqual(EventAttachment.objects.get().uploaded_by, self.user)
-
-    def test_photos_from_whoever_worked_it(self):
-        url = reverse('events:photos', args=[self.event.pk])
-        self.assertEqual(self.client.get(url).status_code, 403)
-        Hours.objects.create(event=self.event, user=self.user, hours=2)
-        self.assertEqual(self.client.get(url).status_code, 200)
-        bad = SimpleUploadedFile('page.png', b'<script>alert(1)</script>', content_type='image/png')
-        self.assertContains(self.client.post(url, {'photos': [picture(), bad]}), 'valid image')
-        self.assertFalse(EventAttachment.objects.exists())
-        self.assertEqual(self.client.post(url, {'photos': [picture('a.png'), picture('b.png')], 'may_market': 'on',
-                                                'note': 'Load-in'}).status_code, 302)
-        saved = EventAttachment.objects.order_by('pk')
-        self.assertEqual([(photo.file_name, photo.type.is_photo, photo.may_market, photo.uploaded_by) for photo in saved],
-                         [('a.png', True, True, self.user), ('b.png', True, True, self.user)])
 
     def post_list(self, name, prefix, *rows):
         data = {prefix + '-TOTAL_FORMS': len(rows), prefix + '-INITIAL_FORMS': 0}
@@ -204,11 +189,12 @@ class FileTests(ViewTestCase):
         self.assertNotContains(page, 'midnight')
         self.assertNotContains(page, '11:59')
 
-    def test_copied_with_the_files_but_not_the_photos(self):
+    def test_copied_with_the_files(self):
         PullItem.objects.create(event=self.event, item='Lift', pulled=True)
         EventAttachment.objects.create(event=self.event, link='https://example.com/rider')
-        EventAttachment.objects.create(event=self.event, attachment=picture(), type=FileType.objects.get(name='Photo'))
+        EventAttachment.objects.create(event=self.event, attachment=picture())
         copy = copying.copy_event(self.event, 7, copying.What(files=True), self.user)
-        self.assertEqual((copy.pull_list.get().pulled, copy.attachments.get().link), (False, 'https://example.com/rider'))
+        self.assertEqual(copy.pull_list.get().pulled, False)
+        self.assertEqual(sorted(file.file_name for file in copy.attachments.all()), ['example.com', 'gala.png'])
         self.assertEqual(self.event.pull_list.count(), 1)
         self.assertFalse(copying.copy_event(self.event, 7, copying.What(), self.user).pull_list.exists())

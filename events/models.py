@@ -2105,21 +2105,6 @@ def attachment_file_name(instance, filename):
     return '/'.join(['eventuploads', str(instance.event.id), random_file_name(filename)])
 
 
-class FileType(models.Model):
-    """What a file on an event is: a stage plot, a rider, a photo. Edited in the admin."""
-    name = models.CharField(max_length=32, unique=True)
-    order = models.PositiveIntegerField(default=0)
-    is_photo = models.BooleanField(default=False, help_text="Crew can add these themselves, and say whether they may be "
-                                                            "used for marketing.")
-    active = models.BooleanField(default=True, help_text="Untick to stop offering it. Files already marked keep it.")
-
-    class Meta:
-        ordering = ['order', 'name']
-
-    def __str__(self):
-        return self.name
-
-
 class EventAttachment(models.Model):
     """A file on an event, such as a rider, floor plan or audio track, or a link to one kept somewhere else, optionally
     tagged with the services it is for. ``externally_uploaded`` marks files the client uploaded from their own workorders page.
@@ -2127,10 +2112,8 @@ class EventAttachment(models.Model):
     The file is private: ``events:attachment`` sends it, to those who can see the event."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name="attachments")
     for_service = models.ManyToManyField(Service, blank=True, related_name="attachments")
-    type = models.ForeignKey(FileType, on_delete=models.PROTECT, null=True, blank=True, related_name='files')
     attachment = PrivateFileField("file", upload_to=attachment_file_name, blank=True)
     link = models.URLField(max_length=500, blank=True, help_text="For something kept in SharePoint or Google Drive.")
-    may_market = models.BooleanField("may be used for marketing", default=False)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                     editable=False, related_name='+')
     original_name = models.CharField(max_length=255, blank=True, default="", editable=False,

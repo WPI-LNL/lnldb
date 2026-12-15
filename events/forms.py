@@ -30,7 +30,7 @@ from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, Category, CCReport, CrewNote, CrewRole, CrewSignup, Discount, Event, Event2019,
                            EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence, EventSubtype, Extra,
-                           ExtraInstance, Fee, FileType, Hours, Location, LocationRole, OfficeHour, Organization,
+                           ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour, Organization,
                            OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist, Program, PullItem, Rental,
                            Service, ServiceAnswer, ServiceInstance, StatusChange, SurveyAnswer, SurveyResponse, Vendor)
 from events.states import State
@@ -1730,13 +1730,12 @@ class RepriceForm(forms.Form):
 
 
 class AttachmentForm(forms.ModelForm):
-    """One file on an event, or a link to one, tagged with the event's services it is for."""
+    """One file on an event, or a link to one, with a note. The services a file is for are not asked any more; the ones
+    tagged before stay, and the workorder still marks them."""
 
     def __init__(self, event, *args, **kwargs):
         self.event = event
         super(AttachmentForm, self).__init__(*args, **kwargs)
-        self.fields['type'].queryset = FileType.objects.filter(Q(active=True) | Q(pk=self.instance.type_id))
-        self.fields['for_service'].queryset = get_qs_from_event(event)
 
     def save(self, commit=True):
         obj = super(AttachmentForm, self).save(commit=False)
@@ -1748,34 +1747,8 @@ class AttachmentForm(forms.ModelForm):
 
     class Meta:
         model = EventAttachment
-        fields = ('type', 'for_service', 'attachment', 'link', 'note')
-
-
-class ManyFilesInput(forms.ClearableFileInput):
-    allow_multiple_selected = True
-
-
-class ManyPhotosField(forms.ImageField):
-    """Several pictures at once. Each is checked to be one."""
-    widget = ManyFilesInput
-
-    def clean(self, data, initial=None):
-        one = super().clean
-        return [one(each, initial) for each in data] if isinstance(data, (list, tuple)) and data else [one(data, initial)]
-
-
-class PhotosForm(forms.Form):
-    """Photos of an event, from anyone who was there."""
-    photos = ManyPhotosField(help_text="You can pick several.")
-    note = forms.CharField(max_length=255, required=False, label="What they show")
-    may_market = forms.BooleanField(required=False, label="These may be used for marketing",
-                                    help_text="On LNL's website and social media. Only tick it if everyone in them is "
-                                              "fine with that.")
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.helper = FormHelper()
-        self.helper.form_tag = False
+        fields = ('attachment', 'link', 'note')
+        widgets = {'note': forms.Textarea(attrs={'rows': 2, 'placeholder': 'What it is, such as Stage plot'})}
 
 
 class PullItemForm(forms.ModelForm):

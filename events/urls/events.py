@@ -93,7 +93,6 @@ urlpatterns = [
     re_path(r'^crewchief/(?P<id>[0-9a-f]+)/$', crew_views.positions, name="chiefs"),
     re_path(r'^attachments/(?P<id>[0-9a-f]+)/$', flow_views.assignattach,
         name="files"),
-    re_path(r'^photos/(?P<id>[0-9]+)/$', file_views.add_photos, name="photos"),
     re_path(r'^pull-list/(?P<id>[0-9]+)/$', file_views.edit_pull_list, name="pull-list"),
     re_path(r'^pull-list/(?P<id>[0-9]+)/add/$', file_views.add_to_pull_list, name="pull-list-add"),
     re_path(r'^pull-list/(?P<id>[0-9]+)/copy/$', file_views.copy_pull_list, name="pull-list-copy"),
