@@ -1,16 +1,15 @@
-"""Sending estimates and quotes, keeping them, recording that one was accepted, and pricing an event again. The rules are
+"""Making estimates and quotes, keeping them, recording that one was accepted, and pricing an event again. The rules are
 in ``events/documents.py`` and ``events/pricing.py``."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponse, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
-from django.utils.crypto import constant_time_compare
 
 from data.views import serve_file
 from events import documents, pricing
-from events.forms import AcceptQuoteForm, RepriceForm, SendDocumentForm
+from events.forms import AcceptQuoteForm, MakeDocumentForm, RepriceForm
 from events.models import BaseEvent, Document, Event2019, EventGroup
 from events.workflow import Caution
 from helpers.revision import set_revision_comment
@@ -21,16 +20,18 @@ def _sends(user, about):
         else user.has_perm('events.send_event_documents', about)
 
 
-def _home(about):
-    """The page a document belongs to, at the part that lists it."""
-    if isinstance(about, EventGroup):
-        return about.get_absolute_url() + '#documents'
-    return reverse('events:detail', args=[about.pk]) + '#billing'
+def _home(about, download=None):
+    """The page a document belongs to, at the part that lists it. With ``download``, that page starts downloading it."""
+    page = about.get_absolute_url() if isinstance(about, EventGroup) else reverse('events:detail', args=[about.pk])
+    return '%s%s#%s' % (page, '?download=%d' % download.pk if download else '',
+                        'documents' if isinstance(about, EventGroup) else 'billing')
 
 
 @login_required
-def send_document(request, id, kind, group=False):
-    """Send an estimate or a quote for an event or a group, after seeing what it comes to."""
+def make_document(request, id, kind, group=False):
+    """Make an estimate or a quote for an event or a group and keep it, then go back with the PDF downloading, for the
+    officer to attach to their own email. One click from the event's page: this page only shows first when something is
+    wrong with the price (a problem needs a reason) or it comes to $0."""
     about = get_object_or_404(EventGroup if group else BaseEvent, pk=id)
     if not _sends(request.user, about):
         raise PermissionDenied
@@ -40,20 +41,19 @@ def send_document(request, id, kind, group=False):
     cautions = [Caution(problem, True) for problem in documents.problems(about)]
     if not documents.total_of(about):
         cautions.append(Caution('It comes to $0.', False))
-    form = SendDocumentForm(request.POST or None, about=about, kind=kind, recipients=documents.recipients(about),
-                            reason_required=any(caution.reason for caution in cautions))
-    if request.method == 'POST' and form.is_valid():
+    checked = request.method == 'POST' and (not cautions or 'checked' in request.POST)
+    form = MakeDocumentForm(request.POST if checked else None, reason_required=any(caution.reason for caution in cautions))
+    if checked and form.is_valid():
         reason = form.cleaned_data.get('reason')
-        set_revision_comment('Sent %s.%s' % ('a quote' if kind == 'quote' else 'an estimate',
+        set_revision_comment('Made %s.%s' % ('a quote' if kind == 'quote' else 'an estimate',
                                              ' ' + reason if reason else ''), None)
-        document = documents.send(about, kind, request.user, form.addresses, form.cleaned_data['message'])
+        document = documents.make(about, kind, request.user)
         for event in documents.events_of(about):
             event.save()  # saving the event gives the change a revision in its history
-        messages.success(request, '%s %d is saved%s.' % (
-            document.get_kind_display(), document.version,
-            ' and on its way to %s' % document.sent_to if document.sent_to else '. Download it to hand it over'))
-        return HttpResponseRedirect(_home(about))
-    return render(request, 'event_send_document.html', {
+        messages.success(request, '%s %d is made and downloading. Attach it to your email to the client.' % (
+            document.get_kind_display(), document.version))
+        return HttpResponseRedirect(_home(about, download=document))
+    return render(request, 'event_make_document.html', {
         'about': about, 'group': about if group else None, 'event': None if group else about, 'form': form,
         'kind': Document.Kind(kind), 'cautions': cautions, 'events': documents.events_of(about),
         'total': documents.total_of(about)})
@@ -84,41 +84,6 @@ def read_document(request, document_id):
     document = get_object_or_404(Document, pk=document_id)
     if not can_read(request.user, document):
         raise PermissionDenied
-    return serve_file(request, document.file, forced_name=documents.file_name(document))
-
-
-def _by_link(document_id, key):
-    """The document a link is for. A link to one that isn't there and a wrong key look the same."""
-    document = Document.objects.exclude(kind=Document.Kind.INVOICE).filter(pk=document_id).first()
-    if document is None or not constant_time_compare(key, documents.key_for(document)):
-        raise Http404
-    return document
-
-
-def document_page(request, document_id, key):
-    """An estimate or a quote for whoever has its link, with no sign-in: its lines as they were sent, the PDF, and Accept.
-    Accepting takes signing in as one of the client's people."""
-    document = _by_link(document_id, key)
-    waiting = documents.can_accept(document)
-    client = request.user.is_authenticated and documents.is_client(request.user, document)
-    if request.method == 'POST':
-        if not client:
-            raise PermissionDenied
-        if waiting:
-            documents.accept(document, request.user.get_full_name() or str(request.user), request.user,
-                             request.POST.get('note', '')[:255])
-            messages.success(request, "Thank you! We've told Lens and Lights. They'll confirm your event.")
-        return HttpResponseRedirect(request.path)
-    response = render(request, 'document_page.html', {
-        'document': document, 'waiting': waiting, 'client': client, 'latest': document.is_latest,
-        'pdf': reverse('events:document-page-pdf', args=[document.pk, key])})
-    response['X-Robots-Tag'] = 'noindex'
-    return response
-
-
-def document_page_pdf(request, document_id, key):
-    """The PDF, for whoever has the document's link."""
-    document = _by_link(document_id, key)
     return serve_file(request, document.file, forced_name=documents.file_name(document))
 
 

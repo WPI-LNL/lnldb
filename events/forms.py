@@ -19,7 +19,7 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Layout, Submit
 from django import forms
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator, validate_email
+from django.core.validators import RegexValidator
 from django.db import transaction
 from django.db.models import Model, Q
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
@@ -1676,41 +1676,18 @@ class CopyForm(forms.Form):
             name: data[name] for name in ('times', 'occurrences', 'places', 'lines', 'files', 'notes')})
 
 
-class SendDocumentForm(forms.Form):
-    """Who an estimate or a quote goes to, and what the email says. With nobody picked it is only kept."""
-    to = forms.MultipleChoiceField(widget=forms.CheckboxSelectMultiple, required=False, label="Email it to")
-    others = forms.CharField(required=False, label="Other addresses", help_text="Separate them with commas. With nobody "
-                             "picked, it is kept for you to download and hand over.")
-    message = forms.CharField(widget=forms.Textarea(attrs={'rows': 7}), required=False)
+class MakeDocumentForm(forms.Form):
+    """Making an estimate or a quote when something is wrong with the price: the reason, kept in the event's history."""
     reason = forms.CharField(required=False, label="Reason", help_text="Kept in the event's history.")
 
-    def __init__(self, *args, about, kind, recipients, reason_required=False, **kwargs):
+    def __init__(self, *args, reason_required=False, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['to'].choices = [(address, '%s (%s)' % (address, who)) for address, who in recipients]
-        self.fields['to'].initial = [address for address, _ in recipients]
-        if not recipients:
-            del self.fields['to']
-        self.fields['message'].initial = (
-            'Hello,\n\nAttached is our %s for %s.%s\n\nWPI Lens and Lights' % (
-                kind, about, ' Reply to this email to accept it, or if anything needs to change.' if kind == 'quote'
-                else ' You can attach it to a funding request. Reply to this email with any questions.'))
         if reason_required:
             self.fields['reason'].required = True
         else:
             del self.fields['reason']
         self.helper = FormHelper()
         self.helper.form_tag = False
-
-    def clean_others(self):
-        self.more = [address.strip() for address in self.cleaned_data['others'].replace(';', ',').split(',')
-                     if address.strip()]
-        for address in self.more:
-            validate_email(address)
-        return self.cleaned_data['others']
-
-    @property
-    def addresses(self):
-        return list(dict.fromkeys([*self.cleaned_data.get('to', []), *self.more]))
 
 
 class AcceptQuoteForm(forms.Form):

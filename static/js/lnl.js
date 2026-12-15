@@ -421,6 +421,18 @@
     });
 
     /* ---- On load ---------------------------------------------------------- */
+    /* ---- A document just made ------------------------------------------
+       Making a quote or an estimate comes back to the event with ?download=
+       and a hidden [data-auto-download] link (partials/_documents.html). The
+       file is a download, so following it leaves the page where it is; the
+       address loses ?download= so a reload doesn't fetch it again. */
+    function autoDownload(link) {
+        var url = new URL(window.location.href);
+        url.searchParams.delete('download');
+        window.history.replaceState(null, '', url.toString());
+        window.location.href = link.href;
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         showChoice(savedChoice());
         showTabFromHash();
@@ -428,6 +440,7 @@
         document.querySelectorAll('form[data-lnl-quick]').forEach(quickSearch);
         document.querySelectorAll('.lnl-form-cancel').forEach(placeCancel);
         document.querySelectorAll('[data-lnl-columns]').forEach(columnsMenu);
+        document.querySelectorAll('[data-auto-download]').forEach(autoDownload);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

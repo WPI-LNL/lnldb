@@ -2,34 +2,40 @@
 Quotes and estimates
 ====================
 
-Send a client a price from the event's `Billing` tab.
+Make a client a price from the event's `Billing` tab, and attach the PDF to your own email to them. The site never emails
+a quote or an estimate: it usually comes up in a conversation with the client, so it should come from you.
 
 - An **estimate** says about what it will cost. Student organizations attach it to a funding request.
-- A **quote** is what the client agrees to. Sending one fixes the event's prices, so the bill matches it even if the price
+- A **quote** is what the client agrees to. Making one fixes the event's prices, so the bill matches it even if the price
   list changes.
 
 They look the same apart from the word in the corner.
 
-Sending one
------------
+Making one
+----------
 
-1. Check the services, extras, rentals and charges on the event.
-2. On the `Billing` tab, click `Send a quote` or `Send an estimate`. `Preview the PDF` shows what they'll get.
-3. Pick who it goes to and change the message if you want to. To hand it over yourself, pick nobody: it's kept on the event
-   for you to download.
+1. Check the services, extras, rentals and charges on the event. `Preview` shows the PDF without keeping anything.
+2. On the `Billing` tab, click `Make a quote` or `Make an estimate`. It's kept on the event as the next version, and the PDF
+   downloads.
+3. Attach it to your email to the client, in whatever thread you're talking to them in.
 
-If something changed, send another. It becomes version 2 and replaces the first. If the client had accepted the first, the
+If something is wrong with the price, such as a discount with no percentage, or it comes to $0, you see the price first,
+and a problem asks you why before it's made.
+
+Every version stays listed under `Quotes and estimates` on the `Billing` tab, with when it was made, by whom and its total.
+Click one to download it again.
+
+If something changed, make another. It becomes version 2 and replaces the first. If the client had accepted the first, the
 event's page says *Revised quote not yet accepted* until they accept the new one. The event stays confirmed.
 
-For a group of events with one payer, send it from the group's page instead. One document covers them all.
+For a group of events with one payer, make it from the group's page instead. One document covers them all.
 
 When the client says yes
 ------------------------
 
-The email has a link to the quote's own page. The person who asked for the event, or anyone in the client's group, can sign
-in there and click `Accept`. If they say yes another way, click `They accepted it` beside the quote and say who.
+Click `They accepted it` beside the quote and say who, and anything they added, such as "by email, if we can start at 6".
 
-Exec are told either way. The event isn't confirmed until an officer confirms it.
+Exec are told. The event isn't confirmed until an officer confirms it.
 
 You can confirm an event without an accepted quote. The site points out that it's confirmed on an estimate. If you know how
 the client agreed, such as by email or in person, say so in the note. The warning and your note stay in the event's status
@@ -39,7 +45,7 @@ After the prices are fixed
 --------------------------
 
 A quote fixes the prices, and so does a bill. If you add or change a service afterwards, it takes today's price, and the
-`Billing` tab tells you which ones. Send a new quote so the client sees the new total.
+`Billing` tab tells you which ones. Make a new quote so the client sees the new total.
 
 Only officers can change an event's price list, fees, discounts or `SGA-funded`. Crew chiefs can change its services, extras,
 rentals and charges.

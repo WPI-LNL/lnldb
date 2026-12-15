@@ -516,7 +516,7 @@ Once every reader uses the new fields: `approved`, `reviewed`, `closed` and `can
 - **2.2 Clients.**
   - A yearly check, or one on the first request of the year, where the person in charge confirms officers, emails and worktag (`OrgBillingVerificationEvent` exists).
   - "Last verified" shown on the event page.
-- **2.3 Quotes as links.**
+- **2.3 Quotes as links.** Changed 2026-12-15: quotes are made and attached by hand, with no client page (see Progress).
   - A token page per document version with the lines, each tier's explanation, Accept, and a PDF download.
   - A "print for FR" mode.
   - Invoices stay PDFs.
@@ -853,6 +853,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Each version keeps its own lines, so the page shows what was sent even after the event changes. Documents sent before this have only the PDF.
   - "Print for FR" is a print button on the same page, not a separate mode.
   - The link's key is worked out from the document, like the survey's, so there is no token to store or to cancel.
+- **2.3 changed 2026-12-15** (maintainer): the site no longer emails quotes or estimates, and the client's page and its Accept are gone. An officer makes one in a click (the price is shown first only when something is wrong), it is kept as a version, freezes the prices if a quote, and downloads for them to attach to their own email, since a quote comes up in a thread and should read like a person wrote it. Officers record the yes. An interactive quote page for clients may come later.
 - **2.5** built 2026-12-11: kinds of file, links beside uploads, photos with a marketing tick, the patch and the pull list. Differs or added:
   - The kinds are edited in the admin, seeded with the six in the plan plus "Music or video" and "Other".
   - Anyone who worked the event can add photos, through the `event_images` permission they already had.

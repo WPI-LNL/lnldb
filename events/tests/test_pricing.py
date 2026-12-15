@@ -187,45 +187,48 @@ class DocumentTests(Priced, ViewTestCase):
     def allow(self):
         self.user.user_permissions.add(Permission.objects.get(codename='send_event_documents'))
 
-    def send(self, kind='quote', about=None, **data):
+    def make(self, kind='quote', about=None, **data):
         about = about or self.event
-        name = 'events:group-send-document' if isinstance(about, EventGroup) else 'events:send-document'
-        return self.client.post(reverse(name, args=[kind, about.pk]),
-                                dict({'to': ['client@example.com'], 'message': 'Attached.'}, **data))
+        name = 'events:group-make-document' if isinstance(about, EventGroup) else 'events:make-document'
+        return self.client.post(reverse(name, args=[kind, about.pk]), data)
 
-    def test_sending_a_quote(self):
-        url = reverse('events:send-document', args=['quote', self.event.pk])
-        self.assertEqual(self.client.get(url).status_code, 403)
+    def test_making_a_quote_emails_nobody(self):
+        url = reverse('events:make-document', args=['quote', self.event.pk])
+        self.assertEqual(self.client.post(url).status_code, 403)
         self.allow()
-        self.assertContains(self.client.get(url), 'masque@example.com')
         mail.outbox = []
-        self.assertEqual(self.send(others='dean@example.com').status_code, 302)
+        with self.captureOnCommitCallbacks(execute=True):
+            made = self.make()
         document = Document.objects.get()
+        detail = reverse('events:detail', args=[self.event.pk])
+        self.assertRedirects(made, '%s?download=%d#billing' % (detail, document.pk), fetch_redirect_response=False)
         self.assertEqual((document.kind, document.version, document.total, document.sent_to, document.sent_by),
-                         ('quote', 1, self.TOTAL, 'client@example.com, dean@example.com', self.user))
-        self.assertEqual(mail.outbox[0].to, ['client@example.com', 'dean@example.com'])
-        self.assertEqual(mail.outbox[0].attachments[0][0], 'spring-gala-quote-1.pdf')
+                         ('quote', 1, self.TOTAL, '', self.user))
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(documents.file_name(document), 'spring-gala-quote-1.pdf')
         self.raise_prices()
         self.assertEqual(self.fresh().cost_total, self.TOTAL)
-        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        page = self.client.get(detail, {'download': document.pk})
         self.assertContains(page, 'Quote 1')
+        self.assertContains(page, 'data-auto-download href="%s"' % reverse('events:document', args=[document.pk]))
         self.assertContains(page, reverse('events:accept-quote', args=[document.pk]))
+        self.assertNotContains(self.client.get(detail), 'data-auto-download')
 
     def test_an_estimate_freezes_nothing(self):
         self.allow()
-        self.send('estimate')
+        self.make('estimate')
         self.assertIsNone(self.fresh().prices_frozen_on)
 
     def test_a_second_quote_replaces_the_first(self):
         self.allow()
-        self.send()
+        self.make()
         first = Document.objects.get()
         documents.accept(first, 'Sam')
         self.assertEqual(documents.accepted_quote(self.event), first)
         Rental.objects.all().delete()
-        self.send(to=[])
+        self.make()
         second = Document.objects.get(version=2)
-        self.assertEqual((second.total, second.sent_to), (self.TOTAL - 230, ''))
+        self.assertEqual(second.total, self.TOTAL - 230)
         self.assertIsNone(documents.accepted_quote(self.event))
         self.assertEqual([(d.version, d.counts) for d in documents.history(self.event)], [(2, True), (1, False)])
         self.assertContains(self.client.get(reverse('events:accept-quote', args=[first.pk]), follow=True), 'already')
@@ -233,11 +236,11 @@ class DocumentTests(Priced, ViewTestCase):
     def test_a_revised_quote_says_so_until_it_is_accepted(self):
         self.allow()
         detail = reverse('events:detail', args=[self.event.pk])
-        self.send()
+        self.make()
         self.assertNotContains(self.client.get(detail), 'Revised quote')  # the first one is only waiting
         documents.accept(Document.objects.get(), 'Sam')
         self.assertNotContains(self.client.get(detail), 'Revised quote')
-        self.send()
+        self.make()
         self.assertContains(self.client.get(detail), 'Revised quote not yet accepted')
         documents.accept(Document.objects.get(version=2), 'Sam')
         self.assertNotContains(self.client.get(detail), 'Revised quote')
@@ -245,7 +248,7 @@ class DocumentTests(Priced, ViewTestCase):
     def test_accepting_tells_exec_and_confirms_nothing(self):
         self.allow()
         self.assertIn("hasn't accepted a quote", workflow.warnings_for(self.event, State.CONFIRMED)[-1].text)
-        self.send()
+        self.make()
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse('events:accept-quote', args=[Document.objects.get().pk]), {'who': 'Sam Client'})
@@ -260,13 +263,14 @@ class DocumentTests(Priced, ViewTestCase):
     def test_a_wrong_price_needs_a_reason(self):
         self.allow()
         DiscountPrice.objects.all().delete()
-        self.assertContains(self.send(), 'has no percentage')
+        self.assertContains(self.make(), 'has no percentage')  # shown before anything is made
+        self.assertContains(self.make(checked=1), 'This field is required')
         self.assertFalse(Document.objects.exists())
-        self.assertEqual(self.send(reason='The discount is gone on purpose').status_code, 302)
+        self.assertEqual(self.make(checked=1, reason='The discount is gone on purpose').status_code, 302)
 
     def test_who_reads_one(self):
         self.allow()
-        self.send()
+        self.make()
         url = Document.objects.get().file.url
         self.assertEqual(self.client.get(url).status_code, 200)
         self.client.force_login(self.event.contact)
@@ -282,7 +286,7 @@ class DocumentTests(Priced, ViewTestCase):
         for values in ({'lnl_own': True}, {'state': State.REVIEWED}, {'state': State.CANCELLED}):
             self.assertFalse(documents.can_quote(self.booked(**values)), values)
         Event2019.objects.filter(pk=self.event.pk).update(state=State.REVIEWED)
-        self.send()
+        self.make()
         self.assertFalse(Document.objects.exists())
 
     def test_a_group(self):
@@ -291,7 +295,7 @@ class DocumentTests(Priced, ViewTestCase):
         other = self.booked()
         for event in (self.event, other, self.booked(state=State.CANCELLED)):
             groups.join(event, group, self.user)
-        self.assertEqual(self.send(about=group, to=['masque@example.com']).status_code, 302)
+        self.assertEqual(self.make(about=group).status_code, 302)
         document = Document.objects.get()
         self.assertEqual((document.group, document.total), (group, 2 * self.TOTAL))
         self.raise_prices()
@@ -328,38 +332,19 @@ class DocumentTests(Priced, ViewTestCase):
         self.assertEqual(self.fresh().cost_total, self.TOTAL + 90)
 
 
-class DocumentLinkTests(Priced, ViewTestCase):
-    """ The page a client opens from the email, with no sign-in. """
+class SnapshotTests(Priced, ViewTestCase):
+    """ The lines kept with each estimate and quote, as it was made. """
 
     def setUp(self):
         super().setUp()
         drawing = mock.patch('pdfs.views.write_weasyprint_pdf', blank_page)
         drawing.start()
         self.addCleanup(drawing.stop)
-        self.client_org = OrgFactory.create(name='Masque')
-        self.event.org.add(self.client_org)
-        self.lights.help_desc = 'Six moving lights and someone to run them'
-        self.lights.save()
-        mail.outbox = []
-        self.quote = documents.send(self.event, 'quote', self.user, ['client@example.com'], 'Attached.')
-        self.url = reverse('events:document-page', args=[self.quote.pk, documents.key_for(self.quote)])
-
-    def test_it_shows_what_was_sent_to_whoever_has_the_link(self):
-        self.assertIn(self.url, mail.outbox[0].body)
-        self.client.logout()
-        pricing.reprice(self.event)
-        self.raise_prices()
-        page = self.client.get(self.url)
-        for words in ('Six moving lights', 'Combo (20%)', '-$34.00', 'LNL rental fee (15%)', '378.00', 'Sign in to accept'):
-            self.assertContains(page, words)
-        self.assertEqual(page['X-Robots-Tag'], 'noindex')
-        self.assertEqual(self.client.get(self.url + 'pdf/')['Content-Type'], 'application/pdf')
-        self.assertEqual(self.client.post(self.url).status_code, 403)
 
     def test_something_free_is_listed_too(self):
         free = ServiceFactory.create(category=self.lighting, longname='Stage management', base_cost=0)
         ServiceInstance.objects.create(event=self.event, service=free)
-        documents.send(self.event, 'estimate', self.user)
+        documents.make(self.event, 'estimate', self.user)
         self.assertIn('0.00', [row['unit'] for row in Document.objects.get(kind='estimate').lines[0]['sections'][0]['rows']])
 
     def test_the_lines_add_up(self):
@@ -371,41 +356,6 @@ class DocumentLinkTests(Priced, ViewTestCase):
                        for row in section['rows'])
             self.assertEqual(paid, event.cost_total, funded)
             self.assertEqual(Decimal(shown['total']), event.cost_total)
-
-    def test_a_wrong_link(self):
-        other = documents.send(self.booked(), 'quote', self.user)
-        self.assertEqual(self.client.get(
-            reverse('events:document-page', args=[other.pk, documents.key_for(self.quote)])).status_code, 404)
-
-    def test_accepting_takes_one_of_the_clients_people(self):
-        self.assertContains(self.client.get(self.url), 'Pass this link on')
-        self.assertEqual(self.client.post(self.url).status_code, 403)
-        self.client_org.associated_users.add(self.user)
-        self.assertContains(self.client.get(self.url), 'Accept for Spring Gala')
-        mail.outbox = []
-        with self.captureOnCommitCallbacks(execute=True):
-            self.assertRedirects(self.client.post(self.url, {'note': 'See you there'}), self.url)
-        self.quote.refresh_from_db()
-        self.assertEqual((self.quote.accepted_recorded_by, self.quote.accepted_note), (self.user, 'See you there'))
-        self.assertIn('See you there', mail.outbox[0].body)
-        self.assertEqual(self.fresh().state, State.ACCEPTED)
-        self.client.post(self.url)
-        self.assertEqual(len(mail.outbox), 1)  # once
-
-    def test_an_old_version_cannot_be_accepted(self):
-        self.client_org.associated_users.add(self.user)
-        documents.send(self.event, 'quote', self.user)
-        page = self.client.get(self.url)
-        self.assertContains(page, 'A newer version has been sent')
-        self.assertNotContains(page, 'Accept for')
-        self.client.post(self.url)
-        self.quote.refresh_from_db()
-        self.assertIsNone(self.quote.accepted_on)
-
-    def test_invoices_have_no_page(self):
-        bill = documents.keep(self.event, 'invoice', b'%PDF', 10)
-        self.assertEqual(self.client.get(
-            reverse('events:document-page', args=[bill.pk, documents.key_for(bill)])).status_code, 404)
 
 
 class LineTests(Priced, ViewTestCase):

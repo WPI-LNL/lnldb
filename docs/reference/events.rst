@@ -361,22 +361,23 @@ needs a reason.
 Quotes and estimates
 --------------------
 
-``events/documents.py`` has the rules. A quote or an estimate is made when it is sent, for an event or for a whole group: the
-PDF, the total and who it went to are kept as a ``Document`` that never changes. Sending again makes the next version, and
-only the latest of its kind counts. After a quote was accepted, a newer one says "Revised quote not yet accepted" at the top
-of the event until somebody says yes to it (``documents.revised_quote``). The bill a client is emailed is kept the same way,
-and a group's bill with its group. An estimate is the quote with
-another word in its corner, and freezes nothing. A group's is one PDF, a page listing its events and then each event's own
-pages, and a quote freezes every event in it.
+``events/documents.py`` has the rules. An officer makes a quote or an estimate, for an event or for a whole group, and
+attaches the PDF to their own email to the client. The site never emails one: a quote usually comes up in a thread with
+the client, and should read like it. Making one keeps the PDF, the total, who made it and its lines
+(``documents.snapshot``) as a ``Document`` that never changes, and downloads the PDF (the page comes back with
+``?download=`` and ``lnl.js`` fetches it). Making another is the next version, and only the latest of its kind counts.
+After a quote was accepted, a newer one says "Revised quote not yet accepted" at the top of the event until somebody says
+yes to it (``documents.revised_quote``). The bill a client is emailed (by finance) is kept the same way, and a group's
+bill with its group. An estimate is the quote with another word in its corner, and freezes nothing; a quote freezes the
+prices. A group's is one PDF, a page listing its events and then each event's own pages, and a quote freezes every event
+in it.
 
-Each has a page of its own (``documents.document_page``), opened by the link in its email with no sign-in. It shows the lines
-kept with that version (``documents.snapshot``), never today's prices, with what each service includes, the PDF, and a print
-button for funding requests. Accepting a quote there takes signing in as the requester or one of the client's people.
-
-Officers with ``events.send_event_documents`` send them, preview them, and can record a yes that came another way. Either way
-exec is told and nothing is confirmed; confirming an event with no accepted quote warns, and the note can say how the
-client agreed. Before review, a client who opens the
-event's quote gets the latest one they were sent.
+Officers with ``events.send_event_documents`` make them, preview them, and record that the client said yes. It is one
+click from the Billing tab; a page showing the price comes first only when something is wrong with it (a problem needs a
+reason, kept in the event's history) or it comes to $0. Recording a yes tells exec, and nothing is confirmed; confirming
+an event with no accepted quote warns, and the note can say how the client agreed. Before review, a client who opens the
+event's quote gets the latest one made. Clients have no page of their own for a quote: one they could use, such as an
+interactive quote, may come later.
 
 ``Quote`` rows are the HTML of quotes and bills from before this. They can still be opened, and nothing makes new ones.
 

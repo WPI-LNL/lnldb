@@ -1,23 +1,19 @@
-"""Estimates and quotes sent to clients, for an event or a whole group, and whether a quote was accepted.
+"""Estimates and quotes for clients, for an event or a whole group, and whether a quote was accepted.
 
-A document is made when it is sent, not when it is looked at: the PDF, the total and who it went to are kept as a
-``Document`` that never changes. Sending again makes the next version, and only the latest of its kind counts. Sending a
+An officer makes one and attaches the PDF to their own email to the client: the site never emails a quote or an
+estimate, since it usually comes up in a thread with the client. Making one keeps the PDF, the total and its lines as a
+``Document`` that never changes. Making another is the next version, and only the latest of its kind counts. Making a
 quote freezes the event's prices (``events/pricing.py``), or every event's in the group, so the bill matches it. An
-estimate is the same page with another word in its corner, and freezes nothing.
+estimate is the same PDF with another word in its corner, and freezes nothing.
 
-Each estimate and quote has a page of its own, opened by the link in its email without signing in. Accepting there takes
-signing in as one of the client's people; an officer can also record a yes that came another way. Either way exec is told,
-and nothing is confirmed: an officer does that.
+When the client says yes, an officer records it. Exec is told, and nothing is confirmed: an officer does that.
 """
-from django.conf import settings
 from django.core.files.base import ContentFile
-from django.core.signing import Signer
 from django.db import transaction
-from django.urls import reverse
 from django.utils import timezone
 
 from events import pricing
-from events.models import BaseEvent, Document, Event2019, Organization, get_host
+from events.models import BaseEvent, Document, Event2019
 from events.states import BEFORE_REVIEW
 from events.tell import link_to, tell_exec
 
@@ -51,7 +47,7 @@ def problems(about):
 
 
 def history(about):
-    """Every document sent for an event, its group's included, newest first, each marked with whether it counts."""
+    """Every document made for an event, its group's included, newest first, each marked with whether it counts."""
     sent = Document.objects.filter(event=about) if isinstance(about, BaseEvent) else Document.objects.filter(group=about)
     if isinstance(about, BaseEvent) and about.group_id:
         sent = sent | Document.objects.filter(group=about.group_id)
@@ -61,7 +57,6 @@ def history(about):
         key = (document.event_id, document.group_id, document.kind)
         newest[key] = max(newest.get(key, 0), document.version)
     for document in sent:
-        document.page = page_for(document) if document.lines else ''
         document.counts = newest[document.event_id, document.group_id, document.kind] == document.version
     return sent
 
@@ -85,35 +80,15 @@ def revised_quote(event):
                  and (document.event_id, document.group_id) in accepted), None)
 
 
-def clients_of(about):
-    """The clients a document can go to: the payer, then the event's clients."""
-    if isinstance(about, BaseEvent):
-        found = [about.billing_org] if about.billing_org else []
-        return found + [org for org in about.org.all() if org not in found]
-    found = [about.payer] if about.payer else []
-    return found + [org for org in Organization.objects.filter(events__group=about).distinct() if org not in found]
-
-
-def recipients(about):
-    """``[(address, who)]`` to offer when sending: the requesters and the clients' addresses."""
-    found = {}
-    for event in events_of(about):
-        if event.contact and event.contact.email:
-            found.setdefault(event.contact.email, 'Requester, %s' % event.contact)
-    for org in clients_of(about):
-        if org.exec_email:
-            found.setdefault(org.exec_email, org.name)
-    return list(found.items())
-
-
 def _row(name, quantity, unit, total, about=''):
     return {'name': str(name), 'about': about or '', 'quantity': quantity, 'unit': None if unit is None else '%.2f' % unit,
             'total': '%.2f' % total}
 
 
 def snapshot(about):
-    """What a document says, one entry for each event with its lines in sections, so its page can show the version that was
-    sent and never what the event comes to today. Amounts are strings with two decimals."""
+    """What a document says, one entry for each event with its lines in sections, as it was made and never what the event
+    comes to today. Kept with each estimate and quote, though nothing shows it yet. Amounts are strings with two
+    decimals."""
     found = []
     for event in events_of(about):
         sections = []
@@ -146,32 +121,8 @@ def snapshot(about):
     return found
 
 
-def key_for(document):
-    """The part of a document's link that lets someone see it without signing in."""
-    return Signer(salt='events.document').signature(str(document.pk))
-
-
-def page_for(document):
-    """The address of a document's own page, with the key that opens it."""
-    return get_host() + reverse('events:document-page', args=[document.pk, key_for(document)])
-
-
-def is_client(user, document):
-    """Whether someone can accept for the client: the requester, or one of the client's people."""
-    if any(event.contact_id == user.pk for event in events_of(document.about)):
-        return True
-    return any(org.user_in_charge_id == user.pk or org.associated_users.filter(pk=user.pk).exists()
-               for org in clients_of(document.about))
-
-
-def can_accept(document):
-    """Whether a quote is still waiting for an answer: the latest version, not accepted, for an event not yet reviewed."""
-    return document.kind == Document.Kind.QUOTE and not document.accepted_on and document.is_latest \
-        and can_quote(document.about)
-
-
 def keep(about, kind, pdf, total, user=None, sent_to=()):
-    """Store a document as it was sent, as the next version of its kind."""
+    """Store a document as it was made (and, for a bill, sent), as the next version of its kind."""
     where = {'event': about} if isinstance(about, BaseEvent) else {'group': about}
     last = Document.objects.filter(kind=kind, **where).order_by('-version').values_list('version', flat=True).first()
     document = Document(kind=kind, version=(last or 0) + 1, total=total, sent_by=user, sent_to=', '.join(sent_to),
@@ -181,24 +132,16 @@ def keep(about, kind, pdf, total, user=None, sent_to=()):
     return document
 
 
-def send(about, kind, user, to=(), message=''):
-    """Make and send an estimate or a quote. With nobody in ``to`` it is only kept, for handing over some other way."""
-    from emails.generators import DefaultLNLEmailGenerator
+def make(about, kind, user):
+    """Make an estimate or a quote and keep it, for the officer to attach to their own email. A quote freezes the
+    prices first, so the PDF and the bill agree."""
     from pdfs.views import draw_document
 
     with transaction.atomic():
         if kind == Document.Kind.QUOTE:
             for event in events_of(about):
                 pricing.freeze(event)
-        pdf = draw_document(about, kind)
-        document = keep(about, kind, pdf, total_of(about), user, to)
-    if to:
-        DefaultLNLEmailGenerator(
-            subject='%s for %s' % (document.get_kind_display(), about), to_emails=list(to),
-            body='%s\n\nSee it%s online: %s' % (message, ' and accept it' if kind == Document.Kind.QUOTE else '', page_for(document)),
-            bcc=[settings.EMAIL_TARGET_VP_DB], reply_to=[settings.EMAIL_TARGET_VP],
-            attachments=[{'file_handle': pdf, 'name': file_name(document)}]).send()
-    return document
+        return keep(about, kind, draw_document(about, kind), total_of(about), user)
 
 
 def file_name(document):

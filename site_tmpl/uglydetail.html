@@ -573,7 +573,7 @@
                         </div>
                     {% endif %}
                     {% if not event.approved %}
-                        <p class="text-danger-emphasis">This is not a quote. It is what the services entered so far would come to, and Lens and Lights hasn't agreed to it. A quote comes by email, and is listed here once it is sent.</p>
+                        <p class="text-danger-emphasis">This is not a quote. It is what the services entered so far would come to, and Lens and Lights hasn't agreed to it. A quote is made by an officer, and is listed here once it is.</p>
                     {% endif %}
 
                     {% for problem in price_problems %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endfor %}
@@ -583,9 +583,12 @@
                     {% if event.reviewed %}
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download invoice</a>
                     {% elif sends_documents %}
-                        <a class="btn btn-primary" href="{% url 'events:send-document' 'quote' event.id %}">Send a quote</a>
-                        <a class="btn btn-outline-secondary" href="{% url 'events:send-document' 'estimate' event.id %}">Send an estimate</a>
-                        <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% url 'events:preview-document' 'quote' event.id %}">Preview</a>
+                        <form method="post" class="d-inline-flex flex-wrap gap-1">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-primary" formaction="{% url 'events:make-document' 'quote' event.id %}">Make a quote</button>
+                            <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'events:make-document' 'estimate' event.id %}">Make an estimate</button>
+                            <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="{% url 'events:preview-document' 'quote' event.id %}">Preview</a>
+                        </form>
                     {% elif event.approved %}
                         <a class="btn btn-primary" href="{% url "events:bills:pdf" event.id %}">Download quote</a>
                     {% endif %}
@@ -593,7 +596,7 @@
                         <a class="btn btn-outline-secondary" href="{% url 'events:reprice' event.id %}">Reprice</a>
                     {% endpermission %}{% endif %}
                     {% if documents %}
-                        <div class="lnl-section-head" id="documents"><h2 class="lnl-section-title">Sent to the client</h2></div>
+                        <div class="lnl-section-head" id="documents"><h2 class="lnl-section-title">Quotes and estimates</h2></div>
                     {% include 'partials/_documents.html' with about=event sends=sends_documents %}
                     {% endif %}
 
