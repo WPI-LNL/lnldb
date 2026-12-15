@@ -79,10 +79,10 @@ def _my_next_events(user, now):
         .select_related('location').order_by('datetime_start')
     rows = []
     jobs = {}
-    for position in user.positions.filter(event__in=events).prefetch_related('roles'):
-        jobs[position.event_id] = position.job
+    for position in user.positions.filter(event__in=events):  # someone in two departments has two rows
+        jobs.setdefault(position.event_id, []).append(position.job)
     for event in events[:SHOW]:
-        rows.append({'event': event, 'role': jobs.get(event.pk, 'Crew'),
+        rows.append({'event': event, 'role': ', '.join(dict.fromkeys(jobs.get(event.pk, ['Crew']))),
                      'on_now': event.datetime_start <= now})
     return rows, events.count()
 

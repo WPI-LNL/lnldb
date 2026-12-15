@@ -58,7 +58,7 @@ def group(request, id):
     sees_money = user.has_perm('events.view_event_billing')
     return render(request, 'event_group.html', {
         'group': item, 'events': events, 'summary': groups.summary(events),
-        'positions': item.positions.select_related('person').prefetch_related('roles', 'areas__category'),
+        'positions': item.positions.select_related('person').prefetch_related('areas__category'),
         'assigns': user.has_perm('events.assign_positions'),
         'edits': user.has_perm('events.edit_event_groups') and not item.is_billed,
         'copies': user.has_perm('events.edit_event_groups') and user.has_perm('events.add_raw_event') and events,

@@ -258,7 +258,7 @@ class EventEmailGenerator(DefaultLNLEmailGenerator):
 
 
 class CcAddEmailGenerator(DefaultLNLEmailGenerator):
-    """"You're on the crew": sent to a new crew chief or named crew member with the workorder and a calendar invite."""
+    """"You're on the crew": sent to a new crew chief or assigned crew member with the workorder and a calendar invite."""
 
     def __init__(self,
                  position=None,

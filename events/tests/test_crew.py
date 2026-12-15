@@ -20,16 +20,11 @@ from events.states import State
 from events.lists import needs_chief
 from events.notices import tell_crew
 from events.workflow import Refused
-from members.models import Trainee, Training, TrainingType
 
 from .generators import (crew_row, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
 
 HOUR = datetime.timedelta(hours=1)
-
-
-def role(name):
-    return CrewRole.objects.get(name=name)
 
 
 def person(**values):
@@ -104,7 +99,7 @@ class PositionTests(Categories, TestCase):
         self.assertEqual(short(), (True, ['no crew chief']))
         chief = crew_row(event=self.event, tier='chief', person=person(), departments=[self.lighting])
         self.assertEqual(short(), (True, ['no Sound chief']))
-        crew_row(event=self.event, roles=['A1'], person=person())  # named crew don't stand in for a chief
+        crew_row(event=self.event, roles=['A1'], person=person())  # assigned crew don't stand in for a chief
         self.assertEqual(short(), (True, ['no Sound chief']))
         chief.areas.create(category=self.sound)
         self.assertEqual(short(), (False, []))
@@ -122,24 +117,14 @@ class PositionTests(Categories, TestCase):
         self.assertEqual(crew.double_leads(list(self.event.positions.all())),
                          ['Lighting has 2 leads. There is usually one.'])
 
-    def test_who_a_job_is_meant_for(self):
+    def test_only_members_alumni_and_officers_can_be_chiefs(self):
         someone = person()
-        self.assertIn('not an active member', crew.assignment_cautions('chief', [], someone)[0].text)
-        self.assertEqual(crew.assignment_cautions('named', [], someone), [])
-        Group.objects.create(name='Active').user_set.add(someone)
-        self.assertEqual(crew.assignment_cautions('chief', [], someone), [])
-        lift = TrainingType.objects.create(name='Lift')
-        rigger = role('Rigger')
-        rigger.required_training = lift
-        rigger.save()
-        self.assertIn('no valid Lift training', crew.assignment_cautions('named', [rigger], someone)[0].text)
-        today = timezone.localdate()
-        session = Training.objects.create(training_type=lift, date=today, recorded_by=someone)
-        record = Trainee.objects.create(training=session, person=someone)
-        self.assertEqual(crew.assignment_cautions('named', [rigger], someone), [])
-        record.expiration_date = today - datetime.timedelta(days=1)
-        record.save()
-        self.assertEqual(len(crew.assignment_cautions('chief', [rigger], someone)), 1)
+        self.assertFalse(crew.may_be_chief(someone))
+        for name in ('Active', 'Alumni', 'Officer'):
+            group = Group.objects.create(name=name)
+            group.user_set.add(someone)
+            self.assertTrue(crew.may_be_chief(someone))
+            group.user_set.remove(someone)
 
     def test_called_to_two_places_at_once(self):
         start = self.event.datetime_start
@@ -181,7 +166,7 @@ class PositionTests(Categories, TestCase):
         self.assertEqual([(m.to, m.subject) for m in mail.outbox], [(['a1@example.com'], "You're on the crew: A1")])
         self.assertEqual(len(mail.outbox[0].attachments), 2)
         self.assertNotIn('crew chief report', mail.outbox[0].body)
-        position.note = 'Bring the console files'
+        position.call_time = self.event.datetime_start
         with self.captureOnCommitCallbacks(execute=True):
             position.save()
         self.assertEqual(len(mail.outbox), 1)
@@ -205,7 +190,7 @@ class PositionTests(Categories, TestCase):
         crew.check_in(stranger, self.event)
         crew.file_hours(self.event, helper, self.lighting, 3)
         came = {row.person: (row.who, row.state) for row in crew.turnout(self.event)}
-        self.assertEqual(came, {chief: ('chief', 'here'), engineer: ('named', 'waiting'), helper: ('stagehand', 'done'),
+        self.assertEqual(came, {chief: ('chief', 'here'), engineer: ('assigned', 'waiting'), helper: ('stagehand', 'done'),
                                 absent: ('stagehand', 'waiting'), stranger: ('walk-up', 'here')})
         later = checkin.closes_at(self.event) + HOUR
         self.assertEqual({row.person: row.state for row in crew.turnout(self.event, later)}[absent], 'missed')
@@ -240,12 +225,15 @@ class GroupPositionTests(Categories, TestCase):
         crew.save_group_position(position, old_person=designer)
         self.assertEqual(self.people(), [[third], [other]])
 
-    def test_someone_already_on_the_event_keeps_their_own_row(self):
+    def test_someone_already_in_the_department_keeps_their_own_row(self):
         designer = person()
-        own = crew_row(event=self.shows[0], roles=['A1'], person=designer)
+        own = crew_row(event=self.shows[0], roles=['Spot op'], departments=[self.lighting], person=designer)
         groups.join(self.shows[0], self.group, self.user)
         crew.save_group_position(crew_row(group=self.group, roles=['LD'], person=designer), new=True)
         self.assertEqual(list(self.shows[0].positions.all()), [own])
+        # In another department, the group's row is copied as a second row of theirs.
+        crew.save_group_position(crew_row(group=self.group, roles=['A1'], person=designer), new=True)
+        self.assertEqual(sorted(position.job for position in self.shows[0].positions.all()), ['A1', 'Spot op'])
 
     def test_a_closed_event_keeps_who_it_had(self):
         designer, other = person(), person()
@@ -291,26 +279,45 @@ class PositionPageTests(Categories, ViewTestCase):
         LeadFactory.create(event=self.event, crew_chief=self.user, departments=[self.lighting])
         self.assertOk(self.client.get(self.url))
         engineer = person()
-        self.assertEqual(self.post({'tier': 'named', 'roles': [role('A1').pk], 'person': engineer.pk,
-                                    'note': 'FOH'}).status_code, 302)
+        self.assertEqual(self.post({'tier': 'assigned', 'role': 'A1', 'person': engineer.pk}).status_code, 302)
         row = self.event.positions.get(person=engineer)
         self.assertEqual((row.job, row.departments, row.call_time), ('A1', 'Sound', None))
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
-        self.assertContains(page, 'FOH')
-        self.assertContains(page, 'Named crew')
+        self.assertContains(page, 'A1')
+        self.assertContains(page, 'Assigned crew')
 
     def test_a_department_is_needed_and_lead_is_for_chiefs(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
-        self.assertContains(self.post({'tier': 'named', 'person': person().pk}), 'Pick at least one department')
-        self.assertContains(self.post({'tier': 'named', 'person': person().pk, 'leads': [self.sound.pk]}),
+        self.assertContains(self.post({'tier': 'assigned', 'person': person().pk, 'role': 'Runner'}), 'Pick a department')
+        self.assertContains(self.post({'tier': 'assigned', 'person': person().pk, 'department': self.sound.pk, 'lead': 'on'}),
                             'Only a crew chief can be the lead')
         self.assertFalse(self.event.positions.exists())
 
-    def test_one_row_per_person(self):
+    def test_one_row_per_person_and_department(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         twice = person()
-        row = {'tier': 'named', 'person': twice.pk, 'departments': [self.sound.pk]}
-        self.assertContains(self.post(row, dict(row, departments=[self.lighting.pk])), 'on the crew twice')
+        row = {'tier': 'assigned', 'person': twice.pk, 'department': self.sound.pk}
+        self.assertContains(self.post(row, dict(row, role='A2')), 'is in Sound twice')
+        self.assertFalse(self.event.positions.exists())
+        # Two departments are two rows, and they are told once.
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.post(row, dict(row, department=self.lighting.pk, role='LD')).status_code, 302)
+        self.assertEqual(sorted(str(row.department) for row in self.event.positions.filter(person=twice)),
+                         ['Lighting', 'Sound'])
+        self.assertEqual(len([message for message in mail.outbox if twice.email in message.to]), 1)
+
+    def test_role_is_free_text(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        self.assertEqual(self.post({'tier': 'assigned', 'person': person().pk, 'department': self.sound.pk,
+                                    'role': 'Wireless wrangler'}).status_code, 302)
+        row = self.event.positions.get()
+        self.assertEqual((row.job, str(row.department)), ('Wireless wrangler', 'Sound'))
+
+    def test_a_new_row_starts_as_a_crew_chief(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        page = self.client.get(self.url)
+        self.assertEqual(page.context['formset'].empty_form['tier'].value(), 'chief')
+        self.assertContains(page, '<datalist id="crew-roles">')
 
     def test_two_leads_warn(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
@@ -318,18 +325,24 @@ class PositionPageTests(Categories, ViewTestCase):
         first, second = Group.objects.get(name='Active').user_set.all()
         response = self.client.post(self.url, {
             'positions-TOTAL_FORMS': 2, 'positions-INITIAL_FORMS': 0,
-            'positions-0-tier': 'chief', 'positions-0-person': first.pk, 'positions-0-leads': [self.sound.pk],
-            'positions-1-tier': 'chief', 'positions-1-person': second.pk, 'positions-1-leads': [self.sound.pk]},
+            'positions-0-tier': 'chief', 'positions-0-person': first.pk, 'positions-0-department': self.sound.pk,
+            'positions-0-lead': 'on',
+            'positions-1-tier': 'chief', 'positions-1-person': second.pk, 'positions-1-department': self.sound.pk,
+            'positions-1-lead': 'on'},
             follow=True)
         self.assertContains(response, 'Sound has 2 leads')
         self.assertEqual(self.event.positions.filter(areas__is_lead=True).count(), 2)
 
-    def test_an_unusual_choice_asks_why(self):
+    def test_a_chief_who_isnt_a_member_is_refused(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
-        row = {'tier': 'chief', 'person': person().pk, 'departments': [self.sound.pk]}
-        self.assertContains(self.post(row), 'Say why to go ahead')
-        self.assertEqual(self.post(dict(row, override_reason='Activation is on Monday')).status_code, 302)
-        self.assertEqual(self.event.positions.get().override_reason, 'Activation is on Monday')
+        outsider = person()
+        row = {'tier': 'chief', 'person': outsider.pk, 'department': self.sound.pk}
+        self.assertContains(self.post(row), "can&#x27;t be a crew chief")
+        self.assertFalse(self.event.positions.exists())
+        self.assertEqual(self.post(dict(row, tier='assigned')).status_code, 302)
+        Group.objects.create(name='Alumni').user_set.add(outsider)
+        self.assertEqual(self.post({'tier': 'chief', 'person': outsider.pk, 'department': self.lighting.pk}).status_code,
+                         302)
 
     def test_a_group(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
@@ -337,7 +350,7 @@ class PositionPageTests(Categories, ViewTestCase):
         groups.join(self.event, group, self.user)
         url = reverse('events:group-positions', args=[group.pk])
         self.assertOk(self.client.get(url))
-        self.post({'tier': 'named', 'roles': [role('LD').pk], 'person': self.user.pk}, url=url)
+        self.post({'tier': 'assigned', 'role': 'LD', 'person': self.user.pk}, url=url)
         copy = self.event.positions.get()
         self.assertEqual((copy.person, copy.job, copy.departments), (self.user, 'LD', 'Lighting'))
 
@@ -430,7 +443,7 @@ class CheckInTests(Categories, ViewTestCase):
         self.assertContains(self.client.get(self.checkin), 'no events available')
         crew_row(event=self.event, roles=['A1'], person=self.user)
         self.assertEqual(self.check_in().status_code, 302)
-        self.assertEqual(list(CrewAttendanceRecord.objects.get().position.roles.all()), [role('A1')])
+        self.assertEqual(CrewAttendanceRecord.objects.get().position.role, 'A1')
 
     def test_one_open_check_in(self):
         crew.check_in(self.user, self.event)
@@ -742,18 +755,3 @@ class ShareHoursTests(Categories, ViewTestCase):
         crew.share_out(self.event, self.user, {self.sound: 1, self.lighting: 1})
         self.assertEqual({(row.service, row.hours, row.typed_by) for row in Hours.objects.all()},
                          {(service, 1, self.user), (None, 1, self.user)})
-
-
-class ReasonTests(Categories, ViewTestCase):
-    def test_the_reason_goes_with_the_person_it_was_about(self):
-        from events.forms import PositionForm
-        Group.objects.create(name='Active')
-        outsider, member = UserFactory.create(), UserFactory.create()
-        member.groups.add(Group.objects.get(name='Active'))
-        event = on_now()
-        position = crew_row(event=event, tier='chief', person=outsider,
-                                           override_reason='Nobody else could')
-        form = PositionForm(event, data={'tier': 'chief', 'person': member.pk, 'note': '', 'departments': [self.lighting.pk],
-                                         'override_reason': 'Nobody else could'}, instance=position)
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.save().override_reason, '')

@@ -81,7 +81,7 @@ def group_positions(request, id):
         for position in formset.save(commit=False):
             saved.append((position, position.pk is None))
             position.save()
-        formset.save_m2m()  # the roles and departments, which the copies take
+        formset.save_m2m()  # the parts and departments, which the copies take
         for position, new in saved:
             crew.save_group_position(position, old_person=before.get(position.pk), new=new)
         for position in formset.deleted_objects:

@@ -22,7 +22,7 @@
                         <div class="lnl-row-when"><span class="lnl-day">{{ event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span></div>
                         <div class="lnl-row-main">
                             <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ instance|projection_word:films }}
-                            <div class="lnl-row-meta">{{ event.location }}{% if instance.note %} · {{ instance.note }}{% endif %}</div>
+                            <div class="lnl-row-meta">{{ event.location }}</div>
                         </div>
                         <div class="lnl-row-actions">
                             {% if event.approved and event.datetime_end < now %}

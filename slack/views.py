@@ -82,7 +82,7 @@ def welcome_message():
 
 def cc_add_notification(position):
     """
-    Blocks for the notice that someone is on an event's crew, as a crew chief or named crew.
+    Blocks for the notice that someone is on an event's crew, as a crew chief or assigned crew.
     Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
 
     :param position: their crew row, a ``Position``

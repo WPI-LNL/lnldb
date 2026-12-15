@@ -1,4 +1,4 @@
-"""Tells a person when they are put on an event's crew. Crew chiefs and named crew alike get an email with the workorder
+"""Tells a person when they are put on an event's crew. Crew chiefs and assigned crew alike get an email with the workorder
 PDF and a calendar invite, a Slack message, or both, as their preferences say, since both are expected to show up. A
 place on a whole group's crew is one short message about the group, not one for each of its events."""
 from django.db.models.signals import post_save, pre_save
@@ -48,9 +48,14 @@ def tell_crew_member(position):
 
 @receiver(pre_save, sender=Position)
 def remember_who_had_it(sender, instance, raw=False, **kwargs):
-    """Notice whether a position is about to go to someone new."""
+    """Notice whether a position is about to go to someone new. Someone who already has another row on the same event or
+    group (another department) has had the workorder and invite, so they aren't told again."""
     before = None if instance.pk is None else sender.objects.filter(pk=instance.pk).values_list('person', flat=True).first()
     instance._new_person = not raw and instance.person_id is not None and instance.person_id != before
+    if instance._new_person:
+        same = sender.objects.filter(person=instance.person_id).exclude(pk=instance.pk)
+        same = same.filter(event=instance.event_id) if instance.event_id else same.filter(group=instance.group_id)
+        instance._new_person = not same.exists()
 
 
 @receiver(post_save, sender=Position)
@@ -68,8 +73,6 @@ def tell_position(sender, instance, **kwargs):
 
 def tell_group_member(position, group):
     """Tell someone they are on the crew of every event in a group, in one short message. Its words are worked out once
-    the change is saved, so they name the roles given with it."""
+    the change is saved, so they name the role given with it."""
     words = "You are %s for every event in %s." % (position.job, group.name)
-    if position.note:
-        words += " " + position.note
     tell([position.person], "%s for %s" % (position.job, group.name), "%s\n\n%s" % (words, link_to(group)))

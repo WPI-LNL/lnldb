@@ -85,14 +85,14 @@ class InterestTests(ViewTestCase):
         for someone in (active, other):
             PositionInterest.objects.create(position=self.lead, person=someone)
         first, second = interest.candidates(self.lead)
-        self.assertEqual((first['person'], first['times'], first['cautions']), (active, 2, []))
+        self.assertEqual((first['person'], first['times'], first['cannot']), (active, 2, ''))
         self.assertEqual([str(position.event) for position in first['week']], ['Other show'])
-        self.assertEqual(len(second['cautions']), 1)
+        self.assertIn("can't be a crew chief", second['cannot'])
 
         self.assertContains(self.client.get(self.page), '2 interested')
         url = reverse('events:position-candidates', args=[self.lead.pk])
         self.assertContains(self.client.get(url), 'Other show')
-        self.assertContains(self.client.post(url, {'person': other.pk}), 'Say why to go ahead')
+        self.assertContains(self.client.post(url, {'person': other.pk}), 'Select a valid choice')
         mail.outbox = []
         with self.captureOnCommitCallbacks(execute=True):
             self.assertRedirects(self.client.post(url, {'person': active.pk}), self.page)
@@ -150,6 +150,6 @@ class InterestTests(ViewTestCase):
         wanted = crew_row(event=self.event, roles=['A1'])
         self.assertEqual(interest.assign(wanted, engineer), own)
         own.refresh_from_db()
-        self.assertEqual((own.tier, sorted(role.name for role in own.roles.all())), ('named', ['A1', 'A2']))
+        self.assertEqual((own.tier, own.role), ('assigned', 'A2'))  # same department: theirs keeps its own role
         self.assertFalse(Position.objects.filter(pk=wanted.pk).exists())
         self.assertEqual(interest.assign(self.lead, engineer).tier, 'chief')

@@ -448,10 +448,10 @@ def viewevent(request, id):
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)
     context['positions'] = list(event.positions.select_related('person').prefetch_related(
-        'occurrences', 'roles', 'areas__category'))
+        'occurrences', 'areas__category'))
     came = {row.person.pk: row for row in crew.turnout(event)} if isinstance(event, Event2019) else {}
     context['chief_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if row.is_chief]
-    context['named_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if not row.is_chief]
+    context['assigned_rows'] = [(row, came.get(row.person_id)) for row in context['positions'] if not row.is_chief]
     context['stagehand_rows'] = [(signup, came.get(signup.person_id)) for signup in
                                  event.signups.select_related('person').prefetch_related('occurrences')]
     context['walk_ups'] = [row for row in came.values() if row.who == 'walk-up']

@@ -183,7 +183,7 @@ class CopyTests(ViewTestCase):
         self.assertEqual([event.billing_org for event in events], [group.payer] * 2)
         for event in events:
             self.assertCountEqual([position.job for position in event.positions.all()], ['Crew chief', 'LD'])
-            self.assertEqual(event.positions.get(roles__name='LD').from_group, copy.positions.get())
+            self.assertEqual(event.positions.get(role='LD').from_group, copy.positions.get())
 
     def test_a_copy_of_a_group_leaves_each_event_where_it_was(self):
         harrington, alden = LocationFactory.create(name='Harrington'), LocationFactory.create(name='Alden')

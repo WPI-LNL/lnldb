@@ -1359,35 +1359,37 @@ class EditHoursForm(forms.ModelForm):
 
 
 class PositionForm(forms.ModelForm):
-    """One person on the crew of an event, or of a group: crew chief or named crew, their jobs and departments, and when
-    they are called. Leave the person empty while somebody is still wanted. Each row covers at least one department; a
-    role puts them in its own. Someone a chief's tier or a role isn't meant for (``events.crew.assignment_cautions``)
-    needs a reason."""
+    """One person in one department of the crew of an event, or of a group: crew chief or assigned crew, their job as free
+    text, whether they lead the department, and when they are called. Leave the person empty while somebody is still
+    wanted. Someone in two departments has two rows. A crew chief must be an active member, alumni or an officer
+    (``events.crew.may_be_chief``); there is no way round it."""
     person = AutoCompleteSelectField('Users', required=False)
-    roles = forms.ModelMultipleChoiceField(queryset=CrewRole.objects.none(), required=False,
-                                           widget=forms.CheckboxSelectMultiple, label="Roles")
-    departments = forms.ModelMultipleChoiceField(queryset=Category.objects.all(), required=False,
-                                                 widget=forms.CheckboxSelectMultiple, label="Departments")
-    leads = forms.ModelMultipleChoiceField(queryset=Category.objects.all(), required=False,
-                                           widget=forms.CheckboxSelectMultiple, label="Lead of",
-                                           help_text="Who is in charge of a department. Crew chiefs only, and only a label.")
+    department = forms.ModelChoiceField(queryset=Category.objects.all(), label="Department", required=False,
+                                        widget=forms.Select(attrs={'data-crew-department': ''}))
+    role = forms.CharField(max_length=64, required=False, label="Role",
+                           widget=forms.TextInput(attrs={'list': 'crew-roles', 'data-crew-role': '',
+                                                         'autocomplete': 'off'}),
+                           help_text="Their job, such as LD or A1. Type anything; the suggestions are for the "
+                                     "department picked.")
+    lead = forms.BooleanField(required=False, label="Lead",
+                              help_text="In charge of the department. Crew chiefs only, and only a label.")
     call_time = forms.SplitDateTimeField(required=False, label="Call time",
                                          help_text="Optional. Leave it empty when nobody gave them a time.")
 
     class Meta:
         model = Position
-        fields = ('tier', 'person', 'roles', 'departments', 'leads', 'note', 'call_time', 'occurrences',
-                  'override_reason')
+        fields = ('tier', 'person', 'department', 'role', 'lead', 'call_time', 'occurrences')
         widgets = {'occurrences': forms.CheckboxSelectMultiple}
 
     def __init__(self, parent, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        held = self.instance.roles.all() if self.instance.pk else CrewRole.objects.none()
-        self.fields['roles'].queryset = CrewRole.objects.filter(Q(active=True) | Q(pk__in=held)).distinct()
         if self.instance.pk:
-            areas = list(self.instance.areas.select_related('category'))
-            self.initial['departments'] = [area.category for area in areas]
-            self.initial['leads'] = [area.category for area in areas if area.is_lead]
+            area = self.instance.areas.select_related('category').first()
+            if area is not None:
+                self.initial['department'] = area.category
+                self.initial['lead'] = area.is_lead
+        else:
+            self.initial.setdefault('tier', Position.CHIEF)  # most rows added are crew chiefs
         parts = EventOccurrence.objects.filter(event=parent.pk) if isinstance(parent, BaseEvent) \
             else EventOccurrence.objects.none()
         if isinstance(parent, EventGroup):
@@ -1399,60 +1401,69 @@ class PositionForm(forms.ModelForm):
         else:
             del self.fields['occurrences']
 
+    def has_changed(self):
+        """A new row left alone isn't a row, even though it starts as a crew chief."""
+        if not self.instance.pk:
+            return any(name != 'tier' and name in self.changed_data for name in self.fields)
+        return super().has_changed()
+
     def clean(self):
-        from events.crew import assignment_cautions
+        from events.crew import NOT_A_CHIEF, may_be_chief
         cleaned = super().clean()
         if self.cleaned_data.get('DELETE') or not self.has_changed() and not self.instance.pk:
             return cleaned
-        tier, roles = cleaned.get('tier'), list(cleaned.get('roles') or ())
-        departments = list(cleaned.get('departments') or ())
-        leads = list(cleaned.get('leads') or ())
-        if leads and tier != Position.CHIEF:
-            self.add_error('leads', "Only a crew chief can be the lead of a department.")
-        # A role, or leading a department, puts them in it.
-        for category in [role.category for role in roles if role.category_id] + leads:
-            if category not in departments:
-                departments.append(category)
-        if not departments:
-            self.add_error('departments', "Pick at least one department.")
-        cleaned['departments'], cleaned['leads'] = departments, leads
-        cautions = assignment_cautions(tier, roles, cleaned.get('person'))
-        if not cautions:
-            cleaned['override_reason'] = ''  # whoever it was about doesn't have it any more, or it isn't needed
-        elif not cleaned.get('override_reason'):
-            self.add_error('override_reason', ' '.join(caution.text for caution in cautions) + ' Say why to go ahead.')
+        tier, role = cleaned.get('tier'), (cleaned.get('role') or '').strip()
+        cleaned['role'] = role
+        if cleaned.get('department') is None and role:
+            # A role that is one of the suggestions knows its department.
+            suggestion = CrewRole.objects.filter(name__iexact=role).select_related('category').first()
+            cleaned['department'] = suggestion.category if suggestion else None
+        if cleaned['department'] is None:
+            self.add_error('department', "Pick a department.")
+        if cleaned.get('lead') and tier != Position.CHIEF:
+            self.add_error('lead', "Only a crew chief can be the lead of a department.")
+        person = cleaned.get('person')
+        if tier == Position.CHIEF and person is not None and not may_be_chief(person):
+            self.add_error('person', NOT_A_CHIEF % person)
         return cleaned
 
     def _save_m2m(self):
-        """The roles and parts as a form saves them, then the departments, which are rows of their own."""
-        from events.crew import set_areas
+        """The parts as a form saves them, then the department, which is a row of its own."""
+        from events.crew import set_area
         super()._save_m2m()
-        set_areas(self.instance, self.cleaned_data['departments'], self.cleaned_data['leads'])
+        set_area(self.instance, self.cleaned_data['department'], self.cleaned_data.get('lead', False))
 
 
 class CrewFormSet(forms.BaseInlineFormSet):
-    """The crew of an event or a group. Each person is on it once."""
+    """The crew of an event or a group. A person is in each department once; someone in two departments has two rows."""
 
     def clean(self):
         seen = set()
         for form in self.forms:
             data = getattr(form, 'cleaned_data', None)
-            if not data or data.get('DELETE') or not data.get('person'):
+            if not data or data.get('DELETE') or not data.get('person') or not data.get('department'):
                 continue
-            if data['person'].pk in seen:
-                raise ValidationError("%s is on the crew twice. Give them one row with both jobs." % data['person'])
-            seen.add(data['person'].pk)
+            key = (data['person'].pk, data['department'].pk)
+            if key in seen:
+                raise ValidationError("%s is in %s twice. Give them one row there." % (data['person'], data['department']))
+            seen.add(key)
         super().clean()
+
+    def role_suggestions(self):
+        """The suggested roles (``CrewRole``, edited in the admin) for the page's list of suggestions, in their order:
+        each one's name and the department it is for, or None for every department. The page offers a row the ones
+        for its department."""
+        return [{'name': role.name, 'department': role.category_id} for role in CrewRole.objects.filter(active=True)]
 
 
 class ChooseForm(forms.Form):
-    """Which of the people who asked for a wanted crew row gets it. Someone it isn't meant for needs a reason."""
+    """Which of the people who asked for a wanted crew row gets it. Only those who can have it are offered: someone who
+    can't be a crew chief isn't offered a chief's row."""
     person = forms.ChoiceField(label="Give it to", widget=forms.RadioSelect)
-    reason = forms.CharField(max_length=255, required=False, label="Reason, if asked")
 
     def __init__(self, *args, people, **kwargs):
         super().__init__(*args, **kwargs)
-        self.people = {str(candidate['person'].pk): candidate for candidate in people}
+        self.people = {str(candidate['person'].pk): candidate for candidate in people if not candidate['cannot']}
         self.fields['person'].choices = [(pk, str(candidate['person'])) for pk, candidate in self.people.items()]
         self.helper = FormHelper()
         self.helper.form_tag = False
@@ -1462,9 +1473,6 @@ class ChooseForm(forms.Form):
         candidate = self.people.get(cleaned.get('person'))
         if candidate:
             cleaned['person'] = candidate['person']
-            if candidate['cautions'] and not cleaned.get('reason'):
-                self.add_error('reason', ' '.join(caution.text for caution in candidate['cautions'])
-                               + ' Say why to go ahead.')
         return cleaned
 
 

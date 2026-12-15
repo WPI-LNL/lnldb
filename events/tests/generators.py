@@ -154,20 +154,22 @@ class LeadFactory(DjangoModelFactory):
     @classmethod
     def _create(cls, model_class, *args, crew_chief=None, departments=(), **kwargs):
         position = super()._create(model_class, *args, person=crew_chief, tier=Position.CHIEF, **kwargs)
-        for category in departments:
+        for category in departments[:1]:  # one department per crew row
             position.areas.create(category=category)
         return position
 
 
-def crew_row(tier=Position.NAMED, roles=(), departments=(), leads=(), **values):
-    """A crew row with its roles (``CrewRole`` rows or their names) and departments, as the Edit crew page saves one: a
-    role puts it in its department, and so does leading one."""
-    position = Position.objects.create(tier=tier, **values)
-    roles = [CrewRole.objects.get(name=role) if isinstance(role, str) else role for role in roles]
-    position.roles.set(roles)
+def crew_row(tier=Position.ASSIGNED, roles=(), departments=(), leads=(), **values):
+    """A crew row with its role and its one department. ``roles`` are suggestion names or ``CrewRole`` rows, joined into
+    the free-text role; the department is the first of ``departments``, else the first role's, else the first of
+    ``leads``. It is the lead when it is in ``leads``."""
+    found = [CrewRole.objects.filter(name=role).first() if isinstance(role, str) else role for role in roles]
+    names = [role if isinstance(role, str) else role.name for role in roles]
+    position = Position.objects.create(tier=tier, role=', '.join(names), **values)
     leads = list(leads)
-    for category in dict.fromkeys([*departments, *(role.category for role in roles if role.category_id), *leads]):
-        position.areas.create(category=category, is_lead=category in leads)
+    candidates = [*departments, *(role.category for role in found if role is not None and role.category_id), *leads]
+    if candidates:
+        position.areas.create(category=candidates[0], is_lead=candidates[0] in leads)
     return position
 
 

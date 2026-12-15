@@ -10,10 +10,10 @@ Three ways to be on an event
 
 - **Crew chiefs** are in charge. Each covers one or more departments, such as lighting or sound, and one of them may be
   marked the lead of a department so everyone knows who to ask.
-- **Named crew** are people who have to be there for a job, such as the LD or an A2.
+- **Assigned crew** are people who have to be there for a job, such as the LD or an A2.
 - **Stagehands** are everyone else who comes to help. Sign up so the chiefs know to expect you, or just turn up.
 
-Ask to be a chief or named crew
+Ask to be a chief or assigned crew
 -------------------------------
 
 `Events` > `Open positions` lists what is still wanted, such as "Crew chief, Sound" or "A2 (Sound)". Click `I'm
@@ -61,19 +61,20 @@ For crew chiefs
 
 On the event's `Crew` tab:
 
-- `Edit crew` is who is on it: one row per person. Pick `Crew chief` or `Named crew`, the person, their departments and
-  any roles (a role ticks its department for you). Leave the person empty while somebody is still wanted. The call time is
-  optional. Tick `Lead of` for the chief in charge of a department; it is only a label, and saving warns if a department
-  has two. Putting someone who isn't active on as a chief, or giving a role to someone without its training, asks for a
-  reason.
+- `Edit crew` is who is on it: one row per person and department. A new row starts as `Crew chief`; change it to
+  `Assigned crew` if they aren't in charge. Pick the person and the department, and type their role, or pick one of the
+  suggestions for that department (a suggestion picks its department for you if you haven't). Someone in two departments
+  gets two rows. Leave the person empty while somebody is still wanted. The call time is optional. Tick `Lead` for the
+  chief in charge of the department; it is only a label, and saving warns if a department has two. Only active members,
+  alumni and officers can be crew chiefs.
 - Every crew chief writes a report, lead or not, and any chief can change the whole crew.
-- The tab lists the chiefs, the named crew, the stagehands who signed up and anyone who walked up, each with whether they
+- The tab lists the chiefs, the assigned crew, the stagehands who signed up and anyone who walked up, each with whether they
   came: here, came with their hours, or didn't check in once check-in has closed.
 - `When did they leave?` answers for someone who never checked out. `Remove` takes away a check-in that shouldn't be
   there.
 - `Edit hours` is for correcting hours, or typing them for someone who never checked in.
 
-Named crew can edit the files and notes for their own departments from the event's page.
+Assigned crew can edit the files and notes for their own departments from the event's page.
 
 For exec
 --------

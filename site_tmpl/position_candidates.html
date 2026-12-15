@@ -24,7 +24,7 @@
                     <tr>
                         <td data-label="Name"><a href="{% url 'accounts:detail' candidate.person.pk %}">{{ candidate.person }}</a>
                             <div class="small text-body-secondary">asked {{ candidate.interest.asked_on|when }}</div>
-                            {% for caution in candidate.cautions %}<div><span class="lnl-tag lnl-tag-warn">{{ caution.text }}</span></div>{% endfor %}</td>
+                            {% if candidate.cannot %}<div><span class="lnl-tag lnl-tag-warn">{{ candidate.cannot }}</span></div>{% endif %}</td>
                         <td data-label="Done it before">{{ candidate.times }} time{{ candidate.times|pluralize }}</td>
                         <td data-label="That week">{% for other in candidate.week %}<div>{{ other.job }}, {{ other.event }}</div>{% endfor %}{% for signup in candidate.coming %}<div>Coming to {{ signup.event }}</div>{% endfor %}{% if not candidate.week and not candidate.coming %}Nothing else{% endif %}</td>
                         <td data-label="Valid trainings">{{ candidate.trainings|join:", "|or_dash }}</td>

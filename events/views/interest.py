@@ -83,7 +83,7 @@ def choose(request, position_id):
             person = form.cleaned_data['person']
             job, event = interest.describe(position), position.event
             set_revision_comment('%s is %s' % (person, job), None)
-            interest.assign(position, person, form.cleaned_data['reason'])
+            interest.assign(position, person)
             event.save()  # saving the event gives the change a revision in its history
             messages.success(request, "%s is %s for %s, and has been told." % (person, job, event))
             return HttpResponseRedirect(reverse('events:open-positions'))

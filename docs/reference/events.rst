@@ -16,11 +16,11 @@ Words used here
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
 - **One-off**: a charge or credit typed in for one event (``EventArbitrary``).
 - **Rental**: gear hired from outside and passed on to the client (``Rental``).
-- **Crew row**: one person on an event's crew (``Position``): a crew chief or named crew, with the departments they cover
+- **Crew row**: one person on an event's crew (``Position``): a crew chief or assigned crew, with the departments they cover
   and their roles, or nobody yet while the row is **wanted**.
 - **Crew chief** (CC): someone in charge of an event, a crew row whose tier is chief. The **lead** of a department is a
   crew chief marked as in charge of it, which is only a label.
-- **Named crew**: someone expected to show up who isn't a chief, such as the LD or an A2.
+- **Assigned crew**: someone expected to show up who isn't a chief, such as the LD or an A2.
 - **Role**: a job such as LD or A1 (``CrewRole``), in one department.
 - **Stagehand**: anyone else, who says they're coming (``CrewSignup``) or just turns up and checks in. They have no row.
 - **CC report**: a crew chief's write-up after the event (``CCReport``). A **crew note** (``CrewNote``) is anyone else's.
@@ -147,37 +147,42 @@ Crew
 **The crew.** Three tiers, decided in ``docs/plans/crew.md``:
 
 - A **crew chief** is in charge. Every chief owes a report and has a chief's rights on the whole event (the table under
-  "Who can do what"), lead or not. A chief should be an active member; anyone else needs a reason.
-- **Named crew** are expected to show up for a job. They see the event and edit the files and service notes of their own
+  "Who can do what"), lead or not. A chief must be an active member, alumni or an officer (``crew.may_be_chief``, the same
+  groups the old crew chief picker offered). There is no way round it: anyone else is refused.
+- **Assigned crew** are expected to show up for a job. They see the event and edit the files and service notes of their own
   departments (``crew_views.my_area``), nothing else.
 - **Stagehands** have no row. They sign up (``CrewSignup``), saying which parts they're coming to, or just turn up. Signing
   up opens as soon as they can see the event, before it is confirmed, and closes once it is over or called off
   (``crew.can_sign_up``).
 
-Each chief or named crew member has one crew row per event (``Position``): its tier, the person or nobody while wanted, its
-roles, its departments (``PositionArea``), a note, an optional call time and the occurrences it is called for. Every row
-covers at least one department; giving someone a role puts them in its department. Roles (``CrewRole``) are edited in the
-admin, each with its department and an optional training. Code reads the tier and the departments, never a role's name.
+Each chief or assigned crew member has one crew row per department (``Position``): its tier, the person or nobody while
+wanted, its role, its one department (a single ``PositionArea``), whether they lead it, an optional call time and the
+occurrences it is called for. Someone in two departments has two rows; the same person twice in one department is
+refused by the form, since the department is in a table of its own and the database can't. The role is free text. The
+roles in the admin (``CrewRole``) are only suggestions: the *Edit crew* page offers a row those for its department and
+those for every department (``static/js/crew-form.js``). A typed role that matches one by name, in any case, fills in
+the department when none was picked. Nothing checks a role against trainings. Code reads the tier and the department,
+never a role.
 
 - Officers and any of the event's chiefs change the whole crew (``events.assign_positions``), on the *Edit crew* page.
-- A chief can be ticked as the **lead** of any department they cover. It is only a label, shown on the Crew tab, the
+- A chief can be ticked as the **lead** of their row's department. It is only a label, shown on the Crew tab, the
   event list, the meeting page and the workorder, to say who is in charge of that department. There is no limit, but
   saving warns when a department has two leads (``crew.double_leads``).
-- Putting someone who isn't active on as a chief, or giving a role to someone without its training, asks for a reason,
-  kept on the row.
+- A new row starts as a crew chief.
 - *Needs a chief* (``crew.chief_gaps``, ``lists.needs_chief``) means the event has no chief, books a department no chief
   covers, or has a chief row still wanted. The event page, the list and the daily email all use it.
 - The crew of a group is copied to each of its events. A later change to the group's person follows to the events that
-  still had the old one. Someone already on an event's own crew keeps their own row.
-- Being put on an event's crew sends chiefs and named crew alike an email with the workorder and a calendar invite, a
+  still had the old one. Someone already in that department of an event's own crew keeps their own row there.
+- Being put on an event's crew sends chiefs and assigned crew alike an email with the workorder and a calendar invite, a
   Slack message, or both, as their preferences say (``events/signals.py``). A place on a group's crew is one short
-  message.
+  message. A second row for the same person (another department) sends nothing more.
 
 ``event.chiefs`` is the event's crew chiefs, and ``crew.chiefs_of(user)`` what someone is chief of. Old crew chiefs were
-moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead, with their old setup
-place left in the note.
+moved over by events migration 0056 as chiefs of the category their note named, not ticked as lead. Migration 0061 split every row covering several departments into one row per department, with
+the role names of that department as its text; the first department keeps the row's hours, check-ins and interest. Migration 0063 dropped the crew row's note and
+override reason and the suggested role's training. Migrations 0064 and 0065 renamed the named crew tier to assigned crew, stored as ``assigned``.
 
-**Who came** (``crew.turnout``) is on the Crew tab: every chief, named crew member and stagehand who signed up, and
+**Who came** (``crew.turnout``) is on the Crew tab: every chief, assigned crew member and stagehand who signed up, and
 anyone who walked up and checked in, each with whether they are here, came (and their hours), or didn't check in once
 check-in has closed. It is worked out from the check-ins and hours, never stored, and nobody marks a no-show.
 
@@ -185,8 +190,9 @@ check-in has closed. It is worked out from the check-ins and hours, never stored
 for each department it books that no chief covers. Asking for a missing chief makes the wanted row. Members ask with a
 note, and see only their own asking. People with ``events.see_crew_interest`` (exec and AVPs) see who asked, how often
 each has done the job, what else they are on that week and their valid trainings, and give it to one of them, which takes
-``events.assign_positions``. Someone already on the event's crew keeps their row, which takes the wanted row's tier,
-roles and departments. Filling a row, from here or anywhere else, closes the asking. The board is the same list full
+``events.assign_positions``. Someone who can't be a crew chief is marked and can't be given a chief's row. Someone already in the same department of the event's crew keeps their row, which takes
+the wanted row's tier, its role if theirs has none, and its lead tick; someone in another department gets it as a second
+row. Filling a row, from here or anywhere else, closes the asking. The board is the same list full
 screen for a general body meeting, and names nobody.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
@@ -418,7 +424,7 @@ The ties, in short:
      - Gets on that event or client
    * - Crew chief
      - View, edit text and times, attachments, reports, hours, the whole crew, billing details, charges, sensitive notes
-   * - Named crew
+   * - Assigned crew
      - View, and the files and service notes of their departments
    * - Contact, submitter, client's associated people
      - View, edit text and times, attachments, fund and billing details. The contact and the client's people

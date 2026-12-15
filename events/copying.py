@@ -151,26 +151,23 @@ def _copy_lines(event, copy):
 
 
 def _copy_crew_row(position, person, **where):
-    """A copy of a crew row, for ``person`` or wanted: its tier, the roles still offered, and its departments."""
-    new = Position(tier=position.tier, person=person, note=position.note, **where)
+    """A copy of a crew row, for ``person`` or wanted: its tier, role, department and lead tick."""
+    new = Position(tier=position.tier, person=person, role=position.role, **where)
     new.told_with_group = True  # each person is told once about all their copies
     new.save()
-    new.roles.set([role for role in position.roles.all() if role.active])
-    crew.set_areas(new, [area.category for area in position.areas.all()],
-                   [area.category for area in position.areas.all() if area.is_lead])
+    crew.copy_area(position, new)
     return new
 
 
 def _keeps(position, person):
-    """Whether a copy keeps the person. Someone who shouldn't have the job any more, because they aren't active or their
-    training ran out, leaves it wanted."""
-    return person is not None and person.is_active and not crew.assignment_cautions(
-        position.tier, [role for role in position.roles.all() if role.active], person)
+    """Whether a copy keeps the person. Someone who can't have the job any more (their account is off, or a crew chief
+    who is no longer an active member, alumni or an officer) leaves it wanted."""
+    return person is not None and person.is_active and (not position.is_chief or crew.may_be_chief(person))
 
 
 def _copy_positions(event, copy, days, what, parts, positions_from):
     """Its crew, wanted or with their people."""
-    for position in event.positions.select_related('person').prefetch_related('occurrences', 'roles', 'areas__category'):
+    for position in event.positions.select_related('person').prefetch_related('occurrences', 'areas__category'):
         person = position.person if what.positions == WITH_PEOPLE else None
         person = person if _keeps(position, person) else None
         new = _copy_crew_row(position, person, event=copy,
@@ -211,7 +208,7 @@ def copy_group(group, days, what, user, name):
                                          location=group.location, notes=group.notes if what.notes else '')
         positions = {}
         if what.positions:
-            for position in group.positions.select_related('person').prefetch_related('roles', 'areas__category'):
+            for position in group.positions.select_related('person').prefetch_related('areas__category'):
                 person = position.person if what.positions == WITH_PEOPLE else None
                 positions[position.pk] = _copy_crew_row(position, person if _keeps(position, person) else None,
                                                         group=copy)

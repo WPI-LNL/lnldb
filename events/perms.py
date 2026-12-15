@@ -14,7 +14,7 @@ Who gets what on an event (``BaseEvent``):
 
 - crew chiefs (``Position.tier``), lead of a department or not: view, edit text and times, attachments, reports,
   hours, billing details, charges and sensitive notes, and change the whole crew;
-- named crew (``positions__person``): view it and upload images, and edit the files and notes of the departments they
+- assigned crew (``positions__person``): view it and upload images, and edit the files and notes of the departments they
   cover;
 - the contact, the person who submitted it, and the client's associated people: view, edit text and times,
   attachments, reports, and fund and billing details;
@@ -107,7 +107,7 @@ class CrewChiefPermLogic(_PositionPermLogic):
 
 
 class PositionPermLogic(_PositionPermLogic):
-    """Everyone on the crew, named crew included, sees the event. Their own departments' files and notes are
+    """Everyone on the crew, assigned crew included, sees the event. Their own departments' files and notes are
     ``events.views.crew.my_area``."""
     perms = ('events.view_events', 'events.view_hidden_event', 'events.event_images')
 

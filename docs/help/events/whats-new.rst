@@ -24,8 +24,10 @@ need to be a member yet. Your hours are recorded when you check out, so check ou
 For crew chiefs
 ---------------
 
-**Each chief covers departments**, such as lighting and sound, and can be marked the lead of one so people know who to ask.
-Every chief writes a report and can change the whole crew. Add named crew, such as an LD or A1, under the event's `Crew`
+**Each chief covers a department**, such as lighting or sound, and can be marked its lead so people know who to ask.
+Someone in two departments has a row for each. Type any role; the ones offered are suggestions. Only active members,
+alumni and officers can be crew chiefs.
+Every chief writes a report and can change the whole crew. Add assigned crew, such as an LD or A1, under the event's `Crew`
 tab, which also shows who came.
 
 **Reports save themselves** as you type, and you can write one at any time. One report covers a whole group of shows if you led

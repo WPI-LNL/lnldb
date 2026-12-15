@@ -15,7 +15,7 @@
                 <p align="left" class="article-title">{{ subject }}</p>
                 <div align="left" class="article-content">
                 <p>{% if position.is_chief %}You've been added as a crew chief to the event {{ event.event_name }}.<br>
-You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}{% if position.note %} ({{ position.note }}){% endif %}.{% else %}You've been added to the crew of the event {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}{% if position.note %} ({{ position.note }}){% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}</p>
+You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of the event {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}</p>
 
                 <p>Please note that the attached Workorder PDF contains all services relating to the event, not just yours.</p>
 
