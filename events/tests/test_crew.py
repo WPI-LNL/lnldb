@@ -6,15 +6,14 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import checkin, crew, groups, jobs, workflow
-from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewRole, CrewSignup, EventAttachment,
-                           EventGroup, EventKind, Hours)
+from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewRole, CrewSignup, EventGroup, EventKind,
+                           Hours)
 from events.progress import chiefs_missing
 from events.states import State
 from events.lists import needs_chief
@@ -352,25 +351,6 @@ class PositionPageTests(Categories, ViewTestCase):
         self.post({'tier': 'assigned', 'role': 'LD', 'person': self.user.pk}, url=url)
         copy = self.event.positions.get()
         self.assertEqual((copy.person, copy.job, copy.departments), (self.user, 'LD', 'Lighting'))
-
-    def test_my_area(self):
-        url = reverse('events:my-area', args=[self.event.pk])
-        self.assertEqual(self.client.get(url).status_code, 403)
-        lights, desk = self.book(self.event, self.lighting), self.book(self.event, self.sound)
-        crew_row(event=self.event, roles=['A1'], person=self.user)
-        page = self.client.get(url)
-        self.assertEqual(list(page.context['notes'].services.values()), [desk])
-        data = {'service_%d' % desk.pk: '24 inputs', 'service_%d' % lights.pk: 'Not mine',
-                'attachments-TOTAL_FORMS': 1, 'attachments-INITIAL_FORMS': 0,
-                'attachments-0-attachment': SimpleUploadedFile('patch.txt', b'patch')}
-        self.assertEqual(self.client.post(url, dict(data, **{'attachments-0-for_service': lights.service_id})).status_code,
-                         200)
-        data['attachments-0-attachment'] = SimpleUploadedFile('patch.txt', b'patch')
-        self.client.post(url, dict(data, **{'attachments-0-for_service': desk.service_id}))
-        desk.refresh_from_db()
-        lights.refresh_from_db()
-        self.assertEqual((desk.detail, lights.detail), ('24 inputs', ''))
-        self.assertEqual(EventAttachment.objects.get().file_name, 'patch.txt')
 
     def test_signing_up_as_a_stagehand(self):
         url = reverse('events:sign-up', args=[self.event.pk])

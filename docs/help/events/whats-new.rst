@@ -33,8 +33,8 @@ tab, which also shows who came.
 **Reports save themselves** as you type, and you can write one at any time. One report covers a whole group of shows if you led
 all of them. Reminders come the day after, then weekly for three weeks. See :doc:`cc-report`.
 
-**The workorder has a last page** with the schedule, who does what, the patch and the pull list. Fill the last two in on the
-event's `Files` tab.
+**The workorder has a last page** with the schedule, who does what and the pull list. Fill the pull list in on the
+event's `Files` tab, split by where each thing is kept, and tap a line to tick it off as you pull it.
 
 For officers
 ------------

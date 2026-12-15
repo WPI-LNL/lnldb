@@ -27,7 +27,7 @@ from accounts.models import UserPreferences
 from data.views import serve_file
 from emails.generators import (EventEmailGenerator)
 from events.forms import (
-    AttachmentForm, CrewAssign, ExtraForm, RentalForm, MKHoursForm,
+    AttachmentForm, CrewAssign, ExtraForm, PullItemForm, RentalForm, MKHoursForm,
                           WorkdayForm, EventLocationForm,
                           EventLocationFormSet, EventOccurrenceForm, HoursFormSet
 )
@@ -460,7 +460,10 @@ def viewevent(request, id):
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
     context['on_crew'] = crew.on_crew(request.user, event)
-    context['my_areas'] = crew.areas_of(request.user, event)
+    context['pull_places'] = crew.pull_list_by_place(event)
+    context['can_pull'] = context['on_crew'] and not event.closed
+    if context['can_pull']:
+        context['pull_form'] = PullItemForm.for_adding(event)
     if reports.is_chief(request.user, event):
         context['my_report_url'] = reports.write_url(event=event)
     context['can_note'] = reports.may_note(request.user, event)

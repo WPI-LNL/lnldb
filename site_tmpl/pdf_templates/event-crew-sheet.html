@@ -1,7 +1,7 @@
 {% load tz %}
 {% load lnldb_tags %}
 {% comment %}
-    The workorder's last page: when each part of the event is and where, who does what, the patch and the pull list. Only
+    The workorder's last page: when each part of the event is and where, who does what and the pull list. Only
     drawn when the event has one of them (pdfs.views.get_category_data).
 {% endcomment %}
 <div class="heading"><center>{{ event.event_name }}</center></div>
@@ -23,21 +23,15 @@
         {% endfor %}
     </table>
 {% endif %}
-{% if event.patch.exists %}
-    <h3>Patch</h3>
-    <table>
-        <tr><th align="left" width="12%">Channel</th><th align="left" width="28%">Source</th><th align="left" width="20%">Mic or DI</th><th align="left" width="15%">Stand</th><th align="left" width="25%">Note</th></tr>
-        {% for row in event.patch.all %}
-            <tr><td>{{ row.channel }}</td><td>{{ row.source }}</td><td>{{ row.input }}</td><td>{{ row.stand }}</td><td>{{ row.note }}</td></tr>
-        {% endfor %}
-    </table>
-{% endif %}
-{% if event.pull_list.exists %}
+{% if pull_places %}
     <h3>Pull list</h3>
-    <table>
-        <tr><th align="left" width="10%">Pulled</th><th align="left" width="10%">How many</th><th align="left" width="45%">What</th><th align="left" width="35%">Note</th></tr>
-        {% for row in event.pull_list.all %}
-            <tr><td>[{% if row.pulled %}x{% else %}&nbsp;&nbsp;{% endif %}]</td><td>{{ row.quantity }}</td><td>{{ row.item }}</td><td>{{ row.note }}</td></tr>
-        {% endfor %}
-    </table>
+    {% for group in pull_places %}
+        <p><b>From {{ group.place|default:"a place not said" }}</b></p>
+        <table>
+            <tr><th align="left" width="10%">Pulled</th><th align="left" width="10%">How many</th><th align="left" width="45%">What</th><th align="left" width="35%">Note</th></tr>
+            {% for row in group.rows %}
+                <tr><td>[{% if row.pulled %}x{% else %}&nbsp;&nbsp;{% endif %}]</td><td>{{ row.quantity }}</td><td>{{ row.item }}</td><td>{{ row.note }}</td></tr>
+            {% endfor %}
+        </table>
+    {% endfor %}
 {% endif %}

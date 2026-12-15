@@ -18,8 +18,8 @@ from django.utils import timezone
 from events import crew
 from events.making import prepare, settle
 from events.models import (BaseEvent, Event2019, EventAttachment, EventGroup, EventLocation, EventOccurrence,
-                           EventArbitrary, ExtraInstance, Position, Rental, ServiceAnswer, ServiceInstance,
-                           ServicePrice)
+                           EventArbitrary, ExtraInstance, Position, PullItem, Rental, ServiceAnswer,
+                           ServiceInstance, ServicePrice)
 from events.states import OFF, State
 from events.tell import link_to, tell as send
 from events.visibility import is_hidden
@@ -179,14 +179,9 @@ def _copy_positions(event, copy, days, what, parts, positions_from):
 
 
 def _copy_files(event, copy):
-    """Copies of its files, so deleting one event's leaves the other's, and of its patch and pull list. Photos stay with
-    the event they are of."""
-    for row in event.patch.all():
-        row.pk, row.event = None, copy
-        row.save()
-    for row in event.pull_list.all():
-        row.pk, row.event, row.pulled = None, copy, False
-        row.save()
+    """Copies of its files, so deleting one event's leaves the other's, and of its pull list. Photos stay with the event
+    they are of."""
+    copy_pull_list(event, copy)
     for attachment in event.attachments.exclude(type__is_photo=True):
         try:
             contents = None
@@ -199,6 +194,15 @@ def _copy_files(event, copy):
             event=copy, attachment=contents, link=attachment.link, note=attachment.note, type=attachment.type,
             externally_uploaded=attachment.externally_uploaded, uploaded_by=attachment.uploaded_by)
         new.for_service.set(attachment.for_service.all())
+
+
+def copy_pull_list(source, event):
+    """Add another event's pull list to this one's, unticked, after any lines it has. Returns how many lines came."""
+    rows = list(source.pull_list.all())
+    for row in rows:
+        row.pk, row.event, row.pulled = None, event, False
+    PullItem.objects.bulk_create(rows)
+    return len(rows)
 
 
 def copy_group(group, days, what, user, name):

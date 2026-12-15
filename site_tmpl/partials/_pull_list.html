@@ -1,0 +1,30 @@
+{% load lnldb_tags %}
+{% comment %}
+    An event's pull list on its Files tab, one list for each place the gear is pulled from (events.crew.pull_list_by_place).
+    With can_pull, each line is a button that ticks it off, and a box under the lists adds one (static/js/pull-list.js;
+    each still works as a plain form without it). The lists themselves are _pull_list_places.html, which the script
+    fetches again (events.views.files.pull_list_now) to show what others have ticked.
+{% endcomment %}
+<div class="lnl-section-head">
+    <h2 class="lnl-section-title">Pull list</h2>
+    {% if can_pull %}<div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="{% url 'events:pull-list-copy' event.id %}"><i class="bi bi-copy" aria-hidden="true"></i> Copy from another event</a>
+        {% if places %}<a class="btn btn-outline-primary" href="{% url 'events:pull-list' event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Fix or remove lines</a>{% endif %}
+    </div>{% endif %}
+</div>
+<div data-pull-list="{% url 'events:pull-list-now' event.id %}">
+    {% include 'partials/_pull_list_places.html' %}
+</div>
+<p class="visually-hidden" role="status" data-pull-said></p>
+{% if can_pull %}
+    <form method="post" action="{% url 'events:pull-list-add' event.id %}" class="lnl-pull-add">
+        {% csrf_token %}
+        <label class="visually-hidden" for="{{ pull_form.quantity.id_for_label }}">How many</label>
+        {{ pull_form.quantity }}
+        <label class="visually-hidden" for="{{ pull_form.item.id_for_label }}">What</label>
+        {{ pull_form.item }}
+        <label class="visually-hidden" for="{{ pull_form.source.id_for_label }}">Pull from</label>
+        {{ pull_form.source }}
+        <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add</button>
+    </form>
+{% endif %}

@@ -21,7 +21,7 @@ The overhaul (1.5 and 2.1, built on `events-overhaul` in f0575eb and later) made
 | | Model | Who | Rights and duties |
 |---|---|---|---|
 | Lead | `Position`, role with `is_lead` (seeded "Crew chief") | Must be active, or a reason is given | Everything in `CrewChiefPermLogic` (`events/perms.py`): edit text, times, files, hours, charges, payer; assign positions. Owes a CC report. Gets the work order email and invite (`events/signals.py`). |
-| Named position | `Position`, any other role (LD, A1, Spot op…) | Anyone | Sees the event; edits notes and files for its role's category ("My area", `events/views/crew.py`, `my_area`). Gets a short message. |
+| Named position | `Position`, any other role (LD, A1, Spot op…) | Anyone | Sees the event and keeps the pull list. Gets a short message. ("My area", a page for its own departments' notes and files, was built and then removed on 2026-12-15.) |
 | Walk-up | none | Anyone who can see the event | Checks in and out; hours are written at check-out (`events/crew.py`). |
 | Sign-up | `CrewSignup` | Anyone who can see a Confirmed event | Not binding. Shown under the positions table. |
 | Interest | `PositionInterest` on an open `Position` | Members | The Open positions page and board (`events/interest.py`). |

@@ -149,8 +149,7 @@ Crew
 - A **crew chief** is in charge. Every chief owes a report and has a chief's rights on the whole event (the table under
   "Who can do what"), lead or not. A chief must be an active member, alumni or an officer (``crew.may_be_chief``, the same
   groups the old crew chief picker offered). There is no way round it: anyone else is refused.
-- **Assigned crew** are expected to show up for a job. They see the event and edit the files and service notes of their own
-  departments (``crew_views.my_area``), nothing else.
+- **Assigned crew** are expected to show up for a job. They see the event and keep its pull list, nothing else.
 - **Stagehands** have no row. They sign up (``CrewSignup``), saying which parts they're coming to, or just turn up. Signing
   up opens as soon as they can see the event, before it is confirmed, and closes once it is over or called off
   (``crew.can_sign_up``). It replaces reacting to the call for crew in Slack's #work-announcements.
@@ -624,8 +623,21 @@ can see the event. Deleting or replacing a file removes it from the server too. 
 SharePoint or Google Drive instead of a file, and has a kind (``FileType``, edited in the admin).
 
 Anyone with ``events.event_images`` on the event, which working it gives, can add photos and say whether they may be used for
-marketing (``views/files.py``). Anyone on the crew can edit its patch (``PatchRow``) and pull list (``PullItem``), one row
-a line. Both are on the last page of the workorder PDF, with the schedule and who does what.
+marketing (``views/files.py``).
+
+The pull list (``PullItem``) is the gear to bring, a line for each thing, and anyone on the crew keeps it (``crew.on_crew``)
+until the event is closed. Each line says where it is pulled from: one of the locations marked ``holds_equipment`` in the
+admin, or none. The Files tab shows it split by place (``crew.pull_list_by_place``), so whoever is at one shelf reads only
+theirs. Tapping a line ticks it off at once (``files.mark_pulled``, with ``static/js/pull-list.js``), and a short form
+under it adds a line, starting at the place used last. The page keeps itself current, since several people pull at once
+from their own phones: the script fetches the lines again (``files.pull_list_now``) every ten seconds while the page is on
+screen, and at once when someone comes back to it, and swaps them in only if they changed. It stops while the phone is
+locked or the tab is in the background, and skips a fetch while one of its own ticks is saving. A tick saves the state the
+person saw ("pulled" or "not pulled"), not a flip, so two people tapping one line at once both get it ticked. Ticking is
+not kept in the event's history, because it changes so much while the crew pulls; editing the whole list (``files.edit_pull_list``) is. The list is on the last page of the
+workorder PDF, split the same way, with the schedule and who does what. A duplicate gets the list, unticked, and
+`Copy from another event` (``files.copy_pull_list``, ``copying.copy_pull_list``) adds any event's list the person can see
+to this one's, unticked, after the lines it has.
 
 Calendars
 ---------

@@ -16,14 +16,13 @@ from django.views.decorators.http import require_GET, require_POST
 from data.templatetags.lnldb_tags import when
 from events import checkin as checkin_rules
 from events import crew
-from events.forms import (AttachmentForm, BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm,
-                          CrewCheckoutForm, CrewFormSet, PositionForm, RequestsForm, SignupForm)
-from events.models import BaseEvent, CrewAttendanceRecord, CrewSignup, EventAttachment, EventGroup, Position
+from events.forms import (BulkCheckinForm, CheckoutHoursForm, CrewCheckinForm, CrewCheckoutForm, CrewFormSet,
+                          PositionForm, SignupForm)
+from events.models import BaseEvent, CrewAttendanceRecord, CrewSignup, EventGroup, Position
 from events.workflow import Refused
 from helpers.challenges import is_officer
 from helpers.revision import set_revision_comment
 from helpers.util import curry_class
-from .files import uploaded
 
 #: How long step one's times wait for step two of checking out, and what stands for none kept.
 KEEP_TIMES = timedelta(minutes=30)
@@ -94,31 +93,6 @@ def group_positions(request, id):
         return HttpResponseRedirect(reverse('events:group', args=[group.pk]))
     return render(request, 'formset_crispy_positions.html', {
         'formset': formset, 'event': group, 'group': group, 'msg': "Crew for the whole group"})
-
-
-@login_required
-def my_area(request, id):
-    """The files and notes for the category of the position someone holds on an event, and nothing else of it."""
-    event = get_object_or_404(BaseEvent, pk=id)
-    areas = list(crew.areas_of(request.user, event))
-    if not areas:
-        raise PermissionDenied
-    if event.closed:
-        messages.error(request, 'Event is closed.')
-        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
-    services = event.serviceinstance_set.filter(service__category__in=areas).select_related('service')
-    notes = RequestsForm(request.POST or None, services=services)
-    mk = inlineformset_factory(BaseEvent, EventAttachment, extra=1, exclude=[])
-    mk.form = curry_class(AttachmentForm, event=event, categories=areas)
-    mine = EventAttachment.objects.filter(for_service__category__in=areas).distinct()
-    files = mk(request.POST or None, request.FILES or None, instance=event, queryset=mine)
-    if request.method == 'POST' and notes.is_valid() and files.is_valid():
-        set_revision_comment('Edited the notes and files for %s' % ', '.join(str(area) for area in areas), None)
-        notes.save()
-        uploaded(files, request.user)
-        event.save()  # saving the event gives the change a revision in its history
-        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
-    return render(request, 'event_area.html', {'event': event, 'areas': areas, 'notes': notes, 'files': files})
 
 
 # --- Signing up -----------------------------------------------------------------------------------------------------

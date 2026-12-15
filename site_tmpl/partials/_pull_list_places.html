@@ -1,0 +1,34 @@
+{% comment %}
+    The lines of an event's pull list, one list for each place (partials/_pull_list.html). Also sent on its own to the
+    page's script (events.views.files.pull_list_now), which swaps it in when someone else has ticked or added a line.
+{% endcomment %}
+{% for group in places %}
+    <div class="lnl-pull-place">
+        <h3 class="lnl-subsection-title">From {{ group.place|default:"a place not said" }}
+            <span class="lnl-pull-tally" data-pull-tally>{{ group.pulled }} of {{ group.rows|length }} pulled</span></h3>
+        <ul class="lnl-rows">
+            {% for row in group.rows %}
+                <li class="lnl-row lnl-pull-item{% if row.pulled %} is-pulled{% endif %}">
+                    {% if can_pull %}
+                        <form method="post" action="{% url 'events:pull-list-pulled' event.id row.pk %}" class="lnl-pull-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="pulled" value="{{ row.pulled|yesno:'0,1' }}">
+                            <button type="submit" class="lnl-pull-tick" aria-pressed="{{ row.pulled|yesno:'true,false' }}">
+                                <i class="bi bi-{{ row.pulled|yesno:'check-square-fill,square' }}" aria-hidden="true"></i>
+                                <span class="lnl-pull-what"><span class="lnl-pull-n">{{ row.quantity }} &times;</span> {{ row.item }}{% if row.note %}<span class="lnl-row-meta">{{ row.note }}</span>{% endif %}</span>
+                            </button>
+                        </form>
+                    {% else %}
+                        <span class="lnl-pull-tick">
+                            <i class="bi bi-{{ row.pulled|yesno:'check-square-fill,square' }}" aria-hidden="true"></i>
+                            <span class="visually-hidden">{{ row.pulled|yesno:"Pulled,Not pulled" }}: </span>
+                            <span class="lnl-pull-what"><span class="lnl-pull-n">{{ row.quantity }} &times;</span> {{ row.item }}{% if row.note %}<span class="lnl-row-meta">{{ row.note }}</span>{% endif %}</span>
+                        </span>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% empty %}
+    <p class="lnl-empty">Nothing on it yet.</p>
+{% endfor %}

@@ -15,7 +15,7 @@
                     <td class="lnl-num">{{ document.total|money }}</td>
                     <td>
                         {% if document.accepted_on %}Accepted by {{ document.accepted_by }}, {{ document.accepted_on|when }}{% if document.accepted_note %}<div class="small text-body-secondary">{{ document.accepted_note }}</div>{% endif %}
-                        {% elif document.kind == 'quote' and document.counts %}Waiting for the client{% if sends %} <a class="btn btn-sm btn-outline-secondary ms-1" href="{% url 'events:accept-quote' document.pk %}">Record their yes</a>{% endif %}
+                        {% elif document.kind == 'quote' and document.counts %}Waiting for the client{% if sends %} <a class="btn btn-outline-secondary ms-1" href="{% url 'events:accept-quote' document.pk %}">Record their yes</a>{% endif %}
                         {% else %}<span class="lnl-na" title="Does not apply">&mdash;</span>{% endif %}
                     </td>
                 </tr>

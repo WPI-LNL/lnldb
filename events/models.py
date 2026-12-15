@@ -2168,27 +2168,14 @@ class EventAttachment(models.Model):
 delete_files_with_rows(EventAttachment, 'attachment')
 
 
-class PatchRow(models.Model):
-    """One line of an event's patch: what is plugged in where."""
-    event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='patch')
-    channel = models.CharField(max_length=16)
-    source = models.CharField(max_length=64)
-    input = models.CharField("mic or DI", max_length=64, blank=True)
-    stand = models.CharField(max_length=32, blank=True)
-    note = models.CharField(max_length=128, blank=True)
-
-    class Meta:
-        ordering = ['pk']
-
-    def __str__(self):
-        return '%s: %s' % (self.channel, self.source)
-
-
 class PullItem(models.Model):
-    """One line of an event's pull list: gear to bring."""
+    """One line of an event's pull list: gear to bring, and where it is kept. The places to pull from are the locations
+    marked ``holds_equipment`` in the admin."""
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='pull_list')
     quantity = models.PositiveSmallIntegerField(default=1)
     item = models.CharField(max_length=128)
+    source = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                               verbose_name="pull from")
     note = models.CharField(max_length=128, blank=True)
     pulled = models.BooleanField(default=False)
 

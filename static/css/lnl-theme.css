@@ -1507,3 +1507,39 @@ label, .form-label { font-weight: 700; }
     column-gap: .75rem;
 }
 .lnl-crew-form td > div > div > label { white-space: nowrap; }
+
+/* An event's pull list (partials/_pull_list.html): each line is one big button to tick it off, easy to hit with a thumb
+   at the shelf. A ticked line is struck through and greyed, so what is left to pull stands out. */
+.lnl-pull-tally { margin-left: .5rem; color: var(--bs-secondary-color); font-size: var(--lnl-fs-caption); font-weight: normal; }
+.lnl-pull-item { padding: 0; }
+.lnl-pull-form { flex: 1 1 auto; margin: 0; }
+.lnl-pull-tick {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem 8px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+button.lnl-pull-tick { cursor: pointer; }
+button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: -2px; }
+.lnl-pull-tick > .bi { flex: 0 0 auto; font-size: var(--lnl-fs-section); color: var(--bs-secondary-color); }
+.lnl-pull-item.is-pulled .lnl-pull-tick > .bi { color: var(--bs-primary); }
+.lnl-pull-what { flex: 1 1 auto; min-width: 0; }
+.lnl-pull-what .lnl-row-meta { display: block; }
+.lnl-pull-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lnl-pull-item.is-pulled .lnl-pull-what { color: var(--bs-secondary-color); text-decoration: line-through; }
+/* Adding a line: how many, what, from where, on one row; on a phone "what" takes a row of its own. */
+.lnl-pull-add { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.lnl-pull-add input[type="number"] { flex: 0 0 5rem; }
+.lnl-pull-add input[type="text"] { flex: 1 1 14rem; }
+.lnl-pull-add select { flex: 0 1 14rem; }
+@media (max-width: 575.98px) {
+    .lnl-pull-add input[type="text"] { order: -1; flex-basis: 100%; }
+    .lnl-pull-add select { flex: 1 1 0; }
+}

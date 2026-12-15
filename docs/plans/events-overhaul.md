@@ -860,6 +860,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - Anyone in a position can edit the patch and the pull list, not only their own area's.
   - The patch and pull list are on a page of their own at the end of the workorder PDF, with the schedule and who does what, because the other pages are one for each service category.
   - The policy on what goes where is on the help page; nothing enforces it.
+- **2.5 changed 2026-12-15** (maintainer): the patch is gone (migration 0067 drops it), and so is the crew's "My area's notes and files" page. The pull list stays, made easier to use at the shelf: each line says where it is pulled from (a location marked as holding equipment), the Files tab splits it by place, a tap ticks a line off without reloading, a short form under it adds one, another event's list can be copied in as a starting point, and an open page picks up others' ticks every ten seconds and on coming back to it.
 - **2.6** built 2026-12-11: one place decides what is on every calendar, the Calendar page, and each person's own feeds. Differs or added:
   - Office hours are behind a tick box and in a feed of their own. With everything on one calendar they buried the events.
   - A calendar app can't sign in, so the members', exec's and "my calls" feeds have a secret address for each person. It follows their permissions, and they can make new ones.

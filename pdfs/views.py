@@ -27,6 +27,7 @@ except ModuleNotFoundError:
     from weasyprint.fonts import FontConfiguration
 from pypdf import PdfWriter
 
+from events import crew
 from events.models import Category, BaseEvent, Event2019, ExtraInstance, Quote
 from projection.models import PITLevel, Projectionist
 
@@ -87,7 +88,8 @@ def get_category_data(event):
     event_data = {
         'event': event,
         'is_event2019': is_event2019,
-        'has_crew_sheet': any(rows.exists() for rows in (event.positions, event.occurrences, event.patch, event.pull_list))
+        'has_crew_sheet': any(rows.exists() for rows in (event.positions, event.occurrences, event.pull_list)),
+        'pull_places': crew.pull_list_by_place(event),
     }
     if is_event2019:
         categories_data = []
@@ -190,7 +192,7 @@ def get_events_or_404(ids):
 @login_required
 def generate_event_pdf(request, id):
     """An event's workorder as a PDF, for the crew: a page for each category of service with its details and requests, then
-    one with the schedule, who does what, the patch and the pull list, if it has any."""
+    one with the schedule, who does what and the pull list, if it has any."""
     event = get_object_or_404(BaseEvent, pk=id)
     check_can_view_workorder(request.user, event)
     data = {}

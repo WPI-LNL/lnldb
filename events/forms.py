@@ -31,8 +31,8 @@ from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, Category, CCReport, CrewNote, CrewRole, CrewSignup, Discount, Event, Event2019,
                            EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence, EventSubtype, Extra,
                            ExtraInstance, Fee, FileType, Hours, Location, LocationRole, OfficeHour, Organization,
-                           OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist, Program, Rental, Service,
-                           ServiceAnswer, ServiceInstance, StatusChange, SurveyAnswer, SurveyResponse, Vendor)
+                           OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist, Program, PullItem, Rental,
+                           Service, ServiceAnswer, ServiceInstance, StatusChange, SurveyAnswer, SurveyResponse, Vendor)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -1713,17 +1713,13 @@ class RepriceForm(forms.Form):
 
 
 class AttachmentForm(forms.ModelForm):
-    """One file on an event, or a link to one, tagged with the event's services it is for. With ``categories``, it has to be
-    for a service in one of those."""
+    """One file on an event, or a link to one, tagged with the event's services it is for."""
 
-    def __init__(self, event, categories=None, *args, **kwargs):
+    def __init__(self, event, *args, **kwargs):
         self.event = event
         super(AttachmentForm, self).__init__(*args, **kwargs)
         self.fields['type'].queryset = FileType.objects.filter(Q(active=True) | Q(pk=self.instance.type_id))
         self.fields['for_service'].queryset = get_qs_from_event(event)
-        if categories is not None:
-            self.fields['for_service'].queryset = get_qs_from_event(event).filter(category__in=categories)
-            self.fields['for_service'].required = True
 
     def save(self, commit=True):
         obj = super(AttachmentForm, self).save(commit=False)
@@ -1763,6 +1759,32 @@ class PhotosForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_tag = False
+
+
+class PullItemForm(forms.ModelForm):
+    """One line of a pull list. It can be pulled from any place that holds gear, and keeps one that no longer does."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['source'].queryset = Location.objects.filter(
+            Q(holds_equipment=True) | Q(pk=self.instance.source_id)).order_by('name')
+        self.fields['source'].empty_label = "Not said"
+
+    @classmethod
+    def for_adding(cls, event):
+        """The short form under the event's pull list: how many, what, and from where, which starts at the place of the
+        line added last."""
+        last = event.pull_list.exclude(source=None).order_by('-pk').first()
+        form = cls(prefix='pull', initial={'source': last.source_id if last else None})
+        form.fields['quantity'].widget.attrs.update({'class': 'form-control', 'min': 1})
+        form.fields['item'].widget.attrs.update({'class': 'form-control', 'placeholder': 'What to bring'})
+        form.fields['source'].widget.attrs.update({'class': 'form-select'})
+        form.fields['source'].empty_label = "Pull from…"
+        return form
+
+    class Meta:
+        model = PullItem
+        fields = ('quantity', 'item', 'source', 'note', 'pulled')
 
 
 class RentalForm(forms.ModelForm):

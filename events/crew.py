@@ -190,7 +190,7 @@ def drop_group_position(position, old_person=None):
 
 
 def areas_of(user, event):
-    """The departments someone covers on an event's crew, whose files and notes they can edit."""
+    """The departments someone covers on an event's crew, which come first when they file hours."""
     return Category.objects.filter(crew_areas__position__event=event, crew_areas__position__person=user).distinct()
 
 
@@ -288,8 +288,29 @@ def turnout(event, now=None):
 
 
 def on_crew(user, event):
-    """Who writes the patch and the pull list: anyone on the crew, and whoever can change the crew."""
+    """Who keeps the pull list: anyone on the crew, and whoever can change the crew."""
     return user.has_perm('events.assign_positions', event) or event.positions.filter(person=user).exists()
+
+
+@dataclass
+class PullPlace:
+    """The lines of a pull list kept in one place, or with no place said (``place`` None)."""
+    place: object
+    rows: list
+
+    @property
+    def pulled(self):
+        return sum(1 for row in self.rows if row.pulled)
+
+
+def pull_list_by_place(event):
+    """An event's pull list split by where each line is pulled from, so whoever is at the shelf sees only theirs.
+    Places in name order, the lines with no place last."""
+    places = {}
+    for row in event.pull_list.select_related('source'):
+        places.setdefault(row.source, []).append(row)
+    named = sorted((place for place in places if place is not None), key=lambda place: place.name.lower())
+    return [PullPlace(place, places[place]) for place in [*named, *([None] if None in places else [])]]
 
 
 # --- Checking in and out --------------------------------------------------------------------------------------------

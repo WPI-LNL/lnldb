@@ -1,0 +1,9 @@
+{% extends 'formset_event.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    An event's whole pull list as a table, to fix or remove lines (events.views.files.edit_pull_list). Ticking lines off and adding one are on the event page (partials/_pull_list.html).
+{% endcomment %}
+
+{% block list_table %}
+    {% formset_table formset add_label="Add an item" quantity="How many" item="Item" source="Pull from" note="Note" pulled="Pulled" %}
+{% endblock %}

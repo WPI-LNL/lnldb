@@ -107,8 +107,7 @@ class CrewChiefPermLogic(_PositionPermLogic):
 
 
 class PositionPermLogic(_PositionPermLogic):
-    """Everyone on the crew, assigned crew included, sees the event. Their own departments' files and notes are
-    ``events.views.crew.my_area``."""
+    """Everyone on the crew, assigned crew included, sees the event and nothing more."""
     perms = ('events.view_events', 'events.view_hidden_event', 'events.event_images')
 
 
