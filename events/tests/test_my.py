@@ -431,3 +431,38 @@ class MyViewTest(ViewTestCase):
                                          hour_end=timezone.now().time())
         hour.save()
         self.assertEqual(hour.get_day, "Wednesday")
+
+
+class CrowdedListTests(ViewTestCase):
+    """ My events puts reports owed first with the one blue button; Open positions folds each note box away. """
+
+    def test_reports_owed_come_first_and_the_rest_are_quiet(self):
+        from events.states import State
+        from events.tests.generators import crew_row
+        end = timezone.now() - timezone.timedelta(days=2)
+        owed = Event2019Factory.create(event_name='Owed Show', state=State.HAPPENED, datetime_start=end - timezone.timedelta(hours=3),
+                                       datetime_end=end)
+        done = Event2019Factory.create(event_name='Old Show', state=State.CLOSED, datetime_start=end - timezone.timedelta(days=99),
+                                       datetime_end=end - timezone.timedelta(days=98))
+        for event in (owed, done):
+            crew_row(event=event, tier='chief', person=self.user)
+        page = self.client.get(reverse('my:events'))
+        html = page.content.decode()
+        self.assertLess(html.index('Reports to write'), html.index('Events you crew chiefed'))
+        self.assertEqual(html.count('class="btn btn-primary" href="%s"' % reverse('my:report', args=[owed.pk])), 1)
+        self.assertNotIn('class="btn btn-primary" href="%s"' % reverse('my:report', args=[done.pk]), html)
+        self.assertEqual(page.context['led'].paginator.count, 1)
+
+    def test_open_positions_have_no_blue_button_until_one_is_opened(self):
+        from events.states import State
+        from events.tests.generators import crew_row
+        self.user.is_superuser = True
+        self.user.save()
+        later = timezone.now() + timezone.timedelta(days=9)
+        event = Event2019Factory.create(event_name='Wanted Show', state=State.CONFIRMED, datetime_start=later,
+                                        datetime_end=later + timezone.timedelta(hours=2))
+        crew_row(event=event, tier='chief', person=None)
+        html = self.client.get(reverse('events:open-positions')).content.decode()
+        self.assertIn('<summary class="btn btn-outline-secondary">I\'m interested</summary>', html)
+        page_body = html[html.index('lnl-openings'):]
+        self.assertNotIn('btn btn-primary', page_body[:page_body.index('<details')])

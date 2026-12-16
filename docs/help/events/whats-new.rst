@@ -8,7 +8,7 @@ For everyone
 ------------
 
 **Find something to do.** `Events` > `Open positions` lists what is still wanted, crew chiefs included. Click `I'm
-interested`. `Full screen` on that page is the list to show while people are in the room. It names nobody.
+interested`, then `Ask for it`. `Full screen` on that page is the list to show while people are in the room. It names nobody.
 
 **Come as a stagehand.** Open an event and click `I'm coming`, even before it is confirmed. It replaces reacting to the Slack
 message. You can still just turn up.

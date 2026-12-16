@@ -1446,6 +1446,18 @@ span.flatpickr-weekday {
     .lnl-table-wrap:has(> .lnl-stack-table) { overflow-x: visible; }
 }
 
+/* Open positions: one line per wanted job, its note box folded under "I'm interested", where the one blue button is. */
+.lnl-openings { margin: 0; padding: 0 var(--bs-card-spacer-x); list-style: none; }
+.lnl-opening { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem 0; }
+.lnl-opening + .lnl-opening { border-top: var(--bs-border-width) solid var(--bs-border-color); }
+.lnl-opening-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; }
+.lnl-opening-what .lnl-tag { margin-left: 0; }
+.lnl-opening-ask > summary { list-style: none; }
+.lnl-opening-ask > summary::-webkit-details-marker { display: none; }
+.lnl-opening-ask[open] { flex-basis: 100%; }
+.lnl-opening-ask[open] > summary { margin-bottom: .5rem; }
+.lnl-opening-ask .form-control { flex: 1 1 16rem; width: auto; }
+
 /* The one confirmation dialog (lnl.js, data-confirm): the question in the page's words, Cancel and the action. */
 .lnl-confirm-text { margin: 0; font-size: var(--lnl-fs-body); }
 

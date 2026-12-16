@@ -16,8 +16,9 @@ Three ways to be on an event
 Ask to be a chief or assigned crew
 -------------------------------
 
-`Events` > `Open positions` lists what is still wanted, such as "Crew chief, Sound" or "A2 (Sound)". Click `I'm
-interested`, with a note for exec if it helps. You hear if you get it. Only exec and AVPs see who asked.
+`Events` > `Open positions` lists what is still wanted, one line each, such as "Crew chief, Sound" or "A2 (Sound)".
+Click `I'm interested`, add a note for exec if it helps, and click `Ask for it`. You hear if you get it. Only exec and
+AVPs see who asked.
 
 Sign up as a stagehand
 ----------------------

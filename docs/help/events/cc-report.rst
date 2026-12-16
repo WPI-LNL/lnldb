@@ -8,8 +8,8 @@ and it tells whoever bills the event what was really used. A paragraph or two is
 Writing it
 ----------
 
-1. After the event, go to `Home` and click `Write report` beside it. It's also under `My events`, and on the event's
-   `Reports` tab.
+1. After the event, go to `Home` and click `Write report` beside it. It's also at the top of `My events`, under
+   `Reports to write`, and on the event's `Reports` tab.
 2. Say how it was set up and roughly with what, what changed or went wrong, and whether it was the size it was booked as.
    If the event has been done before, a link shows what was written last time.
 3. Click `Submit report`.

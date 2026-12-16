@@ -1,0 +1,13 @@
+{# Everything about an event someone crew chiefed, in My events: its report, crew hours, workorder, files and photos. #}
+<div class="dropdown">
+    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for {{ event.event_name }}</span></button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        {% if event.approved %}
+            <li><a class="dropdown-item" href="{% url "my:report" event.id %}">{% if event.pk in did_cc_report %}Crew chief report{% else %}Write report{% endif %}</a></li>
+            <li><a class="dropdown-item" href="{% url "my:hours-list" event.id %}">Crew hours</a></li>
+        {% endif %}
+        <li><a class="dropdown-item" href="{% url 'events:pdf' event.id %}">Workorder PDF</a></li>
+        <li><a class="dropdown-item" href="{% url "my:event-files" event.id %}">Files</a></li>
+        <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q={{ event.event_name|urlencode }}">Photos <i class="bi bi-box-arrow-up-right" aria-label="(opens in a new tab)"></i></a></li>
+    </ul>
+</div>

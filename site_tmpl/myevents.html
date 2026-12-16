@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load projection_marks status_marks %}
+{% load lnldb_tags projection_marks status_marks %}
 {% comment %}
     Everything you have done with LNL events: what you chiefed, the hours you
     worked, what you asked for, and your organizations' events. A chiefed event
@@ -12,43 +12,39 @@
 {% block page_sub %}{% if totalhours %}{{ totalhours|floatformat:"-1" }} hours worked in all{% endif %}{% endblock %}
 
 {% block page %}
-    {% if led %}
-        <section class="lnl-section" aria-labelledby="chiefed">
-            <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ led|length }}</span></h2>
+    {# What is owed comes first, each with its one blue button; the rest is a quiet list, a page at a time. #}
+    {% if owed %}
+        <section class="lnl-section" aria-labelledby="owed">
+            <h2 class="lnl-section-title" id="owed">Reports to write <span class="lnl-count">{{ owed|length }}</span></h2>
             <ul class="lnl-rows">
-                {% projection_rows led as films %}
-                {% for instance in led %}{% with event=instance.event %}
+                {% projection_rows owed as films %}
+                {% for instance in owed %}{% with event=instance.event %}
                     <li class="lnl-row {{ instance|projection_class:films }}">
-                        <div class="lnl-row-when"><span class="lnl-day">{{ event.datetime_start|date:"Y" }}</span><span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span></div>
-                        <div class="lnl-row-main">
-                            <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ instance|projection_word:films }}
-                            <div class="lnl-row-meta">{{ event.location }}</div>
-                        </div>
+                        {% include 'partials/_my_led_row.html' %}
                         <div class="lnl-row-actions">
-                            {% if event.approved and event.datetime_end < now %}
-                                {% if event.pk in did_cc_report %}
-                                    <a class="btn btn-outline-secondary" href="{% url "my:report" event.id %}">Edit report</a>
-                                {% else %}
-                                    <a class="btn btn-primary" href="{% url "my:report" event.id %}">Write report</a>
-                                {% endif %}
-                                <a class="btn btn-outline-secondary" href="{% url "my:hours-list" event.id %}">Enter crew hours</a>
-                            {% endif %}
-                            <div class="dropdown">
-                                <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for {{ event.event_name }}</span></button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    {% if event.approved %}
-                                        <li><a class="dropdown-item" href="{% url "my:report" event.id %}">{% if event.pk in did_cc_report %}Crew chief report{% else %}Write report{% endif %}</a></li>
-                                        <li><a class="dropdown-item" href="{% url "my:hours-list" event.id %}">Crew hours</a></li>
-                                    {% endif %}
-                                    <li><a class="dropdown-item" href="{% url 'events:pdf' event.id %}">Workorder PDF</a></li>
-                                    <li><a class="dropdown-item" href="{% url "my:event-files" event.id %}">Files</a></li>
-                                    <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://wpi0.sharepoint.com/sites/gr-lnl/Event%20Photos/Forms/Thumbnails.aspx?view=7&q={{ event.event_name|urlencode }}">Photos <i class="bi bi-box-arrow-up-right" aria-label="(opens in a new tab)"></i></a></li>
-                                </ul>
-                            </div>
+                            <a class="btn btn-primary" href="{% url "my:report" event.id %}">Write report</a>
+                            <a class="btn btn-outline-secondary" href="{% url "my:hours-list" event.id %}">Enter crew hours</a>
+                            {% include 'partials/_my_led_more.html' %}
                         </div>
                     </li>
                 {% endwith %}{% endfor %}
             </ul>
+        </section>
+    {% endif %}
+
+    {% if led.paginator.count %}
+        <section class="lnl-section" aria-labelledby="chiefed">
+            <h2 class="lnl-section-title" id="chiefed">Events you crew chiefed <span class="lnl-count">{{ led_count }}</span></h2>
+            <ul class="lnl-rows">
+                {% projection_rows led.object_list as films %}
+                {% for instance in led %}{% with event=instance.event %}
+                    <li class="lnl-row {{ instance|projection_class:films }}">
+                        {% include 'partials/_my_led_row.html' %}
+                        <div class="lnl-row-actions">{% include 'partials/_my_led_more.html' %}</div>
+                    </li>
+                {% endwith %}{% endfor %}
+            </ul>
+            {% pager led %}
         </section>
     {% endif %}
 

@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import IntegrityError
 from django.db.models.aggregates import Sum
 from django.forms.models import inlineformset_factory, modelformset_factory
@@ -25,10 +26,10 @@ from data.forms import LinesModelFormSet
 from emails.generators import generate_selfservice_notice_email
 from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
-from events import office_hours as officehours, surveys
+from events import office_hours as officehours, reports, surveys
 from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
-from events.states import OVER
+from events.states import OVER, State
 from helpers.util import curry_class
 
 
@@ -91,9 +92,15 @@ def myorgform(request):
 
 @login_required
 def myevents(request):
-    """My events: what the person chiefed, the events of their clients, what they submitted, and their hours."""
+    """My events: what the person chiefed, the events of their clients, what they submitted, and their hours. Reports
+    still owed come first, by the same rule as Home's, each with its one blue button; the rest of what they chiefed is a
+    quiet list, a page at a time."""
+    led = chiefs_of(request.user).select_related('event__location').order_by('-event__datetime_start')
+    owed = {duty.event.pk for duty in reports.missing(person=request.user, event__state=State.HAPPENED) if duty.event}
+    rest = Paginator([instance for instance in led if instance.event_id not in owed], 25)
     context = {'user': request.user, 'now': datetime.datetime.now(timezone.get_current_timezone()),
-               'led': chiefs_of(request.user).select_related('event__location').order_by('-event__datetime_start'),
+               'owed': [instance for instance in led if instance.event_id in owed],
+               'led_count': len(led), 'led': rest.get_page(request.GET.get('page')),
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
                'orgs': request.user.all_orgs.prefetch_related('events__location'),
                'submitted_events': request.user.submitter.select_related('location').all(),
