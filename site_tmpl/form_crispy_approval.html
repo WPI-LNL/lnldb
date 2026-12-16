@@ -3,9 +3,21 @@
 
 {% block form_tabs %}
     <li class="nav-item"><a class="nav-link active" href="#standard-fields" data-bs-toggle="tab">Standard fields</a></li>
-    <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
 {% endblock %}
 {% block before_save %}
+    {% if is_event2019 %}
+        <div class="card-body">
+            <h2 class="lnl-section-title">Services</h2>
+            <ul class="list-unstyled">
+                {% for booked in services %}
+                    <li><strong>{{ booked.service }}</strong> <span class="text-body-secondary">{{ booked.service.category }}</span>{% if booked.detail %}: {{ booked.detail|truncatechars:120 }}{% endif %}</li>
+                {% empty %}
+                    <li class="lnl-empty">No services yet.</li>
+                {% endfor %}
+            </ul>
+            <p class="lnl-section-note mb-0">To change them, open the <a href="{% url 'events:services' event.pk %}">services page</a> before confirming. Anything changed on this page is lost when you go there.</p>
+        </div>
+    {% endif %}
     <div class="card-body">
         {% include 'partials/_cautions.html' %}
         {% crispy step_form %}

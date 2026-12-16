@@ -13,7 +13,7 @@ Preferences
 - ``cc_report_reminders`` and ``event_edited_notification_methods`` store ``email``, ``slack`` or ``all``, so their
   rows refuse to save with neither box ticked.
 - ``event_edited_field_subscriptions`` always includes location, setup time, start time and end time
-  (``EVENT_FIELDS_ALWAYS``); the page shows them as fixed ticks.
+  (``EVENT_FIELDS_ALWAYS``); the page shows them as fixed ticks. ``services`` is any save of the event's services page.
 - ``meeting_invites`` is set on save from whether any ``meeting_invite_subscriptions`` are ticked, so there is no
   separate switch. ``meetings.views.send_invite`` needs both.
 

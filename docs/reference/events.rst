@@ -110,11 +110,13 @@ An event's life
 
 1. **Requested.** An officer makes it with *New event* (``events.views.mkedrm.eventnew``), as Requested, or Expected if
    the client hasn't asked yet. ``events/making.py`` has what every new event starts with, however it is made: the default
-   price list, and the LNL contact and payer its program or kind names when nobody chose one.
+   price list, and the LNL contact and payer its program or kind names when nobody chose one. It is made without
+   services: saving goes on to the services page, after asking about the requester's clients if that is needed
+   (``mkedrm.add_to_clients``, with ``?then=services``).
 2. **Accepted**, **confirmed** or **declined.** Only officers and the people tied to it see it until it is confirmed
    (``steps.approval``), which shows it to whoever its kind says (see "Who can see an event") unless the officer keeps
-   it hidden. Confirming can change the services and times, warns about the client's unpaid bills and delinquent
-   clients, and emails the VP list. It never adds the contact to the client; if the client changed, it asks afterwards.
+   it hidden. Confirming can change the times and clients and lists the services, with a link to their own page. It
+   warns about the client's unpaid bills and delinquent clients, and emails the VP list. It never adds the contact to the client; if the client changed, it asks afterwards.
    Declining can email the reason to the contact.
 3. **Crewed.** Positions are filled, members sign up, and crew check in and out on the day. See "Crew" below.
 4. **Reported.** Each crew chief writes a report. See "Reports" below.
@@ -351,6 +353,18 @@ A 2019 event's price comes from, in order:
 to $0. ``cost_total`` is the figure billed. Finance reads it and its parts, and works the same sums out in bulk in
 ``finance/activity.py``, so a change to any of these properties changes bills and has to be made in both.
 
+**The services page** (``views/lines.services``, ``forms.ServicesForm``, ``docs/plans/services-editor.md``) edits an event's
+services, the answers to each one's questions (``ServicePrompt``, ``ServiceAnswer``) and its extras in one place, a card
+for each category the price list offers something in. A card has the services booked in it, dragged into order
+(``static/js/line_order.js`` fills hidden order boxes, kept on save; quotes, bills and workorders follow
+``ServiceInstance.order``), a button that adds a service in that category, and the category's extras (``Extra.category``)
+folded away. A service can only be changed to another in its own category. ``Extra.services`` is not used by the page.
+Choosing services, their order and extras takes ``adjust_event_charges``, the notes and answers ``edit_event_text``;
+someone with only the second sees the rest as text. Changing a service to another moves the old answers into its notes.
+Saving applies the automatic discounts again and tells people as an edit does (``mkedrm.tell_of_edit``, with "services"
+as the field, which crew chiefs can subscribe to in Preferences). The old extras and What's-needed addresses redirect to
+it; a 2012 event keeps its own extras page.
+
 **Who sets the price.** Services, extras, rentals and one-offs take ``events.adjust_event_charges`` on the event, which
 officers and its crew chiefs have. The price list, fees, discounts and *SGA-funded* are for officers: they take
 ``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough.
@@ -394,9 +408,10 @@ interactive quote, may come later.
 Services, rentals and costs
 ---------------------------
 
-Drag an event's services into order on its Services tab (``lines.order_lines``); quotes, bills and workorders follow it. A
-service can have questions for the client (``ServicePrompt``, edited on the service in the admin), answered on *What's
-needed* with a box for anything else. Rentals can name the company they come from (``Vendor``, in the admin).
+Services are dragged into order on the services page; quotes, bills and workorders follow it. A service can have
+questions for the client (``ServicePrompt``, edited on the service in the admin), answered on the services page with a
+box for notes. The notes are drawn with the ``notes`` markdown style (``MARKDOWN_DEUX_STYLES`` in settings), where a new
+line is kept and a bare link is clickable, on the event page and the workorder. Rentals can name the company they come from (``Vendor``, in the admin).
 
 Officers who can see billing but not the subledger see *Costs from finance* on the event's and its group's page: what has
 been paid for it and what is encumbered, such as a film's rights.

@@ -543,6 +543,15 @@ MARKDOWN_DEUX_STYLES = {
         "safe_mode": "escape",
     },
 }
+# Notes people type in a plain box (a booked service's notes): a new line shows as one, and a bare link is clickable, as
+# well as everything the default style does. Use it with ``|markdown:"notes"``.
+_BARE_LINK = re.compile(r"\b(?:https?://|www\.)[^\s<>\"']*[^\s<>\"'.,;:!?)\]]")
+MARKDOWN_DEUX_STYLES["notes"] = dict(
+    MARKDOWN_DEUX_STYLES["default"],
+    link_patterns=MARKDOWN_DEUX_STYLES["default"]["link_patterns"] + [
+        (_BARE_LINK, lambda m: m.group(0) if m.group(0).startswith("http") else "https://" + m.group(0))],
+    extras=dict(MARKDOWN_DEUX_STYLES["default"]["extras"], breaks={"on_newline": True}),
+)
 
 EASYMDE_OPTIONS = {
     'status': False,

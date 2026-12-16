@@ -1115,6 +1115,35 @@ label, .form-label { font-weight: 700; }
 }
 .editor-toolbar button.preview.active::after { content: "Back to writing"; }
 .lnl-report-prompts { margin-bottom: 1rem; }
+
+/* The services page (event_services.html): how many of an extra, a short box set at the right of its column. */
+.lnl-qty { display: inline-block; width: 6rem; text-align: right; }
+/* One booked service on the services page: its drag handle, then the service and what the client said. */
+.lnl-service-line { display: flex; gap: .5rem; align-items: flex-start; padding-top: 1rem; padding-bottom: 1rem; }
+.lnl-service-line .lnl-drag { padding: .375rem .25rem; color: var(--bs-secondary-color); }
+.lnl-service-line-body { flex: 1 1 auto; min-width: 0; }
+.lnl-service-line-head { display: flex; gap: 1rem; align-items: center; margin-bottom: .5rem; }
+/* Services are moved about, so they aren't striped: a stripe would follow the place, not the service. */
+.list-group-item.lnl-service-line:nth-child(even) { background-color: inherit; }
+/* A category's new services: no table until the first is added, and on a phone each a stack, service over notes. */
+.lnl-new-services table:not(:has(tbody tr:not([hidden]))) { display: none; }
+.lnl-new-services td { vertical-align: top; }
+.lnl-new-services .lnl-row-add { margin-bottom: 0; }
+.lnl-new-services + .lnl-extras-fold { margin-top: 1rem; }
+@media screen and (max-width: 767.98px) {
+    .lnl-new-services thead { display: none; }
+    .lnl-new-services :is(table, tbody, tr, td) { display: block; width: 100%; }
+    .lnl-new-services tr { position: relative; padding: .5rem 2.5rem .75rem 0; border-bottom: 1px solid var(--bs-border-color); }
+    .lnl-new-services td { padding: .25rem 0; border: 0; background: none; }
+    .lnl-new-services td.lnl-row-remove { position: absolute; top: .5rem; right: 0; width: auto; }
+}
+/* Each category's extras table lines its price and how-many columns up with the others. */
+.lnl-extras-table { table-layout: fixed; }
+.lnl-extras-table .lnl-num { width: 7.5rem; }
+@media (max-width: 575.98px) {
+    .lnl-extras-table .lnl-num { width: 5rem; white-space: normal; }
+    .lnl-extras-table .lnl-qty { width: 100%; }
+}
 [data-bs-theme="dark"] .EasyMDEContainer .CodeMirror {
     background: var(--bs-body-bg);
     color: var(--bs-body-color);
@@ -1460,23 +1489,6 @@ label, .form-label { font-weight: 700; }
 .lnl-fold-show, .lnl-fold-hide { color: var(--bs-link-color); font-weight: 600; }
 .lnl-fold[open] .lnl-fold-show, .lnl-fold:not([open]) .lnl-fold-hide { display: none; }
 .lnl-fold-body { padding-top: 1rem; }
-
-/* The event form's services: each row's boxes start at the top. On a phone each row is a
-   stack, the service over its detail, with the X at the top corner. */
-.lnl-event-form #services td { vertical-align: top; }
-@media screen and (max-width: 767.98px) {
-    .lnl-event-form #services thead { display: none; }
-    .lnl-event-form #services :is(table, tbody, tr, td) { display: block; width: 100%; }
-    .lnl-event-form #services tr { position: relative; padding: .5rem 2.5rem .75rem 0; border-bottom: 1px solid var(--bs-border-color); }
-    .lnl-event-form #services td { padding: .25rem 0; border: 0; background: none; }
-    .lnl-event-form #services td.lnl-row-remove { position: absolute; top: .5rem; right: 0; width: auto; }
-    .lnl-event-form #services td:nth-child(2)::before {
-        content: "Detail";
-        display: block;
-        margin-bottom: .25rem;
-        font-weight: 600;
-    }
-}
 
 /* Two or three choices side by side under their question (the event form's "Has the client asked?"). */
 .lnl-radio-row .form-check { display: inline-block; margin-right: 1.5rem; }

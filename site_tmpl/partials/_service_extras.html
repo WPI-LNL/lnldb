@@ -1,0 +1,19 @@
+{% comment %}
+    One category's extras on the services page (event_services.html): each with its price and a number or a tick.
+    ``extras`` is one category's, from events.forms.ServicesForm.parts.
+{% endcomment %}
+{% load finance_extras %}
+<div class="lnl-table-wrap">
+    <table class="table lnl-table lnl-extras-table align-middle">
+        <thead><tr><th>Extra</th><th class="lnl-num">Each</th><th class="lnl-num">How many</th></tr></thead>
+        <tbody>
+            {% for extra in extras %}
+                <tr>
+                    <td><label for="{{ extra.field.id_for_label }}">{{ extra.extra.name }}</label>{% if extra.extra.desc %}<div class="small text-body-secondary">{{ extra.extra.desc }}</div>{% endif %}</td>
+                    <td class="lnl-num">{{ extra.price|money }}</td>
+                    <td class="lnl-num">{% if extra.extra.checkbox %}<span class="form-check d-inline-block">{{ extra.field }}</span>{% else %}{{ extra.field }}{% endif %}{% if extra.field.errors %}<div class="invalid-feedback d-block">{{ extra.field.errors|join:" " }}</div>{% endif %}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

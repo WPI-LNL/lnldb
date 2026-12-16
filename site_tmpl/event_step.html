@@ -2,7 +2,8 @@
 {% load crispy_forms_tags %}
 {% load lnldb_tags %}
 {% comment %}
-    One status change (events/views/steps.py): what it does, the warnings, and a box for a reason.
+    One status change (events/views/steps.py): what it does, the warnings, and a box for a reason. Also the question
+    after saving an event (mkedrm.add_to_clients), whose skip_url goes on to where the event was headed.
 {% endcomment %}
 
 {% block title %}{{ title }}: {{ event.event_name }} | Lens and Lights at WPI{% endblock %}
@@ -18,7 +19,7 @@
         {% crispy form %}
         <div class="mb-3">
             <button type="submit" class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}">{{ button }}</button>
-            <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.id %}">{{ skip|default:"Go back" }}</a>
+            <a class="btn btn-outline-secondary" href="{% if skip_url %}{{ skip_url }}{% else %}{% url 'events:detail' event.id %}{% endif %}">{{ skip|default:"Go back" }}</a>
         </div>
     </form>
 {% endblock %}

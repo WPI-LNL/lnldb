@@ -60,9 +60,9 @@
                                     <b>{{ serviceinstance_data.serviceinstance.service.longname }}</b> <br />
                                     {% for answer in serviceinstance_data.serviceinstance.answers.all %}<p>{{ answer.prompt }} <b>{{ answer.text }}</b></p>{% endfor %}
                                     {% if serviceinstance_data.serviceinstance.detail %}
-                                        {{ serviceinstance_data.serviceinstance.detail | markdown }}
+                                        {{ serviceinstance_data.serviceinstance.detail|markdown:"notes" }}
                                     {% else %}
-                                        No requirements specified.
+                                        No notes.
                                     {% endif %}
                                     {% if  serviceinstance_data.attachment %}
                                         <br />~-~-~-ATTACHMENT AVAILABLE FOR {{ serviceinstance_data.serviceinstance.service.longname }}-~-~-~

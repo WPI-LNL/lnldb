@@ -290,7 +290,8 @@ event_fields = [
     ('datetime_end', 'Datetime end'),
     ('internal_notes', 'Internal notes'),
     ('billed_in_bulk', 'Billed in bulk'),
-    ('org', 'Client')
+    ('org', 'Client'),
+    ('services', 'Services'),  # services, their questions and extras, from the services page
 ]
 
 

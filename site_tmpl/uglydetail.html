@@ -64,7 +64,7 @@
     </div>
 {% endblock %}
 
-{% block extras %}{{ block.super }}{% if orders_lines %}<script src="{% static 'js/line_order.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
+{% block extras %}{{ block.super }}{% if on_crew or pull_places %}<script src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
 
 {% block page %}
     {% comment %}
@@ -348,13 +348,8 @@
                 <div id="services" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Services</h2>
-                        {% if not event.closed %}
-                            {% permission request.user has 'events.adjust_event_charges' of event %}
-                                <a class="btn btn-outline-primary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
-                            {% endpermission %}
-                            {% if event.serviceinstance_set.exists %}{% permission request.user has 'events.edit_event_text' of event %}
-                                <a class="btn btn-outline-secondary" href="{% url 'events:requests' event.id %}">What's needed</a>
-                            {% endpermission %}{% endif %}
+                        {% if edits_services %}
+                            <a class="btn btn-outline-primary" href="{% url "events:services" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit services</a>
                         {% endif %}
                     </div>
                     {# A 2012 event keeps one service of each kind on itself; every event since has service lines, in the table below. #}
@@ -385,27 +380,24 @@
 
                     {% if categorized_services_and_extras %}
                         <div class="table-responsive">
-                            <table class="table"{% if orders_lines %} data-order-lines="{% url 'events:order-lines' event.id %}" data-token="{{ csrf_token }}"{% endif %}>
+                            <table class="table">
                                 <thead>
                                     <tr>
-                                        {% if orders_lines %}<th class="lnl-drag-col"><span class="visually-hidden">Move</span></th>{% endif %}
                                         <th>Service</th>
-                                        <th>Requirements</th>
+                                        <th>Notes</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for category_name, services_and_extras in categorized_services_and_extras.items %}
-                                        <tr class="lnl-row-apart lnl-row-group"><th colspan="{% if orders_lines %}3{% else %}2{% endif %}" scope="colgroup">{{ category_name }}</th></tr>
+                                        <tr class="lnl-row-apart lnl-row-group"><th colspan="2" scope="colgroup">{{ category_name }}</th></tr>
                                         {% for service_instance in services_and_extras.0 %}
-                                            <tr data-line="service-{{ service_instance.pk }}" data-among="{{ category_name }}-services">
-                                                {% if orders_lines %}<td class="lnl-drag-col"><button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ service_instance.service }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></td>{% endif %}
+                                            <tr>
                                                 <td>{{ service_instance.service }}{% if service_instance.service.help_desc %}<div class="small text-body-secondary">{{ service_instance.service.help_desc }}</div>{% endif %}</td>
-                                                <td>{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail | markdown }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                                                <td>{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail|markdown:"notes" }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                                             </tr>
                                         {% endfor %}
                                         {% for extra_instance in services_and_extras.1 %}
-                                            <tr data-line="extra-{{ extra_instance.pk }}" data-among="{{ category_name }}-extras">
-                                                {% if orders_lines %}<td class="lnl-drag-col"><button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ extra_instance.extra }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></td>{% endif %}
+                                            <tr>
                                                 <td>{{ extra_instance }} <strong>x{{ extra_instance.quant }}</strong> <span class="lnl-tag">Extra</span></td>
                                                 <td><span class="lnl-na" title="None">&mdash;</span></td>
                                             </tr>
@@ -414,7 +406,6 @@
                                 </tbody>
                             </table>
                         </div>
-                        {% if orders_lines %}<p id="order-status" class="small text-body-secondary" role="status"></p>{% endif %}
                     {% elif not event.lighting and not event.sound and not event.projection and not event.otherservices.exists %}
                         <p class="lnl-empty">No services yet.</p>
                     {% endif %}
@@ -550,7 +541,6 @@
                                     {% if event.uses_new_discounts %}
                                         <a class="btn btn-outline-primary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit rentals</a>
                                     {% endif %}
-                                    <a class="btn btn-outline-primary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
                                     <a class="btn btn-outline-primary" href="{% url "events:oneoffs" event.id %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add one-off charges</a>
                                 </div>
                             {% endpermission %}

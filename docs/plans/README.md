@@ -6,6 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
+| [services-editor.md](services-editor.md): one page for an event's services, their question answers and their extras, a card per category, opened from the Services tab; New makes events without services and goes straight there | Phases 1 to 3 built, waiting for review |
 | [terms.md](terms.md): WPI's terms in the DB, on the calendars, on each event and in the event list's filter, with every day counting in one term | Built on `events-overhaul`, waiting for review; finance's report waits |
 | [event-analytics.md](event-analytics.md): a new `analytics` app that produces the Treasurer's yearly event analysis by itself (trends, client types, service mix, rentals and buy or rent), takes finance's two event reports, gives a client's type one answer everywhere, and keeps what a person decides about a charge. The figures to match and the real names are in a private addendum, kept out of git | Plan only, nothing built, waiting for review |
 | [finance-books-transfer.md](finance-books-transfer.md): export the finance books as a zip of CSV files and import them into empty books, from the Django admin, with a format kept apart from the models so old files keep loading, bills matched to production's own, and history carried | Plan only, nothing built, waiting for review |

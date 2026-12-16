@@ -214,6 +214,7 @@ EVENT_FIELD_LABELS = {
     'contact': 'Client contact', 'lnl_contact': 'LNL contact', 'billing_org': 'Billing organization',
     'datetime_setup_complete': 'Setup time', 'datetime_start': 'Start time', 'datetime_end': 'End time',
     'internal_notes': 'Internal notes', 'billed_in_bulk': 'Billed in bulk', 'org': 'Client',
+    'services': 'Services and extras',
 }
 
 

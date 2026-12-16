@@ -4,7 +4,8 @@
 {% load static %}
 {% comment %}
     New event and Edit event (events.views.mkedrm), for a 2019 event. One page, no tabs, in the order a request comes
-    in: the event, when and where, people, services, billing, then who can see it and the notes. Each field is here only
+    in: the event, when and where, people, billing, then who can see it and the notes. Services are on a page of their own
+    (event_services.html), which a new event goes on to. Each field is here only
     if the person may see it (the form's FieldAccess), and a section with nothing in it isn't drawn. The list at the
     left jumps to a section and says which ones need fixing. Billing is folded on a new event, under a line saying what
     it will use (static/js/event-form.js writes that line). A 2012 event keeps form_crispy_event.html.
@@ -92,27 +93,9 @@
             {% if shows_client_details %}<div id="client-details" class="lnl-client-details-list" data-url="{% url 'orgs:event-form-details' %}" aria-live="polite"></div>{% endif %}
         </section>
 
-        <section class="lnl-form-section" id="services" aria-labelledby="services-title"
-                 data-load-pricelist-url="{% url 'events:load-pricelist' %}">
-            <h2 class="lnl-section-title" id="services-title">Services</h2>
-            {% if services_formset %}
-                <p class="lnl-section-note">What LNL is providing, one row each, with anything the crew should know about it. Extras, rentals and other charges are added on the event's page once it is saved.</p>
-                {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
-            {% else %}
-                {# Someone who can edit the event but not its charges sees the services without boxes. #}
-                <ul class="list-unstyled">
-                    {% for booked in services_read_only %}
-                        <li><strong>{{ booked.service }}</strong>{% if booked.detail %}: {{ booked.detail }}{% endif %}</li>
-                    {% empty %}
-                        <li class="lnl-empty">No services yet.</li>
-                    {% endfor %}
-                </ul>
-                <p class="lnl-section-note">Only an officer or the event's crew chiefs can change services.</p>
-            {% endif %}
-        </section>
-
         {% for section in sections %}{% if section.key == 'billing' %}
-            <section class="lnl-form-section" id="billing" aria-labelledby="billing-title">
+            <section class="lnl-form-section" id="billing" aria-labelledby="billing-title"
+                     data-load-pricelist-url="{% url 'events:load-pricelist' %}">
                 <h2 class="lnl-section-title" id="billing-title">Billing</h2>
                 <details class="lnl-fold"{% if not new or section.errors %} open{% endif %}>
                     <summary>
@@ -156,6 +139,7 @@
             </section>
         {% endif %}
 
+        {% if new %}<p class="lnl-section-note">Once the event is made, you choose its services and extras.</p>{% endif %}
         <div class="lnl-form-actions lnl-form-actions-sticky">
             <button type="submit" name="save" class="btn btn-primary">{% if new %}Create event{% else %}Save changes{% endif %}</button>
             {% include "partials/_form_cancel.html" %}
@@ -166,8 +150,7 @@
 
 {% block extras %}
     {{ form.media }}
-    {% if services_formset %}{{ services_formset.media }}{% endif %}
-    {{ kinds|json_script:"event-kinds" }}
+        {{ kinds|json_script:"event-kinds" }}
     <script src="{% static 'js/event-times.js' %}"></script>
     <script src="{% static 'js/event-kind.js' %}"></script>
     <script src="{% static 'js/refresh-event-pricelist.js' %}"></script>

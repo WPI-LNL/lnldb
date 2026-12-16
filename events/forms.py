@@ -761,8 +761,8 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
 
 
 class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
-    """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services are a formset
-    beside it. The page (``site_tmpl/event_form.html``) draws the fields itself, one section after another as
+    """The new and edit form for a 2019 event, used by ``events.views.mkedrm.eventnew``. Services aren't on it: they
+    have their own page (``ServicesForm``). The page (``site_tmpl/event_form.html``) draws the fields itself, one section after another as
     ``SECTIONS`` lists them, so the form has no layout of its own.
 
     Fields open up by permission (``FieldAccess``): the kind, visibility, price list, fees, discounts and SGA-funded for
@@ -778,7 +778,6 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
         ('when', "When and where", ('datetime_start', 'datetime_end', 'time_unknown', 'datetime_setup_complete',
                                     'location', 'reference_code')),
         ('people', "People", ('contact', 'org', 'lnl_contact')),
-        ('services', "Services", ()),
         ('billing', "Billing", ('billing_org', 'pricelist', 'applied_fees', 'applied_discounts', 'is_sga_funded',
                                 'lnl_own', 'billed_in_bulk', 'entered_into_workday')),
         ('notes', "Visibility and notes", ('visibility', 'send_survey', 'internal_notes')),
@@ -1576,47 +1575,196 @@ class SignupForm(forms.ModelForm):
                 if moment and outside_the_event(signup.event, moment)]
 
 
-class RequestsForm(forms.Form):
-    """What the client needs from each booked service: a box for each of its questions (``ServicePrompt``), and one for
-    anything else. A retired question stays while it has an answer."""
+#: In an empty notes box. The notes are drawn with the "notes" markdown style, where a pasted link can be clicked.
+NOTES_PLACEHOLDER = "Anything the crew should know. Paste a link to a plot or rider."
 
-    def __init__(self, *args, services, **kwargs):
+
+class ServicesForm(forms.Form):
+    """Everything about an event's services on one page (``views/lines.services``), one part per category: every
+    category the price list offers something in, and any with something booked. A part has its booked services, each
+    with the service itself, anything else the client said and the answers to its questions, in an order that can be
+    dragged; a formset that adds services in that category (``new``, prefix ``new_<category>``); and the category's
+    extras (those the price list offers, as a number or a tick).
+
+    ``charges`` (``adjust_event_charges``) opens the services, their order and the extras; ``text``
+    (``edit_event_text``) opens the notes and answers. Someone with only ``text`` sees the services and extras as text.
+    An extra belongs to its category, not to any one service."""
+
+    def __init__(self, *args, event, charges, text, **kwargs):
         super().__init__(*args, **kwargs)
-        self.services = {'service_%d' % booked.pk: booked for booked in services}
-        self.prompts = {}
-        layout = []
-        for name, booked in self.services.items():
-            answers = {answer.prompt_id: answer.text for answer in booked.answers.all()}
-            boxes = []
-            for prompt in booked.service.prompts.all():
-                if prompt.active or prompt.pk in answers:
-                    box = 'answer_%d_%d' % (booked.pk, prompt.pk)
-                    self.prompts[box] = (booked, prompt)
-                    self.fields[box] = forms.CharField(label=prompt.question, initial=answers.get(prompt.pk, ''),
-                                                       required=False, max_length=255)
-                    boxes.append(box)
-            self.fields[name] = forms.CharField(label="Anything else" if boxes else "Notes", initial=booked.detail,
-                                                required=False, widget=forms.Textarea(attrs={'rows': 3}))
-            layout += [HTML('<h2 class="lnl-section-title mt-4">{{ form.services.%s.service }}</h2>'
-                            '<p class="text-body-secondary">{{ form.services.%s.service.help_desc|default:"" }}</p>' % (
-                                name, name)), *boxes, name]
-        self.helper = FormHelper()
-        self.helper.form_tag = False
-        self.helper.layout = Layout(*layout)
+        from events.models import ExtraPrice
+        self.event, self.charges, self.text = event, charges, text
+        self.lines = list(event.serviceinstance_set.select_related('service__category').prefetch_related(
+            'answers', 'service__prompts'))
+        pricelist = event.pricelist
+        services = pricelist.services.all() if pricelist else Service.objects.filter(enabled_event2019=True)
+        booked_extras = {}
+        for booked in event.extrainstance_set.select_related('extra'):
+            booked_extras.setdefault(booked.extra_id, booked)
+        self.booked_extras = booked_extras
+        offered = (pricelist.extras.all() if pricelist else Extra.objects.all()).filter(disappear=False)
+        self.extras = list(Extra.objects.filter(Q(pk__in=offered) | Q(pk__in=booked_extras))
+                           .select_related('category').order_by('category__order', 'category__name', 'name'))
+        prices = dict(ExtraPrice.objects.filter(pricelist=pricelist).values_list('extra', 'cost')) if pricelist else {}
+
+        lines_in, extras_in = {}, {}
+        for line in self.lines:
+            lines_in.setdefault(line.service.category_id, []).append(self._line(line, services))
+        for extra in self.extras:
+            extras_in.setdefault(extra.category_id, []).append(self._extra(extra, prices))
+        offered_in = set(services.values_list('category', flat=True))
+        from helpers.util import curry_class
+        self.groups, self.new_services = [], []
+        for category in Category.objects.filter(pk__in=offered_in | set(lines_in) | set(extras_in)):
+            extras = extras_in.get(category.pk, [])
+            group = {'category': category, 'lines': lines_in.get(category.pk, []), 'extras': extras, 'new': None,
+                     'booked_extras': sum(1 for extra in extras if extra['booked']),
+                     'add_label': 'Add a %s service' % category.name.lower()}
+            if charges and category.pk in offered_in:
+                made = forms.inlineformset_factory(BaseEvent, ServiceInstance, extra=0, exclude=[])
+                made.form = curry_class(NewServiceForm, event=event, category=category)
+                group['new'] = made(*args, instance=event, queryset=ServiceInstance.objects.none(),
+                                    prefix='new_%d' % category.pk)
+                self.new_services.append(group['new'])
+            self.groups.append(group)
+
+    def _line(self, line, services):
+        """The boxes for one booked service. Its service can only change to another in its category."""
+        prefix = 'line_%d_' % line.pk
+        row = {'line': line, 'service': None, 'remove': None, 'order': None, 'detail': None, 'answers': []}
+        if self.charges:
+            self.fields[prefix + 'service'] = ModelChoiceField(
+                # By id: OR-ing the price list's services (joined through their prices) would list a service once
+                # for every price list it is on, and choosing it would then find more than one
+                queryset=Service.objects.filter(Q(pk__in=services.filter(category=line.service.category_id).values('pk'))
+                                                | Q(pk=line.service_id)),
+                initial=line.service_id, label="Service", widget=forms.Select(attrs={'class': 'form-select'}))
+            self.fields[prefix + 'remove'] = forms.BooleanField(
+                required=False, label="Remove", widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+            # Rewritten by line_order.js as the services are dragged
+            self.fields[prefix + 'order'] = forms.IntegerField(
+                required=False, initial=line.order, widget=forms.HiddenInput(attrs={'data-order': ''}))
+            row.update(service=prefix + 'service', remove=prefix + 'remove', order=prefix + 'order')
+        answers = {answer.prompt_id: answer.text for answer in line.answers.all()}
+        for prompt in line.service.prompts.all():
+            if prompt.active or prompt.pk in answers:
+                name = '%sanswer_%d' % (prefix, prompt.pk)
+                self.fields[name] = forms.CharField(label=prompt.question, initial=answers.get(prompt.pk, ''),
+                                                    required=False, max_length=255, disabled=not self.text)
+                row['answers'].append((name, prompt))
+        self.fields[prefix + 'detail'] = forms.CharField(
+            label="Notes", initial=line.detail, required=False, disabled=not self.text,
+            widget=forms.Textarea(attrs={'rows': 2, 'placeholder': NOTES_PLACEHOLDER}))
+        row['detail'] = prefix + 'detail'
+        return row
+
+    def _extra(self, extra, prices):
+        """The box for one extra: a tick for a yes-or-no extra, else how many. Only for ``charges``."""
+        name, booked = 'extra_%d' % extra.pk, self.booked_extras.get(extra.pk)
+        price = booked.cost if booked is not None else prices.get(extra.pk, extra.cost)
+        if extra.checkbox:
+            field = forms.BooleanField(required=False, initial=booked is not None,
+                                       widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+        else:
+            field = forms.IntegerField(required=False, min_value=0, initial=booked.quant if booked else 0,
+                                       widget=forms.NumberInput(attrs={'class': 'form-control lnl-qty'}))
+        field.label, field.disabled = extra.name, not self.charges
+        self.fields[name] = field
+        return {'name': name, 'extra': extra, 'price': price, 'booked': booked}
+
+    def is_valid(self):
+        valid = super().is_valid()
+        return all([formset.is_valid() for formset in self.new_services]) and valid
+
+    def _drawn(self, groups):
+        def bound(name):
+            return name and self[name]
+        return [dict(group, lines=[dict(row, service=bound(row['service']), remove=bound(row['remove']),
+                                        order=bound(row['order']), detail=self[row['detail']],
+                                        answers=[self[name] for name, _ in row['answers']]) for row in group['lines']],
+                     extras=[dict(extra, field=self[extra['name']]) for extra in group['extras']])
+                for group in groups]
+
+    def parts(self):
+        """The categories, ready to draw: their services with their boxes, the box that adds one, and their extras. A
+        part's extras start open when one of them has an error."""
+        drawn = self._drawn(self.groups)
+        for group in drawn:
+            group['extras_open'] = any(extra['field'].errors for extra in group['extras'])
+        return drawn
 
     def save(self):
-        for name in self.changed_data:
-            if name in self.services:
-                booked = self.services[name]
-                booked.detail = self.cleaned_data[name]
-                booked.save()
-            else:
-                booked, prompt = self.prompts[name]
-                if self.cleaned_data[name]:
-                    ServiceAnswer.objects.update_or_create(line=booked, prompt=prompt,
-                                                           defaults={'text': self.cleaned_data[name]})
-                else:
-                    ServiceAnswer.objects.filter(line=booked, prompt=prompt).delete()
+        """Make the changes, and say whether anything changed and which services now have questions to answer: new ones,
+        and those changed to another service."""
+        changed, to_answer = False, []
+        for line in self.lines:
+            prefix = 'line_%d_' % line.pk
+            if self.charges and self.cleaned_data.get(prefix + 'remove'):
+                line.delete()
+                changed = True
+                continue
+            edited = False
+            if self.text and prefix + 'detail' in self.changed_data:
+                line.detail = self.cleaned_data[prefix + 'detail']
+                edited = True
+            order = self.cleaned_data.get(prefix + 'order')
+            if self.charges and order is not None and order != line.order:
+                line.order = order
+                edited = True
+            new_service = self.cleaned_data.get(prefix + 'service')
+            if self.charges and new_service is not None and new_service.pk != line.service_id:
+                # The old service's questions don't fit the new one, so what was said moves into the notes
+                kept = ['%s %s' % (answer.prompt, answer.text) for answer in line.answers.select_related('prompt')]
+                line.detail = '\n\n'.join(part for part in [line.detail, '\n'.join(kept)] if part)
+                line.answers.all().delete()
+                line.service = new_service
+                line.save()
+                changed = True
+                if new_service.prompts.filter(active=True).exists():
+                    to_answer.append(line)
+                continue
+            if edited:
+                line.save()
+                changed = True
+            if self.text:
+                for name in self.changed_data:
+                    if name.startswith(prefix + 'answer_'):
+                        prompt_id = int(name.rsplit('_', 1)[1])
+                        if self.cleaned_data[name]:
+                            ServiceAnswer.objects.update_or_create(line=line, prompt_id=prompt_id,
+                                                                   defaults={'text': self.cleaned_data[name]})
+                        else:
+                            ServiceAnswer.objects.filter(line=line, prompt_id=prompt_id).delete()
+                        changed = True
+        if self.charges:
+            for name in self.changed_data:
+                if name.startswith('extra_'):
+                    changed = True
+                    self._save_extra(int(name[len('extra_'):]), self.cleaned_data[name])
+            last = max([line.order for line in self.lines] + [0])
+            for formset in self.new_services:
+                for line in formset.save(commit=False):
+                    last += 1
+                    line.event, line.order = self.event, last
+                    line.save()
+                    changed = True
+                    if line.service.prompts.filter(active=True).exists():
+                        to_answer.append(line)
+        return changed, to_answer
+
+    def _save_extra(self, extra_id, value):
+        """Book, change or take away one extra. A new one goes where the page lists it."""
+        quant = (1 if value else 0) if isinstance(value, bool) else (value or 0)
+        booked = self.booked_extras.get(extra_id)
+        if not quant:
+            self.event.extrainstance_set.filter(extra_id=extra_id).delete()
+        elif booked is None:
+            listed = [extra.pk for extra in self.extras]
+            ExtraInstance.objects.create(event=self.event, extra_id=extra_id, quant=quant,
+                                         order=listed.index(extra_id) + 1 if extra_id in listed else 0)
+        elif booked.quant != quant:
+            booked.quant = quant
+            booked.save()
 
 
 class CopyForm(forms.Form):
@@ -1835,42 +1983,31 @@ class ExtraForm(forms.ModelForm):
     )
 
 
-class ServiceInstanceForm(forms.ModelForm):
-    """One service row on a 2019 event, with the client's notes for it. Offers the event's price list's services;
-    with no event yet, the default price list's (or the newest list's, if no single default exists)."""
+class NewServiceForm(forms.ModelForm):
+    """A service added on the services page under its category (``category``): the service, from those the event's price
+    list has in that category, and a short note. Its questions come once it is saved."""
 
-    def __init__(self, event, *args, **kwargs):
+    def __init__(self, event, *args, category, **kwargs):
         self.event = event
-        super(ServiceInstanceForm, self).__init__(*args, **kwargs)
-
-        pricelist = None
-        if not self.event:
-            try:
-                pricelist = Pricelist.objects.get(is_default_pricelist=True)
-            except (Pricelist.DoesNotExist, Pricelist.MultipleObjectsReturned):
-                pricelist = Pricelist.objects.last()
-        elif self.event and self.event.pricelist:
-            pricelist = self.event.pricelist
-
-        if pricelist:
-            self.fields['service'].queryset = pricelist.services.all()
+        super().__init__(*args, **kwargs)
+        offered = event.pricelist.services.all() if event.pricelist else Service.objects.filter(enabled_event2019=True)
+        self.fields['service'].queryset = Service.objects.filter(pk__in=offered.filter(category=category).values('pk'))
 
     def save(self, commit=True):
-        obj = super(ServiceInstanceForm, self).save(commit=False)
-        obj.event = self.event
+        line = super().save(commit=False)
+        line.event = self.event
         if commit:
-            obj.save()
-        return obj
+            line.save()
+        return line
 
     class Meta:
         model = ServiceInstance
         fields = ('service', 'detail')
-        widgets = {
-            'detail': EasyMDEEditor(attrs={"show_preview":False}),
-        }
+        widgets = {'detail': forms.Textarea(attrs={'rows': 2, 'class': 'form-control', 'placeholder': NOTES_PLACEHOLDER})}
 
-    service = ModelChoiceField(queryset=Service.objects.filter(enabled_event2019=True), empty_label="Choose a service",
+    service = ModelChoiceField(queryset=Service.objects.none(), empty_label="Choose a service",
                                widget=forms.Select(attrs={'class': 'form-select'}))
+
 
 class EventOccurrenceForm(forms.ModelForm):
     """One part of a multi-part event: name, start, end, and whether it shows on calendars."""

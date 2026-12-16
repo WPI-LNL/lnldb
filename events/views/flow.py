@@ -248,10 +248,12 @@ def download_ics(request, pk):
 
 @login_required
 def extras(request, id):
-    """ This form is for adding extras to an event """
+    """A 2012 event's extras. A 2019 event's are on its services page (``lines.services``)."""
     context = {'msg': "Extras"}
 
     event = get_object_or_404(BaseEvent, pk=id)
+    if isinstance(event, Event2019):
+        return HttpResponseRedirect(reverse('events:services', args=[event.pk]))
 
     if not (request.user.has_perm('events.adjust_event_charges') or
             request.user.has_perm('events.adjust_event_charges', event)):
@@ -456,7 +458,8 @@ def viewevent(request, id):
                                  event.signups.select_related('person').prefetch_related('occurrences')]
     context['walk_ups'] = [row for row in came.values() if row.who == 'walk-up']
     context['checkin_open'] = isinstance(event, Event2019) and checkin_rules.opens_at(event) <= timezone.now()
-    context['orders_lines'] = not event.closed and request.user.has_perm('events.adjust_event_charges', event)
+    context['edits_services'] = not event.closed and (request.user.has_perm('events.adjust_event_charges', event)
+                                                      or request.user.has_perm('events.edit_event_text', event))
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
     context['on_crew'] = crew.on_crew(request.user, event)
