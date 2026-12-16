@@ -120,9 +120,16 @@ class LineCellTests(SimpleTestCase):
         self.assertEqual(summary(self.bound(name='Pat', size='s', parts=['2'])), '1 of 3')
         self.assertEqual(summary(self.bound(name='Pat', size='s', parts=['1', '2', '3'])), 'All')
         html = self.draw(KindsFormSet(prefix='kind'))
-        self.assertIn('<summary class="form-select"><span class="visually-hidden">Called for: </span>', html)
-        # The several boxes' wrapper must not take a box's look.
-        self.assertNotIn('<div id="id_kind-0-parts" class=', html)
+        self.assertIn('<button type="button" class="form-select" data-bs-toggle="dropdown" data-bs-auto-close="outside" '
+                      'data-bs-popper-config=\'{"strategy":"fixed"}\' aria-expanded="false">'
+                      '<span class="visually-hidden">Called for: </span>', html)
+        # Each box is a line of the menu, drawn like the Columns menu's.
+        self.assertInHTML('<label class="dropdown-item lnl-choices-item"><input type="checkbox" name="kind-0-parts" '
+                          'value="2" class="form-check-input" id="id_kind-0-parts_1"> Show</label>', html)
+
+    def test_a_menu_of_boxes_with_an_error_is_red(self):
+        html = self.draw(self.bound(name='Pat', size='s', parts=['9']))
+        self.assertIn('class="form-select is-invalid" data-bs-toggle="dropdown"', html)
 
     def test_a_field_can_say_what_none_and_all_mean(self):
         formset = KindsFormSet(prefix='kind')

@@ -80,37 +80,6 @@ def timerange(datetime_start, datetime_end):
     return '%s – %s' % (time_format(start, 'g:i A'), shown)
 
 
-@register.inclusion_tag('partials/_month_grid.html')
-def month_grid(days, notes=None, most=3):
-    """
-    ``{% month_grid days notes %}``: a small calendar of each month the dates in ``days`` fall in, Sunday first, with
-    those days marked and today outlined. ``notes`` maps a date to what is on it, said on hover and to screen readers.
-    Drawn on the server, so it prints and needs no script. More than ``most`` months draws nothing: a list says it better.
-    """
-    import calendar
-    from django.utils import timezone
-    days, notes = set(days or ()), notes or {}
-    if not days:
-        return {'months': []}
-    first, last = min(days), max(days)
-    count = (last.year - first.year) * 12 + last.month - first.month + 1
-    if count > most:
-        return {'months': []}
-    today = timezone.localdate()
-    weeks = calendar.Calendar(firstweekday=6)
-    months = []
-    year, month = first.year, first.month
-    for _ in range(count):
-        months.append({
-            'title': date_format(datetime.date(year, month, 1), 'F Y'),
-            'weeks': [[{'date': d, 'on': d in days, 'today': d == today, 'note': notes.get(d, '')} if d.month == month
-                       else None for d in week] for week in weeks.monthdatescalendar(year, month)],
-        })
-        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-    return {'months': months, 'weekdays': [(name, name[:2]) for name in
-                                           ('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday')]}
-
-
 @register.filter()
 def phone(value):
     """ A phone number, or the dash when it has no digits: an old input mask saved a lone "(" for some clients. """
@@ -221,11 +190,13 @@ def pager(context, page, window=2):
 def line_cell(bound, label):
     """
     One control of a table of lines, in Bootstrap's look for its kind, red when it has an error, and named by its column
-    for screen readers. A yes or no is a switch. Several boxes to tick fold into one line that opens to them: "3 of 7",
-    or the field's ``none_text`` and ``all_text`` (default "None" and "All"), which ``formset_rows.js`` keeps up to date.
+    for screen readers. A yes or no is a switch. Several boxes to tick fold into one line that says what is ticked ("3 of
+    7", or the field's ``none_text`` and ``all_text``, default "None" and "All", kept up to date by ``formset_rows.js``)
+    and opens a menu of them like the Columns menu. The menu floats over the table, so opening it never moves a column.
     """
     from django import forms
-    from django.utils.html import format_html
+    from django.forms.boundfield import BoundWidget
+    from django.utils.html import format_html, format_html_join
     widget = bound.field.widget
     if isinstance(widget, forms.RadioSelect):  # and CheckboxSelectMultiple: Django puts the class on its wrapper too
         kind = ''
@@ -247,10 +218,17 @@ def line_cell(bound, label):
         chosen, total = len(bound.value() or []), len(field.choices)
         none, everything = getattr(field, 'none_text', 'None'), getattr(field, 'all_text', 'All')
         summary = none if not chosen else everything if chosen == total else '%d of %d' % (chosen, total)
-        return format_html('<details class="lnl-choices" data-none="{}" data-all="{}"{}><summary class="form-select">'
-                           '<span class="visually-hidden">{}: </span><span class="lnl-choices-sum">{}</span></summary>{}'
-                           '</details>', none, everything, ' open' if bound.errors else '', label, summary,
-                           bound.as_widget(attrs=attrs))
+        ticks = format_html_join('', '<label class="dropdown-item lnl-choices-item">{} {}</label>', (
+            (BoundWidget(tick.parent_widget, dict(tick.data, attrs={**tick.data['attrs'], 'class': 'form-check-input'}),
+                         tick.renderer).tag(wrap_label=False), tick.choice_label) for tick in bound.subwidgets))
+        # Fixed, so the menu escapes the table's scrolling box instead of being cut off by it.
+        return format_html('<div class="dropdown lnl-choices" data-none="{}" data-all="{}">'
+                           '<button type="button" class="form-select{}" data-bs-toggle="dropdown" '
+                           'data-bs-auto-close="outside" data-bs-popper-config=\'{{"strategy":"fixed"}}\' '
+                           'aria-expanded="false"><span class="visually-hidden">{}: </span>'
+                           '<span class="lnl-choices-sum">{}</span></button>'
+                           '<div class="dropdown-menu lnl-choices-menu">{}</div></div>',
+                           none, everything, ' is-invalid' if bound.errors else '', label, summary, ticks)
     return bound.as_widget(attrs=attrs)
 
 

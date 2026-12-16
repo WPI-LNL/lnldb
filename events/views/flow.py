@@ -435,22 +435,55 @@ def rain_plan(request, id):
 
 def schedule_by_day(event):
     """
-    The event page's Schedule tab: its parts grouped under the day each starts, in time order, and for the month grid
-    every day the event or any part of it runs into, with the names of the parts that start on each (or the event's).
+    The event page's Schedule tab. First, its parts under the day each starts, in time order: the list a phone and a
+    printout show. Second, what its hour-by-hour grid draws (``static/js/event-schedule.js``), or None for an event
+    whose time isn't known yet and has no parts: each part as a block, and the event's own run shaded behind them, or
+    drawn as the one block when it has no parts. The grid opens on the first day anything starts, as many days wide
+    as everything runs (a week at most, then arrows), and shows only the hours that have something in them, with an
+    hour to spare either side.
     """
     parts = sorted(event.occurrences.select_related('location'), key=lambda part: part.start)
     by_day = {}
     for part in parts:
         by_day.setdefault(timezone.localtime(part.start).date(), []).append(part)
-    marked = set()
-    for start, end in [(event.datetime_start, event.datetime_end)] + [(part.start, part.end) for part in parts]:
-        day, last = timezone.localtime(start).date(), timezone.localtime(end).date()
-        while day <= last and len(marked) < 100:  # a long event is cut short; the grid then shows nothing anyway
-            marked.add(day)
-            day += datetime.timedelta(days=1)
-    notes = {day: event.event_name for day in marked}
-    notes.update({day: ', '.join(part.name for part in day_parts) for day, day_parts in by_day.items()})
-    return [{'date': day, 'parts': day_parts} for day, day_parts in sorted(by_day.items())], sorted(marked), notes
+    days = [{'date': day, 'parts': day_parts} for day, day_parts in sorted(by_day.items())]
+    if not parts and event.time_unknown:
+        return days, None
+
+    def block(name, start, end, **more):
+        # Local times with no zone, as the calendar feeds send them (events.cal): FullCalendar has no zones of its own.
+        return {'title': name, 'start': timezone.make_naive(start).isoformat(),
+                'end': timezone.make_naive(end).isoformat(), **more}
+
+    def place(part):
+        return str(part.location) if part.location_id and part.location_id != event.location_id else ''
+    if parts:
+        blocks = [block(part.name, part.start, part.end,
+                        extendedProps={'place': place(part), 'off': not part.display_on_cal},
+                        classNames=['lnl-part'] + ([] if part.display_on_cal else ['lnl-part-off'])) for part in parts]
+        blocks.append(block(event.event_name, event.datetime_start, event.datetime_end, display='background',
+                            classNames=['lnl-run']))
+    else:
+        blocks = [block(event.event_name, event.datetime_start, event.datetime_end, classNames=['lnl-part'])]
+    spans = [(timezone.localtime(part.start), timezone.localtime(part.end)) for part in parts] or [
+        (timezone.localtime(event.datetime_start), timezone.localtime(event.datetime_end))]
+    first, last, early, late = None, None, 24, 0
+    for start, end in spans:
+        end = max(start, end)
+        midnight = end.time() == datetime.time(0) and end.date() > start.date()  # ends as the day does
+        last_day = (end - datetime.timedelta(days=1)).date() if midnight else end.date()
+        first = min(first or start.date(), start.date())
+        last = max(last or last_day, last_day)
+        if last_day > start.date():  # runs overnight: every hour of the day can hold some of it
+            early, late = 0, 24
+        else:
+            early = min(early, start.hour)
+            late = max(late, 24 if midnight else end.hour + (1 if end.minute or end.second else 0))
+    return days, {
+        'first': first.isoformat(), 'days': min((last - first).days + 1, 7),
+        'from': '%02d:00:00' % max(early - 1, 0), 'to': '%02d:00:00' % min(max(late + 1, early + 2), 24),
+        'blocks': blocks,
+    }
 
 
 @login_required
@@ -469,7 +502,7 @@ def viewevent(request, id):
     context['replaced_by'] = [copy for copy in event.copies.filter(rescheduled=True) if can_view(request.user, copy)]
     context['can_call_rain'] = event.state in (*UNDECIDED, State.CONFIRMED)
     context['tab_flags'] = tab_flags(event)
-    context['schedule_days'], context['schedule_marked'], context['schedule_notes'] = schedule_by_day(event)
+    context['schedule_days'], context['schedule_grid'] = schedule_by_day(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)
     context['positions'] = list(event.positions.select_related('person').prefetch_related(

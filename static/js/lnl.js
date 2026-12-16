@@ -517,6 +517,13 @@
         date: {dateFormat: 'Y-m-d', altFormat: 'D, M j, Y'},
         time: {dateFormat: 'H:i', altFormat: 'h:i K', enableTime: true, noCalendar: true}
     };
+    // The calendar's header is a plain title between the site's own chevrons, as on the Calendar tab. (Its weekday
+    // names are the shown box's too: "Thu, Aug 13, 2026" needs the three letters.)
+    var CALENDAR = {
+        monthSelectorType: 'static',
+        prevArrow: '<i class="bi bi-chevron-left" aria-hidden="true"></i>',
+        nextArrow: '<i class="bi bi-chevron-right" aria-hidden="true"></i>'
+    };
     var thumb = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
     function calendarDay(year, month, date) {
@@ -565,8 +572,8 @@
                 if (kind !== 'date') { return; }
                 var foot = document.createElement('div');
                 foot.className = 'lnl-when-foot';
-                foot.innerHTML = '<button type="button" class="btn btn-link" data-when="clear">Clear</button>' +
-                    '<button type="button" class="btn btn-link" data-when="today">Today</button>';
+                foot.innerHTML = '<button type="button" class="btn btn-sm btn-link" data-when="clear">Clear</button>' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-when="today">Today</button>';
                 foot.addEventListener('click', function (e) {
                     var button = e.target.closest('button');
                     if (!button) { return; }
@@ -575,7 +582,7 @@
                 });
                 self.calendarContainer.appendChild(foot);
             }
-        }, WHEN[kind]);
+        }, CALENDAR, WHEN[kind]);
         if (box.min) { options.minDate = box.min; }
         if (box.max) { options.maxDate = box.max; }
         picker = window.flatpickr(box, options);

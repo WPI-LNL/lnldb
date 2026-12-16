@@ -64,7 +64,7 @@
     </div>
 {% endblock %}
 
-{% block extras %}{{ block.super }}{% if orders_lines %}<script src="{% static 'js/line_order.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
+{% block extras %}{{ block.super }}{% if schedule_grid %}<script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script><script src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if orders_lines %}<script src="{% static 'js/line_order.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
 
 {% block page %}
     {% comment %}
@@ -309,27 +309,31 @@
                             {% include 'partials/_event_schedule_row.html' with label="End" at=event.datetime_end only %}
                         {% endif %}
                     </table>
-                    {# The days it runs on a small calendar, beside its parts day by day (flow.schedule_by_day). #}
-                    <div class="lnl-schedule">
-                        {% month_grid schedule_marked schedule_notes %}
-                        {% if schedule_days %}
-                            <div class="lnl-schedule-days">
-                                {% for day in schedule_days %}
-                                    <h3 class="lnl-subsection-title">{{ day.date|day }}</h3>
-                                    <table class="lnl-facts-table table lnl-schedule-day">
-                                        {% for part in day.parts %}
-                                            <tr>
-                                                <th>{{ part.start|timerange:part.end }}</th>
-                                                <td>{{ part.name }}{% if part.location and part.location_id != event.location_id %} <span class="text-body-secondary">in {{ part.location }}</span>{% endif %}{% if not part.display_on_cal %} <span class="text-body-secondary">· not on calendars</span>{% endif %}</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </table>
-                                {% endfor %}
-                            </div>
-                        {% else %}
-                            <p class="lnl-schedule-days text-body-secondary">No parts of its own yet: it runs from its start to its end. Setup, each show and strike can each have their times on Edit schedule.</p>
-                        {% endif %}
-                    </div>
+                    {% comment %}
+                        Hour by hour on a screen wide enough (event-schedule.js draws the grid from flow.schedule_by_day),
+                        and day by day on a phone and on paper, where seven columns can't fit.
+                    {% endcomment %}
+                    {% if not schedule_days %}<p class="text-body-secondary">No parts of its own yet: it runs from its start to its end. Setup, each show and strike can each have their times on Edit schedule.</p>{% endif %}
+                    {% if schedule_grid %}
+                        <div class="lnl-schedule-grid" id="schedule-grid" data-lnl-schedule="schedule-grid-data"></div>
+                        {{ schedule_grid|json_script:"schedule-grid-data" }}
+                        {% if schedule_days %}<p class="lnl-schedule-key">The shading behind the parts is the event itself, from its start to its end.</p>{% endif %}
+                    {% endif %}
+                    {% if schedule_days %}
+                        <div class="lnl-schedule-days{% if schedule_grid %} lnl-schedule-days-narrow{% endif %}">
+                            {% for day in schedule_days %}
+                                <h3 class="lnl-subsection-title">{{ day.date|day }}</h3>
+                                <table class="lnl-facts-table table lnl-schedule-day">
+                                    {% for part in day.parts %}
+                                        <tr>
+                                            <th>{{ part.start|timerange:part.end }}</th>
+                                            <td>{{ part.name }}{% if part.location and part.location_id != event.location_id %} <span class="text-body-secondary">in {{ part.location }}</span>{% endif %}{% if not part.display_on_cal %} <span class="text-body-secondary">· not on calendars</span>{% endif %}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </table>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Places</h2>
                         {% if not event.closed %}

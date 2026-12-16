@@ -13,7 +13,7 @@
                     
                     <tr>
                         <td>{{ crew }}</td>
-                        <td class="lnl-row-remove"><a href="{% url "events:remove-crew" event.id crew.id %}" class="btn btn-link text-danger lnl-x" title="Remove {{ crew }}" aria-label="Remove {{ crew.first_name }} {{ crew.last_name }}">&times;</a></td>
+                        <td class="lnl-row-remove"><a href="{% url "events:remove-crew" event.id crew.id %}" class="btn btn-link text-danger lnl-x" title="Remove {{ crew }}" aria-label="Remove {{ crew }}">&times;</a></td>
                     </tr>
                     {% empty %}
                     <tr class="table-warning"><td> No Crew Set </td></tr>

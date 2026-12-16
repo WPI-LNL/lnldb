@@ -144,7 +144,8 @@ flatpickr's calendar or clock, in place of the browser's popup, which no stylesh
 it with the tokens in both modes. flatpickr hides the real box, which still holds the value the form sends, and shows
 its own after it, written the site's way (*Thu, Aug 13, 2026*, *1:00 PM*) with a calendar or clock icon. A label for the
 real box is moved to the shown one. Typing works: ``8/13/2026``, ``Aug 13``, ``2026-08-13``, ``7:30 pm``, ``0915``;
-something that isn't a date keeps the one there was. A calendar has *Clear* and *Today* at its foot. Phones (a coarse
+something that isn't a date keeps the one there was. A calendar's header is a plain title between two Bootstrap Icons
+chevrons (the year can be typed over), and it has *Clear* and *Today* at its foot. Phones (a coarse
 pointer) and pages without JavaScript keep the browser's own boxes. Rows a table adds after the page loads get it from
 ``formset:row-added``. A script that sets a date or time box's value must send ``change`` after it, or the shown box
 keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself.
@@ -278,14 +279,20 @@ something a class can say; the exceptions are a table column's width and what a 
   runs both, and sends ``formset:row-added`` with the new row in ``event.detail.row``. An X anywhere else is class
   ``lnl-x``. Each control is drawn by ``lnldb_tags.line_cell`` in Bootstrap's look for its kind, at a table row's
   size, named by its column for screen readers and red when it has an error; a yes or no is a switch, and several boxes
-  to tick fold into one line that says what is ticked (*3 of 7*, or a field's own ``none_text`` and ``all_text``). The
+  to tick fold into one line that says what is ticked (*3 of 7*, or a field's own ``none_text`` and ``all_text``) and
+  opens a Bootstrap dropdown of them (``lnl-choices``), drawn like the Columns menu. Its Popper strategy is ``fixed``, so
+  the menu escapes the table's scrolling box and never resizes the table. The
   table (``lnl-lines``) has no stripes, since its boxes already mark each row. A formset of saved lines uses
   ``data.forms.LinesInlineFormSet`` or ``LinesModelFormSet`` (or mixes in ``SavedLinesFirst``), so it opens with its
   saved lines and no blank ones, or one blank line when nothing is saved. A page of them has Cancel beside Save.
-- **Month grid:** ``{% month_grid days notes %}`` (``lnldb_tags``) draws a small calendar of each month the dates in
-  ``days`` fall in, Sunday first, those days marked and today outlined; ``notes`` maps a date to what is on it, for hover
-  and screen readers. It is drawn on the server, so it prints, and draws nothing past three months. An event's Schedule
-  tab puts it beside the event's parts, day by day (``events.views.flow.schedule_by_day``).
+- **List filters:** a ``form.lnl-filters`` straight after the page header, each filter an ``lnl-filter`` holding a
+  ``label`` and its box (a date range is one filter: ``From`` box ``to`` box). Labels are small capitals and there is no
+  box around them. Straight after the header, the header's line moves under the filters, so they are part of it
+  (finance's ``fin-topbar`` in ``page_bar`` too); anywhere else they are a plain row.
+- **An event's schedule:** ``events.views.flow.schedule_by_day`` gives the event page its parts day by day (the list a
+  phone and a printout show) and the blocks, days and hours of its hour-by-hour grid, which ``static/js/event-schedule.js``
+  draws with FullCalendar in the Schedule tab the first time it is shown. Times go to FullCalendar as local times with no
+  zone, as the calendar feeds send them.
 - **Asking first:** ``data-confirm="Delete this note?"`` on a button, a link or a form opens the one confirmation dialog
   (``lnl.js``), never the browser's ``confirm()``, which ``data/tests/test_front_end.py`` refuses. Its button names the
   action, from ``data-confirm-button`` or the words on what was pressed, and is red with ``data-confirm-danger`` (a

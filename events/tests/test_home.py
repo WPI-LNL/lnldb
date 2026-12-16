@@ -154,6 +154,7 @@ class HomeSectionAdminTests(TestCase):
 
 class NewHomeSectionTests(TestCase):
     def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
         self.now = timezone.now()
         self.general = MeetingType.objects.get_or_create(name='General')[0]
         self.exec_board = MeetingType.objects.get_or_create(name='Exec')[0]

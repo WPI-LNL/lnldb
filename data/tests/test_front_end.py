@@ -23,7 +23,7 @@ STATIC_JS = os.path.join(REPO, 'static', 'js')
 SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
 #: Our own scripts; the vendored libraries in static/js are left alone.
 OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'formset_rows.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
-          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js')
+          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js', 'event-schedule.js')
 
 #: Bootstrap 3 and 4 class names with no meaning in Bootstrap 5.
 OLD_CLASSES = re.compile(
@@ -453,6 +453,40 @@ class FormRuleTests(SimpleTestCase):
         vague = re.compile(r"""Submit\(\s*['"]\w+['"]\s*,\s*['"](?:Submit|Update|Yes!|Enter|OK)['"]""")
         found = [path for path, text in our_python() if vague.search(text)]
         self.assertEqual(found, [], 'name the button for its action: Save changes, Send, Mark as reviewed')
+
+    def test_a_table_of_lines_opens_with_its_saved_lines(self):
+        """
+        A formset of lines is built on data.forms.LinesInlineFormSet or LinesModelFormSet, or a class that mixes in
+        SavedLinesFirst, so it opens with its saved lines and no blank ones. Finance's tables keep their own blank rows
+        (finance/CLAUDE.md); the calendar notes page is a known exception (docs/plans/events-ui.md, follow-ups).
+        """
+        sources = [(path.replace(os.sep, '/'), text) for path, text in our_python()]
+        lines = {'LinesInlineFormSet', 'LinesModelFormSet', 'SavedLinesFirst'}
+        defined = [(name, bases) for path, text in sources for name, bases in re.findall(r'^class (\w+)\(([^)]*)\)', text, re.M)]
+        grew = True
+        while grew:
+            grew = False
+            for name, bases in defined:
+                if name not in lines and lines & set(re.findall(r'\w+', bases)):
+                    lines.add(name)
+                    grew = True
+        made = re.compile(r'(?:inline|model)formset_factory\(((?:[^()]|\([^()]*\))*)\)')
+        found = [path for path, text in sources if not path.startswith('finance/') and path != 'events/views/notes.py'
+                 for args in made.findall(text) if re.search(r'\bformset=(\w+)', args) is None
+                 or re.search(r'\bformset=(\w+)', args).group(1) not in lines]
+        self.assertEqual(found, [], 'pass formset=LinesInlineFormSet (data.forms), or a formset that mixes in SavedLinesFirst')
+
+    def test_a_person_is_written_one_way(self):
+        """
+        {{ person }} prints First "Nickname" Last (accounts.models.User.__str__). Only these keep the plain First Last
+        (get_full_name): the signed-in person's own menu, the public calendar, and what goes outside the club as written
+        (a bill's Workday copy, client documents, finance's reports).
+        """
+        plain = {'admin.nav.html', 'events_public.html', 'form_crispy_workday.html', 'finance/bill_workday_form.html',
+                 'finance/billing.html', 'finance/multibill_detail.html', 'finance/report.html'}
+        by_hand = re.compile(r'get_full_name|first_name\s*}}\s*{{[^}]*last_name')
+        found = [rel for path, rel in our_templates() if rel not in plain and by_hand.search(open(path, encoding='utf-8').read())]
+        self.assertEqual(found, [], 'write {{ person }}, not first_name and last_name (DESIGN.md, "A person\'s name")')
 
 
 class PageHeaderTests(SimpleTestCase):
