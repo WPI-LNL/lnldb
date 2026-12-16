@@ -176,7 +176,7 @@
                                 {% if can_change %}
                                     <a href="{% url 'finance:multibill-charge-edit' bill.pk charge.pk %}" class="btn btn-link">Change</a>
                                     <form class="d-inline" method="post" action="{% url 'finance:multibill-charge-delete' bill.pk charge.pk %}"
-                                          onsubmit="return confirm('Remove this charge from the bill?');">
+                                          data-confirm="Remove this charge from the bill?" data-confirm-danger>
                                         {% csrf_token %}
                                         <button type="submit" class="btn btn-link text-danger lnl-x" title="Remove this charge" aria-label="Remove this charge">&times;</button>
                                     </form>

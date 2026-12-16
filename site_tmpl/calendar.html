@@ -32,7 +32,7 @@
                     <input class="form-control mb-3" id="feed-{{ forloop.counter }}" type="text" readonly value="{{ address }}" onclick="this.select()">
                 {% endfor %}
                 <p class="form-text">These are yours alone. Anyone who has one can read that calendar, so don't share them.</p>
-                <form method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit" onclick="return confirm('Make new addresses? The ones in your calendar app will stop working.');">Make new addresses</button></form>
+                <form method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit" data-confirm="Make new addresses? The ones in your calendar app will stop working.">Make new addresses</button></form>
             </div>
         </div>
     </div>

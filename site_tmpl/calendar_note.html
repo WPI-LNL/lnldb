@@ -20,7 +20,7 @@
             <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
             {% if may_delete %}
                 <button type="submit" name="delete" class="btn btn-outline-danger ms-auto"
-                        onclick="return confirm('Delete this note from every calendar?')">Delete</button>
+                        data-confirm="Delete this note from every calendar?" data-confirm-danger>Delete</button>
             {% endif %}
         </div>
     </form>

@@ -23,7 +23,7 @@
                 {% if leave %}
                     <td class="text-end" data-label="">
                         <form method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}
-                            <button class="btn btn-link" type="submit" onclick="return confirm('Take {{ event.event_name|escapejs }} out of the group? It keeps its payer and place.');">Take out</button></form>
+                            <button class="btn btn-link" type="submit" data-confirm="Take {{ event.event_name }} out of the group? It keeps its payer and place.">Take out</button></form>
                     </td>
                 {% endif %}
             </tr>

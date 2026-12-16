@@ -85,7 +85,7 @@
                     {% if instance %}
                         <form method="post" id="fin-encumbrance-delete"
                               action="{% url 'finance:encumbrance-delete' instance.pk %}"
-                              onsubmit="return confirm('Delete this encumbrance? Its open lines stop counting as encumbered.');">
+                              data-confirm="Delete this encumbrance? Its open lines stop counting as encumbered." data-confirm-danger>
                             {% csrf_token %}
                         </form>
                     {% endif %}

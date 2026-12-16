@@ -102,7 +102,7 @@
             {% if close.notes %}<div class="text-body-secondary mt-1">{{ close.notes|linebreaksbr }}</div>{% endif %}
             {% permission request.user has 'finance.close_fiscalyear' %}
                 <form class="d-inline" method="post" action="{% url 'finance:reopen-year' year.fiscal_year %}"
-                      onsubmit="return confirm('Reopen FY{{ short }}? Its year-end transfers are taken back. Workday balances stay.');">
+                      data-confirm="Reopen FY{{ short }}? Its year-end transfers are taken back. Workday balances stay.">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-outline-secondary">Reopen</button>
                 </form>
@@ -355,7 +355,7 @@
                                     <td class="text-end">
                                         {% permission request.user has 'finance.edit_subledger' %}
                                             <form method="post" action="{% url 'finance:checkpoint-delete' row.checkpoint.pk %}"
-                                                  onsubmit="return confirm('Remove this Workday balance?');">
+                                                  data-confirm="Remove this Workday balance?" data-confirm-danger>
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-link text-danger lnl-x" title="Remove this Workday balance" aria-label="Remove this Workday balance">&times;</button>
                                             </form>
@@ -412,7 +412,7 @@
                                     {% if transfer.kind == 'transfer' %}
                                         {% permission request.user has 'finance.edit_subledger' %}
                                             <form method="post" action="{% url 'finance:transfer-delete' transfer.pk %}"
-                                                  onsubmit="return confirm('Take this transfer back?');">
+                                                  data-confirm="Take this transfer back?">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-link text-danger lnl-x" title="Take this transfer back" aria-label="Take this transfer back">&times;</button>
                                             </form>

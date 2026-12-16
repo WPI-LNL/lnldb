@@ -204,7 +204,7 @@
                     {% if can_edit %}
                         <div class="card-body fin-panel-actions">
                             <form method="post" action="{% url 'finance:unreconcile' txn.pk %}"
-                                  onsubmit="return confirm('Remove all {{ slices|length }} entr{{ slices|length|pluralize:'y,ies' }} and put this line back in the queue?{% if from_encumbrance %} The money that came from an encumbrance goes back on it.{% endif %} The Workday record itself is not touched.');">
+                                  data-confirm="Remove all {{ slices|length }} entr{{ slices|length|pluralize:'y,ies' }} and put this line back in the queue?{% if from_encumbrance %} The money that came from an encumbrance goes back on it.{% endif %} The Workday record itself is not touched." data-confirm-danger>
                                 {% csrf_token %}
                                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                 <button type="submit" class="btn btn-outline-secondary">

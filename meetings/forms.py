@@ -189,7 +189,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
                         formaction=reverse('meetings:att-rm', args=(self.instance.meeting.pk, self.instance.pk)),
-                        onclick="return confirm('Delete this file for good?')")
+                        data_confirm="Delete this file for good?", data_confirm_danger="")  # lnl.js asks
         delete.input_type = 'submit'
         self.helper.add_input(delete)
 

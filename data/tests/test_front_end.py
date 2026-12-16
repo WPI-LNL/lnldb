@@ -441,6 +441,14 @@ class FormRuleTests(SimpleTestCase):
         found = [path for path, text in our_python() if re.search(r'crispy_forms\.bootstrap import[^\n]*\bTab', text)]
         self.assertEqual(found, [], 'a form in parts uses data.forms.Section, listed at its left')
 
+    def test_one_confirmation_dialog(self):
+        """ Asking first is data-confirm (lnl.js), never the browser's own confirm() popup. """
+        found = [rel for path, rel in our_templates() if 'confirm(' in open(path, encoding='utf-8').read()]
+        found += [path for path, text in our_python() if re.search(r'(?<![\w.])confirm\(\s*\\?[\'"]', text)]
+        found += [name for name in OWN_JS if name != 'lnl.js' and
+                  re.search(r'(?<![\w.])confirm\(', open(os.path.join(STATIC_JS, name), encoding='utf-8').read())]
+        self.assertEqual(found, [], 'use data-confirm="The question?" (docs/develop/front-end.rst)')
+
     def test_a_button_says_what_it_does(self):
         vague = re.compile(r"""Submit\(\s*['"]\w+['"]\s*,\s*['"](?:Submit|Update|Yes!|Enter|OK)['"]""")
         found = [path for path, text in our_python() if vague.search(text)]

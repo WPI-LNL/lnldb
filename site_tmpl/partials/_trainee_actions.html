@@ -6,7 +6,7 @@
 {% if not t.revoked and not t.is_expired %}
     {% permission request.user has 'members.change_trainee' %}
         <form class="d-inline lnl-form-inline" action="{% url 'members:training:trainee-expire' t.pk %}" method="post"
-              onsubmit="return confirm('Expire {{ t.training.training_type|escapejs }} for {{ t.person|escapejs }} now? Nobody else in the session is affected.')">
+              data-confirm="Expire {{ t.training.training_type }} for {{ t.person }} now? Nobody else in the session is affected.">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ back }}">
             <button class="btn btn-outline-secondary" type="submit">Expire now</button>

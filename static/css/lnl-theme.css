@@ -1446,6 +1446,9 @@ span.flatpickr-weekday {
     .lnl-table-wrap:has(> .lnl-stack-table) { overflow-x: visible; }
 }
 
+/* The one confirmation dialog (lnl.js, data-confirm): the question in the page's words, Cancel and the action. */
+.lnl-confirm-text { margin: 0; font-size: var(--lnl-fs-body); }
+
 /* Cancel sits beside Save (lnl.js puts it there). */
 .lnl-form-cancel { margin-left: .25rem; }
 

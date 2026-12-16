@@ -354,7 +354,7 @@
                                 {% else %}
                                     <input type="hidden" name="on" value="1">
                                     <button class="btn btn-outline-primary" type="submit"
-                                            onclick="return confirm('Move the event to {{ rain.location|escapejs }}? The crew will be told. The client will not.');">Call the rain plan</button>
+                                            data-confirm="Move the event to {{ rain.location }}? The crew will be told. The client will not.">Call the rain plan</button>
                                 {% endif %}
                             </form>
                         {% endpermission %}
@@ -479,7 +479,7 @@
                             <ul class="list-unstyled">
                                 {% for record in checked_in %}
                                     <li class="mb-2">{{ record.user }} <span class="text-body-secondary">since {{ record.checkin|when }}</span>
-                                        <form class="d-inline" method="post" action="{% url 'events:remove-checkin' record.pk %}">{% csrf_token %}<button class="btn btn-link" type="submit" onclick="return confirm('Remove this check-in? They get no hours from it.');">Remove</button></form></li>
+                                        <form class="d-inline" method="post" action="{% url 'events:remove-checkin' record.pk %}">{% csrf_token %}<button class="btn btn-link" type="submit" data-confirm="Remove this check-in? They get no hours from it." data-confirm-danger>Remove</button></form></li>
                                 {% endfor %}
                             </ul>
                         {% endif %}

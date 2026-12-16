@@ -56,7 +56,7 @@
                         {% include 'partials/_trainee_actions.html' with back=request.path %}
                         {% permission request.user has 'members.change_training' %}
                             <form class="d-inline lnl-form-inline" action="{% url 'members:training:trainee-remove' t.pk %}" method="post"
-                                  onsubmit="return confirm('Take {{ t.person|escapejs }} out of this session? Only do this if they were recorded by mistake; to end a training, use Expire now or Revoke.')">
+                                  data-confirm="Take {{ t.person }} out of this session? Only do this if they were recorded by mistake; to end a training, use Expire now or Revoke." data-confirm-danger>
                                 {% csrf_token %}
                                 <button class="btn btn-link text-danger" type="submit" title="Recorded by mistake">Remove</button>
                             </form>

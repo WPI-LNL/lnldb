@@ -16,7 +16,7 @@
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="{% url "meetings:invite" m.id %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Calendar file (.ics)</a></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}"><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
+                <li><a class="dropdown-item text-danger" href="{% url "meetings:delete" m.id %}" data-confirm="Delete this meeting? Everyone invited is sent a cancellation. This cannot be undone." data-confirm-button="Delete meeting" data-confirm-danger data-confirm-post><i class="bi bi-trash" aria-hidden="true"></i> Delete meeting&hellip;</a></li>
             </ul>
         </div>
     {% endpermission %}

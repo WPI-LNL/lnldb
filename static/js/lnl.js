@@ -609,6 +609,99 @@
         e.detail.row.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
     });
 
+    /* ---- One confirmation dialog -------------------------------------------------
+       A button, a link or a form with data-confirm="The question?" asks first, in
+       a dialog in the site's look, in place of the browser's confirm(). Its button
+       names the action (data-confirm-button, else the words on what was pressed)
+       and is red for a removal (data-confirm-danger); Cancel has the focus, so
+       Enter never does it by accident. A link with data-confirm-post sends a POST
+       to its address once confirmed, skipping the page that asks again; without
+       JavaScript, or without the form's token, the link opens that page. */
+    var pending = null;
+
+    function confirmBox() {
+        var box = document.getElementById('lnl-confirm');
+        if (box) { return box; }
+        box = document.createElement('div');
+        box.className = 'modal fade';
+        box.id = 'lnl-confirm';
+        box.tabIndex = -1;
+        box.setAttribute('aria-labelledby', 'lnl-confirm-text');
+        box.setAttribute('aria-hidden', 'true');
+        box.innerHTML = '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
+            '<div class="modal-body"><p class="lnl-confirm-text" id="lnl-confirm-text"></p></div>' +
+            '<div class="modal-footer">' +
+            '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>' +
+            '<button type="button" class="btn lnl-confirm-go"></button></div></div></div>';
+        document.body.appendChild(box);
+        box.addEventListener('shown.bs.modal', function () { box.querySelector('[data-bs-dismiss]').focus(); });
+        box.addEventListener('hidden.bs.modal', function () {
+            if (pending) { pending.source.focus(); }  // cancelled: back where they were
+            pending = null;
+        });
+        box.querySelector('.lnl-confirm-go').addEventListener('click', function () {
+            var then = pending && pending.then;
+            pending = null;
+            bootstrap.Modal.getInstance(box).hide();
+            if (then) { then(); }
+        });
+        return box;
+    }
+
+    function ask(source, words, then) {
+        var box = confirmBox();
+        var go = box.querySelector('.lnl-confirm-go');
+        box.querySelector('.lnl-confirm-text').textContent = source.getAttribute('data-confirm');
+        go.textContent = source.getAttribute('data-confirm-button') || (words || '').replace(/\s+/g, ' ').trim() || 'Continue';
+        go.className = 'btn lnl-confirm-go ' + (source.hasAttribute('data-confirm-danger') ? 'btn-danger' : 'btn-primary');
+        pending = {source: source, then: then};
+        bootstrap.Modal.getOrCreateInstance(box).show();
+    }
+
+    function csrfToken() {
+        var field = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        var cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return field ? field.value : cookie ? decodeURIComponent(cookie[1]) : '';
+    }
+
+    function postTo(link) {
+        var token = csrfToken();
+        if (!token) { window.location.href = link.href; return; }
+        var form = document.createElement('form');
+        form.method = 'post';
+        form.action = link.href;
+        form.innerHTML = '<input type="hidden" name="csrfmiddlewaretoken">';
+        form.firstChild.value = token;
+        document.body.appendChild(form);
+        form.submit();
+    }
+
+    // A button or a link: ask, then do what it was going to do.
+    document.addEventListener('click', function (e) {
+        var source = e.target.closest && e.target.closest('[data-confirm]:not(form)');
+        if (!source || source.hasAttribute('data-confirmed')) { return; }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        ask(source, source.textContent, function () {
+            if (source.hasAttribute('data-confirm-post')) { postTo(source); return; }
+            source.setAttribute('data-confirmed', '');
+            source.click();
+            source.removeAttribute('data-confirmed');
+        });
+    }, true);
+    // A form: ask before it is sent, naming the button that sent it.
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form.matches || !form.matches('form[data-confirm]') || form.hasAttribute('data-confirmed')) { return; }
+        e.preventDefault();
+        var by = e.submitter;
+        ask(form, by && (by.tagName === 'INPUT' ? by.value : by.textContent), function () {
+            form.setAttribute('data-confirmed', '');
+            if (form.requestSubmit) { form.requestSubmit(by || undefined); } else { form.submit(); }
+            form.removeAttribute('data-confirmed');
+        });
+    }, true);
+
     /* ---- Forms in parts ---------------------------------------------------------
        The list of a form's sections at its left (partials/_form_nav.html) marks
        the first one on screen as the form scrolls. */
