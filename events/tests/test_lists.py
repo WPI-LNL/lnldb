@@ -22,7 +22,7 @@ DAY = datetime.timedelta(days=1)
 class ListTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         self.user.user_permissions.add(*Permission.objects.filter(
             codename__in=('view_events', 'approve_event', 'review_event', 'view_hidden_event')))
         now = timezone.now()

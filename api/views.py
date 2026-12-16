@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The API's endpoints, under ``/api/v1/``: officers, office hours, website notices, events and the sitemap.
+"""The API's endpoints, under ``/api/v1/``: officers, office hours, the weekly meetings, website notices, events and the
+sitemap.
 
 All are public and read-only (no authentication). Each viewset's docstring and ``extend_schema`` text is the public
 reference at ``/api/schema/swagger/``, so write them for the club's web developers. Events leave out sensitive, test
@@ -18,13 +19,15 @@ from drf_spectacular.utils import extend_schema_view, extend_schema, OpenApiPara
     OpenApiExample, inline_serializer
 
 from accounts.models import Officer
-from events import office_hours
+from events import office_hours, terms
+from events.models import Term
+from meetings import terms as meeting_terms
 from events.models import Event2019, Location
 from events.visibility import public
 from events.states import BEFORE_REVIEW
 from data.models import Notification, ResizedRedirect
-from .serializers import OfficerSerializer, HourSerializer, NotificationSerializer, EventSerializer, \
-    RedirectSerializer
+from .serializers import OfficerSerializer, HourSerializer, MeetingSerializer, NotificationSerializer, \
+    EventSerializer, RedirectSerializer
 from . import examples
 
 
@@ -70,6 +73,56 @@ class OfficerViewSet(viewsets.ReadOnlyModelViewSet):
         if queryset.count() == 0:
             raise NotFound(detail='Not found', code=404)
         return queryset
+
+
+class MeetingViewSet(viewsets.ReadOnlyModelViewSet):
+    """Use this endpoint to get the club's weekly meetings, such as the General Body Meeting: the day, times and room of
+    each, for the term whose classes are on now, or between terms the next one to start. The Secretary sets them in
+    LNLDB each term. A meeting whose room isn't booked yet has no location."""
+    serializer_class = MeetingSerializer
+    authentication_classes = []
+
+    @extend_schema(
+        operation_id="Meetings",
+        parameters=[
+            OpenApiParameter("term", OpenApiTypes.STR, OpenApiParameter.QUERY, False,
+                             "Another term than the one now, written as LNL writes it, such as C27"),
+        ],
+        responses={
+            200: OpenApiResponse(MeetingSerializer(many=True)),
+            204: None,
+            400: OpenApiResponse(description="Bad request"),
+        },
+        examples=[
+            OpenApiExample(
+                'The meetings this term',
+                [{'name': 'General Body Meetings (GBMs)', 'day': 3, 'day_name': 'Wednesday', 'start': '17:00:00',
+                  'end': '18:00:00', 'when': 'Wednesdays, 5 to 6 PM', 'location': 'Room 219',
+                  'building': 'Example Hall', 'term': 'B26', 'term_classes_start': '2026-10-19',
+                  'term_classes_end': '2026-12-11'}],
+                summary="/api/v1/meetings",
+                response_only=True
+            )
+        ]
+    )
+    def list(self, request):
+        code = request.query_params.get('term')
+        term = None
+        if code:
+            parsed = terms.parse(code)
+            if parsed is None:
+                return Response({'400': 'Bad request. Write the term as LNL does, such as C27.'},
+                                status=status.HTTP_400_BAD_REQUEST)
+            term = Term.objects.filter(term=parsed[0], year=parsed[1]).first()
+            if term is None:
+                return Response({'204': 'That term is not in LNLDB yet'}, status=status.HTTP_204_NO_CONTENT)
+        rows = meeting_terms.public_meetings(term)
+        if not rows:
+            return Response({'204': 'No meetings are set for that term'}, status=status.HTTP_204_NO_CONTENT)
+        return Response(MeetingSerializer(rows, many=True).data)
+
+    def get_queryset(self):
+        return meeting_terms.public_meetings()
 
 
 class HourViewSet(viewsets.ReadOnlyModelViewSet):

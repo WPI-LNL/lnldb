@@ -28,6 +28,7 @@ from events import office_hours, reports
 from events.crew import chiefs_of
 from events.models import Category, Event2019, Hours, events_with_projection
 from events.states import State
+from meetings import terms as meeting_terms
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
 from slack.api import lookup_user, user_profile, check_presence, user_add, user_kick
@@ -76,7 +77,8 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
                     to_emails=[self.object.email],
                     bcc=[settings.EMAIL_TARGET_S],
                     reply_to=[settings.EMAIL_TARGET_S],
-                    context={'new_member': self.object},
+                    # The term's meeting days, times and rooms, as the Secretary set them (meetings/terms.py).
+                    context={'new_member': self.object, 'meetings': meeting_terms.public_meetings()},
                     template_basename='emails/email_welcome'
                 )
                 email.send()
@@ -455,6 +457,9 @@ def secretary_dashboard(request):
     activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
     it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
     with everything but PIT 1 as waiting on PIT 1.
+
+    Above them, a line naming the terms whose meeting rooms still need booking, linking to *Terms and meetings*
+    (``accounts/secretary.py``).
     """
     semester_ago = timezone.now() - timedelta(weeks=17)
     term_ago = timezone.now() - timedelta(weeks=8)
@@ -504,6 +509,7 @@ def secretary_dashboard(request):
     context['members_to_deactivate'] = members_to_deactivate
     context['members_to_associate'] = members_to_associate
     context['members_on_away'] = members_on_away
+    context['to_book'], context['typed_in_to'] = meeting_terms.rooms_to_book()
 
     return render(request, 'users_secretary_dashboard.html', context)
 

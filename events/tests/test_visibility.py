@@ -192,7 +192,7 @@ class CalendarNoteTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         cache.clear()
         today = timezone.localdate()
         for audience in ('public', 'members', 'officers'):

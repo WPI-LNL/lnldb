@@ -216,7 +216,15 @@ AREAS = [
                 Link('Authorized for CPD', 'members:authorization', None, group='b'),
             ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),
-        Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership', names=('accounts:shame',)),
+        Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership',
+            names=('accounts:shame', 'accounts:secretary-*'), views=[
+                Link('Membership', 'accounts:secretary_dashboard', 'accounts.change_membership'),
+                # A term's own pages (its meetings, its days of classes, a new year) count as this view.
+                Link('Terms and meetings', 'accounts:secretary-terms', 'accounts.change_membership',
+                     names=('accounts:secretary-term', 'accounts:secretary-term-meetings',
+                            'accounts:secretary-add-year', 'accounts:secretary-term-move',
+                            'accounts:secretary-make-meetings')),
+            ]),
     ]),
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[
         Tab('Meetings', 'meetings:list', 'meetings.list_mtgs', names=('meetings:*',)),

@@ -18,7 +18,8 @@ from data.forms import FieldAccessForm, FieldAccessLevel
 from helpers.form_text import slack_channel_msgs
 from events.models import Event2019, Location
 from events.states import State
-from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, notice_events)
+from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting,
+                             notice_events)
 
 
 #: The most meetings one "repeat" may make, so a wrong "until" date cannot fill a year.
@@ -28,21 +29,39 @@ REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 w
 
 def meeting_defaults():
     """
-    What a new meeting of each type usually looks like, from that type's most
-    recent meeting: start time, length in minutes and room. The form fills these
-    in when a type is picked, so a weekly GBM is two clicks, not six fields.
+    What a new meeting of each type usually looks like, so a weekly GBM is two
+    clicks, not six fields. For each type: the start time, length in minutes and
+    room of its most recent meeting, and ``terms``, its weekly meeting in each term
+    from the last one on (``TermMeeting``: the term's days of classes, weekday,
+    start, length and room). The form uses the term the date falls in, if the type
+    has one there, and the last meeting otherwise.
     """
     out = {}
+    since = timezone.localdate() - datetime.timedelta(days=120)
+    rows = TermMeeting.objects.filter(term__classes_end__gte=since, meeting_type__archived=False) \
+        .select_related('term').order_by('term__classes_start')
+    by_type = {}
+    for row in rows:
+        by_type.setdefault(row.meeting_type_id, []).append({
+            'first': row.term.classes_start.isoformat(), 'last': row.term.classes_end.isoformat(), 'day': row.day,
+            'start': row.start.strftime('%H:%M'), 'location': str(row.location_id or ''),
+            'minutes': int((datetime.datetime.combine(datetime.date.min, row.end) -
+                            datetime.datetime.combine(datetime.date.min, row.start)).total_seconds() // 60),
+        })
     for kind in MeetingType.objects.filter(archived=False):
         last = Meeting.objects.filter(meeting_type=kind).order_by('-datetime').first()
-        if last is None:
+        terms = by_type.get(kind.pk, [])
+        if last is None and not terms:
             continue
-        start = timezone.localtime(last.datetime)
-        out[str(kind.pk)] = {
-            'start': start.strftime('%H:%M'),
-            'minutes': max(int(last.duration.total_seconds() // 60), 15) if last.duration else 60,
-            'location': str(last.location_id or ''),
-        }
+        entry = {'terms': terms}
+        if last is not None:
+            start = timezone.localtime(last.datetime)
+            entry.update({
+                'start': start.strftime('%H:%M'),
+                'minutes': max(int(last.duration.total_seconds() // 60), 15) if last.duration else 60,
+                'location': str(last.location_id or ''),
+            })
+        out[str(kind.pk)] = entry
     return out
 
 
@@ -283,3 +302,46 @@ class AnnounceCCSendForm(forms.ModelForm):
             'addtl_message': EasyMDEEditor(),
             'events': forms.CheckboxSelectMultiple,
         }
+
+
+class TermMeetingForm(forms.ModelForm):
+    """One weekly meeting of a term: which type, its day and times, and its room once booked. The rooms offered are those
+    marked available for meetings."""
+
+    class Meta:
+        model = TermMeeting
+        fields = ('meeting_type', 'day', 'start', 'end', 'location')
+        widgets = {'start': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                   'end': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        kinds = MeetingType.objects.filter(archived=False)
+        if self.instance.pk:
+            kinds = kinds | MeetingType.objects.filter(pk=self.instance.meeting_type_id)
+        self.fields['meeting_type'].queryset = kinds.distinct()
+        # A room no longer offered for meetings stays on the row it is already on.
+        self.fields['location'].queryset = Location.objects.filter(
+            Q(available_for_meetings=True) | Q(pk=self.instance.location_id))
+        # The shared table of lines draws the bare widgets, so they carry Bootstrap's classes themselves.
+        for box in self.fields.values():
+            box.widget.attrs['class'] = 'form-select' if isinstance(box.widget, forms.Select) else 'form-control'
+            box.widget.attrs.setdefault('aria-label', box.label)
+
+
+class BaseTermMeetingFormSet(forms.BaseModelFormSet):
+    """A term's weekly meetings, at most one of each type."""
+
+    def clean(self):
+        super().clean()
+        seen = set()
+        for form in self.forms:
+            if not getattr(form, 'cleaned_data', None) or form.cleaned_data.get('DELETE'):
+                continue
+            kind = form.cleaned_data.get('meeting_type')
+            if kind is None:
+                continue
+            if kind.pk in seen:
+                raise forms.ValidationError("%s is in the list twice. A term has one weekly time for each meeting."
+                                            % kind.name)
+            seen.add(kind.pk)

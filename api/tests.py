@@ -70,7 +70,7 @@ class APIViewTest(ViewTestCase):
         user2 = UserFactory.create(password="123")
         Officer.objects.create(user=self.user, title="President")
         Officer.objects.create(user=user2, title="Vice President")
-        term = term_around(timezone.localdate())
+        term = term_around(timezone.localdate(), test=self)
 
         # Test that no content returns a 204
         self.assertOk(self.client.get("/api/v1/office-hours"), 204)
@@ -137,7 +137,7 @@ class APIViewTest(ViewTestCase):
                          '"hour_end":"15:30:00"}]')
 
     def test_office_hours_are_only_this_terms_and_only_exec(self):
-        term = term_around(timezone.localdate())
+        term = term_around(timezone.localdate(), test=self)
         before = term.classes_start - datetime.timedelta(days=200)
         last = Term.objects.create(term='D', year=before.year, classes_start=before,
                                    classes_end=before + datetime.timedelta(days=50))
@@ -283,3 +283,50 @@ class APIViewTest(ViewTestCase):
         # Custom pages moved to the static website: asking for pages, or for a category, finds nothing
         self.assertOk(self.client.get('/api/v1/sitemap', {'type': 'page'}), 204)
         self.assertOk(self.client.get('/api/v1/sitemap', {'category': 'Events'}), 204)
+
+
+class MeetingsAPITests(ViewTestCase):
+    """``/api/v1/meetings``: the term's public weekly meetings, for the club's website."""
+
+    def setUp(self):
+        super().setUp()
+        from meetings.models import MeetingType, TermMeeting
+        self.term = term_around(timezone.localdate(), letter='B', test=self)
+        self.gbm = MeetingType.objects.create(name='Weekly', public_name='General Body Meetings (GBMs)', public_order=1)
+        self.exec = MeetingType.objects.create(name='Board', public_name='Open Executive Board Meetings', public_order=2)
+        hidden = MeetingType.objects.create(name='Committee')
+        building = Building.objects.create(name='Example Hall', shortname='EH')
+        room = Location.objects.create(name='Room 219', building=building, available_for_meetings=True)
+        TermMeeting.objects.create(term=self.term, meeting_type=self.exec, day=1, start=datetime.time(17, 30),
+                                   end=datetime.time(18, 30))
+        TermMeeting.objects.create(term=self.term, meeting_type=self.gbm, day=3, start=datetime.time(17),
+                                   end=datetime.time(18), location=room)
+        TermMeeting.objects.create(term=self.term, meeting_type=hidden, day=4, start=datetime.time(19),
+                                   end=datetime.time(20), location=room)
+
+    def test_the_terms_public_meetings_in_their_order(self):
+        response = self.client.get('/api/v1/meetings')
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual([row['name'] for row in data], ['General Body Meetings (GBMs)', 'Open Executive Board Meetings'])
+        self.assertEqual(data[0], {
+            'name': 'General Body Meetings (GBMs)', 'day': 3, 'day_name': 'Wednesday', 'start': '17:00:00',
+            'end': '18:00:00', 'when': 'Wednesdays, 5 to 6 PM', 'location': 'Room 219', 'building': 'Example Hall',
+            'term': self.term.code, 'term_classes_start': self.term.classes_start.isoformat(),
+            'term_classes_end': self.term.classes_end.isoformat()})
+        # A room not booked yet has no location.
+        self.assertIsNone(data[1]['location'])
+
+    def test_another_term_by_its_code(self):
+        self.assertEqual(self.client.get('/api/v1/meetings', {'term': self.term.code}).status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/meetings', {'term': 'A99'}).status_code, 204)
+        self.assertEqual(self.client.get('/api/v1/meetings', {'term': 'nonsense'}).status_code, 400)
+
+    def test_nothing_set_is_no_content(self):
+        from meetings.models import TermMeeting
+        TermMeeting.objects.all().delete()
+        self.assertEqual(self.client.get('/api/v1/meetings').status_code, 204)
+
+    def test_no_login_needed(self):
+        self.client.logout()
+        self.assertEqual(self.client.get('/api/v1/meetings').status_code, 200)

@@ -86,6 +86,7 @@ Meetings
 
     meetings/meeting-details
     meetings/meeting-notice
+    meetings/term-meetings
 
 Equipment
 ^^^^^^^^^

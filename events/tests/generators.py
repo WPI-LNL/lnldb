@@ -191,19 +191,23 @@ class OrgFactory(DjangoModelFactory):
     name = Faker('company')
 
 
-def clear_academic_calendar():
-    """Take away the WPI terms and calendar notes migration 0079 seeds, for a test that counts what is on a calendar."""
+def clear_academic_calendar(test=None):
+    """Take away the WPI terms and calendar notes migration 0079 seeds, for a test that counts what is on a calendar.
+    Pass the test, so the cached terms are forgotten again when it ends: rolling its rows back sends no signal, and
+    the next test in the same process would otherwise see this one's terms."""
     from events import terms
     from events.models import CalendarNote, Term
     CalendarNote.objects.all().delete()
     Term.objects.all().delete()
     terms.forget()
+    if test is not None:
+        test.addCleanup(terms.forget)
 
 
-def term_around(day, letter='A', before=10, after=30):
+def term_around(day, letter='A', before=10, after=30, test=None):
     """Take away the seeded terms and make one whose classes run from ``before`` days before ``day`` to ``after`` days
-    after it, so a test doesn't depend on today's date."""
+    after it, so a test doesn't depend on today's date. Pass the test, as for ``clear_academic_calendar``."""
     from events.models import Term
-    clear_academic_calendar()
+    clear_academic_calendar(test)
     start = day - timedelta(days=before)
     return Term.objects.create(term=letter, year=start.year, classes_start=start, classes_end=day + timedelta(days=after))

@@ -8,10 +8,12 @@ from django.db import models
 from django.urls.base import reverse
 from django.utils import timezone
 
+import reversion
+from django.core.exceptions import ValidationError
 from django_extensions.db.models import TimeStampedModel
 
 from data.storage import PrivateFileField, delete_files_with_rows, random_file_name
-from events.models import BaseEvent, get_host
+from events.models import DAYS_OF_WEEK, BaseEvent, get_host
 from events.visibility import public
 
 
@@ -48,7 +50,8 @@ def notice_events(events):
 class Meeting(models.Model):
     """A meeting: its type, place, start and length, who came, the agenda, and the open and closed minutes.
 
-    Closed minutes and closed attachments need ``meetings.view_mtg_closed``.
+    Closed minutes and closed attachments need ``meetings.view_mtg_closed``. One made in bulk from a term's weekly
+    meeting remembers it (``term_meeting``), so a change to that row can move the ones not changed by hand.
     """
     icon = 'briefcase'
     datetime = models.DateTimeField(verbose_name="Start Time")
@@ -59,6 +62,9 @@ class Meeting(models.Model):
     agenda = models.TextField(null=True, blank=True)
     minutes = models.TextField(null=True, blank=True)
     minutes_private = models.TextField(verbose_name="Closed Minutes", null=True, blank=True)
+    term_meeting = models.ForeignKey(
+        'TermMeeting', on_delete=models.SET_NULL, null=True, blank=True, related_name='made', editable=False,
+        help_text="The term's weekly meeting this was made from, if it was made in bulk (meetings/terms.py).")
 
     @property
     def name(self):
@@ -196,12 +202,68 @@ class AnnounceSend(models.Model):
 
 class MeetingType(models.Model):
     """A kind of meeting, such as General or Exec. Archived types are no longer offered. People choose which types
-    send them calendar invites."""
+    send them calendar invites. A type with a public name is one the club's website and the welcome email tell people
+    about, with its day, time and room from the term's ``TermMeeting``."""
     name = models.CharField(max_length=32)
     archived = models.BooleanField(default=False)
+    public_name = models.CharField(
+        max_length=64, blank=True,
+        help_text="What the club's website and the welcome email call it, such as General Body Meetings (GBMs). Leave "
+                  "it empty for a type only members need to know about.")
+    public_order = models.PositiveSmallIntegerField(default=100, help_text="Where it comes in public lists. Lowest first.")
+
+    class Meta:
+        ordering = ['public_order', 'name']
 
     def __str__(self):
         return self.name
+
+
+@reversion.register()
+class TermMeeting(models.Model):
+    """When and where one type of meeting is held each week of one term, such as the GBM on Wednesdays at 5 PM in a
+    room booked for that term. Set on the Secretary page as soon as the room is booked; the club's website, the welcome
+    email and the meeting form read it (``meetings/terms.py``). A row with no room is one whose time is known and whose
+    room isn't booked yet."""
+    term = models.ForeignKey('events.Term', on_delete=models.CASCADE, related_name='meetings')
+    meeting_type = models.ForeignKey(MeetingType, on_delete=models.PROTECT, related_name='term_meetings',
+                                     verbose_name="Meeting")
+    day = models.IntegerField(choices=DAYS_OF_WEEK)
+    start = models.TimeField()
+    end = models.TimeField()
+    location = models.ForeignKey('events.Location', on_delete=models.PROTECT, null=True, blank=True,
+                                 related_name='term_meetings', verbose_name="Room",
+                                 help_text="Leave it empty until the room is booked.")
+
+    class Meta:
+        ordering = ['term__classes_start', 'meeting_type__public_order', 'meeting_type__name']
+        constraints = [models.UniqueConstraint(fields=['term', 'meeting_type'], name='one_slot_per_term_and_type')]
+
+    def __str__(self):
+        return '%s %s' % (self.term, self.meeting_type)
+
+    def clean(self):
+        if self.start and self.end and self.end <= self.start:
+            raise ValidationError({'end': "It has to end after it starts."})
+
+    @property
+    def when(self):
+        """Its day and times as people say them: "Wednesdays, 5 to 6 PM", "Mondays, 11:30 AM to 12:30 PM"."""
+        start, end = _clock(self.start), _clock(self.end)
+        if start[-2:] == end[-2:]:
+            start = start[:-3]
+        return '%ss, %s to %s' % (self.get_day_display(), start, end)
+
+    @property
+    def where(self):
+        """Its room, or '' until one is booked."""
+        return str(self.location) if self.location_id else ''
+
+
+def _clock(moment):
+    """A time as people say it: 5 PM, 5:30 PM."""
+    hour = moment.hour % 12 or 12
+    return '%d%s %s' % (hour, ':%02d' % moment.minute if moment.minute else '', 'AM' if moment.hour < 12 else 'PM')
 
 
 class CCNoticeSend(models.Model):

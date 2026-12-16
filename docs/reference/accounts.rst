@@ -53,6 +53,19 @@ they want texts. If they do, it texts a six-digit code to check the number (``SM
 minutes); the carrier is only saved once the code is confirmed. Finishing sets ``User.onboarded``. Until then, the
 members' pages show a "finish your profile" banner linking to the wizard.
 
+The Secretary page
+------------------
+
+The Secretary tab (the ``change_membership`` permission) has two views. *Membership* (``/db/members/secretary/``,
+``accounts.views.secretary_dashboard``) has the numbers a vote needs and who may be due a change of membership, under a
+line naming any term whose meeting rooms still need booking. *Terms and meetings* (``/db/members/secretary/terms/``,
+``accounts/secretary.py``) shows one academic year (``?year=2026`` for 2026 to 2027): a card for each term with its days
+of classes, its weekly meetings (``meetings.TermMeeting``, see :doc:`meetings`) and the calendar notes in the days it
+counts, and above them *Rooms to book*. Its pages change a term's days of classes, a term's meetings, and add a new
+year's terms. Each needs ``events.change_term`` as well as ``change_membership``, and adding a year needs
+``events.add_term`` too; officers have all three (events migration 0079). The edit buttons show only to someone who has
+them. Notes are added and changed on the Calendar page's own pages, which come back here.
+
 Models
 ------
 .. automodule:: accounts.models

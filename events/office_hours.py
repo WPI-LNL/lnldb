@@ -2,29 +2,20 @@
 
 A slot shows only while its officer is on exec (holds an ``accounts.Officer`` position) and only on its term's days of
 classes, so a former officer's hours and last term's hours drop off by themselves. The term being set is the one whose
-classes are on, or between terms the next to start (``term_now``): in winter break officers set C-Term's. E-Terms have
-none. Officers are reminded to set them on the first day of classes, and again a week later if they still haven't
-(``events/jobs.py``).
+classes are on, or between terms the next to start (``events.terms.term_now``): in winter break officers set C-Term's.
+E-Terms have none. Officers are reminded to set them on the first day of classes, and again a week later if they still
+haven't (``events/jobs.py``).
 """
 import datetime
 
 from django.contrib.auth import get_user_model
-from django.utils import timezone
+
+from events import terms
 
 #: The terms office hours are kept for.
-TERMS = ('A', 'B', 'C', 'D')
+TERMS = terms.TEACHING
 #: Days after the first day of classes that officers with no hours are reminded again.
 REMIND_AGAIN = 7
-
-
-def term_now(day=None):
-    """The ``Term`` office hours are set for on a day: the one whose classes are on, or else the next to start. None if
-    no row is typed in for either."""
-    from events.models import Term
-    day = day or timezone.localdate()
-    terms = Term.objects.filter(term__in=TERMS).order_by('classes_start')
-    return (terms.filter(classes_start__lte=day, classes_end__gte=day).first()
-            or terms.filter(classes_start__gt=day).first())
 
 
 def on_exec(slots):
@@ -35,7 +26,7 @@ def on_exec(slots):
 def showing(term=None):
     """The slots the club's website and the profile pages show: those of people on exec, in ``term`` or the term now."""
     from events.models import OfficeHour
-    term = term or term_now()
+    term = term or terms.term_now()
     return on_exec(OfficeHour.objects.filter(term=term)) if term else OfficeHour.objects.none()
 
 

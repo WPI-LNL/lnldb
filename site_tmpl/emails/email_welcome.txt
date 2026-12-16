@@ -4,10 +4,10 @@ I hope you had a good time at your first LNL event or meeting! I want to let you
 
 Slack: Please join our Slack at https://lnl.wpi.edu/join-slack! On Slack, we announce events, share funny things, and have a good time together.
 
-Meetings: 
-- General Body Meetings (GBMs): Wednesdays at 5pm in AK 219
-- Open Executive Board Meetings (Exec): Mondays at 5:30pm in CC Chairs
-
+Meetings:{% if meetings %}
+{% for meeting in meetings %}- {{ meeting.meeting_type.public_name }}: {{ meeting.when }}{% if meeting.where %} in {{ meeting.where }}{% else %}, room to be announced{% endif %}
+{% endfor %}{% else %} the days, times and rooms are on our website at https://lnl.wpi.edu/contact
+{% endif %}
 Events Calendar: Our calendar (with setup times and locations) can be found at https://lnl.wpi.edu/list. You can add this calendar to your Outlook from the "Subscribe" button at the top of the page. 
 
 Work Announcements: Before each event, the person in charge of setup (the crew chief, AKA CC) will send out an email and/or a Slack message in #work-announcements with more details. Feel free to show up to any event to help.

@@ -211,7 +211,7 @@ class FormsetPageTests(ViewTestCase):
         self.assertEqual(list(self.event.arbitraryfees.all()), [kept])
 
     def test_removing_office_hours_and_a_pit(self):
-        hour = OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate()), day=2,
+        hour = OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=2,
                                          location=LocationFactory.create(setup_only=True),
                                          hour_start=datetime.time(8), hour_end=datetime.time(9))
         self.client.post(reverse('my:office-hours'), {

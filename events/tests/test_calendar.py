@@ -25,7 +25,7 @@ HOUR = datetime.timedelta(hours=1)
 class CalendarTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         cache.clear()
         self.start = timezone.now().replace(microsecond=0) + datetime.timedelta(days=10)
         self.public = self.show('Gala')
@@ -193,7 +193,7 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(next(row for row in rows if row['title'] == 'Gala')['url'],
                          reverse('events:detail', args=[self.public.pk]))
         Officer.objects.create(user=self.user, title='President')
-        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate()), day=first.isoweekday() % 7,
+        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=first.isoweekday() % 7,
                                   location=LocationFactory.create(), hour_start=datetime.time(13), hour_end=datetime.time(14))
         self.assertNotIn('Office hours', self.client.get(url, ask).content.decode())
         self.assertIn('Office hours', self.client.get(url, dict(ask, hours=1)).content.decode())
@@ -220,7 +220,7 @@ class CalendarTests(ViewTestCase):
     def test_each_entry_says_what_it_is_and_show_picks_the_kinds(self):
         self.allow('view_events', 'list_mtgs')
         Officer.objects.create(user=self.user, title='President')
-        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate()), day=1,
+        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate(), test=self), day=1,
                                   location=LocationFactory.create(), hour_start=datetime.time(13), hour_end=datetime.time(14))
         CalendarNote.objects.create(title='No classes', start=timezone.localdate(), end=timezone.localdate(), audience='members')
         # From yesterday to the day after the term's classes end, as dates (a time's + would need quoting)
@@ -343,7 +343,7 @@ class CalendarNotePageTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        clear_academic_calendar()
+        clear_academic_calendar(self)
 
     def allow(self, *codenames):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))

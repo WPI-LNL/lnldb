@@ -16,7 +16,7 @@ BAR = 'lnl-row-projection'
 class ProjectionMarksTests(ViewTestCase):
     def setUp(self):
         super(ProjectionMarksTests, self).setUp()
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         film = Category.objects.get_or_create(name='Projection', is_projection=True)[0]
         sound = Category.objects.get_or_create(name='Sound')[0]
         self.film_service = ServiceFactory.create(category=film)

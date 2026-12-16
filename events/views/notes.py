@@ -20,20 +20,25 @@ ROWS = 3
 @login_required
 @permission_required('events.add_calendarnote', raise_exception=True)
 def add_notes(request):
-    """Several notes at once, a row each, such as a term's academic days. Empty rows are left out. Back to the
-    calendar at the first new note's month."""
+    """Several notes at once, a row each, such as a term's academic days. Empty rows are left out. Back to the page it
+    was opened from (``?next=``, such as the Secretary page), else to the calendar at the first new note's month."""
     rows = modelformset_factory(CalendarNote, form=CalendarNoteForm, extra=ROWS, can_delete=True)
     formset = rows(request.POST or None, queryset=CalendarNote.objects.none(), prefix='notes')
+    asked = request.POST.get('next') or request.GET.get('next')
+    back = _back(request)
     if request.method == 'POST' and formset.is_valid():
         set_revision_comment('Added calendar notes', None)
         made = formset.save()
         if not made:
             messages.info(request, "Nothing was added: every row was empty.")
-            return HttpResponseRedirect(reverse('events:calendar'))
+            return HttpResponseRedirect(back)
         messages.success(request, 'Added %d note%s.' % (len(made), '' if len(made) == 1 else 's'))
+        if asked and back == asked:
+            return HttpResponseRedirect(back)
         first = min(note.start for note in made)
         return HttpResponseRedirect('%s?date=%s' % (reverse('events:calendar'), first.isoformat()))
-    return render(request, 'calendar_notes_add.html', {'formset': formset})
+    return render(request, 'calendar_notes_add.html', {
+        'formset': formset, 'back': back, 'next': asked if asked and back == asked else ''})
 
 
 def _back(request):
@@ -67,4 +72,5 @@ def edit_note(request, id):
         return HttpResponseRedirect(back)
     return render(request, 'calendar_note.html', {
         'form': form, 'note': note, 'title': 'Edit note', 'back': back,
+        'back_label': 'Calendar' if back.startswith(reverse('events:calendar')) else 'Back',
         'may_delete': request.user.has_perm('events.delete_calendarnote')})

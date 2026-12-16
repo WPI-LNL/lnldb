@@ -110,8 +110,11 @@
 {{ form.media }}
 <script>
 /* The meeting form's small helps, all optional: without them the form still works.
-   - Picking a type fills its usual start, room and length (from its last meeting),
-     unless you already set them.
+   - Picking a type fills its usual start, room and length, unless you already set
+     them: from its weekly meeting in the term of the date (set on the Secretary's
+     Terms and meetings), else from its last meeting. With a term's weekly meeting,
+     an untouched date moves to its next weekday, and Until offers the term's last
+     day of classes.
    - Moving the start moves the end with it, keeping the meeting's length.
    - Repeat lists the dates it will make; untick any to skip them. A date stays
      unticked when the list is drawn again, and after a save the form sent back
@@ -132,7 +135,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var repeat = form.querySelector('[name=repeat]');
     var until = form.querySelector('[name=until]');
     var touched = {};
-    [start, end, place].forEach(function (el) {
+    [start, end, place, date, until].forEach(function (el) {
         if (el) { el.addEventListener('input', function () { touched[el.name] = true; }); }
     });
 
@@ -149,16 +152,45 @@ document.addEventListener('DOMContentLoaded', function () {
     var length = (minutes(end && end.value) || 0) - (minutes(start && start.value) || 0);
     if (!(length > 0)) { length = 60; }
 
+    function today() {
+        var t = new Date();
+        return t.getFullYear() + '-' + (t.getMonth() < 9 ? '0' : '') + (t.getMonth() + 1) + '-' +
+            (t.getDate() < 10 ? '0' : '') + t.getDate();
+    }
+    // The type's weekly meeting in the term a day falls in, or else the next term's after it.
+    function termRow(d, day) {
+        var rows = (d && d.terms) || [], i;
+        for (i = 0; i < rows.length; i += 1) { if (rows[i].first <= day && day <= rows[i].last) { return rows[i]; } }
+        for (i = 0; i < rows.length; i += 1) { if (rows[i].first > day) { return rows[i]; } }
+        return null;
+    }
+    function nextWeekday(from, weekday) {
+        var d = new Date(from + 'T12:00');
+        d.setDate(d.getDate() + ((weekday - d.getDay() + 7) % 7));
+        return iso(d);
+    }
+    function fill(fromType) {
+        var d = defaults[type.value];
+        if (!d) { return; }
+        var row = termRow(d, (date && date.value) || today());
+        if (row && date && fromType && !touched.date) {
+            var from = today() > row.first ? today() : row.first;
+            var day = nextWeekday(from, row.day);
+            if (day <= row.last) { date.value = day; }
+        }
+        if (row && date && !(row.first <= date.value && date.value <= row.last)) { row = null; }
+        var use = row || d;
+        if (!use.start) { return; }
+        if (start && !touched.start) { start.value = use.start; }
+        if (place && !touched.location && use.location) { place.value = use.location; }
+        if (!touched.end) { length = use.minutes; }
+        if (start && end && start.value) { end.value = clock(minutes(start.value) + length); }
+        if (row && until && !touched.until) { until.value = row.last; }
+        listDates();
+    }
     if (type && !form.querySelector('[name=attendance]')) {
-        type.addEventListener('change', function () {
-            var d = defaults[type.value];
-            if (!d) { return; }
-            if (start && !touched.start) { start.value = d.start; }
-            if (place && !touched.location && d.location) { place.value = d.location; }
-            if (!touched.end) { length = d.minutes; }
-            if (start && end && start.value) { end.value = clock(minutes(start.value) + length); }
-            listDates();
-        });
+        type.addEventListener('change', function () { fill(true); });
+        if (date) { date.addEventListener('change', function () { fill(false); }); }
     }
     if (start && end) {
         start.addEventListener('change', function () {

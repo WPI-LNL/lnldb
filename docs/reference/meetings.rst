@@ -8,8 +8,10 @@ How it works
 
 - **New and Edit** use one page, ``site_tmpl/meeting_form.html`` with ``meetings.forms.MeetingAdditionForm``: Type,
   Location, Date, Start and End. The stored ``datetime`` and ``duration`` are worked out from those, so the model is
-  unchanged. Picking a type fills the start, room and length from that type's last meeting
-  (``meetings.forms.meeting_defaults``); there is no default length field on ``MeetingType``.
+  unchanged. Picking a type fills the start, room and length (``meetings.forms.meeting_defaults``): from the type's
+  weekly meeting in the term the date falls in, if it has one (see below), moving an untouched date to its next weekday
+  and offering the term's last day of classes as *Until*; otherwise from the type's last meeting. There is no default
+  length field on ``MeetingType``.
 - **Repeat** (New only) makes a meeting each week or every two weeks until a date. The page lists the dates and any can
   be unticked, and a date someone unticked stays unticked when the form comes back with an error. At most
   ``REPEAT_LIMIT`` (30) meetings are made at once, in one transaction, each with its own invite.
@@ -26,6 +28,46 @@ How it works
   "Active" means someone is in the Active group *today*, because group history is not kept.
 - **Attendance picker** (``accounts.lookups.AttendeeLookup``, registered as ``Attendees``) matches first and last
   names. It falls back to nicknames and usernames only when no name matches.
+
+Each term's weekly meetings
+---------------------------
+
+``TermMeeting`` says when and where one type of meeting is held every week of one term: the term, the meeting type, a
+weekday, a start and an end, and the room (an ``events.Location`` available for meetings), with at most one row per
+term and type. The room can be empty while the time is known and the room isn't booked yet. The Secretary sets them on
+the Secretary tab's *Terms and meetings* (``accounts/secretary.py``, see :doc:`accounts`), which also shows the rooms
+still to book (``meetings/terms.py``):
+
+- A meeting type is **public** when it has a ``public_name``, such as "General Body Meetings (GBMs)", set in the admin
+  with a ``public_order``. Migration 0005 gave General and Exec the names the website and the welcome email used before.
+- **Who reads them:** ``public_meetings`` is the public types' rows in the term now (``events.terms.term_now``: the
+  term whose classes are on, or between terms the next, so over the summer A-Term's). The welcome email
+  (``emails/email_welcome``, sent when someone is made an Associate) lists them, with "room to be announced" for a room
+  not booked yet, and with none set points to the website's contact page instead of naming an old room. The API's
+  ``/api/v1/meetings`` (``api.views.MeetingViewSet``, no login) gives them to the club's website, each with its public
+  name, weekday, times, ``when``, room and building (empty until booked) and the term's code and days of classes;
+  ``?term=C27`` asks for another term, and nothing set is a 204. The website's ``assets/js/site.js`` (``getMeetings``)
+  lists them on the contact page and names the first in public order, the GBM, on the join and about pages; until the
+  API answers, or if it fails, those pages keep words that name no day or room.
+- **Rooms to book** (``rooms_to_book``) lists every A to D-Term with classes in the next six months (``BOOK_AHEAD``)
+  that has a public type with no row or no room, and says when WPI's terms aren't typed in that far ahead. Six months
+  covers booking A and B-Term over the summer and C and D-Term during B-Term. It is a warning, not a block.
+- **Same as last term** starts a term with no meetings from the rows of the last earlier term that has any
+  (``earlier_with_meetings``), to change and save. A term with none starts with an empty row for each public type, and a
+  row left empty is not saved.
+- ``TermMeeting.when`` and ``where`` say the day, times and room as people do: "Wednesdays, 5 to 6 PM".
+- **Making the term's meetings** (``accounts.secretary.make_meetings``, needing ``meetings.create_mtg`` as well):
+  every date of the row's weekday from the term's first to last day of classes (``days_of``), each with the calendar
+  notes on that day. Past weeks and weeks that already have a meeting of that type start unticked; a week with a note
+  stays ticked, for the Secretary to untick. ``make`` makes the ticked ones in one transaction, never a second on a day
+  that has one, each with the row's time, length and room and ``Meeting.term_meeting`` pointing back at the row. Each
+  sends its invite as a repeat does (``views.send_invites``).
+- **One week elsewhere** is an ordinary edit of that meeting, and nothing overwrites it later.
+- **Moving them:** when a row's day, times or room are saved changed, and meetings yet to come made from it are still
+  as the row was (weekday, start, length and room all match), the save goes to a page that lists those, and those
+  changed by hand, which stay (``moves``). *Move them* puts each on the new weekday of its own week at the new times and
+  room (``move``) and sends its invitees an update; *Leave them* changes nothing. Past meetings never move. The row as it
+  was waits in the session between the two pages.
 
 Models
 ------

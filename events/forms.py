@@ -34,7 +34,7 @@ from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
-                           SurveyAnswer, SurveyResponse)
+                           SurveyAnswer, SurveyResponse, Term)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -378,6 +378,75 @@ class AddToClientsForm(forms.Form):
             help_text="Members of a client can see its events and its billing, and act for it.")
         self.helper = FormHelper()
         self.helper.form_tag = False
+
+
+class TermForm(forms.ModelForm):
+    """A term's days of classes, from WPI's academic calendar. Which term and year it is stays as it was made."""
+
+    class Meta:
+        model = Term
+        fields = ('classes_start', 'classes_end', 'counts_from')
+        widgets = {name: forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d') for name in fields}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+
+class TermYearForm(forms.Form):
+    """The six terms of a new academic year, typed in from WPI's academic calendar: the first and last day of classes
+    of each. A to D-Term are needed; an E-Term can be left out and added later in the admin. Saving makes the ``Term``
+    rows, A and B in the year it starts and C to E-Term 2 in the next."""
+    TERMS = (('A', 'A-Term'), ('B', 'B-Term'), ('C', 'C-Term'), ('D', 'D-Term'), ('E1', 'E-Term 1'), ('E2', 'E-Term 2'))
+
+    def __init__(self, year, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.year = year
+        for letter, label in self.TERMS:
+            needed = letter in ('A', 'B', 'C', 'D')
+            for part, word in (('start', 'first day'), ('end', 'last day')):
+                self.fields['%s_%s' % (letter, part)] = forms.DateField(
+                    required=needed, label='%s, %s of classes' % (label, word),
+                    widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control',
+                                                  'aria-label': '%s, %s of classes' % (label, word)},
+                                           format='%Y-%m-%d'))
+
+    def year_of(self, letter):
+        return self.year if letter in ('A', 'B') else self.year + 1
+
+    def rows(self):
+        """``(letter, label, first box, last box)`` for each term, for the page to lay out a row each."""
+        return [(letter, label, self['%s_start' % letter], self['%s_end' % letter]) for letter, label in self.TERMS]
+
+    def clean(self):
+        cleaned = super().clean()
+        self.terms = []
+        for letter, label in self.TERMS:
+            start, end = cleaned.get('%s_start' % letter), cleaned.get('%s_end' % letter)
+            if start is None and end is None:
+                continue
+            if start is None or end is None:
+                self.add_error('%s_%s' % (letter, 'start' if start is None else 'end'),
+                               "Give both days of %s, or neither." % label)
+                continue
+            term = Term(term=letter, year=self.year_of(letter), classes_start=start, classes_end=end)
+            if Term.objects.filter(term=letter, year=term.year).exists():
+                self.add_error('%s_start' % letter, "%s is already typed in." % term.code)
+                continue
+            try:
+                term.full_clean()
+            except ValidationError as error:
+                self.add_error('%s_start' % letter, ' '.join(error.messages))
+                continue
+            self.terms.append(term)
+        return cleaned
+
+    def save(self):
+        with transaction.atomic():
+            for term in self.terms:
+                term.save()
+        return self.terms
 
 
 class CalendarNoteForm(forms.ModelForm):
