@@ -1,39 +1,5 @@
-"""The yearly check of a client's details: its email, people, fund and worktag.
-
-The person in charge confirms them once each academic year, which starts in August. A scheduled job asks them when their
-client has something coming up and this year's check hasn't been done. Each check is an ``OrgBillingVerificationEvent``,
-the record officers already made by hand. It never replaces confirming the worktag for each bill, which finance does.
-"""
-import datetime
-
-from django.db.models import Q
-from django.utils import timezone
-
-from events.models import BaseEvent, Organization
-from events.states import BEFORE_REVIEW
-
-#: How long to wait before asking again.
-ASK_AGAIN = datetime.timedelta(days=30)
-
-
-def year_start(today=None):
-    """The first day of the academic year."""
-    today = today or timezone.localdate()
-    return datetime.date(today.year if today.month >= 8 else today.year - 1, 8, 1)
-
-
-def last_check(org):
-    """The latest check of a client's details, or None."""
-    return org.verifications.order_by('-date', '-pk').first()
-
-
-def is_due(org):
-    """Whether this year's check is still to do. A client whose category isn't checked every year (an outside client,
-    a test) has no Workday details to keep up to date."""
-    if org.archived or (org.category is not None and not org.category.checked_yearly):
-        return False
-    latest = last_check(org)
-    return latest is None or latest.date < year_start()
+"""Clients: who to ask about adding to a client, and the warnings a client's category and fund give."""
+from events.models import Organization
 
 
 def not_members_of(event, user):
@@ -44,15 +10,6 @@ def not_members_of(event, user):
         return Organization.objects.none()
     others = event.org.exclude(associated_users=event.contact).exclude(user_in_charge=event.contact)
     return others.filter(pk__in=[org.pk for org in others if user.has_perm('events.edit_org_members', org)])
-
-
-def to_ask(today=None):
-    """The clients to ask now: one with something coming up, this year's check not done, and not asked lately."""
-    today = today or timezone.localdate()
-    coming = BaseEvent.objects.filter(state__in=BEFORE_REVIEW, datetime_start__gte=timezone.now(), kind__client_facing=True)
-    return Organization.objects.filter(Q(events__in=coming) | Q(billedevents__in=coming), archived=False) \
-        .exclude(category__checked_yearly=False).exclude(verifications__date__gte=year_start(today)) \
-        .exclude(asked_to_check_on__gt=today - ASK_AGAIN).select_related('user_in_charge').distinct()
 
 
 def expects_sga(event):

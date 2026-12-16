@@ -500,9 +500,6 @@ def viewevent(request, id):
         from finance.calculators import costs_of
         context['costs'] = costs_of([event])
     if request.user.has_perm('events.view_event_billing', event):
-        payer = event.org_to_be_billed
-        if payer is not None and event.kind.billable and not event.lnl_own:
-            context['payer_check'] = {'latest': clients.last_check(payer), 'due': clients.is_due(payer)}
         context['documents'] = documents.history(event)
         context['revised_quote'] = documents.revised_quote(event)
         context['stale_quote'] = documents.stale_quote(event)

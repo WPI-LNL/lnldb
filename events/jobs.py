@@ -4,16 +4,15 @@ import datetime
 from collections import namedtuple
 
 import reversion
-from django.conf import settings
 from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 
 from data.jobs import daily, each, every, weekly
-from emails.generators import DefaultLNLEmailGenerator, SurveyEmailGenerator
-from events import checkin, clients, reports, surveys
+from emails.generators import SurveyEmailGenerator
+from events import checkin, reports, surveys
 from events.live25 import LookupFailed, find_event_id
-from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, Organization, ReportReminder,
+from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder,
                            get_host, projection_only_events)
 from events.reminders import remind
 from events.states import OVER, State
@@ -180,27 +179,6 @@ def report_reminders():
 
     sent = each(_owed(since), send)
     return _plural(sent, 'reminder') + ' sent.' if sent else ''
-
-
-@weekly('client-checks', weekday=0, hour=9)
-def client_checks():
-    """Whoever is in charge of a client with something coming up is asked to check its details, once a year."""
-    def ask(org):
-        to = [address for address in (org.user_in_charge.email, org.exec_email) if address]
-        if not to:
-            return False
-        DefaultLNLEmailGenerator(
-            subject="Are %s's details up to date?" % org.name, to_emails=list(dict.fromkeys(to)),
-            reply_to=[settings.EMAIL_TARGET_VP],
-            body='%s has something coming up with Lens and Lights. Once a year we ask whoever is in charge to check its '
-                 'email address, who can act for it, and the worktag it pays from.\n\n%s can do that here: %s%s\n\n'
-                 "If someone else is in charge now, transfer it to them from the client's page." % (
-                     org.name, org.user_in_charge, get_host(), reverse('orgs:check', args=[org.pk]))).send()
-        Organization.objects.filter(pk=org.pk).update(asked_to_check_on=timezone.localdate())
-        return True
-
-    asked = each(clients.to_ask(), ask)
-    return _plural(asked, 'client') + ' asked.' if asked else ''
 
 
 @every('close-events-with-no-bill', minutes=15)

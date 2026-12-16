@@ -1803,10 +1803,6 @@ class ClientCategory(models.Model):
     expects_sga_funding = models.BooleanField(
         default=False, verbose_name="expects SGA funding",
         help_text="Warn when an event it pays for isn't ticked SGA-funded, as SGA usually pays for these clients.")
-    checked_yearly = models.BooleanField(
-        default=True, verbose_name="checked every year",
-        help_text="Ask its person in charge to check its details once a year. Untick for clients with no Workday "
-                  "details to keep up to date.")
 
     class Meta:
         ordering = ['order', 'name']
@@ -1863,8 +1859,6 @@ class Organization(models.Model):
     archived = models.BooleanField(default=False)
 
     locked = models.BooleanField(default=False, blank=True)
-    asked_to_check_on = models.DateField(null=True, blank=True, editable=False,
-                                         help_text="When its person in charge was last asked to check its details.")
 
     def __str__(self):
         return self.name

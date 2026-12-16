@@ -10,7 +10,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `workflow.py`: every status change (`move`), and which moves exist. `states.py`: the statuses. `notices.py`: who is told about each. `views/steps.py`: the pages that make the moves.
 - `lists.py`: what each event list holds, who may open it and its columns. The list, the calendar beside it and Home all read it.
 - `making.py`: what every new event starts with. `tell.py`: sending a message by email or Slack, as the person prefers.
-- `clients.py`: the yearly check of a client's details, and who to ask about adding to a client.
+- `clients.py`: who to ask about adding to a client, and the warnings a client's category and fund give.
 - `interest.py`: wanted crew rows and who wants them.
 - `crew.py`: the crew, stagehand sign-ups, who came, check-in and hours. `views/crew.py`: their pages. `checkin.py`: when check-in is open.
 - `pricing.py`: frozen prices and automatic discounts. `documents.py`: quotes and estimates as sent. `views/documents.py` and `views/lines.py`: their pages.

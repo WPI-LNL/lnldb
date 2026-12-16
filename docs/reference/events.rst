@@ -599,12 +599,11 @@ Client categories
 -----------------
 
 Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External or Joke/Test to start
-with, edited in the admin. Officers set it on the client form. Code reads its two boxes, never its name. *Expects SGA
+with, edited in the admin. Officers set it on the client form. Code reads its box, never its name. *Expects SGA
 funding* warns when such a client pays for an event that isn't ticked SGA-funded, and LNL's own events are left out
 (``clients.expects_sga``). The warning shows to whoever may set SGA-funded (``edit_event_fund``) after saving an event and
 on its Billing tab, and to everyone at Confirm, which still goes ahead, because a student organization can pay from its
-own money. *Checked every year* says whether the yearly check below asks about the client; External and Joke/Test are
-off, as the Personal box they replaced was.
+own money.
 
 The category doesn't decide anything about money. Finance's student organization or department still comes from the
 Workday fund (``finance.models.client_type_for``), which is what Workday bills through. When the two disagree, the client's
@@ -614,16 +613,12 @@ blank.
 
 The Clients page lists clients that aren't archived, filtered by category. Whoever may archive a client
 (``deprecate_org``, officers) also gets a switch to the archived ones. Archiving and unarchiving are actions in the
-admin. Archived clients are left out of the client pickers and the yearly check.
+admin. Archived clients are left out of the client pickers.
 
-Checking clients
-----------------
-
-Once each academic year (from August 1) the person in charge of a client checks its email, people, fund and worktag and says
-they are right (``orgs.check_details``). A scheduled job asks them on a Monday when the client has something coming up and
-this year's check isn't done, at most every 30 days (``events/clients.py``). Each check is an
-``OrgBillingVerificationEvent``, the record officers could already make by hand, and the event page shows the payer's latest
-one. It doesn't replace confirming the worktag for each bill.
+The site never asks a client to check its details. The yearly check that did (an email each year to the person in
+charge, and its check page) was removed by migrations 0076 and 0077: a client's details are best brought up to date
+when an event is made for it, and finance confirms the worktag with the client for every bill. Officers can still record
+that they checked a client's billing details by hand (``OrgBillingVerificationEvent``, the *verify* page).
 
 Survey
 ------

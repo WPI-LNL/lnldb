@@ -324,7 +324,7 @@ Migration:
 - **Client roles.** Three explicit roles replace "Client" and "Client to bill":
   - requester: a person
   - clients: organizations
-  - payer: an organization (today's "Client to bill", `billing_org`, renamed). There is no per-event billing contact (decided 2026-12-10): bills go to the payer organization's person in charge and email, which the yearly client check keeps current, and the Treasurer picks recipients when sending, as today.
+  - payer: an organization (today's "Client to bill", `billing_org`, renamed). There is no per-event billing contact (decided 2026-12-10): bills go to the payer organization's person in charge and email, and the Treasurer picks recipients when sending, as today.
 
   Migration: Contact → requester, Client → clients, Client to bill → payer, unchanged. Where Client to bill is empty the payer stays empty, never guessed (B7). Finance's `client_of()` and `BaseEvent.org_to_be_billed` (which finance also reads) still fall back to the first client for those, so no past figure changes; upcoming events get the "no payer" warning at Confirmed. Removing that fallback for new events is a finance change, made under `finance/CLAUDE.md` with the Treasurer's OK.
 
@@ -513,9 +513,9 @@ Once every reader uses the new fields: `approved`, `reviewed`, `closed` and `can
   - Assigning someone closes the other interests.
   - A full-screen GBM view of open positions instead of slides (decided 2026-12-10, D8). No .pptx export for now.
   - Only exec and AVPs see who is interested (decided 2026-12-10, D8); members see only their own interest.
-- **2.2 Clients.**
-  - A yearly check, or one on the first request of the year, where the person in charge confirms officers, emails and worktag (`OrgBillingVerificationEvent` exists).
-  - "Last verified" shown on the event page.
+- **2.2 Clients.** Removed 2026-12-15: no yearly check (see Progress).
+  - ~~A yearly check, or one on the first request of the year, where the person in charge confirms officers, emails and worktag (`OrgBillingVerificationEvent` exists).~~
+  - ~~"Last verified" shown on the event page.~~
 - **2.3 Quotes as links.** Changed 2026-12-15: quotes are made and attached by hand, with no client page (see Progress).
   - A token page per document version with the lines, each tier's explanation, Accept, and a PDF download.
   - A "print for FR" mode.
@@ -849,6 +849,7 @@ The maintainer asked for every stage to be built in order without stopping for r
   - There is no request form in the DB yet (2.4), so "on the first request of the year" became: asked on a Monday once something is coming up.
   - The year starts on August 1. A client that is one person is never asked.
   - Only the person in charge can do it, the same people who can already edit its billing and its people. They can't change the fund from student organization to department, or back.
+  - **Removed 2026-12-15** at the maintainer's request: the site shouldn't email clients on its own to check their details. The job, the check page, the "Due" tags and "Its details checked" are gone (migrations 0076 and 0077). A client's details are best brought up to date when an event is made for it.
 - **2.3** built 2026-12-11: a page for each quote and estimate, opened by a link, with Accept for the client's people and a print button. Differs or added:
   - Each version keeps its own lines, so the page shows what was sent even after the event changes. Documents sent before this have only the PDF.
   - "Print for FR" is a print button on the same page, not a separate mode.
