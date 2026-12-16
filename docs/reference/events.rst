@@ -788,7 +788,9 @@ calendar, one list, the public calendar): meetings only to who can list them, *U
 calendar and only to exec, and on the public calendar only events, their parts and academic dates with public notes.
 Office hours are off at first everywhere, and so are meetings when a list is chosen. The calendar script asks a feed for
 a month at a time with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is
-drawn at once; the months either side are asked for ahead, and *Which events* asks for the other list in place. For that
+drawn at once; the months either side are asked for ahead, and *Which events* asks for the other list in place. It
+keeps the reader's place: a change to what shows keeps the week at the top where it was, another view opens on the day in
+sight (today if it is there), *Week* keeps its hour, and ``?date=`` is that day, so a reload comes back to it. For that
 the feed sends both sides of the partition, an event and its parts marked ``projection`` (``only`` for nothing but
 projection, ``also`` beside other services, as ``models.projection_filter`` divides them), and marks ``undecided`` the
 events members don't see. Each entry of the JSON says its ``kind``. An event and its parts share ``together``

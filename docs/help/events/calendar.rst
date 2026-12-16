@@ -19,12 +19,15 @@ The arrow beside `Events` opens what goes with events:
 - `Partition`: only Event Production or only Projection, as on the event list.
 
 Whatever you chose there shows on the `Events` chip itself, such as `Requested · Projection`. Ticking a box keeps the
-calendar where you are, and the address remembers the month, the view and what is ticked, so reloading or sharing the link
-opens the same place. The public calendar has the same `Show`.
+calendar where you are, with the week at the top staying put. `Week`, `Month` and `Year` open on the day you are looking
+at: today if it is in sight, or else the first week in sight, so `Month` then `Week` gives this week, and scrolling `Year`
+to April then pressing `Month` gives April. `Week` comes back at the hour you left it, and keeps it as you go from week to
+week. The address remembers the day, the view and what is ticked, so reloading or sharing the link opens the same place.
+The public calendar has the same `Show`.
 
 Each chip in `Show` has a sample of how its kind looks. An event is filled with the colour of its status (the key under
 the calendar says which). An occurrence, such as a load in or a rehearsal, is a lighter shade of its event's colour and
-says the event's name after its own, and the event itself is a band across its days, at the top of each day on `Week`.
+says the event's name after its own, and the event itself is a band across its days, at the top of each day.
 Meetings have a grey outline; office hours and academic dates are quiet words with their icon. Point at an occurrence, at
 an event that has some, or at an event in a group, and everything that goes with it is outlined; the box that opens says
 what.

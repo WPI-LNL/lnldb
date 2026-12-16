@@ -6,8 +6,11 @@
    - The feed calendar: each box marked data-lnl-calendar (partials/_calendar.html), drawn from the JSON at that address
      (events/cal.py). The Calendar page and the public list use it.
 
-   A feed calendar keeps its place: it writes the date and view it shows into the address as you move (?date= and
-   ?calview=), and opens at them, so a reload, the back button or a filter link brings you back where you were.
+   A feed calendar keeps your place. Another view opens on the day you are looking at (today if it is in sight, or else
+   the first week in sight), Week at the hour you last had there, and Previous and Next keep the hour too. A change to
+   what it shows keeps the week at the top where it was, though rows above it grow or shrink. The address keeps the day
+   and the view as you move and scroll (?date= and ?calview=), and it opens at them, so a reload, the back button or a
+   filter link brings you back where you were.
 
    Every change is drawn at once. The feed is asked for a month at a time, with every kind the reader may see, and kept;
    the months either side are asked for ahead. So its Show filter (partials/_calendar_show.html), the partition switch in
@@ -36,7 +39,8 @@
             slotLabelFormat: function (arg) { return clock(arg.date.hour, arg.date.minute, true); },
             eventTimeFormat: function (arg) { return clock(arg.date.hour, arg.date.minute); },
             eventDisplay: 'block',
-            slotEventOverlap: false  // things at the same time side by side, none hidden under another
+            slotEventOverlap: false,  // things at the same time side by side, none hidden under another
+            scrollTimeReset: false  // Previous and Next keep the hour in sight
         }, more, {buttonText: Object.assign({today: 'Today', year: 'Year', month: 'Month', week: 'Week'}, more.buttonText)});
     }
 
@@ -75,13 +79,13 @@
         return made;
     }
 
-    // An event that has parts is a band over them. On Week it moves to the all-day row across the days it runs, so it no
-    // longer covers the hours its parts are in; a month draws it across its days anyway, and a list keeps its times. Its
-    // times come local with no zone, so its days are their first ten characters.
-    function asBand(raw, week) {
+    // An event that has parts is a band over them, in the all-day row across the days it runs, so on Week it doesn't cover
+    // the hours its parts are in (a month or a year draws it across its days either way, above its parts). A list keeps
+    // its times. Its times come local with no zone, so its days are their first ten characters.
+    function asBand(raw, inList) {
         if (raw.kind !== 'event' || !raw.parts) { return raw; }
         var band = Object.assign({}, raw, {className: raw.className + ' cal-band'});
-        if (!week || raw.allDay) { return band; }
+        if (inList || raw.allDay) { return band; }
         var after = new Date(raw.end.slice(0, 10) + 'T00:00:00Z');
         if (raw.end.slice(11) !== '00:00:00') { after.setUTCDate(after.getUTCDate() + 1); }
         return Object.assign(band, {allDay: true, start: raw.start.slice(0, 10), end: after.toISOString().slice(0, 10)});
@@ -107,6 +111,23 @@
         }
         box.appendChild(words);
         return {domNodes: [box]};
+    }
+
+    var ZONE = 'America/New_York';  // where LNL is: the calendars' time zone
+
+    // Today where LNL is, as 2026-12-16.
+    function today() {
+        var parts = {};
+        new Intl.DateTimeFormat('en-US', {timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit'})
+            .formatToParts(new Date()).forEach(function (part) { parts[part.type] = part.value; });
+        return parts.year + '-' + parts.month + '-' + parts.day;
+    }
+
+    // A day as 2026-12-16, moved by some days.
+    function addDays(day, by) {
+        var date = new Date(day + 'T00:00:00Z');
+        date.setUTCDate(date.getUTCDate() + by);
+        return date.toISOString().slice(0, 10);
     }
 
     // A month as 2026-12, moved by some months.
@@ -180,6 +201,36 @@
             return side === 'only' ? !!raw.projection : side !== 'hide' || raw.projection !== 'only';
         }
 
+        // Day cells and a list's day headings: the rows of every view but Week.
+        var DAYS = '.fc-daygrid-day[data-date], .fc-list-day[data-date]';
+
+        // The first day whose top is in sight in the calendar's scroller (on a grid, the Monday of the first week in
+        // sight), and how far down it is.
+        function topDay() {
+            var cells = el.querySelectorAll(DAYS), scroller = cells.length && cells[0].closest('.fc-scroller');
+            if (!scroller) { return null; }
+            var top = scroller.getBoundingClientRect().top;
+            for (var i = 0; i < cells.length; i++) {
+                var at = cells[i].getBoundingClientRect().top - top;
+                if (at >= -1) { return {date: cells[i].getAttribute('data-date'), at: at}; }
+            }
+            return null;
+        }
+
+        // A change to what shows holds the week at the top, and puts it back where it was once the entries are drawn
+        // again: rows above it may have grown or shrunk.
+        var held = null;
+        function hold() { held = topDay(); }
+        function restore() {
+            if (!held) { return; }
+            var cells = el.querySelectorAll(DAYS), cell = null;
+            for (var i = 0; i < cells.length && !cell; i++) {
+                if (cells[i].getAttribute('data-date') >= held.date) { cell = cells[i]; }
+            }
+            var scroller = cell && cell.closest('.fc-scroller');
+            if (scroller) { scroller.scrollTop += cell.getBoundingClientRect().top - scroller.getBoundingClientRect().top - held.at; }
+        }
+
         // The event source: the months the view touches, each entry once, then the months either side, ready.
         function load(info, ok, fail) {
             var shown = monthsOf(info.startStr, info.endStr);
@@ -190,6 +241,8 @@
                     seen[raw.id] = true;
                     return kept(raw);
                 }));
+                restore();
+                window.requestAnimationFrame(function () { restore(); held = null; });
                 [step(shown[0], -1), step(shown[shown.length - 1], 1)].forEach(function (month) {
                     fetchMonths([month]).catch(function () {});
                 });
@@ -217,7 +270,7 @@
 
         var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') :
             (window.innerWidth < 765 ? 'listMonth' : 'dayGridMonth');
-        var week = first.indexOf('timeGrid') === 0;  // whether bands are in the all-day row, as asBand draws them
+        var inList = first.indexOf('list') === 0;  // whether bands keep their times, as asBand draws them
         var calendar = new FullCalendar.Calendar(el, options({
             initialView: first,
             // ?date=2027-03-14 opens at that month, as after saving a calendar note or changing a filter.
@@ -231,7 +284,13 @@
                 window.location.href = withQuery(info.event.url, {next: window.location.pathname + window.location.search});
             },
             datesSet: function (info) {
-                remember({date: info.view.calendar.formatIso(info.view.currentStart, true), calview: info.view.type});
+                // A new view or range is scrolled to its day before its entries are laid out, and they would push it away,
+                // so it is held and put back once they are, whether they are here already or still to come: a year at the
+                // day, a month or a list from its start.
+                var day = info.view.calendar.formatIso(info.view.calendar.getDate(), true);
+                held = {date: info.view.type === 'dayGridYear' ? day : day.slice(0, 8) + '01', at: 0};
+                window.requestAnimationFrame(restore);
+                remember({date: place(), calview: info.view.type});
             },
             aspectRatio: 3,
             customButtons: {
@@ -245,13 +304,13 @@
                 center: 'title',
                 right: 'timeGridWeek,dayGridMonth,dayGridYear ' + (list ? 'listButton,' : '') + 'subscribeButton'
             },
-            timeZone: 'America/New_York',
+            timeZone: ZONE,
             businessHours: {daysOfWeek: [1, 2, 3, 4, 5], startTime: '00:00', endTime: '24:00'},
-            eventDataTransform: function (raw) { return asBand(raw, week); },
-            // Moving to or from Week draws the bands again, the one view that moves them.
+            eventDataTransform: function (raw) { return asBand(raw, inList); },
+            // Moving to or from a list draws the bands again, the one view that keeps their times.
             viewDidMount: function (arg) {
-                var now = arg.view.type.indexOf('timeGrid') === 0;
-                if (now !== week) { week = now; arg.view.calendar.refetchEvents(); }
+                var now = arg.view.type.indexOf('list') === 0;
+                if (now !== inList) { inList = now; arg.view.calendar.refetchEvents(); }
             },
             eventContent: content,
             eventDidMount: function (info) {
@@ -287,11 +346,62 @@
         }));
         calendar.render();
 
+        function inSight(cell) {
+            var box = cell.closest('.fc-scroller').getBoundingClientRect(), at = cell.getBoundingClientRect();
+            return at.bottom > box.top + 1 && at.top < box.bottom - 1;
+        }
+
+        // The day you are looking at, which another view opens on and the address keeps: today if it is in sight, or else
+        // the first week in sight (its Thursday, so a week across two months counts in the one it mostly falls in), within
+        // the view's dates. On Week it is today if the week holds it, or else its Thursday.
+        function place() {
+            var view = calendar.view, now = today();
+            var first = calendar.formatIso(view.currentStart, true), after = calendar.formatIso(view.currentEnd, true);
+            var within = now >= first && now < after;
+            if (view.type.indexOf('timeGrid') === 0) { return within ? now : addDays(first, 3); }
+            var cell = within && el.querySelector('.fc-daygrid-day[data-date="' + now + '"], .fc-list-day[data-date="' + now + '"]');
+            if (cell && inSight(cell)) { return now; }
+            var top = topDay(), day = !top ? first : view.type.indexOf('dayGrid') === 0 ? addDays(top.date, 3) : top.date;
+            return day < first ? first : day >= after ? addDays(after, -1) : day;
+        }
+
+        // The hour at the top of Week, which it opens at next time.
+        function hourInSight() {
+            var slots = el.querySelectorAll('.fc-timegrid-slot-label[data-time]');
+            var scroller = slots.length && slots[0].closest('.fc-scroller');
+            for (var i = 0; scroller && i < slots.length; i++) {
+                if (slots[i].getBoundingClientRect().top >= scroller.getBoundingClientRect().top - 1) {
+                    return slots[i].getAttribute('data-time');
+                }
+            }
+            return null;
+        }
+
+        // A view button opens its view on the day you are looking at, not on where the calendar last moved to.
+        el.addEventListener('click', function (e) {
+            var button = e.target.closest('.fc-button'), view = button && VIEWS.filter(function (name) {
+                return button.classList.contains('fc-' + name + '-button');
+            })[0];
+            if (!view || view === calendar.view.type) { return; }
+            e.stopPropagation();  // FullCalendar's own would open it on the day it last moved to
+            var hour = calendar.view.type.indexOf('timeGrid') === 0 && hourInSight();
+            if (hour) { calendar.setOption('scrollTime', hour); }
+            calendar.changeView(view, place());
+        }, true);
+
+        // The address keeps the day in sight as you scroll, so a reload comes back to it.
+        var settling;
+        el.addEventListener('scroll', function () {
+            window.clearTimeout(settling);
+            settling = window.setTimeout(function () { remember({date: place()}); }, 250);
+        }, true);
+
         if (chips) {
             follow();
             chips.addEventListener('change', function (e) {
                 if (e.target.type !== 'checkbox') { return; }  // the Which events box has its own (below)
                 follow();
+                hold();
                 calendar.refetchEvents();
                 remember({show: shown()});
             });
@@ -312,6 +422,7 @@
                 // The event lists keep to it, as when a page is opened with ?projection= (events.views.list)
                 document.cookie = 'projection=' + side + '; path=/; SameSite=Lax';
                 say();
+                hold();
                 calendar.refetchEvents();
                 remember({projection: side}, true);
             });
@@ -322,6 +433,7 @@
                 var undecided = chips.querySelector('input[value="undecided"]');
                 if (undecided) { undecided.closest('label').hidden = !!which.value; }  // a list has its own events
                 say();
+                hold();
                 calendar.refetchEvents();
                 remember({status: which.value || null});
             });
