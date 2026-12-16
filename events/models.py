@@ -166,9 +166,11 @@ class EventSubtype(models.Model):
         return self.name
 
 
+@reversion.register()
 class CalendarNote(models.Model):
     """Something for calendars that isn't an event, such as a WPI academic day. It is never in an event list, the
-    stats or finance. Typed in by hand in the admin, which can copy a year's notes forward."""
+    stats or finance. Added from the Calendar page (``views/notes.py``) or the admin, which can copy a year's notes
+    forward."""
     title = models.CharField(max_length=128)
     start = models.DateField()
     end = models.DateField(help_text="The last day, the same as the first for a single day.")

@@ -28,11 +28,12 @@ from easymde.widgets import EasyMDEEditor
 
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
-from events.models import (BaseEvent, Category, CCReport, CrewNote, CrewRole, CrewSignup, Discount, Event, Event2019,
-                           EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence, EventSubtype, Extra,
-                           ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour, Organization,
-                           OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist, Program, PullItem, Rental,
-                           Service, ServiceAnswer, ServiceInstance, StatusChange, SurveyAnswer, SurveyResponse, Vendor)
+from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewRole, CrewSignup, Discount, Event,
+                           Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
+                           EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
+                           Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
+                           Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
+                           SurveyAnswer, SurveyResponse, Vendor)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -378,6 +379,32 @@ class AddToClientsForm(forms.Form):
             help_text="Members of a client can see its events and its billing, and act for it.")
         self.helper = FormHelper()
         self.helper.form_tag = False
+
+
+class CalendarNoteForm(forms.ModelForm):
+    """A note for calendars: what it says, its days and who sees it."""
+
+    class Meta:
+        model = CalendarNote
+        fields = ('title', 'start', 'end', 'audience')
+        labels = {'start': "First day", 'end': "Last day", 'audience': "Who sees it"}
+        help_texts = {'title': "Such as Spring break or Reading day.",
+                      'audience': "Public puts it on the public calendar and feeds too."}
+        widgets = {'start': forms.DateInput(attrs={'type': 'date'}), 'end': forms.DateInput(attrs={'type': 'date'})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['end'].required = False
+        self.fields['end'].help_text = "Leave it empty for a single day."
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('start') and not cleaned.get('end'):
+            cleaned['end'] = cleaned['start']
+            self.instance.end = cleaned['start']
+        return cleaned
 
 
 class ProgramForm(forms.ModelForm):

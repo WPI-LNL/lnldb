@@ -7,6 +7,7 @@ from django.views.generic import RedirectView
 
 from ..lists import LISTS
 from ..views import list as list_views, groups as group_views, crew as crew_views, documents as document_views, files as file_views, flow as flow_views, interest as interest_views, lines as line_views, reports as report_views, steps as step_views, mkedrm as mkedrm_views, copies as copy_views
+from ..views import notes as note_views
 from pdfs import views as pdf_views
 
 
@@ -106,6 +107,8 @@ urlpatterns = [
     re_path(r'^places/(?P<id>[0-9]+)/$', flow_views.places, name="places"),
     re_path(r'^groups/(?P<id>[0-9]+)/positions/$', crew_views.group_positions, name="group-positions"),
     re_path(r'^calendar/$', list_views.calendar, name="calendar"),
+    re_path(r'^calendar/notes/new/$', note_views.add_notes, name="calendar-note-new"),
+    re_path(r'^calendar/notes/(?P<id>[0-9]+)/$', note_views.edit_note, name="calendar-note"),
     re_path(r'^open-positions/$', interest_views.open_positions, name="open-positions"),
     re_path(r'^open-positions/board/$', interest_views.board, name="open-positions-board"),
     re_path(r'^open-positions/(?P<position_id>[0-9]+)/ask/$', interest_views.ask, name="ask-for-position"),

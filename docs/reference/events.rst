@@ -503,7 +503,9 @@ events LNL isn't doing, tests). The admin's event list can filter for events tha
 change the kind of the ones ticked.
 
 ``CalendarNote`` holds things that belong on calendars but aren't events, such as WPI academic days: a title, a first
-and last day and an audience, typed in by hand in the admin, which copies a year's notes 52 weeks forward.
+and last day and an audience. Officers add several at once with *Add notes* on the Calendar page, a row each
+(``views/notes.py``, the ``add_calendarnote`` permission, given to the Officer group by migration 0070), and change or
+delete one by clicking it on the calendar. The admin still has them, and copies a year's notes 52 weeks forward.
 
 Who can see an event
 --------------------

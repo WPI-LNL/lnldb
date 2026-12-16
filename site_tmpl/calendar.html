@@ -7,9 +7,10 @@
 {% block page_title %}Calendar{% endblock %}
 {% block page_sub %}Events, meetings and academic days{% endblock %}
 {% block page_actions %}
-    <form class="d-flex flex-wrap gap-3 align-items-center" method="get">
-        {% if decides %}<label><input class="form-check-input" type="checkbox" name="undecided" value="1" onchange="this.form.submit()"{% if undecided %} checked{% endif %}> Undecided and hidden events</label>{% endif %}
-        <label><input class="form-check-input" type="checkbox" name="hours" value="1" onchange="this.form.submit()"{% if hours %} checked{% endif %}> Office hours</label>
+    {# The boxes change the calendar in place (partials/_calendar.html); without JavaScript, Show reloads with them. #}
+    <form class="d-flex flex-wrap gap-3 align-items-center" method="get" data-lnl-cal-filters data-lnl-cal-feed="{% url 'cal:api-everything' %}">
+        {% if decides %}<label><input class="form-check-input" type="checkbox" name="undecided" value="1"{% if undecided %} checked{% endif %}> Undecided and hidden events</label>{% endif %}
+        <label><input class="form-check-input" type="checkbox" name="hours" value="1"{% if hours %} checked{% endif %}> Office hours</label>
         <noscript><button class="btn btn-outline-secondary" type="submit">Show</button></noscript>
     </form>
 {% endblock %}

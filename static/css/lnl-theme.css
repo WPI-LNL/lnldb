@@ -1162,7 +1162,10 @@ label, .form-label { font-weight: 700; }
     background-color: var(--lnl-cal-done) !important;
     border-color: var(--lnl-cal-done) !important;
 }
+/* A calendar note (Spring break): an outline, not a filled bar, so it never reads as an event. The text is set on the
+   parts inside too, or the white the feed gives events would hide it on the empty background. */
 .cal-note { background-color: transparent !important; border-color: var(--lnl-cal-other) !important; color: var(--bs-body-color) !important; }
+.cal-note .fc-event-main, .cal-note .fc-event-title, .cal-note .fc-event-time { color: var(--bs-body-color) !important; }
 .cal-status-other { background-color: var(--lnl-cal-other); border-color: var(--lnl-cal-other); }
 /* The key under a calendar: one chip per colour. */
 .lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }

@@ -128,8 +128,9 @@ class ListCalJsonView(LoginRequiredMixin, View):
                                    request.GET.get('projection') or request.COOKIES.get('projection'))
         first, last = asked_for(request)
         found = entries.with_occurrences(_between(events, first, last))
-        response = HttpResponse(json.dumps(
-            _fields(found) + _note_fields(CalendarNote.for_user(request.user), first, last)), content_type=JSON)
+        notes = _note_fields(CalendarNote.for_user(request.user), first, last,
+                             editable=request.user.has_perm('events.change_calendarnote'))
+        response = HttpResponse(json.dumps(_fields(found) + notes), content_type=JSON)
         if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
             response.set_cookie('projection', request.GET['projection'])
         return response
@@ -160,7 +161,8 @@ class EverythingCalJsonView(LoginRequiredMixin, View):
         found = [entry for entry in which(request.user, first) if last is None or _day(entry.cal_start()) <= last]
         if request.GET.get('hours'):
             found += entries.hours(request.user, first, last)
-        return HttpResponse(json.dumps(_fields(found)), content_type=JSON)
+        return HttpResponse(json.dumps(_fields(found, edit_notes=request.user.has_perm('events.change_calendarnote'))),
+                            content_type=JSON)
 
 
 def _cal_classes(event, films):
@@ -178,8 +180,9 @@ def _day(moment):
     return timezone.localtime(moment).date() if isinstance(moment, datetime.datetime) else moment
 
 
-def _fields(found, escaped=False):
-    """What the calendar script draws, for anything with the ``cal_*`` methods. ``escaped`` is for the public calendar."""
+def _fields(found, escaped=False, edit_notes=False):
+    """What the calendar script draws, for anything with the ``cal_*`` methods. ``escaped`` is for the public calendar.
+    With ``edit_notes``, clicking a calendar note opens its edit page."""
     safe = conditional_escape if escaped else str
     films = events_with_projection([entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
                                     if isinstance(entry, (BaseEvent, EventOccurrence))])
@@ -189,25 +192,38 @@ def _fields(found, escaped=False):
         is_event, description = isinstance(event, BaseEvent), entry.cal_desc() or ''
         if entry is event and is_event:
             description = '%s (%s). %s' % (event.location.name, event.location.building.shortname, description)
+        if is_event:
+            url = reverse('events:detail', args=[event.pk])
+        elif isinstance(entry, CalendarNote):
+            url = reverse('events:calendar-note', args=[entry.pk]) if edit_notes else ''
+        else:
+            url = urlsplit(entry.cal_link() or '').path
         out.append({
-            'id': entry.cal_guid(), 'title': safe(entry.cal_name()), 'description': safe(description),
-            'url': reverse('events:detail', args=[event.pk]) if is_event else urlsplit(entry.cal_link() or '').path,
-            'className': _cal_classes(event, films) if is_event else getattr(entry, 'css', 'cal-status-other'),
+            'id': entry.cal_guid(), 'title': safe(entry.cal_name()), 'description': safe(description), 'url': url,
+            'className': _cal_classes(event, films) if is_event else (
+                'cal-note' if isinstance(entry, CalendarNote) else getattr(entry, 'css', 'cal-status-other')),
             'allDay': entry is event and is_event and event.time_unknown or not isinstance(
                 entry.cal_start(), datetime.datetime),
             'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end())})
     return out
 
 
-def _note_fields(notes, first, last):
-    """Calendar JSON for calendar notes: all-day entries, in the range the calendar asked for."""
+def _note_fields(notes, first, last, editable=False):
+    """Calendar JSON for calendar notes: all-day entries, in the range the calendar asked for. With ``editable``, a
+    click opens the note's edit page."""
     if first:
         notes = notes.filter(end__gte=_day(first))
     if last:
         notes = notes.filter(start__lte=_day(last))
-    return [{"id": note.cal_guid(), "title": conditional_escape(note.cal_name()), "allDay": True,
-             "className": "cal-note", "start": note.cal_start().isoformat(), "end": note.cal_end().isoformat(),
-             "description": ""} for note in notes]
+    found = []
+    for note in notes:
+        entry = {"id": note.cal_guid(), "title": conditional_escape(note.cal_name()), "allDay": True,
+                 "className": "cal-note", "start": note.cal_start().isoformat(), "end": note.cal_end().isoformat(),
+                 "description": ""}
+        if editable:
+            entry["url"] = reverse('events:calendar-note', args=[note.pk])
+        found.append(entry)
+    return found
 
 
 def _between(events, first, last):

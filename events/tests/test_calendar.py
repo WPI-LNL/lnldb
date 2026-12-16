@@ -174,3 +174,83 @@ class CalendarTests(ViewTestCase):
         self.assertContains(self.feed('hours', self.client.get(reverse('events:calendar')).context['feeds'][0][1].split('/')[-2]),
                             'Office hours')
         self.assertNotIn('Maybe', self.client.get(url, dict(ask, undecided=1)).content.decode())
+
+
+class CalendarNotePageTests(ViewTestCase):
+    """Adding, changing and deleting calendar notes from the Calendar page."""
+
+    def allow(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+
+    def rows(self, *rows):
+        data = {'notes-TOTAL_FORMS': len(rows), 'notes-INITIAL_FORMS': 0}
+        for index, row in enumerate(rows):
+            data.update({'notes-%d-%s' % (index, key): value for key, value in row.items()})
+        return self.client.post(reverse('events:calendar-note-new'), data)
+
+    def test_adding_several_notes(self):
+        url = reverse('events:calendar-note-new')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.allow('view_events', 'add_calendarnote')
+        self.assertContains(self.client.get(reverse('events:calendar')), 'Add notes')
+        self.assertEqual(len(self.client.get(url).context['formset'].forms), 3)
+        answer = self.rows({'title': 'Spring break', 'start': '2027-03-06', 'end': '2027-03-14', 'audience': 'public'},
+                           {'title': 'Reading day', 'start': '2027-02-23', 'audience': 'members'},
+                           {'audience': 'public'})  # an empty row, as the page starts with
+        self.assertRedirects(answer, reverse('events:calendar') + '?date=2027-02-23', fetch_redirect_response=False)
+        self.assertEqual([(n.title, n.start, n.end, n.audience) for n in CalendarNote.objects.all()],
+                         [('Reading day', datetime.date(2027, 2, 23), datetime.date(2027, 2, 23), 'members'),
+                          ('Spring break', datetime.date(2027, 3, 6), datetime.date(2027, 3, 14), 'public')])
+
+    def test_a_bad_row_saves_none(self):
+        self.allow('view_events', 'add_calendarnote')
+        answer = self.rows({'title': 'Fine', 'start': '2027-03-01', 'audience': 'public'},
+                           {'title': 'Backwards', 'start': '2027-03-14', 'end': '2027-03-10', 'audience': 'public'})
+        self.assertContains(answer, "can&#x27;t be before the first")
+        self.assertFalse(CalendarNote.objects.exists())
+        # A row taken out with its X is left out.
+        self.rows({'title': 'Kept', 'start': '2027-03-01', 'audience': 'public'},
+                  {'title': 'Dropped', 'start': '2027-03-02', 'audience': 'public', 'DELETE': 'on'})
+        self.assertEqual([note.title for note in CalendarNote.objects.all()], ['Kept'])
+
+    def test_changing_and_deleting_one(self):
+        note = CalendarNote.objects.create(title='Spring break', start=datetime.date(2027, 3, 6),
+                                           end=datetime.date(2027, 3, 14), audience='public')
+        url = reverse('events:calendar-note', args=[note.pk])
+        self.allow('view_events')
+        feed = reverse('cal:api-everything') + '?start=2027-03-01&end=2027-03-31'
+        self.assertEqual({row['title']: row['url'] for row in json.loads(self.client.get(feed).content)}['Spring break'],
+                         '')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.allow('change_calendarnote')
+        self.assertEqual({row['title']: row['url'] for row in json.loads(self.client.get(feed).content)}['Spring break'],
+                         url)
+        page = self.client.get(url)
+        self.assertNotContains(page, 'name="delete"')
+        self.client.post(url, {'title': 'Spring recess', 'start': '2027-03-06', 'end': '2027-03-14', 'audience': 'public'})
+        note.refresh_from_db()
+        self.assertEqual(note.title, 'Spring recess')
+        self.assertEqual(self.client.post(url, {'delete': ''}).status_code, 403)
+        self.allow('delete_calendarnote')
+        self.assertContains(self.client.get(url), 'name="delete"')
+        self.assertRedirects(self.client.post(url, {'delete': ''}), reverse('events:calendar'),
+                             fetch_redirect_response=False)
+        self.assertFalse(CalendarNote.objects.exists())
+
+    def test_back_to_the_calendar_it_came_from(self):
+        note = CalendarNote.objects.create(title='Spring break', start=datetime.date(2027, 3, 6),
+                                           end=datetime.date(2027, 3, 14), audience='public')
+        self.allow('view_events', 'change_calendarnote')
+        url = reverse('events:calendar-note', args=[note.pk])
+        came_from = reverse('events:list') + '?status=upcoming&view=calendar&date=2027-03-01'
+        page = self.client.get(url, {'next': came_from})
+        self.assertContains(page, 'href="%s"' % came_from.replace('&', '&amp;'))
+        row = {'title': 'Spring recess', 'start': '2027-03-06', 'end': '2027-03-14', 'audience': 'public'}
+        self.assertRedirects(self.client.post(url, dict(row, next=came_from)), came_from, fetch_redirect_response=False)
+        # Only back into the site.
+        self.assertRedirects(self.client.post(url, dict(row, next='https://example.com/')), reverse('events:calendar'),
+                             fetch_redirect_response=False)
+        # A note on the Calendar page is drawn as a note, as on the event list's calendar.
+        feed = reverse('cal:api-everything') + '?start=2027-03-01&end=2027-03-31'
+        rows = {row['title']: row for row in json.loads(self.client.get(feed).content)}
+        self.assertEqual(rows['Spring recess']['className'], 'cal-note')
