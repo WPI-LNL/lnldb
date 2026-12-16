@@ -108,8 +108,7 @@ def _write(request, event=None, group=None, report=None):
             return HttpResponseRedirect(back)
     return render(request, 'cc_report.html', {
         'form': form, 'report': report, 'about': about, 'group': group, 'draft': drafting, 'own': own,
-        'prompts': report_prompts(), 'local_copy': LOCAL_COPY, 'back_url': back,
-        'last_time': reports.last_time(event, user) if event is not None else None})
+        'prompts': report_prompts(), 'local_copy': LOCAL_COPY, 'back_url': back})
 
 
 class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteView):

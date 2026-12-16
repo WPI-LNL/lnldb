@@ -9,13 +9,13 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from events import copying, crew, groups, pricing, reports
+from events import copying, crew, groups, pricing
 from events.models import (Category, Event2019, EventArbitrary, EventAttachment, EventGroup, EventLocation,
                            Hours, LocationRole, Pricelist, Rental, ServiceAnswer, ServiceInstance,
                            ServicePrice, ServicePrompt)
 from events.states import State
 
-from .generators import crew_row, CCReportFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
+from .generators import crew_row, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory, UserFactory
 
 EASTERN = zoneinfo.ZoneInfo('America/New_York')
 
@@ -157,12 +157,6 @@ class CopyTests(ViewTestCase):
         self.assertTrue(copy.rescheduled)
         self.assertContains(self.client.get(reverse('events:detail', args=[copy.pk])), 'Rescheduled from')
         self.assertContains(self.client.get(reverse('events:detail', args=[cancelled.pk])), 'Rescheduled to')
-
-    def test_last_time_is_the_event_it_was_copied_from(self):
-        copy, = self.copy(name='Something else', date='2026-10-16')
-        self.assertIsNone(reports.last_time(copy, self.user))
-        CCReportFactory.create(event=self.event, crew_chief=self.chief, report='All went well that evening.')
-        self.assertEqual(reports.last_time(copy, self.user).pk, self.event.pk)
 
     def test_a_group_and_its_events(self):
         group = EventGroup.objects.create(name='NSO 2026', payer=OrgFactory.create())

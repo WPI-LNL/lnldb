@@ -1,16 +1,15 @@
-"""Crew chief reports: who owes one, the drafts they save, crew notes, and what was written last time.
+"""Crew chief reports: who owes one, the drafts they save, and crew notes.
 
 Every lead (crew chief) on an event whose kind asks for reports owes one of their own. A lead who was put on a whole
 group, and is still the lead there, owes one report for the group instead of one per event. Anyone else on the crew can
 leave a note, which is never owed. A report can be written at any time and never locks. A draft counts as not written.
 """
 import datetime
-import re
 from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
@@ -161,33 +160,3 @@ def may_note(user, event):
     return user.has_perm('events.add_event_report') \
         or event.positions.filter(person=user).exists() or event.hours.filter(user=user).exists() \
         or CrewAttendanceRecord.objects.filter(event=event.pk, user=user).exists()
-
-
-# --- Last time ------------------------------------------------------------------------------------------------------
-
-def plain_name(name):
-    """An event's name without what changes from year to year, so "NSO 2025" and "NSO26" match."""
-    words = re.findall(r'[a-z0-9]+', re.sub(r"'s\b", '', name.lower()))
-    words = [re.sub(r'\d+$', '', word) if re.search(r'[a-z]{2}', word) else word for word in words]
-    return ' '.join(word for word in words if word and not re.fullmatch(r"[a-e]?\d+", word))
-
-
-def last_time(event, user):
-    """The last event like this one with a report on it, if this person can see it: the one it was copied from, or one for
-    the same client with the same name apart from the year, at least two months earlier. None if there isn't one."""
-    from events.visibility import can_view
-
-    source = event.copied_from
-    if source is not None and source.submitted_reports.exists():
-        return source if can_view(user, source) else None
-    name = plain_name(event.event_name)
-    if not name:
-        return None
-    before = BaseEvent.objects.filter(
-        org__in=event.org.all(), datetime_start__lt=event.datetime_start - datetime.timedelta(days=60)).filter(
-        Q(ccreport__draft=False) | Q(group__ccreport__draft=False)).exclude(pk=event.pk).distinct()
-    for pk, other in before.order_by('-datetime_start').values_list('pk', 'event_name'):
-        if plain_name(other) == name:
-            found = BaseEvent.objects.get(pk=pk)
-            return found if can_view(user, found) else None
-    return None

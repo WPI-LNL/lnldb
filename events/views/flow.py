@@ -483,7 +483,6 @@ def viewevent(request, id):
         context['report_button'] = ('Add report', reverse('events:reports:new', args=[event.pk]), 'plus-lg')
     context['can_note'] = reports.may_note(request.user, event)
     context['my_note'] = event.crew_notes.filter(author=request.user).first()
-    context['last_time'] = reports.last_time(event, request.user)
     if event.group_id and event.datetime_end < timezone.now():
         context['group_reports'] = [duty for duty in reports.missing(event__group=event.group_id) if duty.group]
     if isinstance(event, Event2019):

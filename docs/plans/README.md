@@ -6,6 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
+| [event-series.md](event-series.md): showing the earlier times an event was done, probably as a named series of events across years, suggested from the name on New and carried by Duplicate; the old "What was written last time" link on Reports was removed meanwhile | Idea, parked to think about; nothing built |
 | [equipment-rentals.md](equipment-rentals.md): the Rental kind for LNL renting its own gear out: no services, the pull list priced item by item (per week by default, kept generic), checked out and back, and sub-rentals named apart | All phases built; 2 and 3 waiting for review |
 | [services-editor.md](services-editor.md): one page for an event's services, their question answers and their extras, a card per category, opened from the Services tab; New makes events without services and goes straight there | Done (d488ce34), on `events-overhaul` |
 | [terms.md](terms.md): WPI's terms in the DB, on the calendars, on each event and in the event list's filter, with every day counting in one term | Built on `events-overhaul`, waiting for review; finance's report waits |

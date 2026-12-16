@@ -264,8 +264,7 @@ The event page's Reports tab has one button: ``Write your report`` for a chief w
 ``Add report`` for officers. Add report is the officer's own page until their report is in, then a new report in someone
 else's name. Each report has one Edit beside it.
 
-Anyone who was on the crew can leave a note for next time. It is never owed. The event page also links what was written
-the last time: the latest event for the same client with the same name apart from the year (``reports.last_time``).
+Anyone who was on the crew can leave a note for next time. It is never owed.
 
 A scheduled job reminds whoever owes a report, or whose event has no hours, the day after the event and then weekly for
 three weeks (``events/reminders.py``), by email or Slack as their preferences say. Officers can send one by hand.
@@ -467,7 +466,7 @@ Everything moves by the same number of whole days and keeps its time of day, so 
 A copy starts again: its own status, the default price list with nothing frozen, and no hours, reports, documents or
 bills. Each event in a copied group stays where it was, even if that isn't the group's place. A crew row whose person
 isn't active or has lost a training it needs stays wanted, and each person is told once about everything they were put down for.
-``BaseEvent.copied_from`` remembers the source, which is where "last time" looks first. A copy of a cancelled event can be
+``BaseEvent.copied_from`` remembers the source. A copy of a cancelled event can be
 marked ``rescheduled``, and each page then links to the other.
 
 *Who can see it* is for people with ``events.edit_event_visibility``: the kind's usual, or any visibility picked by hand. It

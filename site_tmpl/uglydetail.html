@@ -504,7 +504,6 @@
                             {% endif %}
                     </div>
                     {% include 'partials/_reports.html' with reports=event.submitted_reports %}
-                    {% if last_time %}<p><i class="bi bi-clock-history" aria-hidden="true"></i> <a href="{% url 'events:detail' last_time.pk %}#reports">What was written last time: {{ last_time }}</a></p>{% endif %}
                     {% if group_reports %}<p>Still owed for the whole group: {% for duty in group_reports %}{{ duty.person }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
                     {% if event.crew_needing_reports %}
                         <div class="lnl-section-head">
