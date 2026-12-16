@@ -48,6 +48,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const untouched = !box.value || box.value === filled[id] || box.value === box.defaultValue;
         if (untouched || (box.tagName === 'SELECT' && filled[id] === undefined && !box.dataset.touched)) {
             box.value = value;
+            // A time picker shows it (lnl.js), and may write it its own way. Not the place: its change means someone
+            // chose it.
+            if (box.tagName === 'INPUT') box.dispatchEvent(new Event('change'));
             filled[id] = box.value;
         }
     }

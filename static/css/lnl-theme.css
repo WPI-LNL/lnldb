@@ -15,6 +15,9 @@
     --lnl-text: #323f4b;
     --lnl-text-soft: #52606d;
     --lnl-muted: #616e7c;
+    /* Bootstrap Icons' calendar3 and clock in --lnl-muted, for the date and time boxes (lnl.js, "Dates and times"). */
+    --lnl-icon-date: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23616e7c'%3e%3cpath d='M14 0H2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2M1 3.857C1 3.384 1.448 3 2 3h12c.552 0 1 .384 1 .857v10.286c0 .473-.448.857-1 .857H2c-.552 0-1-.384-1-.857z'/%3e%3cpath d='M6.5 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2'/%3e%3c/svg%3e");
+    --lnl-icon-time: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23616e7c'%3e%3cpath d='M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z'/%3e%3cpath d='M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0'/%3e%3c/svg%3e");
     --lnl-faint: #9aa5b1;
     --lnl-emphasis: #1f2933;
 
@@ -110,6 +113,8 @@
     --lnl-text: #dde3e9;
     --lnl-text-soft: #c0c8d1;
     --lnl-muted: #a3adb8;
+    --lnl-icon-date: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23a3adb8'%3e%3cpath d='M14 0H2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2M1 3.857C1 3.384 1.448 3 2 3h12c.552 0 1 .384 1 .857v10.286c0 .473-.448.857-1 .857H2c-.552 0-1-.384-1-.857z'/%3e%3cpath d='M6.5 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m-9 3a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2m3 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2'/%3e%3c/svg%3e");
+    --lnl-icon-time: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23a3adb8'%3e%3cpath d='M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z'/%3e%3cpath d='M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0'/%3e%3c/svg%3e");
     --lnl-faint: #66717d;
     --lnl-emphasis: #f5f7fa;
 
@@ -1067,6 +1072,74 @@ label, .form-label { font-weight: 700; }
     border-color: var(--bs-primary);
     color: var(--lnl-on-solid);
 }
+
+/* flatpickr (every date and time box; lnl.js, "Dates and times"). It floats over the page like a menu, so it has a
+   menu's border and shadow and no pointer; its days are square-cornered like every other box. */
+.flatpickr-calendar {
+    font-size: var(--lnl-fs-body);
+    background: var(--bs-body-bg);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: 0 0 0 var(--bs-border-width) var(--bs-border-color), var(--bs-box-shadow);
+}
+.flatpickr-calendar:before, .flatpickr-calendar:after { display: none; }
+.flatpickr-calendar.hasTime .flatpickr-time { border-top-color: var(--bs-border-color); }
+.flatpickr-months .flatpickr-month,
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month { color: var(--bs-body-color); fill: var(--bs-body-color); }
+.flatpickr-months .flatpickr-prev-month:hover svg,
+.flatpickr-months .flatpickr-next-month:hover svg { fill: var(--bs-emphasis-color); }
+.flatpickr-current-month { font-size: var(--lnl-fs-panel); }
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-current-month input.cur-year { font-weight: 600; color: inherit; }
+.flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month { background: var(--bs-body-bg); }
+.flatpickr-current-month .flatpickr-monthDropdown-months:hover,
+.flatpickr-current-month span.cur-month:hover,
+.numInputWrapper:hover { background: var(--lnl-surface-tint); }
+.numInputWrapper span { border-color: var(--bs-border-color); }
+.numInputWrapper span:hover { background: var(--lnl-border); }
+.numInputWrapper span.arrowUp:after,
+.flatpickr-current-month .numInputWrapper span.arrowUp:after,
+.flatpickr-time .numInputWrapper span.arrowUp:after { border-bottom-color: var(--bs-secondary-color); }
+.numInputWrapper span.arrowDown:after,
+.flatpickr-current-month .numInputWrapper span.arrowDown:after,
+.flatpickr-time .numInputWrapper span.arrowDown:after { border-top-color: var(--bs-secondary-color); }
+span.flatpickr-weekday {
+    color: var(--bs-secondary-color);
+    font-size: var(--lnl-fs-label);
+    font-weight: 600;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+}
+.flatpickr-day { color: var(--bs-body-color); border-radius: var(--bs-border-radius); font-variant-numeric: tabular-nums; }
+.flatpickr-day:hover, .flatpickr-day:focus,
+.flatpickr-day.prevMonthDay:hover, .flatpickr-day.prevMonthDay:focus,
+.flatpickr-day.nextMonthDay:hover, .flatpickr-day.nextMonthDay:focus { background: var(--lnl-surface-tint); border-color: var(--lnl-surface-tint); }
+.flatpickr-day.prevMonthDay, .flatpickr-day.nextMonthDay { color: var(--bs-tertiary-color); }
+.flatpickr-day.today { font-weight: 600; border-color: var(--lnl-border-strong); }
+.flatpickr-day.today:hover, .flatpickr-day.today:focus { color: var(--bs-body-color); background: var(--lnl-surface-tint); border-color: var(--lnl-border-strong); }
+.flatpickr-day.selected, .flatpickr-day.selected:hover, .flatpickr-day.selected:focus {
+    color: var(--lnl-on-solid);
+    background: var(--bs-primary);
+    border-color: var(--bs-primary);
+}
+.flatpickr-day.flatpickr-disabled, .flatpickr-day.flatpickr-disabled:hover { color: var(--bs-tertiary-color); background: none; opacity: .5; }
+.flatpickr-time input, .flatpickr-time .flatpickr-am-pm { font-size: var(--lnl-fs-panel); }
+.flatpickr-time input, .flatpickr-time .flatpickr-time-separator, .flatpickr-time .flatpickr-am-pm { color: var(--bs-body-color); }
+.flatpickr-time input:hover, .flatpickr-time input:focus,
+.flatpickr-time .flatpickr-am-pm:hover, .flatpickr-time .flatpickr-am-pm:focus { background: var(--lnl-surface-tint); }
+/* The box flatpickr shows: the browser's calendar or clock icon at its right, so it reads as a date or a time even
+   empty. An error's own icon takes its place. */
+.lnl-when { padding-right: 2rem; background-repeat: no-repeat; background-position: right .625rem center; background-size: .875rem; }
+.lnl-when-date { background-image: var(--lnl-icon-date); }
+.lnl-when-time { background-image: var(--lnl-icon-time); }
+/* Clear and Today under a calendar, as the browser's own had. */
+.lnl-when-foot {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 4px;
+    border-top: var(--bs-border-width) solid var(--bs-border-color);
+}
+.lnl-when-foot .btn { padding: 2px 6px; font-size: var(--lnl-fs-caption); }
 
 /* EasyMDE (meeting minutes, agendas) */
 /* Its toolbar names Font Awesome icons (fa fa-bold), and would fetch Font Awesome from a CDN to draw them. The site

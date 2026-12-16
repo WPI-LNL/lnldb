@@ -18,6 +18,8 @@ Folder                         What it is for
 ``bootstrap-icons-1.13.2``     Every icon: ``<i class="bi bi-NAME" aria-hidden="true"></i>``.
 ``jquery-3.8.0``               The app's own scripts and django-ajax-selects are written for jQuery.
 ``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization).
+``flatpickr-4.6.13``           The calendar and clock that open from every date and time box (``lnl.js``, "Dates and
+                               times"), in the site's look.
 ``fullcalendar-6.1.22``        The event calendars (the event list's Calendar view and the public calendar), loaded by
                                those two pages only; an event's details show in Bootstrap's own tooltip.
 =============================  =====================================================================================
@@ -128,8 +130,18 @@ Forms
 =====
 
 Forms render through django-crispy-forms with the ``bootstrap5`` template pack (crispy-bootstrap5). Date and time fields
-are the browser's own pickers: ``helpers/widgets.py`` defines the widgets and ``data/apps.py`` makes them Django's
-defaults, so a new ``DateField`` or ``SplitDateTimeField`` needs nothing extra.
+send the browser's own boxes (``<input type="date">`` and ``"time"``): ``helpers/widgets.py`` defines the widgets and
+``data/apps.py`` makes them Django's defaults, so a new ``DateField`` or ``SplitDateTimeField`` needs nothing extra.
+
+**Dates and times.** On a computer, the "Dates and times" part of ``lnl.js`` gives every date and time box on the page
+flatpickr's calendar or clock, in place of the browser's popup, which no stylesheet can reach; ``lnl-theme.css`` dresses
+it with the tokens in both modes. flatpickr hides the real box, which still holds the value the form sends, and shows
+its own after it, written the site's way (*Thu, Aug 13, 2026*, *1:00 PM*) with a calendar or clock icon. A label for the
+real box is moved to the shown one. Typing works: ``8/13/2026``, ``Aug 13``, ``2026-08-13``, ``7:30 pm``, ``0915``;
+something that isn't a date keeps the one there was. A calendar has *Clear* and *Today* at its foot. Phones (a coarse
+pointer) and pages without JavaScript keep the browser's own boxes. Rows a table adds after the page loads get it from
+``formset:row-added``. A script that sets a date or time box's value must send ``change`` after it, or the shown box
+keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself.
 
 **Pickers** (django-ajax-selects' ``AutoCompleteSelectField`` and ``AutoCompleteSelectMultipleField``) look different
 for one value and for several, so a person can tell which a field takes. A one-value picker (Requester, Payer) shows

@@ -184,6 +184,18 @@ class FrontEndTests(SimpleTestCase):
             with open(os.path.join(TEMPLATES, name), encoding='utf-8') as f:
                 self.assertIn("partials/_vendor_assets.html", f.read(), name)
 
+    def test_dates_and_times_use_the_vendored_flatpickr(self):
+        """ flatpickr draws every date and time box (lnl.js), so it loads once, from the shared include, before the
+        theme that dresses it and the script that starts it; the forms still send the browser's own boxes. """
+        with open(os.path.join(TEMPLATES, 'partials', '_vendor_assets.html'), encoding='utf-8') as f:
+            include = f.read()
+        self.assertLess(include.index('vendor/flatpickr-4.6.13/flatpickr.min.css'), include.index('css/lnl-theme.css'))
+        self.assertLess(include.index('vendor/flatpickr-4.6.13/flatpickr.min.js'), include.index('js/lnl.js'))
+        self.assertTrue(os.path.exists(os.path.join(REPO, 'static', 'vendor', 'flatpickr-4.6.13', 'LICENSE.md')))
+        from helpers.widgets import NativeDateInput, NativeTimeInput
+        self.assertIn('type="date"', NativeDateInput().render('day', None))
+        self.assertIn('type="time"', NativeTimeInput().render('at', None))
+
     def test_500_page_stands_alone(self):
         """ Django renders 500.html with no context when the site has failed: it must need nothing. """
         response = server_error(RequestFactory().get('/'))

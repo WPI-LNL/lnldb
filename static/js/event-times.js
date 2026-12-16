@@ -16,7 +16,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     unknown.addEventListener('change', function () {
         // Coming back from a whole day, its midnight and 11:59 PM are not times anyone chose.
-        if (!unknown.checked) times.forEach(function (box) { box.value = ''; });
+        if (!unknown.checked) {
+            times.forEach(function (box) { box.value = ''; box.dispatchEvent(new Event('change')); });
+        }
         show();
     });
     show();

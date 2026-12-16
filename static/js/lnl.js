@@ -503,6 +503,112 @@
         });
     }
 
+    /* ---- Dates and times ----------------------------------------------------------
+       Every date and time box opens flatpickr's calendar or clock, in the site's
+       look (lnl-theme.css), in place of the browser's own, which no stylesheet
+       reaches. The page still sends <input type="date"> and "time", so without
+       JavaScript nothing changes, and a phone keeps its own picker, which suits a
+       thumb better. flatpickr hides the real box and shows its own after it,
+       written the site's way ("Thu, Aug 13, 2026", "1:00 PM"). The real box keeps
+       the value the form sends, and hears "change" when it changes; a script that
+       sets its value sends "change" after, and the shown box follows. Typing still
+       works, in most of the ways people write a date or a time. */
+    var WHEN = {
+        date: {dateFormat: 'Y-m-d', altFormat: 'D, M j, Y'},
+        time: {dateFormat: 'H:i', altFormat: 'h:i K', enableTime: true, noCalendar: true}
+    };
+    var thumb = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+    function calendarDay(year, month, date) {
+        var day = new Date(year, month - 1, date);
+        return day.getMonth() === month - 1 && day.getDate() === date ? day : undefined;  // no February 31st
+    }
+
+    // What was typed, or what the page holds, as a Date; undefined if it isn't one. Dates are American: 8/13/2026.
+    function readWhen(text, kind) {
+        var t = String(text || '').trim(), m;
+        if (kind === 'time') {
+            m = /^(\d{1,2})(?::?(\d{2}))?(?::\d{2}(?:\.\d+)?)?\s*(?:([ap])\.?\s*m?\.?)?$/i.exec(t);
+            if (!m) { return undefined; }
+            var hour = +m[1], minute = +(m[2] || 0);
+            if (m[3]) {
+                if (hour < 1 || hour > 12) { return undefined; }
+                hour = hour % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0);
+            }
+            if (hour > 23 || minute > 59) { return undefined; }
+            var at = new Date();
+            at.setHours(hour, minute, 0, 0);
+            return at;
+        }
+        if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) { return calendarDay(+m[1], +m[2], +m[3]); }
+        if ((m = /^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{4}|\d{2}))?$/.exec(t))) {
+            var year = !m[3] ? new Date().getFullYear() : m[3].length === 2 ? 2000 + +m[3] : +m[3];
+            return calendarDay(year, +m[1], +m[2]);
+        }
+        var named = new Date(t.replace(/^[a-z]+\.?,?\s+(?=[a-z])/i, ''));  // "Thu, Aug 13, 2026", "August 13"
+        if (isNaN(named) || !/[a-z]/i.test(t)) { return undefined; }
+        if (!/\d{4}/.test(t)) { named.setFullYear(new Date().getFullYear()); }
+        return named;
+    }
+
+    function pickWhen(box) {
+        var kind = box.type;  // read before flatpickr hides the box
+        if (!window.flatpickr || thumb || !WHEN[kind] || box._flatpickr || box.disabled || box.readOnly) { return; }
+        var picker;
+        var options = Object.assign({
+            altInput: true,
+            altInputClass: box.className + ' lnl-when lnl-when-' + kind,
+            allowInput: true,
+            // Typing something that isn't a date keeps the one there was, rather than emptying the box.
+            parseDate: function (text) { return readWhen(text, kind) || (picker && picker.selectedDates[0]); },
+            onReady: function (dates, text, self) {
+                if (kind !== 'date') { return; }
+                var foot = document.createElement('div');
+                foot.className = 'lnl-when-foot';
+                foot.innerHTML = '<button type="button" class="btn btn-link" data-when="clear">Clear</button>' +
+                    '<button type="button" class="btn btn-link" data-when="today">Today</button>';
+                foot.addEventListener('click', function (e) {
+                    var button = e.target.closest('button');
+                    if (!button) { return; }
+                    if (button.getAttribute('data-when') === 'clear') { self.clear(); } else { self.setDate(new Date(), true); }
+                    self.close();
+                });
+                self.calendarContainer.appendChild(foot);
+            }
+        }, WHEN[kind]);
+        if (box.min) { options.minDate = box.min; }
+        if (box.max) { options.maxDate = box.max; }
+        picker = window.flatpickr(box, options);
+        var shown = picker.altInput;
+        if (!shown) { return; }
+        // The label, the help and anything a script does to the real box reach the one people see.
+        var labels = box.id ? document.querySelectorAll('label[for="' + box.id + '"]') : [];
+        if (box.id) {
+            shown.id = box.id + '_shown';
+            labels.forEach(function (label) { label.htmlFor = shown.id; });
+        }
+        ['aria-describedby', 'aria-label', 'title'].forEach(function (name) {
+            if (box.hasAttribute(name)) { shown.setAttribute(name, box.getAttribute(name)); }
+        });
+        // A date and time side by side share one heading ("Starts"), so each says which it is, as the browser's did.
+        if (!labels.length && !shown.hasAttribute('aria-label')) { shown.setAttribute('aria-label', kind === 'date' ? 'Date' : 'Time'); }
+        var mirror = function () {
+            shown.hidden = box.hidden;
+            shown.required = box.required;
+            shown.disabled = box.disabled;
+        };
+        mirror();
+        new MutationObserver(mirror).observe(box, {attributes: true, attributeFilter: ['hidden', 'required', 'disabled']});
+        box.addEventListener('change', function () {
+            var now = picker.selectedDates[0];
+            if (!now || picker.formatDate(now, picker.config.dateFormat) !== box.value) { picker.setDate(box.value || null, false); }
+        });
+    }
+
+    document.addEventListener('formset:row-added', function (e) {
+        e.detail.row.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
+    });
+
     /* ---- On load ---------------------------------------------------------- */
     /* ---- A document just made ------------------------------------------
        Making a quote or an estimate comes back to the event with ?download=
@@ -527,6 +633,7 @@
         document.querySelectorAll('.lnl-picker').forEach(tidyPickerHelp);
         document.querySelectorAll('.lnl-picker .results_on_deck').forEach(dressPicker);
         pickerWatch.observe(document.body, {childList: true, subtree: true});
+        document.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

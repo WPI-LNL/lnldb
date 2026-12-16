@@ -215,6 +215,7 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 - **Tags:** small, square and tinted by meaning. The event status label has the same shape.
 - **The partition switch, the Projection bar and the Projection tag:** see *The two sides*.
 - **Removing a row:** an X at its end, never a box to tick.
+- **Dates and times:** the box shows the date the way a page writes it (*Thu, Aug 13, 2026*) or the time (*1:00 PM*), with a calendar or clock icon. It opens the site's own calendar, square days, today outlined, the chosen day in action blue, *Clear* and *Today* at its foot. A phone keeps its own picker.
 - **Pickers:** a field that takes one name shows it inside the box, with an × to change it. A field that takes several shows each as a grey chip with its own ×, above a box that says *Add another*. The two never look alike, so nobody has to guess which a field takes, and an empty one says so too: *Type to search* or *Type to add one or more*.
 - **Empty values:** a grey dash for nothing here. Never `None` or `N/A`.
 

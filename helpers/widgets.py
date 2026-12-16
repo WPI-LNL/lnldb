@@ -1,8 +1,9 @@
 """Native browser date and time inputs.
 
-The browser draws its own date and time pickers for these, in light or dark mode, with no
-JavaScript. Values are rendered in the ISO formats the inputs require; Django already parses
-them, since they are the first entries of the default input formats.
+The page sends the browser's own date and time boxes, with their values in the ISO formats the
+inputs require; Django already parses them, since they are the first entries of the default input
+formats. On a computer, lnl.js ("Dates and times") puts flatpickr's calendar and clock in their
+place, in the site's look; without JavaScript, and on a phone, the browser's own stay.
 
 `use_native_date_widgets()` makes them the default for every form field that doesn't name a
 widget of its own. Django admin passes its own widgets explicitly, so it is left alone.

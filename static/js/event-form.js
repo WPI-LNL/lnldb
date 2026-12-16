@@ -94,7 +94,9 @@ document.addEventListener('DOMContentLoaded', function () {
         endDate.addEventListener('change', function () { if (gap() >= 0) length = gap(); });
         startDate.addEventListener('change', function () {
             const start = asDay(startDate.value);
-            if (!isNaN(start)) endDate.value = new Date(start + length * day).toISOString().slice(0, 10);
+            if (isNaN(start)) return;
+            endDate.value = new Date(start + length * day).toISOString().slice(0, 10);
+            endDate.dispatchEvent(new Event('change'));  // the date picker shows the new day (lnl.js)
         });
     }
 });
