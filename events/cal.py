@@ -81,6 +81,13 @@ def shown(request, which):
     return asked & offer.keys()
 
 
+def chips(request, which):
+    """A calendar's Show filter as its page draws it (``partials/_calendar_show.html``): ``(kind, words, ticked)``, ticked
+    as the page's address asks, the same way the feed reads it."""
+    show = shown(request, which)
+    return [(kind, words, kind in show) for kind, words, _ in offered(request.user, which)]
+
+
 class BaseFeed(ICalFeed):
     """A calendar feed of anything with the ``cal_*`` methods. Subclasses choose the items."""
     product_id = '-//' + settings.ALLOWED_HOSTS[0] + ' //LNLDB//EN'
@@ -198,7 +205,8 @@ class PublicFacingCalJsonView(View):
 
 class EverythingCalJsonView(LoginRequiredMixin, View):
     """Everything on one calendar: what LNL is doing, meetings, academic dates and notes, and office hours and events still
-    being decided (for exec) if asked for."""
+    being decided (for exec) if asked for. The partition switch (``?projection=`` or the remembered choice) narrows the
+    events and their parts and leaves the rest."""
     http_method_names = ['get']
 
     def get(self, request):
@@ -210,14 +218,28 @@ class EverythingCalJsonView(LoginRequiredMixin, View):
         found = [entry for entry in which(request.user, first) if last is None or _day(entry.cal_start()) <= last]
         if 'hours' in show:
             found += entries.hours(request.user, first, last)
-        return HttpResponse(json.dumps(_fields(_only(found, show),
-                                               edit_notes=request.user.has_perm('events.change_calendarnote'))),
+        found = _side(_only(found, show), request.GET.get('projection') or request.COOKIES.get('projection'))
+        return HttpResponse(json.dumps(_fields(found, edit_notes=request.user.has_perm('events.change_calendarnote'))),
                             content_type=JSON)
 
 
 def _only(found, show):
     """The entries of the kinds asked for."""
     return [entry for entry in found if entry.cal_kind in show]
+
+
+def _event_of(entry):
+    """The id of the event an entry is or is a part of, or None."""
+    return entry.pk if isinstance(entry, BaseEvent) else entry.event_id if isinstance(entry, EventOccurrence) else None
+
+
+def _side(found, choice):
+    """The entries left by the partition switch (``projection_filter``): events and parts only on the chosen side."""
+    ids = {_event_of(entry) for entry in found} - {None}
+    if choice not in ('only', 'hide') or not ids:
+        return found
+    kept = set(projection_filter(BaseEvent.objects.filter(pk__in=ids), choice).values_list('pk', flat=True))
+    return [entry for entry in found if _event_of(entry) is None or _event_of(entry) in kept]
 
 
 def _cal_classes(event, films):

@@ -1,0 +1,14 @@
+{% comment %}
+    A calendar's Show filter: a tick box for each kind of thing the calendar can hold (events, their parts, meetings,
+    office hours, academic dates, notes), only those the reader may see, ticked as the address asks. The view gives it
+    calendar_show from events.cal.chips. Put it in the page's .lnl-filters bar; lnl-calendar.js fetches the ticked kinds
+    in place when a box changes and keeps them in the address (?show=).
+{% endcomment %}
+<div class="lnl-filter" role="group" aria-labelledby="f-show">
+    <span class="lnl-filter-label" id="f-show">Show</span>
+    <div class="lnl-cal-show" data-lnl-calendar-show>
+        {% for kind, words, ticked in calendar_show %}
+            <label class="lnl-cal-chip"><input class="form-check-input" type="checkbox" value="{{ kind }}"{% if ticked %} checked{% endif %}> {{ words }}</label>
+        {% endfor %}
+    </div>
+</div>

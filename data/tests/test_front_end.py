@@ -23,7 +23,7 @@ STATIC_JS = os.path.join(REPO, 'static', 'js')
 SKIP_DIRS = {'emails', 'pdf_templates', 'admin'}
 #: Our own scripts; the vendored libraries in static/js are left alone.
 OWN_JS = ('budget.js', 'charts.js', 'encumbrance.js', 'formset_rows.js', 'fr_lines.js', 'ledger.js', 'lnl.js', 'po_review.js',
-          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js', 'event-schedule.js')
+          'queue.js', 'refresh-event-pricelist.js', 'routing.js', 'split.js', 'event-schedule.js', 'lnl-calendar.js')
 
 #: Bootstrap 3 and 4 class names with no meaning in Bootstrap 5.
 OLD_CLASSES = re.compile(
@@ -494,6 +494,25 @@ class FormRuleTests(SimpleTestCase):
         by_hand = re.compile(r'get_full_name|first_name\s*}}\s*{{[^}]*last_name')
         found = [rel for path, rel in our_templates() if rel not in plain and by_hand.search(open(path, encoding='utf-8').read())]
         self.assertEqual(found, [], 'write {{ person }}, not first_name and last_name (DESIGN.md, "A person\'s name")')
+
+
+class CalendarRuleTests(SimpleTestCase):
+    """ One calendar piece for every calendar (docs/develop/front-end.rst, "Calendars"). """
+
+    def test_a_calendar_is_only_built_by_the_shared_script(self):
+        found = [rel for path, rel in our_templates() if 'FullCalendar.Calendar' in open(path, encoding='utf-8').read()]
+        found += [name for name in OWN_JS if name not in ('lnl-calendar.js', 'event-schedule.js') and
+                  'FullCalendar.Calendar' in open(os.path.join(STATIC_JS, name), encoding='utf-8').read()]
+        self.assertEqual(found, [], 'include partials/_calendar.html, or build on lnlCalendar.options')
+        with open(os.path.join(STATIC_JS, 'event-schedule.js'), encoding='utf-8') as f:
+            self.assertIn('lnlCalendar.options(', f.read())
+
+    def test_every_calendar_has_the_show_filter(self):
+        calendars = {rel: open(path, encoding='utf-8').read() for path, rel in our_templates()
+                     if "partials/_calendar.html'" in open(path, encoding='utf-8').read()}
+        self.assertTrue({'calendar.html', 'events_cal.html', 'events_public.html'} <= calendars.keys(), calendars.keys())
+        found = [rel for rel, text in calendars.items() if "partials/_calendar_show.html'" not in text]
+        self.assertEqual(found, [], "a calendar's page puts partials/_calendar_show.html in its filter bar")
 
 
 class PageHeaderTests(SimpleTestCase):

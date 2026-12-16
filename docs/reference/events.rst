@@ -768,7 +768,7 @@ marked), exec (the undecided and hidden events too), and one person's own calls.
 several every day. The public feeds go a year back and keep an event once it has closed, since one that costs nothing closes
 minutes after it is reviewed.
 
-The *Calendar* page shows the members' one, where the undecided events and office hours can be added. It also gives each person
+The *Calendar* page shows the members' one, with the Show filter and the partition switch. It also gives each person
 addresses for a calendar app. An app can't sign in, so the address has a key (``UserPreferences.calendar_key``), and what it
 gives follows the person's permissions at the time. *Make new addresses* changes the key, which stops the old ones. The
 public feeds are at ``/list/feed.ics``.

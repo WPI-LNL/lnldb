@@ -257,6 +257,21 @@ class CalendarTests(ViewTestCase):
         self.assertEqual({row['title'] for row in rows if row['kind'] in ('event', 'part')}, {'Gala', 'Setup for Gala'})
         self.assertFalse({row['kind'] for row in rows} & {'meeting', 'hours'})
 
+    def test_the_show_filter_follows_the_address_on_every_calendar(self):
+        self.allow('view_events', 'approve_event')
+
+        def ticked(**ask):
+            chips = self.client.get(reverse('events:calendar'), ask).context['calendar_show']
+            return {kind for kind, _, on in chips if on}
+        self.assertEqual(ticked(), {'event', 'part', 'academic', 'note'})  # no meetings: they can't list them
+        self.assertEqual(ticked(hours=1, undecided=1), {'event', 'part', 'academic', 'note', 'hours', cal.UNDECIDED})
+        self.assertEqual(ticked(show='meeting,hours'), {'hours'})
+        page = self.client.get(reverse('events:calendar'))
+        self.assertContains(page, 'data-lnl-calendar="%s"' % reverse('cal:api-everything'))
+        self.assertContains(page, 'Undecided and hidden')
+        for address in (reverse('events:list') + '?status=upcoming&view=calendar', reverse('cal:list')):
+            self.assertContains(self.client.get(address), 'data-lnl-calendar-show', msg_prefix=address)
+
     def test_an_event_its_parts_and_its_group_go_together(self):
         self.allow('view_events')
         rows = {row['title']: row for row in self.rows('cal:api-everything')}

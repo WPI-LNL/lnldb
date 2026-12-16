@@ -1,94 +1,13 @@
 {% load static %}{% comment %}
-    An event calendar (FullCalendar, self-hosted). Include it in a page's extras block with:
-      feed   the address of the calendar's JSON feed
+    A calendar drawn from a feed (static/js/lnl-calendar.js), and the key to its colours under it. Include it where the
+    calendar goes, with:
+      feed   the address of its JSON feed (events/cal.py), without ?show=
       list   (optional) where a "List" button goes; "#event-list" jumps down the page
-    The page puts <div id="fullcalendar" class="lnl-calendar"></div> where the calendar goes and, if it wants
-    the Subscribe button to work, the #calInfoModal dialog. An event's details show in Bootstrap's tooltip.
-
-    Keeping your place: the calendar writes the date and view it shows into the address as you move (?date= and
-    ?calview=; not ?view=, which the event list uses for List or Calendar), and opens at them, so a reload, the back
-    button or a filter link brings you back where you were. The filter links
-    in the page's .lnl-filters bar are kept up to date with them. A form marked data-lnl-cal-filters (the Calendar
-    page's tick boxes) changes the feed in place when a box changes, without reloading; its data-lnl-cal-feed is the
-    feed's address without the boxes.
+    The page also puts partials/_calendar_show.html in its .lnl-filters bar, straight after the header, and a
+    #calInfoModal dialog (partials/_calendar_subscribe.html, or its own) in the modals block for the Subscribe button.
+    docs/develop/front-end.rst, "Calendars", has the whole recipe.
 {% endcomment %}
 <script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        var el = document.getElementById('fullcalendar');
-        var VIEWS = ['dayGridYear', 'dayGridMonth', 'timeGridWeek', 'listMonth'];
-        var asked = new URLSearchParams(window.location.search);
-        var source = {color: window.lnlCssVar('--lnl-cal-other'), textColor: '#fff'};
-
-        // The address with some of its query changed (a value of null takes it out).
-        function withQuery(href, changes) {
-            var url = new URL(href, window.location.href);
-            Object.keys(changes).forEach(function (name) {
-                if (changes[name] === null) { url.searchParams.delete(name); } else { url.searchParams.set(name, changes[name]); }
-            });
-            return url;
-        }
-
-        var calendar = new FullCalendar.Calendar(el, {
-            initialView: VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') :
-                (window.innerWidth < 765 ? 'listMonth' : 'dayGridMonth'),
-            // ?date=2027-03-14 opens at that month, as after saving a calendar note or changing a filter.
-            initialDate: asked.get('date') || undefined,
-            eventSources: [Object.assign({id: 'feed', url: '{{ feed|escapejs }}'}, source)],
-            // A calendar note opens its edit page with ?next= this calendar, at this month, to come back to.
-            eventClick: function (info) {
-                if (!info.event.url || info.event.classNames.indexOf('cal-note') === -1) { return; }
-                info.jsEvent.preventDefault();
-                window.location.href = withQuery(info.event.url, {next: window.location.pathname + window.location.search});
-            },
-            datesSet: function (info) {
-                var place = {date: info.view.calendar.formatIso(info.view.currentStart, true), calview: info.view.type};
-                window.history.replaceState(window.history.state, '', withQuery(window.location.href, place));
-                document.querySelectorAll('.lnl-filters a[href^="?"]').forEach(function (link) {
-                    var url = withQuery(link.getAttribute('href'), place);
-                    link.setAttribute('href', url.search);
-                });
-            },
-            aspectRatio: 3,
-            customButtons: {
-                listButton: {text: 'List', click: function () { window.location.href = '{{ list|default:""|escapejs }}'; }},
-                subscribeButton: {text: 'Subscribe', click: function () {
-                    bootstrap.Modal.getOrCreateInstance(document.getElementById('calInfoModal')).show();
-                }}
-            },
-            headerToolbar: {
-                left: 'prev,next today',
-                center: 'title',
-                right: 'dayGridYear,dayGridMonth,timeGridWeek {% if list %}listButton,{% endif %}subscribeButton'
-            },
-            eventDisplay: 'block',
-            firstDay: 1,
-            timeZone: 'America/New_York',
-            businessHours: {daysOfWeek: [1, 2, 3, 4, 5], startTime: '00:00', endTime: '24:00'},
-            views: {dayGrid: {displayEventTime: false}},
-            eventDidMount: function (info) {
-                var text = info.event.extendedProps.description;
-                if (text) {
-                    new bootstrap.Tooltip(info.el, {title: text, placement: 'top', container: 'body',
-                                                    customClass: 'lnl-cal-tip'});
-                }
-            }
-        });
-        calendar.render();
-
-        // Tick boxes that change what the calendar shows: a new feed, in place, and the boxes in the address.
-        var filters = document.querySelector('form[data-lnl-cal-filters]');
-        if (filters) {
-            filters.addEventListener('change', function () {
-                var boxes = {}, feed = new URL(filters.dataset.lnlCalFeed, window.location.href);
-                filters.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
-                    boxes[box.name] = box.checked ? box.value : null;
-                    if (box.checked) { feed.searchParams.set(box.name, box.value); }
-                });
-                calendar.getEventSourceById('feed').remove();
-                calendar.addEventSource(Object.assign({id: 'feed', url: feed.pathname + feed.search}, source));
-                window.history.replaceState(window.history.state, '', withQuery(window.location.href, boxes));
-            });
-        }
-    });
-</script>
+<script src="{% static 'js/lnl-calendar.js' %}"></script>
+<div class="lnl-calendar" data-lnl-calendar="{{ feed }}"{% if list %} data-lnl-calendar-list="{{ list }}"{% endif %}></div>
+{% include 'partials/_calendar_key.html' %}

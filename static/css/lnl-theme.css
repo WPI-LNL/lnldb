@@ -1362,6 +1362,29 @@ span.flatpickr-weekday {
     line-height: 1.45;
 }
 .lnl-cal-tip .tooltip-inner { max-width: 22rem; text-align: left; white-space: pre-wrap; }
+/* A calendar's Show filter (partials/_calendar_show.html): a tick box for each kind, each in a chip the size and grey of
+   the buttons beside it, wrapping on a narrow screen. The tick box says whether it shows. */
+.lnl-cal-show { display: flex; flex-wrap: wrap; gap: .35rem; }
+.lnl-filter:has(> .lnl-cal-show) { align-items: baseline; }  /* the label beside the first row when the chips wrap */
+.lnl-cal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    margin: 0;
+    padding: .3571rem .6429rem;
+    border: 1px solid var(--lnl-button-border);
+    border-radius: var(--bs-border-radius);
+    background: var(--lnl-button-bg);
+    color: var(--bs-emphasis-color);
+    font-size: var(--lnl-fs-caption);
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+.lnl-cal-chip:hover { border-color: var(--lnl-button-border-hover); background: var(--lnl-button-bg-hover); }
+.lnl-cal-chip .form-check-input { margin: 0; cursor: pointer; }
 
 /* Chart.js draws on a canvas; lnl.js gives it the mode's text and grid colours. */
 

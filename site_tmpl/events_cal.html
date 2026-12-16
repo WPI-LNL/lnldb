@@ -2,10 +2,6 @@
 
 {% block title %}{{ h2 }} calendar | Lens and Lights at WPI{% endblock %}
 
-{% block extras %}
-{% include 'partials/_calendar.html' with feed=bootcal_endpoint %}
-{% endblock %}
-
 {% block modals %}
 {% include 'partials/_calendar_subscribe.html' %}
 {% endblock %}
@@ -13,10 +9,8 @@
 {% block page %}
 {# The views row above picks the list and the List/Calendar switch; this page only draws the calendar. #}
 <div class="lnl-filters d-print-none">
-    <div class="lnl-filter">
-        {% include 'partials/_projection_filter.html' %}
-    </div>
+    {% include 'partials/_calendar_show.html' %}
+    <div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>
 </div>
-<div id="fullcalendar" class="lnl-calendar"></div>
-{% include 'partials/_calendar_key.html' %}
+{% include 'partials/_calendar.html' with feed=bootcal_endpoint %}
 {% endblock %}

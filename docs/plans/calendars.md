@@ -1,6 +1,6 @@
 # Calendars: one calendar everywhere, with what it shows chosen in its header
 
-Branch: `events-ui`. Mode: Operate. Brief agreed 2026-12-16. Status: **Phase 1 built 2026-12-16, waiting for review**.
+Branch: `events-ui`. Mode: Operate. Brief agreed 2026-12-16. Status: **Phase 1 built and committed (d3d9a614); Phase 2 built 2026-12-16, waiting for review**.
 
 ## What was asked
 More control on the Calendar page (`/db/events/calendar/`), and the same on every calendar in LNLDB:
@@ -48,7 +48,8 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 - **The server sends only what is shown.** The feed takes `show=` and leaves out the kinds that are off, because office hours alone are several a day. Changing a chip fetches again in place, as the tick boxes do now.
 - **Marking what goes together is an outline, not dimming the rest.** Dimming would take everything else under the contrast rule for as long as the pointer rests. The marked entries get the focus ring's outline. The tooltip's first line says *Part of VOX Mean Girls C27 (3 parts)* or *In Spring Weekend*. A group's line has no count (Phase 1): counting its events would count ones the reader may not see. The group's name is left off the public calendar, since groups are named for the club.
 - **The Schedule tab shares the setup but keeps its own blocks.** It takes the shared button words, clock and toolbar, and keeps its accent-tint parts: every block there is a part of the one event, whose status is already in the page header, so a status tint would only repeat it. It has no Show filter, because it holds one kind.
-- **Button words in sentence case everywhere:** *Today*, *Year*, *Month*, *Week*, *List*, *Subscribe*.
+- **Button words in sentence case everywhere:** *Today*, *Week*, *Month*, *Year*, *List*, *Subscribe*, and the views from the shortest to the longest on every calendar (*Its days*, *Week*, *Month* on the Schedule tab), where the feed calendars had *year*, *month*, *week*.
+- **Each kind is a tick box in a chip** (Phase 2): a real tick box, as the Calendar page had, says plainly whether a kind shows; the chip is the size and grey of the buttons beside it, so the Show filter and the Partition switch read as one bar. Phase 3 adds each kind's sample to its chip.
 
 ## How the pieces fit (what a new calendar uses)
 - **Python:** every model or record that goes on a calendar has `cal_kind` beside its other `cal_*` methods. Each entry in `events/cal.py`'s JSON carries `kind` and, for an event or a part, `together` (`group-<pk>` for an event in a group, else `event-<pk>`), `groupName` (signed in only), a part's `partName` and `eventName`, and an event's `parts` (how many it shows on calendars). The kinds and their words are one list, `cal.KINDS`, and each calendar's offer is `cal.CALENDARS`; `cal.offered(user, which)` gives a calendar's chips with what is on, and `cal.shown(request, which)` what its feed sends. A view passes its chips to the template and nothing else.
@@ -67,7 +68,7 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 
 ### Phase 2: one calendar piece, and the Show filter on every calendar
 - `static/js/lnl-calendar.js` from the inline script; the three calendar pages and the Schedule tab use it.
-- `partials/_calendar_show.html`; the Calendar page's tick boxes move out of the header's actions into the filter bar, with the Partition switch; the event list's calendar and the public page get the same Show filter.
+- `partials/_calendar_show.html`; the Calendar page's tick boxes move out of the header's actions into the filter bar, with the Partition switch; the event list's calendar and the public page get the same Show filter. (built)
 - Sentence-case button words.
 - The front-end test that a calendar is only built through the shared piece.
 - `docs/develop/front-end.rst`: "Calendars", how to put one on a page.
@@ -79,6 +80,7 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 - The chips drawn as their kind's sample; the key under the calendar keeps the statuses.
 - `DESIGN.md` (a calendar component, and the Schedule tab's line), `docs/reference/events.rst` (calendars), `docs/help/` where it describes the Calendar page.
 - Every calendar checked in light and dark, at desktop and phone width (the phone's list view keeps the icons and the *part · event* names).
+- Found in Phase 2, there before it: on a phone the list view fills each row with its status colour and keeps the dark words, which fails the contrast rule, and the toolbar is crowded (the title wraps between the buttons). Both are the look, so they go here.
 
 ## Not in this plan
 - Remembering the Show choice between visits.
@@ -89,3 +91,4 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 ## Progress
 - 2026-12-16: plan written, the four decisions above made by the user.
 - 2026-12-16: **Phase 1 built.** `cal_kind` on `BaseEvent`, `EventOccurrence`, `CalendarNote`, `Meeting` and the `Entry` records (office hours `hours`, terms and breaks `academic`). `cal.KINDS`, `cal.CALENDARS`, `cal.offered` and `cal.shown`; all three JSON views take `?show=`, and the old `?hours=1` and `?undecided=1` still work when `show` is absent. *Undecided and hidden* is offered only to `events.approve_event`, which also fixes the Calendar page going blank for anyone else who opened `?undecided=1`. The event list's calendar can now send meetings (with `meetings.list_mtgs`) and office hours; the public one now sends its events' parts and never meetings, office hours or undecided events, whatever is asked. Each entry has `kind`; events and parts have `together`, parts `partName` and `eventName`, events `parts`, and signed-in feeds `groupName`. Five tests in `events/tests/test_calendar.py`; `events`, `meetings` and `data` pass (831 tests). Meeting titles moved to Phase 3. Nothing on the pages reads the new fields yet.
+- 2026-12-16: **Phase 2 built.** `static/js/lnl-calendar.js` holds `lnlCalendar.options` (the week from Monday, the button words, the site's clock) and the feed calendar, built from each `data-lnl-calendar` box; the inline script in `partials/_calendar.html` is gone, and the partial now loads the scripts and draws the box and the key, so a page includes it where the calendar goes. `partials/_calendar_show.html` is the Show filter, from `cal.chips(request, which)`, which ticks what the page's address asks the same way the feed reads it. The Calendar page, the event list's calendar and the public page have it in the filter bar under the header; the Calendar page's tick boxes and its `<noscript>` Show button are gone (the calendar needs JavaScript anyway), and it has the Partition switch, remembered in the same cookie, which its feed now honours for events and parts only (`cal._side`). The Schedule tab builds on `lnlCalendar.options`. FullCalendar lets the shared `buttonText` outrank a view's own, which turned *Its day* into *Day*, so a view's words go in `buttonText` under its name. Tests: the front-end scan fails on a calendar built anywhere but the shared script and on a calendar page without the Show filter, `lnl-calendar.js` is in the scanned scripts, and the chips and the partition on the Calendar page's feed are tested. The whole suite passes but for the known Windows failures and `test_ical_generation`, which compares a timestamp to the second and passed when run again. The help page, `front-end.rst` ("Calendars") and the events reference page say how it works now.

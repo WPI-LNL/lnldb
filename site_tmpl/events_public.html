@@ -4,10 +4,6 @@
 
 {% block title %}Ongoing and future events | Lens and Lights at WPI{% endblock %}
 
-{% block extras %}
-{% include 'partials/_calendar.html' with feed=bootcal_endpoint list='#event-list' %}
-{% endblock %}
-
 {% block modals %}
 {% include 'partials/_calendar_subscribe.html' %}
 {% endblock %}
@@ -15,8 +11,8 @@
 {% block page_sub %}Want to get involved in LNL? Come by any of these events and setups, say hi and ask questions!{% endblock %}
 
 {% block page %}
-<div id="fullcalendar" class="lnl-calendar"></div>
-{% include 'partials/_calendar_key.html' %}
+<div class="lnl-filters d-print-none">{% include 'partials/_calendar_show.html' %}</div>
+{% include 'partials/_calendar.html' with feed=bootcal_endpoint list='#event-list' %}
 
 <div class="lnl-table-wrap mt-4" id="event-list">
     <table class="table lnl-table lnl-stack-table">

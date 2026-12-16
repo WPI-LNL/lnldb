@@ -20,7 +20,7 @@ from django.utils.http import urlencode
 from django.utils.timezone import make_aware
 
 from accounts.models import UserPreferences
-from events import terms
+from events import cal, terms
 from events.lists import LISTS, RENAMED
 from events.models import BaseEvent, projection_filter
 from events.states import LOCKED
@@ -97,7 +97,8 @@ def event_list(request):
         return away
     if request.GET.get('view') == 'calendar':
         return _remember_projection(request, render(request, 'events_cal.html', {
-            'h2': which.title, 'bootcal_endpoint': reverse('cal:api-list', args=[key])}))
+            'h2': which.title, 'bootcal_endpoint': reverse('cal:api-list', args=[key]),
+            'calendar_show': cal.chips(request, 'list')}))
 
     first, last = _day(request.GET.get('from')), _day(request.GET.get('to'))
     term = terms.days_of(request.GET.get('term'))
@@ -138,14 +139,15 @@ def public_facing(request):
         .prefetch_related('org', 'occurrences', 'positions__areas__category', 'positions__person',
                           'serviceinstance_set__service__category')
     return render(request, "events_public.html", {
-        'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public')})
+        'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public'),
+        'calendar_show': cal.chips(request, 'public')})
 
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
 def calendar(request):
-    """Everything on one calendar, and the addresses to see it in a calendar app. Posting makes new addresses, for when one
-    got out."""
+    """Everything on one calendar, with its Show filter and the partition switch, and the addresses to see it in a calendar
+    app. Posting makes new addresses, for when one got out."""
     prefs, _ = UserPreferences.objects.get_or_create(user=request.user)
     if not prefs.calendar_key or request.method == 'POST':
         prefs.calendar_key = secrets.token_urlsafe(32)
@@ -153,8 +155,10 @@ def calendar(request):
         if request.method == 'POST':
             messages.success(request, "Your old addresses have stopped working. Add the new ones to your calendar app.")
             return HttpResponseRedirect(reverse('events:calendar'))
+    away = _remembered_projection(request)
+    if away:
+        return away
     decides = request.user.has_perm('events.approve_event')
-    undecided = decides and bool(request.GET.get('undecided'))
 
     def address(which):
         return request.build_absolute_uri(reverse('cal:feed-personal', args=[request.user.pk, prefs.calendar_key, which]))
@@ -162,7 +166,5 @@ def calendar(request):
     feeds.append(('Office hours', address('hours')))
     if decides:
         feeds.append(('Everything, undecided and hidden events too', address('exec')))
-    return render(request, 'calendar.html', {
-        'feeds': feeds, 'decides': decides, 'undecided': undecided, 'hours': bool(request.GET.get('hours')),
-        'endpoint': reverse('cal:api-everything') + '?' + urlencode(
-            [(name, 1) for name in ('undecided', 'hours') if request.GET.get(name)])})
+    return _remember_projection(request, render(request, 'calendar.html', {
+        'feeds': feeds, 'endpoint': reverse('cal:api-everything'), 'calendar_show': cal.chips(request, 'everything')}))

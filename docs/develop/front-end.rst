@@ -20,8 +20,9 @@ Folder                         What it is for
 ``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization).
 ``flatpickr-4.6.13``           The calendar and clock that open from every date and time box (``lnl.js``, "Dates and
                                times"), in the site's look.
-``fullcalendar-6.1.22``        The event calendars (the event list's Calendar view and the public calendar), loaded by
-                               those two pages only; an event's details show in Bootstrap's own tooltip.
+``fullcalendar-6.1.22``        The calendars (``lnl-calendar.js``: the Calendar page, the event list's Calendar view,
+                               the public calendar and an event's Schedule tab), loaded by those pages only; an event's
+                               details show in Bootstrap's own tooltip.
 =============================  =====================================================================================
 
 ``site_tmpl/partials/_vendor_assets.html`` loads them, in that order, and every base template includes it:
@@ -313,9 +314,16 @@ something a class can say; the exceptions are a table column's width and what a 
   the right. Never float a button: it lands on the tab line.
 - **Groups in a table:** a row ``lnl-row-apart lnl-row-group`` with one ``th`` across it names the rows under it.
 - **Labels and values in a panel:** an ``lnl-facts-table`` straight inside the ``card``, with no ``card-body``.
-- **Calendars:** ``{% include 'partials/_calendar.html' with feed=... %}`` in the extras block, a
-  ``<div id="fullcalendar" class="lnl-calendar">``, ``partials/_calendar_key.html`` for the colours and
-  ``partials/_calendar_subscribe.html`` in the modals block.
+- **Calendars:** every calendar drawn from a feed is one piece, ``static/js/lnl-calendar.js``. Its page puts
+  ``partials/_calendar_show.html`` (the Show filter) in a ``div.lnl-filters`` straight after the header, with
+  ``partials/_projection_filter.html`` beside it when the calendar has events of both sides;
+  ``{% include 'partials/_calendar.html' with feed=... %}`` where the calendar goes, which loads FullCalendar and draws
+  the box and the key; and ``partials/_calendar_subscribe.html`` in the modals block. The view gives the page
+  ``calendar_show`` from ``events.cal.chips(request, which)``, where ``which`` names an entry of ``events.cal.CALENDARS``
+  (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
+  calendar adds an entry there. A calendar that isn't drawn from a feed (the Schedule tab) builds on
+  ``lnlCalendar.options``, so every calendar has the same week, button words and clock. ``data/tests/test_front_end.py``
+  fails on a calendar built any other way, and on a page with a calendar and no Show filter.
 
 ``data/tests/test_front_end.py`` fails on what a scan can catch:
 

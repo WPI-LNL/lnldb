@@ -82,6 +82,16 @@ class ProjectionMarksTests(ViewTestCase):
         self.assertContains(hide, 'Invented Gala')
         self.assertContains(hide, 'Invented Concert')
 
+    def test_the_calendar_page_keeps_to_the_side_chosen(self):
+        def titles(choice):
+            return {row['title'] for row in json.loads(self.client.get(
+                reverse('cal:api-everything'), {'show': 'event,undecided', 'projection': choice}).content)}
+        self.assertTrue({'Invented Film', 'Invented Gala'} <= titles('only'))
+        self.assertNotIn('Invented Concert', titles('only'))
+        self.assertTrue({'Invented Gala', 'Invented Concert'} <= titles('hide'))
+        self.assertNotIn('Invented Film', titles('hide'))
+        self.assertTrue({'Invented Film', 'Invented Gala', 'Invented Concert'} <= titles('show'))
+
     def test_the_calendar_marks_them_beside_their_status(self):
         data = json.loads(self.client.get(reverse('cal:api-public')).content)
         classes = {event['title']: event['className'].split() for event in data}
