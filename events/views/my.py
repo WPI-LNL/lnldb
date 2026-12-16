@@ -21,6 +21,7 @@ from django.urls.base import reverse
 from django.utils import timezone
 from django.template import loader
 
+from data.forms import LinesModelFormSet
 from emails.generators import generate_selfservice_notice_email
 from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
@@ -200,7 +201,7 @@ def hours_bulk(request, eventid):
 
     context['event'] = event
 
-    mk_event_formset = inlineformset_factory(Event, Hours, formset=HoursFormSet, extra=3, exclude=[])
+    mk_event_formset = inlineformset_factory(Event, Hours, formset=HoursFormSet, exclude=[])
     mk_event_formset.form = curry_class(MKHoursForm, event=event, typed_by=user)
 
     if request.method == 'POST':
@@ -273,7 +274,8 @@ def office_hours(request):
 
     hours = OfficeHour.objects.filter(officer=user, term=term)
     earlier = None if hours.exists() else officehours.earlier(user, term)
-    hour_formset = modelformset_factory(OfficeHour, exclude=[], extra=2, can_delete=True, form=OfficeHoursForm)
+    hour_formset = modelformset_factory(OfficeHour, exclude=[], can_delete=True, form=OfficeHoursForm,
+                                         formset=LinesModelFormSet)
     formset = hour_formset(queryset=hours)
 
     if request.method == 'POST' and 'copy' in request.POST:

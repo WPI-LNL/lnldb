@@ -25,6 +25,7 @@ from reversion.models import Version
 
 from accounts.models import UserPreferences
 from data.views import serve_file
+from data.forms import LinesInlineFormSet
 from emails.generators import (EventEmailGenerator)
 from events.forms import (
     AttachmentForm, CrewAssign, ExtraForm, PullItemForm, RentalForm, MKHoursForm,
@@ -124,7 +125,7 @@ def hours_bulk_admin(request, id):
     context['event'] = event
     context['oldevent'] = isinstance(event, Event)
 
-    mk_hours_formset = inlineformset_factory(BaseEvent, Hours, formset=HoursFormSet, extra=3, exclude=[])
+    mk_hours_formset = inlineformset_factory(BaseEvent, Hours, formset=HoursFormSet, exclude=[])
     mk_hours_formset.form = curry_class(MKHoursForm, event=event, typed_by=request.user)
 
     if request.method == 'POST':
@@ -153,7 +154,7 @@ def assignattach(request, id):
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     context['event'] = event
 
-    att_formset = inlineformset_factory(BaseEvent, EventAttachment, extra=2, exclude=[])
+    att_formset = inlineformset_factory(BaseEvent, EventAttachment, formset=LinesInlineFormSet, exclude=[])
     att_formset.form = curry_class(AttachmentForm, event=event)
 
     if request.method == 'POST':
@@ -199,7 +200,7 @@ def assignattach_external(request, id):
 
     context['event'] = event
 
-    mk_att_formset = inlineformset_factory(Event, EventAttachment, extra=1, exclude=[])
+    mk_att_formset = inlineformset_factory(Event, EventAttachment, formset=LinesInlineFormSet, exclude=[])
     # mk_att_formset.queryset = mk_att_formset.queryset.filter(externally_uploaded=True)
     mk_att_formset.form = curry_class(AttachmentForm, event=event)
 
@@ -261,7 +262,7 @@ def extras(request, id):
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     context['event'] = event
 
-    mk_extra_formset = inlineformset_factory(BaseEvent, ExtraInstance, extra=1, exclude=[])
+    mk_extra_formset = inlineformset_factory(BaseEvent, ExtraInstance, formset=LinesInlineFormSet, exclude=[])
     mk_extra_formset.form = curry_class(ExtraForm, event=event)
 
     if request.method == 'POST':
@@ -298,7 +299,7 @@ def oneoff(request, id):
         messages.add_message(request, messages.ERROR, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
-    mk_oneoff_formset = inlineformset_factory(BaseEvent, EventArbitrary, extra=3, exclude=[])
+    mk_oneoff_formset = inlineformset_factory(BaseEvent, EventArbitrary, formset=LinesInlineFormSet, exclude=[])
 
     if request.method == 'POST':
         set_revision_comment("Edited billing charges", None)
@@ -336,7 +337,7 @@ def rentals(request, id):
         messages.add_message(request, messages.ERROR, "Can't add rentals to an event that doesn't have the new discounts and fees enabled")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
-    mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, extra=3)
+    mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, formset=LinesInlineFormSet)
 
     if request.method == 'POST':
         set_revision_comment("Edited rental charges", None)
@@ -356,7 +357,7 @@ def rentals(request, id):
 @login_required
 def occurrences(request, id):
     """ This form is for editing event occurrences """
-    context = {'msg': "Occurrences"}
+    context = {'msg': "Schedule"}
 
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
@@ -368,7 +369,8 @@ def occurrences(request, id):
         messages.add_message(request, messages.ERROR, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
-    mk_occurrence_formset = inlineformset_factory(BaseEvent, EventOccurrence, extra=3, exclude=[], form=EventOccurrenceForm)
+    mk_occurrence_formset = inlineformset_factory(BaseEvent, EventOccurrence, formset=LinesInlineFormSet, exclude=[],
+                                                 form=EventOccurrenceForm)
 
     if request.method == 'POST':
         set_revision_comment("Edited occurrences", None)
@@ -395,7 +397,7 @@ def places(request, id):
         messages.add_message(request, messages.ERROR, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     mk_places = inlineformset_factory(BaseEvent, EventLocation, form=EventLocationForm, formset=EventLocationFormSet,
-                                      extra=1, exclude=[])
+                                      exclude=[])
     shown = event.places.exclude(role__purpose=LocationRole.Purpose.MAIN)
     formset = mk_places(request.POST or None, instance=event, queryset=shown)
     if request.method == 'POST' and formset.is_valid():

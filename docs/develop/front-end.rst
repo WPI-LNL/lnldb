@@ -265,7 +265,12 @@ something a class can say; the exceptions are a table column's width and what a 
   is saved, and its X becomes an undo. A row that was never saved goes at once. A table whose rows need their own markup
   (finance's) includes ``partials/_row_remove.html`` and ``partials/_row_add.html`` itself. ``static/js/formset_rows.js``
   runs both, and sends ``formset:row-added`` with the new row in ``event.detail.row``. An X anywhere else is class
-  ``lnl-x``.
+  ``lnl-x``. Each control is drawn by ``lnldb_tags.line_cell`` in Bootstrap's look for its kind, at a table row's
+  size, named by its column for screen readers and red when it has an error; a yes or no is a switch, and several boxes
+  to tick fold into one line that says what is ticked (*3 of 7*, or a field's own ``none_text`` and ``all_text``). The
+  table (``lnl-lines``) has no stripes, since its boxes already mark each row. A formset of saved lines uses
+  ``data.forms.LinesInlineFormSet`` or ``LinesModelFormSet`` (or mixes in ``SavedLinesFirst``), so it opens with its
+  saved lines and no blank ones, or one blank line when nothing is saved. A page of them has Cancel beside Save.
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.
 - **A record's tabs:** ``nav nav-tabs lnl-scroll-tabs``, then the ``tab-content`` straight after it, which gives every tab
   the same space at its top and between its sections. Start each tab with an ``lnl-section-head``, its Edit button at

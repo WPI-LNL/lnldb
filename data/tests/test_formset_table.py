@@ -67,6 +67,70 @@ class FormsetTableTests(SimpleTestCase):
         self.assertInHTML('<div>Token: This field is required.</div>', html)
 
 
+class KindsForm(forms.Form):
+    """A row with one control of each kind ``line_cell`` draws differently."""
+    name = forms.CharField()
+    size = forms.ChoiceField(choices=[('s', 'Small'), ('l', 'Large')])
+    shown = forms.BooleanField(required=False)
+    parts = forms.MultipleChoiceField(choices=[('1', 'Setup'), ('2', 'Show'), ('3', 'Strike')], required=False,
+                                      widget=forms.CheckboxSelectMultiple)
+
+
+KindsFormSet = forms.formset_factory(KindsForm, extra=1, can_delete=True)
+
+
+class LineCellTests(SimpleTestCase):
+    """ Each control in a table of lines: Bootstrap's look for its kind, its column's name, a switch, a fold. """
+
+    def draw(self, formset):
+        template = Template('{% load lnldb_tags %}{% formset_table formset name="Name" size="Size" shown="Show on '
+                            'calendar" parts="Called for" %}')
+        return template.render(Context({'formset': formset}))
+
+    def bound(self, **row):
+        data = {'kind-TOTAL_FORMS': 1, 'kind-INITIAL_FORMS': 0}
+        data.update({'kind-0-%s' % name: value for name, value in row.items()})
+        formset = KindsFormSet(data, prefix='kind')
+        formset.is_valid()
+        return formset
+
+    def test_each_control_has_bootstraps_look_and_its_columns_name(self):
+        html = self.draw(KindsFormSet(prefix='kind'))
+        self.assertIn('<table class="table lnl-lines">', html)
+        self.assertInHTML('<input type="text" name="kind-0-name" class="form-control" aria-label="Name" '
+                          'id="id_kind-0-name">', html)
+        self.assertIn('<select name="kind-0-size" class="form-select" aria-label="Size"', html)
+
+    def test_a_yes_or_no_is_a_switch(self):
+        html = self.draw(KindsFormSet(prefix='kind'))
+        self.assertInHTML('<div class="form-check form-switch"><input type="checkbox" name="kind-0-shown" '
+                          'class="form-check-input" aria-label="Show on calendar" role="switch" '
+                          'id="id_kind-0-shown"></div>', html)
+
+    def test_a_box_with_an_error_is_red(self):
+        html = self.draw(self.bound(size='l'))
+        self.assertIn('class="form-control is-invalid"', html)
+
+    def test_several_boxes_fold_to_a_line_that_says_what_is_ticked(self):
+        def summary(formset):
+            html = self.draw(formset)
+            start = html.index('<span class="lnl-choices-sum">') + len('<span class="lnl-choices-sum">')
+            return html[start:html.index('</span>', start)]
+        self.assertEqual(summary(KindsFormSet(prefix='kind')), 'None')
+        self.assertEqual(summary(self.bound(name='Pat', size='s', parts=['2'])), '1 of 3')
+        self.assertEqual(summary(self.bound(name='Pat', size='s', parts=['1', '2', '3'])), 'All')
+        html = self.draw(KindsFormSet(prefix='kind'))
+        self.assertIn('<summary class="form-select"><span class="visually-hidden">Called for: </span>', html)
+        # The several boxes' wrapper must not take a box's look.
+        self.assertNotIn('<div id="id_kind-0-parts" class=', html)
+
+    def test_a_field_can_say_what_none_and_all_mean(self):
+        formset = KindsFormSet(prefix='kind')
+        for form in formset:
+            form.fields['parts'].none_text = form.fields['parts'].all_text = 'All occurrences'
+        self.assertIn('data-none="All occurrences" data-all="All occurrences"', self.draw(formset))
+
+
 class FormsetPageTests(ViewTestCase):
     """ Every page outside finance with a table of lines draws the shared one, and its X removes a line. """
 
@@ -91,6 +155,30 @@ class FormsetPageTests(ViewTestCase):
                 self.assertContains(response, 'lnl-row-drop')
                 self.assertNotContains(response, 'Delete?')
         self.assertNotContains(self.client.get(reverse('projection:new')), 'data-add-row=')
+
+    def test_a_table_opens_with_its_saved_lines_and_one_blank_line_only_when_it_has_none(self):
+        url = reverse('events:oneoffs', args=[self.event.pk])
+        self.assertEqual(self.client.get(url).context['formset'].total_form_count(), 1)
+        EventArbitrary.objects.create(event=self.event, key_name='Trucking', key_value=20)
+        EventArbitrary.objects.create(event=self.event, key_name='Parking', key_value=5)
+        page = self.client.get(url)
+        self.assertEqual(page.context['formset'].total_form_count(), 2)
+        self.assertContains(page, '<tr data-saved>', count=2)
+
+    def test_edit_crew_and_edit_schedule_have_cancel_and_say_what_they_are_for(self):
+        for name, sub in (('events:chiefs', 'One row per person and department'),
+                          ('events:occurrences', 'The parts of the event')):
+            with self.subTest(name=name):
+                page = self.client.get(reverse(name, args=[self.event.pk]))
+                self.assertContains(page, 'class="btn btn-outline-secondary lnl-form-cancel" href="%s"'
+                                    % reverse('events:detail', args=[self.event.pk]))
+                self.assertContains(page, '<div class="lnl-page-sub">' + sub)
+
+    def test_called_for_folds_to_all_occurrences(self):
+        baker.make('events.EventOccurrence', event=self.event, name='Setup')
+        baker.make('events.EventOccurrence', event=self.event, name='Show')
+        page = self.client.get(reverse('events:chiefs', args=[self.event.pk]))
+        self.assertContains(page, '<span class="lnl-choices-sum">All occurrences</span>')
 
     def test_removing_a_saved_line_deletes_it_and_a_new_one_is_left_out(self):
         kept = EventArbitrary.objects.create(event=self.event, key_name='Trucking', key_value=20)

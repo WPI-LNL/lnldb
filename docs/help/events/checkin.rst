@@ -65,9 +65,11 @@ On the event's `Crew` tab:
 - `Edit crew` is who is on it: one row per person and department. A new row starts as `Crew chief`; change it to
   `Assigned crew` if they aren't in charge. Pick the person and the department (the ones the event books are at the
   top), and type their role, such as LD or A1. Someone in two departments
-  gets two rows. Leave the person empty while somebody is still wanted. The call time is optional. Tick `Lead` for the
-  chief in charge of the department; it is only a label, and saving warns if a department has two. Only active members,
-  alumni and officers can be crew chiefs.
+  gets two rows. Leave the person empty while somebody is still wanted. The call time is optional. Switch on `Lead` for
+  the chief in charge of the department; it is only a label, and saving warns if a department has two. Only active
+  members, alumni and officers can be crew chiefs. `Called for` says *All occurrences* until you open it and tick the
+  parts of the event someone is called for; it then says how many, such as *2 of 7*. `Add someone` adds a row, and the
+  × at the end of a row takes it away.
 - Every crew chief writes a report, lead or not, and any chief can change the whole crew.
 - The tab lists the chiefs, the assigned crew, the stagehands who signed up and anyone who walked up, each with whether they
   came: here, came with their hours, or didn't check in once check-in has closed.

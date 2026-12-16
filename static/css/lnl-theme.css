@@ -420,8 +420,8 @@ code {
      Only rows that show are counted, so the pattern holds while a find box hides some.
      lnl-row-apart: a heading, a total or a divider. It has its own background and is not counted.
      lnl-row-detail, lnl-row-errors: more about the row above, so it takes that row's tint. */
-.table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) > *,
-.table > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) + :is(.lnl-row-detail, .lnl-row-errors) > * {
+.table:not(.lnl-lines) > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) > *,
+.table:not(.lnl-lines) > tbody > tr:nth-child(even of :not([hidden], .lnl-row-apart, .lnl-row-detail, .lnl-row-errors)) + :is(.lnl-row-detail, .lnl-row-errors) > * {
     --bs-table-bg-type: var(--lnl-row-alt);
 }
 /* A heading, total or divider isn't a record to pick out, so it doesn't light up under the pointer. */
@@ -1652,13 +1652,27 @@ span.flatpickr-weekday {
 /* A readable column for a page that is a short message (signed out, access denied, onboarding). */
 .lnl-measure { max-width: 650px; margin-left: auto; margin-right: auto; }
 
-/* The Edit crew page: each row's departments, leads and roles as two short columns of boxes, not one long one. */
-.lnl-crew-form td > div:has(> div > label > input[type="checkbox"]) {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    column-gap: .75rem;
-}
-.lnl-crew-form td > div > div > label { white-space: nowrap; }
+/* ---- Tables of lines to fill in (the formset_table tag; lnldb_tags.line_cell) ----------------------------------------
+   Rows of boxes rather than rows to read, so no stripes: the boxes already mark each row. Every box is a table row's
+   size (24px, as a button in a row is), at the top of its cell, and as wide as its column; a date and its time share a
+   line. A yes or no is a switch; several boxes to tick fold into one line that opens to them. */
+.lnl-lines > tbody > tr > td { vertical-align: top; }
+.lnl-lines .form-control, .lnl-lines .form-select { display: block; width: 100%; min-width: 7rem; padding-top: 1px; padding-bottom: 1px; }
+.lnl-lines textarea.form-control { min-width: 12rem; }
+.lnl-lines .lnl-picker-one .results_on_deck > div { padding-top: 1px; padding-bottom: 1px; }
+.lnl-lines .lnl-split-datetime { flex-wrap: nowrap; gap: .375rem; }
+.lnl-lines .lnl-split-datetime > input { flex: none; }
+.lnl-lines .lnl-split-datetime > :is(.lnl-when-date, input[type="date"]) { width: 11.25rem; }
+.lnl-lines .lnl-split-datetime > :is(.lnl-when-time, input[type="time"]) { width: 7.25rem; min-width: 0; }
+.lnl-lines .form-switch { min-height: 0; margin: 3px 0 0; }
+.lnl-lines .form-check-input { margin-top: 0; }
+.lnl-choices { min-width: 9rem; }
+.lnl-choices > summary { white-space: nowrap; cursor: pointer; padding-top: 1px; padding-bottom: 1px; }
+.lnl-choices > summary::-webkit-details-marker { display: none; }
+.lnl-choices[open] > summary { margin-bottom: .25rem; }
+.lnl-choices > div { display: grid; gap: 2px; padding-left: .25rem; }
+.lnl-choices label { display: flex; align-items: center; gap: .4rem; font-weight: normal; white-space: nowrap; }
+.lnl-choices input[type="checkbox"] { margin: 0; accent-color: var(--bs-primary); }
 
 /* An event's pull list (partials/_pull_list.html): each line is one big button to tick it off, easy to hit with a thumb
    at the shelf. A ticked line is struck through and greyed, so what is left to pull stands out. */

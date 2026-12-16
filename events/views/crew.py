@@ -54,7 +54,7 @@ def positions(request, id):
     if event.closed:
         messages.error(request, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
-    mk = inlineformset_factory(BaseEvent, Position, form=PositionForm, formset=CrewFormSet, extra=2, fk_name='event')
+    mk = inlineformset_factory(BaseEvent, Position, form=PositionForm, formset=CrewFormSet, fk_name='event')
     mk.form = curry_class(PositionForm, parent=event)
     formset = mk(request.POST or None, instance=event)
     if request.method == 'POST' and formset.is_valid():
@@ -74,7 +74,7 @@ def group_positions(request, id):
     group = get_object_or_404(EventGroup, pk=id)
     if not request.user.has_perm('events.assign_positions'):
         raise PermissionDenied
-    mk = inlineformset_factory(EventGroup, Position, form=PositionForm, formset=CrewFormSet, extra=2, fk_name='group')
+    mk = inlineformset_factory(EventGroup, Position, form=PositionForm, formset=CrewFormSet, fk_name='group')
     mk.form = curry_class(PositionForm, parent=group)
     formset = mk(request.POST or None, instance=group)
     if request.method == 'POST' and formset.is_valid():

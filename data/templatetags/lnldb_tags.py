@@ -173,13 +173,50 @@ def pager(context, page, window=2):
     return pager_context(context.get('request'), page, window)
 
 
+def line_cell(bound, label):
+    """
+    One control of a table of lines, in Bootstrap's look for its kind, red when it has an error, and named by its column
+    for screen readers. A yes or no is a switch. Several boxes to tick fold into one line that opens to them: "3 of 7",
+    or the field's ``none_text`` and ``all_text`` (default "None" and "All"), which ``formset_rows.js`` keeps up to date.
+    """
+    from django import forms
+    from django.utils.html import format_html
+    widget = bound.field.widget
+    if isinstance(widget, forms.RadioSelect):  # and CheckboxSelectMultiple: Django puts the class on its wrapper too
+        kind = ''
+    elif isinstance(widget, forms.CheckboxInput):
+        kind = 'form-check-input'
+    elif isinstance(widget, forms.Select):
+        kind = 'form-select'
+    else:
+        kind = 'form-control'
+    css = ' '.join(filter(None, [widget.attrs.get('class'), kind, 'is-invalid' if bound.errors else '']))
+    attrs = {'class': css} if css else {}
+    if not isinstance(widget, (forms.MultiWidget, forms.RadioSelect)):
+        attrs['aria-label'] = label
+    if isinstance(widget, forms.CheckboxInput):
+        attrs['role'] = 'switch'
+        return format_html('<div class="form-check form-switch">{}</div>', bound.as_widget(attrs=attrs))
+    if isinstance(widget, forms.CheckboxSelectMultiple):
+        field = bound.field
+        chosen, total = len(bound.value() or []), len(field.choices)
+        none, everything = getattr(field, 'none_text', 'None'), getattr(field, 'all_text', 'All')
+        summary = none if not chosen else everything if chosen == total else '%d of %d' % (chosen, total)
+        return format_html('<details class="lnl-choices" data-none="{}" data-all="{}"{}><summary class="form-select">'
+                           '<span class="visually-hidden">{}: </span><span class="lnl-choices-sum">{}</span></summary>{}'
+                           '</details>', none, everything, ' open' if bound.errors else '', label, summary,
+                           bound.as_widget(attrs=attrs))
+    return bound.as_widget(attrs=attrs)
+
+
 @register.inclusion_tag('partials/_formset_table.html')
 def formset_table(formset, add_label='Add a line', **columns):
     """
     ``{% formset_table formset name="Name" cost="Cost" %}``: a formset as a table of lines, each with an X that removes
     it, and a button under the table that adds one. ``columns`` names the fields to draw, in order, and their headings;
     with none, every visible field is drawn under its own label. A field left out is posted blank, so leave out only
-    what the form can do without. ``static/js/formset_rows.js`` runs the X and the button.
+    what the form can do without. Each control is drawn by ``line_cell``. ``static/js/formset_rows.js`` runs the X and
+    the button. A formset of saved lines opens with no blank ones (``data.forms.SavedLinesFirst``).
     """
     empty = formset.empty_form
     if not columns:
@@ -189,13 +226,13 @@ def formset_table(formset, add_label='Add a line', **columns):
         errors = [('', error) for error in form.non_field_errors()]
         errors += [(columns[name], error) for name in columns for error in form[name].errors]
         errors += [(field.label, error) for field in form.hidden_fields() for error in field.errors]
-        return {'form': form, 'cells': [form[name] for name in columns], 'errors': errors}
+        return {'form': form, 'cells': [line_cell(form[name], columns[name]) for name in columns], 'errors': errors}
 
     return {
         'formset': formset,
         'labels': list(columns.values()),
         'rows': [row(form) for form in formset],
-        'empty_row': {'form': empty, 'cells': [empty[name] for name in columns], 'errors': []},
+        'empty_row': {'form': empty, 'cells': [line_cell(empty[name], columns[name]) for name in columns], 'errors': []},
         'rows_selector': '#%s-rows' % formset.prefix,
         'empty_selector': '#%s-empty' % formset.prefix,
         'add_label': add_label,

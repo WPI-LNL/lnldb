@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
-from data.forms import form_footer
+from data.forms import LinesModelFormSet, form_footer
 from emails.generators import DefaultLNLEmailGenerator
 from events import office_hours, reports
 from events.crew import chiefs_of
@@ -321,7 +321,7 @@ def shared_mdcs():
 @permission_required('accounts.edit_mdc', raise_exception=True)
 def radios(request):
     """Add, change or remove LNL's own radios: those that aren't any one member's."""
-    rows = modelformset_factory(Radio, form=forms.RadioForm, extra=2, can_delete=True)
+    rows = modelformset_factory(Radio, form=forms.RadioForm, can_delete=True, formset=LinesModelFormSet)
     formset = rows(request.POST or None, queryset=Radio.objects.all(), prefix='radios')
     if request.method == 'POST' and formset.is_valid():
         formset.save()

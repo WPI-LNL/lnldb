@@ -9,7 +9,6 @@
 {% block page_sub %}One row per person and department: someone in two departments gets two rows. Leave the person empty while somebody is still wanted. A crew chief must be an active member, alumni or an officer. Type any role; the call time is optional. Stagehands sign up themselves, or just turn up.{% endblock %}
 
 {% block list_table %}
-    <div class="lnl-crew-form">
     {% if group %}
         {% formset_table formset add_label="Add someone" tier="Crew" person="Person" department="Department" role="Role" lead="Lead" %}
     {% elif formset.empty_form.fields.occurrences %}
@@ -17,7 +16,6 @@
     {% else %}
         {% formset_table formset add_label="Add someone" tier="Crew" person="Person" department="Department" role="Role" lead="Lead" call_time="Call time" %}
     {% endif %}
-    </div>
 {% endblock %}
 
 {% block extras %}

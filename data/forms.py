@@ -2,6 +2,8 @@
 
 ``FieldAccessForm`` decides field by field what one person may do on a form: edit, read only, or not see. Its
 subclasses list ``FieldAccessLevel`` rules in an inner ``FieldAccess`` class; see the class for how they combine.
+``LinesInlineFormSet`` and ``LinesModelFormSet`` are for a table of lines (the ``formset_table`` tag): opened, it shows
+the saved lines and no blank ones.
 """
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.layout import LayoutObject, Submit
@@ -13,6 +15,27 @@ from django.forms import FileField
 __author_orig__ = 'Killarny'
 __author__ = 'Jake Merdich'
 # FieldAccessForm comes from https://djangosnippets.org/snippets/1148/.
+
+
+class SavedLinesFirst:
+    """
+    A table of lines opens with its saved lines and no blank ones under them; its Add button makes one when wanted.
+    With nothing saved it opens with one blank line to start on. Mixed in before Django's formset class. A formset sent
+    back keeps the lines the page sent, as Django counts them.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.extra = 0 if self.initial_form_count() else 1
+
+
+class LinesInlineFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
+    """An inline formset drawn as a table of lines (``SavedLinesFirst``)."""
+
+
+class LinesModelFormSet(SavedLinesFirst, forms.BaseModelFormSet):
+    """A model formset drawn as a table of lines (``SavedLinesFirst``)."""
 
 
 def form_footer(return_text="Save", *args):

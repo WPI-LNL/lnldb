@@ -2,7 +2,7 @@
 {{ formset.management_form }}
 {% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
 <div class="table-responsive">
-<table class="table">
+<table class="table lnl-lines">
     <thead>
         <tr>
             {% for label in labels %}<th>{{ label }}</th>{% endfor %}

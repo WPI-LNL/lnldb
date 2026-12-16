@@ -17,6 +17,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 
 from accounts.models import UserPreferences
+from data.forms import LinesInlineFormSet
 from emails.generators import EventEmailGenerator
 from events import clients, pricing
 from events.forms import AddToClientsForm, InternalEventForm, InternalEventForm2019, ServiceInstanceForm
@@ -42,7 +43,7 @@ def eventnew(request, id=None):
 
 def _services_formset(event):
     """The formset class for an event's services, or a new event's with None. One blank row; "Add a service" adds more."""
-    made = inlineformset_factory(BaseEvent, ServiceInstance, extra=1, exclude=[])
+    made = inlineformset_factory(BaseEvent, ServiceInstance, formset=LinesInlineFormSet, exclude=[])
     made.form = curry_class(ServiceInstanceForm, event=event)
     return made
 

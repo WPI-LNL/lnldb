@@ -27,7 +27,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
+from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
                            Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
@@ -476,7 +476,7 @@ class EventLocationForm(forms.ModelForm):
         self.fields['role'].queryset = LocationRole.objects.exclude(purpose=LocationRole.Purpose.MAIN)
 
 
-class EventLocationFormSet(forms.BaseInlineFormSet):
+class EventLocationFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """An event's other places. One rain location at most, and it can't change while the event is in it."""
 
     def clean(self):
@@ -1347,7 +1347,7 @@ class MKHoursForm(forms.ModelForm):
     service = ModelChoiceField(queryset=Service.objects.all(), required=False)  # narrowed to the event's in __init__
 
 
-class HoursFormSet(forms.BaseInlineFormSet):
+class HoursFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """Hours rows for one event. Refuses two rows for the same person and category sent together. Django refuses two for
     the same service itself, from the database's unique rule, which a row with no service is not covered by."""
 
@@ -1424,6 +1424,8 @@ class PositionForm(forms.ModelForm):
         elif parts.exists():
             self.fields['occurrences'].queryset = parts
             self.fields['occurrences'].label_from_instance = lambda part: part.name
+            # Folded on Edit crew to one line (lnldb_tags.line_cell); none ticked means all of it.
+            self.fields['occurrences'].none_text = self.fields['occurrences'].all_text = 'All occurrences'
         else:
             del self.fields['occurrences']
 
@@ -1472,7 +1474,7 @@ class PositionForm(forms.ModelForm):
         set_area(self.instance, self.cleaned_data['department'], self.cleaned_data.get('lead', False))
 
 
-class CrewFormSet(forms.BaseInlineFormSet):
+class CrewFormSet(SavedLinesFirst, forms.BaseInlineFormSet):
     """The crew of an event or a group. A person is in each department once; someone in two departments has two rows."""
 
     def clean(self):

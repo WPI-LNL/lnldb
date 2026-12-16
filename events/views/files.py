@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.views.decorators.http import require_POST
 
+from data.forms import LinesInlineFormSet
 from events import copying, crew
 from events.forms import PullItemForm
 from events.models import BaseEvent, EventAttachment, PullItem
@@ -46,7 +47,7 @@ def edit_pull_list(request, id):
     event, refused = _pull_list_editor(request, id)
     if refused:
         return refused
-    mk = inlineformset_factory(BaseEvent, PullItem, form=PullItemForm, extra=3)
+    mk = inlineformset_factory(BaseEvent, PullItem, form=PullItemForm, formset=LinesInlineFormSet)
     formset = mk(request.POST or None, instance=event)
     if request.method == 'POST' and formset.is_valid():
         set_revision_comment('Edited the pull list', None)

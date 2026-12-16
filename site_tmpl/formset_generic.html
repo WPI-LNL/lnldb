@@ -19,6 +19,7 @@
                 {% formset_table formset %}
                 <div class="form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"></div>
             </form>
+            {% include 'partials/_form_cancel.html' %}
         </div>
     </div>
 {% endblock %}

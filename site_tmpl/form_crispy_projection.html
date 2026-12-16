@@ -17,7 +17,7 @@
                 <div>
                 {% endif %}
 					{% if formset %}{% formset_table formset add_label="Add a PIT" pit_level="PIT level" created_on="Created on" valid="Valid" %}{% endif %}
-					<p class="text-muted">Pressing 'Delete This User' below will delete all of the information you see on this page and
+					<p class="text-muted">Pressing <em>Delete this user</em> below will delete all of the information you see on this page and
 					the user will no longer be listed in the projectionist list.</p>
 					<div class="form-actions">
 						<input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"> 
@@ -25,6 +25,7 @@
 					</div>
 				</div>
             </form>
+            {% include 'partials/_form_cancel.html' %}
         </div>
     </div>
 {% endblock %}

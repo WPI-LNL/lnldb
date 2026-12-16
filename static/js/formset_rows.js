@@ -84,6 +84,20 @@
         if (first) { first.focus(); }
     }
 
+    /* Several boxes to tick in a cell fold into one line (lnldb_tags.line_cell), which says what is ticked: "3 of 7",
+       or the field's own words for none and for all. */
+    function foldSummary(fold) {
+        var boxes = fold.querySelectorAll('input[type="checkbox"]');
+        var ticked = Array.prototype.filter.call(boxes, function (box) { return box.checked; }).length;
+        fold.querySelector('.lnl-choices-sum').textContent = !ticked ? fold.getAttribute('data-none')
+            : ticked === boxes.length ? fold.getAttribute('data-all') : ticked + ' of ' + boxes.length;
+    }
+
+    document.addEventListener('change', function (event) {
+        var fold = event.target.closest && event.target.closest('.lnl-choices');
+        if (fold) { foldSummary(fold); }
+    });
+
     document.addEventListener('click', function (event) {
         var button = event.target.closest('.lnl-row-drop, [data-add-row]');
         if (!button) { return; }

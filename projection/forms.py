@@ -12,6 +12,7 @@ from django.forms.models import inlineformset_factory
 from django.db import transaction
 from django.utils import timezone
 
+from data.forms import LinesInlineFormSet
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events.models import Event2019, EventGroup, EventKind, Location, Service
@@ -85,7 +86,7 @@ class InstanceForm(forms.ModelForm):
         )
         super(InstanceForm, self).__init__(*args, **kwargs)
 
-    created_on = forms.DateField(widget=forms.TextInput(attrs={'class': 'dateinput'}))
+    created_on = forms.DateField()  # the site's date box (helpers/widgets.py), with its calendar
 
     class Meta:
         model = PitInstance
@@ -120,7 +121,7 @@ class BulkUpdateForm(forms.Form):
             PitInstance.objects.create(projectionist=p, pit_level=i['pit_level'], created_on=i['date'])
 
 
-PITFormset = inlineformset_factory(Projectionist, PitInstance, extra=1, form=InstanceForm)
+PITFormset = inlineformset_factory(Projectionist, PitInstance, form=InstanceForm, formset=LinesInlineFormSet)
 
 
 class BulkCreateForm(forms.Form):
