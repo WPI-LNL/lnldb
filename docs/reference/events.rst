@@ -786,7 +786,12 @@ the chip says what it is narrowed to. Its feed
 ``cal.offered`` says which kinds a calendar offers a reader and which are on at first (``cal.CALENDARS``: the members'
 calendar, one list, the public calendar): meetings only to who can list them, *Undecided and hidden* only on the members'
 calendar and only to exec, and on the public calendar only events, their parts and academic dates with public notes.
-Office hours are off at first everywhere, and so are meetings when a list is chosen. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
+Office hours are off at first everywhere, and so are meetings when a list is chosen. The calendar script asks a feed for
+a month at a time with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is
+drawn at once; the months either side are asked for ahead, and *Which events* asks for the other list in place. For that
+the feed sends both sides of the partition, an event and its parts marked ``projection`` (``only`` for nothing but
+projection, ``also`` beside other services, as ``models.projection_filter`` divides them), and marks ``undecided`` the
+events members don't see. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
 (their group's, when the event is in one, so a whole group goes together); a part carries its own name and its event's, and
 an event the number of parts it shows on calendars, and its tooltip starts with what it goes with (*Part of VOX Mean
 Girls C27 (3 parts)*, *In Spring Weekend*). The group's name is left off the public calendar. On the site's calendars a

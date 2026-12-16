@@ -7,8 +7,9 @@
       lists        (key, label) of the event lists for "Which events", and chosen, the key picked
       partition    True for the partition switch in the menu
       events_note  what the menu narrows the events to, shown on the chip so it is never hidden in the menu
-    lnl-calendar.js fetches the ticked kinds in place, keeps them in the address (?show=), opens the page again with
-    another list, and draws each sample as its kind is drawn on the calendar.
+    lnl-calendar.js does every change in place, with no new page: it has each month's entries of every kind already, so
+    the chips and the side only draw again what is there, and another list asks for its events. It keeps the choices in the
+    address (?show=, ?projection=, ?status=) and draws each sample as its kind is drawn on the calendar.
 {% endcomment %}
 <div class="lnl-filter" role="group" aria-labelledby="f-show">
     <span class="lnl-filter-label" id="f-show">Show</span>
@@ -16,7 +17,7 @@
         {% for chip in calendar_show %}
             {% if chip.kind == 'event' %}
                 <div class="lnl-cal-split dropdown">
-                    <label class="lnl-cal-chip"><input class="form-check-input" type="checkbox" value="event"{% if chip.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="event" aria-hidden="true"></span>{{ chip.words }}{% if events_note %}<span class="lnl-cal-note">{{ events_note }}</span>{% endif %}</label>
+                    <label class="lnl-cal-chip"><input class="form-check-input" type="checkbox" value="event"{% if chip.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="event" aria-hidden="true"></span>{{ chip.words }}<span class="lnl-cal-note">{{ events_note }}</span></label>
                     <button class="lnl-cal-chip lnl-cal-more" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
                             aria-expanded="false" aria-label="More about events: which ones, their occurrences"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     <div class="dropdown-menu lnl-cal-menu">
@@ -31,7 +32,7 @@
                         {% endif %}
                         <div class="lnl-cal-menu-part">
                             {% for option in calendar_show %}{% if option.kind == 'part' or option.kind == 'undecided' %}
-                                <label class="lnl-cal-option"><input class="form-check-input" type="checkbox" value="{{ option.kind }}" data-lnl-calendar-under{% if option.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="{{ option.kind }}" aria-hidden="true"></span>{{ option.words }}</label>
+                                <label class="lnl-cal-option"{% if option.kind == 'undecided' and chosen %} hidden{% endif %}><input class="form-check-input" type="checkbox" value="{{ option.kind }}" data-lnl-calendar-under{% if option.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="{{ option.kind }}" aria-hidden="true"></span>{{ option.words }}</label>
                             {% endif %}{% endfor %}
                         </div>
                         {% if partition %}<div class="lnl-cal-menu-part">{% include 'partials/_projection_filter.html' %}</div>{% endif %}

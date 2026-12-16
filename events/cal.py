@@ -6,8 +6,9 @@
   sign in, so its address has a key only they have, and what it gives follows their permissions at the time. All are
   cached for 15 minutes.
 - **JSON** the calendars draw: ``EverythingCalJsonView`` for the Calendar page, the members' calendar or one event list
-  (``?status=``, which the event lists' Calendar switch opens), and a public one with no login. Each entry says which of
-  ``KINDS`` it is, and ``?show=`` picks the kinds a calendar sends (``offered`` and ``shown``).
+  (``?status=``), and a public one with no login. Each entry says which of ``KINDS`` it is, and ``?show=`` picks the kinds
+  a calendar sends (``offered`` and ``shown``). The calendar script asks for every kind once a month and does the
+  showing and hiding itself, so each event and part also says its side of the partition and whether members see it.
 - **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
   meeting invites.
 
@@ -39,10 +40,9 @@ from django_ical.views import ICalFeed
 from accounts.models import UserPreferences
 from events import entries, terms
 from events.lists import LISTS
-from events.models import (BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection,
-                           projection_filter)
+from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection, projection_only_events
 from events.states import LOCKED
-from events.visibility import Visibility, public, visible_to
+from events.visibility import LISTED, Visibility, public, visible_to
 from helpers.mixins import LoginRequiredMixin
 
 JSON = 'application/json'
@@ -90,9 +90,10 @@ Chip = namedtuple('Chip', 'kind words ticked')
 def chips(request, which):
     """A calendar's Show filter as its page draws it (``partials/_calendar_show.html``): a ``Chip`` for each kind, ticked
     as the page's address asks, the same way the feed reads it. Occurrences and *Undecided and hidden* go in the Events
-    chip's menu."""
+    chip's menu. A list has the members' calendar's chips all the same, *Undecided and hidden* waiting out of sight, so
+    choosing the members' calendar again needs no new page."""
     show = shown(request, which)
-    return [Chip(kind, words, kind in show) for kind, words, _ in offered(request.user, which)]
+    return [Chip(kind, words, kind in show) for kind, words, _ in offered(request.user, 'everything' if which == 'list' else which)]
 
 
 class BaseFeed(ICalFeed):
@@ -183,8 +184,8 @@ class PublicFacingCalJsonView(View):
 class EverythingCalJsonView(LoginRequiredMixin, View):
     """The Calendar page's calendar. Its events are the members' calendar, with those still being decided (for exec) if
     asked for, or with ``?status=`` the events of one event list (``events/lists.py``) that the reader may see, which takes
-    that list's permission. Around them are meetings and academic dates, and office hours if asked for. The partition
-    switch (``?projection=`` or the remembered choice) narrows the events and their parts and leaves the rest."""
+    that list's permission. Around them are meetings and academic dates, and office hours if asked for. Both sides of the
+    partition are sent, each event marked, and the calendar script keeps to the side chosen."""
     http_method_names = ['get']
 
     def get(self, request):
@@ -199,34 +200,19 @@ class EverythingCalJsonView(LoginRequiredMixin, View):
         day, last_day = first and _day(first), last and _day(last)
         if which:
             found = entries.with_occurrences(_between(visible_to(request.user, which.events()), first, last))
-            found += entries.around(request.user, day)
+            found += entries.around(request.user, day, last_day)
         else:
-            found = (entries.for_exec if UNDECIDED in show else entries.for_members)(request.user, day)
+            found = (entries.for_exec if UNDECIDED in show else entries.for_members)(request.user, day, last_day)
         found = [entry for entry in found if last_day is None or _day(entry.cal_start()) <= last_day]
         if 'hours' in show:
             found += entries.hours(request.user, day, last_day)
-        found = _side(_only(found, show), request.GET.get('projection') or request.COOKIES.get('projection'))
-        return HttpResponse(json.dumps(_fields(found, edit_notes=request.user.has_perm('events.change_calendarnote'))),
+        return HttpResponse(json.dumps(_fields(_only(found, show), edit_notes=request.user.has_perm('events.change_calendarnote'))),
                             content_type=JSON)
 
 
 def _only(found, show):
     """The entries of the kinds asked for."""
     return [entry for entry in found if entry.cal_kind in show]
-
-
-def _event_of(entry):
-    """The id of the event an entry is or is a part of, or None."""
-    return entry.pk if isinstance(entry, BaseEvent) else entry.event_id if isinstance(entry, EventOccurrence) else None
-
-
-def _side(found, choice):
-    """The entries left by the partition switch (``projection_filter``): events and parts only on the chosen side."""
-    ids = {_event_of(entry) for entry in found} - {None}
-    if choice not in ('only', 'hide') or not ids:
-        return found
-    kept = set(projection_filter(BaseEvent.objects.filter(pk__in=ids), choice).values_list('pk', flat=True))
-    return [entry for entry in found if _event_of(entry) is None or _event_of(entry) in kept]
 
 
 def _cal_classes(event, films):
@@ -250,11 +236,16 @@ def _fields(found, escaped=False, edit_notes=False):
 
     Each entry says its ``kind`` and has its ``cal-kind-*`` class. An event and its parts share ``together``, their
     group's when the event is in one, so the calendar can mark them as one. A part carries its own name and its event's,
-    an event how many parts it shows, and the tooltip starts with what each goes with. A meeting is named by its type."""
+    an event how many parts it shows, and the tooltip starts with what each goes with. A meeting is named by its type.
+
+    For the partition switch an event and its parts say ``projection``: ``only`` for nothing but projection, ``also``
+    beside other services, left out for none (``projection_filter``'s two sides). One members don't see yet says
+    ``undecided``."""
     safe = conditional_escape if escaped else str
     ids = [entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
            if isinstance(entry, (BaseEvent, EventOccurrence))]
     films = events_with_projection(ids)
+    alone = projection_only_events(films)
     parts = dict(EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).order_by()
                  .values_list('event').annotate(Count('pk')))
     groups = {} if escaped else dict(EventGroup.objects.filter(events__in=ids).values_list('pk', 'name').distinct())
@@ -291,6 +282,10 @@ def _fields(found, escaped=False, edit_notes=False):
             'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end()), 'kind': entry.cal_kind})
         if is_event:
             out[-1]['together'] = 'group-%d' % event.group_id if event.group_id else 'event-%d' % event.pk
+            if event.pk in films:
+                out[-1]['projection'] = 'only' if event.pk in alone else 'also'
+            if event.visibility not in LISTED:
+                out[-1]['undecided'] = True
             if event.group_id in groups:
                 out[-1]['groupName'] = groups[event.group_id]
             if entry is not event:

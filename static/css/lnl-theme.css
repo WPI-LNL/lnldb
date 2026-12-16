@@ -1421,6 +1421,7 @@ span.flatpickr-weekday {
 .lnl-cal-more .bi { font-size: var(--lnl-fs-label); }
 .lnl-cal-more[aria-expanded="true"] { border-color: var(--lnl-button-border-hover); background: var(--lnl-button-bg-hover); }
 .lnl-cal-note { font-weight: 400; color: var(--bs-secondary-color); }
+.lnl-cal-note:empty { display: none; }
 .lnl-cal-menu { width: max-content; min-width: 15rem; max-width: calc(100vw - 2rem); padding: .75rem; font-size: var(--lnl-fs-body); }
 .lnl-cal-menu .lnl-partition .btn { white-space: nowrap; }
 .lnl-cal-menu-part + .lnl-cal-menu-part { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--lnl-border); }

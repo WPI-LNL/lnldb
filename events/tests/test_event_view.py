@@ -1231,18 +1231,12 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Other Event")
         self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "e2 occurrence")
 
-        # Test projection cookies
+        # Both sides are sent, whatever the switch says, each event and its parts marked for lnl-calendar.js to keep to one
         resp = self.client.get(url + '&from=1577664000&to=1580601600&projection=hide')
         self.assertOk(resp)
-        self.assertNotContains(resp, "2019 Event")
-        self.assertNotContains(resp, "e2019 occurrence")
-
-        resp = self.client.get(url + '&from=1577664000&to=1580601600&projection=only')
-        self.assertOk(resp)
-        self.assertContains(resp, "2019 Event")
-        self.assertContains(resp, "e2019 occurrence")
-        self.assertNotContains(resp, "Test Event")
-        self.assertNotContains(resp, "first e occurrence")
+        sides = {row['title']: row.get('projection') for row in resp.json()}
+        self.assertEqual((sides['2019 Event'], sides['e2019 occurrence for 2019 Event'], sides['Test Event']),
+                         ('only', 'only', None))
 
     def test_public(self):
         response = self.client.get(reverse('cal:list'))

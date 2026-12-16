@@ -29,6 +29,7 @@ from events.visibility import LISTED, Visibility, public, visible_to
 OFFICE_HOURS_AHEAD = datetime.timedelta(weeks=8)
 #: How far back a personal feed goes, and the public one.
 BACK, PUBLIC_BACK = datetime.timedelta(days=60), datetime.timedelta(days=365)
+DAY = datetime.timedelta(days=1)
 
 
 @dataclass
@@ -66,18 +67,33 @@ class Entry:
 
 
 def with_occurrences(events):
-    """Events and the occurrences of them that show on calendars."""
-    ids = list(events.values_list('pk', flat=True))
-    return [*events.select_related('location__building').prefetch_related('org', 'positions__areas__category', 'positions__person')
-            .order_by('datetime_start'),
-            *EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).select_related('event', 'location')
-            .order_by('start')]
+    """Events and the occurrences of them that show on calendars. Each occurrence holds the same event as the list, with
+    its clients and crew already fetched, so drawing it asks the database nothing more."""
+    found = list(events.select_related('location__building', 'kind')
+                 .prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start'))
+    by_pk = {event.pk: event for event in found}
+    parts = list(EventOccurrence.objects.filter(event__in=list(by_pk), display_on_cal=True).select_related('location')
+                 .order_by('start'))
+    for part in parts:
+        part.event = by_pk[part.event_id]
+    return [*found, *parts]
 
 
-def meetings(first=None):
+def _midnight(day):
+    """The start of a day where LNL is. Comparing a time with it, rather than taking the date of every row, lets the
+    database use its index."""
+    return timezone.make_aware(datetime.datetime.combine(day, datetime.time()))
+
+
+def meetings(first=None, last=None):
+    """Meetings from the day ``first`` to the day ``last``, either left open if None."""
     from meetings.models import Meeting
     found = Meeting.objects.select_related('meeting_type', 'location').order_by('datetime')
-    return list(found.filter(datetime__date__gte=first) if first else found)
+    if first:
+        found = found.filter(datetime__gte=_midnight(first))
+    if last:
+        found = found.filter(datetime__lt=_midnight(last + DAY))
+    return list(found)
 
 
 def office_hours(first, last):
@@ -106,33 +122,38 @@ def hours(user, first=None, last=None):
     return office_hours(first or timezone.localdate(), last or timezone.localdate() + OFFICE_HOURS_AHEAD)
 
 
-def around(user, first=None):
-    """What a signed-in reader's calendar holds besides events, from ``first`` (``BACK`` ago if None): their calendar notes,
-    WPI's terms and breaks, and meetings for who can list them."""
+def around(user, first=None, last=None):
+    """What a signed-in reader's calendar holds besides events, from ``first`` (``BACK`` ago if None) to ``last`` (no end
+    if None): their calendar notes, WPI's terms and breaks, and meetings for who can list them."""
     first = first or timezone.localdate() - BACK
     notes = CalendarNote.for_user(user).filter(end__gte=first)
+    if last:
+        notes = notes.filter(start__lte=last)
     sees_meetings = user.has_perm('meetings.list_mtgs')
-    return [*notes, *terms.calendar_entries(first), *(meetings(first) if sees_meetings else [])]
+    return [*notes, *terms.calendar_entries(first, last), *(meetings(first, last) if sees_meetings else [])]
 
 
-def _for_signed_in(user, events, first):
+def _for_signed_in(user, events, first, last):
     first = first or timezone.localdate() - BACK
-    events = visible_to(user, events).filter(datetime_end__date__gte=first)
-    return [*with_occurrences(events), *around(user, first)]
+    events = visible_to(user, events).filter(datetime_end__gte=_midnight(first))
+    if last:
+        events = events.filter(datetime_start__lt=_midnight(last + DAY))
+    return [*with_occurrences(events), *around(user, first, last)]
 
 
-def for_members(user, first=None):
+def for_members(user, first=None, last=None):
+    """``first`` and ``last`` are the days a calendar shows; a feed leaves them out."""
     if not user.has_perm('events.view_events'):
         return []
-    return _for_signed_in(user, BaseEvent.objects.filter(visibility__in=LISTED).exclude(state=State.DECLINED), first)
+    return _for_signed_in(user, BaseEvent.objects.filter(visibility__in=LISTED).exclude(state=State.DECLINED), first, last)
 
 
-def for_exec(user, first=None):
+def for_exec(user, first=None, last=None):
     if not (user.has_perm('events.view_events') and user.has_perm('events.approve_event')):
         return []
     # A request that was called off before anyone else could see it is only clutter.
     events = BaseEvent.objects.exclude(state=State.DECLINED).exclude(Q(state=State.CANCELLED) & ~Q(visibility__in=LISTED))
-    return _for_signed_in(user, events, first)
+    return _for_signed_in(user, events, first, last)
 
 
 def my_calls(user):

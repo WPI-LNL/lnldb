@@ -4,14 +4,17 @@
      the button words in sentence case, and the site's way of writing a time. The Schedule tab (event-schedule.js) builds
      on it.
    - The feed calendar: each box marked data-lnl-calendar (partials/_calendar.html), drawn from the JSON at that address
-     (events/cal.py). The Calendar page, each event list's Calendar view and the public list use it.
+     (events/cal.py). The Calendar page and the public list use it.
 
    A feed calendar keeps its place: it writes the date and view it shows into the address as you move (?date= and
-   ?calview=; not ?view=, which the event list uses for List or Calendar), and opens at them, so a reload, the back
-   button or a filter link brings you back where you were. Its Show filter (partials/_calendar_show.html) picks the
-   kinds the feed sends (?show=) in place, without reloading, and the address keeps that too. The links in the page's
-   .lnl-filters bar (the Partition switch) are kept up to date with all three. The Calendar page's Events box
-   (data-lnl-calendar-events) opens the page again with another list (?status=), keeping the rest.
+   ?calview=), and opens at them, so a reload, the back button or a filter link brings you back where you were.
+
+   Every change is drawn at once. The feed is asked for a month at a time, with every kind the reader may see, and kept;
+   the months either side are asked for ahead. So its Show filter (partials/_calendar_show.html), the partition switch in
+   the Events menu and moving between views only draw again what is here, by the kind, side (projection) and undecided
+   marks the feed puts on each entry. Choosing another list in the Events menu (data-lnl-calendar-events) asks for that
+   list's events in place. The address keeps each choice (?show=, ?projection=, ?status=), the links in the page's
+   .lnl-filters bar keep the address's, and the side is remembered for the event lists as opening a page with it is.
 
    Each entry is drawn as its kind (the feed's kind, DESIGN.md "A calendar"): its icon and words, an event that has parts
    as a band over them, and an event, its parts and its group marked together while one is pointed at or focused. */
@@ -46,9 +49,11 @@
         return url;
     }
 
-    // Writes changes into the address and into the filter bar's links, so a reload or a filter keeps them.
-    function remember(changes) {
+    // Writes changes into the address and, unless addressOnly (a link's own choice), into the filter bar's links, so a
+    // reload or a filter keeps them.
+    function remember(changes, addressOnly) {
         window.history.replaceState(window.history.state, '', withQuery(window.location.href, changes));
+        if (addressOnly) { return; }
         document.querySelectorAll('.lnl-filters a[href^="?"]').forEach(function (link) {
             link.setAttribute('href', withQuery(link.getAttribute('href'), changes).search);
         });
@@ -104,19 +109,96 @@
         return {domNodes: [box]};
     }
 
+    // A month as 2026-12, moved by some months.
+    function step(month, by) {
+        var date = new Date(month + '-01T00:00:00Z');
+        date.setUTCMonth(date.getUTCMonth() + by);
+        return date.toISOString().slice(0, 7);
+    }
+
+    // The months a view's dates touch, from its startStr and endStr, the moment after it ends, in the calendar's own time.
+    function monthsOf(start, end) {
+        var found = [start.slice(0, 7)], last = end.slice(0, 7);
+        if (/^\d{4}-\d\d-01(T00:00:00)?([+-]|Z|$)/.test(end)) { last = step(last, -1); }  // ends as a month begins
+        while (found[found.length - 1] < last) { found.push(step(found[found.length - 1], 1)); }
+        return found;
+    }
+
     function feedCalendar(el) {
         var VIEWS = ['timeGridWeek', 'dayGridMonth', 'dayGridYear', 'listMonth'];
         var asked = new URLSearchParams(window.location.search);
         var list = el.getAttribute('data-lnl-calendar-list');
+        var feed = new URL(el.getAttribute('data-lnl-calendar'), window.location.href);
         var chips = document.querySelector('[data-lnl-calendar-show]');
+        var boxes = chips ? Array.prototype.slice.call(chips.querySelectorAll('input[type="checkbox"]')) : [];
+        var which = document.querySelector('[data-lnl-calendar-events]');
+        var partition = chips && chips.querySelector('.lnl-partition');
+        var note = chips && chips.querySelector('.lnl-cal-note');
+        var side = asked.get('projection');
+        var caches = {};  // for each feed (the members' calendar, a list): a month (2026-12) and the promise of its entries
+        function months() { return caches[feed.href] || (caches[feed.href] = {}); }
 
-        // The ticked kinds, as ?show= wants them. What is under Events (occurrences, the undecided ones) only shows with
-        // them, so the feed is sent it only then; the address keeps the ticks either way, to come back to.
-        function shown(forFeed) {
-            var events = chips.querySelector('input[value="event"]');
-            return Array.prototype.filter.call(chips.querySelectorAll('input[type="checkbox"]'), function (box) {
-                return box.checked && !(forFeed && box.hasAttribute('data-lnl-calendar-under') && events && !events.checked);
-            }).map(function (box) { return box.value; }).join(',');
+        // Asks the feed for every kind from the first month to the end of the last. One that fails is asked again.
+        function ask(first, last) {
+            var url = new URL(feed.href);
+            url.searchParams.set('start', first + '-01');
+            url.searchParams.set('end', step(last, 1) + '-01');
+            if (boxes.length) { url.searchParams.set('show', boxes.map(function (box) { return box.value; }).join(',')); }
+            var asking = fetch(url, {credentials: 'same-origin'}).then(function (response) {
+                if (!response.ok) { throw new Error('The calendar could not be loaded (' + response.status + ').'); }
+                return response.json();
+            });
+            var here = months();
+            asking.catch(function () {
+                Object.keys(here).forEach(function (month) { if (here[month] === asking) { delete here[month]; } });
+            });
+            return asking;
+        }
+
+        // The entries of some months, asking once for the ones not here yet.
+        function fetchMonths(wanted) {
+            var here = months(), missing = wanted.filter(function (month) { return !here[month]; });
+            if (missing.length) {
+                var asking = ask(missing[0], missing[missing.length - 1]);
+                missing.forEach(function (month) { here[month] = asking; });
+            }
+            return Promise.all(wanted.map(function (month) { return here[month]; }));
+        }
+
+        function ticked(kind) {
+            var box = chips && chips.querySelector('input[value="' + kind + '"]');
+            return !box || box.checked;
+        }
+
+        // Whether the Show filter and the side keep an entry. Occurrences and the undecided ones only show with Events; a
+        // list keeps all its own events. The two sides are the partition switch's (events.models.projection_filter).
+        function kept(raw) {
+            if (!ticked(raw.kind)) { return false; }
+            if (raw.kind !== 'event' && raw.kind !== 'part') { return true; }
+            if (raw.kind === 'part' && !ticked('event')) { return false; }
+            if (raw.undecided && !feed.searchParams.get('status') && !ticked('undecided')) { return false; }
+            return side === 'only' ? !!raw.projection : side !== 'hide' || raw.projection !== 'only';
+        }
+
+        // The event source: the months the view touches, each entry once, then the months either side, ready.
+        function load(info, ok, fail) {
+            var shown = monthsOf(info.startStr, info.endStr);
+            fetchMonths(shown).then(function (found) {
+                var seen = {};
+                ok([].concat.apply([], found).filter(function (raw) {
+                    if (seen[raw.id]) { return false; }
+                    seen[raw.id] = true;
+                    return kept(raw);
+                }));
+                [step(shown[0], -1), step(shown[shown.length - 1], 1)].forEach(function (month) {
+                    fetchMonths([month]).catch(function () {});
+                });
+            }, fail);
+        }
+
+        // The ticks, as the address keeps them, those under an unticked Events too.
+        function shown() {
+            return boxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; }).join(',');
         }
 
         function follow() {
@@ -124,11 +206,13 @@
             chips.querySelectorAll('[data-lnl-calendar-under]').forEach(function (box) { box.disabled = !!events && !events.checked; });
         }
 
-        function source() {
-            var feed = new URL(el.getAttribute('data-lnl-calendar'), window.location.href);
-            if (chips) { feed.searchParams.set('show', shown(true)); }
-            return {id: 'feed', url: feed.pathname + feed.search, color: window.lnlCssVar('--lnl-cal-other'),
-                    textColor: window.lnlCssVar('--lnl-on-solid')};
+        // What the Events menu narrows them to, said on the chip (events.views.list.calendar says it the same way).
+        function say() {
+            var words = [];
+            if (which && which.value) { words.push(which.options[which.selectedIndex].text); }
+            var on = partition && partition.querySelector('a.active');
+            if (on && (side === 'hide' || side === 'only')) { words.push(on.textContent.trim()); }
+            if (note) { note.textContent = words.join(' · '); }
         }
 
         var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') :
@@ -138,7 +222,8 @@
             initialView: first,
             // ?date=2027-03-14 opens at that month, as after saving a calendar note or changing a filter.
             initialDate: asked.get('date') || undefined,
-            eventSources: [source()],
+            eventSources: [{id: 'feed', events: load, color: window.lnlCssVar('--lnl-cal-other'),
+                            textColor: window.lnlCssVar('--lnl-on-solid')}],
             // A calendar note opens its edit page with ?next= this calendar, at this month, to come back to.
             eventClick: function (info) {
                 if (!info.event.url || info.event.classNames.indexOf('cal-note') === -1) { return; }
@@ -171,9 +256,15 @@
             eventContent: content,
             eventDidMount: function (info) {
                 var props = info.event.extendedProps, key = props.together;
-                if (props.description) {
+                // The tooltip is made the first time the entry is pointed at or focused, so drawing a month stays quick.
+                function tip() {
+                    if (bootstrap.Tooltip.getInstance(info.el)) { return; }
                     new bootstrap.Tooltip(info.el, {title: props.description, placement: 'top', container: 'body',
-                                                    customClass: 'lnl-cal-tip'});
+                                                    customClass: 'lnl-cal-tip'}).show();
+                }
+                if (props.description) {
+                    info.el.addEventListener('mouseenter', tip);
+                    info.el.addEventListener('focusin', tip);
                 }
                 // Only what has company: an event with parts, a part, or an event in a group.
                 if (!key || !(props.parts || props.kind === 'part' || key.indexOf('group-') === 0)) { return; }
@@ -187,6 +278,11 @@
                 info.el.addEventListener('mouseleave', function () { mark(false); });
                 info.el.addEventListener('focusin', function () { mark(true); });
                 info.el.addEventListener('focusout', function () { mark(false); });
+            },
+            // An entry drawn again is a new one, so the old one's tooltip goes with it.
+            eventWillUnmount: function (info) {
+                var tip = bootstrap.Tooltip.getInstance(info.el);
+                if (tip) { tip.dispose(); }
             }
         }));
         calendar.render();
@@ -194,17 +290,40 @@
         if (chips) {
             follow();
             chips.addEventListener('change', function (e) {
-                if (e.target.type !== 'checkbox') { return; }  // the Which events box opens the page again (below)
+                if (e.target.type !== 'checkbox') { return; }  // the Which events box has its own (below)
                 follow();
-                calendar.getEventSourceById('feed').remove();
-                calendar.addEventSource(source());
-                remember({show: shown(false)});
+                calendar.refetchEvents();
+                remember({show: shown()});
             });
         }
-        var events = document.querySelector('[data-lnl-calendar-events]');
-        if (events) {
-            events.addEventListener('change', function () {
-                window.location.href = withQuery(window.location.href, {status: events.value || null});
+        if (partition) {
+            partition.addEventListener('click', function (e) {
+                var link = e.target.closest('a[href]');
+                if (!link) { return; }
+                e.preventDefault();
+                side = new URL(link.href).searchParams.get('projection');
+                partition.querySelectorAll('a').forEach(function (each) {
+                    var on = each === link, value = new URL(each.href).searchParams.get('projection');
+                    each.classList.toggle('active', on);
+                    each.classList.toggle('is-event', on && value === 'hide');
+                    each.classList.toggle('is-projection', on && value === 'only');
+                    if (on) { each.setAttribute('aria-current', 'true'); } else { each.removeAttribute('aria-current'); }
+                });
+                // The event lists keep to it, as when a page is opened with ?projection= (events.views.list)
+                document.cookie = 'projection=' + side + '; path=/; SameSite=Lax';
+                say();
+                calendar.refetchEvents();
+                remember({projection: side}, true);
+            });
+        }
+        if (which) {
+            which.addEventListener('change', function () {
+                if (which.value) { feed.searchParams.set('status', which.value); } else { feed.searchParams.delete('status'); }
+                var undecided = chips.querySelector('input[value="undecided"]');
+                if (undecided) { undecided.closest('label').hidden = !!which.value; }  // a list has its own events
+                say();
+                calendar.refetchEvents();
+                remember({status: which.value || null});
             });
         }
     }

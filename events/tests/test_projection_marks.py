@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from ..models import Category, Projection, events_with_projection
+from ..models import BaseEvent, Category, Projection, events_with_projection, projection_filter
 from .generators import clear_academic_calendar, LeadFactory, Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 
 BAR = 'lnl-row-projection'
@@ -82,15 +82,16 @@ class ProjectionMarksTests(ViewTestCase):
         self.assertContains(hide, 'Invented Gala')
         self.assertContains(hide, 'Invented Concert')
 
-    def test_the_calendar_page_keeps_to_the_side_chosen(self):
-        def titles(choice):
-            return {row['title'] for row in json.loads(self.client.get(
-                reverse('cal:api-everything'), {'show': 'event,undecided', 'projection': choice}).content)}
-        self.assertTrue({'Invented Film', 'Invented Gala'} <= titles('only'))
-        self.assertNotIn('Invented Concert', titles('only'))
-        self.assertTrue({'Invented Gala', 'Invented Concert'} <= titles('hide'))
-        self.assertNotIn('Invented Film', titles('hide'))
-        self.assertTrue({'Invented Film', 'Invented Gala', 'Invented Concert'} <= titles('show'))
+    def test_the_calendar_marks_each_events_side_and_keeps_to_the_one_chosen(self):
+        # The feed sends both sides, whatever the switch says, and marks each event for lnl-calendar.js to keep to one
+        rows = json.loads(self.client.get(reverse('cal:api-everything'), {'show': 'event,undecided', 'projection': 'only'}).content)
+        sides = {row['title']: row.get('projection') for row in rows}
+        self.assertEqual((sides['Invented Film'], sides['Invented Gala'], sides['Invented Concert']), ('only', 'also', None))
+        # The script's rule (kept() in lnl-calendar.js) leaves the same events as the event list's switch
+        for choice, keeps in (('only', lambda side: side is not None), ('hide', lambda side: side != 'only')):
+            chosen = projection_filter(BaseEvent.objects.filter(event_name__in=sides), choice)
+            self.assertEqual({name for name, side in sides.items() if keeps(side)},
+                             set(chosen.values_list('event_name', flat=True)), choice)
 
     def test_the_calendar_marks_them_beside_their_status(self):
         data = json.loads(self.client.get(reverse('cal:api-public')).content)

@@ -324,7 +324,9 @@ something a class can say; the exceptions are a table column's width and what a 
   the box and the key; and ``partials/_calendar_subscribe.html`` in the modals block. The view gives the page
   ``calendar_show`` from ``events.cal.chips(request, which)``, where ``which`` names an entry of ``events.cal.CALENDARS``
   (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
-  calendar adds an entry there. A calendar that isn't drawn from a feed (the Schedule tab) builds on
+  calendar adds an entry there. The script asks the feed for whole months with every chip's kind in ``?show=`` and keeps
+  them, so the Show filter, the side and the views never wait on the server; a feed must send every kind asked for and
+  the marks the script narrows by (``kind``, and ``projection`` and ``undecided`` on events and parts). A calendar that isn't drawn from a feed (the Schedule tab) builds on
   ``lnlCalendar.options``, so every calendar has the same week, button words and clock. ``data/tests/test_front_end.py``
   fails on a calendar built any other way, and on a page with a calendar and no Show filter. Each entry is drawn as
   its kind: a ``cal-kind-*`` class from the feed, the status colours as ``--cal-colour`` (``lnl-theme.css``), and the

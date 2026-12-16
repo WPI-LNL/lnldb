@@ -5,6 +5,8 @@ import zoneinfo
 
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -252,6 +254,9 @@ class CalendarTests(ViewTestCase):
         self.assertNotIn('Maybe', names())
         self.assertIn('Maybe', names(show='event,undecided'))
         self.assertIn('Maybe', names(undecided=1))  # the Calendar page's old address
+        # Each says whether members see it, so the calendar can show or hide them without asking again
+        marked = {row['title']: row.get('undecided') for row in self.rows('cal:api-everything', show='event,undecided')}
+        self.assertEqual((marked['Maybe'], marked['Surprise'], marked['Gala']), (True, True, None))
 
     def test_the_public_calendar_gives_parts_and_nothing_else_new(self):
         self.allow('view_events', 'list_mtgs', 'approve_event', 'view_hidden_event')
@@ -285,7 +290,8 @@ class CalendarTests(ViewTestCase):
         self.assertContains(page, 'data-lnl-calendar="%s?status=requested"' % reverse('cal:api-everything'))
         self.assertNotContains(page, 'data-lnl-calendar-list')  # the list and the calendar aren't switched between
         self.assertEqual(page.context['events_note'], 'Requested')  # said on the Events chip, not hidden in its menu
-        self.assertNotContains(page, 'Undecided and hidden')  # the list decides which events
+        # The list decides which events: Undecided and hidden waits out of sight, for choosing the members' calendar again
+        self.assertContains(page, ' hidden><input class="form-check-input" type="checkbox" value="undecided"')
         self.assertIn(('requested', 'Requested'), page.context['lists'])
         # Its feed holds what the list does: an undecided event, which the members' calendar leaves out
         self.assertIn('Maybe', {row['title'] for row in self.rows('cal:api-everything', status='requested')})
@@ -296,6 +302,19 @@ class CalendarTests(ViewTestCase):
         # The side chosen in the menu is said on the chip too (last: choosing it is remembered for the next request)
         self.assertEqual(self.client.get(reverse('events:calendar'), {'status': 'requested', 'projection': 'only'})
                          .context['events_note'], 'Requested · Projection')
+
+    def test_the_feed_asks_the_database_the_same_however_many_events(self):
+        self.allow('view_events', 'list_mtgs', 'approve_event', 'view_hidden_event')
+
+        def queries():
+            with CaptureQueriesContext(connection) as asked:
+                self.client.get(reverse('cal:api-everything'), {'show': ','.join(cal.KINDS) + ',undecided'})
+            return len(asked)
+        queries()  # the first also fills the permission cache
+        before = queries()
+        for name in ('Invented Recital', 'Invented Play'):
+            self.show(name).occurrences.create(name='Load in', start=self.start - HOUR, end=self.start)
+        self.assertEqual(queries(), before)
 
     def test_an_event_its_parts_and_its_group_go_together(self):
         self.allow('view_events')
