@@ -117,6 +117,10 @@ LISTS = {
                         newest_first=True, old=('closed',)),
     'called-off': EventList('Cancelled and declined events', _in(*OFF),
                             columns=(NAME, CLIENT, PLACE, STATUS, STARTS, SERVICES), newest_first=True),
+    'gear-out': EventList(
+        'Gear still out', lambda: BaseEvent.objects.filter(kind__priced_by_gear=True, pull_list__pulled=True,
+                                                           pull_list__returned=False).distinct(),
+        columns=(NAME, CLIENT, STATUS, CONTACT, STARTS, ENDS)),
     'all': EventList('All events', lambda: BaseEvent.objects.all(), newest_first=True, old=('all',)),
     'never-settled': EventList(
         'Past requests never settled', lambda: to_answer(BaseEvent.objects.filter(

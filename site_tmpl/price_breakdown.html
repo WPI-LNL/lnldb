@@ -94,10 +94,12 @@
             </tr>
         {% endfor %}
 
+        {% if not event.kind.priced_by_gear %}{# a rental of LNL's gear has no services #}
         <tr class="lnl-price-sub">
             <td>LNL services subtotal</td>
             <td class="lnl-num">${{ event.lnl_services_subtotal }}</td>
         </tr>
+        {% endif %}
     {% endif %}
 
 
@@ -124,7 +126,7 @@
                     {% endif %}
                 {% endfor %}
                 <tr>
-                    <td>LNL rental fee ({{ event.rental_fee_percent|floatformat }}%)</td>
+                    <td>LNL sub-rental fee ({{ event.rental_fee_percent|floatformat }}%)</td>
                     <td class="lnl-num">${{ event.rental_fee_total|floatformat:2}}</td>
                 </tr>
             {% endif %}
@@ -137,11 +139,19 @@
                 {% endif %}
             {% endfor %}
             <tr class="lnl-price-sub">
-                <td>Rentals subtotal</td>
+                <td>Sub-rentals subtotal</td>
                 <td class="lnl-num">${{ event.rentals_total }}</td>
             </tr>
         {% endif %}
     {% endif %}
+
+    {# LNL's own gear rented out (a kind priced item by item): no discount or fee, and SGA-funded doesn't pay it #}
+    {% for line in event.gear_lines %}
+    <tr>
+        <td>{{ line.item }} <strong>x{{ line.quantity }}</strong> <span class="text-body-secondary">{{ line.terms }}</span></td>
+        <td class="lnl-num">${{ line.totalcost|floatformat:2 }}</td>
+    </tr>
+    {% endfor %}
 
     {% for oo in event.oneoffs %}
     <tr>
@@ -158,14 +168,22 @@
             <td class="lnl-num">${{ event.cost_total_pre_sga|floatformat:2 }}</td>
         </tr>
 
+        {% if not event.kind.priced_by_gear %}
         <tr>
             <td>SGA-funded LNL services</td>
             <td class="lnl-num text-danger-emphasis">-${{ event.lnl_services_subtotal|floatformat:2 }}</td>
         </tr>
-
-        {% if event.uses_new_discounts %}
+        {% endif %}
+        {% if event.gear_lines %}
         <tr>
-            <td>SGA-funded rental fee</td>
+            <td>SGA-funded LNL gear</td>
+            <td class="lnl-num text-danger-emphasis">-${{ event.gear_total|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+
+        {% if event.uses_new_discounts and event.rental_fee_total %}
+        <tr>
+            <td>SGA-funded sub-rental fee</td>
             <td class="lnl-num text-danger-emphasis">-${{ event.rental_fee_total|floatformat:2 }}</td>
         </tr>
         {% endif %}

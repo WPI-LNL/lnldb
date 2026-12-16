@@ -14,7 +14,7 @@ from model_bakery import baker
 
 from data.tests.util import ViewTestCase
 from events.models import EventArbitrary, OfficeHour
-from events.tests.generators import Event2019Factory, LeadFactory, LocationFactory, term_around
+from events.tests.generators import Event2019Factory, LeadFactory, LocationFactory, ServiceFactory, term_around
 from projection.models import PITLevel, PitInstance, Projectionist
 
 
@@ -150,11 +150,11 @@ class FormsetPageTests(ViewTestCase):
     def test_pages_draw_the_shared_table(self):
         pit = Projectionist.objects.create(user=self.user)
         LeadFactory.create(event=self.event, crew_chief=self.user)
+        ServiceFactory.create()  # the services page draws a table for each category with a service to add
         pages = [reverse(name, args=[self.event.pk]) for name in (
-            'events:chiefs', 'events:files', 'events:extras', 'events:oneoffs', 'events:rentals', 'events:occurrences',
-            'events:edit', 'my:hours-bulk')]
-        pages += [reverse('events:approve', args=[Event2019Factory.create(approved=False).pk]), reverse('events:new'),
-                  reverse('my:office-hours'), reverse('projection:edit', args=[pit.pk])]
+            'events:chiefs', 'events:files', 'events:services', 'events:oneoffs', 'events:rentals', 'events:occurrences',
+            'my:hours-bulk')]
+        pages += [reverse('my:office-hours'), reverse('projection:edit', args=[pit.pk])]
         for url in pages:
             with self.subTest(url=url):
                 response = self.client.get(url)
@@ -162,6 +162,11 @@ class FormsetPageTests(ViewTestCase):
                 self.assertContains(response, 'lnl-row-drop')
                 self.assertNotContains(response, 'Delete?')
         self.assertNotContains(self.client.get(reverse('projection:new')), 'data-add-row=')
+        # Services have their own page, so New, Edit and Confirm have no table of them
+        for url in (reverse('events:new'), reverse('events:edit', args=[self.event.pk]),
+                    reverse('events:approve', args=[Event2019Factory.create(approved=False).pk])):
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), 'data-add-row=')
 
     def test_a_table_opens_with_its_saved_lines_and_one_blank_line_only_when_it_has_none(self):
         url = reverse('events:oneoffs', args=[self.event.pk])

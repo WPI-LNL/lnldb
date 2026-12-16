@@ -11,7 +11,7 @@ the same sums out in bulk in ``finance/activity.py``, so a change to one is a ch
 from django.db import transaction
 from django.utils import timezone
 
-from events.models import Discount, Event2019, EventDiscount
+from events.models import Discount, Event2019, EventDiscount, PullItem
 
 
 def priced(event):
@@ -34,6 +34,10 @@ def freeze(event):
         for row in [*event.discount_rows.select_related('discount'), *event.fee_rows.select_related('fee')]:
             if row.frozen_percent is None and row.percent is not None:
                 type(row).objects.filter(pk=row.pk).update(frozen_percent=row.percent)
+        # A gear line's typed price is already fixed; fix how many weeks or days too, so moving the dates later
+        # doesn't change a quote that was sent
+        for line in event.pull_list.filter(unit_price__isnull=False, periods=None).exclude(per=PullItem.RENTAL):
+            PullItem.objects.filter(pk=line.pk).update(periods=line.period_count)
         event.frozen_rental_fee_percent = event.rental_fee_percent
         event.prices_frozen_on = timezone.now()
         Event2019.objects.filter(pk=event.pk).update(

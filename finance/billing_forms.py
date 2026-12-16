@@ -638,7 +638,7 @@ class NoBillNeededForm(forms.ModelForm):
         super(NoBillNeededForm, self).__init__(*args, **kwargs)
         if suggested and not self.is_bound and not self.instance.pk:
             self.initial['reason'] = NoBillNeeded.SGA_FUNDED
-            self.fields['reason'].help_text = ("Filled in: the event is marked SGA-funded and has no rentals or "
+            self.fields['reason'].help_text = ("Filled in: the event is marked SGA-funded and has no sub-rentals or "
                                                "one-off charges, so it comes to $0.")
         self.helper = finance_form_helper()
         self.helper.layout = Layout('reason', 'note')

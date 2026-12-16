@@ -30,34 +30,39 @@ something needs fixing when you save, it says which part it is in. Check the hel
    client's events and billing. Under the clients, each one's details on file are shown, and the payer's too: its email,
    person in charge, phone and worktag. Check them with the client while you have them, and use `Edit client` (it opens
    in a new tab) to fix anything; the panel catches up when you come back.
-#. **Services:** What LNL is providing, one row each. `Add a service` adds another row, and the X at the end of a row
-   removes it.
 #. **Billing:** On a new event this is folded under one line saying what it will use, because the usual choices are
    nearly always right. Click `Change` to open it. The *payer* is the organization that is billed, which can be
    different from the clients; left empty, a new event gets the payer its program or kind names, if there is one.
 #. **Visibility and notes:** Who can see the event, whether the requester gets the survey afterwards, and internal notes
    the client never sees.
 
-Click `Create event` (or `Save changes` when editing) at the bottom of the screen.
+Click `Create event` (or `Save changes` when editing) at the bottom of the screen. A new event then goes on to its
+services page, where you choose what LNL is providing (see "Services and extras" below). Services aren't on the edit
+page: change them with `Edit services` on the event's `Services` tab.
 
 -----
 
-Add Extras
-----------
+Services and extras
+-------------------
 
 .. caution::
     **Permission Required:** Adjust event charges (Officers and Crew Chiefs)
 
-    To add extras or OneOff charges to an event, you must have been assigned a role that gives you permission
-    to adjust event charges. By default, only Officers and the event Crew Chiefs will have this permission.
+    Choosing services and extras takes permission to adjust event charges, which officers and the event's crew chiefs
+    have. Anyone who can edit the event's text, its client included, can answer each service's questions.
 
+On the event page, open the `Services` tab and click `Edit services`. There is a box for each category, such as
+Lighting and Sound, with:
 
-If you need to add extras to an event, such as a mirror ball, go to the event page, switch to the `Services` tab,
-and click the blue `Modify Extras` button on the right side.
+- each service booked in it, which you can change to another in the same category (say, a bigger sound package) or tick
+  `Remove`, with the answers to its questions, such as how many microphones, and notes for anything else. When a
+  category has more than one, drag them by the handle at the left, or use the up and down arrow keys on it, to put them
+  in the order quotes and bills list them;
+- a button that adds a service in that category, such as `Add a lighting service`. Its questions show once you save;
+- the category's extras, such as an extra wireless mic, folded under one line that says how many are booked. Click
+  `Show`, then type how many of each, or tick it.
 
-.. note::
-    You can only add 1 at a time, so if you need to add multiple extra items, save your changes, then click
-    `Modify Extras` again.
+Changing a service to another moves what was said about the old one into its notes, since the questions are different.
 
 -----
 

@@ -1,29 +1,46 @@
 {% comment %}
     The lines of an event's pull list, one list for each place (partials/_pull_list.html). Also sent on its own to the
     page's script (events.views.files.pull_list_now), which swaps it in when someone else has ticked or added a line.
+    With out_and_back (a rental of LNL's gear) the tick means the line went out, and a second button beside it ticks it
+    back in, so what went out is kept when it returns.
 {% endcomment %}
 {% for group in places %}
-    <div class="lnl-pull-place">
+    <div class="lnl-pull-place"{% if out_and_back %} data-pull-back{% endif %}>
         <h3 class="lnl-subsection-title">From {{ group.place|default:"a place not said" }}
-            <span class="lnl-pull-tally" data-pull-tally>{{ group.pulled }} of {{ group.rows|length }} pulled</span></h3>
+            <span class="lnl-pull-tally" data-pull-tally>{% if out_and_back %}{{ group.pulled }} of {{ group.rows|length }} out, {{ group.back }} back{% else %}{{ group.pulled }} of {{ group.rows|length }} pulled{% endif %}</span></h3>
         <ul class="lnl-rows">
             {% for row in group.rows %}
-                <li class="lnl-row lnl-pull-item{% if row.pulled %} is-pulled{% endif %}">
+                <li class="lnl-row lnl-pull-item{% if row.pulled %} is-pulled{% endif %}{% if out_and_back and row.returned %} is-returned{% endif %}">
                     {% if can_pull %}
-                        <form method="post" action="{% url 'events:pull-list-pulled' event.id row.pk %}" class="lnl-pull-form">
+                        <form method="post" action="{% url 'events:pull-list-pulled' event.id row.pk %}" class="lnl-pull-form" data-field="pulled">
                             {% csrf_token %}
                             <input type="hidden" name="pulled" value="{{ row.pulled|yesno:'0,1' }}">
                             <button type="submit" class="lnl-pull-tick" aria-pressed="{{ row.pulled|yesno:'true,false' }}">
                                 <i class="bi bi-{{ row.pulled|yesno:'check-square-fill,square' }}" aria-hidden="true"></i>
+                                {% if out_and_back %}<span class="visually-hidden">Out: </span>{% endif %}
                                 <span class="lnl-pull-what"><span class="lnl-pull-n">{{ row.quantity }} &times;</span> {{ row.item }}{% if row.note %}<span class="lnl-row-meta">{{ row.note }}</span>{% endif %}</span>
                             </button>
                         </form>
+                        {% if out_and_back %}
+                            <form method="post" action="{% url 'events:pull-list-pulled' event.id row.pk %}" class="lnl-pull-form lnl-pull-back-form" data-field="returned">
+                                {% csrf_token %}
+                                <input type="hidden" name="returned" value="{{ row.returned|yesno:'0,1' }}">
+                                <button type="submit" class="lnl-pull-back" aria-pressed="{{ row.returned|yesno:'true,false' }}">
+                                    <i class="bi bi-{{ row.returned|yesno:'check-square-fill,square' }}" aria-hidden="true"></i> Back
+                                </button>
+                            </form>
+                        {% endif %}
                     {% else %}
                         <span class="lnl-pull-tick">
                             <i class="bi bi-{{ row.pulled|yesno:'check-square-fill,square' }}" aria-hidden="true"></i>
-                            <span class="visually-hidden">{{ row.pulled|yesno:"Pulled,Not pulled" }}: </span>
+                            {% if out_and_back %}
+                                <span class="visually-hidden">{{ row.pulled|yesno:"Out,Not out" }}, {{ row.returned|yesno:"back,not back" }}: </span>
+                            {% else %}
+                                <span class="visually-hidden">{{ row.pulled|yesno:"Pulled,Not pulled" }}: </span>
+                            {% endif %}
                             <span class="lnl-pull-what"><span class="lnl-pull-n">{{ row.quantity }} &times;</span> {{ row.item }}{% if row.note %}<span class="lnl-row-meta">{{ row.note }}</span>{% endif %}</span>
                         </span>
+                        {% if out_and_back and row.returned %}<span class="lnl-tag">Back</span>{% endif %}
                     {% endif %}
                 </li>
             {% endfor %}

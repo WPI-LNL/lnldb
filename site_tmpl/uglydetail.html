@@ -64,7 +64,7 @@
     </div>
 {% endblock %}
 
-{% block extras %}{{ block.super }}{% if schedule_grid %}<script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script><script src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if orders_lines %}<script src="{% static 'js/line_order.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
+{% block extras %}{{ block.super }}{% if schedule_grid %}<script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script><script src="{% static 'js/event-schedule.js' %}"></script>{% endif %}{% if on_crew or pull_places %}<script src="{% static 'js/pull-list.js' %}"></script>{% endif %}{% endblock %}
 
 {% block page %}
     {% comment %}
@@ -76,17 +76,26 @@
             <ul class="nav nav-tabs lnl-scroll-tabs">
                 <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
                 <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
-                <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
+                {% if priced_by_gear %}
+                    <li class="nav-item"><a class="nav-link" href="#gear" data-bs-toggle="tab">Gear{% if tab_flags.gear %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.gear }}</span>{% elif event.gear_lines %} <span class="lnl-count">{{ event.gear_lines|length }}</span>{% endif %}</a></li>
+                {% else %}
+                    <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
+                {% endif %}
+                {# A kind priced item by item (a rental of LNL's gear) has no crew, reports, files or survey: its pull list is on the Gear tab #}
+                {% if not priced_by_gear %}
                 <li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if tab_flags.crew %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.crew }}</span>{% elif positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>
                 {% permission request.user has 'events.view_event_reports' of event %}
                     <li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if tab_flags.reports %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.reports }}</span>{% elif event.ccreport_set.all %} <span class="lnl-count">{{ event.ccreport_set.all|length }}</span>{% endif %}</a></li>
                 {% endpermission %}
+                {% endif %}
                 {% permission request.user has 'events.view_event_billing' of event %}
                     <li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>
                 {% endpermission %}
+                {% if not priced_by_gear %}
                 <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% if event.attachments.all %} <span class="lnl-count">{{ event.attachments.all|length }}</span>{% endif %}</a></li>
                 {% if sees_survey %}
                     <li class="nav-item"><a class="nav-link" href="#survey" data-bs-toggle="tab">Survey</a></li>
+                {% endif %}
                 {% endif %}
                 <li class="nav-item"><a class="nav-link" href="#history" data-bs-toggle="tab">History</a></li>
             </ul>
@@ -245,7 +254,7 @@
                                             <td>
                                                 {% if event.survey_sent %}
                                                     Sent
-                                                {% elif event.send_survey and event.kind.client_facing and not event.lnl_own %}
+                                                {% elif event.send_survey and event.kind.client_facing and not event.kind.priced_by_gear and not event.lnl_own %}
                                                     Will be sent
                                                 {% else %}
                                                     Will not be sent
@@ -364,16 +373,34 @@
                         {% endpermission %}
                     {% endif %}
                 </div>
+                {% if priced_by_gear %}
+                <div id="gear" class="tab-pane">
+                    {# A kind priced item by item (a rental of LNL's gear): no services, and the priced lines of the pull list are what it is charged for. #}
+                    <div class="lnl-section-head">
+                        <h2 class="lnl-section-title">Gear rented out</h2>
+                        {% if edits_gear %}
+                            <a class="btn btn-outline-primary" href="{% url "events:pull-list" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit gear and prices</a>
+                        {% endif %}
+                    </div>
+                    {% if still_out %}
+                        {# Gear that went out and hasn't been ticked Back: a warning once the return date has passed #}
+                        <div class="alert {% if tab_flags.gear %}alert-warning{% else %}alert-info{% endif %}" role="status">
+                            <i class="bi bi-{% if tab_flags.gear %}exclamation-triangle{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i>
+                            {% if tab_flags.gear %}Past its return and not back:{% else %}Out now:{% endif %}
+                            {% for row in still_out %}{{ row.quantity }} &times; {{ row.item }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+                        </div>
+                    {% endif %}
+                    {% include 'partials/_gear_lines.html' with event=event only %}
+                    {% if on_crew or pull_places %}
+                        {% include 'partials/_pull_list.html' with places=pull_places %}
+                    {% endif %}
+                </div>
+                {% else %}
                 <div id="services" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Services</h2>
-                        {% if not event.closed %}
-                            {% permission request.user has 'events.adjust_event_charges' of event %}
-                                <a class="btn btn-outline-primary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
-                            {% endpermission %}
-                            {% if event.serviceinstance_set.exists %}{% permission request.user has 'events.edit_event_text' of event %}
-                                <a class="btn btn-outline-secondary" href="{% url 'events:requests' event.id %}">What's needed</a>
-                            {% endpermission %}{% endif %}
+                        {% if edits_services %}
+                            <a class="btn btn-outline-primary" href="{% url "events:services" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit services</a>
                         {% endif %}
                     </div>
                     {# A 2012 event keeps one service of each kind on itself; every event since has service lines, in the table below. #}
@@ -404,27 +431,24 @@
 
                     {% if categorized_services_and_extras %}
                         <div class="table-responsive">
-                            <table class="table"{% if orders_lines %} data-order-lines="{% url 'events:order-lines' event.id %}" data-token="{{ csrf_token }}"{% endif %}>
+                            <table class="table">
                                 <thead>
                                     <tr>
-                                        {% if orders_lines %}<th class="lnl-drag-col"><span class="visually-hidden">Move</span></th>{% endif %}
                                         <th>Service</th>
-                                        <th>Requirements</th>
+                                        <th>Notes</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for category_name, services_and_extras in categorized_services_and_extras.items %}
-                                        <tr class="lnl-row-apart lnl-row-group"><th colspan="{% if orders_lines %}3{% else %}2{% endif %}" scope="colgroup">{{ category_name }}</th></tr>
+                                        <tr class="lnl-row-apart lnl-row-group"><th colspan="2" scope="colgroup">{{ category_name }}</th></tr>
                                         {% for service_instance in services_and_extras.0 %}
-                                            <tr data-line="service-{{ service_instance.pk }}" data-among="{{ category_name }}-services">
-                                                {% if orders_lines %}<td class="lnl-drag-col"><button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ service_instance.service }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></td>{% endif %}
+                                            <tr>
                                                 <td>{{ service_instance.service }}{% if service_instance.service.help_desc %}<div class="small text-body-secondary">{{ service_instance.service.help_desc }}</div>{% endif %}</td>
-                                                <td>{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail | markdown }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+                                                <td>{% for answer in service_instance.answers.all %}<div>{{ answer.prompt }} <strong>{{ answer.text }}</strong></div>{% endfor %}{% if service_instance.detail %}{{ service_instance.detail|markdown:"notes" }}{% elif not service_instance.answers.exists %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                                             </tr>
                                         {% endfor %}
                                         {% for extra_instance in services_and_extras.1 %}
-                                            <tr data-line="extra-{{ extra_instance.pk }}" data-among="{{ category_name }}-extras">
-                                                {% if orders_lines %}<td class="lnl-drag-col"><button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ extra_instance.extra }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></td>{% endif %}
+                                            <tr>
                                                 <td>{{ extra_instance }} <strong>x{{ extra_instance.quant }}</strong> <span class="lnl-tag">Extra</span></td>
                                                 <td><span class="lnl-na" title="None">&mdash;</span></td>
                                             </tr>
@@ -433,11 +457,12 @@
                                 </tbody>
                             </table>
                         </div>
-                        {% if orders_lines %}<p id="order-status" class="small text-body-secondary" role="status"></p>{% endif %}
                     {% elif not event.lighting and not event.sound and not event.projection and not event.otherservices.exists %}
                         <p class="lnl-empty">No services yet.</p>
                     {% endif %}
                 </div>
+                {% endif %}
+                {% if not priced_by_gear %}
                 <div id="crew" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Crew chiefs</h2>
@@ -493,12 +518,9 @@
                 <div id="reports" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Reports</h2>
-                            {% if my_report_url %}
-                                <a class="btn btn-outline-primary" href="{{ my_report_url }}"><i class="bi bi-pencil" aria-hidden="true"></i> Your report</a>
+                            {% if report_button %}
+                                <a class="btn btn-outline-primary" href="{{ report_button.1 }}"><i class="bi bi-{{ report_button.2 }}" aria-hidden="true"></i> {{ report_button.0 }}</a>
                             {% endif %}
-                            {% permission request.user has 'events.add_event_report' %}
-                                <a class="btn btn-outline-secondary" href="{% url "events:reports:new" event.id%}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add report</a>
-                            {% endpermission %}
                     </div>
                     {% include 'partials/_reports.html' with reports=event.submitted_reports %}
                     {% if last_time %}<p><i class="bi bi-clock-history" aria-hidden="true"></i> <a href="{% url 'events:detail' last_time.pk %}#reports">What was written last time: {{ last_time }}</a></p>{% endif %}
@@ -549,6 +571,7 @@
                     </table>
                 </div>
                 {% endpermission %}
+                {% endif %}
                 {% permission request.user has 'events.view_event_billing' of event %}
                 <div id="billing" class="tab-pane">
                     {% comment %}
@@ -567,9 +590,8 @@
                             {% permission request.user has 'events.adjust_event_charges' of event %}
                                 <div class="d-flex flex-wrap gap-1">
                                     {% if event.uses_new_discounts %}
-                                        <a class="btn btn-outline-primary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit rentals</a>
+                                        <a class="btn btn-outline-primary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit sub-rentals</a>
                                     {% endif %}
-                                    <a class="btn btn-outline-primary" href="{% url "events:extras" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit extras</a>
                                     <a class="btn btn-outline-primary" href="{% url "events:oneoffs" event.id %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add one-off charges</a>
                                 </div>
                             {% endpermission %}
@@ -587,7 +609,7 @@
                         </div>
                     {% endif %}
                     {% if not event.approved %}
-                        <p class="text-danger-emphasis">This is not a quote. It is what the services entered so far would come to, and Lens and Lights hasn't agreed to it. A quote is made by an officer, and is listed here once it is.</p>
+                        <p class="text-danger-emphasis">This is not a quote. It is what the {% if priced_by_gear %}gear{% else %}services{% endif %} entered so far would come to, and Lens and Lights hasn't agreed to it. A quote is made by an officer, and is listed here once it is.</p>
                     {% endif %}
 
                     {% for problem in price_problems %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endfor %}
@@ -765,7 +787,7 @@
                             </div>
                             {% if finance.rentals_billed or finance.passthrough_cost %}
                                 <div class="lnl-stat">
-                                    <div class="lnl-stat-label">Rentals</div>
+                                    <div class="lnl-stat-label">Sub-rentals</div>
                                     <div class="lnl-stat-value">{{ finance.rentals_recovered|money }}</div>
                                     <div class="lnl-stat-sub">billed, against {{ finance.passthrough_cost|money }} cost</div>
                                 </div>
@@ -854,6 +876,7 @@
                     {% endpermission %}
                 </div>
                 {% endpermission %}
+                {% if not priced_by_gear %}
                 <div id="files" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Files</h2>
@@ -923,6 +946,7 @@
                         <p class="lnl-empty">Nobody has taken the survey.</p>
                     {% endif %}
                 </div>
+                {% endif %}
                 {% endif %}
                 <div id="history" class="tab-pane">
                     <div class="lnl-section-head"><h2 class="lnl-section-title">Status log</h2></div>

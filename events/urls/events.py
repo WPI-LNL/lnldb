@@ -143,8 +143,8 @@ urlpatterns = [
     re_path(r'^document/(?P<document_id>[0-9]+)/$', document_views.read_document, name="document"),
     re_path(r'^document/(?P<document_id>[0-9]+)/accept/$', document_views.accept_document, name="accept-quote"),
     re_path(r'^reprice/(?P<id>[0-9]+)/$', document_views.reprice, name="reprice"),
+    re_path(r'^services/(?P<id>[0-9]+)/$', line_views.services, name="services"),
     re_path(r'^requests/(?P<id>[0-9]+)/$', line_views.requests, name="requests"),
-    re_path(r'^order-lines/(?P<id>[0-9]+)/$', line_views.order_lines, name="order-lines"),
     re_path(r'^note/(?P<id>[0-9]+)/$', report_views.crew_note, name="note"),
     re_path(r'^note/(?P<id>[0-9]+)/(?P<note_id>[0-9]+)/$', report_views.crew_note, name="note-edit"),
 
@@ -156,8 +156,8 @@ urlpatterns = [
             re_path(r'^pdf/$', pdf_views.generate_event_bill_pdf, name="pdf"),
         ], 'lnldb'), namespace="bills")),
         re_path(r'^report/', view=include(([
-            re_path(r'^mk/$', report_views.CCRCreate.as_view(), name="new"),
-            re_path(r'^update/(?P<pk>[0-9]+)/$', report_views.CCRUpdate.as_view(), name="edit"),
+            re_path(r'^mk/$', report_views.add_report, name="new"),
+            re_path(r'^update/(?P<pk>[0-9]+)/$', report_views.edit_report, name="edit"),
             re_path(r'^rm/(?P<pk>[0-9]+)/$', report_views.CCRDelete.as_view(), name="remove")
         ], 'lnldb'), namespace="reports")),
     ])),

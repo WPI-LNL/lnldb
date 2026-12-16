@@ -155,12 +155,13 @@ class EventFormTests(ViewTestCase):
         """Every part is on the page, with nothing a new event can't have yet and no time chosen for it."""
         page = self.client.get(reverse('events:new'))
         self.assertEqual([section['key'] for section in page.context['sections']],
-                         ['event', 'when', 'people', 'services', 'billing', 'notes'])
+                         ['event', 'when', 'people', 'billing', 'notes'])
         form = page.context['form']
         self.assertNotIn('cancelled_reason', form.fields)
         self.assertNotIn('entered_into_workday', form.fields)
         self.assertIsNone(form['datetime_start'].value())
         self.assertContains(page, 'Create event')
+        self.assertNotContains(page, 'id="services"')  # services have their own page
         self.assertNotContains(page, 'nav-tabs')
         self.assertContains(page, '<details class="lnl-fold">')  # billing folded on a new event
         event, _ = self.make()
@@ -201,16 +202,20 @@ class EventFormTests(ViewTestCase):
         person, org, theirs = UserFactory.create(), OrgFactory.create(), OrgFactory.create()
         theirs.associated_users.add(person)
         event, response = self.make(contact=person.pk, org='|%d|%d|' % (org.pk, theirs.pk))
-        ask = reverse('events:add-to-clients', args=[event.pk])
+        # A new event goes on to its services once this is answered
+        ask = reverse('events:add-to-clients', args=[event.pk]) + '?then=services'
         self.assertRedirects(response, ask)
         page = self.client.get(ask)
         self.assertEqual(list(page.context['form'].fields['clients'].queryset), [org])
+        self.assertContains(page, 'href="%s"' % reverse('events:services', args=[event.pk]))  # Not now
         self.client.post(ask, {})
         self.assertFalse(org.associated_users.filter(pk=person.pk).exists())
-        self.client.post(ask, {'clients': [org.pk]})
+        self.assertRedirects(self.client.post(ask, {'clients': [org.pk]}), reverse('events:services', args=[event.pk]))
         self.assertTrue(org.associated_users.filter(pk=person.pk).exists())
         # Nothing left to ask
-        self.assertRedirects(self.client.get(ask), reverse('events:detail', args=[event.pk]))
+        self.assertRedirects(self.client.get(ask), reverse('events:services', args=[event.pk]))
+        self.assertRedirects(self.client.get(reverse('events:add-to-clients', args=[event.pk])),
+                             reverse('events:detail', args=[event.pk]))
 
 
 class PriceFieldTests(ViewTestCase):

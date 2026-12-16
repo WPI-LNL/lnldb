@@ -13,7 +13,7 @@ from data.tests.util import ViewTestCase
 from events import documents, groups, pricing, workflow
 from events.models import (Category, Discount, DiscountPrice, Document, Event2019, EventGroup, Extra, ExtraInstance,
                            ExtraPrice, Fee, FeePrice, Pricelist, Rental, ServiceInstance, ServicePrice, ServicePrompt,
-                           StatusChange, Vendor)
+                           StatusChange)
 from events.states import State
 from finance.calculators import event_prices
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
@@ -393,44 +393,27 @@ class LineTests(Priced, ViewTestCase):
             codename__in=('view_events', 'view_hidden_event', 'edit_event_text')))
         self.lines = list(self.event.serviceinstance_set.all())
 
-    def test_the_order_is_kept(self):
-        url = reverse('events:order-lines', args=[self.event.pk])
-        order = ['service-%d' % line.pk for line in reversed(self.lines)]
-        self.assertEqual(self.client.post(url, {'line': order}).status_code, 403)
-        self.user.user_permissions.add(Permission.objects.get(codename='adjust_event_charges'))
-        self.assertEqual(self.client.post(url, {'line': ['rental-1']}).status_code, 400)
-        self.assertOk(self.client.post(url, {'line': order}))
-        self.assertEqual(list(self.event.serviceinstance_set.all()), self.lines[::-1])
-
-    def test_another_events_lines_are_left_alone(self):
-        self.user.user_permissions.add(Permission.objects.get(codename='adjust_event_charges'))
-        line = self.booked().serviceinstance_set.first()
-        self.client.post(reverse('events:order-lines', args=[self.event.pk]), {'line': ['service-%d' % line.pk]})
-        line.refresh_from_db()
-        self.assertEqual(line.order, 0)
-
     def test_answers_to_a_services_questions(self):
         mics = ServicePrompt.objects.create(service=self.desk, question='How many microphones?')
         gone = ServicePrompt.objects.create(service=self.desk, question='Tape deck?', active=False)
         line = self.event.serviceinstance_set.get(service=self.desk)
-        url = reverse('events:requests', args=[self.event.pk])
+        url = reverse('events:services', args=[self.event.pk])
+        self.assertRedirects(self.client.get(reverse('events:requests', args=[self.event.pk])), url)
         page = self.client.get(url)
         self.assertContains(page, str(self.desk))
         self.assertContains(page, 'How many microphones?')
         self.assertNotContains(page, gone.question)
-        box = 'answer_%d_%d' % (line.pk, mics.pk)
-        self.client.post(url, {box: '4', 'service_%d' % line.pk: 'One on a stand'})
+        box, prefix = 'line_%d_answer_%d' % (line.pk, mics.pk), 'line_%d_' % line.pk
+        kept = {}
+        for category in (self.lighting, self.sound):
+            kept.update({'new_%d-TOTAL_FORMS' % category.pk: 0, 'new_%d-INITIAL_FORMS' % category.pk: 0})
+        kept.update({'line_%d_service' % other.pk: other.service_id for other in self.event.serviceinstance_set.all()})
+        self.client.post(url, dict(kept, **{box: '4', prefix + 'detail': 'One on a stand'}))
         line.refresh_from_db()
         self.assertEqual(([answer.text for answer in line.answers.all()], line.detail), (['4'], 'One on a stand'))
         self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'How many microphones?')
-        self.client.post(url, {box: '', 'service_%d' % line.pk: ''})
+        self.client.post(url, dict(kept, **{box: '', prefix + 'detail': ''}))
         self.assertFalse(line.answers.exists())
-
-    def test_a_retired_vendor_stays_on_its_rentals(self):
-        from events.forms import RentalForm
-        old = Vendor.objects.create(name='Old', active=False)
-        self.assertNotIn(old, RentalForm().fields['vendor'].queryset)
-        self.assertIn(old, RentalForm(instance=Rental(vendor=old)).fields['vendor'].queryset)
 
     def test_costs_from_finance(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_event_billing'))

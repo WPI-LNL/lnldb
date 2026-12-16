@@ -126,11 +126,16 @@ def snapshot(about):
             rows.append(_row('Lighting and sound together (15%)', None, None, -event.discount_value))
         if rows:
             sections.append({'title': 'Fees and discounts', 'rows': rows, 'covered': event.is_sga_funded})
+        # LNL's own gear rented out: the unit is each item for the whole time, and SGA-funded doesn't pay it
+        gear = [_row(line.item, line.quantity, line.each_total, line.totalcost, line.terms)
+                for line in event.gear_lines]
+        if gear:
+            sections.append({'title': 'Gear', 'rows': gear, 'covered': event.is_sga_funded})
         rentals = [_row(rental.name, rental.quantity, rental.cost, rental.totalcost) for rental in event.rentals.all()]
         if rentals and event.uses_new_discounts:
             if event.rental_fee_total and not event.is_sga_funded:
-                rentals.append(_row('LNL rental fee (%g%%)' % event.rental_fee_percent, None, None, event.rental_fee_total))
-            sections.append({'title': 'Rentals', 'rows': rentals, 'covered': False})
+                rentals.append(_row('LNL sub-rental fee (%g%%)' % event.rental_fee_percent, None, None, event.rental_fee_total))
+            sections.append({'title': 'Sub-rentals', 'rows': rentals, 'covered': False})
         oneoffs = [_row(oneoff.key_name, oneoff.key_quantity, oneoff.key_value, oneoff.totalcost) for oneoff in event.oneoffs]
         if oneoffs:
             sections.append({'title': 'Other charges', 'rows': oneoffs, 'covered': False})

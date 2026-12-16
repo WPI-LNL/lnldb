@@ -9,21 +9,17 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.forms.models import inlineformset_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
 
-from data.forms import LinesInlineFormSet
-from events import clients, pricing, workflow
-from events.forms import (CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm,
-                          ServiceInstanceForm, StepForm)
-from events.models import BaseEvent, Event2019, ServiceInstance, StatusChange
+from events import clients, workflow
+from events.forms import CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm, StepForm
+from events.models import BaseEvent, Event2019, StatusChange
 from events.states import NOT_OFF, SETTLED, UNDECIDED, State
 from events.visibility import is_hidden
 from helpers.revision import set_revision_comment
-from helpers.util import curry_class
 
 #: What each move is called on its button, and said to do on its page: ``(from, to): (button, sentence)``.
 WORDS = {
@@ -116,8 +112,9 @@ def buttons(user, event):
 @login_required
 @permission_required('events.approve_event', raise_exception=True)
 def approval(request, id):
-    """Confirm an event: both sides are committed. The officer can correct the times, clients and services first. The
-    event then shows to whoever its kind says, unless it is kept hidden or an officer chose before."""
+    """Confirm an event: both sides are committed. The officer can correct the times and clients first; the services
+    are listed, with a link to their own page. The event then shows to whoever its kind says, unless it is kept hidden or
+    an officer chose before."""
     event = get_object_or_404(BaseEvent, pk=id)
     refused = _check(request, event, State.CONFIRMED, workflow.APPROVE)
     if refused:
@@ -128,23 +125,16 @@ def approval(request, id):
         return HttpResponseRedirect(reverse('events:reopen', args=[event.pk]))
     is_event2019 = isinstance(event, Event2019)
     context = {'msg': "Confirm event", 'event': event, 'is_event2019': is_event2019}
-    services_formset = None
     if is_event2019:
-        mk_serviceinstance_formset = inlineformset_factory(BaseEvent, ServiceInstance, formset=LinesInlineFormSet, exclude=[])
-        mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=event)
+        context['services'] = event.serviceinstance_set.select_related('service__category')
 
     if request.method == 'POST':
         form = EventApprovalForm(request.POST, instance=event)
         step_form = StepForm(request.POST, confirming=event)
-        if is_event2019:
-            services_formset = mk_serviceinstance_formset(request.POST, request.FILES, instance=event)
-        if form.is_valid() and step_form.is_valid() and (services_formset is None or services_formset.is_valid()):
+        if form.is_valid() and step_form.is_valid():
             with transaction.atomic():
                 form.save()
-                if services_formset is not None:
-                    services_formset.save()
-                    pricing.apply_automatic_discounts(event)
-                # Asked again now that the clients and services on the form are saved.
+                # Asked again now that the clients on the form are saved.
                 cautions = workflow.warnings_for(event, State.CONFIRMED)
                 ask_why = step_form.needs_reason(cautions)
                 if ask_why:
@@ -168,11 +158,7 @@ def approval(request, id):
         form = EventApprovalForm(instance=event)
         step_form = StepForm(confirming=event, cautions=cautions)
         context['cautions'] = cautions
-        if is_event2019:
-            services_formset = mk_serviceinstance_formset(instance=event)
     context.update(form=form, step_form=step_form)
-    if is_event2019:
-        context['services_formset'] = services_formset
     return render(request, 'form_crispy_approval.html', context)
 
 

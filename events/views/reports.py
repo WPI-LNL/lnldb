@@ -7,28 +7,55 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.generic import CreateView, DeleteView, UpdateView
+from django.db import transaction
+from django.views.generic import DeleteView
 
 from events import reports
-from events.forms import CrewNoteForm, InternalReportForm, MyReportForm, LOCAL_COPY, report_prompts
+from events.forms import CrewNoteForm, ReportForm, LOCAL_COPY, report_prompts
 from events.models import BaseEvent, CCReport, CrewNote, EventGroup
 from events.reminders import remind
-from helpers.mixins import ConditionalFormMixin, HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
+from helpers.mixins import HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
 
 
-# --- Writing your own -----------------------------------------------------------------------------------------------
+# --- Writing and changing them -------------------------------------------------------------------------------------
+# Everyone writes on one page (cc_report.html). Your own report saves itself as a draft until it is handed in. Officers
+# who can add reports also say whose it is, for one that came by email or their own when they weren't a crew chief.
 
 @login_required
 def my_report(request, eventid):
-    """Write or change your report on an event you are a crew chief of."""
+    """Write or change your own report on an event: a crew chief's, or an officer's."""
     event = get_object_or_404(BaseEvent, pk=eventid)
-    if not reports.is_chief(request.user, event):
-        raise PermissionDenied
     started = event.ccreport_set.filter(crew_chief=request.user).exists()
+    if not (reports.is_chief(request.user, event) or started or request.user.has_perm('events.add_event_report')):
+        raise PermissionDenied
     if not started and any(reports.writes_for_group(position) for position in event.positions.filter(
             person=request.user, tier='chief').select_related('from_group')):
         return HttpResponseRedirect(reports.write_url(group=event.group))
     return _write(request, event=event)
+
+
+@login_required
+def add_report(request, event):
+    """Add someone else's report. Until your own is in, this is your own page, where you can still pick someone else."""
+    event = get_object_or_404(BaseEvent, pk=event)
+    if not request.user.has_perm('events.add_event_report'):
+        if reports.is_chief(request.user, event):
+            return HttpResponseRedirect(reports.write_url(event=event))
+        raise PermissionDenied
+    if not event.ccreport_set.filter(crew_chief=request.user, draft=False).exists():
+        return HttpResponseRedirect(reports.write_url(event=event))
+    return _write(request, event=event, report=CCReport(event=event, draft=False))
+
+
+@login_required
+def edit_report(request, event, pk):
+    """Change someone else's report. Drafts are their author's alone."""
+    report = get_object_or_404(CCReport, pk=pk, event=event, draft=False)
+    if report.crew_chief_id == request.user.pk:
+        return HttpResponseRedirect(reports.write_url(event=report.event))
+    if not request.user.has_perm('events.change_ccreport', report):
+        raise PermissionDenied
+    return _write(request, event=report.event, report=report)
 
 
 @login_required
@@ -40,35 +67,62 @@ def my_group_report(request, group_id):
     return _write(request, group=group)
 
 
-def _write(request, event=None, group=None):
-    """The writing page. It saves what has been typed as a draft every few seconds (``autosave``), until it is handed
-    in; after that it changes only when its author saves it."""
+def _write(request, event=None, group=None, report=None):
+    """The page. A draft of your own saves itself every few seconds (``autosave``) until it is handed in; anything else
+    changes only when it is saved, and the browser keeps a copy until then (``js/report_autosave.js``)."""
+    user = request.user
     about = event or group
+    back = (reverse('events:detail', args=[event.pk]) if event is not None else group.get_absolute_url()) + '#reports'
+    report = report or reports.mine(user, event, group)
+    own = report.crew_chief_id == user.pk
+    drafting = own and report.draft
+    # Whose it is is said once, when it is made: a report already handed in keeps its author
+    choose = event is not None and user.has_perm('events.add_event_report') and (report.pk is None or report.draft)
     if request.method == 'POST' and ('autosave' in request.POST or 'save_draft' in request.POST):
-        report = reports.save_draft(request.user, request.POST.get('report', ''), event=event, group=group)
+        # Only your own report is a draft: one written in someone else's name is saved for real or not at all
+        if not drafting or request.POST.get('crew_chief') not in (None, '', str(user.pk)):
+            if 'autosave' in request.POST:
+                return JsonResponse({'draft': False}, status=409)
+            messages.error(request, "Only your own report can be saved as a draft.")
+            return HttpResponseRedirect(request.path)
+        report = reports.save_draft(user, request.POST.get('report', ''), event=event, group=group)
         if 'autosave' in request.POST:
             return JsonResponse({'draft': report.draft})
         messages.success(request, "Saved as a draft. Only you can see it until you submit it.")
-        return HttpResponseRedirect(reports.write_url(event=event, group=group))
-    report = reports.mine(request.user, event, group)
-    was_draft = report.draft
-    form = MyReportForm(request.POST or None, instance=report)
+        return HttpResponseRedirect(request.path)
+    form = ReportForm(request.POST or None, instance=report, choose=choose, someone_else=not own)
     if request.method == 'POST' and form.is_valid():
-        reports.hand_in(report)
-        form.save()
-        messages.success(request, "Thanks! Your report is in." if was_draft else "Report saved.")
-        return HttpResponseRedirect(reverse('my:events'))
+        whose = (form.cleaned_data.get('crew_chief') if choose else None) or \
+            (report.crew_chief if report.crew_chief_id else user)
+        theirs = CCReport.objects.filter(event=event, group=group, crew_chief=whose).exclude(pk=report.pk)
+        if whose.pk != report.crew_chief_id and theirs.filter(draft=False).exists():
+            form.add_error('crew_chief', "%s already has a report on this event. Change that one instead." % whose)
+        else:
+            with transaction.atomic():
+                theirs.delete()  # an unfinished draft of theirs gives way to the report handed in for them
+                was_draft, report.crew_chief = report.draft, whose
+                reports.hand_in(report)
+                form.save()
+            mine = whose.pk == user.pk
+            messages.success(request, "Thanks! Your report is in." if mine and was_draft else "Report saved.")
+            return HttpResponseRedirect(back)
     return render(request, 'cc_report.html', {
-        'form': form, 'report': report, 'about': about, 'group': group, 'draft': was_draft, 'prompts': report_prompts(), 'local_copy': LOCAL_COPY,
-        'last_time': reports.last_time(event, request.user) if event is not None else None})
+        'form': form, 'report': report, 'about': about, 'group': group, 'draft': drafting, 'own': own,
+        'prompts': report_prompts(), 'local_copy': LOCAL_COPY, 'back_url': back,
+        'last_time': reports.last_time(event, user) if event is not None else None})
 
 
-# --- For officers: someone else's report ----------------------------------------------------------------------------
-
-class ReportPage(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin):
-    """What the officers' pages about an event's reports share. A report belongs to the event in the address, and a
-    draft is its author's alone."""
+class CCRDelete(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin, DeleteView):
+    """ Delete a report, while its event is open """
     model = CCReport
+    template_name = "form_delete_cbv.html"
+    msg = "Delete crew chief report"
+    perms = 'events.delete_ccreport'
+
+    def dispatch(self, request, *args, **kwargs):
+        if get_object_or_404(BaseEvent, pk=kwargs['event']).closed:
+            raise PermissionDenied
+        return super(CCRDelete, self).dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
         return CCReport.objects.filter(event=self.kwargs['event'], draft=False)
@@ -78,58 +132,6 @@ class ReportPage(SetFormMsgMixin, HasPermOrTestMixin, LoginRequiredMixin):
 
     def get_success_url(self):
         return reverse("events:detail", args=(self.kwargs['event'],)) + '#reports'
-
-
-class CCRCreate(ConditionalFormMixin, ReportPage, CreateView):
-    """ Add a report for a crew chief, such as one that came by email """
-    form_class = InternalReportForm
-    template_name = "form_crispy.html"
-    msg = "New crew chief report"
-    perms = 'events.add_event_report'
-
-    def dispatch(self, request, *args, **kwargs):
-        self.event = get_object_or_404(BaseEvent, pk=kwargs['event'])
-        if request.user.is_authenticated and not request.user.has_perm(self.perms) \
-                and reports.is_chief(request.user, self.event):
-            return HttpResponseRedirect(reports.write_url(event=self.event))
-        return super(CCRCreate, self).dispatch(request, *args, **kwargs)
-
-    def user_passes_test(self, request, *args, **kwargs):
-        return request.user.has_perm(self.perms)
-
-    def get_form_kwargs(self):
-        return dict(super(CCRCreate, self).get_form_kwargs(), event=self.event)
-
-    def form_valid(self, form):
-        messages.success(self.request, "Report added.", extra_tags='success')
-        return super(CCRCreate, self).form_valid(form)
-
-
-class CCRUpdate(ConditionalFormMixin, ReportPage, UpdateView):
-    """ Change a report that has been handed in """
-    form_class = InternalReportForm
-    template_name = "form_crispy.html"
-    msg = "Edit crew chief report"
-    perms = 'events.change_ccreport'
-
-    def get_form_kwargs(self):
-        return dict(super(CCRUpdate, self).get_form_kwargs(), event=self.object.event)
-
-    def form_valid(self, form):
-        messages.success(self.request, "Report saved.", extra_tags='success')
-        return super(CCRUpdate, self).form_valid(form)
-
-
-class CCRDelete(ReportPage, DeleteView):
-    """ Delete a report, while its event is open """
-    template_name = "form_delete_cbv.html"
-    msg = "Delete crew chief report"
-    perms = 'events.delete_ccreport'
-
-    def dispatch(self, request, *args, **kwargs):
-        if get_object_or_404(BaseEvent, pk=kwargs['event']).closed:
-            raise PermissionDenied
-        return super(CCRDelete, self).dispatch(request, *args, **kwargs)
 
 
 # --- Notes from the rest of the crew --------------------------------------------------------------------------------

@@ -53,12 +53,13 @@
                                         <td>{{ event.datetime_nice }}</td>
                                     </tr>
                                     {% else %}
+                                    {# A rental of LNL's gear is picked up when it starts and returned when it ends #}
                                     <tr>
-                                        <td>Event Start:</td>
+                                        <td>{% if event.kind.priced_by_gear %}Pick-up:{% else %}Event Start:{% endif %}</td>
                                         <td>{{ event.datetime_start|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
                                     <tr>
-                                        <td>Event End:</td>
+                                        <td>{% if event.kind.priced_by_gear %}Return:{% else %}Event End:{% endif %}</td>
                                         <td>{{ event.datetime_end|localtime|date:"D, N j, Y P" }}</td>
                                     </tr>
                                     {% endif %}
@@ -153,9 +154,49 @@
         </table>
         {% endfor %}
 
+        {% if event.gear_lines %}
+        {# LNL's own gear rented out (a kind priced item by item): the unit price is each item for the whole time #}
+        <div class="category-header">
+            <span class="left category-header">Gear</span>
+            {% if event.is_sga_funded %}
+            <span class="right category-header">$0.00</span>
+            {% else %}
+            <span class="right category-header">${{ event.gear_total|floatformat:2|intcomma }}</span>
+            {% endif %}
+        </div>
+        <hr class="double">
+        <table class="category">
+            <tr>
+                <th>Quantity</th>
+                <th>Item/Package</th>
+                <th>Unit Price/Percent</th>
+                <th>Total Price</th>
+            </tr>
+            <tr>
+                <td colspan="4" class="double"></td>
+            </tr>
+            {% for line in event.gear_lines %}
+            <tr>
+                <td>{{ line.quantity|intcomma }}</td>
+                <td>{{ line.item }}<br><small>{{ line.terms }}</small></td>
+                <td>${{ line.each_total|floatformat:2|intcomma }}</td>
+                <td>${{ line.totalcost|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endfor %}
+            {% if event.is_sga_funded %}
+            <tr class="sga-funded">
+                <td>-</td>
+                <td>SGA-funded Student Organization</td>
+                <td>-100%</td>
+                <td>${{ event.gear_total|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endif %}
+        </table>
+        {% endif %}
+
         {% if event.rentals.exists %}
         <div class="category-header">
-            <span class="left category-header">Rentals</span>
+            <span class="left category-header">Sub-rentals</span>
             {% if event.is_sga_funded %}
             <span class="right category-header">${{ event.rentals_total|sub:event.rental_fee_total|floatformat:2|intcomma }}</span>
             {% else %}
@@ -186,14 +227,14 @@
             {% endfor %}
             <tr>
                 <td>-</td>
-                <td>LNL Rental Fee</td>
+                <td>LNL Sub-rental Fee</td>
                 <td>{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
             </tr>
             {% if event.is_sga_funded %}
             <tr class="sga-funded">
                 <td>-</td>
-                <td>SGA-funded Student Organization [Applies to Rental Fee]</td>
+                <td>SGA-funded Student Organization [Applies to Sub-rental Fee]</td>
                 <td>-{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
             </tr>
@@ -253,6 +294,11 @@
             <span class="right grand-total">${{ event.cost_total|floatformat:2|intcomma }}</span>
         </div>
 
+
+        {# The kind's own terms, edited in the admin: for a rental, who answers for loss and damage #}
+        {% if event.kind.quote_terms %}
+        <p class="disclaimer">{{ event.kind.quote_terms|linebreaksbr }}</p>
+        {% endif %}
 
         {% if event.reviewed %}
         <p class="disclaimer">If you have any questions concerning this invoice, contact our treasurer at

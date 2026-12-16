@@ -182,7 +182,7 @@
 
         {% if rentals_with_fee or rentals_without_fee %}
         <div class="category-header">
-            <span class="left category-header">Rentals</span>
+            <span class="left category-header">Sub-rentals</span>
             <span class="right category-header">{{ breakdown.rentals_total|invoice_money }}</span>
         </div>
         <hr class="double">
@@ -207,7 +207,7 @@
             {% for percent, fee in rental_fees %}
             <tr>
                 <td>-</td>
-                <td>LNL Rental Fee</td>
+                <td>LNL Sub-rental Fee</td>
                 <td>{{ percent|floatformat }}%</td>
                 <td>{{ fee|invoice_money }}</td>
             </tr>
@@ -263,7 +263,7 @@
         </div>
 
         {% if has_sga_funded %}
-        <p class="disclaimer">Events marked SGA-funded are charged only for rentals and additional fees.</p>
+        <p class="disclaimer">Events marked SGA-funded are charged only for sub-rentals and additional fees.</p>
         {% endif %}
         {% if multibilling.attach_event_invoices %}
         <p class="follows">Each event's itemized invoice follows, in the order listed above.</p>

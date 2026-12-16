@@ -224,7 +224,8 @@ class EventKindAdmin(admin.ModelAdmin):
         (None, {'fields': ('name', 'order', 'active', 'purpose')}),
         ('What events of this kind can do', {'fields': (
             'billable', 'client_facing', 'needs_crew', 'checkin_allowed', 'needs_cc_report', 'times_required',
-            'counts_for_activity', 'counts_in_stats')}),
+            'counts_for_activity', 'counts_in_stats', 'priced_by_gear')}),
+        ('On quotes and bills', {'fields': ('quote_terms',)}),
         ('Filled in on a new one', {'fields': (
             'default_visibility', 'default_location', 'default_start', 'default_end', 'default_lnl_contact_position',
             'default_payer', 'default_lnl_own')}),
@@ -331,11 +332,6 @@ class ServiceAdmin(admin.ModelAdmin):
     inlines = [ServicePromptInline]
 
 
-class VendorAdmin(admin.ModelAdmin):
-    list_display = ('name', 'active')
-    search_fields = ['name']
-
-
 class CategoryAdmin(admin.ModelAdmin):
     """Service categories: the order they are listed in, and which ones activation asks for."""
     list_display = ('name', 'order', 'required_for_activation', 'is_projection')
@@ -390,7 +386,6 @@ admin.site.register(models.Sound)
 admin.site.register(models.Projection)
 admin.site.register(models.Category, CategoryAdmin)
 admin.site.register(models.Service, ServiceAdmin)
-admin.site.register(models.Vendor, VendorAdmin)
 admin.site.register(models.PostEventSurvey, ReadOnlyAdmin)
 admin.site.register(models.SurveyResponse, ReadOnlyAdmin)
 admin.site.register(models.SurveyQuestion, SurveyQuestionAdmin)

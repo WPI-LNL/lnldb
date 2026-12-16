@@ -4,9 +4,9 @@
 {% load static %}
 {% comment %}
     An event's form in parts (the Confirm step, a 2012 event's form): the form's layout holds its sections
-    (data.forms.Section), listed at the left as on the event form, and a 2019 event's services come last, in a table of
-    their own. The page extending this one names its button in ``form_save`` and puts anything before it in
-    ``before_save``.
+    (data.forms.Section), listed at the left as on the event form. A 2019 event's services (or a gear rental's gear) are
+    shown, not edited, in a part the page draws in ``before_save``, listed at the left as Services or Gear. The page
+    extending this one names its button in ``form_save``.
 {% endcomment %}
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
@@ -15,31 +15,13 @@
 {% block page %}
     <div class="lnl-form-with-nav">
     {% if is_event2019 %}
-        {% include 'partials/_form_nav.html' with sections=form|form_sections extra_key="services" extra_title="Services" %}
+        {% if event.kind.priced_by_gear %}{% include 'partials/_form_nav.html' with sections=form|form_sections extra_key="services" extra_title="Gear" %}{% else %}{% include 'partials/_form_nav.html' with sections=form|form_sections extra_key="services" extra_title="Services" %}{% endif %}
     {% else %}
         {% include 'partials/_form_nav.html' with sections=form|form_sections %}
     {% endif %}
     <form method="post" class="lnl-form-parts">
         <div>
             {% crispy form %}
-            {% if is_event2019 %}
-                <section class="lnl-form-section" id="services" aria-labelledby="services-title" data-load-pricelist-url="{% url 'events:load-pricelist' %}">
-                    <h2 class="lnl-section-title" id="services-title">Services</h2>
-                    {% if services_formset %}
-                        {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
-                    {% else %}
-                        {# Someone who can edit the event but not its charges sees the services without boxes. #}
-                        <ul class="list-unstyled">
-                            {% for booked in services_read_only %}
-                                <li><strong>{{ booked.service }}</strong>{% if booked.detail %}: {{ booked.detail }}{% endif %}</li>
-                            {% empty %}
-                                <li class="text-muted">No services yet.</li>
-                            {% endfor %}
-                        </ul>
-                        <p class="text-muted">Only an officer or the event's crew chiefs can change services.</p>
-                    {% endif %}
-                </section>
-            {% endif %}
         </div>
         {% block before_save %}{% endblock %}
         <div class="lnl-form-actions lnl-form-actions-sticky">
@@ -53,5 +35,4 @@
 {% block extras %}
     {{ form.media }}
     <script src="{% static 'js/event-times.js' %}"></script>
-    {% if services_formset %}{{ services_formset.media }}{% endif %}
 {% endblock %}

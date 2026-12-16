@@ -1,0 +1,84 @@
+{% extends 'base_admin.html' %}
+{% load static crispy_forms_tags lnldb_tags %}
+{% comment %}
+    Everything about an event's services on one page (events.views.lines.services, events.forms.ServicesForm): a card
+    for each category with its booked services (dragged into order with line_order.js) and what the client said, a
+    button that adds a service in it, and its extras folded away. Whoever may only edit the event's text sees the
+    services and extras as text.
+{% endcomment %}
+
+{% block title %}Services for {{ event }} | Lens and Lights at WPI{% endblock %}
+{% block extras %}{{ block.super }}{% if charges %}<script src="{% static 'js/line_order.js' %}"></script>{% endif %}{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'events:detail' event.pk %}#services">&larr; {{ event }}</a>{% endblock %}
+{% block page_title %}Services{% endblock %}
+{% block page_sub %}{{ event }}{% if event.pricelist %} &middot; {{ event.pricelist }}{% endif %}{% endblock %}
+
+{% block page %}
+    {% if event.prices_frozen_on %}
+        <div class="alert alert-info" role="status">Prices were fixed {{ event.prices_frozen_on|when }}. A service or extra you add or change here is charged at today's price.</div>
+    {% endif %}
+    <form method="post" class="lnl-form-page lnl-services-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% for group in form.parts %}
+            <section class="card mb-3" aria-labelledby="category-{{ group.category.pk }}">
+                <div class="card-header"><h2 class="lnl-section-title mb-0" id="category-{{ group.category.pk }}">{{ group.category }}</h2>{% if charges and group.lines|length > 1 %}<span class="lnl-card-note">Drag to reorder</span>{% endif %}</div>
+                {% if group.lines %}
+                    <ul class="list-group list-group-flush"{% if charges and group.lines|length > 1 %} data-order-lines{% endif %}>
+                        {% for row in group.lines %}
+                            <li class="list-group-item lnl-service-line" data-line="{{ row.line.pk }}" data-among="{{ group.category.pk }}" data-name="{{ row.line.service }}">
+                                {% if row.order %}
+                                    {% if group.lines|length > 1 %}<button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ row.line.service }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>{% endif %}{{ row.order }}
+                                {% endif %}
+                                <div class="lnl-service-line-body">
+                                    {% if row.service %}
+                                        <div class="lnl-service-line-head">
+                                            <div class="flex-grow-1">
+                                                <label class="visually-hidden" for="{{ row.service.id_for_label }}">Service</label>{{ row.service }}
+                                                {% if row.service.errors %}<div class="invalid-feedback d-block">{{ row.service.errors|join:" " }}</div>{% endif %}
+                                            </div>
+                                            <div class="form-check mb-0">{{ row.remove }} <label class="form-check-label" for="{{ row.remove.id_for_label }}">Remove</label></div>
+                                        </div>
+                                    {% else %}
+                                        <h3 class="lnl-subsection-title">{{ row.line.service }}</h3>
+                                    {% endif %}
+                                    {% if row.line.service.help_desc %}<p class="small text-body-secondary">{{ row.line.service.help_desc }}</p>{% endif %}
+                                    {% for answer in row.answers %}{{ answer|as_crispy_field }}{% endfor %}
+                                    {{ row.detail|as_crispy_field }}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                {% if group.new or group.extras %}
+                    <div class="card-body">
+                        {% if group.new %}
+                            <div class="lnl-new-services">
+                                {% formset_table group.new add_label=group.add_label service="Service" detail="Notes" %}
+                            </div>
+                        {% elif not group.lines %}
+                            <p class="lnl-empty mb-0">Nothing booked.</p>
+                        {% endif %}
+                        {% if group.extras %}
+                            <details class="lnl-fold lnl-extras-fold"{% if group.extras_open %} open{% endif %}>
+                                <summary>
+                                    <span class="lnl-fold-sum"><strong>{{ group.category }} extras</strong>{% if group.booked_extras %} &middot; {{ group.booked_extras }} booked{% endif %}</span>
+                                    <span class="lnl-fold-show">Show</span><span class="lnl-fold-hide">Hide</span>
+                                </summary>
+                                <div class="lnl-fold-body">{% include 'partials/_service_extras.html' with extras=group.extras %}</div>
+                            </details>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </section>
+        {% empty %}
+            <p class="lnl-empty">The price list has no services.</p>
+        {% endfor %}
+        {% if charges %}<p id="order-status" class="visually-hidden" role="status"></p>{% endif %}
+
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#services">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

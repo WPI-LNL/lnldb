@@ -2,6 +2,26 @@
 {% load crispy_forms_tags %}
 
 {% block before_save %}
+    {% if is_event2019 and event.kind.priced_by_gear %}
+        {# A rental of LNL's gear has no services: what it is charged for is its priced gear #}
+        <section class="lnl-form-section" id="services" aria-labelledby="services-title">
+            <h2 class="lnl-section-title" id="services-title">Gear</h2>
+            {% include 'partials/_gear_lines.html' with event=event only %}
+            <p class="lnl-section-note">To change it, open the <a href="{% url 'events:pull-list' event.pk %}">gear and prices</a> before confirming. Anything changed on this page is lost when you go there.</p>
+        </section>
+    {% elif is_event2019 %}
+        <section class="lnl-form-section" id="services" aria-labelledby="services-title">
+            <h2 class="lnl-section-title" id="services-title">Services</h2>
+            <ul class="list-unstyled">
+                {% for booked in services %}
+                    <li><strong>{{ booked.service }}</strong> <span class="text-body-secondary">{{ booked.service.category }}</span>{% if booked.detail %}: {{ booked.detail|truncatechars:120 }}{% endif %}</li>
+                {% empty %}
+                    <li class="lnl-empty">No services yet.</li>
+                {% endfor %}
+            </ul>
+            <p class="lnl-section-note">To change them, open the <a href="{% url 'events:services' event.pk %}">services page</a> before confirming. Anything changed on this page is lost when you go there.</p>
+        </section>
+    {% endif %}
     <section class="lnl-form-section" id="confirm" aria-labelledby="confirm-title">
         <h2 class="lnl-section-title" id="confirm-title">Confirm</h2>
         {% include 'partials/_cautions.html' %}

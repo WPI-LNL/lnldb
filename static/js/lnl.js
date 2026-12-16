@@ -381,6 +381,20 @@
         });
     });
 
+    /* An editor hides its textarea and copies the text into it only once the form
+       is submitted, after the browser has checked the form. A required box would
+       look empty to that check, and the browser can't point at a hidden box, so
+       Save would do nothing at all. Leave the check to the server, which says
+       what is missing on the page it sends back. */
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest && e.target.closest('[type="submit"]');
+        var form = button && button.form;
+        if (!form) { return; }
+        form.querySelectorAll('textarea.easymde-box[required]').forEach(function (area) {
+            area.removeAttribute('required');
+        });
+    }, true);
+
     /* ---- Cancel beside Save -----------------------------------------------------
        A form page's Cancel link (partials/_form_cancel.html) is drawn after the
        form; put it next to the form's last submit button, where people look for

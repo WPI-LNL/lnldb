@@ -1,39 +1,14 @@
+/* The event form's fees and discounts follow its price list: choosing another list hides the ones it doesn't have and
+   unticks them. The list's choices come from load_pricelist (events/views/mkedrm.py), whose address is on the element
+   with data-load-pricelist-url. Services are chosen on the services page, at the event's price list, so they aren't here. */
 document.addEventListener('DOMContentLoaded', function () {
     const pricelistSelect = document.getElementById('id_pricelist');
-    const servicesContainer = document.querySelector('#services tbody');
+    const holder = document.querySelector('[data-load-pricelist-url]');
     const feesContainer = document.getElementById('div_id_applied_fees');
     const discountsContainer = document.getElementById('div_id_applied_discounts');
     // Someone who can't see what the event costs has no price list to follow.
-    if (!pricelistSelect) return;
-    const loadPricelistUrl = document.getElementById('services').dataset.loadPricelistUrl;
-
-    function refreshServices(serviceList) {
-        // Someone who can't change the event's charges sees the services as plain text.
-        if (!servicesContainer) return;
-        const fields = servicesContainer.querySelectorAll('select[id$="-service"]');
-        // Each box keeps its own empty choice ("Choose a service").
-        const blank = field => {
-            const first = field.querySelector('option[value=""]');
-            field.replaceChildren(new Option(first ? first.textContent : '---------', '', true, true));
-        };
-        if (!serviceList) {
-            fields.forEach(blank);
-            return;
-        }
-        fields.forEach(field => {
-            const preserveValue = field.value;
-            blank(field);
-            serviceList.forEach(item => {
-                const option = document.createElement('option');
-                option.value = item.id;
-                option.textContent = item.longname;
-                if (preserveValue && String(item.id) === preserveValue) {
-                    option.selected = true;
-                }
-                field.appendChild(option);
-            })
-        })
-    }
+    if (!pricelistSelect || !holder) return;
+    const loadPricelistUrl = holder.dataset.loadPricelistUrl;
 
     function refreshCheckboxes(allowedList, container) {
         if (!container) return;
@@ -54,7 +29,6 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch(`${loadPricelistUrl}?pricelist=${newPricelistId}`)
             .then(response => response.json())
             .then(data => {
-                refreshServices(data.services);
                 refreshCheckboxes(data.fees, feesContainer);
                 refreshCheckboxes(data.discounts, discountsContainer);
             })
@@ -63,10 +37,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     pricelistSelect.addEventListener('change', function () {
         changePricelist(this.value);
-    });
-
-    if (servicesContainer) servicesContainer.addEventListener('formset:row-added', function () {
-        changePricelist(pricelistSelect.value);
     });
 
     if (pricelistSelect.value) {

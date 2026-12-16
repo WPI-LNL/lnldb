@@ -2,8 +2,14 @@
 {% load lnldb_tags %}
 {% comment %}
     An event's whole pull list as a table, to fix or remove lines (events.views.files.edit_pull_list). Ticking lines off and adding one are on the event page (partials/_pull_list.html).
+    On a kind priced item by item (a rental of LNL's gear) each line has a price too, which is what the event is quoted and billed for.
 {% endcomment %}
 
 {% block list_table %}
-    {% formset_table formset add_label="Add an item" quantity="How many" item="Item" source="Pull from" note="Note" pulled="Pulled" %}
+    {% if priced %}
+        <p class="text-body-secondary">Each line is charged its price for each item, for each week or day of the event (rounded up) unless "How many" says otherwise. A line with no price isn't charged.</p>
+        {% formset_table formset add_label="Add an item" quantity="Qty" item="Item" source="Pull from" note="Note" unit_price="Price each" per="Per" periods="How many" pulled="Out" returned="Back" %}
+    {% else %}
+        {% formset_table formset add_label="Add an item" quantity="How many" item="Item" source="Pull from" note="Note" pulled="Pulled" %}
+    {% endif %}
 {% endblock %}

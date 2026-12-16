@@ -251,10 +251,12 @@ def download_ics(request, pk):
 
 @login_required
 def extras(request, id):
-    """ This form is for adding extras to an event """
+    """A 2012 event's extras. A 2019 event's are on its services page (``lines.services``)."""
     context = {'msg': "Extras"}
 
     event = get_object_or_404(BaseEvent, pk=id)
+    if isinstance(event, Event2019):
+        return HttpResponseRedirect(reverse('events:services', args=[event.pk]))
 
     if not (request.user.has_perm('events.adjust_event_charges') or
             request.user.has_perm('events.adjust_event_charges', event)):
@@ -320,8 +322,9 @@ def oneoff(request, id):
 
 @login_required
 def rentals(request, id):
-    """ This form is for adding rentals to an event """
-    context = {'msg': "Rentals"}
+    """An event's sub-rentals: gear LNL hires in for it and passes on to the client (the ``Rental`` model). Called
+    sub-rentals on screen, since a rental is LNL's own gear going out (``docs/plans/equipment-rentals.md``)."""
+    context = {'msg': "Sub-rentals"}
 
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
@@ -333,16 +336,16 @@ def rentals(request, id):
         messages.add_message(request, messages.ERROR, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     if not isinstance(event, Event2019):
-        messages.add_message(request, messages.ERROR, "Can't add rentals to 2012 events")
+        messages.add_message(request, messages.ERROR, "Can't add sub-rentals to 2012 events")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     if not event.uses_new_discounts:
-        messages.add_message(request, messages.ERROR, "Can't add rentals to an event that doesn't have the new discounts and fees enabled")
+        messages.add_message(request, messages.ERROR, "Can't add sub-rentals to an event that doesn't have the new discounts and fees enabled")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
     mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, formset=LinesInlineFormSet)
 
     if request.method == 'POST':
-        set_revision_comment("Edited rental charges", None)
+        set_revision_comment("Edited sub-rentals", None)
         formset = mk_rental_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
             formset.save()
@@ -514,7 +517,14 @@ def viewevent(request, id):
                                  event.signups.select_related('person').prefetch_related('occurrences')]
     context['walk_ups'] = [row for row in came.values() if row.who == 'walk-up']
     context['checkin_open'] = isinstance(event, Event2019) and checkin_rules.opens_at(event) <= timezone.now()
-    context['orders_lines'] = not event.closed and request.user.has_perm('events.adjust_event_charges', event)
+    context['edits_services'] = not event.closed and (request.user.has_perm('events.adjust_event_charges', event)
+                                                      or request.user.has_perm('events.edit_event_text', event))
+    # A rental of LNL's gear has no services: its Gear tab lists what it is charged for instead
+    context['priced_by_gear'] = isinstance(event, Event2019) and event.kind.priced_by_gear
+    context['out_and_back'] = context['priced_by_gear']
+    context['still_out'] = crew.still_out(event) if context['priced_by_gear'] else []
+    context['edits_gear'] = context['priced_by_gear'] and not event.closed and \
+        request.user.has_perm('events.adjust_event_charges', event)
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
     context['on_crew'] = crew.on_crew(request.user, event)
@@ -522,8 +532,13 @@ def viewevent(request, id):
     context['can_pull'] = context['on_crew'] and not event.closed
     if context['can_pull']:
         context['pull_form'] = PullItemForm.for_adding(event)
-    if reports.is_chief(request.user, event):
-        context['my_report_url'] = reports.write_url(event=event)
+    # One button for reports: a chief's own until it is in, then the Edit beside it is the way back. Officers add
+    # anyone's, their own included, on the same page. A report on the whole group has no Edit here, so the button stays.
+    own_in = event.ccreport_set.filter(crew_chief=request.user, draft=False).exists()
+    if reports.is_chief(request.user, event) and not own_in:
+        context['report_button'] = ('Write your report', reports.write_url(event=event), 'pencil')
+    elif request.user.has_perm('events.add_event_report'):
+        context['report_button'] = ('Add report', reverse('events:reports:new', args=[event.pk]), 'plus-lg')
     context['can_note'] = reports.may_note(request.user, event)
     context['my_note'] = event.crew_notes.filter(author=request.user).first()
     context['last_time'] = reports.last_time(event, request.user)
@@ -564,8 +579,7 @@ def viewevent(request, id):
         context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
         context['price_problems'] = pricing.problems(event)
         if request.user.has_perm('events.edit_event_fund'):
-            payer = clients.expects_sga(event)
-            context['sga_warning'] = payer and clients.sga_warning(payer)
+            context['sga_warning'] = clients.sga_warning(event)
         context['loose_lines'] = pricing.loose_lines(event)
 
     return render(request, 'uglydetail.html', context)

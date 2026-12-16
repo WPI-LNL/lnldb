@@ -118,7 +118,7 @@
                                     <td>
                                         <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                         {% if item.suggest_no_bill %}
-                                            <span class="lnl-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
+                                            <span class="lnl-tag" title="Marked SGA-funded, with no sub-rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                         {% endif %}
                                     </td>
                                     <td>{{ item.client.retname|or_dash }}</td>
@@ -180,7 +180,7 @@
                                         <td>
                                             <a href="{{ item.url }}">{{ item.name }}</a>{{ item|projection_word:films }}
                                             {% if item.suggest_no_bill %}
-                                                <span class="lnl-tag" title="Marked SGA-funded, with no rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
+                                                <span class="lnl-tag" title="Marked SGA-funded, with no sub-rentals or one-off charges, so it comes to $0">SGA-funded, $0</span>
                                             {% endif %}
                                         </td>
                                         <td class="text-nowrap">{{ item.date|date:"M j, Y" }}</td>

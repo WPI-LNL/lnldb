@@ -15,7 +15,7 @@ from django.utils import timezone
 from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
 from events import entries, jobs, workflow
-from events.models import BaseEvent, Category, Discount, Event2019, EventKind, StatusChange
+from events.models import BaseEvent, Category, Event2019, EventKind, StatusChange
 from events.progress import next_step
 from events.states import State
 from finance.models import Billing, NoBillNeeded
@@ -490,21 +490,22 @@ class StepPageTests(ViewTestCase):
         self.assertEqual(self.state(event), S.REVIEWED)
         self.assertEqual(jobs.close_unbilled(), '1 event closed.')
 
-    def test_confirming_works_out_the_discounts_again(self):
+    def test_confirming_lists_the_services_and_leaves_them_alone(self):
         self.allow('approve_event')
         lighting, sound = (ServiceFactory.create(category=Category.objects.create(name=name))
                            for name in ('Lighting', 'Sound'))
-        combo = Discount.objects.create(name='Both')
-        combo.required_categories.set([lighting.category, sound.category])
         event = event_at(S.REQUESTED, uses_new_discounts=True)
         line = event.serviceinstance_set.create(service=lighting)
+        page = self.client.get(self.page('approve', event))
+        self.assertContains(page, str(lighting))
+        self.assertContains(page, reverse('events:services', args=[event.pk]))
         data = self.confirm_data(event, note='Fine')
         data.update({'serviceinstance_set-TOTAL_FORMS': 2, 'serviceinstance_set-INITIAL_FORMS': 1,
                      'serviceinstance_set-0-id': line.pk, 'serviceinstance_set-0-service': lighting.pk,
                      'serviceinstance_set-1-service': sound.pk})
         self.client.post(self.page('approve', event), data)
         self.assertEqual(self.state(event), S.CONFIRMED)
-        self.assertEqual([(row.discount, row.automatic) for row in event.discount_rows.all()], [(combo, True)])
+        self.assertEqual([line.service for line in event.serviceinstance_set.all()], [lighting])
 
     def test_closing_an_event_that_is_not_over_asks_why(self):
         self.allow('close_event')

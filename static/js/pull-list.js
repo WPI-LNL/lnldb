@@ -1,7 +1,9 @@
 /* An event's pull list (partials/_pull_list.html).
 
    Tapping a line ticks it off, or back on, without reloading the page. The tick shows at once and is saved behind it;
-   if the save fails it goes back and says so. Without this script each line is a form that reloads the page.
+   if the save fails it goes back and says so. Without this script each line is a form that reloads the page. On a
+   rental of LNL's gear (data-pull-back on its place) the tick means the line went out, and each line has a second
+   button, Back, ticked when it returns; each form says which box it ticks in data-field.
 
    The page also keeps itself current, so a phone left open shows what others have ticked and added: it fetches the
    lines again (events.views.files.pull_list_now) every few seconds while the page is on screen, and at once when
@@ -17,22 +19,29 @@
         var said = document.querySelector('[data-pull-said]');
         var saving = 0, ticked = 0, timer = null;
 
-        function show(form, pulled) {
+        function show(form, ticked) {
+            var field = form.dataset.field || 'pulled';
             var item = form.closest('.lnl-pull-item'), button = form.querySelector('button'), icon = form.querySelector('.bi');
-            item.classList.toggle('is-pulled', pulled);
-            button.setAttribute('aria-pressed', pulled ? 'true' : 'false');
-            icon.className = 'bi bi-' + (pulled ? 'check-square-fill' : 'square');
-            form.elements.pulled.value = pulled ? '0' : '1';
+            item.classList.toggle('is-' + field, ticked);
+            button.setAttribute('aria-pressed', ticked ? 'true' : 'false');
+            icon.className = 'bi bi-' + (ticked ? 'check-square-fill' : 'square');
+            form.elements[field].value = ticked ? '0' : '1';
             var place = form.closest('.lnl-pull-place');
-            var done = place.querySelectorAll('.lnl-pull-item.is-pulled').length;
-            place.querySelector('[data-pull-tally]').textContent = done + ' of ' + place.querySelectorAll('.lnl-pull-item').length + ' pulled';
+            var all = place.querySelectorAll('.lnl-pull-item').length;
+            var out = place.querySelectorAll('.lnl-pull-item.is-pulled').length;
+            place.querySelector('[data-pull-tally]').textContent = place.hasAttribute('data-pull-back') ?
+                out + ' of ' + all + ' out, ' + place.querySelectorAll('.lnl-pull-item.is-returned').length + ' back' :
+                out + ' of ' + all + ' pulled';
         }
+
+        var SAID = {pulled: ['Ticked off.', 'Not pulled.'], returned: ['Back in.', 'Not back.']};
 
         list.addEventListener('submit', function (event) {
             var form = event.target.closest('.lnl-pull-form');
             if (!form) { return; }
             event.preventDefault();
-            var pulled = form.elements.pulled.value === '1', body = new FormData(form);  // read before show() flips it
+            var field = form.dataset.field || 'pulled';
+            var pulled = form.elements[field].value === '1', body = new FormData(form);  // read before show() flips it
             show(form, pulled);
             saving += 1;
             ticked += 1;
@@ -40,7 +49,7 @@
                                 headers: {'Accept': 'application/json'}}).then(function (answer) {
                 if (!answer.ok || answer.redirected) { throw new Error(); }
                 said.classList.add('visually-hidden');
-                said.textContent = pulled ? 'Ticked off.' : 'Not pulled.';
+                said.textContent = SAID[field][pulled ? 0 : 1];
             }).catch(function () {
                 show(form, !pulled);
                 said.classList.remove('visually-hidden');

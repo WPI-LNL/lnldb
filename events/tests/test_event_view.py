@@ -129,15 +129,10 @@ class EventBasicViewTest(ViewTestCase):
             "save": "Save Changes"
         }
 
-        # we expect this to be erroring here because this event does have a pricelist, but we're trying to add a service that isn't in the pricelist
-        self.assertContains(self.client.post(reverse("events:new"), valid_data), "Select a valid choice. That choice is not one of the available choices.", status_code=400)
-        self.assertFalse(models.Event2019.objects.filter(event_name="New Event").exists())
-
-        # we can fix this by adding the service to the pricelist
-        models.ServicePrice.objects.create(service=service, pricelist=pricelist1, cost=10)
-        self.assertRedirects(self.client.post(reverse("events:new"), valid_data), reverse("events:detail", args=[4]))
-
-        self.assertTrue(models.Event2019.objects.filter(event_name="New Event").exists())
+        # Services aren't on the form: any sent are ignored, and the new event goes on to its services page
+        self.assertRedirects(self.client.post(reverse("events:new"), valid_data), reverse("events:services", args=[4]))
+        made = models.Event2019.objects.get(event_name="New Event")
+        self.assertFalse(made.serviceinstance_set.exists())
 
     def test_automatic_combo_discount(self):
         self.setup()
@@ -203,20 +198,30 @@ class EventBasicViewTest(ViewTestCase):
             "save": "Save Changes"
         }
 
+        self.user.user_permissions.add(Permission.objects.get(codename="adjust_event_charges"))
+        self.assertRedirects(self.client.post(reverse("events:new"), valid_data), reverse("events:services", args=[4]))
+        event = models.Event2019.objects.get(event_name="New Event")
+        services_page = reverse("events:services", args=[event.pk])
+
+        def add(category, service, lines):
+            """Add one service on the services page, keeping the lines already booked."""
+            data = {}
+            for each in (lighting, sound):
+                data.update({'new_%d-TOTAL_FORMS' % each.pk: 0, 'new_%d-INITIAL_FORMS' % each.pk: 0})
+            for line in lines:
+                data.update({'line_%d_service' % line.pk: line.service_id, 'line_%d_detail' % line.pk: '',
+                             'line_%d_order' % line.pk: line.order})
+            data.update({'new_%d-TOTAL_FORMS' % category.pk: 1, 'new_%d-0-service' % category.pk: service.pk})
+            self.client.post(services_page, data)
+
         # discount requires both sound and lighting, but only lighting so far, so no automatic discount
-        self.assertRedirects(self.client.post(reverse("events:new"), valid_data), reverse("events:detail", args=[4]))
-        self.assertTrue(models.Event2019.objects.filter(event_name="New Event").exists())
-        self.assertFalse(models.Event2019.objects.get(event_name="New Event").applied_discounts.exists())
-        
-        valid_data["event_name"] = "Second New Event"
-        valid_data["serviceinstance_set-TOTAL_FORMS"] = 2
-        valid_data["serviceinstance_set-1-service"] = str(sound_service.pk)
-        valid_data["serviceinstance_set-1-detail"] = "sound service"
+        add(lighting, lighting_service, [])
+        self.assertFalse(event.applied_discounts.exists())
 
         # event now has services in all of the required categories, so the discount should automatically apply
-        self.assertRedirects(self.client.post(reverse("events:new"), valid_data), reverse("events:detail", args=[5]))
-        self.assertTrue(models.Event2019.objects.filter(event_name="Second New Event").exists())
-        self.assertTrue(models.Event2019.objects.get(event_name="Second New Event").applied_discounts.contains(combo_discount))
+        add(sound, sound_service, list(event.serviceinstance_set.all()))
+        self.assertEqual(event.serviceinstance_set.count(), 2)
+        self.assertTrue(event.applied_discounts.contains(combo_discount))
 
     def test_edit(self):
         self.setup()
@@ -333,16 +338,14 @@ class EventBasicViewTest(ViewTestCase):
         self.e3.refresh_from_db()
         self.assertEqual((self.e3.event_name, self.e3.pricelist), ("Edited Event", pricelist2))
 
-    def test_services_need_permission_to_change_charges(self):
-        """ Being able to open the edit page doesn't let someone change the services, which set the price. """
+    def test_the_edit_page_leaves_services_alone(self):
+        """ Services have their own page: the edit page neither shows nor changes them. """
         self.setup()
         service = ServiceFactory.create()
         booked = models.ServiceInstance.objects.create(event=self.e3, service=service, detail="As asked")
         data = {
             "serviceinstance_set-TOTAL_FORMS": 1,
             "serviceinstance_set-INITIAL_FORMS": 1,
-            "serviceinstance_set-MIN_NUM_FORMS": 0,
-            "serviceinstance_set-MAX_NUM_FORMS": 1000,
             "serviceinstance_set-0-id": str(booked.pk),
             "serviceinstance_set-0-service": str(service.pk),
             "serviceinstance_set-0-detail": "Changed",
@@ -350,19 +353,11 @@ class EventBasicViewTest(ViewTestCase):
             "save": "Save Changes"
         }
         url = reverse('events:edit', args=[self.e3.pk])
-        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
-
-        response = self.client.get(url)
-        self.assertNotIn('services_formset', response.context)
-        self.assertContains(response, "As asked")
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_events", "adjust_event_charges")))
+        self.assertNotContains(self.client.get(url), "As asked")
         self.client.post(url, data)
         booked.refresh_from_db()
         self.assertEqual(booked.detail, "As asked")
-
-        self.user.user_permissions.add(Permission.objects.get(codename="adjust_event_charges"))
-        self.assertRedirects(self.client.post(url, data), reverse('events:detail', args=[self.e3.pk]))
-        booked.refresh_from_db()
-        self.assertEqual(booked.detail, "Changed")
 
     def test_edit_page_hides_a_hidden_event(self):
         self.setup()
@@ -885,15 +880,16 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("events:reports:new", args=[self.e.pk])))
+        # Until your own is in, Add report is your own page, which also asks whose it is
+        self.assertRedirects(self.client.get(reverse("events:reports:new", args=[self.e.pk])),
+                             reverse("my:report", args=[self.e.pk]))
 
         # Test valid data
         valid_data = {
             "crew_chief": str(self.user.pk),
             "report": "There was food at this event!",
-            "save": "Save Changes"
         }
-        self.assertRedirects(self.client.post(reverse("events:reports:new", args=[self.e.pk]), valid_data),
+        self.assertRedirects(self.client.post(reverse("my:report", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
 
     def test_ccr_edit(self):
@@ -909,7 +905,6 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.report.crew_chief = self.user
         self.report.report = "There was no food"
         self.report.save()
 
@@ -917,9 +912,7 @@ class EventBasicViewTest(ViewTestCase):
 
         # Test valid input
         valid_data = {
-            "crew_chief": str(self.user.pk),
             "report": "Ok...there was some food. But it wasn't very good.",
-            "save": "Save Changes"
         }
         self.assertRedirects(self.client.post(reverse("events:reports:edit", args=[self.e.pk, self.report.pk]),
                                               valid_data), reverse("events:detail", args=[self.e.pk]) + "#reports")

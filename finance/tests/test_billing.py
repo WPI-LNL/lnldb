@@ -856,8 +856,8 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         self.assertContains(response, '-$80.00')
         self.assertContains(response, '$720.00')
         # The rental carrying LNL's fee, then the fee, then the rest: whatever order they were added in
-        self.assertLess(body.index('Projector hire'), body.index('LNL Rental Fee'))
-        self.assertLess(body.index('LNL Rental Fee'), body.index('Screen hire'))
+        self.assertLess(body.index('Projector hire'), body.index('LNL Sub-rental Fee'))
+        self.assertLess(body.index('LNL Sub-rental Fee'), body.index('Screen hire'))
         self.assertContains(response, '$49.99')
         self.assertContains(response, '$463.32')
         # A credit is written the way the 2025 invoice writes a discount
@@ -876,7 +876,7 @@ class MultiBillInvoiceDrawingTests(ViewTestCase):
         self.bill.events.add(priced_event('Activities Fair', '40.00', org=self.socomm, is_sga_funded=True))
         response = self.html()
         self.assertContains(response, '<span class="sga-funded">SGA-funded</span>')
-        self.assertContains(response, 'charged only for rentals and additional fees')
+        self.assertContains(response, 'charged only for sub-rentals and additional fees')
 
     def test_the_bills_own_page_alone_unless_it_says_otherwise(self):
         pages = PdfReader(BytesIO(self.pdf().content)).pages
