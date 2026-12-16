@@ -1661,7 +1661,8 @@ span.flatpickr-weekday {
 }
 
 /* The name, wrapped by lnl.js, and the × after it. */
-.lnl-picker-name { min-width: 0; overflow-wrap: anywhere; }
+/* break-word, not anywhere: a table must not shrink a picker's column to one letter. */
+.lnl-picker-name { min-width: 0; overflow-wrap: break-word; }
 .lnl-picker-remove {
     display: inline-flex;
     flex: none;
@@ -1734,6 +1735,7 @@ span.flatpickr-weekday {
 .lnl-lines .form-control, .lnl-lines .form-select { display: block; width: 100%; min-width: 7rem; padding-top: 1px; padding-bottom: 1px; }
 .lnl-lines textarea.form-control { min-width: 12rem; }
 .lnl-lines .lnl-picker-one .results_on_deck > div { padding-top: 1px; padding-bottom: 1px; }
+.lnl-lines .lnl-picker { min-width: 12rem; }
 .lnl-lines .lnl-split-datetime { flex-wrap: nowrap; gap: .375rem; }
 .lnl-lines .lnl-split-datetime > input { flex: none; }
 .lnl-lines .lnl-split-datetime > :is(.lnl-when-date, input[type="date"]) { width: 11.25rem; }
