@@ -1,0 +1,76 @@
+# Emails: one new look, and the letters edited by their officers
+
+## Goal
+
+Every email the site sends shares `site_tmpl/emails/email_base.html`, an old mail-builder template: fixed-width spacer tables, social icons loaded from icons8.com that show as broken boxes when images are blocked (Outlook's default), placeholder image blocks nobody uses, 13px grey text, and styles in a `<style>` block that some mail clients drop. Templates fill it in differently. The welcome email doesn't use the padded content wrapper at all, so its text runs to the edge of the card in browser-blue links.
+
+The words are a problem too. The longer messages people actually read (the welcome email, the first-time crew chief resources, the survey) are written in templates or Python code, so changing a room, an address or a sentence needs a code push. The project rule is that what people may want to change is data, not code.
+
+So this plan:
+
+1. Gives every email one refreshed look on a new base, keeping LNL's identity.
+2. Makes the **letters** editable on the site, each by the officer it belongs to, with a preview and a test send.
+
+## What is there now
+
+The text of each email comes from one of three places:
+
+- **In templates** (`site_tmpl/emails/`, `site_tmpl/finance/emails/`): welcome, crew chief or crew added (`email_ccadd`, with the first-time crew chief resources), report reminder, post-event survey, bill (`email_billing`), meeting notice and crew chief meeting notice, client transfer, self-service request, events starting or ending (off), the Treasurer's billing digest.
+- **In Python**:
+  - every status notice, among them the client's "We can't do your event" and "Event cancelled" (`events/notices.py`)
+  - event edited (`events/views/mkedrm.py`)
+  - attachments changed and Workday info received or updated (`events/views/flow.py`)
+  - PIT requested and scheduled (`projection/views.py`)
+  - meeting invites (`meetings/views.py`, on `email_basic`)
+  - the crew and exec messages from `events/tell.py`
+- **Typed by an officer each time, from a default:**
+  - the bill's subject and message (`email_billing_subject.txt` and `email_billing_message.txt`, and finance's `multibill_*`)
+  - the meeting notice's message
+
+Every HTML email extends `email_base.html`. `emails.generators.DefaultLNLEmailGenerator` renders `<name>.txt` and `<name>.html`, and its subclasses add an event's details. `email_selfmember` is unused (its generator is commented out).
+
+## Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| E1 | **Refresh the look, don't redesign it.** The identity stays: a black band with LNL in yellow, the message on white, and a black footer. The base is rebuilt cleanly: proper margins on every side; 15px text and a 20px title in near-black on white; one button style; one "details" block for an event's name, place, times and link; links underlined in one blue; the footer has the club's address, a contact link and the opt-out where it applies. No images loaded from other sites. The social links become text links in the footer, or go. Fluid up to 680px with the Outlook table around it (`docs/reference/emails.rst`, "Email layout"). (Maintainer's choice, 2026-12-16.) | 2026-12-16 |
+| E2 | **Styles are written inline** on each element of the shared pieces (`style="..."`), because Gmail, Outlook and phone clients each drop some of a `<style>` block. The few rules that can only live in `<style>` (the phone width, dark mode hints) stay there as extras. Each email's own template uses the shared pieces (template includes or tags for the title, paragraph, button, details block and list) instead of writing styles, so the look lives in one place. No CSS-inlining package is added. | 2026-12-16 |
+| E3 | **Always light**, as `DESIGN.md` says for emails: white message, dark text. The header is black with yellow text, which reads in a mail client's dark mode too. `color-scheme: light` is declared so clients that honour it don't invert the colours. | 2026-12-16 |
+| E4 | **The plain-text part is real text**, kept in step with the HTML: the same words, links written out, and no HTML entities or empty template lines. | 2026-12-16 |
+| E5 | **Which emails are editable: the letters** (maintainer's choice). These are the longer, mostly fixed messages a person reads: the welcome email, the first-time crew chief resources in the crew chief email, the post-event survey, the report reminder, the client's "We can't do your event" and "Event cancelled" notices, and the bill's default subject and message (single and multi-bill). Short automatic notices (event edited, attachments changed, Workday info, PIT requests, status notices to crew and exec, meeting invites, start and end) keep their words in code and only take the new look. | 2026-12-16 |
+| E6 | **A letter is a row**, `emails.Letter`: a fixed key (which letter), a subject, a body in Markdown, and who changed it last and when, registered with django-reversion so every edit is kept and can be put back. The list of keys, the placeholders each one offers, and who may edit it are in code, because code decides when a letter is sent and what it knows. The words are data. A data migration seeds each row with today's wording, tidied up. If a row is missing, a copy of that wording kept in code is sent, so a letter never fails to go out. | 2026-12-16 |
+| E7 | **Placeholders, not template code.** A body uses `{first_name}`, `{event}`, `{meetings}` and the like, from the list its key offers, filled by a small substitution of our own, never Django's template engine. An officer can't break an email or reach data through it. Saving with a placeholder the letter doesn't know, or without one it needs (say `{meetings}` in the welcome email), is a warning that can be saved past, not a refusal ("hard to get wrong, never impossible"). A placeholder that fills a list, such as `{meetings}`, puts a real list in the HTML and dashes in the text. | 2026-12-16 |
+| E8 | **Each letter is edited with its owner** (maintainer's choice), on a page under that officer's tab with that area's permission: the welcome email on the Secretary tab (`accounts.change_membership`, as the tab is); the crew chief, survey, report reminder and client notices with events (the VP's); the bill's message with finance (the Treasurer's). The exact tab and permission for each are settled in the phase that moves it. One shared editor does it all: the subject, the body, the placeholders it offers, a live preview in the real layout with invented data, "Send me a test" to the editor's own address, and the history with "put this one back". | 2026-12-16 |
+| E9 | **Greeting by first name.** Letters greet `{first_name}` (the nickname if one is set, else the first name), never `str(user)`. Today that prints the full name with the nickname in quotes. | 2026-12-16 |
+| E10 | **Email addresses are `mailto:` links** in emails, not Outlook-on-the-web links, which only work for someone signed in to WPI's Outlook in a browser. | 2026-12-16 |
+
+## Phases
+
+### Phase 1: the new look
+
+- Write the new `email_base.html` and the shared pieces (E1 to E3).
+- Move every HTML email onto them and tidy every text part (E4). Remove `email_selfmember` and the unused placeholder blocks.
+- Fix the welcome email's margins, greeting (E9) and links (E10).
+- Add a preview page that renders each email with invented data, for whoever can edit emails or `is_superuser`, so a change can be looked at without sending.
+- Tests:
+  - every email renders, HTML and text
+  - no image or style is loaded from another site
+  - no fixed pixel width wider than a phone
+  - the opt-out link is right (#995)
+- Check the pictures at desktop and phone width, and in Outlook's no-`<style>` case: render with the `<style>` block taken out.
+- Update `DESIGN.md` ("Emails and PDFs") and `docs/reference/emails.rst`.
+
+### Phase 2: editable letters, starting with the welcome email
+
+- Add `emails.Letter` and its migration, the substitution, the warnings, and the shared editor with preview, test send and history (E6 to E8).
+- The welcome email becomes the first letter, edited from a *Welcome email* view on the Secretary tab. `{meetings}` is filled from the term's meetings (plan [term-meetings.md](term-meetings.md)).
+- Write help for the Secretary in `docs/help/`.
+
+### Phase 3: the other letters
+
+- Move the first-time crew chief resources, the survey, the report reminder, the client's declined and cancelled notices, and the bill's default message onto `Letter`, each on its owner's page (E8).
+- The client notices still go through `events/notices.py`, whose rows take their subject and body from the letter instead.
+
+## Progress
+
+- 2026-12-16: plan written with the maintainer's choices (E1, E5, E8). Nothing built.
