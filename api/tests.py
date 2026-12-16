@@ -12,7 +12,6 @@ from accounts.models import Officer
 from events.tests.generators import UserFactory, Event2019Factory, term_around
 from events.models import OfficeHour, Building, Location, Term
 from data.models import Notification, ResizedRedirect
-from pages.models import Page
 import zoneinfo
 import logging
 
@@ -266,7 +265,7 @@ class APIViewTest(ViewTestCase):
         self.assertEqual(self.client.get("/api/v1/events", {"id": "1"}).content.decode('utf-8'), name_response)
 
     def test_sitemap_endpoint(self):
-        # Check that we get 204 if there are no redirects or page links to return
+        # Check that we get 204 if there are no redirects to return
         self.assertOk(self.client.get('/api/v1/sitemap'), 204)
 
         request = RequestFactory()
@@ -275,27 +274,12 @@ class APIViewTest(ViewTestCase):
         ResizedRedirect.objects.create(name='Welcome Page', site=main_site, old_path='/test2/',
                                        new_path=reverse('index'), sitemap=True)
 
-        Page.objects.create(title='Test Page', slug='test-page', body='<h1>Hello world</h1>')
-        Page.objects.create(title='Another Test Page', slug='another-test-page', body='<h1>Another page</h1>',
-                            sitemap=True, sitemap_category='Test Pages')
-
-        # Test default response: all public redirects and pages
-        default_response = '[{"title":"Another Test Page","path":"another-test-page","category":"Test Pages"},' \
-                           '{"title":"Welcome Page","path":"test2/","category":"Redirects"}]'
-
-        self.assertEqual(self.client.get('/api/v1/sitemap').content.decode('utf-8'), default_response)
-
-        # Test response with pages only
-        pages_only = '[{"title":"Another Test Page","path":"another-test-page","category":"Test Pages"}]'
-
-        self.assertEqual(self.client.get('/api/v1/sitemap', {'type': 'page'}).content.decode('utf-8'), pages_only)
-
-        # Test response with redirects only
+        # Only the redirects marked for the sitemap; the static website reads these for its "Redirects" links
         redirects_only = '[{"title":"Welcome Page","path":"test2/","category":"Redirects"}]'
-
+        self.assertEqual(self.client.get('/api/v1/sitemap').content.decode('utf-8'), redirects_only)
         self.assertEqual(self.client.get('/api/v1/sitemap', {'type': 'redirect'}).content.decode('utf-8'),
                          redirects_only)
 
-        # Test filter by category
+        # Custom pages moved to the static website: asking for pages, or for a category, finds nothing
+        self.assertOk(self.client.get('/api/v1/sitemap', {'type': 'page'}), 204)
         self.assertOk(self.client.get('/api/v1/sitemap', {'category': 'Events'}), 204)
-        self.assertEqual(self.client.get('/api/v1/sitemap', {'category': 'test'}).content.decode('utf-8'), pages_only)

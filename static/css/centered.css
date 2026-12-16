@@ -1,4 +1,5 @@
-/* Full-screen centred pages (base_centered.html): onboarding screens, account and support forms. */
+/* Full-screen centred pages (base_centered.html): login, the new member welcome and wizard, the account forms, the
+   scope request, maintenance and the error pages. */
 
 .lnl-centered .lnl-centered-bar {
     background-color: var(--lnl-navbar);
@@ -98,3 +99,31 @@
 /* The onboarding column, and an app's icon on the access request screen. */
 .lnl-centered .lnl-onboard-page { max-width: 700px; }
 .lnl-centered .lnl-scope-icon { max-width: 35%; border-radius: 5px; }
+
+/* A box in the middle of the window, with LNL's mark on top: login, maintenance and the error pages. */
+.lnl-centered .lnl-centered-box {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+}
+.lnl-centered .lnl-centered-box-inner { max-width: 34rem; }
+.lnl-centered .lnl-centered-mark { width: 4.5rem; height: 4.5rem; margin-bottom: 1.5rem; }
+
+/* The login page: a card, over LOGIN_BACKGROUND's picture when there is one. */
+.lnl-centered .lnl-login { background-position: top; background-size: cover; background-repeat: no-repeat; }
+.lnl-centered .lnl-login-card { width: 100%; max-width: 24rem; }
+/* Sign in with Microsoft: the site's main button, with Microsoft's four squares on a white tile so their colours read
+   on the blue (Microsoft's guidelines ask for the logo on white or light grey). */
+.lnl-centered .lnl-login-sso { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
+.lnl-centered .lnl-login-sso-mark { display: inline-flex; padding: 0.2rem; border-radius: 0.2rem; background-color: var(--bs-white); }
+.lnl-centered .lnl-login-sso-mark img { width: 1rem; height: 1rem; }
+.lnl-centered .lnl-login .asteriskField { display: none; }
+
+/* Maintenance: two gears turning slowly, the small one the other way. Still for anyone who asks for less motion. */
+.lnl-centered .lnl-maintenance-icons { display: flex; justify-content: center; align-items: flex-end; }
+.lnl-centered .lnl-spin { display: inline-block; animation: lnl-spin 10s linear infinite; }
+.lnl-centered .lnl-spin-back { animation-duration: 6s; animation-direction: reverse; }
+@keyframes lnl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lnl-centered .lnl-spin { animation: none; } }

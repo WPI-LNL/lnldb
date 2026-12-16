@@ -96,7 +96,6 @@ Table of Contents
    reference/inventory
    reference/meetings
    reference/members
-   reference/pages
    reference/pdfs
    reference/projection
    reference/slack

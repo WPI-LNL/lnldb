@@ -284,7 +284,6 @@ TEMPLATES = [{
             'data.context_processors.revision',
             'data.context_processors.analytics',
             'data.navigation.shell',
-            'processors.navs',
         ],
         'debug': DEBUG
     },

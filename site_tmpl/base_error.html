@@ -1,45 +1,19 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en">
-    <head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-		<meta name="robots" content="noindex">
-        {% if status %}
-		<title>{{ status }} - {{ error_message }}</title>
-        {% else %}
-        <title>Whoops!</title>
-        {% endif %}
-        <base href="/">
-        {% include 'partials/_vendor_assets.html' with public=True %}
-        <link rel="stylesheet" href="assets/css/main.css">
-        <link rel="stylesheet" href="{% static 'css/public.css' %}">
-        {% if styles %}<style>{{ styles }}</style>{% endif %}
-		<!-- Fav and touch icons -->
-		<link rel="shortcut icon" href="assets/ico/favicon.ico">
-		<link rel="apple-touch-icon-precomposed" sizes="144x144" href="assets/ico/apple-touch-icon-144-precomposed.png">
-		<link rel="apple-touch-icon-precomposed" sizes="114x114" href="assets/ico/apple-touch-icon-114-precomposed.png">
-		<link rel="apple-touch-icon-precomposed" sizes="72x72" href="assets/ico/apple-touch-icon-72-precomposed.png">
-		<link rel="apple-touch-icon-precomposed" href="assets/ico/apple-touch-icon-57-precomposed.png">
-	</head>
-	<body>
-		<header>
-			<div id="system-alert"></div>
-			<nav id="main-nav" class="navbar mb-4 justify-content-between">
-				<h1 class="h3 lnl-public-brand"><img id="brand" src="assets/ico/LNL-logo-transparent.png" onclick="window.location.href='/';" alt="LNL Logo"/></h1>
-                <h2 class="h6 lnl-public-tagline">WPI Lens and Lights</h2>
-			</nav>
-			<div class="pt-5 pb-4"></div>
-		</header>
-        <section class="bg-dark lnl-public-error">
-            <div id="system-spacer"></div>
-            <div class="pt-5 pb-4"></div>
-            <br>
-            <div class="container" id="alert"></div>
-            <div class="container mt-4 pb-4 text-white">
-		    {% block content %}
-            {% endblock %}
-            <p class="ps-2">{% if status %}{{ status }} - {% endif %}{{ error_message }}</p>
-            </div>
-        </section>
-	</body>
-</html>
+{% extends 'base_centered.html' %}
+{% load static %}
+{% comment %}
+    The 403, 404 and 405 pages: LNL's mark, the page's message (block "error") and the status underneath, in the middle
+    of the window. data/views.py renders them with status and error_message.
+{% endcomment %}
+
+{% block title %}{% if status %}{{ status }} {{ error_message }}{% else %}Whoops!{% endif %} | WPI Lens and Lights{% endblock %}
+{% block extras %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+    <main class="lnl-centered-box">
+        <div class="lnl-centered-box-inner text-center">
+            <img class="lnl-centered-mark" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" draggable="false">
+            {% block error %}{% endblock %}
+            {% if status %}<p class="small text-body-secondary mt-4 mb-0">{{ status }} &middot; {{ error_message }}</p>{% endif %}
+        </div>
+    </main>
+{% endblock %}

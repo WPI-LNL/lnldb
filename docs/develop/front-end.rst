@@ -23,9 +23,18 @@ Folder                         What it is for
 =============================  =====================================================================================
 
 ``site_tmpl/partials/_vendor_assets.html`` loads them, in that order, and every base template includes it:
-``base.html`` (the members' app), ``base_static.html`` and ``base_error.html`` (the public pages) and
-``base_centered.html`` (the full-screen onboarding, account and support screens). A page never loads its own copy of a
-library; ``data/tests/test_front_end.py`` fails if one does, or if Bootstrap 3 or 4 markup comes back.
+``base.html`` (the members' app) and ``base_centered.html`` (the full-screen pages: login, the new member welcome and
+wizard, the account forms, maintenance, and the error pages through ``base_error.html``). Both take their icons from
+``partials/_icons.html``. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one
+does, or if Bootstrap 3 or 4 markup comes back.
+
+Nothing comes from the public website. Its files live under ``/assets/``, which production serves beside LNLDB from the
+static site's own repository; a dev server doesn't, and LNLDB must not need it. Every icon, logo and style is in
+``static/``, and the tests fail on a link to ``/assets/``.
+
+With ``DEBUG`` on, Django shows its own debug pages for a 404 and a 500. To look at LNLDB's instead, open
+``/__errors__/403/``, ``/__errors__/404/``, ``/__errors__/405/`` or ``/__errors__/500/``
+(``data.views.error_preview``). Those addresses only exist while ``DEBUG`` is on.
 
 The Markdown editor (django-easymde, ``EASYMDE_OPTIONS`` in the settings) would fetch Font Awesome from a CDN for its
 toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the toolbar's ``fa-*`` classes with Bootstrap
@@ -61,11 +70,6 @@ Our own styles and scripts
     Page styles for the app, for finance and for ``base_centered.html``. ``finance.css`` holds only what no other page
     has (the queue's rows, the burndown bars, the bulk bar); its panels, tiles, tables and tags are the shared ones.
 
-``static/css/public.css``
-    What LNLDB adds to the pages framed like the public website (``base_static.html`` and ``base_error.html``: the
-    login page, error pages, public pages kept in the database). Those pages take their look from
-    the public site's own ``assets/css/main.css`` and do not load ``lnl-theme.css``.
-
 ``static/js/lnl.js``
     The colour-mode switch, keeping the open tab in the URL, tooltips and popovers, and ``lnlThemeCharts()``, which
     gives Chart.js the mode's colours.
@@ -86,7 +90,6 @@ To keep a page working in both modes:
   fits, add one there with a value for both modes. A colour written anywhere else fails the tests.
 - A canvas or plugin that can't read CSS can ask for a token with ``lnlCssVar('--lnl-...')``, and listen for the
   ``lnl:theme`` event, which ``lnl.js`` sends on ``document`` whenever the mode changes.
-- The public pages pass ``public=True`` to ``_vendor_assets.html`` and always stay light.
 
 
 Printing

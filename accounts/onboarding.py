@@ -1,17 +1,28 @@
-"""The new member wizard's forms."""
+"""The new member's welcome page and profile wizard: their details, contact information and, if they ask for texts, a
+code sent to their phone to check the number. Home sends a new member here once (``events/views/indices.py``)."""
+from random import randint
+
 from crispy_forms.bootstrap import AppendedText
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Div, Field, HTML, Layout, Row
 from django import forms
-from django.core.validators import MinLengthValidator, MaxLengthValidator
-from django.core.exceptions import ValidationError
-from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxLengthValidator, MinLengthValidator
+from django.http import HttpResponseRedirect
+from django.shortcuts import render, reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
+from formtools.wizard.views import SessionWizardView
 
-from accounts.models import carrier_choices, PhoneVerificationCode
-from accounts.ldap import get_student_id
+from emails.generators import generate_sms_email
+from helpers.mixins import LoginRequiredMixin
+
+from .ldap import get_student_id
+from .models import PhoneVerificationCode, carrier_choices
 
 
 def _section(title):
@@ -170,3 +181,123 @@ class SMSVerificationForm(forms.Form):
     def save(self):
         code = PhoneVerificationCode.objects.get(user=self.user)
         code.delete()
+
+
+# --- The pages ----------------------------------------------------------------------------------------------------
+
+@login_required
+def new_member_welcome(request):
+    """ Welcome message for new members that kicks off the onboarding process """
+    context = {
+        'format': 'title',
+        'page': {
+            'inverted': True,
+            'title': 'Welcome to Lens&nbsp;and&nbsp;Lights!',
+            'subtitle': 'Let\'s finish getting you set up',
+            'btn_color': 'yellow',
+            'btn_txt': 'Get Started',
+            'skip_btn': True,
+            'skip_color': '#999',
+            'skip_href': reverse('home')
+        },
+        'next_href': reverse('accounts:onboarding-wizard')
+    }
+    return render(request, 'onboarding.html', context)
+
+
+class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
+    """The new member wizard: their details, contact information and, if they ask for texts, a code sent to their
+    phone to check the number."""
+    template_name = 'onboarding.html'
+    form_list = [OnboardingUserInfoForm, OnboardingContactInfoForm]
+
+    def get_form_instance(self, step):
+        self.instance_dict = {'0': self.request.user}
+        return super().get_form_instance(step)
+
+    def get_form_initial(self, step):
+        if settings.SYNC_STUDENT_ID:
+            self.initial_dict = {
+                '0': {'student_id': get_student_id(self.request.user.username)},
+                '1': {'phone': self.request.user.phone}
+            }
+        else:
+            self.initial_dict = {'1': {'phone': self.request.user.phone}}
+        return super().get_form_initial(step)
+
+    def get_form_kwargs(self, step=None):
+        if self.request.user.addr and step == '1':
+            return {'has_address': True}
+        elif step == '1':
+            return {'has_address': False}
+        if step == '2':
+            return {'user': self.request.user}
+        return {}
+
+    def process_step(self, form):
+        if self.steps.current == '1':
+            # The contact step.
+            sms_enabled = form.cleaned_data['sms']
+            self.request.user.phone = form.cleaned_data['phone']
+
+            # No phone number, no texts.
+            if form.cleaned_data['phone'] in [None, '']:
+                sms_enabled = 'False'
+            if sms_enabled == 'True':
+                self.request.user.carrier = form.cleaned_data['carrier']
+            else:
+                self.request.user.carrier = ''
+            self.request.user.save()
+
+            # Add the code step if they want texts, or take it out if they changed their mind.
+            end = len(self.form_list)
+            exists = False
+            for i in range(end):
+                if self.form_list[str(i)] == SMSVerificationForm:
+                    exists = True
+                    if sms_enabled == 'False':
+                        del self.form_list[str(i)]
+            if sms_enabled == 'True':
+                if not exists:
+                    self.form_list[str(end)] = SMSVerificationForm
+
+                # Text them a six-digit code, replacing any earlier one.
+                code = randint(100000, 999999)
+                message = {
+                    "user": self.request.user,
+                    "message": str(code) + "\nUse this code for LNL verification"
+                }
+                email = generate_sms_email(message)
+                email.send()
+                existing_code = PhoneVerificationCode.objects.filter(user=self.request.user).first()
+                if existing_code:
+                    existing_code.delete()
+                PhoneVerificationCode.objects.create(user=self.request.user, code=code)
+
+                # No texts until the code is confirmed: the carrier is cleared now and set again by the code step.
+                self.request.user.carrier = ''
+                self.request.user.save()
+        return self.get_form_step_data(form)
+
+    def done(self, form_list, **kwargs):
+        form_data = [form.cleaned_data for form in form_list]
+        contact_info = form_data[1]
+        for form in form_list:
+            form.save()
+        if contact_info['address'] or contact_info['city'] or contact_info['state']:
+            if contact_info['address'] and contact_info['line_2']:
+                line_1 = ', '.join([contact_info['address'], contact_info['line_2']])
+            else:
+                line_1 = contact_info['address'] + contact_info['line_2']
+            if contact_info['city'] and contact_info['state']:
+                line_2 = ', '.join([contact_info['city'], contact_info['state']])
+            else:
+                line_2 = contact_info['city'] + contact_info['state']
+            address = '\n'.join([line_1, line_2]).strip('\n')
+            self.request.user.addr = address
+        if contact_info['sms'] == 'True' and contact_info['phone']:
+            self.request.user.carrier = contact_info['carrier']
+        self.request.user.onboarded = True
+        self.request.user.save()
+        messages.success(self.request, 'Success! Your profile has been updated.')
+        return HttpResponseRedirect(reverse('home'))

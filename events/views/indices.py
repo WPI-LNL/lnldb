@@ -1,6 +1,6 @@
 """The front pages: the public landing page, Home (``admin``, after login), and the survey dashboard.
 
-Home is built from sections in ``events/home.py``; this view only sends new members through onboarding first.
+Home is built from sections in ``events/home.py``; this view only sends a new member to the welcome page first.
 """
 import datetime
 import os
@@ -18,7 +18,6 @@ from events import home
 from events.models import BaseEvent, SurveyQuestion
 from events.states import OVER
 from helpers.challenges import is_officer
-from pages.models import OnboardingScreen, OnboardingRecord
 
 
 def index(request):
@@ -34,13 +33,11 @@ def index(request):
 def admin(request, msg=None):
     """Home, the first page after login.
 
-    A new LNL member who hasn't been onboarded is sent to the new-member page first (on their first visit only), then
-    through each onboarding screen meant for them that they haven't seen yet. Each screen links back here, and the
-    referring address says which screen to mark as seen.
+    A new LNL member who hasn't been onboarded is sent to the new-member welcome page, on their first visit only. It
+    leads to the profile wizard (``accounts/onboarding.py``).
     """
     context = {'msg': msg}
 
-    referer = request.META.get('HTTP_REFERER', '')
     if not request.user.last_login:
         request.user.last_login = timezone.now()
         request.user.save()
@@ -48,20 +45,7 @@ def admin(request, msg=None):
             request.user.last_login > timezone.now() + timezone.timedelta(minutes=-1):
         request.user.last_login = timezone.now() + timezone.timedelta(minutes=-1)
         request.user.save()
-        return HttpResponseRedirect(reverse("pages:new-member"))
-    visited, created = OnboardingRecord.objects.get_or_create(user=request.user)
-    prev_page = referer.replace('/', '').split('onboarding')
-    try:
-        prev_screen = OnboardingScreen.objects.filter(slug=prev_page[1]).first()
-        if prev_screen:
-            visited.screens.add(prev_screen)
-    except IndexError:
-        pass
-    screens = OnboardingScreen.objects.filter(Q(users__in=[request.user]) | Q(groups__in=request.user.groups.all()))\
-        .exclude(id__in=visited.screens.all())
-    next_screen = screens.first()
-    if next_screen:
-        return HttpResponseRedirect(reverse('pages:onboarding-screen', args=[next_screen.slug]))
+        return HttpResponseRedirect(reverse("accounts:new-member"))
 
     # What this person can act on: see events/home.py for who sees what, and why,
     # and the admin's Home sections (data.HomeSection) for what is switched off or limited.

@@ -5,6 +5,7 @@ on the new discount system (the 2025 invoice), and finance's multi-bills through
 tests mock WeasyPrint, which needs cairo and pango; CI runs it for real.
 """
 import datetime
+import mimetypes
 import os
 from io import BytesIO
 
@@ -53,12 +54,12 @@ def link_callback(uri, rel):
 
 
 def url_fetcher(url):
-    """Lets WeasyPrint read local static and media files (``file://`` URLs) and nothing from the internet."""
+    """Lets WeasyPrint read local static and media files (``file://`` URLs) and nothing from the internet. It says what
+    kind of file each is: without that, WeasyPrint 52 hands a PNG to GDK-Pixbuf, which most Macs and some servers don't
+    have, and the logo is left out."""
     if url.startswith("file://"):
         path = link_callback(url[7:], "")
-        data = {}
-        data['file_obj'] = open(path, 'rb')
-        return data
+        return {'file_obj': open(path, 'rb'), 'mime_type': mimetypes.guess_type(path)[0]}
     else:
         raise Exception('Non-local files are not implemented for safety reasons')
 

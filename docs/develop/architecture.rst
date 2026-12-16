@@ -33,8 +33,6 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
    * - ``data``
      - What the whole site shares: navigation (``navigation.py``), search (``search.py``), Home's quick links and
        sections, template tags, the permission shim, redirects.
-   * - ``pages``
-     - Custom pages written in the admin, onboarding screens, the new member wizard.
    * - ``emails``
      - Building and sending emails (``generators.py``), and web versions of meeting notices.
    * - ``pdfs``
@@ -49,8 +47,9 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - Only a Snipe-IT client, kept so equipment checkout can be rebuilt on it.
    * - ``helpers``
      - View mixins, form widgets, reversion comments, test helpers.
-   * - ``spotify``
-     - Empty; kept until production applies the migration that drops its tables.
+   * - ``spotify`` and ``pages``
+     - Empty; kept until production applies the migrations that drop their tables. The public pages ``pages`` held
+       moved to the static website; its new member wizard is in ``accounts``.
 
 The project itself is ``lnldb/``: settings, the URL map, WSGI, and the date formats.
 
@@ -63,7 +62,8 @@ From address to page
   ``/db/members/`` and so on. ``/db/`` itself is Home.
 - ``/my/...`` is a person's own pages (their events, workorders, Preferences).
 - ``/list/`` is the calendars, ``/api/`` the public API, ``/admin/`` Django's admin.
-- ``/<slug>/`` is a custom page from the admin. It is the last pattern, so it never hides another page.
+- The public website (the club's pages, its pictures and styles under ``/assets/``) is a separate static site in its
+  own repository, served beside this one in production. LNLDB never loads anything from it.
 
 Most views are functions. Each checks permission itself (see below), builds a context, and renders a template from
 ``site_tmpl/``. Every members' page extends ``base.html``, which draws the app shell: the top bar, the area's tab row,

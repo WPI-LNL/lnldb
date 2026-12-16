@@ -157,6 +157,16 @@ class FrontEndTests(SimpleTestCase):
                     found.append(rel)
         self.assertEqual(found, [])
 
+    def test_nothing_comes_from_the_public_websites_folder(self):
+        """ /assets/ is the static website's folder. Production serves it beside LNLDB, a dev server doesn't, and LNLDB
+        must work without it: icons, logos and styles come from static/. """
+        found = []
+        for path, rel in our_templates():
+            with open(path, encoding='utf-8') as f:
+                if re.search(r"""(?:href|src)=["']?/?assets/""", f.read()):
+                    found.append(rel)
+        self.assertEqual(found, [])
+
     def test_every_static_file_a_template_names_exists(self):
         """ A deleted script fails quietly: the page still opens, without what the script did. """
         found = []
@@ -180,7 +190,7 @@ class FrontEndTests(SimpleTestCase):
         self.assertEqual(found, [])
 
     def test_every_base_template_uses_the_shared_include(self):
-        for name in ('base.html', 'base_static.html', 'base_error.html', 'base_centered.html'):
+        for name in ('base.html', 'base_centered.html'):
             with open(os.path.join(TEMPLATES, name), encoding='utf-8') as f:
                 self.assertIn("partials/_vendor_assets.html", f.read(), name)
 
@@ -225,7 +235,7 @@ class FrontEndTests(SimpleTestCase):
         """ A comment that closes without opening turns the text before it into a selector, and the browser drops
         the rule that follows it without a word. """
         found = []
-        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'public.css'):
+        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css'):
             with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
                 body = re.sub(r'/\*.*?\*/', ' ', f.read(), flags=re.S)
             if '*/' in body or '/*' in body:
@@ -245,9 +255,6 @@ class FrontEndTests(SimpleTestCase):
         self.assertEqual(found, [])
 
 
-#: The pages framed like the public website (base_static.html, base_error.html), which keep the public site's look:
-#: LNL yellow buttons belong to it.
-PUBLIC_PAGES = {'registration/login.html', '403.html'}
 
 
 class DesignRuleTests(SimpleTestCase):
@@ -295,8 +302,6 @@ class DesignRuleTests(SimpleTestCase):
         colour = re.compile(r'(?<![\w-])btn-(?:success|warning|info|outline-success|outline-warning|outline-info)(?![\w-])')
         found = []
         for path, rel in our_templates():
-            if rel in PUBLIC_PAGES:
-                continue
             with open(path, encoding='utf-8') as f:
                 text = f.read()
             for value in class_values(text):
@@ -318,7 +323,7 @@ class DesignRuleTests(SimpleTestCase):
         """ Purple means Projection (DESIGN.md, "The two sides"), and comes from --lnl-projection. """
         purple = re.compile(r'#(?:6f42c1|c3aef0)\b', re.IGNORECASE)
         found = []
-        for name in ('local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'public.css'):
+        for name in ('local_styles.css', 'finance.css', 'centered.css', 'survey.css'):
             with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
                 if purple.search(f.read()):
                     found.append(name)
@@ -380,7 +385,7 @@ class DesignRuleTests(SimpleTestCase):
         """ A size is a step of the scale (--lnl-fs-*), or in rem or em, so it grows with a reader's larger default
         font. A size in pt or px does neither. """
         found = []
-        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css', 'public.css'):
+        for name in ('lnl-theme.css', 'local_styles.css', 'finance.css', 'centered.css', 'survey.css'):
             with open(os.path.join(REPO, 'static', 'css', name), encoding='utf-8') as f:
                 if re.search(r'font-size:\s*[\d.]+p[tx]', f.read()):
                     found.append(name)
@@ -440,7 +445,6 @@ class ColourTests(SimpleTestCase):
     #: A hex colour, or rgb() and hsl() with figures in them. Black see-through shadows are the one kind left as figures.
     WRITTEN = re.compile(r'#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|'
                          r'(?:rgb|hsl)a?\(\s*(?!0\s*,\s*0\s*,\s*0\s*,)[\d.]', re.IGNORECASE)
-    #: public.css dresses the pages in the public website's frame, which have its look and no dark mode.
     STYLESHEETS = ('local_styles.css', 'finance.css', 'centered.css', 'survey.css')
 
     @staticmethod

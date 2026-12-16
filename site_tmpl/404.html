@@ -1,10 +1,8 @@
 {% extends 'base_error.html' %}
 
-{% block content %}
-    <div class="p-5 mb-4 rounded-3 lnl-error-card">
-        <h1>What are you looking for?</h1>
-        <p>There does not seem to be a page here. If you typed in a url (or used a bookmark), try going to our
-            <a href="/">homepage</a>, otherwise go back and try again.</p>
-        <p>If you believe this to be in error, please contact our <a href="mailto:lnl-w@wpi.edu">Webmaster</a>. </p>
-    </div>
+{% block error %}
+    <h1 class="h3">What are you looking for?</h1>
+    <p>There's no page here. If you typed the address or used a bookmark, start again from LNLDB home; otherwise go back
+        and try again. If you think that's a mistake, tell our <a href="mailto:lnl-w@wpi.edu">Webmaster</a>.</p>
+    <a class="btn btn-primary" href="{% url "home" %}">LNLDB home</a>
 {% endblock %}

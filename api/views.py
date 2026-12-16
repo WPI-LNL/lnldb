@@ -23,9 +23,8 @@ from events.models import Event2019, Location
 from events.visibility import public
 from events.states import BEFORE_REVIEW
 from data.models import Notification, ResizedRedirect
-from pages.models import Page
 from .serializers import OfficerSerializer, HourSerializer, NotificationSerializer, EventSerializer, \
-    RedirectSerializer, CustomPageSerializer
+    RedirectSerializer
 from . import examples
 
 
@@ -284,62 +283,38 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class SitemapViewSet(viewsets.ReadOnlyModelViewSet):
-    """ Use this endpoint to retrieve a list of custom pages and redirect links to display in our sitemap """
+    """ Use this endpoint to retrieve the redirect links to display in our sitemap """
+    # The static website's sitemap reads this for its "Redirects" links. It once listed custom pages too; those moved
+    # to the static website, so asking for pages (type=page, or any category) finds nothing.
     authentication_classes = []
 
     @extend_schema(
         operation_id="Sitemap",
         parameters=[
-            OpenApiParameter('type', OpenApiTypes.STR, OpenApiParameter.QUERY, False, 'Filter by link type',
+            OpenApiParameter('type', OpenApiTypes.STR, OpenApiParameter.QUERY, False,
+                             'Filter by link type. Only redirects are left, so "page" finds nothing.',
                              ['page', 'redirect']),
-            OpenApiParameter('category', OpenApiTypes.STR, OpenApiParameter.QUERY, False, 'Filter by sitemap category')
+            OpenApiParameter('category', OpenApiTypes.STR, OpenApiParameter.QUERY, False,
+                             'Filter by sitemap category. Redirects have none, so any category finds nothing.')
         ],
         responses={
-            200: OpenApiResponse([CustomPageSerializer, RedirectSerializer], description="Ok"),
+            200: OpenApiResponse(RedirectSerializer, description="Ok"),
             204: None
         },
         examples=[
             OpenApiExample(
-                'Page', [{"title": "Example Page", "path": "example", "category": "Support"}], response_only=True
+                'Redirect', [{"title": "Sharepoint", "path": "drive/", "category": "Redirects"}], response_only=True
             ),
-            OpenApiExample(
-                'Redirect', [{"title": "Sharepoint", "path": "drive/", "category": "Redirects"}], response_only=True,
-                description='**Note:** Redirects cannot be filtered by category. If "category" is set, the value of '
-                            '"type" will be ignored and pages will be returned instead.'
-            ),
-            OpenApiExample(
-                'Both',
-                [{"title": "Example Page", "path": "example", "category": "Support"},
-                 {"title": "Sharepoint", "path": "sharepoint/", "category": "Redirects"}],
-                description='**Note:** Redirects cannot be filtered by category. If "category" is set, the value of '
-                            '"type" will be ignored and only pages will be returned.'
-            )
         ]
     )
     def list(self, request):
-        (pages, redirects) = self.get_queryset()
-        if pages.count() == 0 and redirects.count() == 0:
+        redirects = self.get_queryset()
+        if not redirects.exists():
             content = {'204': 'No data was found for the specified parameters'}
             return Response(content, status=status.HTTP_204_NO_CONTENT)
-        page_serializer = CustomPageSerializer(pages, many=True)
-        redirect_serializer = RedirectSerializer(redirects, many=True)
-
-        data = page_serializer.data + redirect_serializer.data
-        return Response(data)
+        return Response(RedirectSerializer(redirects, many=True).data)
 
     def get_queryset(self):
-        pages = Page.objects.filter(sitemap=True)
-        redirects = ResizedRedirect.objects.filter(sitemap=True)
-
-        link_type = self.request.query_params.get('type', None)
-        category = self.request.query_params.get('category', None)
-
-        if category not in [None, '']:
-            pages = pages.filter(sitemap_category__icontains=category)
-            redirects = ResizedRedirect.objects.none()
-            link_type = 'page'
-        if link_type == 'page':
-            return pages, ResizedRedirect.objects.none()
-        elif link_type == 'redirect':
-            return Page.objects.none(), redirects
-        return pages, redirects
+        if self.request.query_params.get('type') == 'page' or self.request.query_params.get('category'):
+            return ResizedRedirect.objects.none()
+        return ResizedRedirect.objects.filter(sitemap=True)
