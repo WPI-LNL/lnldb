@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const deck = document.getElementById('id_billing_org_on_deck');
         if (!deck) return 'a payer';
         const copy = deck.cloneNode(true);
-        copy.querySelectorAll('.ui-icon, [id^="kill_"]').forEach(function (mark) { mark.remove(); });
+        copy.querySelectorAll('.ui-icon, .lnl-picker-remove, [id^="kill_"]').forEach(function (mark) { mark.remove(); });
         return copy.textContent.replace(/\s+/g, ' ').replace(/^X\s*/, '').trim() || 'a payer';
     }
     function describe() {

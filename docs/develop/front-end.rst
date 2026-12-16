@@ -131,6 +131,17 @@ Forms render through django-crispy-forms with the ``bootstrap5`` template pack (
 are the browser's own pickers: ``helpers/widgets.py`` defines the widgets and ``data/apps.py`` makes them Django's
 defaults, so a new ``DateField`` or ``SplitDateTimeField`` needs nothing extra.
 
+**Pickers** (django-ajax-selects' ``AutoCompleteSelectField`` and ``AutoCompleteSelectMultipleField``) look different
+for one value and for several, so a person can tell which a field takes. A one-value picker (Requester, Payer) shows
+the chosen name in the box, with an × to change it. A several-value picker (Clients) shows each name as a chip with its
+own ×, above a box to add another. Nothing in a form says which: ``site_tmpl/ajax_select/`` replaces the library's two
+widget templates (``lnl-picker-one`` and ``lnl-picker-many``, the chips before the box, and the box's words), the
+"Pickers" part of ``lnl-theme.css`` draws them, and the "Pickers" part of ``lnl.js`` turns the library's trash can
+into an × a keyboard can press and a screen reader names. Keep the ids in those templates as they are:
+``ajax_select.js`` finds the text box, the hidden value and the list of chosen names by id. The box's words ("Type to
+search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
+its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once.
+
 
 The app shell
 =============

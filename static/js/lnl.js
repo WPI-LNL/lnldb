@@ -420,6 +420,89 @@
         if (e.target.matches && e.target.matches('[data-lnl-phone]')) { e.target.value = tidyPhone(e.target.value); }
     });
 
+    /* ---- Pickers ----------------------------------------------------------------
+       django-ajax-selects' boxes (site_tmpl/ajax_select/): a one-value picker
+       shows its chosen name in the box, a several-value one each name as a chip
+       above it. ajax_select.js gives each name a jQuery UI trash can, a span no
+       keyboard reaches; this makes it an × a keyboard can press and a screen
+       reader names. The library adds names at load, on a pick, on a form's reset
+       and from finance's suggestions, so every list of names is watched rather
+       than each of those. */
+    var PICKER_HELP = 'Enter text to search.';  // the library's default help, said by the box's placeholder now
+
+    function dressPicker(deck) {
+        var picker = deck.closest('.lnl-picker');
+        if (!picker) { return; }
+        deck.querySelectorAll('.ui-icon-trash').forEach(function (remove) {
+            var item = remove.parentElement;
+            // The name in a box of its own, without the space the lookups put before it, so it lines up with typing.
+            var name = document.createElement('span');
+            name.className = 'lnl-picker-name';
+            Array.from(item.childNodes).forEach(function (node) { if (node !== remove) { name.appendChild(node); } });
+            var walk = document.createTreeWalker(name, NodeFilter.SHOW_TEXT), text;
+            while ((text = walk.nextNode())) {
+                text.nodeValue = text.nodeValue.replace(/^\s+/, '');
+                if (text.nodeValue) { break; }
+            }
+            item.appendChild(name);
+            remove.className = 'lnl-picker-remove bi bi-x-lg';
+            remove.textContent = '';
+            remove.setAttribute('role', 'button');
+            remove.setAttribute('tabindex', '0');
+            remove.setAttribute('aria-label', 'Remove ' + item.textContent.replace(/\s+/g, ' ').trim());
+            remove.title = 'Remove';
+            item.appendChild(remove);  // the × after the name
+        });
+        var box = picker.querySelector('input[type=text]');
+        if (box && picker.classList.contains('lnl-picker-many') && /^(Type to add one or more|Add another)$/.test(box.placeholder)) {
+            box.placeholder = deck.children.length ? 'Add another' : 'Type to add one or more';
+        }
+    }
+
+    // crispy prints a several-value field's default help under the box, where the placeholder already says it.
+    function tidyPickerHelp(picker) {
+        var hidden = picker.querySelector('input[data-ajax-select]');
+        var help = hidden && document.getElementById(hidden.id + '_helptext');
+        if (!help || help.textContent.trim() !== PICKER_HELP) { return; }
+        var box = picker.querySelector('input[type=text]');
+        var described = (box.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (id) {
+            return id && id !== help.id;
+        });
+        if (described.length) { box.setAttribute('aria-describedby', described.join(' ')); }
+        else { box.removeAttribute('aria-describedby'); }
+        help.remove();
+    }
+
+    var pickerWatch = new MutationObserver(function (changes) {
+        changes.forEach(function (change) {
+            var deck = change.target.closest && change.target.closest('.results_on_deck');
+            if (deck) { dressPicker(deck); }
+        });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.lnl-picker-remove')) {
+            e.preventDefault();
+            e.target.click();
+        }
+    });
+    // A removed name takes its × with it, so its box takes the focus, shown again on a one-value picker.
+    document.addEventListener('click', function (e) {
+        var remove = e.target.closest && e.target.closest('.lnl-picker-remove');
+        var picker = remove && remove.closest('.lnl-picker');
+        var box = picker && picker.querySelector('input[type=text]');
+        if (box) { setTimeout(function () { box.focus(); }, 0); }
+    }, true);
+    // A one-value box hides once a name is picked in it, so the focus goes to the name's ×.
+    if (window.jQuery) {
+        window.jQuery(document).on('added', '.lnl-picker-one .results_on_deck', function () {
+            var box = this.parentElement.querySelector('input[type=text]');
+            dressPicker(this);
+            var remove = this.querySelector('.lnl-picker-remove');
+            if (remove && document.activeElement === box) { remove.focus(); }
+        });
+    }
+
     /* ---- On load ---------------------------------------------------------- */
     /* ---- A document just made ------------------------------------------
        Making a quote or an estimate comes back to the event with ?download=
@@ -441,6 +524,9 @@
         document.querySelectorAll('.lnl-form-cancel').forEach(placeCancel);
         document.querySelectorAll('[data-lnl-columns]').forEach(columnsMenu);
         document.querySelectorAll('[data-auto-download]').forEach(autoDownload);
+        document.querySelectorAll('.lnl-picker').forEach(tidyPickerHelp);
+        document.querySelectorAll('.lnl-picker .results_on_deck').forEach(dressPicker);
+        pickerWatch.observe(document.body, {childList: true, subtree: true});
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

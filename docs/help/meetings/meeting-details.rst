@@ -54,6 +54,6 @@ real names only, not nicknames, so typing "Toby" finds Toby rather than someone 
 looks wider (nicknames and usernames), and then in WPI's directory for someone not yet in the LNLDB. Once you see the listing for the user you would like to add in the search results,
 select the listing to add their name to the list.
 
-To remove someone from the attendance list, click the trash can icon next to their name.
+Each person added shows above the box with an × after their name; click the × to take them off the list.
 
-`Last Modified: December 9, 2026`
+`Last Modified: December 15, 2026`

@@ -170,7 +170,7 @@ class MultiBillForm(forms.ModelForm):
     box. The box appears only when the chosen events disagree.
     """
     events = BillableEventField(queryset=BaseEvent.objects.none(), widget=forms.CheckboxSelectMultiple)
-    org = AutoCompleteSelectField('Orgs', required=False, label="Bill to",
+    org = AutoCompleteSelectField('Orgs', required=False, label="Bill to", show_help_text=False,
                                   help_text="Leave blank to bill the client most of these events are for.")
     confirm_mixed_clients = forms.BooleanField(required=False)
 

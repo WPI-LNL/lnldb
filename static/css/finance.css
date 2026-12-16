@@ -768,9 +768,8 @@ input.hidden-file-input { display: none; }
     color: var(--lnl-muted);
 }
 
-.fin-field .results_on_deck { margin-top: 4px; }
-.fin-field .results_on_deck:empty { margin-top: 0; }
-.fin-field .results_on_deck div { font-size: var(--lnl-fs-caption); }
+/* A one-value picker's chosen name stands in its box (lnl-theme.css, "Pickers"), so it takes the box's border here. */
+.fin-field .lnl-picker-one .results_on_deck > div { border-color: var(--lnl-border-strong); }
 .fin-field .results_on_deck .ui-helper-hidden-accessible { display: none; }
 
 /* Revealed by routing.js only when the answer leaves the account's own side. */

@@ -39,7 +39,7 @@ Each of these was built or proposed, then rejected by the Treasurer. The reasons
 - Linking expenses to multi-bills. Only revenue links to a multi-bill.
 - Hand-logged expected income. "Billed, not paid" comes only from bills, and nothing counts before a bill exists. Don't flag events whose costs are waiting but which have no bill yet.
 - A second, extra bill for added charges. A second bill is always a correction.
-- Placeholder words in empty inputs, descriptions of what a page is for under its title, and green or amber buttons.
+- Placeholder words in empty inputs (except a picker's search box, which the whole site words the same way: "Type to search", "Type to add one or more", "Add another"), descriptions of what a page is for under its title, and green or amber buttons.
 
 ## Words (fixed; also in the glossary)
 
@@ -55,7 +55,7 @@ Each of these was built or proposed, then rejected by the Treasurer. The reasons
 
 ## UI
 
-Follow "Page layout" in the reference doc: every page extends `finance/base_finance.html` and fills in the site's header blocks (`page_title`, `page_actions` and the rest, then `page`), panels, tiles, tables and tags are the site's shared ones (`card`, `lnl-stat`, `lnl-table`, `lnl-tag`; finance's own copies were removed because they drifted), a button's size comes from where it sits (no `btn-sm`), there is one blue primary action per group, rows are removed with an `lnl-x` X (the site's shared one, `static/js/formset_rows.js`), there is one icon per meaning, and colours come from the site's tokens (`--lnl-*` in `lnl-theme.css`) in both light and dark mode. A Projection row has the site's thin purple bar (`lnl-row-projection`), not a tinted background; `DESIGN.md` has the colour rules. Never put words inside an empty input box. The line under a title gives facts about the period or record, never what the page is for. `tests/test_ui_rules.py` enforces part of this.
+Follow "Page layout" in the reference doc: every page extends `finance/base_finance.html` and fills in the site's header blocks (`page_title`, `page_actions` and the rest, then `page`), panels, tiles, tables and tags are the site's shared ones (`card`, `lnl-stat`, `lnl-table`, `lnl-tag`; finance's own copies were removed because they drifted), a button's size comes from where it sits (no `btn-sm`), there is one blue primary action per group, rows are removed with an `lnl-x` X (the site's shared one, `static/js/formset_rows.js`), there is one icon per meaning, and colours come from the site's tokens (`--lnl-*` in `lnl-theme.css`) in both light and dark mode. A Projection row has the site's thin purple bar (`lnl-row-projection`), not a tinted background; `DESIGN.md` has the colour rules. Never put words inside an empty input box; the site's pickers are the one exception, and their words come from `site_tmpl/ajax_select/`. The line under a title gives facts about the period or record, never what the page is for. `tests/test_ui_rules.py` enforces part of this.
 
 ## Migrations
 
