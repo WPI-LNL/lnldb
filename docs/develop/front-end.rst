@@ -20,9 +20,9 @@ Folder                         What it is for
 ``jquery-ui-1.14.2``           The autocomplete boxes of django-ajax-selects (adding crew, picking an organization).
 ``flatpickr-4.6.13``           The calendar and clock that open from every date and time box (``lnl.js``, "Dates and
                                times"), in the site's look.
-``fullcalendar-6.1.22``        The calendars (``lnl-calendar.js``: the Calendar page, the event list's Calendar view,
-                               the public calendar and an event's Schedule tab), loaded by those pages only; an event's
-                               details show in Bootstrap's own tooltip.
+``fullcalendar-6.1.22``        The calendars (``lnl-calendar.js``: the Calendar page, the public calendar and an
+                               event's Schedule tab), loaded by those pages only; an event's details show in
+                               Bootstrap's own tooltip.
 =============================  =====================================================================================
 
 ``site_tmpl/partials/_vendor_assets.html`` loads them, in that order, and every base template includes it:
@@ -257,7 +257,7 @@ something a class can say; the exceptions are a table column's width and what a 
   a dashed outline struck through (``.cal-status-cancelled``, ``.cal-status-declined``).
 - **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two
   sides"). The switch is a ``btn-group lnl-partition`` whose chosen button has ``active is-event`` or
-  ``active is-projection``; the event list and its calendar include ``partials/_projection_filter.html``. A Projection
+  ``active is-projection``; the event list and the Calendar page include ``partials/_projection_filter.html``. A Projection
   row has the class ``lnl-row-projection``, on a ``tr``, an ``lnl-row`` or a block, which draws a thin purple bar at its
   left. A lone tag is ``lnl-tag lnl-tag-projection``. For a list of events, ``{% load projection_marks %}`` finds the
   ones with projection in one query::
@@ -348,7 +348,7 @@ The event list
 ``/db/events/`` is the one event list. ``?status=`` picks the list (``upcoming``, ``needs-chief``, ``expected``,
 ``requested``, ``accepted``, ``confirmed``, ``open``, ``pending-review``, ``closed``, ``gear-out``, ``called-off``,
 ``all``, ``never-settled``; each is defined in ``events/lists.py``), ``?from=`` and
-``?to=`` narrow the dates, ``?view=calendar`` draws it as a calendar, ``?projection=`` picks a side
+``?to=`` narrow the dates, ``?view=calendar`` opens the Calendar page with that list, ``?projection=`` picks a side
 (``show`` for All, ``hide`` for Event Production, ``only`` for Projection), and ``?sort=`` sorts. The old addresses (``/db/events/incoming/2026-01-01/`` and the rest) redirect to the matching view. Build a
 link with ``events.lists.events_url(status, **filters)``. With no dates chosen a list shows every event it
 holds, back to 2001.

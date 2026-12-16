@@ -16,5 +16,4 @@ urlpatterns = [
             name='feed-personal'),
     re_path(r'^json/everything/$', cal.EverythingCalJsonView.as_view(), name="api-everything"),
     re_path(r'^json/public/$', cal.PublicFacingCalJsonView.as_view(), name="api-public"),
-    re_path(r'^json/(?P<status>[a-z-]+)/$', cal.ListCalJsonView.as_view(), name="api-list"),
 ]

@@ -1365,7 +1365,9 @@ span.flatpickr-weekday {
 /* A calendar's Show filter (partials/_calendar_show.html): a tick box for each kind, each in a chip the size and grey of
    the buttons beside it, wrapping on a narrow screen. The tick box says whether it shows. */
 .lnl-cal-show { display: flex; flex-wrap: wrap; gap: .35rem; }
-.lnl-filter:has(> .lnl-cal-show) { align-items: baseline; }  /* the label beside the first row when the chips wrap */
+/* The label beside the first row when the chips wrap: as tall as a chip, so it lines up with the other filters too. */
+.lnl-filter:has(> .lnl-cal-show) { align-items: flex-start; }
+.lnl-filter:has(> .lnl-cal-show) > .lnl-filter-label { line-height: 2.1429rem; }
 .lnl-cal-chip {
     display: inline-flex;
     align-items: center;

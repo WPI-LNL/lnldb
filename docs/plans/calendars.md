@@ -1,6 +1,6 @@
 # Calendars: one calendar everywhere, with what it shows chosen in its header
 
-Branch: `events-ui`. Mode: Operate. Brief agreed 2026-12-16. Status: **Phase 1 built and committed (d3d9a614); Phase 2 built 2026-12-16, waiting for review**.
+Branch: `events-ui`. Mode: Operate. Brief agreed 2026-12-16. Status: **Phases 1 (d3d9a614) and 2 (59411038) committed; Phase 3, one members' calendar, built 2026-12-16, waiting for review; Phase 4, the look, not started**.
 
 ## What was asked
 More control on the Calendar page (`/db/events/calendar/`), and the same on every calendar in LNLDB:
@@ -21,8 +21,12 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 - **Events in the same group go together too.** Hovering an event in an `EventGroup` marks every event of the group and their parts, and the tooltip names the group.
 - **Each calendar offers every kind its reader may see.** The event list's calendar also offers meetings and office hours, both off at first. The public calendar keeps to what is public now (events, academic dates, public notes), so nothing new becomes public.
 
+## Decisions (user, 2026-12-16, after Phase 2)
+- **One members' calendar.** The event list's Calendar view and the Calendar page were two calendars of nearly the same events in the same look. The Calendar page is now the only one: its filter bar has an *Events* box, the members' calendar or any event list the reader may open, and an event list's List/Calendar switch stays and opens the Calendar page with that list chosen. Old addresses redirect. The public calendar stays apart, for its own readers.
+- **Calendar notes are academic dates.** Every note so far is a WPI day (*Monday schedule*, *Wellness Day (no classes)*, *Reading / Makeup Day*), typed because the terms don't hold them. On calendars notes and WPI's terms and breaks are one kind, *Academic dates*, with one chip and one look. In the database they stay apart: terms are worked out from the Term table, notes are typed, with an audience.
+
 ## Claude's calls (change any at review)
-- **Six kinds, one look each, with an icon and a word** (the Never Colour Alone rule). Solid means an event, so the eye finds LNL's work first; everything else is quieter:
+- **Five kinds, one look each, with an icon and a word** (the Never Colour Alone rule; six until notes joined academic dates). Solid means an event, so the eye finds LNL's work first; everything else is quieter:
 
   | Kind | Chip | On the calendar |
   |---|---|---|
@@ -30,26 +34,28 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
   | Event parts | *Event parts* | A light tint of its event's status colour, a 1px edge in that colour, words in the body colour: the part's name, then its event's. |
   | Meetings | *Meetings* | No fill, a grey edge, the people icon, named by type (*Exec meeting*). |
   | Office hours | *Office hours* | No box: the door icon, the time and the officer, in quiet words. |
-  | Academic dates | *Academic dates* | No box: the mortarboard icon and quiet words (*B-Term ends*, *Winter break*), so a break no longer draws a line across every week. |
-  | Calendar notes | *Notes* | No fill, the blue edge they have now, the note icon. |
+  | Academic dates | *Academic dates* | No box: the mortarboard icon and quiet words (*B-Term ends*, *Winter break*, *Reading / Makeup Day*), so a break no longer draws a line across every week. A note an officer can change still opens its edit page when clicked. |
 
-  *Undecided and hidden* is one more chip, after the six, for those who may see such events (`events.approve_event`). It is not a kind: it adds events, drawn as events.
+  *Undecided and hidden* is one more chip, after the five, for those who may see such events (`events.approve_event`). It is not a kind: it adds events, drawn as events.
 - **What each calendar offers, and what is on at first:**
 
   | Calendar | Offers | On at first |
   |---|---|---|
-  | Calendar page | all six, and *Undecided and hidden* for exec | all but Office hours and Undecided |
-  | An event list's Calendar view | all six | Events, Event parts, Academic dates, Notes |
-  | Public `/list/` | Events, Event parts, Academic dates, Notes | all four |
+  | Calendar page, members' calendar | all five, and *Undecided and hidden* for exec | all but Office hours and Undecided |
+  | Calendar page, one event list chosen | all five | Events, Event parts, Academic dates |
+  | Public `/list/` | Events, Event parts, Academic dates | all three |
 
   The public page already lists each event's parts in its table, and the public `.ics` feed carries them, so showing them on its calendar makes nothing new public. Meetings are in the public `.ics` feed too, but the user chose to keep the public calendar to what it shows now, so they stay off it (a follow-up question).
 - **The choice lives in the address** (`?show=event,part,meeting`), as the date and view do now, so a reload, the back button and a shared link keep it. The old `?hours=1` and `?undecided=1` still open the Calendar page as before. Not remembered between visits.
 - **The Partition switch comes to the Calendar page** beside Show, as on the event list's calendar: it narrows events and their parts and leaves meetings and the rest alone. Same switch, same cookie.
+- **The Events box reloads the page; the chips don't** (Phase 3). A list changes which chips there are (*Undecided and hidden* is only for the members' calendar, where the list doesn't decide), so the page is drawn again with `?status=`, keeping the date, view, kinds and side. With a list chosen, the toolbar's *List* button goes back to that list.
+- **The Calendar page takes the chosen list's permission** (Phase 3), as the event list's calendar did, or `events.view_events` for the members' calendar. A list someone can't open leaves the members' calendar rather than refusing the page.
+- **Home's *Calendar* link opens the members' calendar** (Phase 3), not the Upcoming list on the calendar: *Happening in the next days* is about what is on, not about one list.
 - **The server sends only what is shown.** The feed takes `show=` and leaves out the kinds that are off, because office hours alone are several a day. Changing a chip fetches again in place, as the tick boxes do now.
 - **Marking what goes together is an outline, not dimming the rest.** Dimming would take everything else under the contrast rule for as long as the pointer rests. The marked entries get the focus ring's outline. The tooltip's first line says *Part of VOX Mean Girls C27 (3 parts)* or *In Spring Weekend*. A group's line has no count (Phase 1): counting its events would count ones the reader may not see. The group's name is left off the public calendar, since groups are named for the club.
 - **The Schedule tab shares the setup but keeps its own blocks.** It takes the shared button words, clock and toolbar, and keeps its accent-tint parts: every block there is a part of the one event, whose status is already in the page header, so a status tint would only repeat it. It has no Show filter, because it holds one kind.
 - **Button words in sentence case everywhere:** *Today*, *Week*, *Month*, *Year*, *List*, *Subscribe*, and the views from the shortest to the longest on every calendar (*Its days*, *Week*, *Month* on the Schedule tab), where the feed calendars had *year*, *month*, *week*.
-- **Each kind is a tick box in a chip** (Phase 2): a real tick box, as the Calendar page had, says plainly whether a kind shows; the chip is the size and grey of the buttons beside it, so the Show filter and the Partition switch read as one bar. Phase 3 adds each kind's sample to its chip.
+- **Each kind is a tick box in a chip** (Phase 2): a real tick box, as the Calendar page had, says plainly whether a kind shows; the chip is the size and grey of the buttons beside it, so the Show filter and the Partition switch read as one bar. Phase 4 adds each kind's sample to its chip.
 
 ## How the pieces fit (what a new calendar uses)
 - **Python:** every model or record that goes on a calendar has `cal_kind` beside its other `cal_*` methods. Each entry in `events/cal.py`'s JSON carries `kind` and, for an event or a part, `together` (`group-<pk>` for an event in a group, else `event-<pk>`), `groupName` (signed in only), a part's `partName` and `eventName`, and an event's `parts` (how many it shows on calendars). The kinds and their words are one list, `cal.KINDS`, and each calendar's offer is `cal.CALENDARS`; `cal.offered(user, which)` gives a calendar's chips with what is on, and `cal.shown(request, which)` what its feed sends. A view passes its chips to the template and nothing else.
@@ -66,14 +72,20 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 - `cal.offered(user, which)` and the list of kinds.
 - Tests for all of the above. The pages look the same at the end of this phase, except that the public calendar shows its events' parts.
 
-### Phase 2: one calendar piece, and the Show filter on every calendar
+### Phase 2: one calendar piece, and the Show filter on every calendar (built, 59411038)
 - `static/js/lnl-calendar.js` from the inline script; the three calendar pages and the Schedule tab use it.
 - `partials/_calendar_show.html`; the Calendar page's tick boxes move out of the header's actions into the filter bar, with the Partition switch; the event list's calendar and the public page get the same Show filter. (built)
 - Sentence-case button words.
 - The front-end test that a calendar is only built through the shared piece.
 - `docs/develop/front-end.rst`: "Calendars", how to put one on a page.
 
-### Phase 3: one look per kind, and what goes together
+### Phase 3: one members' calendar (built)
+- The Calendar page's *Events* box: the members' calendar or any event list the reader may open (`?status=`); its feed is the one feed for both, and the event list's own calendar feed and page go.
+- The event list's Calendar switch redirects to the Calendar page with its list, keeping the date, view, kinds and side; `?from=` becomes where it opens. Home's link opens the members' calendar.
+- Calendar notes count as academic dates: four kinds' chips plus Events.
+- Tests moved from the old feed; the help page, the events reference page and `front-end.rst`.
+
+### Phase 4: one look per kind, and what goes together
 - The `cal-kind-*` look for each kind with its icon and words, the part tint tokens in light and dark, events with parts as bands, academic dates and office hours without a box.
 - Meetings titled by type on the site's calendars (*Exec meeting*; the `.ics` names stay). Moved here from Phase 1, since it only reads right beside the meeting icon. A type whose name already says *meeting* keeps its name.
 - Marking an event, its parts and its group on hover and focus; the tooltip's first line.
@@ -90,5 +102,6 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 
 ## Progress
 - 2026-12-16: plan written, the four decisions above made by the user.
-- 2026-12-16: **Phase 1 built.** `cal_kind` on `BaseEvent`, `EventOccurrence`, `CalendarNote`, `Meeting` and the `Entry` records (office hours `hours`, terms and breaks `academic`). `cal.KINDS`, `cal.CALENDARS`, `cal.offered` and `cal.shown`; all three JSON views take `?show=`, and the old `?hours=1` and `?undecided=1` still work when `show` is absent. *Undecided and hidden* is offered only to `events.approve_event`, which also fixes the Calendar page going blank for anyone else who opened `?undecided=1`. The event list's calendar can now send meetings (with `meetings.list_mtgs`) and office hours; the public one now sends its events' parts and never meetings, office hours or undecided events, whatever is asked. Each entry has `kind`; events and parts have `together`, parts `partName` and `eventName`, events `parts`, and signed-in feeds `groupName`. Five tests in `events/tests/test_calendar.py`; `events`, `meetings` and `data` pass (831 tests). Meeting titles moved to Phase 3. Nothing on the pages reads the new fields yet.
+- 2026-12-16: **Phase 1 built.** `cal_kind` on `BaseEvent`, `EventOccurrence`, `CalendarNote`, `Meeting` and the `Entry` records (office hours `hours`, terms and breaks `academic`). `cal.KINDS`, `cal.CALENDARS`, `cal.offered` and `cal.shown`; all three JSON views take `?show=`, and the old `?hours=1` and `?undecided=1` still work when `show` is absent. *Undecided and hidden* is offered only to `events.approve_event`, which also fixes the Calendar page going blank for anyone else who opened `?undecided=1`. The event list's calendar can now send meetings (with `meetings.list_mtgs`) and office hours; the public one now sends its events' parts and never meetings, office hours or undecided events, whatever is asked. Each entry has `kind`; events and parts have `together`, parts `partName` and `eventName`, events `parts`, and signed-in feeds `groupName`. Five tests in `events/tests/test_calendar.py`; `events`, `meetings` and `data` pass (831 tests). Meeting titles moved to the look phase. Nothing on the pages reads the new fields yet.
 - 2026-12-16: **Phase 2 built.** `static/js/lnl-calendar.js` holds `lnlCalendar.options` (the week from Monday, the button words, the site's clock) and the feed calendar, built from each `data-lnl-calendar` box; the inline script in `partials/_calendar.html` is gone, and the partial now loads the scripts and draws the box and the key, so a page includes it where the calendar goes. `partials/_calendar_show.html` is the Show filter, from `cal.chips(request, which)`, which ticks what the page's address asks the same way the feed reads it. The Calendar page, the event list's calendar and the public page have it in the filter bar under the header; the Calendar page's tick boxes and its `<noscript>` Show button are gone (the calendar needs JavaScript anyway), and it has the Partition switch, remembered in the same cookie, which its feed now honours for events and parts only (`cal._side`). The Schedule tab builds on `lnlCalendar.options`. FullCalendar lets the shared `buttonText` outrank a view's own, which turned *Its day* into *Day*, so a view's words go in `buttonText` under its name. Tests: the front-end scan fails on a calendar built anywhere but the shared script and on a calendar page without the Show filter, `lnl-calendar.js` is in the scanned scripts, and the chips and the partition on the Calendar page's feed are tested. The whole suite passes but for the known Windows failures and `test_ical_generation`, which compares a timestamp to the second and passed when run again. The help page, `front-end.rst` ("Calendars") and the events reference page say how it works now.
+- 2026-12-16: **Phase 3 built** (asked after Phase 2: why two calendars, and are notes and academic dates different). `EverythingCalJsonView` serves the members' calendar and, with `?status=`, one event list, with that list's permission; `ListCalJsonView` and `/list/json/<status>/` are gone, and their tests read the one feed. `entries.around` is what a signed-in calendar holds besides events (notes, terms and breaks, meetings), shared by the members' calendar and a chosen list. The Calendar page has the *Events* box, `chosen` and the toolbar's *List* button; `events_cal.html` is gone, and `?view=calendar` on the event list redirects to the Calendar page with `status`, `projection`, `date` (or `from`), `calview` and `show`. The Calendar page now takes the list's permission or `view_events`, since the list calendar took only the list's (a test caught the 403). The old list feed also set the projection cookie when asked with `?projection=`; the page sets it now, so a test that leaned on that starts from All. `CalendarNote.cal_kind` is `academic`; `KINDS` has five. Home's *Calendar* link opens the members' calendar. The whole suite passes but for the known Windows failures (3,188 tests). Help, the events reference page and `front-end.rst` updated.

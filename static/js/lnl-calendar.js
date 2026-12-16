@@ -10,7 +10,8 @@
    ?calview=; not ?view=, which the event list uses for List or Calendar), and opens at them, so a reload, the back
    button or a filter link brings you back where you were. Its Show filter (partials/_calendar_show.html) picks the
    kinds the feed sends (?show=) in place, without reloading, and the address keeps that too. The links in the page's
-   .lnl-filters bar (the Partition switch) are kept up to date with all three. */
+   .lnl-filters bar (the Partition switch) are kept up to date with all three. The Calendar page's Events box
+   (data-lnl-calendar-events) opens the page again with another list (?status=), keeping the rest. */
 (function () {
     'use strict';
 
@@ -113,6 +114,12 @@
                 calendar.getEventSourceById('feed').remove();
                 calendar.addEventSource(source());
                 remember({show: shown()});
+            });
+        }
+        var events = document.querySelector('[data-lnl-calendar-events]');
+        if (events) {
+            events.addEventListener('change', function () {
+                window.location.href = withQuery(window.location.href, {status: events.value || null});
             });
         }
     }

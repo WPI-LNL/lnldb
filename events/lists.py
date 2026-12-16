@@ -1,7 +1,7 @@
 """The event lists: what each choice at ``/db/events/?status=`` holds, who may open it, and its columns.
 
-Each is one ``EventList`` in ``LISTS``, and everything that shows it reads that: the list, the calendar beside it
-(``events/views/list.py`` and ``events/cal.py``) and Home's counts. So a list and its calendar can't disagree. To add one, add
+Each is one ``EventList`` in ``LISTS``, and everything that shows it reads that: the list, the Calendar page with the list
+chosen (``events/views/list.py`` and ``events/cal.py``) and Home's counts. So a list and its calendar can't disagree. To add one, add
 it here and give it a link in ``EVENT_VIEWS`` in ``data/navigation.py`` with the same permission.
 
 An event that turned out not to be LNL's (``kind.purpose`` "not ours") keeps the status it had, but nobody has to answer it,

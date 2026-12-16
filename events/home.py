@@ -248,7 +248,7 @@ def build(user, now=None):
                             note='%s term, since %s %d' % (term.code, term.first.strftime('%b'), term.first.day)))
         if allowed('soon'):
             events, days = _soon(user, now)
-            calendar = events_url('upcoming', view='calendar') if user.has_perm('events.view_events') else None
+            calendar = reverse('events:calendar') if user.has_perm('events.view_events') else None
             add(Section('soon', 'Happening in the next %d days' % days, events, more_url=calendar,
                         more_label='Calendar', empty='Nothing is on in the next %d days.' % days))
 

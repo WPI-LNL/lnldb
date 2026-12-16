@@ -107,12 +107,19 @@ def hours(user, first=None, last=None):
     return office_hours(first or timezone.localdate(), last or timezone.localdate() + OFFICE_HOURS_AHEAD)
 
 
+def around(user, first=None):
+    """What a signed-in reader's calendar holds besides events, from ``first`` (``BACK`` ago if None): their calendar notes,
+    WPI's terms and breaks, and meetings for who can list them."""
+    first = first or timezone.localdate() - BACK
+    notes = CalendarNote.for_user(user).filter(end__gte=first)
+    sees_meetings = user.has_perm('meetings.list_mtgs')
+    return [*notes, *terms.calendar_entries(first), *(meetings(first) if sees_meetings else [])]
+
+
 def _for_signed_in(user, events, first):
     first = first or timezone.localdate() - BACK
     events = visible_to(user, events).filter(datetime_end__date__gte=first)
-    notes = CalendarNote.for_user(user).filter(end__gte=first)
-    sees_meetings = user.has_perm('meetings.list_mtgs')
-    return [*with_occurrences(events), *notes, *terms.calendar_entries(first), *(meetings(first) if sees_meetings else [])]
+    return [*with_occurrences(events), *around(user, first)]
 
 
 def for_members(user, first=None):

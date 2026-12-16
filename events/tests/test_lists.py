@@ -45,7 +45,7 @@ class ListTests(ViewTestCase):
         return {event.event_name for event in page.context['events']}
 
     def on_calendar(self, status):
-        rows = json.loads(self.client.get(reverse('cal:api-list', args=[status])).content)
+        rows = json.loads(self.client.get(reverse('cal:api-everything'), {'status': status}).content)
         return {row['title'].replace('Cancelled: ', '') for row in rows}
 
     def test_what_each_holds(self):
@@ -83,13 +83,15 @@ class ListTests(ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
         for status, which in LISTS.items():
             wanted = 200 if which.perm == 'events.view_events' else 403
-            self.assertEqual(self.client.get(reverse('cal:api-list', args=[status])).status_code, wanted, status)
-        self.assertEqual(self.client.get(reverse('cal:api-list', args=['nonsense'])).status_code, 404)
+            self.assertEqual(self.client.get(reverse('cal:api-everything'), {'status': status}).status_code, wanted, status)
+        self.assertEqual(self.client.get(reverse('cal:api-everything'), {'status': 'nonsense'}).status_code, 404)
 
     def test_dates_that_make_no_sense(self):
-        for address in (reverse('cal:api-list', args=['all']), reverse('cal:api-everything'), reverse('cal:api-public')):
+        for address, ask in ((reverse('cal:api-everything'), {'status': 'all'}), (reverse('cal:api-everything'), {}),
+                             (reverse('cal:api-public'), {})):
             for start in ('yesterday', '1' * 40, '2026-13-45', ''):
-                self.assertEqual(self.client.get(address, {'start': start, 'end': start}).status_code, 200, (address, start))
+                self.assertEqual(self.client.get(address, dict(ask, start=start, end=start)).status_code, 200,
+                                 (address, ask, start))
         self.assertEqual(self.client.get(reverse('events:list'), {'status': 'all', 'from': '2026-02-31'}).status_code, 200)
 
     def test_the_last_day_counts(self):

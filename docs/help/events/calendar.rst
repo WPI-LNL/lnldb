@@ -2,18 +2,20 @@
 The calendar
 ============
 
-`Events` > `Calendar` has LNL's events, meetings and academic days together. An event that was called off stays, marked
+`Events` > `Calendar` has LNL's events, meetings and academic days together. It is the one calendar: `Calendar` at the
+right of an event list's views opens it with that list (`Events`, under the title, says which), and `List` at the top of
+the calendar goes back. Pick `Members' calendar` in `Events` for everything again. An event that was called off stays, marked
 *Cancelled*: an outline with dashes, its name struck through, where every other event is filled with the colour of its
 status. One LNL isn't doing is there too if an officer kept it on the calendar.
 
 `Show`, under the title, picks what the calendar has: `Events`, `Event parts` (an event's load in, rehearsals and the
-like), `Meetings`, `Office hours`, `Academic dates` and `Notes`. Office hours are off at first: tick them to see which
+like), `Meetings`, `Office hours` and `Academic dates` (WPI's terms and breaks, and the notes below). Office hours are off
+at first: tick them to see which
 officers are in when. Officers can tick `Undecided and hidden` to see what hasn't been confirmed yet. `Partition` shows only
 Event Production or only Projection, as on the event list. Ticking a box keeps the calendar where you are, and the address
 remembers the month, the view and what is ticked, so reloading or sharing the link opens the same place.
 
-Every calendar has the same `Show`: the one beside each event list (`Calendar` at the right of its views), where meetings
-and office hours are off at first, and the public one.
+With a list chosen, meetings and office hours are off at first. The public calendar has the same `Show`.
 
 Notes
 -----

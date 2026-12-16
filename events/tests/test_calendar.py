@@ -205,7 +205,7 @@ class CalendarTests(ViewTestCase):
     def test_what_each_calendar_offers(self):
         def chips(which):
             return {kind: on for kind, _, on in cal.offered(self.user, which)}
-        self.assertEqual(chips('public'), {'event': True, 'part': True, 'academic': True, 'note': True})
+        self.assertEqual(chips('public'), {'event': True, 'part': True, 'academic': True})
         self.assertNotIn('meeting', chips('list'))  # only for those who can list meetings
         self.allow('list_mtgs')
         self.assertEqual((chips('list')['meeting'], chips('list')['hours'], chips('everything')['meeting']),
@@ -234,10 +234,11 @@ class CalendarTests(ViewTestCase):
                          {'meeting'})
         self.assertEqual(self.rows('cal:api-everything', show='', **ask), [])
 
-        # The event list's calendar offers the same, meetings and office hours off at first
-        listed = {row['kind'] for row in self.rows('cal:api-list', 'all', **ask)}
-        self.assertTrue({'event', 'part', 'note'} <= listed and not listed & {'meeting', 'hours'}, listed)
-        self.assertEqual({row['kind'] for row in self.rows('cal:api-list', 'all', show='meeting,hours', **ask)},
+        # An event list on the calendar offers the same, meetings and office hours off at first; a note is an academic date
+        self.assertIn('No classes', kinds['academic'])
+        listed = {row['kind'] for row in self.rows('cal:api-everything', status='all', **ask)}
+        self.assertTrue({'event', 'part', 'academic'} <= listed and not listed & {'meeting', 'hours'}, listed)
+        self.assertEqual({row['kind'] for row in self.rows('cal:api-everything', status='all', show='meeting,hours', **ask)},
                          {'meeting', 'hours'})
 
     def test_undecided_events_are_chosen_beside_the_kinds_by_exec_only(self):
@@ -263,14 +264,33 @@ class CalendarTests(ViewTestCase):
         def ticked(**ask):
             chips = self.client.get(reverse('events:calendar'), ask).context['calendar_show']
             return {kind for kind, _, on in chips if on}
-        self.assertEqual(ticked(), {'event', 'part', 'academic', 'note'})  # no meetings: they can't list them
-        self.assertEqual(ticked(hours=1, undecided=1), {'event', 'part', 'academic', 'note', 'hours', cal.UNDECIDED})
+        self.assertEqual(ticked(), {'event', 'part', 'academic'})  # no meetings: they can't list them
+        self.assertEqual(ticked(hours=1, undecided=1), {'event', 'part', 'academic', 'hours', cal.UNDECIDED})
         self.assertEqual(ticked(show='meeting,hours'), {'hours'})
         page = self.client.get(reverse('events:calendar'))
         self.assertContains(page, 'data-lnl-calendar="%s"' % reverse('cal:api-everything'))
         self.assertContains(page, 'Undecided and hidden')
-        for address in (reverse('events:list') + '?status=upcoming&view=calendar', reverse('cal:list')):
-            self.assertContains(self.client.get(address), 'data-lnl-calendar-show', msg_prefix=address)
+        self.assertContains(self.client.get(reverse('cal:list')), 'data-lnl-calendar-show')
+
+    def test_one_calendar_page_for_the_members_calendar_and_every_list(self):
+        self.allow('view_events', 'approve_event', 'view_hidden_event')
+        # An event list's Calendar switch opens the Calendar page with that list, keeping where it was
+        switch = self.client.get(reverse('events:list'), {'status': 'requested', 'view': 'calendar', 'from': '2027-03-01',
+                                                          'projection': 'show', 'show': 'event'})
+        self.assertRedirects(switch, reverse('events:calendar') + '?projection=show&show=event&date=2027-03-01&status=requested',
+                             fetch_redirect_response=False)
+        page = self.client.get(reverse('events:calendar'), {'status': 'requested'})
+        self.assertEqual(page.context['chosen'], 'requested')
+        self.assertContains(page, 'data-lnl-calendar="%s?status=requested"' % reverse('cal:api-everything'))
+        self.assertContains(page, 'data-lnl-calendar-list="%s?status=requested"' % reverse('events:list'))
+        self.assertNotContains(page, 'Undecided and hidden')  # the list decides which events
+        self.assertIn(('requested', 'Requested'), page.context['lists'])
+        # Its feed holds what the list does: an undecided event, which the members' calendar leaves out
+        self.assertIn('Maybe', {row['title'] for row in self.rows('cal:api-everything', status='requested')})
+        self.assertNotIn('Maybe', {row['title'] for row in self.rows('cal:api-everything')})
+        # A list they can't open, or one that doesn't exist, leaves the members' calendar
+        self.assertIsNone(self.client.get(reverse('events:calendar'), {'status': 'nonsense'}).context['chosen'])
+        self.assertEqual(self.client.get(reverse('cal:api-everything'), {'status': 'nonsense'}).status_code, 404)
 
     def test_an_event_its_parts_and_its_group_go_together(self):
         self.allow('view_events')
@@ -368,7 +388,7 @@ class CalendarNotePageTests(ViewTestCase):
         # Only back into the site.
         self.assertRedirects(self.client.post(url, dict(row, next='https://example.com/')), reverse('events:calendar'),
                              fetch_redirect_response=False)
-        # A note on the Calendar page is drawn as a note, as on the event list's calendar.
+        # A note on the Calendar page is drawn as a note, and opens its edit page.
         feed = reverse('cal:api-everything') + '?start=2027-03-01&end=2027-03-31'
         rows = {row['title']: row for row in json.loads(self.client.get(feed).content)}
         self.assertEqual(rows['Spring recess']['className'], 'cal-note')

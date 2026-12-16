@@ -1184,7 +1184,8 @@ class EventListBasicViewTest(ViewTestCase):
         self.assertIn('projection=only', resp.redirect_chain[-1][0])
 
     def base_cal_json(self, status):
-        url = reverse('cal:api-list', args=[status])
+        url = reverse('cal:api-everything') + '?status=' + status
+        self.client.cookies.pop('projection', None)  # the side the list pages above remembered; this starts from All
         # Reset the permission generic_list grants
         self.user.user_permissions.remove(Permission.objects.get(codename="view_hidden_event"))
 
@@ -1198,18 +1199,18 @@ class EventListBasicViewTest(ViewTestCase):
 
         # Check that even with proper date range we don't see hidden events unless we have permission
         # Note we use Epoch timestamps here
-        self.assertNotContains(self.client.get(url + '?from=1577664000&to=1580601600&projection=show'),
+        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600&projection=show'),
                                "Test Event")
-        self.assertNotContains(self.client.get(url + '?from=1577664000&to=1580601600&projection=show'),
+        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600&projection=show'),
                                "first e occurrence")
 
         self.e.set_visibility('public')
         self.e.save()
 
-        self.assertContains(self.client.get(url + '?from=1577664000&to=1580601600'), "Test Event")
-        self.assertContains(self.client.get(url + '?from=1577664000&to=1580601600'), "first e occurrence")
+        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Test Event")
+        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "first e occurrence")
         # make sure we still don't see the occurrence that has display_on_cal=False
-        self.assertNotContains(self.client.get(url + '?from=1577664000&to=1580601600'), "second e occurrence")
+        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600'), "second e occurrence")
 
         self.e.set_visibility('involved')
         self.e.save()
@@ -1217,26 +1218,26 @@ class EventListBasicViewTest(ViewTestCase):
         # event_view_sensitive is about internal notes, not hidden events: the calendar follows the lists
         permission = Permission.objects.get(codename="event_view_sensitive")
         self.user.user_permissions.add(permission)
-        self.assertNotContains(self.client.get(url + '?from=1577664000&to=1580601600'), "Test Event")
+        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Test Event")
 
         # Add view_hidden_event permission
         permission = Permission.objects.get(codename="view_hidden_event")
         self.user.user_permissions.add(permission)
 
-        self.assertContains(self.client.get(url + '?from=1577664000&to=1580601600'), "Test Event")
-        self.assertContains(self.client.get(url + '?from=1577664000&to=1580601600'), "first e occurrence")
-        self.assertNotContains(self.client.get(url + '?from=1577664000&to=1580601600'), "second e occurrence")
+        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Test Event")
+        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "first e occurrence")
+        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600'), "second e occurrence")
 
-        self.assertContains(self.client.get(url + '?from=1577664000&to=1580601600'), "Other Event")
-        self.assertContains(self.client.get(url + '?from=1577664000&to=1580601600'), "e2 occurrence")
+        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Other Event")
+        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "e2 occurrence")
 
         # Test projection cookies
-        resp = self.client.get(url + '?from=1577664000&to=1580601600&projection=hide')
+        resp = self.client.get(url + '&from=1577664000&to=1580601600&projection=hide')
         self.assertOk(resp)
         self.assertNotContains(resp, "2019 Event")
         self.assertNotContains(resp, "e2019 occurrence")
 
-        resp = self.client.get(url + '?from=1577664000&to=1580601600&projection=only')
+        resp = self.client.get(url + '&from=1577664000&to=1580601600&projection=only')
         self.assertOk(resp)
         self.assertContains(resp, "2019 Event")
         self.assertContains(resp, "e2019 occurrence")

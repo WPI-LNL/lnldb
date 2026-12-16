@@ -630,8 +630,8 @@ Pages
      - What
      - Code
    * - ``/db/events/``
-     - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``) and a calendar view
-       (``?view=calendar``). Old per-status addresses redirect here.
+     - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``). ``?view=calendar`` (the
+       views row's Calendar switch) opens the Calendar page with the same list. Old per-status addresses redirect here.
        ``?projection=`` picks a side: ``hide`` (Event Production) leaves out events that are only projection,
        ``only`` (Projection) shows every event with projection, and the choice is remembered in a cookie.
      - ``views/list.py``
@@ -678,7 +678,7 @@ Every list marks an event with projection, which is a movie or anything with a p
 (``models.events_with_projection``), and so do the calendars.
 
 Each list is one entry in ``events/lists.py``: what it holds, who may open it, its columns and the dates it opens on. The
-list, the calendar beside it and Home all read that. ``EVENT_VIEWS`` in ``data/navigation.py`` draws the tab row, and a test
+list, the Calendar page showing that list, and Home all read that. ``EVENT_VIEWS`` in ``data/navigation.py`` draws the tab row, and a test
 checks the two ask for the same permission.
 
 Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
@@ -775,14 +775,17 @@ public feeds are at ``/list/feed.ics``.
 
 Anything shown on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``,
 ``cal_location``, ``cal_link``, ``cal_guid``), and ``cal_kind``, which of ``cal.KINDS`` it is: an event, a part of one, a
-meeting, office hours, an academic date or a calendar note. ``cal.generate_ics`` writes the invites for crew chief emails and
-meetings.
+meeting, office hours or an academic date, which takes in calendar notes as well as WPI's terms and breaks (to a reader
+they are one thing, though notes are typed and terms are worked out). ``cal.generate_ics`` writes the invites for crew
+chief emails and meetings.
 
-The site's three calendars (the Calendar page, the one beside each event list and the public one) send the kinds in
-``?show=``, a list such as ``event,part,meeting``. ``cal.offered`` says which kinds a calendar offers a reader and which are
-on at first: meetings only to who can list them, *Undecided and hidden* only on the Calendar page and only to exec, and on
-the public calendar only events, their parts, academic dates and public notes. Office hours are off at first everywhere, and
-so are meetings beside an event list. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
+The members have one calendar, the Calendar page. Its *Events* box picks the members' calendar or one event list
+(``?status=``, with that list's permission), and an event list's Calendar switch opens it with that list chosen. Its feed
+(``cal.EverythingCalJsonView``) and the public one send the kinds in ``?show=``, a list such as ``event,part,meeting``.
+``cal.offered`` says which kinds a calendar offers a reader and which are on at first (``cal.CALENDARS``: the members'
+calendar, one list, the public calendar): meetings only to who can list them, *Undecided and hidden* only on the members'
+calendar and only to exec, and on the public calendar only events, their parts and academic dates with public notes.
+Office hours are off at first everywhere, and so are meetings when a list is chosen. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
 (their group's, when the event is in one, so a whole group goes together); a part carries its own name and its event's, and
 an event the number of parts it shows on calendars. The group's name is left off the public calendar.
 

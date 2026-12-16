@@ -243,8 +243,8 @@ class CalendarNote(models.Model):
             else cls.objects.filter(audience__in=LISTED)
 
     # What events/cal.py reads (see BaseEvent's cal_* methods). Plain dates make an all-day entry, whose end is the
-    # day after the last one.
-    cal_kind = 'note'
+    # day after the last one. On calendars a note is an academic date, as WPI's terms are (cal.KINDS).
+    cal_kind = 'academic'
 
     def cal_name(self):
         return self.title

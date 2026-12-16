@@ -47,5 +47,5 @@ class OffPageTests(ViewTestCase):
         page = self.client.get(reverse('events:detail', args=[event.pk]))
         self.assertContains(page, '<span class="lnl-status lnl-status-off"><span class="bi bi-slash-circle" '
                                   'aria-hidden="true"></span>Cancelled</span>', html=True)
-        calendar = self.client.get(reverse('events:list') + '?view=calendar')
+        calendar = self.client.get(reverse('events:list') + '?view=calendar', follow=True)  # the Calendar page
         self.assertContains(calendar, 'Cancelled or declined')

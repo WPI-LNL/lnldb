@@ -1,6 +1,7 @@
 {% extends 'base_admin.html' %}
 {% comment %}
-    Everything on one calendar, and the person's own addresses for a calendar app (events.views.list.calendar).
+    The site's one members' calendar, and the person's own addresses for a calendar app (events.views.list.calendar).
+    Events picks the members' calendar or one event list; an event list's Calendar switch opens it with that list.
 {% endcomment %}
 
 {% block title %}Calendar | Lens and Lights at WPI{% endblock %}
@@ -31,8 +32,15 @@
 
 {% block page %}
     <div class="lnl-filters d-print-none">
+        <div class="lnl-filter">
+            <label for="f-events">Events</label>
+            <select id="f-events" class="form-select" data-lnl-calendar-events>
+                <option value="">Members' calendar</option>
+                {% for key, label in lists %}<option value="{{ key }}"{% if key == chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
         {% include 'partials/_calendar_show.html' %}
         <div class="lnl-filter">{% include 'partials/_projection_filter.html' %}</div>
     </div>
-    {% include 'partials/_calendar.html' with feed=endpoint %}
+    {% include 'partials/_calendar.html' with feed=endpoint list=list_url %}
 {% endblock %}

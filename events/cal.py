@@ -5,9 +5,9 @@
   ``PersonalFeed`` is each person's own address for their calls, the members' calendar or exec's. A calendar app can't
   sign in, so its address has a key only they have, and what it gives follows their permissions at the time. All are
   cached for 15 minutes.
-- **JSON** the calendars draw: ``ListCalJsonView`` for the one beside each event list, ``EverythingCalJsonView`` for the
-  Calendar page, and a public one with no login. Each entry says which of ``KINDS`` it is, and ``?show=`` picks the kinds
-  a calendar sends (``offered`` and ``shown``).
+- **JSON** the calendars draw: ``EverythingCalJsonView`` for the Calendar page, the members' calendar or one event list
+  (``?status=``, which the event lists' Calendar switch opens), and a public one with no login. Each entry says which of
+  ``KINDS`` it is, and ``?show=`` picks the kinds a calendar sends (``offered`` and ``shown``).
 - **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
   meeting invites.
 
@@ -47,16 +47,18 @@ from helpers.mixins import LoginRequiredMixin
 JSON = 'application/json'
 
 #: What can be on the site's calendars (each entry's ``cal_kind``), in the order a calendar's Show filter lists them,
-#: with its words.
+#: with its words. Academic dates are WPI's terms and breaks and the calendar notes officers type (a reading day, a
+#: holiday): to a reader they are one thing.
 KINDS = {'event': 'Events', 'part': 'Event parts', 'meeting': 'Meetings', 'hours': 'Office hours',
-         'academic': 'Academic dates', 'note': 'Notes'}
-#: Events still being decided and ones kept hidden. Not a kind, but chosen beside them, on the Calendar page, by exec.
+         'academic': 'Academic dates'}
+#: Events still being decided and ones kept hidden. Not a kind, but chosen beside them, on the members' calendar, by exec.
 UNDECIDED = 'undecided'
-#: Each calendar's kinds, and the ones it shows until the reader changes them. The public one keeps to what is public.
+#: Each calendar's kinds, and the ones it shows until the reader changes them: the Calendar page's members' calendar, the
+#: same page showing one event list, and the public calendar, which keeps to what is public.
 CALENDARS = {
-    'everything': (tuple(KINDS), {'event', 'part', 'meeting', 'academic', 'note'}),
-    'list': (tuple(KINDS), {'event', 'part', 'academic', 'note'}),
-    'public': (('event', 'part', 'academic', 'note'), {'event', 'part', 'academic', 'note'}),
+    'everything': (tuple(KINDS), {'event', 'part', 'meeting', 'academic'}),
+    'list': (tuple(KINDS), {'event', 'part', 'academic'}),
+    'public': (('event', 'part', 'academic'), {'event', 'part', 'academic'}),
 }
 
 
@@ -157,36 +159,6 @@ class PersonalFeed(BaseFeed):
         return self.WHICH[which](user)
 
 
-class ListCalJsonView(LoginRequiredMixin, View):
-    """The calendar beside one of the event lists (``events/lists.py``): the same events the list holds that the person may
-    see, and their parts, with the projection choice (``hide``, ``only`` or ``show``), in the dates the calendar asks for;
-    then the calendar notes, academic dates, and meetings and office hours if asked for."""
-    http_method_names = ['get']
-
-    def get(self, request, status):
-        which = LISTS.get(status)
-        if which is None:
-            raise Http404
-        if not request.user.has_perm(which.perm):
-            raise PermissionDenied
-        show = shown(request, 'list')
-        events = projection_filter(visible_to(request.user, which.events()),
-                                   request.GET.get('projection') or request.COOKIES.get('projection'))
-        first, last = asked_for(request)
-        found = entries.with_occurrences(_between(events, first, last)) + terms.calendar_entries(first, last)
-        if 'meeting' in show:
-            found += [meeting for meeting in entries.meetings(first and _day(first))
-                      if last is None or meeting.cal_start() <= last]
-        if 'hours' in show:
-            found += entries.hours(request.user, first and _day(first), last and _day(last))
-        notes = _note_fields(CalendarNote.for_user(request.user), first, last,
-                             editable=request.user.has_perm('events.change_calendarnote')) if 'note' in show else []
-        response = HttpResponse(json.dumps(_fields(_only(found, show)) + notes), content_type=JSON)
-        if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
-            response.set_cookie('projection', request.GET['projection'])
-        return response
-
-
 class PublicFacingCalJsonView(View):
     """The public calendar: Public events that haven't ended and their parts shown on calendars, academic dates and public
     calendar notes. No login."""
@@ -199,25 +171,35 @@ class PublicFacingCalJsonView(View):
         found = entries.with_occurrences(_between(events, first, last)) + terms.calendar_entries(first, last)
         notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
         return HttpResponse(json.dumps(
-            _fields(_only(found, show), escaped=True) + (_note_fields(notes, first, last) if 'note' in show else [])),
+            _fields(_only(found, show), escaped=True) + (_note_fields(notes, first, last) if 'academic' in show else [])),
             content_type=JSON)
 
 
 class EverythingCalJsonView(LoginRequiredMixin, View):
-    """Everything on one calendar: what LNL is doing, meetings, academic dates and notes, and office hours and events still
-    being decided (for exec) if asked for. The partition switch (``?projection=`` or the remembered choice) narrows the
-    events and their parts and leaves the rest."""
+    """The Calendar page's calendar. Its events are the members' calendar, with those still being decided (for exec) if
+    asked for, or with ``?status=`` the events of one event list (``events/lists.py``) that the reader may see, which takes
+    that list's permission. Around them are meetings and academic dates, and office hours if asked for. The partition
+    switch (``?projection=`` or the remembered choice) narrows the events and their parts and leaves the rest."""
     http_method_names = ['get']
 
     def get(self, request):
-        if not request.user.has_perm('events.view_events'):
+        key = request.GET.get('status')
+        which = LISTS.get(key) if key else None
+        if key and which is None:
+            raise Http404
+        if not request.user.has_perm(which.perm if which else 'events.view_events'):
             raise PermissionDenied
-        show = shown(request, 'everything')
-        first, last = (moment and _day(moment) for moment in asked_for(request))
-        which = entries.for_exec if UNDECIDED in show else entries.for_members
-        found = [entry for entry in which(request.user, first) if last is None or _day(entry.cal_start()) <= last]
+        show = shown(request, 'list' if which else 'everything')
+        first, last = asked_for(request)
+        day, last_day = first and _day(first), last and _day(last)
+        if which:
+            found = entries.with_occurrences(_between(visible_to(request.user, which.events()), first, last))
+            found += entries.around(request.user, day)
+        else:
+            found = (entries.for_exec if UNDECIDED in show else entries.for_members)(request.user, day)
+        found = [entry for entry in found if last_day is None or _day(entry.cal_start()) <= last_day]
         if 'hours' in show:
-            found += entries.hours(request.user, first, last)
+            found += entries.hours(request.user, day, last_day)
         found = _side(_only(found, show), request.GET.get('projection') or request.COOKIES.get('projection'))
         return HttpResponse(json.dumps(_fields(found, edit_notes=request.user.has_perm('events.change_calendarnote'))),
                             content_type=JSON)

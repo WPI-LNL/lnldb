@@ -1,7 +1,8 @@
-"""The event list (``/db/events/``), the calendar beside it, the public list, and the Calendar page.
+"""The event list (``/db/events/``), the public list, and the Calendar page, the site's one members' calendar.
 
 What each list holds is in ``events/lists.py``. ``event_list`` picks one from ``?status=``, the dates from ``?from=`` and
-``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``), and the calendar from ``?view=calendar``. Everything that narrows a list is in its address, so a view can be
+``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``). ``?view=calendar`` (the views row's Calendar
+switch) sends it to the Calendar page with the same list chosen. Everything that narrows a list is in its address, so a view can be
 bookmarked and sent to someone. The old one-page-per-status addresses redirect here through ``old_list``.
 """
 import datetime
@@ -9,7 +10,7 @@ import re
 import secrets
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http.response import HttpResponseRedirect
@@ -83,8 +84,8 @@ def _remember_projection(request, response):
 
 @login_required
 def event_list(request):
-    """One of the lists, or the calendar beside it. With no status, or one that doesn't exist, it opens the first list the
-    person may see, in the order of the views row, so ``/db/events/`` always lands somewhere useful."""
+    """One of the lists, or the same list on the Calendar page. With no status, or one that doesn't exist, it opens the
+    first list the person may see, in the order of the views row, so ``/db/events/`` always lands somewhere useful."""
     from data.navigation import EVENT_VIEWS, _allowed
     key = RENAMED.get(request.GET.get('status'), request.GET.get('status'))
     if key not in LISTS:
@@ -92,13 +93,14 @@ def event_list(request):
     which = LISTS[key]
     if not request.user.has_perm(which.perm):
         raise PermissionDenied
+    if request.GET.get('view') == 'calendar':
+        keep = {name: request.GET[name] for name in ('projection', 'date', 'calview', 'show') if name in request.GET}
+        if request.GET.get('from') and 'date' not in keep:
+            keep['date'] = request.GET['from']  # opens at the list's first day
+        return HttpResponseRedirect(reverse('events:calendar') + '?' + urlencode(dict(keep, status=key)))
     away = _remembered_projection(request)
     if away:
         return away
-    if request.GET.get('view') == 'calendar':
-        return _remember_projection(request, render(request, 'events_cal.html', {
-            'h2': which.title, 'bootcal_endpoint': reverse('cal:api-list', args=[key]),
-            'calendar_show': cal.chips(request, 'list')}))
 
     first, last = _day(request.GET.get('from')), _day(request.GET.get('to'))
     term = terms.days_of(request.GET.get('term'))
@@ -144,10 +146,17 @@ def public_facing(request):
 
 
 @login_required
-@permission_required('events.view_events', raise_exception=True)
 def calendar(request):
-    """Everything on one calendar, with its Show filter and the partition switch, and the addresses to see it in a calendar
-    app. Posting makes new addresses, for when one got out."""
+    """The site's one members' calendar: the members' calendar, or one event list (``?status=``) chosen in its Events
+    filter, with the Show filter and the partition switch, and the addresses to see it in a calendar app. Posting makes
+    new addresses, for when one got out. A list takes its own permission, as on the event list; the members' calendar
+    takes ``events.view_events``."""
+    from data.navigation import EVENT_VIEWS, _allowed
+    key = request.GET.get('status')
+    if key not in LISTS or not request.user.has_perm(LISTS[key].perm):
+        key = None  # a list they can't open, or one that doesn't exist, leaves the members' calendar
+    if key is None and not request.user.has_perm('events.view_events'):
+        raise PermissionDenied
     prefs, _ = UserPreferences.objects.get_or_create(user=request.user)
     if not prefs.calendar_key or request.method == 'POST':
         prefs.calendar_key = secrets.token_urlsafe(32)
@@ -166,5 +175,9 @@ def calendar(request):
     feeds.append(('Office hours', address('hours')))
     if decides:
         feeds.append(('Everything, undecided and hidden events too', address('exec')))
+    lists = [(view.query['status'], view.label) for view in EVENT_VIEWS if _allowed(request.user, view.perm)]
     return _remember_projection(request, render(request, 'calendar.html', {
-        'feeds': feeds, 'endpoint': reverse('cal:api-everything'), 'calendar_show': cal.chips(request, 'everything')}))
+        'feeds': feeds, 'lists': lists, 'chosen': key,
+        'endpoint': reverse('cal:api-everything') + ('?' + urlencode({'status': key}) if key else ''),
+        'list_url': reverse('events:list') + '?' + urlencode({'status': key}) if key else '',
+        'calendar_show': cal.chips(request, 'list' if key else 'everything')}))

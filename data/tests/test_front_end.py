@@ -510,7 +510,7 @@ class CalendarRuleTests(SimpleTestCase):
     def test_every_calendar_has_the_show_filter(self):
         calendars = {rel: open(path, encoding='utf-8').read() for path, rel in our_templates()
                      if "partials/_calendar.html'" in open(path, encoding='utf-8').read()}
-        self.assertTrue({'calendar.html', 'events_cal.html', 'events_public.html'} <= calendars.keys(), calendars.keys())
+        self.assertTrue({'calendar.html', 'events_public.html'} <= calendars.keys(), calendars.keys())
         found = [rel for rel, text in calendars.items() if "partials/_calendar_show.html'" not in text]
         self.assertEqual(found, [], "a calendar's page puts partials/_calendar_show.html in its filter bar")
 

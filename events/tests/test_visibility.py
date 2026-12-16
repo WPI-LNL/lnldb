@@ -198,14 +198,14 @@ class CalendarNoteTests(ViewTestCase):
         for audience in ('public', 'members', 'officers'):
             CalendarNote.objects.create(title='%s day' % audience, start=today, end=today, audience=audience)
 
-    def titles(self, url, *args):
-        return {row['title'] for row in json.loads(self.client.get(reverse(url, args=args)).content)}
+    def titles(self, url, **ask):
+        return {row['title'] for row in json.loads(self.client.get(reverse(url), ask).content)}
 
     def test_audiences(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
-        self.assertEqual(self.titles('cal:api-list', 'all'), {'public day', 'members day'})
+        self.assertEqual(self.titles('cal:api-everything', status='all'), {'public day', 'members day'})
         self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
-        self.assertEqual(self.titles('cal:api-list', 'all'), {'public day', 'members day', 'officers day'})
+        self.assertEqual(self.titles('cal:api-everything', status='all'), {'public day', 'members day', 'officers day'})
         self.client.logout()
         self.assertEqual(self.titles('cal:api-public'), {'public day'})
 
