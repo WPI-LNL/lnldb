@@ -52,10 +52,11 @@ Services and extras
     have. Anyone who can edit the event's text, its client included, can answer each service's questions.
 
 On the event page, open the `Services` tab and click `Edit services`. There is a box for each category, such as
-Lighting and Sound, with:
+Lighting and Sound, listed at the left so you can jump to one, with:
 
-- each service booked in it, which you can change to another in the same category (say, a bigger sound package) or tick
-  `Remove`, with the answers to its questions, such as how many microphones, and notes for anything else. When a
+- each service booked in it, which you can change to another in the same category (say, a bigger sound package) or
+  take off with the × at its end (it stays, faded, until you save, and the × becomes a button to keep it), with the
+  answers to its questions, such as how many microphones, and notes for anything else. When a
   category has more than one, drag them by the handle at the left, or use the up and down arrow keys on it, to put them
   in the order quotes and bills list them;
 - a button that adds a service in that category, such as `Add a lighting service`. Its questions show once you save;

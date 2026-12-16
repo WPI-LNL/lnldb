@@ -104,7 +104,7 @@
         if (button.hasAttribute('data-add-row')) {
             add(button);
         } else {
-            remove(button.closest('tr'));
+            remove(button.closest('tr, [data-saved]'));  // a table's row, or a saved line drawn as a list item
         }
     });
 

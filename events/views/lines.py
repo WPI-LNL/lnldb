@@ -49,8 +49,12 @@ def services(request, id):
             return HttpResponseRedirect(reverse('events:services', args=[event.pk]))
         messages.success(request, "Services saved.")
         return HttpResponseRedirect(back)
-    return render(request, 'event_services.html', {'event': event, 'form': form, 'charges': charges},
-                  status=400 if request.method == 'POST' else 200)
+    # A form in parts, its categories listed beside it as on the event form
+    parts = form.parts()
+    sections = [{'key': 'services-%d' % group['category'].pk, 'title': group['category'], 'errors': group['errors']}
+                for group in parts]
+    return render(request, 'event_services.html', {'event': event, 'form': form, 'parts': parts, 'sections': sections,
+                                                   'charges': charges}, status=400 if request.method == 'POST' else 200)
 
 
 @login_required

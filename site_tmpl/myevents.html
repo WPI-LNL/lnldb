@@ -59,7 +59,7 @@
                         {% for instance in hours %}
                             <tr class="{{ instance|projection_class:films }}">
                                 <td><a href="{% url 'events:detail' instance.event.pk %}">{{ instance.event.event_name }}</a>{{ instance|projection_word:films }}</td>
-                                <td class="text-nowrap">{{ instance.event.datetime_start|date:"M j, Y" }}</td>
+                                <td class="text-nowrap">{{ instance.event.datetime_start|day }}</td>
                                 <td>{% firstof instance.category instance.service.category "General" %}{% if instance.hours %} <a href="{% url 'my:share-hours' instance.event.pk %}">Change</a>{% endif %}</td>
                                 <td class="lnl-num">{{ instance.hours|default_if_none:"—" }}</td>
                             </tr>
@@ -82,7 +82,7 @@
                         {% for event in submitted_events %}
                             <tr class="{{ event|projection_class:films }}">
                                 <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
-                                <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
+                                <td class="text-nowrap">{{ event.datetime_start|day }}</td>
                                 <td>{{ event.location }}</td>
                                 <td>{{ event|off_mark }}{{ event.status }}</td>
                             </tr>
@@ -110,7 +110,7 @@
                                     {% for event in events %}
                                         <tr class="{{ event|projection_class:films }}">
                                             <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
-                                            <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
+                                            <td class="text-nowrap">{{ event.datetime_start|day }}</td>
                                             <td>{{ event.location }}</td>
                                             <td>{{ event|off_mark }}{{ event.status }}</td>
                                         </tr>

@@ -376,7 +376,10 @@ services, the answers to each one's questions (``ServicePrompt``, ``ServiceAnswe
 for each category the price list offers something in. A card has the services booked in it, dragged into order
 (``static/js/line_order.js`` fills hidden order boxes, kept on save; quotes, bills and workorders follow
 ``ServiceInstance.order``), a button that adds a service in that category, and the category's extras (``Extra.category``)
-folded away. A service can only be changed to another in its own category. ``Extra.services`` is not used by the page.
+folded away. The cards are listed at the left like the event form's parts (``ServicesForm.parts`` counts each one's
+boxes that need fixing), and a booked service is taken off with the X at its end (``formset_rows.js``, which ticks
+its hidden ``remove`` box). A service can only be changed to another in its own category. ``Extra.services`` is not
+used by the page.
 Choosing services, their order and extras takes ``adjust_event_charges``, the notes and answers ``edit_event_text``;
 someone with only the second sees the rest as text. Changing a service to another moves the old answers into its notes.
 Saving applies the automatic discounts again and tells people as an edit does (``mkedrm.tell_of_edit``, with "services"

@@ -2,9 +2,9 @@
 {% load static crispy_forms_tags lnldb_tags %}
 {% comment %}
     Everything about an event's services on one page (events.views.lines.services, events.forms.ServicesForm): a card
-    for each category with its booked services (dragged into order with line_order.js) and what the client said, a
-    button that adds a service in it, and its extras folded away. Whoever may only edit the event's text sees the
-    services and extras as text.
+    for each category, listed at the left like the event form's parts, with its booked services (dragged into order
+    with line_order.js, each with the X that removes it) and what the client said, a button that adds a service in it,
+    and its extras folded away. Whoever may only edit the event's text sees the services and extras as text.
 {% endcomment %}
 
 {% block title %}Services for {{ event }} | Lens and Lights at WPI{% endblock %}
@@ -17,16 +17,18 @@
     {% if event.prices_frozen_on %}
         <div class="alert alert-info" role="status">Prices were fixed {{ event.prices_frozen_on|when }}. A service or extra you add or change here is charged at today's price.</div>
     {% endif %}
-    <form method="post" class="lnl-form-page lnl-services-form">
+    <div class="lnl-form-with-nav">
+    {% include 'partials/_form_nav.html' %}
+    <form method="post" class="lnl-form-parts lnl-services-form">
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-        {% for group in form.parts %}
-            <section class="card mb-3" aria-labelledby="category-{{ group.category.pk }}">
+        {% for group in parts %}
+            <section class="card mb-3" id="services-{{ group.category.pk }}" aria-labelledby="category-{{ group.category.pk }}">
                 <div class="card-header"><h2 class="lnl-section-title mb-0" id="category-{{ group.category.pk }}">{{ group.category }}</h2>{% if charges and group.lines|length > 1 %}<span class="lnl-card-note">Drag to reorder</span>{% endif %}</div>
                 {% if group.lines %}
                     <ul class="list-group list-group-flush"{% if charges and group.lines|length > 1 %} data-order-lines{% endif %}>
                         {% for row in group.lines %}
-                            <li class="list-group-item lnl-service-line" data-line="{{ row.line.pk }}" data-among="{{ group.category.pk }}" data-name="{{ row.line.service }}">
+                            <li class="list-group-item lnl-service-line" data-saved data-line="{{ row.line.pk }}" data-among="{{ group.category.pk }}" data-name="{{ row.line.service }}">
                                 {% if row.order %}
                                     {% if group.lines|length > 1 %}<button type="button" class="btn btn-link lnl-drag" aria-label="Move {{ row.line.service }}. Use the up and down arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>{% endif %}{{ row.order }}
                                 {% endif %}
@@ -37,7 +39,6 @@
                                                 <label class="visually-hidden" for="{{ row.service.id_for_label }}">Service</label>{{ row.service }}
                                                 {% if row.service.errors %}<div class="invalid-feedback d-block">{{ row.service.errors|join:" " }}</div>{% endif %}
                                             </div>
-                                            <div class="form-check mb-0">{{ row.remove }} <label class="form-check-label" for="{{ row.remove.id_for_label }}">Remove</label></div>
                                         </div>
                                     {% else %}
                                         <h3 class="lnl-subsection-title">{{ row.line.service }}</h3>
@@ -46,6 +47,12 @@
                                     {% for answer in row.answers %}{{ answer|as_crispy_field }}{% endfor %}
                                     {{ row.detail|as_crispy_field }}
                                 </div>
+                                {% if row.remove %}
+                                    {# The X at the line's end, as in every table of lines (formset_rows.js): the box it ticks is hidden #}
+                                    <span class="lnl-row-flag">{{ row.remove }}</span>
+                                    <button type="button" class="btn btn-link text-danger lnl-x lnl-row-drop"
+                                            title="Remove {{ row.line.service }}" aria-label="Remove {{ row.line.service }}">&times;</button>
+                                {% endif %}
                             </li>
                         {% endfor %}
                     </ul>
@@ -76,9 +83,10 @@
         {% endfor %}
         {% if charges %}<p id="order-status" class="visually-hidden" role="status"></p>{% endif %}
 
-        <div class="lnl-form-actions">
-            <button type="submit" class="btn btn-primary">Save</button>
+        <div class="lnl-form-actions lnl-form-actions-sticky">
+            <button type="submit" class="btn btn-primary">Save changes</button>
             <a class="btn btn-outline-secondary" href="{% url 'events:detail' event.pk %}#services">Cancel</a>
         </div>
     </form>
+    </div>
 {% endblock %}

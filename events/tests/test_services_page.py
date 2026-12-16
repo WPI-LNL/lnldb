@@ -194,3 +194,22 @@ class ServicesPageTests(Priced, ViewTestCase):
         self.assertNotContains(page, reverse('events:extras', args=[self.event.pk]))
         self.assertNotContains(page, 'lnl-drag')  # services are put in order on the services page
         self.assertRedirects(self.client.get(reverse('events:extras', args=[self.event.pk])), self.url)
+
+    def test_the_categories_are_listed_beside_the_page_and_a_service_is_removed_with_its_x(self):
+        page = self.client.get(self.url)
+        self.assertEqual([(section['key'], str(section['title'])) for section in page.context['sections']],
+                         [('services-%d' % self.lighting.pk, 'Lighting'), ('services-%d' % self.rigging.pk, 'Rigging'),
+                          ('services-%d' % self.sound.pk, 'Sound')])
+        self.assertContains(page, '<a href="#services-%d" data-section="services-%d">Lighting</a>'
+                            % (self.lighting.pk, self.lighting.pk), html=True)
+        desk = self.lines[self.desk.pk]
+        self.assertContains(page, 'aria-label="Remove %s">&times;</button>' % self.desk)
+        self.assertContains(page, '<span class="lnl-row-flag"><input type="checkbox" name="line_%d_remove"' % desk.pk)
+        self.assertNotContains(page, '>Remove</label>')
+        self.assertContains(page, 'Save changes')
+
+    def test_the_list_beside_the_page_counts_what_needs_fixing(self):
+        desk = self.lines[self.desk.pk]
+        page = self.client.post(self.url, self.data(**{'line_%d_service' % desk.pk: 999999}))
+        self.assertEqual({str(section['title']): section['errors'] for section in page.context['sections']},
+                         {'Lighting': 0, 'Rigging': 0, 'Sound': 1})

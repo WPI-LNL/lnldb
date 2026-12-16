@@ -1637,10 +1637,15 @@ class ServicesForm(forms.Form):
 
     def parts(self):
         """The categories, ready to draw: their services with their boxes, the box that adds one, and their extras. A
-        part's extras start open when one of them has an error."""
+        part's extras start open when one of them has an error; ``errors`` counts its boxes that need fixing, for the
+        list of categories beside the page."""
         drawn = self._drawn(self.groups)
         for group in drawn:
             group['extras_open'] = any(extra['field'].errors for extra in group['extras'])
+            boxes = [box for row in group['lines'] for box in (row['service'], row['detail'], *row['answers']) if box]
+            new = group['new'].forms if group['new'] is not None and group['new'].is_bound else []
+            group['errors'] = (sum(1 for box in boxes if box.errors) + (1 if group['extras_open'] else 0)
+                               + sum(1 for form in new if form.errors))
         return drawn
 
     def save(self):

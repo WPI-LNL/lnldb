@@ -1245,6 +1245,10 @@ span.flatpickr-weekday {
 .lnl-service-line-head { display: flex; gap: 1rem; align-items: center; margin-bottom: .5rem; }
 /* Services are moved about, so they aren't striped: a stripe would follow the place, not the service. */
 .list-group-item.lnl-service-line:nth-child(even) { background-color: inherit; }
+/* A service's X, at the line's end; once pressed the line fades and the X turns into Keep (formset_rows.js). */
+.lnl-service-line > .lnl-row-drop { flex: none; padding: .375rem .5rem; }
+.lnl-service-line.lnl-row-removed > .lnl-service-line-body { opacity: .45; }
+.lnl-services-form > .card { scroll-margin-top: 1rem; }
 /* A category's new services: no table until the first is added, and on a phone each a stack, service over notes. */
 .lnl-new-services table:not(:has(tbody tr:not([hidden]))) { display: none; }
 .lnl-new-services td { vertical-align: top; }

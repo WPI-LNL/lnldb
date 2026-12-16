@@ -457,8 +457,9 @@ class FormRuleTests(SimpleTestCase):
     def test_a_table_of_lines_opens_with_its_saved_lines(self):
         """
         A formset of lines is built on data.forms.LinesInlineFormSet or LinesModelFormSet, or a class that mixes in
-        SavedLinesFirst, so it opens with its saved lines and no blank ones. Finance's tables keep their own blank rows
-        (finance/CLAUDE.md); the calendar notes page is a known exception (docs/plans/events-ui.md, follow-ups).
+        SavedLinesFirst, so it opens with its saved lines and no blank ones; one only for adding lines opens with none
+        (extra=0). Finance's tables keep their own blank rows (finance/CLAUDE.md); the calendar notes page is a known
+        exception (docs/plans/events-ui.md, follow-ups).
         """
         sources = [(path.replace(os.sep, '/'), text) for path, text in our_python()]
         lines = {'LinesInlineFormSet', 'LinesModelFormSet', 'SavedLinesFirst'}
@@ -472,8 +473,8 @@ class FormRuleTests(SimpleTestCase):
                     grew = True
         made = re.compile(r'(?:inline|model)formset_factory\(((?:[^()]|\([^()]*\))*)\)')
         found = [path for path, text in sources if not path.startswith('finance/') and path != 'events/views/notes.py'
-                 for args in made.findall(text) if re.search(r'\bformset=(\w+)', args) is None
-                 or re.search(r'\bformset=(\w+)', args).group(1) not in lines]
+                 for args in made.findall(text) if not re.search(r'\bextra=0\b', args) and (
+                     re.search(r'\bformset=(\w+)', args) is None or re.search(r'\bformset=(\w+)', args).group(1) not in lines)]
         self.assertEqual(found, [], 'pass formset=LinesInlineFormSet (data.forms), or a formset that mixes in SavedLinesFirst')
 
     def test_a_person_is_written_one_way(self):

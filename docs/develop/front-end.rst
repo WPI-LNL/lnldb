@@ -276,7 +276,9 @@ something a class can say; the exceptions are a table column's width and what a 
   ticked, so it is in the row, hidden, and the X drives it. A saved row stays on screen, struck through, until the form
   is saved, and its X becomes an undo. A row that was never saved goes at once. A table whose rows need their own markup
   (finance's) includes ``partials/_row_remove.html`` and ``partials/_row_add.html`` itself. ``static/js/formset_rows.js``
-  runs both, and sends ``formset:row-added`` with the new row in ``event.detail.row``. An X anywhere else is class
+  runs both, and sends ``formset:row-added`` with the new row in ``event.detail.row``. A saved line drawn as
+  a list item rather than a table row (the services page) takes the same X: ``data-saved`` on the item, its box in
+  ``lnl-row-flag``. An X anywhere else is class
   ``lnl-x``. Each control is drawn by ``lnldb_tags.line_cell`` in Bootstrap's look for its kind, at a table row's
   size, named by its column for screen readers and red when it has an error; a yes or no is a switch, and several boxes
   to tick fold into one line that says what is ticked (*3 of 7*, or a field's own ``none_text`` and ``all_text``) and
