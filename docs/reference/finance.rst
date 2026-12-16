@@ -1906,9 +1906,13 @@ Theatre department bills projector hire in batches, so ``DT projector rental
 Show than to the one it paid for. Stripping the code and taking the nearest
 event filled in the wrong year on the real FY26 export. So when the memo carries
 a term code, :func:`finance.suggestions.term_window` turns it into that term's
-months (three weeks' slack either side) and both the exact match and the guess
+days (three weeks' slack either side) and both the exact match and the guess
 look only there; with no code, the exact match looks six months either side of
 the charge. A show from another term is left blank rather than filled in.
+The term's days are WPI's own, from :mod:`events.terms`, where it is typed in;
+a memo's ``E`` is E-Term 1 and 2 together. A year nobody has typed in, and
+``CM`` (Commencement, which is no term), go by rough months
+(``WPI_TERM_MONTHS``): it only narrows where the suggestion looks.
 Event names are matched with and without their term code, since lnldb has both
 ``Goat Talent C26`` and ``Pan Asian Festival``.
 
@@ -3218,14 +3222,20 @@ so of the wear on its gear) that went to clients billed at full rates:
 It is worked out for the whole period and for each service. When some shows
 cannot be placed, the report says how far they could move it, both ways.
 
-**Terms.** WPI's terms move by a few days each year, so each one starts on a
-fixed day in the break before it: C on January 1, D on March 10, E (summer) on
-May 20, A on August 15 (so new student orientation is A term), and B on
-October 15. *Event activity* shows every term of the chosen fiscal year and the
-year before, or the chosen year and the four before it. Columns from before the
-first event on file are dropped. Its last column is the change from the same
-dates a year earlier, so a term half over is compared with the same half of the
-year before. Each cell counts events or adds up their service value. Under
+**Terms** are WPI's own, typed in on the Secretary tab and read from
+:mod:`events.terms`, as the rest of the site reads them: each counts from its
+first day of classes until the next begins, so a break goes with the term
+before it, A counts from the day after E-Term 2 ends (orientation) and C from
+January 1. *Event activity* shows every term whose classes start in the chosen
+fiscal year or the year before, or the chosen year and the four before it.
+Columns from before the first event on file are dropped. Events on days no term
+is typed in for are counted under *No term*, so none goes missing. The last
+column is the change from the same term a year earlier (``terms.year_before``),
+and while a term is still running, only up to the same point in it, counted
+from each term's first day of classes (``terms.same_point``), so a term half
+over is compared with the same part of the one before even when the two began
+on different days. With that term not typed in there is no change column. By
+year, the change is from the same dates a year earlier. Each cell counts events or adds up their service value. Under
 services it counts the events that used each one; under service tiers and
 add-ons, how many were booked; and for hired-in gear, how many items were
 hired, or what they cost.

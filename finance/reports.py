@@ -35,13 +35,15 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from events import terms
+
 from finance import activity, balances, brf, frrf
 from finance.billing import STAGES, stage_of
 from finance.calculators import (_percent, billing_receivables, event_pnl_rows,
                                  event_pnl_totals, multibill_income, sga_receivables)
 from finance.models import (ZERO, ClientType, FiscalYearClose, FundBehaviour, ParsedTransaction,
                             RevenueSource, SpendCategory, WorkdayTransaction, books_start_date,
-                            client_type_for, dollars, fiscal_year_bounds, money,
+                            client_type_for, dollars, fiscal_year_bounds, fiscal_year_for, money,
                             source_given_back)
 
 
@@ -1284,16 +1286,18 @@ def _trend_periods(fiscal_year, by, today):
     """
     The columns: the selected fiscal year and the four before it, or every term
     of the selected year and the one before, never past today.
+
+    Terms are the ones typed in (:mod:`events.terms`), each whole, in the
+    fiscal year its classes start in.
     """
     if by == 'year':
         return [Period.for_fiscal_year(year, today)
                 for year in range(fiscal_year - 4, fiscal_year + 1)
                 if fiscal_year_bounds(year)[0] <= today]
-    first = fiscal_year_bounds(fiscal_year - 1)[0]
-    last = min(fiscal_year_bounds(fiscal_year)[1], today)
+    years = (fiscal_year - 1, fiscal_year)
     periods = []
-    for term in activity.terms_between(first, last):
-        if term.first < first:
+    for term in terms.periods():
+        if term.first > today or fiscal_year_for(term.classes_start) not in years:
             continue
         partial = term.last > today
         periods.append(Period(term.first, min(term.last, today), to_date=partial,
@@ -1302,14 +1306,23 @@ def _trend_periods(fiscal_year, by, today):
 
 
 def _comparison(latest, by):
-    """ The same stretch a year before the latest column, to measure the change from. """
-    first, last = _year_back(latest.first), _year_back(latest.last)
+    """
+    What the latest column is measured against: the same dates a year before,
+    or the same term a year before, up to the same point in it while the
+    latest term is still running. ``None`` when that term isn't typed in.
+    """
     if by == 'year':
-        base = _short(latest.fiscal_year - 1)
-    else:
-        term = activity.term_for(first).code
-        base = term
-    return Period(first, last, name=base + (', same dates' if latest.to_date else ''))
+        first, last = _year_back(latest.first), _year_back(latest.last)
+        return Period(first, last, name=_short(latest.fiscal_year - 1)
+                      + (', same dates' if latest.to_date else ''))
+    term = terms.term_for(latest.first)
+    before = terms.year_before(term) if term is not None else None
+    if before is None:
+        return None
+    if not latest.to_date:
+        return Period(before.first, before.last, name=before.code)
+    return Period(before.first, terms.same_point(term, latest.last, before),
+                  name='%s, same point' % before.code)
 
 
 def _item_label(line):
@@ -1338,18 +1351,28 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
     compared = _comparison(latest, by) if latest is not None else None
     if compared is not None and (started is None or compared.last < started):
         compared = None
+    # By term, the events of the two years on days no term is typed in for get a
+    # column of their own, so none goes missing.
+    span = None
+    if by == 'term':
+        span = Period(fiscal_year_bounds(fiscal_year - 1)[0],
+                      min(fiscal_year_bounds(fiscal_year)[1], today))
 
-    stretches = periods + ([compared] if compared is not None else [])
+    stretches = periods + [p for p in (compared, span) if p is not None]
     work = (activity.load_work(min(p.first for p in stretches), max(p.last for p in stretches),
                                today) if stretches else [])
     categories = activity.category_names()
     labels, order, clients = {}, {}, {}
 
-    def tally(stretch):
+    def during(stretch):
+        return [item for item in work if stretch.first <= item.day <= stretch.last]
+
+    untermed = ([item for item in during(span) if terms.term_for(item.day) is None]
+                if span is not None else [])
+
+    def tally(items):
         out = defaultdict(lambda: 0 if counting else ZERO)
-        for item in work:
-            if not (stretch.first <= item.day <= stretch.last):
-                continue
+        for item in items:
             weight = 1 if counting else item.value
             out[('all',)] += weight
             out[('group', item.client_type)] += weight
@@ -1373,15 +1396,18 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
             out[('rentals',)] += item.rental_items if counting else item.rental_cost
         return out
 
-    columns_tallies = [tally(p) for p in periods]
-    change_tally = tally(compared) if compared is not None else None
+    columns_tallies = [tally(during(p)) for p in periods] + ([tally(untermed)] if untermed else [])
+    change_tally = tally(during(compared)) if compared is not None else None
     kind = Column.NUMBER if counting else Column.MONEY
 
     columns = [Column('line', 'Line')]
     columns += [Column('p%s' % index, period.label, kind) for index, period in enumerate(periods)]
+    if untermed:
+        columns.append(Column('p%s' % len(periods), 'No term', kind,
+                              title="Days no term is typed in for"))
     if change_tally is not None:
         columns.append(Column('change', 'Change from %s' % compared.label, kind, signed=True,
-                              title="The latest column less the same dates a year before"))
+                              title="The latest column less the same stretch a year before"))
 
     def row(label, key, url=None, note=''):
         cells = {'line': label}
@@ -1393,7 +1419,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
         return Row(cells, url=url, note=note)
 
     def busy(item):
-        return any(item.cells['p%s' % index] for index in range(len(periods))) or \
+        return any(item.cells['p%s' % index] for index in range(len(columns_tallies))) or \
             item.cells.get('change')
 
     everything = row('All events', ('all',))
@@ -1435,9 +1461,6 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
 
     stats = []
     if latest is not None:
-        def during(stretch):
-            return [item for item in work if stretch.first <= item.day <= stretch.last]
-
         def earlier(text):
             return '%s in %s' % (text, compared.label) if compared is not None else ''
 
@@ -1465,10 +1488,14 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
                "Each cell is service value, except hired-in gear, which is what it cost.")
     notes = [counted, SERVICE_VALUE_NOTE, CLIENT_TYPE_NOTE, EVENTS_COUNTED_NOTE]
     if by == 'term':
-        notes.append("WPI's terms move by a few days each year, so each one is taken to start "
-                     "on a fixed day in the break before it: C on January 1, D on March 10, E "
-                     "(summer) on May 20, A on August 15 -- so new student orientation counts "
-                     "as A term -- and B on October 15.")
+        notes.append("Terms are WPI's own dates, typed in under Terms and meetings on the "
+                     "Secretary tab. Each counts from its first day of classes until the next "
+                     "begins, so a break goes with the term before it; A counts from the day "
+                     "after E-Term 2 ends, so orientation is A, and C from January 1. Each term "
+                     "is in the fiscal year its classes start in.")
+        if untermed:
+            notes.append("No term counts %s on days no term is typed in for."
+                         % _plural(len(untermed), 'event', 'events'))
     if compared is not None:
         notes.append("The change compares %s with %s." % (latest.label, compared.label))
     file_part = '%s-%s-%s' % (by, 'value' if not counting else 'count',

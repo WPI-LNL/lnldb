@@ -26,6 +26,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
+from events import terms
 from events.models import EventKind
 from events.tests.generators import mark, Event2019Factory, OrgFactory
 from finance.models import FundSource, ParsedTransaction, SpendCategory, WorkdayTransaction
@@ -33,7 +34,7 @@ from finance.suggestions import (AWARD, DEFAULT, EXPORT, GUESS, HIGH, LOW, MEDIU
                                  Suggestion, event_name_from_memo,
                                  event_name_from_transaction, parse_memo,
                                  suggest_description, suggest_linked_event,
-                                 suggest_refund_targets)
+                                 suggest_refund_targets, term_window)
 from finance.tests.util import category, fund
 
 SEP = datetime.date(2025, 9, 15)
@@ -268,6 +269,32 @@ class EventNameFromTransactionTests(TestCase):
             operational_transaction='Supplier Invoice: 25061299-SI',
             accounting_date=SEP, net_amount=Decimal('500.00'), memo='Drag Show C26')
         self.assertEqual(event_name_from_transaction(txn), '')
+
+
+class TermWindowTests(TestCase):
+    """ A memo's term code, read from the terms typed in where they are, and by month where not. """
+
+    def setUp(self):
+        terms.forget()  # another test's rows, rolled back, may still be cached
+
+    def test_a_typed_in_term_gives_its_own_days(self):
+        """ Migration 0079 seeds A26: classes from Aug 20, and B26 from Oct 19. """
+        self.assertEqual(term_window('Fall Concert A26'),
+                         (datetime.date(2026, 7, 30), datetime.date(2026, 11, 8)))
+
+    def test_e_is_both_e_terms(self):
+        """ E1-27 from May 20; E2-27 to its last day of classes, Aug 9, with no A27 after it. """
+        self.assertEqual(term_window('RRC E27 Rental'),
+                         (datetime.date(2027, 4, 29), datetime.date(2027, 8, 30)))
+
+    def test_a_term_not_typed_in_goes_by_month(self):
+        self.assertEqual(term_window('Fall Concert A25'),
+                         (datetime.date(2025, 7, 11), datetime.date(2025, 11, 21)))
+        self.assertEqual(term_window('Convocation CM27'),
+                         (datetime.date(2027, 4, 10), datetime.date(2027, 7, 21)))
+
+    def test_no_code_no_window(self):
+        self.assertIsNone(term_window('Fall Concert'))
 
 
 class SuggestLinkedEventTests(TestCase):

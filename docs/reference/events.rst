@@ -586,8 +586,9 @@ the term that just ended, except that the weeks before A are A from the day afte
 counts from January 1, so December is B. ``counts_from`` moves that cut for one year. A day no row covers has no term:
 nothing is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term of its start, shown as a tag on the event page and as a column
 on the event lists, which filter by term with ``?term=B26``. Every calendar and feed draws each term's first and last
-day and the breaks between them, from the rows. Home's "This term" reads them too; finance's term over term report still
-has its own fixed dates (``docs/plans/terms.md``). ``terms.term_now`` is the A to D-Term whose classes are on, or
+day and the breaks between them, from the rows. Home's "This term", finance's *Event activity* report and finance's memo
+matching read them too. ``terms.year_before`` gives the same term a year earlier and ``terms.same_point`` the day as
+far into another term, for comparing a term still running. ``terms.term_now`` is the A to D-Term whose classes are on, or
 between terms the next to start: office hours and each term's meetings (:doc:`meetings`) are shown for it. The
 Secretary page shows an academic year's terms (``terms_of_year``, A and B of one year and C to E-Term 2 of the next)
 and edits their days of classes and adds a new year's (:doc:`accounts`).

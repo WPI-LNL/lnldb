@@ -56,6 +56,18 @@ class TermTests(ViewTestCase):
         self.assertEqual(terms.term_for(D(2027, 3, 5)).code, 'C27')
         self.assertIsNone(terms.term_for(D(2027, 3, 20)))
 
+    def test_the_same_term_a_year_before(self):
+        Term.objects.create(term='A', year=2025, classes_start=D(2025, 8, 21), classes_end=D(2025, 10, 10))
+        a26 = terms.term_for(D(2026, 9, 1))
+        a25 = terms.year_before(a26)
+        self.assertEqual(a25.code, 'A25')
+        self.assertIsNone(terms.year_before(terms.term_for(D(2026, 11, 2))))  # no B25
+        # Day 43 of A26's classes is day 43 of A25's, though they began a day apart.
+        self.assertEqual(terms.same_point(a26, D(2026, 10, 2), a25), D(2025, 10, 3))
+        # Kept within A25's days.
+        self.assertEqual(terms.same_point(a26, D(2026, 8, 1), a25), a25.first)
+        self.assertEqual(terms.same_point(a26, D(2026, 12, 1), a25), a25.last)
+
     def test_counts_from_moves_a_cut(self):
         Term.objects.filter(term='B', year=2026).update(counts_from=D(2026, 10, 12))
         terms.forget()

@@ -398,7 +398,7 @@ class TermYearForm(forms.Form):
     """The six terms of a new academic year, typed in from WPI's academic calendar: the first and last day of classes
     of each. A to D-Term are needed; an E-Term can be left out and added later in the admin. Saving makes the ``Term``
     rows, A and B in the year it starts and C to E-Term 2 in the next."""
-    TERMS = (('A', 'A-Term'), ('B', 'B-Term'), ('C', 'C-Term'), ('D', 'D-Term'), ('E1', 'E-Term 1'), ('E2', 'E-Term 2'))
+    TERMS = Term.LETTERS
 
     def __init__(self, year, *args, **kwargs):
         super().__init__(*args, **kwargs)

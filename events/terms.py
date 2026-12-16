@@ -10,7 +10,8 @@ A day no row covers, such as one in a year nobody has typed in, has no term: not
 term hasn't been typed in yet ends on its last day of classes until it is, and A, with no E-Term 2 before it, counts
 from its first day of classes unless ``counts_from`` says otherwise.
 
-Finance's reports still use their own fixed dates (``finance/activity.py``), until they are moved onto this.
+Finance's Event activity report reads its terms from here, and finance's memo matching reads a term code's days from
+here where that term is typed in.
 """
 import datetime
 import re
@@ -173,6 +174,22 @@ def days_of(code):
         if (period.term, period.year) == parsed:
             return period.first, period.last
     return None
+
+
+def year_before(period):
+    """The same term a year earlier, as a ``Period``, or None if it isn't typed in: A25 for A26, E1-26 for E1-27."""
+    for found in periods():
+        if (found.term, found.year) == (period.term, period.year - 1):
+            return found
+    return None
+
+
+def same_point(period, day, other):
+    """The day of ``other`` as far into it as ``day`` is into ``period``, counted from each one's first day of classes,
+    so a term half over is compared with the same part of another, even when the two began on different days. Kept
+    within ``other``'s days."""
+    moved = other.classes_start + (day - period.classes_start)
+    return min(max(moved, other.first), other.last)
 
 
 def all_terms():

@@ -1,10 +1,8 @@
 """
 What LNL's work was worth and who it was for, read from the events app.
 
-Four layers, tested from the bottom up:
+Three layers, tested from the bottom up:
 
-* **Terms.** WPI's A-E terms, each starting on a fixed day in the break
-  before it.
 * **Pricing.** A show's service value, worked out in bulk, has to equal what
   the events app says, ``lnl_services_subtotal``, for every pricing path: price
   lists, the original discount, the newer discounts and fees, and 2012 events.
@@ -24,12 +22,13 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from events import terms
 from events.models import (Discount, DiscountPrice, Event, EventArbitrary, Extra,
                            ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
-                           Service, ServiceInstance, ServicePrice, Sound)
+                           Service, ServiceInstance, ServicePrice, Sound, Term)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
 from finance import activity, reports
-from finance.activity import _allocate, load_work, term_for, terms_between
+from finance.activity import _allocate, load_work
 from finance.calculators import event_prices
 from finance.models import Billing, money
 from finance.reports import Period, activity_trends, as_csv, work_split
@@ -88,32 +87,6 @@ class Catalogue(object):
 def priced(event):
     """ The one show, as load_work prices it. """
     return [work for work in load_work(today=TODAY) if work.event.pk == event.pk][0]
-
-
-# ---------------------------------------------------------------------------
-# Terms
-# ---------------------------------------------------------------------------
-
-class TermTests(TestCase):
-
-    def test_each_term_starts_on_its_day(self):
-        cases = [((2026, 1, 1), 'C26'), ((2026, 3, 9), 'C26'), ((2026, 3, 10), 'D26'),
-                 ((2026, 5, 19), 'D26'), ((2026, 5, 20), 'E26'), ((2026, 8, 14), 'E26'),
-                 ((2026, 8, 15), 'A26'), ((2026, 10, 14), 'A26'), ((2026, 10, 15), 'B26'),
-                 ((2026, 12, 31), 'B26')]
-        for day, code in cases:
-            self.assertEqual(term_for(datetime.date(*day)).code, code, day)
-
-    def test_a_term_knows_its_dates(self):
-        term = term_for(datetime.date(2025, 9, 3))
-        self.assertEqual((term.code, term.first, term.last),
-                         ('A25', datetime.date(2025, 8, 15), datetime.date(2025, 10, 14)))
-        self.assertEqual(term_for(datetime.date(2025, 11, 1)).last, datetime.date(2025, 12, 31))
-
-    def test_the_terms_over_a_stretch(self):
-        codes = [t.code for t in terms_between(datetime.date(2025, 7, 1),
-                                               datetime.date(2026, 1, 5))]
-        self.assertEqual(codes, ['E25', 'A25', 'B25', 'C26'])
 
 
 # ---------------------------------------------------------------------------
@@ -445,6 +418,20 @@ class WorkSplitTests(Catalogue, TestCase):
 # Activity, term over term and year over year
 # ---------------------------------------------------------------------------
 
+#: Invented days of classes for 2025 to 2026. Migration 0079 seeds A26 on, so
+#: with these every day from A25 has a term.
+TERMS_2025 = (('A', 2025, (8, 21), (10, 10)), ('B', 2025, (10, 20), (12, 12)),
+              ('C', 2026, (1, 14), (3, 6)), ('D', 2026, (3, 16), (5, 6)),
+              ('E1', 2026, (5, 21), (6, 26)), ('E2', 2026, (7, 7), (8, 10)))
+
+
+def type_in_terms():
+    """ The 2025 to 2026 terms, as the Secretary would type them in. """
+    for term, year, start, end in TERMS_2025:
+        Term.objects.create(term=term, year=year, classes_start=datetime.date(year, *start),
+                            classes_end=datetime.date(year, *end))
+
+
 class ActivityTrendTests(Catalogue, TestCase):
     """
     A25 (Sep 2025): Masque with L2 and S2, and two hazers.
@@ -453,6 +440,8 @@ class ActivityTrendTests(Catalogue, TestCase):
     """
 
     def setUp(self):
+        type_in_terms()
+        self.addCleanup(terms.forget)
         self.build_catalogue()
         self.book(show('Fall Show', when(2025, 9, 10), self.student), self.l2, self.s2, haze=2)
         concert = self.book(show('Concert', when(2026, 2, 10), self.department), self.s2)
@@ -472,26 +461,45 @@ class ActivityTrendTests(Catalogue, TestCase):
     def test_the_columns_are_the_terms_since_the_first_show(self):
         report = activity_trends(2027, 'term', 'events', TODAY)
         self.assertEqual([c.label for c in report.columns],
-                         ['Line', 'A25', 'B25', 'C26', 'D26', 'E26', 'A26 to date',
-                          'Change from A25, same dates'])
+                         ['Line', 'A25', 'B25', 'C26', 'D26', 'E1-26', 'E2-26', 'A26 to date',
+                          'Change from A25, same point'])
 
     def test_who_it_was_for_by_term(self):
         report = activity_trends(2027, 'term', 'events', TODAY)
         self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
-                         [1, 0, 0, 0, 0, 1, 0])
+                         [1, 0, 0, 0, 0, 0, 1, 0])
         self.assertEqual(self.cells(report, 'Who it was for', 'Departments and external'),
-                         [0, 0, 1, 0, 0, 0, 0])
+                         [0, 0, 1, 0, 0, 0, 0, 0])
+
+    def test_a_term_half_over_is_compared_up_to_the_same_point(self):
+        """
+        TODAY is 43 days after A26's classes began, so A25 counts up to 43 days
+        after its own: Oct 3, 2025. A show on Oct 5, 2025 is after that point.
+        """
+        show('Late Show', when(2025, 10, 5), self.student)
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
+                         [2, 0, 0, 0, 0, 0, 1, 0])
+
+    def test_days_with_no_term_have_a_column_of_their_own(self):
+        """ July 2025 is before A25, and no E-Term 2 of 2025 is typed in. """
+        show('Summer Show', when(2025, 7, 15), self.student)
+        report = activity_trends(2027, 'term', 'events', TODAY)
+        self.assertEqual([c.label for c in report.columns][-2:], ['No term', 'Change from A25, same point'])
+        self.assertEqual(self.cells(report, 'Who it was for', 'Student organizations'),
+                         [1, 0, 0, 0, 0, 0, 1, 1, 0])
+        self.assertIn('No term counts 1 event on days no term is typed in for', ' '.join(report.notes))
 
     def test_services_count_the_events_that_used_them(self):
         report = activity_trends(2027, 'term', 'events', TODAY)
-        self.assertEqual(self.cells(report, 'Services', 'Sound'), [1, 0, 1, 0, 0, 0, -1])
+        self.assertEqual(self.cells(report, 'Services', 'Sound'), [1, 0, 1, 0, 0, 0, 0, -1])
 
     def test_tiers_and_add_ons_count_what_was_booked(self):
         report = activity_trends(2027, 'term', 'events', TODAY)
         self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hazer (add-on)'),
-                         [2, 0, 0, 0, 0, 0, -2])
+                         [2, 0, 0, 0, 0, 0, 0, -2])
         self.assertEqual(self.cells(report, 'Service tiers and add-ons', 'Hired-in gear (items)'),
-                         [0, 0, 3, 0, 0, 0, 0])
+                         [0, 0, 3, 0, 0, 0, 0, 0])
 
     def test_service_value_year_over_year(self):
         report = activity_trends(2027, 'year', 'value', TODAY)
@@ -514,7 +522,7 @@ class ActivityTrendTests(Catalogue, TestCase):
     def test_the_headlines_are_the_latest_column(self):
         report = activity_trends(2027, 'term', 'events', TODAY)
         stats = {stat.label: (stat.value, stat.sub) for stat in report.stats}
-        self.assertEqual(stats['Events, A26 to date'], (1, '1 in A25, same dates'))
+        self.assertEqual(stats['Events, A26 to date'], (1, '1 in A25, same point'))
         self.assertEqual(stats['External wear percentage, A26 to date'][0], Decimal('0.0'))
 
 

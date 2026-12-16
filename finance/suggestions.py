@@ -52,6 +52,8 @@ from decimal import Decimal
 from django.db.models import F, Q, Value
 from django.utils.formats import date_format
 
+from events import terms
+
 from finance.models import (ISD_NUMBER_FORMAT, ZERO, Billing, DrawsOn, FundSource, MultiBilling, local_day, started_between,
                             SuggestionRule, default_fund_source, dollars, fiscal_year_for,
                             fund_source_for_tracking, fund_source_for_workday_fund, money,
@@ -1516,7 +1518,9 @@ EXPENSE_EVENT_LOOKUP_DAYS = 180
 
 #: Roughly when each WPI term runs, as the first and last month of the calendar
 #: year its code names: ``D25`` is March to May **2025**, ``A25`` August to
-#: October 2025. The year matters more than the months. The Theatre department
+#: October 2025. Used only for a code whose term isn't typed in
+#: (:mod:`events.terms`), and for CM, which is no term. The year matters more
+#: than the months. The Theatre department
 #: bills projector hire in batches, so ``DT projector rental (Drag Show D25)``
 #: arrives in October 2025 for the spring show, and nearest-to-the-charge
 #: would pick the *next* spring's Drag Show instead.
@@ -1570,11 +1574,24 @@ def term_window(text):
         return None
     code = match.group(0).upper()
     letter, year = (code[:2], code[2:]) if code.startswith('CM') else (code[:1], code[1:])
-    first, last = WPI_TERM_MONTHS[letter]
-    year = 2000 + int(year)
+    first, last = _term_days(letter, 2000 + int(year))
     slack = datetime.timedelta(days=WPI_TERM_SLACK_DAYS)
-    return (datetime.date(year, first, 1) - slack,
-            datetime.date(year, last, calendar.monthrange(year, last)[1]) + slack)
+    return first - slack, last + slack
+
+
+def _term_days(letter, year):
+    """
+    The first and last day a memo's term code covers: the term's own days
+    where it is typed in (a memo's E is E-Term 1 and 2 together), else
+    roughly, by :data:`WPI_TERM_MONTHS`.
+    """
+    letters = ('E1', 'E2') if letter == 'E' else () if letter == 'CM' else (letter,)
+    known = [terms.days_of(terms.code_of(each, year)) for each in letters]
+    if known and None not in known:
+        return known[0][0], known[-1][1]
+    first, last = WPI_TERM_MONTHS[letter]
+    return (datetime.date(year, first, 1),
+            datetime.date(year, last, calendar.monthrange(year, last)[1]))
 
 
 def event_names_in_expense_memo(txn):

@@ -65,7 +65,9 @@ Reports that can cover any dates have **From** and **To** boxes on the report pa
 fiscal year.
 
 *Event activity* has its own choices on the page: whether to compare terms or years, and whether to count events or add
-up what the work was worth. *Student organizations and departments* and *Event activity* are worked out from the events
+up what the work was worth. Its terms are WPI's own dates, as the Secretary types them in under *Terms and meetings*.
+Events on days with no term typed in are counted under *No term*, and the change from last year needs last year's
+term to be typed in. *Student organizations and departments* and *Event activity* are worked out from the events
 app, not the ledger, so they include every approved show that ran, whether or not anyone was billed.
 
 

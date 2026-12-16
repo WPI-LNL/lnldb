@@ -38,7 +38,7 @@ default order, so a section added in code appears without a migration. The secti
   months, or General meetings for someone who has attended none. It links to the meeting for people with
   ``meetings.view_mtg_attendance``.
 - **This term** counts the person's events crewed, hours and General meetings since the current WPI term began
-  (``finance.activity.term_for``): the figures the Secretary's dashboard uses to suggest who stays active.
+  (``events.terms.term_for``): the figures the Secretary's dashboard uses to suggest who stays active.
 
 Models
 ------

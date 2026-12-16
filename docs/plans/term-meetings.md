@@ -39,7 +39,7 @@ The same page should look after the terms themselves (first and last day of clas
 | M20 | Built in phase 4: the website keys on nothing a person can rename. The contact page lists every meeting the API gives; the join and about pages name the first in public order, which is the GBM as long as the Secretary keeps it first (`public_order` in the admin). The contact page's fallback says to email the Secretary, since the welcome email's own fallback points at that page. | 2026-12-16 |
 | M13 | **One week somewhere else** is an ordinary edit of that meeting: change its room or time on its own page. Nothing overwrites it later. When the row's day, time or room is changed, the save offers to move that term's future meetings made from it that still have the old values, lists those changed by hand as left alone, and never touches past meetings. | 2026-12-16 |
 
-Left alone: `emails.models.MeetingNoticeMail.place` (default "AK219") is an old record type nothing writes. `finance/activity.py` (`TERM_STARTS`) and `finance/suggestions.py` (`WPI_TERM_MONTHS`) still guess terms from months; moving them onto `Term` belongs to finance's term report in [terms.md](terms.md).
+Left alone: `emails.models.MeetingNoticeMail.place` (default "AK219") is an old record type nothing writes. `finance/activity.py` (`TERM_STARTS`) and `finance/suggestions.py` (`WPI_TERM_MONTHS`) guessed terms from months; both were moved onto `Term` on 2026-12-16 ([terms.md](terms.md), T7), with the months kept only for memos naming a year not typed in.
 
 ## Phases
 

@@ -132,15 +132,17 @@ An event can use several services, so counting events by service counts some of 
 
 - A data migration in `events` adds the terms from E-Term 2 of 2019 to E-Term 2 of 2026, from WPI's published academic calendars: 43 rows if every year had all six terms. It starts at an E-Term 2 because A-Term takes in orientation only when the term before it is there. It skips a term somebody has already typed in, and rolls back as 0079 does. **The dates come from WPI's calendars, with the source named in the migration, and the maintainer checks them before it is committed.** None is worked out or guessed. 2020 and 2021 need the most care, because COVID changed the calendar after it was first published. A term whose dates can't be found is left out and reported, and its events show as *No term*.
 - This also gives those years their terms on the calendar, on event pages and in the event list's filter, so look at those pages too.
-- `events/terms.py` gains the few things the charts need, with tests: the terms of a fiscal year, the same term a year earlier, and the week of the term a day is in. Weeks run Monday to Sunday, and the week classes start in is week 1.
+- `events/terms.py` gains the few things the charts need, with tests: the terms of a fiscal year and the week of the term a day is in. The same term a year earlier (`year_before`) and the same point in another term (`same_point`) were added with finance's report. Weeks run Monday to Sunday, and the week classes start in is week 1.
 
 ### Finance's Event activity report
 
+Built ahead of the rest of the phase on 2026-12-16 (see Progress). What follows is what was asked for.
+
 - Its *by term* view (`_trend_periods` and `_comparison` in `finance/reports.py`) asks `events/terms.py`. The fixed dates in `finance/activity.py` (`TERM_STARTS`, `term_for`, `terms_between`) are removed with their tests. E-Term 1 and 2 become two columns.
-- The change column compares the latest term with the same term a year earlier, up to the same point in the term, as the second chart does. Today it compares the same calendar dates.
+- The change column compares the latest term with the same term a year earlier, up to the same point in the term, as the second chart does. It used to compare the same calendar dates.
 - Events with no term get a *No term* column, so the columns still add up. Years before fall 2019 have no terms, so the report says so there and points to the view by year.
 - **Some past figures by term will change,** because an event near a break can move to the term beside it. Totals by year must not. List what moved on a copy of real rows and report it to the maintainer.
-- Update the report's note about fixed days, `docs/reference/finance.rst` and `docs/help/finance/reports.rst`. The months in `finance/suggestions.py` (`WPI_TERM_MONTHS`) only suggest a match for a memo and stay as they are.
+- Update the report's note about fixed days, `docs/reference/finance.rst` and `docs/help/finance/reports.rst`. Memo matching in `finance/suggestions.py` reads a term code's days from `events/terms.py` too where that term is typed in, and keeps its months (`WPI_TERM_MONTHS`) for years that aren't, since it only narrows where a suggestion looks.
 
 ### The app
 
@@ -206,3 +208,4 @@ None that stop Phase 1. D2 (the figures folded under each chart), D4 and D9 are 
 - 2026-12-11: rewritten for `events-overhaul` and added to `docs/plans/`.
 - 2026-12-12 to 2026-12-14: that version, and `analytics-more.md` after it, built in full on `event-analytics`. Not merged.
 - 2026-12-16: rewritten for `claudes-plan`, smaller and with charts first, at the maintainer's request. Checked against a copy of the development database: `load_work` runs on it, and only events from A26 on have a term. The maintainer then decided D8, D10 and D11. The maintainer's development database was repaired as described above, after a backup. Nothing built.
+- 2026-12-16: **finance's part of Phase 1 built** at the maintainer's request, ahead of the rest. *Event activity* by term reads `events/terms.py` (each term whole, in the fiscal year its classes start in; *No term* for days no term covers; the change from the same term a year before, up to the same point in it). `finance/activity.py`'s fixed term dates are gone. Memo matching reads a term code's days from the typed-in terms, with its months kept for years not typed in. `events/terms.py` gained `year_before` and `same_point`. Until past terms are typed in, the report's term view shows most of FY26 under *No term* and has no change column. The past terms are still to do.
