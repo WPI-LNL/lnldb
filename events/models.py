@@ -244,6 +244,8 @@ class CalendarNote(models.Model):
 
     # What events/cal.py reads (see BaseEvent's cal_* methods). Plain dates make an all-day entry, whose end is the
     # day after the last one.
+    cal_kind = 'note'
+
     def cal_name(self):
         return self.title
 
@@ -511,7 +513,9 @@ class BaseEvent(PolymorphicModel):
         return self.kind.purpose == EventKind.Purpose.TEST
 
     # The cal_* methods are what events/cal.py reads to write a calendar entry. EventOccurrence (one part of a
-    # multi-part event) has the same set, so the feed treats both alike.
+    # multi-part event) has the same set, so the feed treats both alike. ``cal_kind`` is which of cal.KINDS it is.
+    cal_kind = 'event'
+
     def cal_name(self):
         """Title on calendars. One that is off says so, since it stays on members' calendars."""
         return 'Cancelled: %s' % self.event_name if self.cancelled else self.event_name
@@ -2352,6 +2356,8 @@ class EventOccurrence(models.Model):
     display_on_cal = models.BooleanField(default=True)
 
     # Calendar entry for this part (see BaseEvent's cal_* methods).
+    cal_kind = 'part'
+
     def cal_name(self):
         """Title on calendars: the part's name and the event's."""
         return f'{self.name} for {self.event.cal_name()}'

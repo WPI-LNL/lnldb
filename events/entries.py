@@ -42,6 +42,7 @@ class Entry:
     path: str
     about: str = ''
     css: str = 'cal-status-other'
+    cal_kind: str = ''  # which of cal.KINDS, for the site's calendars
 
     def cal_name(self):
         return self.name
@@ -87,7 +88,7 @@ def office_hours(first, last):
         start, end = (timezone.make_aware(datetime.datetime.combine(day, moment))
                       for moment in (slot.hour_start, slot.hour_end))
         found.append(Entry('Office hours: %s' % slot.officer.get_full_name(), start, end, str(slot.location),
-                           'officehour%d-%s' % (slot.pk, day), '/'))
+                           'officehour%d-%s' % (slot.pk, day), '/', cal_kind='hours'))
     return found
 
 

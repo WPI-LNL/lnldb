@@ -6,12 +6,13 @@
   sign in, so its address has a key only they have, and what it gives follows their permissions at the time. All are
   cached for 15 minutes.
 - **JSON** the calendars draw: ``ListCalJsonView`` for the one beside each event list, ``EverythingCalJsonView`` for the
-  Calendar page, and a public one with no login.
+  Calendar page, and a public one with no login. Each entry says which of ``KINDS`` it is, and ``?show=`` picks the kinds
+  a calendar sends (``offered`` and ``shown``).
 - **Invites:** ``generate_ics`` writes a calendar file for given events and attendees, used by crew chief emails and
   meeting invites.
 
 What goes on each is decided in ``events/entries.py``. Anything that goes on a calendar has the ``cal_*`` methods
-(``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``).
+(``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``) and ``cal_kind``.
 """
 import json
 from urllib.parse import urlsplit
@@ -20,6 +21,7 @@ import icalendar
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.template.defaultfilters import slugify
 from django.urls.base import reverse
@@ -36,12 +38,47 @@ from django_ical.views import ICalFeed
 from accounts.models import UserPreferences
 from events import entries, terms
 from events.lists import LISTS
-from events.models import (BaseEvent, CalendarNote, EventOccurrence, events_with_projection, projection_filter)
+from events.models import (BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection,
+                           projection_filter)
 from events.states import LOCKED
 from events.visibility import Visibility, public, visible_to
 from helpers.mixins import LoginRequiredMixin
 
 JSON = 'application/json'
+
+#: What can be on the site's calendars (each entry's ``cal_kind``), in the order a calendar's Show filter lists them,
+#: with its words.
+KINDS = {'event': 'Events', 'part': 'Event parts', 'meeting': 'Meetings', 'hours': 'Office hours',
+         'academic': 'Academic dates', 'note': 'Notes'}
+#: Events still being decided and ones kept hidden. Not a kind, but chosen beside them, on the Calendar page, by exec.
+UNDECIDED = 'undecided'
+#: Each calendar's kinds, and the ones it shows until the reader changes them. The public one keeps to what is public.
+CALENDARS = {
+    'everything': (tuple(KINDS), {'event', 'part', 'meeting', 'academic', 'note'}),
+    'list': (tuple(KINDS), {'event', 'part', 'academic', 'note'}),
+    'public': (('event', 'part', 'academic', 'note'), {'event', 'part', 'academic', 'note'}),
+}
+
+
+def offered(user, which):
+    """A calendar's Show filter for one reader: ``(kind, words, on at first)`` for each kind they may see there."""
+    kinds, first = CALENDARS[which]
+    found = [(kind, KINDS[kind], kind in first) for kind in kinds
+             if kind != 'meeting' or user.has_perm('meetings.list_mtgs')]
+    if which == 'everything' and user.has_perm('events.approve_event'):
+        found.append((UNDECIDED, 'Undecided and hidden', False))
+    return found
+
+
+def shown(request, which):
+    """The kinds a calendar's feed sends: those in ``?show=`` (none when it is empty), or else the calendar's first
+    choice with the Calendar page's old ``?hours=1`` and ``?undecided=1``. Never one this reader isn't offered."""
+    offer = {kind: on for kind, _, on in offered(request.user, which)}
+    if 'show' in request.GET:
+        asked = set(request.GET['show'].split(','))
+    else:
+        asked = {kind for kind, on in offer.items() if on} | {name for name in ('hours', UNDECIDED) if request.GET.get(name)}
+    return asked & offer.keys()
 
 
 class BaseFeed(ICalFeed):
@@ -115,7 +152,8 @@ class PersonalFeed(BaseFeed):
 
 class ListCalJsonView(LoginRequiredMixin, View):
     """The calendar beside one of the event lists (``events/lists.py``): the same events the list holds that the person may
-    see, the projection choice (``hide``, ``only`` or ``show``), the dates the calendar asks for, and the calendar notes."""
+    see, and their parts, with the projection choice (``hide``, ``only`` or ``show``), in the dates the calendar asks for;
+    then the calendar notes, academic dates, and meetings and office hours if asked for."""
     http_method_names = ['get']
 
     def get(self, request, status):
@@ -124,47 +162,62 @@ class ListCalJsonView(LoginRequiredMixin, View):
             raise Http404
         if not request.user.has_perm(which.perm):
             raise PermissionDenied
+        show = shown(request, 'list')
         events = projection_filter(visible_to(request.user, which.events()),
                                    request.GET.get('projection') or request.COOKIES.get('projection'))
         first, last = asked_for(request)
-        found = entries.with_occurrences(_between(events, first, last))
+        found = entries.with_occurrences(_between(events, first, last)) + terms.calendar_entries(first, last)
+        if 'meeting' in show:
+            found += [meeting for meeting in entries.meetings(first and _day(first))
+                      if last is None or meeting.cal_start() <= last]
+        if 'hours' in show:
+            found += entries.hours(request.user, first and _day(first), last and _day(last))
         notes = _note_fields(CalendarNote.for_user(request.user), first, last,
-                             editable=request.user.has_perm('events.change_calendarnote'))
-        response = HttpResponse(json.dumps(_fields(found) + notes + _fields(terms.calendar_entries(first, last))),
-                                content_type=JSON)
+                             editable=request.user.has_perm('events.change_calendarnote')) if 'note' in show else []
+        response = HttpResponse(json.dumps(_fields(_only(found, show)) + notes), content_type=JSON)
         if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
             response.set_cookie('projection', request.GET['projection'])
         return response
 
 
 class PublicFacingCalJsonView(View):
-    """The public calendar: Public events that haven't ended, with no occurrences, and public calendar notes. No login."""
+    """The public calendar: Public events that haven't ended and their parts shown on calendars, academic dates and public
+    calendar notes. No login."""
     http_method_names = ['get']
 
     def get(self, request, *args, **kwargs):
+        show = shown(request, 'public')
         events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED))
         first, last = asked_for(request)
+        found = entries.with_occurrences(_between(events, first, last)) + terms.calendar_entries(first, last)
         notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
         return HttpResponse(json.dumps(
-            _fields(_between(events, first, last), escaped=True) + _note_fields(notes, first, last)
-            + _fields(terms.calendar_entries(first, last), escaped=True)), content_type=JSON)
+            _fields(_only(found, show), escaped=True) + (_note_fields(notes, first, last) if 'note' in show else [])),
+            content_type=JSON)
 
 
 class EverythingCalJsonView(LoginRequiredMixin, View):
-    """Everything on one calendar: what LNL is doing, meetings and notes. ``?undecided=1`` adds events still being decided,
-    for exec, and ``?hours=1`` adds office hours."""
+    """Everything on one calendar: what LNL is doing, meetings, academic dates and notes, and office hours and events still
+    being decided (for exec) if asked for."""
     http_method_names = ['get']
 
     def get(self, request):
         if not request.user.has_perm('events.view_events'):
             raise PermissionDenied
+        show = shown(request, 'everything')
         first, last = (moment and _day(moment) for moment in asked_for(request))
-        which = entries.for_exec if request.GET.get('undecided') else entries.for_members
+        which = entries.for_exec if UNDECIDED in show else entries.for_members
         found = [entry for entry in which(request.user, first) if last is None or _day(entry.cal_start()) <= last]
-        if request.GET.get('hours'):
+        if 'hours' in show:
             found += entries.hours(request.user, first, last)
-        return HttpResponse(json.dumps(_fields(found, edit_notes=request.user.has_perm('events.change_calendarnote'))),
+        return HttpResponse(json.dumps(_fields(_only(found, show),
+                                               edit_notes=request.user.has_perm('events.change_calendarnote'))),
                             content_type=JSON)
+
+
+def _only(found, show):
+    """The entries of the kinds asked for."""
+    return [entry for entry in found if entry.cal_kind in show]
 
 
 def _cal_classes(event, films):
@@ -183,11 +236,18 @@ def _day(moment):
 
 
 def _fields(found, escaped=False, edit_notes=False):
-    """What the calendar script draws, for anything with the ``cal_*`` methods. ``escaped`` is for the public calendar.
-    With ``edit_notes``, clicking a calendar note opens its edit page."""
+    """What the calendar script draws, for anything with the ``cal_*`` methods. ``escaped`` is for the public calendar,
+    which also leaves out group names. With ``edit_notes``, clicking a calendar note opens its edit page.
+
+    Each entry says its ``kind``. An event and its parts share ``together``, their group's when the event is in one, so
+    the calendar can mark them as one. A part carries its own name and its event's, an event how many parts it shows."""
     safe = conditional_escape if escaped else str
-    films = events_with_projection([entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
-                                    if isinstance(entry, (BaseEvent, EventOccurrence))])
+    ids = [entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
+           if isinstance(entry, (BaseEvent, EventOccurrence))]
+    films = events_with_projection(ids)
+    parts = dict(EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).order_by()
+                 .values_list('event').annotate(Count('pk')))
+    groups = {} if escaped else dict(EventGroup.objects.filter(events__in=ids).values_list('pk', 'name').distinct())
     out = []
     for entry in found:
         event = entry.event if isinstance(entry, EventOccurrence) else entry
@@ -206,7 +266,15 @@ def _fields(found, escaped=False, edit_notes=False):
                 'cal-note' if isinstance(entry, CalendarNote) else getattr(entry, 'css', 'cal-status-other')),
             'allDay': entry is event and is_event and event.time_unknown or not isinstance(
                 entry.cal_start(), datetime.datetime),
-            'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end())})
+            'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end()), 'kind': entry.cal_kind})
+        if is_event:
+            out[-1]['together'] = 'group-%d' % event.group_id if event.group_id else 'event-%d' % event.pk
+            if event.group_id in groups:
+                out[-1]['groupName'] = groups[event.group_id]
+            if entry is not event:
+                out[-1].update(partName=safe(entry.name), eventName=safe(event.event_name))
+            elif parts.get(event.pk):
+                out[-1]['parts'] = parts[event.pk]
     return out
 
 
@@ -221,7 +289,7 @@ def _note_fields(notes, first, last, editable=False):
     for note in notes:
         entry = {"id": note.cal_guid(), "title": conditional_escape(note.cal_name()), "allDay": True,
                  "className": "cal-note", "start": note.cal_start().isoformat(), "end": note.cal_end().isoformat(),
-                 "description": ""}
+                 "description": "", "kind": note.cal_kind}
         if editable:
             entry["url"] = reverse('events:calendar-note', args=[note.pk])
         found.append(entry)

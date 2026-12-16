@@ -70,6 +70,8 @@ class Meeting(models.Model):
         """Start plus duration."""
         return self.datetime + self.duration
 
+    cal_kind = 'meeting'  # which of events.cal.KINDS
+
     def cal_name(self):
         """Title on calendars."""
         return "LNL Meeting - " + self.meeting_type.name

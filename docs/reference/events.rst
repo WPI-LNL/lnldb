@@ -768,13 +768,23 @@ marked), exec (the undecided and hidden events too), and one person's own calls.
 several every day. The public feeds go a year back and keep an event once it has closed, since one that costs nothing closes
 minutes after it is reviewed.
 
-The *Calendar* page shows the members' one, with boxes for the undecided events and office hours. It also gives each person
+The *Calendar* page shows the members' one, where the undecided events and office hours can be added. It also gives each person
 addresses for a calendar app. An app can't sign in, so the address has a key (``UserPreferences.calendar_key``), and what it
 gives follows the person's permissions at the time. *Make new addresses* changes the key, which stops the old ones. The
 public feeds are at ``/list/feed.ics``.
 
 Anything shown on a calendar has the ``cal_*`` methods (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``,
-``cal_location``, ``cal_link``, ``cal_guid``). ``cal.generate_ics`` writes the invites for crew chief emails and meetings.
+``cal_location``, ``cal_link``, ``cal_guid``), and ``cal_kind``, which of ``cal.KINDS`` it is: an event, a part of one, a
+meeting, office hours, an academic date or a calendar note. ``cal.generate_ics`` writes the invites for crew chief emails and
+meetings.
+
+The site's three calendars (the Calendar page, the one beside each event list and the public one) send the kinds in
+``?show=``, a list such as ``event,part,meeting``. ``cal.offered`` says which kinds a calendar offers a reader and which are
+on at first: meetings only to who can list them, *Undecided and hidden* only on the Calendar page and only to exec, and on
+the public calendar only events, their parts, academic dates and public notes. Office hours are off at first everywhere, and
+so are meetings beside an event list. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
+(their group's, when the event is in one, so a whole group goes together); a part carries its own name and its event's, and
+an event the number of parts it shows on calendars. The group's name is left off the public calendar.
 
 Old code still here
 -------------------

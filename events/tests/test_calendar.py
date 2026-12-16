@@ -9,9 +9,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from events import entries
+from events import cal, entries
 from accounts.models import Officer
-from events.models import CalendarNote, CrewSignup, EventKind, OfficeHour, Term
+from events.models import BaseEvent, CalendarNote, CrewSignup, EventGroup, EventKind, OfficeHour, Term
 from events.states import State
 from meetings.models import Meeting, MeetingType
 
@@ -198,6 +198,81 @@ class CalendarTests(ViewTestCase):
         self.assertContains(self.feed('hours', self.client.get(reverse('events:calendar')).context['feeds'][0][1].split('/')[-2]),
                             'Office hours')
         self.assertNotIn('Maybe', self.client.get(url, dict(ask, undecided=1)).content.decode())
+
+    def rows(self, name, *args, **ask):
+        return json.loads(self.client.get(reverse(name, args=args), ask).content)
+
+    def test_what_each_calendar_offers(self):
+        def chips(which):
+            return {kind: on for kind, _, on in cal.offered(self.user, which)}
+        self.assertEqual(chips('public'), {'event': True, 'part': True, 'academic': True, 'note': True})
+        self.assertNotIn('meeting', chips('list'))  # only for those who can list meetings
+        self.allow('list_mtgs')
+        self.assertEqual((chips('list')['meeting'], chips('list')['hours'], chips('everything')['meeting']),
+                         (False, False, True))
+        self.assertNotIn(cal.UNDECIDED, chips('everything'))
+        self.allow('approve_event')
+        self.assertIs(chips('everything')[cal.UNDECIDED], False)
+        self.assertNotIn(cal.UNDECIDED, chips('list'))
+
+    def test_each_entry_says_what_it_is_and_show_picks_the_kinds(self):
+        self.allow('view_events', 'list_mtgs')
+        Officer.objects.create(user=self.user, title='President')
+        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate()), day=1,
+                                  location=LocationFactory.create(), hour_start=datetime.time(13), hour_end=datetime.time(14))
+        CalendarNote.objects.create(title='No classes', start=timezone.localdate(), end=timezone.localdate(), audience='members')
+        # From yesterday to the day after the term's classes end, as dates (a time's + would need quoting)
+        ask = {'start': (timezone.localdate() - datetime.timedelta(days=1)).isoformat(),
+               'end': (timezone.localdate() + datetime.timedelta(days=31)).isoformat()}
+        kinds = {}
+        for row in self.rows('cal:api-everything', show=','.join(cal.KINDS), **ask):
+            kinds.setdefault(row['kind'], set()).add(row['title'])
+        self.assertEqual(kinds.keys(), set(cal.KINDS))
+        self.assertIn('Setup for Gala', kinds['part'])
+        self.assertNotIn('hours', {row['kind'] for row in self.rows('cal:api-everything', **ask)})  # off at first
+        self.assertEqual({row['kind'] for row in self.rows('cal:api-everything', show='meeting,nonsense', **ask)},
+                         {'meeting'})
+        self.assertEqual(self.rows('cal:api-everything', show='', **ask), [])
+
+        # The event list's calendar offers the same, meetings and office hours off at first
+        listed = {row['kind'] for row in self.rows('cal:api-list', 'all', **ask)}
+        self.assertTrue({'event', 'part', 'note'} <= listed and not listed & {'meeting', 'hours'}, listed)
+        self.assertEqual({row['kind'] for row in self.rows('cal:api-list', 'all', show='meeting,hours', **ask)},
+                         {'meeting', 'hours'})
+
+    def test_undecided_events_are_chosen_beside_the_kinds_by_exec_only(self):
+        self.allow('view_events')
+
+        def names(**ask):
+            return {row['title'] for row in self.rows('cal:api-everything', **ask)}
+        self.assertNotIn('Maybe', names(show='event,undecided'))
+        self.allow('approve_event', 'view_hidden_event')
+        self.assertNotIn('Maybe', names())
+        self.assertIn('Maybe', names(show='event,undecided'))
+        self.assertIn('Maybe', names(undecided=1))  # the Calendar page's old address
+
+    def test_the_public_calendar_gives_parts_and_nothing_else_new(self):
+        self.allow('view_events', 'list_mtgs', 'approve_event', 'view_hidden_event')
+        rows = self.rows('cal:api-public', show=','.join(cal.KINDS) + ',undecided')
+        self.assertEqual({row['title'] for row in rows if row['kind'] in ('event', 'part')}, {'Gala', 'Setup for Gala'})
+        self.assertFalse({row['kind'] for row in rows} & {'meeting', 'hours'})
+
+    def test_an_event_its_parts_and_its_group_go_together(self):
+        self.allow('view_events')
+        rows = {row['title']: row for row in self.rows('cal:api-everything')}
+        gala, setup = rows['Gala'], rows['Setup for Gala']
+        self.assertEqual(gala['together'], setup['together'])
+        self.assertEqual((gala['parts'], setup['partName'], setup['eventName']), (1, 'Setup', 'Gala'))  # one is hidden
+        self.assertNotEqual(gala['together'], rows['Training']['together'])
+        self.assertNotIn('parts', rows['Training'])
+
+        BaseEvent.objects.filter(event_name__in=['Gala', 'Training']).update(
+            group=EventGroup.objects.create(name='Spring Weekend'))
+        rows = {row['title']: row for row in self.rows('cal:api-everything')}
+        self.assertEqual({rows[name]['together'] for name in ('Gala', 'Setup for Gala', 'Training')},
+                         {rows['Gala']['together']})
+        self.assertEqual(rows['Setup for Gala']['groupName'], 'Spring Weekend')
+        self.assertFalse(any('groupName' in row for row in self.rows('cal:api-public')))  # the group's name is ours
 
 
 class CalendarNotePageTests(ViewTestCase):

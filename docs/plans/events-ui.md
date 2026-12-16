@@ -1,6 +1,6 @@
 # Events UI cleanup, then the whole site: one way to edit, pick, confirm and read things
 
-Branch: `events-ui`, off `events-overhaul`. Mode: Operate. Brief agreed 2026-12-15. Status: **built 2026-12-16, all thirteen phases, one commit each, pushed as `events-ui`; reviewed the same day, the review's fixes are Phase 14, and `events-overhaul` is merged in with its new pages brought in line (Phase 15), twice; not pushed since Phase 13**. The user asked for every phase to be built overnight, each committed, and the branch pushed at the end. Phases 1 to 7 are the events section and the shared pieces it needs; phases 8 to 12 carry the same rules to the rest of the site; phase 13 is the final pass.
+Branch: `events-ui`, off `events-overhaul`. Mode: Operate. Brief agreed 2026-12-15. Status: **built 2026-12-16, all thirteen phases, one commit each, pushed as `events-ui`; reviewed the same day, the review's fixes are Phase 14, and `events-overhaul` is merged in with its new pages brought in line (Phase 15), twice; pushed through 737c541**. The user asked for every phase to be built overnight, each committed, and the branch pushed at the end. Phases 1 to 7 are the events section and the shared pieces it needs; phases 8 to 12 carry the same rules to the rest of the site; phase 13 is the final pass.
 
 ## What was asked
 Clean up the UI of the events section so it is one interface and easier to use:
