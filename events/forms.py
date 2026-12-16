@@ -274,13 +274,13 @@ class EventApprovalForm(Times, forms.ModelForm):
         tabs = (
             Section(
                 "Event",
-                Field('description', label="Description (optional)", css_class="col-md-6"),
-                Field('internal_notes', label="Internal notes", css_class="col-md-6"),
+                'description',
+                'internal_notes',
                 markdown_at_msgs,
                 'time_unknown',
-                Field('datetime_start', label="Event start", css_class="dtp"),
-                Field('datetime_end', label="Event end", css_class="dtp"),
-                Field('datetime_setup_complete', label="Setup finish", css_class="dtp"),
+                'datetime_start',
+                'datetime_end',
+                'datetime_setup_complete',
                 'org',
                 DynamicFieldContainer('billing_org'),
                 'lnl_contact',
@@ -304,11 +304,13 @@ class EventApprovalForm(Times, forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.include_media = False
-        self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(*tabs)
 
     class Meta:
         model = Event
+        help_texts = {
+            'billed_in_bulk': "Held back to go on one bill with other events, instead of a bill of its own.",
+        }
         fields = ['description', 'internal_notes', 'datetime_start', 'datetime_end', 'org', 'billing_org',
                   'billed_in_bulk', 'datetime_setup_complete', 'time_unknown', 'lnl_contact', 'lighting', 'lighting_reqs',
                   'sound', 'sound_reqs', 'projection', 'proj_reqs', 'otherservices', 'otherservice_reqs']
@@ -321,10 +323,10 @@ class EventApprovalForm(Times, forms.ModelForm):
             'otherservice_reqs': EasyMDEEditor()
         }
 
-    org = AutoCompleteSelectMultipleField('Orgs', required=False, label='Client(s)')
+    org = AutoCompleteSelectMultipleField('Orgs', required=False, label='Clients')
     billing_org = AutoCompleteSelectField('Orgs', required=False, label='Payer')
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
+    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Starts")
+    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Ends")
     datetime_setup_complete = forms.SplitDateTimeField(required=False, label="Setup complete by",
                                                        help_text="Only when the client gave a real deadline.")
     lnl_contact = AutoCompleteSelectField('Members', label="LNL contact", required=False)
@@ -745,13 +747,13 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
                                              "confirmed. Choose one here to keep it.")
     contact = AutoCompleteSelectField('Users', required=False)
     lnl_contact = AutoCompleteSelectField('Members', required=False)
-    org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Client(s)")
+    org = CustomAutoCompleteSelectMultipleField('Orgs', required=False, label="Clients")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
     datetime_setup_complete = forms.SplitDateTimeField(
         required=False, label="Setup complete by",
         help_text="Only when the client gave a real deadline. Plan LNL's own setup as an occurrence.")
-    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Event start")
-    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Event end")
+    datetime_start = forms.SplitDateTimeField(initial=timezone.now, label="Starts")
+    datetime_end = forms.SplitDateTimeField(initial=timezone.now, label="Ends")
     otherservices = ModelMultipleChoiceField(queryset=Service.objects.filter(enabled_event2012=True), required=False)
 
 
@@ -1022,7 +1024,7 @@ class EventReviewForm(forms.ModelForm):
             'internal_notes': EasyMDEEditor()
         }
 
-    org = AutoCompleteSelectMultipleField('Orgs', required=True, label="Client(s)")
+    org = AutoCompleteSelectMultipleField('Orgs', required=True, label="Clients")
     note = forms.CharField(widget=forms.Textarea(attrs={'rows': 2}), required=False, label="Note",
                            help_text="Kept in the event's status log.")
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")

@@ -673,6 +673,17 @@ class NoLeadJobTests(TestCase):
         for other in ('Staffed', 'Later', 'A rental'):
             self.assertNotIn(other, mail.outbox[0].body)
 
+    def test_hours_go_under_whats_booked_and_what_the_crew_is_for_once_each(self):
+        sound, lighting, video = (Category.objects.create(name=name) for name in ('Sound', 'Lighting', 'Video'))
+        show = on_now(event_name='Spring Concert')
+        ServiceInstanceFactory.create(event=show, service=ServiceFactory.create(category=sound))
+        ServiceInstanceFactory.create(event=show, service=ServiceFactory.create(category=sound))
+        crew_row(event=show, tier='chief', person=person(), departments=[lighting])
+        crew_row(event=show, tier='chief', person=person(), departments=[sound])
+        other = on_now(event_name='Another show')
+        crew_row(event=other, tier='chief', person=person(), departments=[video])
+        self.assertEqual(sorted(category.name for category in crew.categories_on(show)), ['Lighting', 'Sound'])
+
     def test_a_booked_department_with_no_chief(self):
         sound, lighting = Category.objects.create(name='Sound'), Category.objects.create(name='Lighting')
         start = timezone.now() + datetime.timedelta(days=2)

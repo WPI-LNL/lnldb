@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.models import HomeSection
-from events import home
+from events import home, terms
 from events.models import CCReport, CrewAttendanceRecord, Hours
 from events.states import State
 from meetings.models import Meeting, MeetingType
@@ -33,6 +33,7 @@ def _keys(user):
 
 class HomeTests(TestCase):
     def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
         self.now = timezone.now()
 
     def test_new_member_sees_their_empty_next_events_term_and_whats_on(self):
@@ -112,6 +113,10 @@ class HomeTests(TestCase):
 
 class HomeSectionAdminTests(TestCase):
     """ The admin's Home sections (data.HomeSection) switch sections off, order them, and keep them to groups. """
+
+    def setUp(self):
+        # Terms are cached for the whole process, and another test's rollback can leave its own in the cache.
+        terms.forget()
 
     def test_every_section_is_seeded(self):
         self.assertEqual(HomeSection.objects.count(), 10)
