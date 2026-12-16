@@ -1409,6 +1409,9 @@ label, .form-label { font-weight: 700; }
     .lnl-form-with-nav { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 2.5rem; max-width: 76rem; }
     .lnl-form-nav { display: block; }
     .lnl-form-nav ul { position: sticky; top: 1rem; margin: 0; padding: 0; list-style: none; }
+    /* .content scrolls sideways (local_styles.css) so a wide page can't drag the navbar on a phone, but that makes it
+       the box the list sticks to, and it never scrolls itself. At this width the form fits, so let it be. */
+    .content:has(.lnl-form-with-nav) { overflow-x: visible; }
 }
 .lnl-form-nav a {
     display: flex;
