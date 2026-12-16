@@ -111,15 +111,17 @@
 .lnl-centered .lnl-centered-box-inner { max-width: 34rem; }
 .lnl-centered .lnl-centered-mark { width: 4.5rem; height: 4.5rem; margin-bottom: 1.5rem; }
 
-/* The login page: a card, over LOGIN_BACKGROUND's picture when there is one. */
-.lnl-centered .lnl-login { background-position: top; background-size: cover; background-repeat: no-repeat; }
-.lnl-centered .lnl-login-card { width: 100%; max-width: 24rem; }
+/* The signed-out pages (base_account.html): a card, over LOGIN_BACKGROUND's picture when there is one. The line
+   under the title hides itself when a page has none. */
+.lnl-centered .lnl-signed-out { background-position: top; background-size: cover; background-repeat: no-repeat; }
+.lnl-centered .lnl-signed-out-card { width: 100%; max-width: 24rem; }
+.lnl-centered .lnl-signed-out-sub:empty { display: none; }
 /* Sign in with Microsoft: the site's main button, with Microsoft's four squares on a white tile so their colours read
    on the blue (Microsoft's guidelines ask for the logo on white or light grey). */
 .lnl-centered .lnl-login-sso { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
 .lnl-centered .lnl-login-sso-mark { display: inline-flex; padding: 0.2rem; border-radius: 0.2rem; background-color: var(--bs-white); }
 .lnl-centered .lnl-login-sso-mark img { width: 1rem; height: 1rem; }
-.lnl-centered .lnl-login .asteriskField { display: none; }
+.lnl-centered .lnl-signed-out .asteriskField { display: none; }
 
 /* Maintenance: two gears turning slowly, the small one the other way. Still for anyone who asks for less motion. */
 .lnl-centered .lnl-maintenance-icons { display: flex; justify-content: center; align-items: flex-end; }

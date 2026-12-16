@@ -1,4 +1,4 @@
-{% extends 'base_centered.html' %}
+{% extends 'base_account.html' %}
 {% load static crispy_forms_tags %}
 {% comment %}
     The login page (accounts.views.smart_login). With Microsoft SSO on, it offers SSO first and the local login on a
@@ -7,52 +7,43 @@
 {% endcomment %}
 
 {% block title %}Log in | WPI Lens and Lights{% endblock %}
+{% block card_title %}Log in to LNLDB{% endblock %}
 
-{% block content %}
-    <main class="lnl-centered-box lnl-login"{% if background_img %} style="background-image: url('{{ background_img }}');"{% endif %}>
-        <div class="card lnl-login-card shadow">
-            <div class="card-body p-4">
-                <div class="text-center mb-4">
-                    <img class="lnl-centered-mark" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" draggable="false">
-                    <h1 class="h4 mb-0">Log in to LNLDB</h1>
-                </div>
-                {% if SAML2_ENABLED %}
-                <div id="btns"{% if form.errors %} hidden{% endif %}>
-                    <a class="btn btn-primary w-100 lnl-login-sso" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next|urlencode }}{% endif %}">
-                        <span class="lnl-login-sso-mark"><img src="{% static 'img/microsoft-logo.svg' %}" alt=""></span> Sign in with Microsoft
-                    </a>
-                    <div class="form-check small mt-3">
-                        <input type="checkbox" class="form-check-input" id="prefer_saml">
-                        <label class="form-check-label" for="prefer_saml">Always send me to Microsoft from now on</label>
-                    </div>
-                    <button type="button" class="btn btn-outline-secondary w-100 mt-3" onclick="lnlLogin(true);">Log in with an LNLDB password</button>
-                </div>
-                {% endif %}
-                <div id="local-login"{% if SAML2_ENABLED and not form.errors %} hidden{% endif %}>
-                    {% crispy form %}
-                    <div class="d-flex justify-content-between small mt-2">
-                        {% if SAML2_ENABLED %}<button type="button" class="btn btn-link p-0 small" onclick="lnlLogin(false);"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>{% else %}<span></span>{% endif %}
-                        <a href="{% url "accounts:reset:start" %}">Forgot password?</a>
-                    </div>
-                </div>
-            </div>
+{% block card_body %}
+    {% if SAML2_ENABLED %}
+    <div id="btns"{% if form.errors %} hidden{% endif %}>
+        <a class="btn btn-primary w-100 lnl-login-sso" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next|urlencode }}{% endif %}">
+            <span class="lnl-login-sso-mark"><img src="{% static 'img/microsoft-logo.svg' %}" alt=""></span> Sign in with Microsoft
+        </a>
+        <div class="form-check small mt-3">
+            <input type="checkbox" class="form-check-input" id="prefer_saml">
+            <label class="form-check-label" for="prefer_saml">Always send me to Microsoft from now on</label>
         </div>
-    </main>
+        <button type="button" class="btn btn-outline-secondary w-100 mt-3" onclick="lnlLogin(true);">Log in with an LNLDB password</button>
+    </div>
+    {% endif %}
+    <div id="local-login"{% if SAML2_ENABLED and not form.errors %} hidden{% endif %}>
+        {% crispy form %}
+        <div class="d-flex justify-content-between small mt-2">
+            {% if SAML2_ENABLED %}<button type="button" class="btn btn-link p-0 small" onclick="lnlLogin(false);"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>{% else %}<span></span>{% endif %}
+            <a href="{% url "accounts:reset:start" %}">Forgot password?</a>
+        </div>
+    </div>
     <script>
-        function lnlLogin(local) {
-            document.getElementById('local-login').hidden = !local;
-            var buttons = document.getElementById('btns');
-            if (buttons) { buttons.hidden = local; }
-        }
-        {% if SAML2_ENABLED %}
-        (function () {
-            var box = document.getElementById('prefer_saml');
-            box.checked = /(?:^|; )prefer_saml=true(?:;|$)/.test(document.cookie);
-            box.addEventListener('change', function () {
-                var year = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);  // remembered for a year
-                document.cookie = 'prefer_saml=' + box.checked + ';expires=' + year.toUTCString() + ';path=/';
-            });
-        })();
-        {% endif %}
+    function lnlLogin(local) {
+        document.getElementById('local-login').hidden = !local;
+        var buttons = document.getElementById('btns');
+        if (buttons) { buttons.hidden = local; }
+    }
+    {% if SAML2_ENABLED %}
+    (function () {
+        var box = document.getElementById('prefer_saml');
+        box.checked = /(?:^|; )prefer_saml=true(?:;|$)/.test(document.cookie);
+        box.addEventListener('change', function () {
+            var year = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);  // remembered for a year
+            document.cookie = 'prefer_saml=' + box.checked + ';expires=' + year.toUTCString() + ';path=/';
+        });
+    })();
+    {% endif %}
     </script>
 {% endblock %}

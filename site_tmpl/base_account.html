@@ -1,0 +1,23 @@
+{% extends 'base_centered.html' %}
+{% load static %}
+{% comment %}
+    The pages someone sees while signed out: logging in, logging out, the password reset steps, and Microsoft SSO's
+    signed out and refused pages. A card in the middle of the window with LNL's mark, the title (block "card_title"),
+    a line under it ("card_sub") and the page itself ("card_body"). LOGIN_BACKGROUND, if a view passes it as
+    background_img, is a picture behind the card.
+{% endcomment %}
+
+{% block content %}
+    <main class="lnl-centered-box lnl-signed-out"{% if background_img %} style="background-image: url('{{ background_img }}');"{% endif %}>
+        <div class="card lnl-signed-out-card shadow">
+            <div class="card-body p-4">
+                <div class="text-center mb-4">
+                    <img class="lnl-centered-mark" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" draggable="false">
+                    <h1 class="h4 mb-0">{% block card_title %}{% endblock %}</h1>
+                    <p class="lnl-signed-out-sub text-body-secondary mt-2 mb-0">{% block card_sub %}{% endblock %}</p>
+                </div>
+                {% block card_body %}{% endblock %}
+            </div>
+        </div>
+    </main>
+{% endblock %}

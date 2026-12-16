@@ -23,9 +23,11 @@ Folder                         What it is for
 =============================  =====================================================================================
 
 ``site_tmpl/partials/_vendor_assets.html`` loads them, in that order, and every base template includes it:
-``base.html`` (the members' app) and ``base_centered.html`` (the full-screen pages: login, the new member welcome and
-wizard, the account forms, maintenance, and the error pages through ``base_error.html``). Both take their icons from
-``partials/_icons.html``. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one
+``base.html`` (the members' app) and ``base_centered.html`` (the full-screen pages: the new member welcome and
+wizard, maintenance, the error pages through ``base_error.html``, and the signed-out pages through
+``base_account.html``). Both take their icons from ``partials/_icons.html``. ``base_account.html`` is a card with LNL's
+mark, a title, a line under it and the form, for logging in, logging out, the password reset steps and Microsoft SSO's
+signed-out and refused pages; give a new signed-out page its blocks rather than a layout of its own. A page never loads its own copy of a library; ``data/tests/test_front_end.py`` fails if one
 does, or if Bootstrap 3 or 4 markup comes back.
 
 Nothing comes from the public website. Its files live under ``/assets/``, which production serves beside LNLDB from the

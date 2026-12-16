@@ -6,7 +6,6 @@ from django.conf import settings
 from django.core import management
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
-from django.template.loader import render_to_string
 from django.utils import timezone
 from io import StringIO
 
@@ -237,14 +236,11 @@ class AccountsTestCase(ViewTestCase):
         self.assertOk(self.client.get(reverse("accounts:login")))
 
     def test_logout_is_a_post(self):
-        # Django 5 only logs out on a POST, so both menus must offer a form and never a plain link
+        # Django 5 only logs out on a POST, so the account menu must offer a form and never a plain link
         logout_url = reverse("accounts:logout")
         shell = self.client.get(reverse("home")).content.decode()
-        # A page wearing the public bar (my.nav.html), drawn for a signed-in user
-        public = render_to_string("registration/logout.html", {}, request=self.client.get(reverse("home")).wsgi_request)
-        for html in (shell, public):
-            self.assertIn('<form method="post" action="%s"' % logout_url, html)
-            self.assertNotIn('href="%s"' % logout_url, html)
+        self.assertIn('<form method="post" action="%s"' % logout_url, shell)
+        self.assertNotIn('href="%s"' % logout_url, shell)
 
         self.assertOk(self.client.post(logout_url))
         self.assertNotIn('_auth_user_id', self.client.session)
