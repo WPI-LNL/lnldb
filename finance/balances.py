@@ -634,13 +634,13 @@ class FundRow(object):
             if closing > 0:
                 return "Goes back to SGA" if self.year_over else "Left to spend this year"
             if closing < 0:
-                return "Overspent -- cover it from money that carries forward"
+                return "Overspent: cover it from money that carries forward"
             return "Fully spent"
         if behaviour == FundBehaviour.REIMBURSED:
             if closing < 0:
                 return "Awaiting reimbursement from SGA"
             if closing > 0:
-                return "More reimbursed than spent -- check the reimbursements"
+                return "More reimbursed than spent: check the reimbursements"
             return "Fully reimbursed"
         if closing < 0:
             return "Overdrawn"

@@ -4,12 +4,13 @@
     The header is drawn here and nowhere else, so it can't differ from page to
     page. A page fills in these blocks and never overrides "content":
 
-    page_top         what comes before the header: a warning, finance's filter bar
+    page_top         what comes before the header: a warning
     page_back        the way back to the page above, an lnl-page-back link
     page_title       the title, if the view's h2 is not it
     page_sub         facts about this record or list: its date, place or count
     page_actions     the buttons that do something to this page
     page_head_class  a class for the header, for the rare page that needs one
+    page_bar         a filter bar for the whole area, under the header (finance's year and side)
     page             everything under the header
 
     data/tests/test_front_end.py fails on a header written by hand.
@@ -29,5 +30,6 @@
         </div>
         <div class="lnl-page-actions d-print-none">{% block page_actions %}{% endblock %}</div>
     </div>
+    {% block page_bar %}{% endblock %}
     {% block page %}{% endblock %}
 {% endblock %}

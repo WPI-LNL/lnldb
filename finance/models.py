@@ -2182,7 +2182,7 @@ class FundingRequest(models.Model):
         if left > 0:
             return "Goes back to SGA" if self.year_over else "Left to spend this year"
         if left < 0:
-            return "Overspent -- cover it from money that carries forward"
+            return "Overspent: cover it from money that carries forward"
         return "The rest went back to SGA" if self.total_returned else "Fully spent"
 
     @property

@@ -66,10 +66,11 @@
             {{ user }}
         {% endpermission %}
 
+        {# A retired projectionist's license isn't a problem to fix: grey, not red. #}
         {% if user.expired %}
-            <span class="lnl-tag lnl-tag-danger">Expired</span>
+            <span class="lnl-tag">Expired</span>
         {% elif user.expiring %}
-            <span class="lnl-tag lnl-tag-warn">Expiring soon</span>
+            <span class="lnl-tag">Expiring soon</span>
         {% else %}
         {% endif %}
 

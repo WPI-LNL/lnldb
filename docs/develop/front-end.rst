@@ -193,8 +193,9 @@ Block                   What goes in it
                         An event's forms include ``partials/_back_to_event.html``.
 ``page_sub``            Facts about this record or list: its date, place or count. Never what the page is for.
 ``page_actions``        The buttons that do something to this page, the main one first.
-``page_top``            What comes before the header: a warning, or finance's filter bar.
+``page_top``            What comes before the header: a warning.
 ``page_head_class``     A class for the header, for the rare page that needs one.
+``page_bar``            A filter bar for a whole area, under the header: finance's fiscal year and side.
 ``page``                Everything under the header.
 ======================  =============================================================================================
 

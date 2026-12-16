@@ -20,9 +20,10 @@
     </tr></thead>
     <tbody>
     {% for user in users %}
-        {% if user.expired %}
+        {# Red and amber are for someone still projecting; a retired projectionist's license is no problem. #}
+        {% if user.expired and 'Alum' not in user.user.group_str %}
             <tr class="table-danger" title="Expired">
-        {% elif user.expiring %}
+        {% elif user.expiring and 'Alum' not in user.user.group_str %}
             <tr class="table-warning" title="Expiring soon">
         {% else %}
             <tr>

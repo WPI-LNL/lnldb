@@ -56,7 +56,7 @@ def movies(request):
 def plist(request):
     """ List all projectionists """
     context = {}
-    users = Projectionist.objects.select_related('user').order_by('user__last_name')
+    users = Projectionist.objects.select_related('user').prefetch_related('user__groups').order_by('user__last_name')
 
     context['users'] = users
     context['h2'] = "Projectionists"

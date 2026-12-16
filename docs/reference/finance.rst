@@ -287,8 +287,8 @@ Where                                        What it holds
 Page layout
 ~~~~~~~~~~~
 
-Every page extends ``finance/base_finance.html``, which draws the filter bar above
-the site's page header. A page fills in the header's blocks like any other page of
+Every page extends ``finance/base_finance.html``, which draws the filter bar under
+the site's page header (``page_bar``), as every filter bar on the site sits under its title. A page fills in the header's blocks like any other page of
 the site ("Page headers" in ``docs/develop/front-end.rst``): ``page_back`` is the
 way back from a record or a form, ``page_title`` the title, ``page_actions`` the
 buttons on the right, and ``page`` everything below. ``page_sub`` is a line under

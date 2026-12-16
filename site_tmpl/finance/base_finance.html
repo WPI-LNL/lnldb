@@ -1,4 +1,4 @@
-{# Every finance page: the site's page, with the global filter bar above its header. #}
+{# Every finance page: the site's page, with the global filter bar under its header. #}
 {% extends 'base_admin.html' %}
 {% load static %}
 {% load permissionif %}
@@ -71,8 +71,8 @@
     <script src="{% asset 'js/routing.js' %}"></script>
 {% endblock %}
 
-{% block page_top %}
-    {# ---- Persistent filter bar: fiscal year + Event | Projection partition ---- #}
+{% block page_bar %}
+    {# ---- Persistent filter bar: fiscal year + Event | Projection partition, under the page's title as every filter bar is ---- #}
     <div class="fin-topbar {% if print_mode %}d-print-none{% endif %}">
         <div class="fin-topbar-inner">
             <div class="fin-topbar-group">
@@ -118,7 +118,9 @@
 
         </div>
     </div>
+{% endblock %}
 
+{% block page_top %}
     {% if not perms.finance.edit_subledger %}
         <div class="fin-readonly-banner d-print-none">
             <span class="bi bi-eye"></span>

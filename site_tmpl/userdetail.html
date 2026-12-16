@@ -115,7 +115,7 @@
                 {% if projectionist %}
                     <tr>
                         <th>Projectionist</th>
-                        <td>{% with top=projectionist.level %}{% if top %}{{ top.pit_level }}{% else %}No valid PITs{% endif %}{% endwith %}{% if projectionist.license_number %} · license {{ projectionist.license_number }}{% if projectionist.expired %} <span class="lnl-tag lnl-tag-danger">Expired</span>{% elif projectionist.expiring %} <span class="lnl-tag lnl-tag-warn">Expires {{ projectionist.license_expiry|date:"M j, Y" }}</span>{% endif %}{% endif %}</td>
+                        <td>{% with top=projectionist.level %}{% if top %}{{ top.pit_level }}{% else %}No valid PITs{% endif %}{% endwith %}{% if projectionist.license_number %} · license {{ projectionist.license_number }}{% if projectionist.expired %} <span class="lnl-tag{% if 'Alum' not in u.group_str %} lnl-tag-danger{% endif %}">Expired</span>{% elif projectionist.expiring %} <span class="lnl-tag{% if 'Alum' not in u.group_str %} lnl-tag-warn{% endif %}">Expires {{ projectionist.license_expiry|date:"M j, Y" }}</span>{% endif %}{% endif %}</td>
                     </tr>
                 {% endif %}
                 {% permission request.user has 'accounts.change_user' of u %}

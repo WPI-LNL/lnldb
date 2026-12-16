@@ -1058,7 +1058,7 @@ class BaseAllocationForm(forms.ModelForm):
                 self.fields.pop(name, None)
             if request is not None:
                 request.label = "SGA took back money for"
-                request.help_text = ("Only when SGA is reclaiming money it paid -- a "
+                request.help_text = ("Only when SGA is reclaiming money it paid, such as a "
                                      "reimbursement made twice, or a budget's unspent money "
                                      "at year end. Ordinary spending names a line instead.")
                 request.widget.attrs['data-budget-label'] = "Returned to SGA from budget"
@@ -1068,8 +1068,8 @@ class BaseAllocationForm(forms.ModelForm):
             event = self.fields.get('linked_event')
             if event is not None:
                 event.label = "Incurred for event"
-                event.help_text = ("For costs billed straight through to one show -- a "
-                                   "sub-rental, a one-off hire. Leave blank for general "
+                event.help_text = ("For costs billed straight through to one show, such as a "
+                                   "sub-rental or a one-off hire. Leave blank for general "
                                    "club spending.")
         # direction is None (a brand-new encumbrance with no amount yet): keep
         # everything and let clean() arbitrate once an amount is typed.
@@ -1125,7 +1125,7 @@ class BaseAllocationForm(forms.ModelForm):
         else:
             field.help_text = (
                 "Paid out of %s, so it starts as %s spending. Change it if the money was "
-                "really for %s -- that is normal when SGA reimburses this account."
+                "really for %s, which is normal when SGA reimburses this account."
                 % (match['code'], side, other))
 
     def clean(self):
