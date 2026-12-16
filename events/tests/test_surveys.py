@@ -219,6 +219,7 @@ class OtherJobTests(TestCase):
                                                        datetime_end=soon), **values))
         event('Unpaid Gala')
         event('Paid Gala', billing_org=OrgFactory.create())
+        event('Client Gala').org.add(OrgFactory.create(name='Masque'))  # with no payer, the client pays
         event('Our Movie', lnl_own=True)
         event('Far Gala', datetime_start=soon + 30 * DAY, datetime_end=soon + 30 * DAY)
         event('Asked Gala', state=State.REQUESTED)
@@ -226,5 +227,5 @@ class OtherJobTests(TestCase):
         self.assertEqual(jobs.missing_payers(), '1 event with no payer.')
         body = mail.outbox[0].body
         self.assertIn('Unpaid Gala', body)
-        for other in ('Paid Gala,', 'Our Movie', 'Far Gala', 'Asked Gala'):
+        for other in ('Paid Gala,', 'Client Gala', 'Our Movie', 'Far Gala', 'Asked Gala'):
             self.assertNotIn('- ' + other, body)

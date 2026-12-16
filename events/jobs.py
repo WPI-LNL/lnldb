@@ -83,17 +83,18 @@ def find_25live_events():
 
 @weekly('missing-payers', weekday=0, hour=8)
 def missing_payers():
-    """The VP hears about confirmed events in the next three weeks that nobody is down to pay for."""
+    """The VP hears about confirmed events in the next three weeks that nobody is down to pay for: no payer and no
+    client, since with no payer the first client pays (``BaseEvent.org_to_be_billed``)."""
     now = timezone.now()
     events = BaseEvent.objects.filter(
-        state=State.CONFIRMED, kind__billable=True, lnl_own=False, billing_org__isnull=True,
+        state=State.CONFIRMED, kind__billable=True, lnl_own=False, billing_org__isnull=True, org__isnull=True,
         datetime_start__range=(now, now + datetime.timedelta(weeks=3))).order_by('datetime_start')
     if not events:
         return ''
     tell_exec_now(
         _plural(len(events), 'event') + ' with no payer',
-        'These events are confirmed and happen in the next three weeks, but nobody is set to pay for them. Set the payer on '
-        'each one, or tick "LNL\'s own event".\n\n' + '\n'.join(line_about(event) for event in events))
+        'These events are confirmed and happen in the next three weeks, but have no payer and no client, so nobody is '
+        'set to pay for them. Set the payer on each one, or tick "LNL\'s own event".\n\n' + '\n'.join(line_about(event) for event in events))
     return _plural(len(events), 'event') + ' with no payer.'
 
 

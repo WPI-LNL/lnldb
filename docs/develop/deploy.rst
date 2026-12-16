@@ -119,7 +119,7 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Every day at 8 AM
      - ``events/jobs.py``
    * - ``missing-payers``
-     - Emails the VP list the confirmed events in the next three weeks with no payer
+     - Emails the VP list the confirmed events in the next three weeks with no payer and no client
      - Monday at 8 AM
      - ``events/jobs.py``
    * - ``billing-digest``

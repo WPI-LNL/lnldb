@@ -320,6 +320,20 @@ class StepPageTests(ViewTestCase):
         # Confirming never adds the contact to the client; an officer does that by hand
         self.assertNotIn(event.contact, org.associated_users.all())
 
+    def test_with_no_payer_the_client_pays(self):
+        from events.workflow import warnings_for
+        event = event_at(S.ACCEPTED)
+        masque, glee = OrgFactory.create(name='Masque'), OrgFactory.create(name='Glee')
+        event.org.add(masque)
+        self.assertFalse([c for c in warnings_for(event, S.CONFIRMED) if 'billed' in c.text or 'bill.' in c.text])
+        event.org.add(glee)
+        found = [c for c in warnings_for(event, S.CONFIRMED) if 'first client' in c.text]
+        self.assertEqual(len(found), 1)
+        self.assertIn(str(event.org_to_be_billed), found[0].text)
+        self.assertFalse(found[0].reason)
+        event.billing_org = glee
+        self.assertFalse([c for c in warnings_for(event, S.CONFIRMED) if 'first client' in c.text])
+
     def test_confirming_without_a_client_asks_why(self):
         self.allow('approve_event')
         event = event_at(S.ACCEPTED, visibility='officers')
@@ -331,7 +345,7 @@ class StepPageTests(ViewTestCase):
         self.client.post(url, self.confirm_data(event, note='Client signs up tomorrow', keep_hidden='on'))
         event = BaseEvent.objects.get(pk=event.pk)
         self.assertEqual((event.state, event.visibility), (S.CONFIRMED, 'officers'))
-        self.assertTrue(event.status_changes.get().note.startswith('Client signs up tomorrow\nWarned: It has no payer'))
+        self.assertTrue(event.status_changes.get().note.startswith('Client signs up tomorrow\nWarned: It has no payer and no client'))
 
     def test_decline_can_email_the_reason(self):
         self.allow('decline_event')

@@ -95,7 +95,14 @@ def warnings_for(event, to):
     found = []
     if to == State.CONFIRMED and event.state in (*UNDECIDED, *OFF):
         if event.kind.billable and not event.billing_org_id and not event.lnl_own:
-            found.append(Caution('It has no payer, so there is nobody to bill.', True))
+            # An empty payer means the first client pays (``org_to_be_billed``, and finance's ``client_of``), so only
+            # an event with no client either has nobody to bill. With several, which one is first is worth a look.
+            on_it = list(event.org.all()[:2])
+            if not on_it:
+                found.append(Caution('It has no payer and no client, so there is nobody to bill.', True))
+            elif len(on_it) > 1:
+                found.append(Caution('No payer is set, so %s, the first client, will be billed.' % event.org_to_be_billed,
+                                     False))
         if event.time_unknown and event.kind.times_required:
             found.append(Caution("Its times aren't known yet.", True))
         if event.lnl_contact_id is None and event.kind.needs_crew:

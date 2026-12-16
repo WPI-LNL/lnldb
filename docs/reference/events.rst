@@ -83,8 +83,10 @@ scheduled jobs and finance depend on exactly these.
 
 **Every change goes through** ``events.workflow.move``, which checks the move exists and writes a
 ``StatusChange`` (who, when, from, to, why). Each move has its own permission; ``workflow.MOVES`` is the table.
-``events/views/steps.py`` has the pages, and ``steps.buttons`` decides what the event page offers. Warnings (no payer,
-a missing report, an event that isn't over, a bill that isn't paid) never stop a move. Some ask for a reason. The log keeps
+``events/views/steps.py`` has the pages, and ``steps.buttons`` decides what the event page offers. Warnings (no payer
+and no client, a missing report, an event that isn't over, a bill that isn't paid) never stop a move. Some ask for a reason.
+An empty payer means the first client pays, so confirming one with no payer asks for a reason only when it has no client
+either; with several clients it says which one will be billed, without asking. The log keeps
 the reason and what the person was warned about (``workflow.logged``).
 
 ``event.approved``, ``reviewed``, ``closed`` and ``cancelled`` answer from the status and can't be set. A query asks about
