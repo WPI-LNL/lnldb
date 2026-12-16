@@ -1,6 +1,6 @@
 # WPI terms
 
-Status: built on `events-overhaul`, waiting for review. Finance's side waits on a talk with Dillan.
+Status: built on `events-overhaul`, waiting for review. Finance's side was decided on 2026-12-16 and is built with Phase 1 of [event-analytics.md](event-analytics.md).
 
 ## Goal
 
@@ -18,11 +18,11 @@ reports one term for every day, so names can stop carrying it.
 | T4 | An event's term comes from its start date, never stored, so it can't go stale. A day no row covers has no term: nothing is guessed (the maintainer turned down fixed fallback dates, which could be wrong). A term whose next term isn't typed in yet ends on its last day of classes, and A with no E-Term 2 before it counts from its first day of classes unless `counts_from` is set. | 2026-12-15 |
 | T5 | The calendars draw each term's begin and end and the breaks between them from the rows; nothing is typed twice. The days that change classes (holidays, wellness days, alternate schedules, advising, showcase, commencement) are calendar notes. | 2026-12-15 |
 | T6 | Codes are LNL's: letter and the year of the classes (A26, B26, C27), with E-Terms as E1-27 and E2-27. | 2026-12-15 |
-| T7 | Finance's term over term report keeps its own fixed dates (`finance/activity.py`) until the maintainer and Dillan decide; Home's "This term" reads the new terms. | 2026-12-15 |
+| T7 | Finance's term over term report moves onto the database's terms, decided by Dillan. It is built in Phase 1 of [event-analytics.md](event-analytics.md), which also adds the terms back to fall 2019. Until then it keeps its own fixed dates (`finance/activity.py`). Home's "This term" already reads the new terms. | 2026-12-16 |
 
 ## Progress
 
 - Built: `Term` and its admin (migration 0078); 2026 to 2027 seeded from WPI's calendar, with its 21 academic days as public calendar notes and officers allowed to edit terms (0079); `events/terms.py` (which term a day counts in, the fallback, the calendar entries); terms and breaks on every calendar and feed; a term tag on the event page, with "before classes" or "after classes" for a break day; a Term column and filter on the event list (`?term=B26`); Home's "This term".
 - Checked: the events, data, finance, api, pdfs, accounts and meetings suites; `check_migration.py` on an empty SQLite and a copy of real rows; the calendar in October and December 2026, the event page, the list and Home in both themes. **Not checked: MySQL.**
 - Built after: office hours by term (`OfficeHour.term`, migrations 0080 and 0081, `events/office_hours.py`): each of A to D has its own set, only people on exec show, and the `office-hours-reminders` job asks exec to set theirs on the first day of classes and a week later. The reference page has the rules.
-- Still to do: finance's term over term report (T7); typing 2027 to 2028 in when WPI publishes it; and, for older events to have a term, typing in past years (E-Term 2 of 2026 too, so orientation in August 2026 counts as A26).
+- Still to do: finance's term over term report (T7), and the past terms back to fall 2019, both in [event-analytics.md](event-analytics.md)'s Phase 1; typing 2027 to 2028 in when WPI publishes it. The past terms include E-Term 2 of 2026, so orientation in August 2026 counts as A26.
