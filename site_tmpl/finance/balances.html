@@ -86,7 +86,7 @@
         <div class="alert {% if changes %}alert-warning{% else %}alert-success{% endif %}">
             <span class="bi bi-lock"></span>
             <strong>FY{{ short }} was closed</strong>
-            on {{ close.closed_on|date:"M j, Y" }}{% if close.closed_by %} by {{ close.closed_by.get_full_name|default:close.closed_by.username }}{% endif %}.
+            on {{ close.closed_on|date:"M j, Y" }}{% if close.closed_by %} by {{ close.closed_by }}{% endif %}.
             {% if changes %}
                 It has changed since:
                 <ul class="my-2">

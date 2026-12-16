@@ -44,7 +44,7 @@
                     {% if attendees %}
                         <ul class="lnl-attendees">
                             {% for a in attendees %}
-                                <li>{% if perms.accounts.view_member %}<a href="{% url "accounts:detail" a.id %}">{{ a.first_name }} {{ a.last_name }}</a>{% else %}{{ a.first_name }} {{ a.last_name }}{% endif %}</li>
+                                <li>{% if perms.accounts.view_member %}<a href="{% url "accounts:detail" a.id %}">{{ a }}</a>{% else %}{{ a }}{% endif %}</li>
                             {% endfor %}
                         </ul>
                     {% else %}
@@ -203,10 +203,10 @@
 
                                 <td>
                                     {% for lead in e.chiefs %}
-                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
+                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
                                         {% if not forloop.last %}<br/>{% endif %}
                                     {% empty %}
-                                        None Set
+                                        {{ None|or_dash }}
                                     {% endfor %}
                                 </td>
                                 <td>
@@ -246,11 +246,11 @@
 
                                 <td>
                                     {% for lead in e.chiefs %}
-                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person.first_name }} {{ lead.person.last_name }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
+                                        <a href="{% url "accounts:detail" lead.person.id %}">{{ lead.person }}</a>{% if lead.lead_label %} <span class="text-body-secondary">{{ lead.lead_label }}</span>{% endif %}
                                         &nbsp;
                                         {% if not forloop.last %},{% endif %}
                                     {% empty %}
-                                        None Set
+                                        {{ None|or_dash }}
                                     {% endfor %}
                                 </td>
                                 <td>

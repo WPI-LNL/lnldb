@@ -246,7 +246,7 @@
                             </td>
                             <td class="text-nowrap">
                                 {{ item.no_bill.decided_on|date:"M j, Y" }}
-                                {% if item.no_bill.decided_by %}<br><small class="text-body-secondary">{{ item.no_bill.decided_by.get_full_name|default:item.no_bill.decided_by.username }}</small>{% endif %}
+                                {% if item.no_bill.decided_by %}<br><small class="text-body-secondary">{{ item.no_bill.decided_by }}</small>{% endif %}
                             </td>
                             <td class="lnl-num">{{ item.days }}</td>
                             <td class="text-end text-nowrap">

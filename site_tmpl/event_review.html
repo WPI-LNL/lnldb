@@ -18,7 +18,7 @@
 <table class="table lnl-facts-table lnl-form-page">
     <tr>
         <th>Contact</th>
-        <td>{% if event.contact %}<a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
+        <td>{% if event.contact %}<a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact }}</a>{% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
     </tr>
     <tr>
         <th>{{ event.org.count|pluralize:"Client,Clients" }}</th>
@@ -44,7 +44,7 @@
             <table class="table">
             {% for crew in event.crew_needing_reports %}
                 <tr>
-                    <td>{{ crew.person.get_full_name }}</td>
+                    <td>{{ crew.person }}</td>
                     <td class="text-end"><a class="btn btn-outline-secondary" href="{% url 'events:remind' id=event.id uid=crew.person.id %}">Remind</a></td>
                 </tr>
             {% endfor %}
@@ -60,7 +60,7 @@
             </tr></thead>
             {% for hour in event.hours.all %}
                 <tr>
-                    <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user.get_full_name }}</a></td>
+                    <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a></td>
                     <td class="lnl-num">
                         {% if hour.hours is None %}
                             Pending

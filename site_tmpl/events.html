@@ -121,7 +121,7 @@
                                         {{ lead.person }}{% permission request.user has 'accounts.view_member' %}</a>{% endpermission %}{% if lead.lead_label %} <span class="text-body-secondary">({{ lead.lead_label }})</span>{% endif %}{% if not forloop.last %},{% endif %}
                                     {% endfor %}
                                 {% else %}
-                                    None Assigned
+                                    {{ None|or_dash }}
                                 {% endif %}
                             </td>
 
@@ -130,7 +130,7 @@
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} 
                                     <a href="{% url "accounts:detail" event.lnl_contact.id %}">
                                 {% endpermission %}{% endif %}
-                                {{ event.lnl_contact.get_full_name }}
+                                {{ event.lnl_contact }}
                                 {% if event.lnl_contact %}{% permission request.user has 'accounts.view_member' %} </a>{% endpermission %}{% endif %}
                             </td>
                         {% elif field.name == 'datetime_start' and event.time_unknown %}

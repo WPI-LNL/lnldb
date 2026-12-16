@@ -32,9 +32,10 @@
     {% endif %}
     <div class="row">
         <div class="col-md-4">
+            {# Only LNL members have stats; a client's page has no empty heading. #}
+            {% if u.is_lnl %}
             <h2 class="lnl-section-title">Stats</h2>
             <table class="lnl-facts-table table">
-                {% if u.is_lnl %}
                 {% if hour_total.hours %}
                 <tr>
                     <th>Hours worked</th>
@@ -65,8 +66,8 @@
                     <th>Meetings attended</th>
                     <td>{{ u.meeting_set.count }}</td>
                 </tr>
-                {% endif %}
             </table>
+            {% endif %}
             <h2 class="lnl-section-title">Contact</h2>
             <table class="lnl-facts-table table">
                 <tr>
@@ -225,7 +226,7 @@
                     {% for org in u.orgowner.all %}
                         <li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>
                     {% empty %}
-                        <li class="text-body-secondary">None</li>
+                        <li>{{ None|or_dash }}</li>
                     {% endfor %}
                 </ul>
             {% endif %}
@@ -235,7 +236,7 @@
                     {% for org in u.orgusers.all %}
                         <li><a href="{% url "orgs:detail" org.pk %}">{{ org }}</a></li>
                     {% empty %}
-                        <li class="text-body-secondary">None</li>
+                        <li>{{ None|or_dash }}</li>
                     {% endfor %}
                 </ul>
             {% endif %}

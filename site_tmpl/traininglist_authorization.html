@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load permissionif %}
+{% load permissionif lnldb_tags %}
 {% block title %}LNL Authorized Members | Lens and Lights at WPI{% endblock %}
 {% block page_title %}LNL authorized members{% endblock %}
 
@@ -19,7 +19,7 @@
                 {% permission request.user has 'accounts.view_user' or request.user has 'accounts.view_member' %}
                 <a href="{% url 'accounts:detail' user.pk %}">
                 {% endpermission %}
-                    <strong>{{ user.name }}</strong>
+                    {{ user.name }}
                 {% permission request.user has 'accounts.view_user' or request.user has 'accounts.view_member' %}
                 </a>
                 {% endpermission %}
@@ -30,7 +30,7 @@
                 {% elif user.exec_position %}{{ user.exec_position.title }}
                 {% else %}Active Member and Authorized Caller{% endif %}
             </td>
-            <td>{{ user.phone|default_if_none:"" }}</td>
+            <td>{{ user.phone|phone }}</td>
             <td>{{ user.email }}</td>
         </tr>
     {% endfor %}
@@ -52,7 +52,7 @@
                 {% permission request.user has 'accounts.view_user' or request.user has 'accounts.view_member' %}
                 <a href="{% url 'accounts:detail' trainee.person.pk %}">
                 {% endpermission %}
-                    <strong>{{ trainee.person.name }}</strong>
+                    {{ trainee.person.name }}
                 {% permission request.user has 'accounts.view_user' or request.user has 'accounts.view_member' %}
                 </a>
                 {% endpermission %}

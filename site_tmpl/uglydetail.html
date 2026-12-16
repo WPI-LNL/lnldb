@@ -114,7 +114,7 @@
                                         <th>LNL contact</th>
                                         <td>
                                             {% if event.lnl_contact %}
-                                            <a href="{% url "accounts:detail" event.lnl_contact.id %}">{{ event.lnl_contact.get_full_name }}</a>
+                                            <a href="{% url "accounts:detail" event.lnl_contact.id %}">{{ event.lnl_contact }}</a>
                                             {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}
                                         </td>
                                     </tr>
@@ -133,7 +133,7 @@
                                     <tr>
                                         <th>Name</th>
                                         <td>{% if event.contact %}
-                                            <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact.get_full_name }}</a>
+                                            <a href="{% url "accounts:detail" event.contact.id %}">{{ event.contact }}</a>
                                             {% else %}<span class="lnl-na" title="None">&mdash;</span>{% endif %}</td>
                                     </tr>
                                     <tr>
@@ -166,7 +166,7 @@
                                     <tr>
                                         <th>Submitted by</th>
                                         <td>
-                                            <a href="{% url "accounts:detail" event.submitted_by.id %}">{{ event.submitted_by.get_full_name }}</a>
+                                            <a href="{% url "accounts:detail" event.submitted_by.id %}">{{ event.submitted_by }}</a>
                                         </td>
                                     </tr>
                                     <tr>
@@ -189,7 +189,7 @@
                                         <th>Confirmed</th>
                                         <td>
                                             {% if event.confirmed_change.known %}
-                                                {% if event.confirmed_change.by %}<a href="{% url "accounts:detail" event.confirmed_change.by.id %}">{{ event.confirmed_change.by.get_full_name }}</a> on {% endif %}{{ event.confirmed_change.at|when }}
+                                                {% if event.confirmed_change.by %}<a href="{% url "accounts:detail" event.confirmed_change.by.id %}">{{ event.confirmed_change.by }}</a> on {% endif %}{{ event.confirmed_change.at|when }}
                                             {% else %}
                                                 {{ event.approved|yesno:"Yes,Not yet" }}
                                             {% endif %}
@@ -200,7 +200,7 @@
                                         <th>Cancelled</th>
                                         <td>
                                             {% if event.called_off_change.known %}
-                                                {% if event.called_off_change.by %}<a href="{% url "accounts:detail" event.called_off_change.by.id %}">{{ event.called_off_change.by.get_full_name }}</a> on {% endif %}{{ event.called_off_change.at|when }}
+                                                {% if event.called_off_change.by %}<a href="{% url "accounts:detail" event.called_off_change.by.id %}">{{ event.called_off_change.by }}</a> on {% endif %}{{ event.called_off_change.at|when }}
                                             {% else %}
                                                 Yes
                                             {% endif %}
@@ -219,7 +219,7 @@
                                                 <th>Reviewed for billing</th>
                                                 <td>
                                                     {% if event.reviewed_change.known %}
-                                                        {% if event.reviewed_change.by %}<a href="{% url "accounts:detail" event.reviewed_change.by.id %}">{{ event.reviewed_change.by.get_full_name }}</a> on {% endif %}{{ event.reviewed_change.at|when }}
+                                                        {% if event.reviewed_change.by %}<a href="{% url "accounts:detail" event.reviewed_change.by.id %}">{{ event.reviewed_change.by }}</a> on {% endif %}{{ event.reviewed_change.at|when }}
                                                     {% else %}
                                                         <span class="lnl-na" title="None">&mdash;</span>
                                                     {% endif %}
@@ -232,7 +232,7 @@
                                             <th>Closed</th>
                                             <td>
                                                 {% if event.closed_change.known %}
-                                                    {% if event.closed_change.by %}<a href="{% url "accounts:detail" event.closed_change.by.id %}">{{ event.closed_change.by.get_full_name }}</a> on {% endif %}{{ event.closed_change.at|when }}
+                                                    {% if event.closed_change.by %}<a href="{% url "accounts:detail" event.closed_change.by.id %}">{{ event.closed_change.by }}</a> on {% endif %}{{ event.closed_change.at|when }}
                                                 {% else %}
                                                     Yes
                                                 {% endif %}
@@ -272,7 +272,7 @@
                                     {% if event.workday_entered_by %}
                                         <tr>
                                             <th>Worktag entered by</th>
-                                            <td><a href="{% url 'accounts:detail' event.workday_entered_by.id %}">{{ event.workday_entered_by.get_full_name }}</a></td>
+                                            <td><a href="{% url 'accounts:detail' event.workday_entered_by.id %}">{{ event.workday_entered_by }}</a></td>
                                         </tr>
                                     {% endif %}
                                     <tr>
@@ -528,7 +528,7 @@
                         </thead>
                         {% for hour in event.hours.all %}
                             <tr>
-                                <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user.get_full_name }}</a>
+                                <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a>
                                 </td>
                                 <td>
                                         {% if hour.hours is None %}

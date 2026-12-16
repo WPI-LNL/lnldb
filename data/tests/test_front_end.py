@@ -406,7 +406,7 @@ class DesignRuleTests(SimpleTestCase):
 
     def test_no_literal_none_or_true_in_cells(self):
         """ Nothing there is the grey dash (lnldb_tags or_dash); a yes/no is |yesno:"Yes,No". """
-        literal = re.compile(r'<td[^>]*>\s*(?:None|True|False|N/A)\s*</td>')
+        literal = re.compile(r'<(?:td|li)[^>]*>\s*(?:None|True|False|N/A)\s*</(?:td|li)>|^\s*None (?:Assigned|Set)\s*$', re.M)
         found = []
         for path, rel in our_templates():
             with open(path, encoding='utf-8') as f:

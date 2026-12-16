@@ -34,7 +34,7 @@
                 <tbody>
                     {% for user in users %}
                         <tr>
-                            <td><a href="{% url "accounts:detail" user.id %}">{% if user.last_name or user.first_name %}{{ user.last_name }}, {{ user.first_name }}{% else %}{{ user }}{% endif %}</a></td>
+                            <td><a href="{% url "accounts:detail" user.id %}">{{ user }}</a></td>
                             {% if positions_column %}<td>{{ user.exec_position.title }}</td>{% endif %}
                             <td class="text-body-secondary">{{ user.username }}</td>
                             <td>{% if user.email %}<a href="mailto:{{ user.email }}">{{ user.email }}</a>{% endif %}</td>

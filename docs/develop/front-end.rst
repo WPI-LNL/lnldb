@@ -120,6 +120,11 @@ One way of writing each, everywhere but emails and client PDFs:
   ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
   These are in ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``. Under a heading that already names the
   day, ``{{ start|timerange:end }}`` gives the times alone, ``1:00 PM – 2:00 PM``, with the end's day when it is another.
+- A person: ``{{ person }}``, which is ``User.__str__``: ``First "Nickname" Last``, the nickname left out when it only
+  repeats their name, and ``[username]`` with no name. Lists sort by last name but print the name this way. Public
+  pages, client documents, the authorized list WPI dispatch reads and names copied out to Workday use
+  ``get_full_name`` (``First Last``), so a nickname stays in the club. Never build ``Last, First`` or ``first last``
+  in a template.
 - Nothing there: ``{{ value|or_dash }}`` gives the grey dash (``.lnl-na``).
   Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
   yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").

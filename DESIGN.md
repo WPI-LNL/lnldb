@@ -221,7 +221,8 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 - **Tables of lines to fill in** (Edit crew, Edit schedule, rentals): the saved lines and no blank ones under them, with *Add* under the table to make one. Boxes at a table row's size, a date and its time on one line, a yes or no as a switch, and several boxes to tick folded into one line that says what is ticked (*All occurrences*, *2 of 7*). No stripes: the boxes already mark each row. Cancel beside Save.
 - **Dates and times:** the box shows the date the way a page writes it (*Thu, Aug 13, 2026*) or the time (*1:00 PM*), with a calendar or clock icon. It opens the site's own calendar, square days, today outlined, the chosen day in action blue, *Clear* and *Today* at its foot. A phone keeps its own picker.
 - **Pickers:** a field that takes one name shows it inside the box, with an × to change it. A field that takes several shows each as a grey chip with its own ×, above a box that says *Add another*. The two never look alike, so nobody has to guess which a field takes, and an empty one says so too: *Type to search* or *Type to add one or more*.
-- **Empty values:** a grey dash for nothing here. Never `None` or `N/A`.
+- **Empty values:** a grey dash for nothing here. Never `None` or `N/A`, and no heading over nothing.
+- **A person's name:** one way everywhere in the members' pages, `First "Nickname" Last`, the nickname left out when it only repeats the name. A public page, a client document and an official list keep `First Last`.
 
 ## Emails and PDFs
 

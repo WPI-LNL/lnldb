@@ -12,7 +12,7 @@
                 <div class="card-body">
                     {% if decided %}
                         <p class="text-body-secondary">
-                            Decided{% if decided.decided_by %} by {{ decided.decided_by.get_full_name|default:decided.decided_by.username }}{% endif %}
+                            Decided{% if decided.decided_by %} by {{ decided.decided_by }}{% endif %}
                             on {{ decided.decided_on|date:"M j, Y" }}. Change the reason below, or undo it on the Billing
                             page.
                         </p>

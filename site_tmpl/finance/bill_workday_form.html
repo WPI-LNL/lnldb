@@ -14,7 +14,7 @@
                     {% if isd and bill.isd_number %}
                         <div class="alert alert-info">
                             ISD {{ bill.isd_number }} was recorded{% if bill.isd_entered_by %} by
-                            {{ bill.isd_entered_by.get_full_name|default:bill.isd_entered_by.username }}{% endif %}, created
+                            {{ bill.isd_entered_by }}{% endif %}, created
                             in Workday on {{ bill.isd_entered_on|date:"M j, Y" }}. Change it below, or remove it if it was
                             entered by mistake or cancelled in Workday.
                         </div>

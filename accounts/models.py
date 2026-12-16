@@ -78,10 +78,15 @@ class User(AbstractUser):
     pronouns = CharField(max_length=32, null=True, blank=True, verbose_name="Pronouns")
 
     def __str__(self):
-        nick = '"%s" ' % self.nickname if self.nickname else ""
-        if self.first_name or self.last_name:
-            return self.first_name + " " + nick + self.last_name
-        return "[%s]" % self.username
+        """How the site prints a person: First "Nickname" Last, the nickname left out when it only repeats the first
+        name, the last name or the whole name; their username in brackets when they have no name. Public pages, client
+        documents and what is copied out to Workday use ``get_full_name`` instead, so a nickname stays in the club."""
+        first, last, nick = (self.first_name or '').strip(), (self.last_name or '').strip(), (self.nickname or '').strip()
+        if not (first or last):
+            return "[%s]" % self.username
+        repeats = {first.lower(), last.lower(), ('%s %s' % (first, last)).strip().lower()}
+        shown = ' "%s" ' % nick if nick and nick.lower() not in repeats else ' '
+        return (first + shown + last).strip()
 
     def has_perm(self, perm, obj=None):
         """

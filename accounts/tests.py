@@ -900,3 +900,43 @@ class AdminTestCase(ViewTestCase):
         # but they can change other people's
         user2 = UserFactory.create()
         self.assertOk(self.client.post(reverse("admin:accounts_superuser_change", args=(user2.pk,)), {}), 302)
+
+
+class NameTests(test.TestCase):
+    """ One way to print a person (``User.__str__``): First "Nickname" Last, without a nickname that only repeats. """
+
+    def name(self, **values):
+        return str(models.User(username='pexample', **values))
+
+    def test_a_nickname_goes_between_the_names(self):
+        self.assertEqual(self.name(first_name='Pat', last_name='Example', nickname='Sparky'), 'Pat "Sparky" Example')
+
+    def test_a_nickname_that_repeats_the_name_is_left_out(self):
+        for nickname in ('Pat', 'example', 'Pat Example', ' pat '):
+            with self.subTest(nickname=nickname):
+                self.assertEqual(self.name(first_name='Pat', last_name='Example', nickname=nickname), 'Pat Example')
+
+    def test_no_name_is_the_username_and_one_name_has_no_stray_space(self):
+        self.assertEqual(self.name(), '[pexample]')
+        self.assertEqual(self.name(first_name='Pat'), 'Pat')
+        self.assertEqual(self.name(last_name='Example', nickname='Sparky'), '"Sparky" Example')
+
+
+class NamePageTests(ViewTestCase):
+
+    def test_member_list_and_page_print_the_name_the_one_way(self):
+        self.user.is_superuser = True
+        self.user.save()
+        member = UserFactory.create(first_name='Pat', last_name='Example', nickname='Sparky', password='x')
+        member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        page = self.client.get(reverse('accounts:active'))
+        self.assertContains(page, 'Pat &quot;Sparky&quot; Example')
+        self.assertNotContains(page, 'Example, Pat')
+
+    def test_a_clients_page_has_no_empty_stats_and_dashes_for_nothing(self):
+        self.user.is_superuser = True
+        self.user.save()
+        client = UserFactory.create(first_name='Casey', last_name='Client', password='x')
+        page = self.client.get(reverse('accounts:detail', args=[client.pk]))
+        self.assertNotContains(page, '>Stats</h2>')
+        self.assertNotContains(page, '<li class="text-body-secondary">None</li>')

@@ -16,7 +16,7 @@
         <tbody>
         {% for position, came in rows %}
             <tr>
-                <td data-label="Name">{% if position.person %}<a href="{% url "accounts:detail" position.person.id %}">{{ position.person.get_full_name|default:position.person }}</a>{% else %}<span class="lnl-tag lnl-tag-warn">Wanted</span>{% if event.state == 'confirmed' and perms.events.view_events %} <a href="{% url 'events:open-positions' %}#event-{{ event.pk }}">I'm interested</a>{% endif %}{% endif %}</td>
+                <td data-label="Name">{% if position.person %}<a href="{% url "accounts:detail" position.person.id %}">{{ position.person }}</a>{% else %}<span class="lnl-tag lnl-tag-warn">Wanted</span>{% if event.state == 'confirmed' and perms.events.view_events %} <a href="{% url 'events:open-positions' %}#event-{{ event.pk }}">I'm interested</a>{% endif %}{% endif %}</td>
                 <td data-label="Department">{% for area in position.areas.all %}{{ area.category }}{% if area.is_lead %} <span class="lnl-tag">Lead</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}{{ None|or_dash }}{% endfor %}</td>
                 <td data-label="Role">{{ position.role|or_dash }}</td>
                 <td data-label="Called for">{% for part in position.occurrences.all %}{{ part.name }}{% if not forloop.last %}, {% endif %}{% empty %}All of it{% endfor %}</td>

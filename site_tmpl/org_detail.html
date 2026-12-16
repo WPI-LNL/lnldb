@@ -89,7 +89,7 @@
                 {% for o in org.associated_orgs.all %}
                 <li><a href="{% url "orgs:detail" o.id %}">{{o}}</a></li>
                 {% empty %}
-                <li class="text-body-secondary">None</li>
+                <li>{{ None|or_dash }}</li>
                 {% endfor %}
             </ul>
         </div>
