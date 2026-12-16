@@ -316,17 +316,19 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Groups in a table:** a row ``lnl-row-apart lnl-row-group`` with one ``th`` across it names the rows under it.
 - **Labels and values in a panel:** an ``lnl-facts-table`` straight inside the ``card``, with no ``card-body``.
 - **Calendars:** every calendar drawn from a feed is one piece, ``static/js/lnl-calendar.js``. Its page puts
-  ``partials/_calendar_show.html`` (the Show filter, the one control: a chip per kind, and the Events chip's menu of
-  occurrences, *Undecided and hidden*, and, when the page passes them, ``lists``/``chosen`` for which events,
-  ``partition=True`` for the switch and ``events_note`` for what the chip says it is narrowed to) in a
+  ``partials/_calendar_show.html`` (the Show filter, the one control: a chip per kind, and the Events chip's menu, one
+  list of tick boxes: with ``has_stages=True`` the stages in their colours, then occurrences and *Only ones that need a
+  chief*, ``partition=True`` for the switch and ``events_note`` for what the chip says it is narrowed to; each ``Chip``
+  says its ``place``) in a
   ``div.lnl-filters`` straight after the header;
   ``{% include 'partials/_calendar.html' with feed=... %}`` where the calendar goes, which loads FullCalendar and draws
-  the box and the key; and ``partials/_calendar_subscribe.html`` in the modals block. The view gives the page
+  the box and, when the view passes ``calendar_key`` (``events.cal.colour_key``), the key under it (the members'
+  calendar passes none: its Events menu is the key); and ``partials/_calendar_subscribe.html`` in the modals block. The view gives the page
   ``calendar_show`` from ``events.cal.chips(request, which)``, where ``which`` names an entry of ``events.cal.CALENDARS``
   (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
   calendar adds an entry there. The script asks the feed for whole months with every chip's kind in ``?show=`` and keeps
   them, so the Show filter, the side and the views never wait on the server; a feed must send every kind asked for and
-  the marks the script narrows by (``kind``, and ``projection`` and ``undecided`` on events and parts). A calendar that isn't drawn from a feed (the Schedule tab) builds on
+  the marks the script narrows by (``kind``, and ``projection``, ``stage`` and ``needsChief`` on events and parts). A calendar that isn't drawn from a feed (the Schedule tab) builds on
   ``lnlCalendar.options``, so every calendar has the same week, button words and clock. ``data/tests/test_front_end.py``
   fails on a calendar built any other way, and on a page with a calendar and no Show filter. Each entry is drawn as
   its kind: a ``cal-kind-*`` class from the feed, the status colours as ``--cal-colour`` (``lnl-theme.css``), and the

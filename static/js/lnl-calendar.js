@@ -12,15 +12,20 @@
    and the view as you move and scroll (?date= and ?calview=), and it opens at them, so a reload, the back button or a
    filter link brings you back where you were.
 
-   Every change is drawn at once. The feed is asked for a month at a time, with every kind the reader may see, and kept;
-   the months either side are asked for ahead. So its Show filter (partials/_calendar_show.html), the partition switch in
-   the Events menu and moving between views only draw again what is here, by the kind, side (projection) and undecided
-   marks the feed puts on each entry. Choosing another list in the Events menu (data-lnl-calendar-events) asks for that
-   list's events in place. The address keeps each choice (?show=, ?projection=, ?status=), the links in the page's
-   .lnl-filters bar keep the address's, and the side is remembered for the event lists as opening a page with it is.
+   Every change is drawn at once. The feed is asked for a month at a time, with every kind and stage the reader may see,
+   and kept; the months either side are asked for ahead. So its Show filter (partials/_calendar_show.html), the stages,
+   Only ones that need a chief and the partition switch in the Events menu, and moving between views only draw again what
+   is here, by the kind, stage, needsChief and side (projection) marks the feed puts on each entry. The address keeps each
+   choice (?show=, ?projection=), the links in the page's .lnl-filters bar keep the address's, and the side is
+   remembered for the event lists as opening a page with it is. The ticks are remembered in this browser for each
+   calendar, so opening it again comes back to them; an address with ?show= wins over them.
+
+   A list (a phone's calendar) runs its full length on the page, which scrolls as any page does; the grids keep a
+   height of their own and scroll inside it. Keeping your place works on whichever of the two scrolls.
 
    Each entry is drawn as its kind (the feed's kind, DESIGN.md "A calendar"): its icon and words, an event that has parts
-   as a band over them, and an event, its parts and its group marked together while one is pointed at or focused. */
+   as a band over them, a break of several days (an academic date) as a shade over its days, and an event, its parts and
+   its group marked together while one is pointed at or focused. */
 (function () {
     'use strict';
 
@@ -91,6 +96,23 @@
         return Object.assign(band, {allDay: true, start: raw.start.slice(0, 10), end: after.toISOString().slice(0, 10)});
     }
 
+    // An academic date of more than one day, such as a break: a shade over its days, with its name on each week's first
+    // day of it, so it reads as one stretch and takes no row from the events. A list can't shade, and would repeat it on
+    // every day, so there it is one entry on its first day in sight, naming its days (Dec 12 – Jan 6).
+    var SHORT = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+
+    function dayOf(text) { return new Date(text.slice(0, 10) + 'T00:00:00Z'); }
+
+    function asStretch(raw, inList, firstDay) {
+        if (raw.kind !== 'academic' || !raw.end || (dayOf(raw.end) - dayOf(raw.start)) / 864e5 <= 1) { return raw; }
+        if (!inList) { return Object.assign({}, raw, {display: 'background', className: raw.className + ' cal-stretch'}); }
+        var last = dayOf(raw.end);
+        last.setUTCDate(last.getUTCDate() - 1);
+        var start = raw.start.slice(0, 10) < firstDay ? firstDay : raw.start.slice(0, 10);
+        return Object.assign({}, raw, {start: start, end: addDays(start, 1),
+                                       title: raw.title + ' · ' + SHORT.format(dayOf(raw.start)) + ' – ' + SHORT.format(last)});
+    }
+
     // What an entry says: its time where it helps (a month has room for it only on meetings and office hours, whose
     // time is the point; a list has its own column), its kind's icon, and its words; a part says its own name, then its
     // event's.
@@ -101,7 +123,8 @@
         if (arg.timeText && view.indexOf('list') !== 0 && (view.indexOf('dayGrid') !== 0 || TIMED_IN_A_MONTH[props.kind])) {
             box.appendChild(node('span', 'lnl-cal-time', arg.timeText));
         }
-        var words = node('span', 'lnl-cal-words');
+        var words = arg.event.display === 'background' && arg.event.url ? node('a', 'lnl-cal-words') : node('span', 'lnl-cal-words');
+        if (words.tagName === 'A') { words.href = arg.event.url; }
         if (ICONS[props.kind]) { words.appendChild(icon(props.kind)); }
         if (props.kind === 'part') {
             words.appendChild(node('strong', '', props.partName));
@@ -152,7 +175,6 @@
         var feed = new URL(el.getAttribute('data-lnl-calendar'), window.location.href);
         var chips = document.querySelector('[data-lnl-calendar-show]');
         var boxes = chips ? Array.prototype.slice.call(chips.querySelectorAll('input[type="checkbox"]')) : [];
-        var which = document.querySelector('[data-lnl-calendar-events]');
         var partition = chips && chips.querySelector('.lnl-partition');
         var note = chips && chips.querySelector('.lnl-cal-note');
         var side = asked.get('projection');
@@ -186,30 +208,39 @@
             return Promise.all(wanted.map(function (month) { return here[month]; }));
         }
 
-        function ticked(kind) {
-            var box = chips && chips.querySelector('input[value="' + kind + '"]');
-            return !box || box.checked;
-        }
+        // Whether a choice is ticked, a kind or a stage with no box (not offered here) counting as ticked.
+        function box(choice) { return chips && chips.querySelector('input[value="' + choice + '"]'); }
+        function ticked(choice) { var found = box(choice); return !found || found.checked; }
 
-        // Whether the Show filter and the side keep an entry. Occurrences and the undecided ones only show with Events; a
-        // list keeps all its own events. The two sides are the partition switch's (events.models.projection_filter).
+        // Whether the Show filter and the side keep an entry. Occurrences show only with Events, and an event or a part
+        // only when its stage is ticked, and needing a chief when that is. The two sides are the partition switch's
+        // (events.models.projection_filter).
         function kept(raw) {
             if (!ticked(raw.kind)) { return false; }
             if (raw.kind !== 'event' && raw.kind !== 'part') { return true; }
             if (raw.kind === 'part' && !ticked('event')) { return false; }
-            if (raw.undecided && !feed.searchParams.get('status') && !ticked('undecided')) { return false; }
+            if (raw.stage && !ticked(raw.stage)) { return false; }
+            var chief = box('needs-chief');
+            if (chief && chief.checked && !raw.needsChief) { return false; }
             return side === 'only' ? !!raw.projection : side !== 'hide' || raw.projection !== 'only';
         }
 
         // Day cells and a list's day headings: the rows of every view but Week.
         var DAYS = '.fc-daygrid-day[data-date], .fc-list-day[data-date]';
 
-        // The first day whose top is in sight in the calendar's scroller (on a grid, the Monday of the first week in
-        // sight), and how far down it is.
+        // Whether the calendar scrolls inside itself, or has its full height and the page scrolls (a list).
+        function scrolls(scroller) { return scroller.scrollHeight > scroller.clientHeight + 1; }
+
+        // What is in sight: the scroller's box, or the window's when the page scrolls.
+        function frame(scroller) {
+            return scrolls(scroller) ? scroller.getBoundingClientRect() : {top: 0, bottom: window.innerHeight};
+        }
+
+        // The first day whose top is in sight (on a grid, the Monday of the first week in sight), and how far down it is.
         function topDay() {
             var cells = el.querySelectorAll(DAYS), scroller = cells.length && cells[0].closest('.fc-scroller');
             if (!scroller) { return null; }
-            var top = scroller.getBoundingClientRect().top;
+            var top = frame(scroller).top;
             for (var i = 0; i < cells.length; i++) {
                 var at = cells[i].getBoundingClientRect().top - top;
                 if (at >= -1) { return {date: cells[i].getAttribute('data-date'), at: at}; }
@@ -218,7 +249,8 @@
         }
 
         // A change to what shows holds the week at the top, and puts it back where it was once the entries are drawn
-        // again: rows above it may have grown or shrunk.
+        // again: rows above it may have grown or shrunk. A new view or range (view: true) only scrolls a calendar that
+        // scrolls inside itself; the page is left where the reader has it.
         var held = null;
         function hold() { held = topDay(); }
         function restore() {
@@ -228,19 +260,21 @@
                 if (cells[i].getAttribute('data-date') >= held.date) { cell = cells[i]; }
             }
             var scroller = cell && cell.closest('.fc-scroller');
-            if (scroller) { scroller.scrollTop += cell.getBoundingClientRect().top - scroller.getBoundingClientRect().top - held.at; }
+            if (!scroller) { return; }
+            var by = cell.getBoundingClientRect().top - frame(scroller).top - held.at;
+            if (scrolls(scroller)) { scroller.scrollTop += by; } else if (!held.view && by) { window.scrollBy(0, by); }
         }
 
         // The event source: the months the view touches, each entry once, then the months either side, ready.
         function load(info, ok, fail) {
             var shown = monthsOf(info.startStr, info.endStr);
             fetchMonths(shown).then(function (found) {
-                var seen = {};
+                var seen = {}, firstDay = info.startStr.slice(0, 10);
                 ok([].concat.apply([], found).filter(function (raw) {
                     if (seen[raw.id]) { return false; }
                     seen[raw.id] = true;
                     return kept(raw);
-                }));
+                }).map(function (raw) { return asStretch(raw, inList, firstDay); }));
                 restore();
                 window.requestAnimationFrame(function () { restore(); held = null; });
                 [step(shown[0], -1), step(shown[shown.length - 1], 1)].forEach(function (month) {
@@ -262,10 +296,34 @@
         // What the Events menu narrows them to, said on the chip (events.views.list.calendar says it the same way).
         function say() {
             var words = [];
-            if (which && which.value) { words.push(which.options[which.selectedIndex].text); }
             var on = partition && partition.querySelector('a.active');
             if (on && (side === 'hide' || side === 'only')) { words.push(on.textContent.trim()); }
+            var chief = box('needs-chief');
+            if (chief && chief.checked) { words.push('Need a chief'); }
             if (note) { note.textContent = words.join(' · '); }
+        }
+
+        // The ticks remembered in this browser for this calendar: which boxes there were and which were ticked, so a box
+        // added since keeps its first state. An address with ?show= (a link, a reload) wins.
+        var SAVED = 'lnl-calendar-show ' + feed.pathname;
+        function save() {
+            try {
+                window.localStorage.setItem(SAVED, JSON.stringify({
+                    all: boxes.map(function (each) { return each.value; }),
+                    on: boxes.filter(function (each) { return each.checked; }).map(function (each) { return each.value; })}));
+            } catch (e) { /* private browsing: nothing is kept */ }
+        }
+        if (boxes.length && !asked.has('show')) {
+            var saved = null;
+            try { saved = JSON.parse(window.localStorage.getItem(SAVED)); } catch (e) { saved = null; }
+            if (saved && saved.all && saved.on) {
+                boxes.forEach(function (each) {
+                    if (saved.all.indexOf(each.value) !== -1) { each.checked = saved.on.indexOf(each.value) !== -1; }
+                });
+                follow();
+                say();
+                remember({show: shown()});
+            }
         }
 
         var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') :
@@ -288,11 +346,12 @@
                 // so it is held and put back once they are, whether they are here already or still to come: a year at the
                 // day, a month or a list from its start.
                 var day = info.view.calendar.formatIso(info.view.calendar.getDate(), true);
-                held = {date: info.view.type === 'dayGridYear' ? day : day.slice(0, 8) + '01', at: 0};
+                held = {date: info.view.type === 'dayGridYear' ? day : day.slice(0, 8) + '01', at: 0, view: true};
                 window.requestAnimationFrame(restore);
                 remember({date: place(), calview: info.view.type});
             },
             aspectRatio: 3,
+            height: inList ? 'auto' : undefined,  // a list runs its full length on the page (viewDidMount keeps it so)
             customButtons: {
                 listButton: {text: 'List', click: function () { window.location.href = list; }},
                 subscribeButton: {text: 'Subscribe', click: function () {
@@ -310,11 +369,28 @@
             // Moving to or from a list draws the bands again, the one view that keeps their times.
             viewDidMount: function (arg) {
                 var now = arg.view.type.indexOf('list') === 0;
-                if (now !== inList) { inList = now; arg.view.calendar.refetchEvents(); }
+                if (now !== inList) {
+                    inList = now;
+                    arg.view.calendar.setOption('height', now ? 'auto' : undefined);
+                    arg.view.calendar.refetchEvents();
+                }
             },
             eventContent: content,
             eventDidMount: function (info) {
                 var props = info.event.extendedProps, key = props.together;
+                // A stretch's name keeps to its first day, short of the day's number, and says itself in full on hover.
+                if (info.el.classList.contains('cal-stretch')) {
+                    var day = el.querySelector('.fc-daygrid-day, .fc-timegrid-col:not(.fc-timegrid-axis)');
+                    if (day) { info.el.style.setProperty('--lnl-cal-day', day.offsetWidth + 'px'); }
+                    info.el.setAttribute('title', info.event.title);
+                    var link = info.el.querySelector('a.lnl-cal-words');
+                    if (link) {
+                        link.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            window.location.href = withQuery(link.href, {next: window.location.pathname + window.location.search});
+                        });
+                    }
+                }
                 // The tooltip is made the first time the entry is pointed at or focused, so drawing a month stays quick.
                 function tip() {
                     if (bootstrap.Tooltip.getInstance(info.el)) { return; }
@@ -347,7 +423,7 @@
         calendar.render();
 
         function inSight(cell) {
-            var box = cell.closest('.fc-scroller').getBoundingClientRect(), at = cell.getBoundingClientRect();
+            var box = frame(cell.closest('.fc-scroller')), at = cell.getBoundingClientRect();
             return at.bottom > box.top + 1 && at.top < box.bottom - 1;
         }
 
@@ -391,19 +467,23 @@
 
         // The address keeps the day in sight as you scroll, so a reload comes back to it.
         var settling;
-        el.addEventListener('scroll', function () {
+        function settle() {
             window.clearTimeout(settling);
             settling = window.setTimeout(function () { remember({date: place()}); }, 250);
-        }, true);
+        }
+        el.addEventListener('scroll', settle, true);
+        window.addEventListener('scroll', settle, {passive: true});
 
         if (chips) {
             follow();
             chips.addEventListener('change', function (e) {
-                if (e.target.type !== 'checkbox') { return; }  // the Which events box has its own (below)
+                if (e.target.type !== 'checkbox') { return; }
                 follow();
+                say();
                 hold();
                 calendar.refetchEvents();
                 remember({show: shown()});
+                save();
             });
         }
         if (partition) {
@@ -427,20 +507,12 @@
                 remember({projection: side}, true);
             });
         }
-        if (which) {
-            which.addEventListener('change', function () {
-                if (which.value) { feed.searchParams.set('status', which.value); } else { feed.searchParams.delete('status'); }
-                var undecided = chips.querySelector('input[value="undecided"]');
-                if (undecided) { undecided.closest('label').hidden = !!which.value; }  // a list has its own events
-                say();
-                hold();
-                calendar.refetchEvents();
-                remember({status: which.value || null});
-            });
-        }
     }
 
     window.lnlCalendar = {options: options, clock: clock};
+    document.addEventListener('click', function (e) {
+        if (e.target.matches && e.target.matches('input[data-lnl-select]')) { e.target.select(); }
+    });
     document.addEventListener('DOMContentLoaded', function () {
         // A Show chip's sample of its kind: the icon, or a swatch lnl-theme.css draws.
         document.querySelectorAll('.lnl-cal-sample[data-kind]').forEach(function (sample) {

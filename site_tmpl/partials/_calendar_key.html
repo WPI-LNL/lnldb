@@ -1,9 +1,9 @@
+{% comment %}
+    The key to a calendar's colours, under it: the stages the view passes as calendar_key (events.cal.colour_key), each drawn as
+    the calendar draws an event at that stage, and the Projection bar. The members' calendar has none: its Events menu
+    draws the stages and is the key.
+{% endcomment %}
 <div class="lnl-cal-key" aria-label="What the colours mean">
-    <span class="lnl-tag cal-status-requested">Not confirmed yet</span>
-    <span class="lnl-tag cal-status-confirmed">Confirmed</span>
-    <span class="lnl-tag cal-status-happened">Waiting for billing review</span>
-    <span class="lnl-tag cal-status-paid">Billed, paid or closed</span>
-    <span class="lnl-tag cal-status-cancelled">Cancelled or declined</span>
-    <span class="lnl-tag cal-status-other">Not LNL's</span>
-    <span class="lnl-cal-key-projection">Projection</span>
+    {% for stage, words in calendar_key %}<span class="lnl-tag" data-stage="{{ stage }}">{{ words }}</span>
+    {% endfor %}<span class="lnl-cal-key-projection">Projection</span>
 </div>

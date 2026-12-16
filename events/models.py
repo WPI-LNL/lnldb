@@ -588,24 +588,28 @@ class BaseEvent(PolymorphicModel):
     @property
     def status(self):
         """The one word pages and calendars show for where the event stands: its status, and once it is reviewed, where
-        its bill is (To Be Billed, Awaiting Payment, Paid or No Bill Needed)."""
+        its bill is (To Be Billed, Awaiting Payment, Paid or No Bill Needed). A page that shows it for many events loads
+        their bills first (``with_bills``), or each reviewed one asks for its own."""
         if self.state == State.REVIEWED and self.kind.billable:
             return "Paid" if self.paid else "Awaiting Payment" if self.unpaid else \
                 "No Bill Needed" if hasattr(self, 'no_bill_needed') else "To Be Billed"
         return self.get_state_display()
 
+    def _bills(self):
+        """Its bills and multi-bills, from those loaded with it (``with_bills``) or else asked for. An event has a few at
+        most, so reading them all costs no more than asking about them."""
+        return list(self.billings.all()) + list(self.multibillings.all())
+
     @property
     def unpaid(self):
         """True if a bill or multi-bill covering this event was sent and isn't paid."""
-        return self.billings.filter(date_paid__isnull=True, date_billed__isnull=False).exists() \
-            or self.multibillings.filter(date_paid__isnull=True, date_billed__isnull=False).exists()
+        return any(bill.date_paid is None and bill.date_billed is not None for bill in self._bills())
 
     @property
     def paid(self):
         """True if any bill or multi-bill covering this event is marked paid. Finance measures payment against the
         latest bill (``latest_bill`` there); this older check only asks whether any is paid."""
-        return self.billings.filter(date_paid__isnull=False).exists() \
-            or self.multibillings.filter(date_paid__isnull=False).exists()
+        return any(bill.date_paid is not None for bill in self._bills())
 
     @property
     def over(self):
@@ -774,6 +778,13 @@ def projection_filter(events, choice):
         mixed = BaseEvent.objects.filter(HAS_OTHER_SERVICE)
         return events.exclude(Q(pk__in=with_projection.values('pk')) & ~Q(pk__in=mixed.values('pk')))
     return events
+
+
+def with_bills(events):
+    """The events with what ``BaseEvent.status`` reads loaded with them: their kind, bills, multi-bills and *No bill
+    needed* record. A page that shows many events' statuses (a list, a calendar, search) asks for them this way, so
+    finding out where each one's bill is takes three queries for the page rather than up to five for each event."""
+    return events.select_related('kind', 'no_bill_needed').prefetch_related('billings', 'multibillings')
 
 
 def events_with_projection(event_ids):

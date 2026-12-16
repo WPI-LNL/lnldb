@@ -3,6 +3,8 @@
     calendar goes, with:
       feed   the address of its JSON feed (events/cal.py), without ?show=
       list   (optional) where a "List" button goes; "#event-list" jumps down the page
+    The key to the colours goes under it when the view passes calendar_key (events.cal.colour_key); the members' calendar
+    passes none, because its Events menu is the key.
     The page also puts partials/_calendar_show.html in its .lnl-filters bar, straight after the header, and a
     #calInfoModal dialog (partials/_calendar_subscribe.html, or its own) in the modals block for the Subscribe button.
     docs/develop/front-end.rst, "Calendars", has the whole recipe.
@@ -10,4 +12,4 @@
 <script src="{% static 'vendor/fullcalendar-6.1.22/index.global.min.js' %}"></script>
 <script src="{% static 'js/lnl-calendar.js' %}"></script>
 <div class="lnl-calendar" data-lnl-calendar="{{ feed }}"{% if list %} data-lnl-calendar-list="{{ list }}"{% endif %}></div>
-{% include 'partials/_calendar_key.html' %}
+{% if calendar_key %}{% include 'partials/_calendar_key.html' %}{% endif %}

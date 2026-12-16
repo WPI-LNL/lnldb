@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from events import office_hours as officehours, terms
 from events.crew import calls_of
-from events.models import BaseEvent, CalendarNote, EventOccurrence, get_host
+from events.models import BaseEvent, CalendarNote, EventOccurrence, get_host, with_bills
 from events.states import State
 from events.visibility import LISTED, Visibility, public, visible_to
 
@@ -68,8 +68,8 @@ class Entry:
 
 def with_occurrences(events):
     """Events and the occurrences of them that show on calendars. Each occurrence holds the same event as the list, with
-    its clients and crew already fetched, so drawing it asks the database nothing more."""
-    found = list(events.select_related('location__building', 'kind')
+    its clients, crew and bills already fetched, so drawing it, colour and all, asks the database nothing more."""
+    found = list(with_bills(events).select_related('location__building')
                  .prefetch_related('org', 'positions__areas__category', 'positions__person').order_by('datetime_start'))
     by_pk = {event.pk: event for event in found}
     parts = list(EventOccurrence.objects.filter(event__in=list(by_pk), display_on_cal=True).select_related('location')

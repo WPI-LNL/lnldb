@@ -1287,7 +1287,7 @@ span.flatpickr-weekday {
     --lnl-cal-approved: #2f7d32;    /* confirmed */
     --lnl-cal-review: #8a5a00;      /* waiting for billing review */
     --lnl-cal-done: #5c6670;        /* billed, paid or closed; the outline of one called off */
-    --lnl-cal-other: #0d6efd;
+    --lnl-cal-other: #8a939b;       /* the edge of one LNL isn't doing: an outline, never a fill */
 }
 .fc {
     --fc-border-color: var(--lnl-border);
@@ -1309,7 +1309,14 @@ span.flatpickr-weekday {
     .lnl-calendar .fc-header-toolbar { flex-wrap: wrap; gap: .5rem; }
     .lnl-calendar .fc-header-toolbar > .fc-toolbar-chunk:nth-child(2) { order: -1; flex-basis: 100%; }
 }
-.lnl-calendar .fc-view-harness.fc-view-harness-active { overflow: visible; height: 70vh !important; }
+/* The grids keep a height of their own and scroll inside it; a list (a phone's calendar) runs its full length. */
+.lnl-calendar .fc-view-harness.fc-view-harness-active:not(:has(> .fc-list)) { overflow: visible; height: 70vh !important; }
+/* FullCalendar writes the weekday names, the day numbers and a list's day headings as <a> even when they go nowhere,
+   which Bootstrap colours as links. Blue is for what can be clicked, so they take the text colour unless they are links
+   (data-navlink). */
+.lnl-calendar :is(.fc-col-header-cell-cushion, .fc-daygrid-day-number, .fc-list-day-text, .fc-list-day-side-text,
+    .fc-multimonth-title):not([data-navlink]) { color: var(--bs-emphasis-color); text-decoration: none; }
+.lnl-calendar .fc-day-other .fc-daygrid-day-number { color: var(--bs-secondary-color); }
 /* Each status's colour, for the kinds below and the key's tags to draw with. One LNL isn't doing is cal-status-other. */
 .cal-status-expected, .cal-status-requested, .cal-status-accepted { --cal-colour: var(--lnl-cal-approval); }
 .cal-status-confirmed { --cal-colour: var(--lnl-cal-approved); }
@@ -1337,7 +1344,31 @@ span.flatpickr-weekday {
 .fc .cal-kind-meeting:not(.fc-list-event) { background-color: var(--bs-body-bg) !important; border-color: var(--lnl-border-strong) !important; }
 .fc :is(.cal-kind-hours, .cal-kind-academic):not(.fc-list-event) { background-color: transparent !important; border-color: transparent !important; }
 .fc :is(.cal-kind-part, .cal-kind-meeting) .lnl-cal-entry { color: var(--bs-body-color); }
+/* One LNL isn't doing, kept on the calendar: no fill, a grey edge and quiet words, so it can't be taken for LNL's work
+   and no colour that means something else. */
+.fc .cal-kind-event.cal-status-other:not(.fc-list-event) { background-color: var(--bs-body-bg) !important; }
+.fc .cal-status-other .lnl-cal-entry { color: var(--bs-secondary-color); }
 .fc :is(.cal-kind-hours, .cal-kind-academic) .lnl-cal-entry { color: var(--bs-secondary-color); }
+/* A break, or any academic date of several days: fine diagonal lines over its days, unlike a weekend's flat grey, its
+   name small in the corner of each week's first day of it (lnl-calendar.js, asStretch). Behind the events, taking no row. */
+.fc .fc-bg-event.cal-stretch {
+    background: repeating-linear-gradient(135deg, transparent 0 7px, var(--lnl-border) 7px 8px) !important;
+    opacity: 1;
+}
+.fc .fc-bg-event.cal-stretch a.lnl-cal-words { color: inherit; text-decoration: none; }
+.fc .fc-bg-event.cal-stretch a.lnl-cal-words:hover { text-decoration: underline; }
+.fc .fc-bg-event.cal-stretch .lnl-cal-entry { padding: 2px 4px; font-size: var(--lnl-fs-caption); font-style: normal; white-space: nowrap; }
+.fc .fc-bg-event.cal-stretch .lnl-cal-words {
+    display: inline-block;
+    pointer-events: auto;  /* a note's name opens it: the shade itself can't be clicked */
+    max-width: calc(var(--lnl-cal-day, 100%) - 2.5rem);
+    padding: 0 3px;
+    overflow: hidden;
+    vertical-align: top;
+    text-overflow: ellipsis;
+    border-radius: var(--bs-border-radius-sm);
+    background: var(--bs-body-bg);
+}
 /* Called off (cancelled or declined), an event or a part of one: hollow, a dashed edge, its words struck through and
    quiet, so it can't be taken for one that happened. Shape, not only colour, tells them apart. */
 .fc :is(.cal-kind-event, .cal-kind-part):is(.cal-status-cancelled, .cal-status-declined):not(.fc-list-event) {
@@ -1347,7 +1378,7 @@ span.flatpickr-weekday {
 .fc :is(.cal-status-cancelled, .cal-status-declined) .lnl-cal-entry { color: var(--bs-secondary-color); text-decoration: line-through; }
 /* In a list: the dot is an event's colour, a ring for a part, dashed for one called off, and none for the rest. */
 .fc .fc-list-event .fc-list-event-dot { border-color: var(--cal-colour, transparent) !important; }
-.fc .fc-list-event:is(.cal-kind-part, .cal-status-cancelled, .cal-status-declined) .fc-list-event-dot {
+.fc .fc-list-event:is(.cal-kind-part, .cal-status-cancelled, .cal-status-declined, .cal-status-other) .fc-list-event-dot {
     box-sizing: border-box;
     width: 10px;
     height: 10px;
@@ -1361,8 +1392,13 @@ span.flatpickr-weekday {
 .fc .fc-list-event.is-together > td { background-color: var(--fc-list-event-hover-bg-color); }
 /* The key under a calendar: one tag per status colour. */
 .lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }
-.lnl-cal-key .lnl-tag { margin: 0; border: 0; background-color: var(--cal-colour); color: var(--lnl-on-solid); }
-.lnl-cal-key .lnl-tag.cal-status-cancelled { border: 1px dashed var(--lnl-cal-done); background-color: transparent; color: var(--bs-secondary-color); text-decoration: line-through; }
+.lnl-cal-key .lnl-tag { margin: 0; border: 0; color: var(--lnl-on-solid); }
+.lnl-cal-key .lnl-tag[data-stage="approval"] { background-color: var(--lnl-cal-approval); }
+.lnl-cal-key .lnl-tag[data-stage="confirmed"] { background-color: var(--lnl-cal-approved); }
+.lnl-cal-key .lnl-tag[data-stage="review"] { background-color: var(--lnl-cal-review); }
+.lnl-cal-key .lnl-tag[data-stage="done"] { background-color: var(--lnl-cal-done); }
+.lnl-cal-key .lnl-tag[data-stage="off"] { border: 1px dashed var(--lnl-cal-done); background-color: transparent; color: var(--bs-secondary-color); text-decoration: line-through; }
+.lnl-cal-key .lnl-tag[data-stage="other"] { border: 1px solid var(--lnl-cal-other); background-color: transparent; color: var(--bs-secondary-color); }
 /* A calendar event's fill is its status, so projection is the same purple bar at its left, with a hairline of the
    page's background between the two colours. */
 .fc .cal-projection {
@@ -1432,7 +1468,12 @@ span.flatpickr-weekday {
 /* A chip's sample of its kind, drawn as it is on the calendar: an icon for the kinds that have one (lnl-calendar.js). */
 .lnl-cal-sample { flex: none; width: .9rem; height: .65rem; border: 1px solid transparent; border-radius: var(--bs-border-radius-sm); }
 .lnl-cal-sample[data-kind="event"] { background: var(--lnl-cal-approved); }
-.lnl-cal-sample[data-kind="undecided"] { background: var(--lnl-cal-approval); }
+/* The Events menu's stages are the key to the colours: each sample in its stage's colour, one called off hollow and dashed. */
+.lnl-cal-sample[data-stage="approval"] { background: var(--lnl-cal-approval); }
+.lnl-cal-sample[data-stage="review"] { background: var(--lnl-cal-review); }
+.lnl-cal-sample[data-stage="done"] { background: var(--lnl-cal-done); }
+.lnl-cal-sample[data-stage="off"] { border: 1px dashed var(--lnl-cal-done); background: transparent; }
+.lnl-cal-sample[data-stage="other"] { border-color: var(--lnl-cal-other); background: transparent; }
 .lnl-cal-sample[data-kind="part"] { border-color: var(--lnl-cal-approved); background: color-mix(in srgb, var(--lnl-cal-approved) 16%, var(--bs-body-bg)); }
 .lnl-cal-sample:is([data-kind="meeting"], [data-kind="hours"], [data-kind="academic"]) { width: auto; height: auto; border: 0; color: var(--bs-secondary-color); }
 

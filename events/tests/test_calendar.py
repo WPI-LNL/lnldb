@@ -13,13 +13,15 @@ from django.utils import timezone
 from data.tests.util import ViewTestCase
 from events import cal, entries
 from accounts.models import Officer
-from events.models import BaseEvent, CalendarNote, CrewSignup, EventGroup, EventKind, OfficeHour, Term
+from events.models import BaseEvent, CalendarNote, CrewSignup, EventGroup, EventKind, OfficeHour, Term, with_bills
+from events.lists import LISTS
 from events.states import State
 from meetings.models import Meeting, MeetingType
 
 from .generators import clear_academic_calendar, term_around, crew_row, Event2019Factory, LocationFactory, UserFactory
 
 HOUR = datetime.timedelta(hours=1)
+DAY = datetime.timedelta(days=1)
 
 
 class CalendarTests(ViewTestCase):
@@ -207,15 +209,31 @@ class CalendarTests(ViewTestCase):
     def test_what_each_calendar_offers(self):
         def chips(which):
             return {kind: on for kind, _, on in cal.offered(self.user, which)}
-        self.assertEqual(chips('public'), {'event': True, 'part': True, 'academic': True})
-        self.assertNotIn('meeting', chips('list'))  # only for those who can list meetings
+        self.assertEqual(chips('public'), {'event': True, 'part': True, 'academic': True})  # no stages to choose
+        self.assertNotIn('meeting', chips('everything'))  # only for those who can list meetings
         self.allow('list_mtgs')
-        self.assertEqual((chips('list')['meeting'], chips('list')['hours'], chips('everything')['meeting']),
-                         (False, False, True))
+        self.assertEqual((chips('everything')['meeting'], chips('everything')['hours']), (True, False))
+        # Every stage on at first; the one still being decided is exec's alone
+        self.assertEqual({stage for stage in cal.STAGES if chips('everything').get(stage)}, set(cal.STAGES) - {cal.UNDECIDED})
         self.assertNotIn(cal.UNDECIDED, chips('everything'))
+        self.assertIs(chips('everything')[cal.NEEDS_CHIEF], False)
         self.allow('approve_event')
-        self.assertIs(chips('everything')[cal.UNDECIDED], False)
-        self.assertNotIn(cal.UNDECIDED, chips('list'))
+        self.assertIs(chips('everything')[cal.UNDECIDED], True)
+
+    def test_each_event_says_its_stage_and_whether_it_needs_a_chief(self):
+        self.allow('view_events', 'approve_event', 'view_hidden_event')
+        rows = {row['title']: row for row in self.rows('cal:api-everything', show='event,part,' + ','.join(cal.STAGES))}
+        self.assertEqual({name: rows[name]['stage'] for name in ('Gala', 'Maybe', 'Cancelled: Called off')},
+                         {'Gala': 'confirmed', 'Maybe': cal.UNDECIDED, 'Cancelled: Called off': 'off'})
+        self.assertEqual(rows['Setup for Gala']['stage'], 'confirmed')  # a part takes its event's
+        self.assertTrue(rows['Gala'].get('needsChief') and rows['Setup for Gala'].get('needsChief'))  # nobody leads it
+        self.assertNotIn('needsChief', next(row for row in self.rows('cal:api-public') if row['kind'] == 'event'))
+        for state, stage in ((State.EXPECTED, cal.UNDECIDED), (State.ACCEPTED, cal.UNDECIDED), (State.HAPPENED, 'review'),
+                             (State.REVIEWED, 'done'), (State.CLOSED, 'done'), (State.DECLINED, 'off')):
+            self.public.state = state
+            self.assertEqual(cal.stage_of(self.public), stage, state)
+        self.public.kind, self.public.state = EventKind.for_purpose(EventKind.Purpose.NOT_OURS), State.REQUESTED
+        self.assertEqual(cal.stage_of(self.public), 'other')  # one LNL turned out not to be doing
 
     def test_each_entry_says_what_it_is_and_show_picks_the_kinds(self):
         self.allow('view_events', 'list_mtgs')
@@ -236,31 +254,24 @@ class CalendarTests(ViewTestCase):
         self.assertEqual({row['kind'] for row in self.rows('cal:api-everything', show='meeting,nonsense', **ask)},
                          {'meeting'})
         self.assertEqual(self.rows('cal:api-everything', show='', **ask), [])
+        self.assertIn('No classes', kinds['academic'])  # a note is an academic date
 
-        # An event list on the calendar offers the same, meetings and office hours off at first; a note is an academic date
-        self.assertIn('No classes', kinds['academic'])
-        listed = {row['kind'] for row in self.rows('cal:api-everything', status='all', **ask)}
-        self.assertTrue({'event', 'part', 'academic'} <= listed and not listed & {'meeting', 'hours'}, listed)
-        self.assertEqual({row['kind'] for row in self.rows('cal:api-everything', status='all', show='meeting,hours', **ask)},
-                         {'meeting', 'hours'})
-
-    def test_undecided_events_are_chosen_beside_the_kinds_by_exec_only(self):
+    def test_events_still_being_decided_are_ticked_by_exec_only(self):
         self.allow('view_events')
 
         def names(**ask):
             return {row['title'] for row in self.rows('cal:api-everything', **ask)}
-        self.assertNotIn('Maybe', names(show='event,undecided'))
+        self.assertNotIn('Maybe', names(show='event,' + cal.UNDECIDED))
         self.allow('approve_event', 'view_hidden_event')
-        self.assertNotIn('Maybe', names())
-        self.assertIn('Maybe', names(show='event,undecided'))
+        self.assertIn('Maybe', names())  # ticked at first for exec
+        self.assertNotIn('Maybe', names(show='event'))
+        self.assertIn('Maybe', names(show='event,' + cal.UNDECIDED))
+        self.assertIn('Maybe', names(show='event,undecided'))  # the old word
         self.assertIn('Maybe', names(undecided=1))  # the Calendar page's old address
-        # Each says whether members see it, so the calendar can show or hide them without asking again
-        marked = {row['title']: row.get('undecided') for row in self.rows('cal:api-everything', show='event,undecided')}
-        self.assertEqual((marked['Maybe'], marked['Surprise'], marked['Gala']), (True, True, None))
 
     def test_the_public_calendar_gives_parts_and_nothing_else_new(self):
         self.allow('view_events', 'list_mtgs', 'approve_event', 'view_hidden_event')
-        rows = self.rows('cal:api-public', show=','.join(cal.KINDS) + ',undecided')
+        rows = self.rows('cal:api-public', show=','.join(cal.KINDS) + ',' + ','.join(cal.STAGES))
         self.assertEqual({row['title'] for row in rows if row['kind'] in ('event', 'part')}, {'Gala', 'Setup for Gala'})
         self.assertFalse({row['kind'] for row in rows} & {'meeting', 'hours'})
 
@@ -269,52 +280,109 @@ class CalendarTests(ViewTestCase):
 
         def ticked(**ask):
             chips = self.client.get(reverse('events:calendar'), ask).context['calendar_show']
-            return {kind for kind, _, on in chips if on}
-        self.assertEqual(ticked(), {'event', 'part', 'academic'})  # no meetings: they can't list them
+            return {chip.kind for chip in chips if chip.ticked and (chip.kind not in cal.STAGES or chip.kind == cal.UNDECIDED)}
+        self.assertEqual(ticked(), {'event', 'part', 'academic', cal.UNDECIDED})  # no meetings: they can't list them
         self.assertEqual(ticked(hours=1, undecided=1), {'event', 'part', 'academic', 'hours', cal.UNDECIDED})
         self.assertEqual(ticked(show='meeting,hours'), {'hours'})
         page = self.client.get(reverse('events:calendar'))
         self.assertContains(page, 'data-lnl-calendar="%s"' % reverse('cal:api-everything'))
-        self.assertContains(page, 'Undecided and hidden')
-        self.assertContains(self.client.get(reverse('cal:list')), 'data-lnl-calendar-show')
+        # One menu of tick boxes: the stages, which are the key to the colours, so there is no key under it
+        self.assertContains(page, 'data-kind="event" data-stage="%s"' % cal.UNDECIDED)
+        self.assertContains(page, 'Only ones that need a chief')
+        self.assertNotContains(page, 'lnl-cal-key')
+        self.assertNotContains(page, '<select')
+        public = self.client.get(reverse('cal:list'))
+        self.assertContains(public, 'data-lnl-calendar-show')
+        self.assertNotContains(public, 'data-kind="event" data-stage')  # no stages to choose in its menu
+        # Its key has only the colours a public event can have, never the billing ones
+        self.assertContains(public, 'lnl-cal-key')
+        self.assertEqual([stage for stage, _ in public.context['calendar_key']], list(cal.PUBLIC_STAGES))
+        self.assertNotContains(public, 'Waiting for billing review')
 
-    def test_one_calendar_page_for_the_members_calendar_and_every_list(self):
+    def test_the_public_calendar_sends_names_as_plain_text(self):
+        self.public.event_name = 'Rock & Roll'
+        self.public.save()
+        rows = self.rows('cal:api-public')
+        self.assertIn('Rock & Roll', {row['title'] for row in rows})
+        self.assertNotIn('Rock &amp; Roll', json.dumps(rows))
+
+    def test_an_old_link_to_a_lists_calendar_ticks_its_stage(self):
         self.allow('view_events', 'approve_event', 'view_hidden_event')
-        # An event list's Calendar switch opens the Calendar page with that list, keeping where it was
+        # An event list's old Calendar link opens the Calendar page, keeping where it was
         switch = self.client.get(reverse('events:list'), {'status': 'requested', 'view': 'calendar', 'from': '2027-03-01',
-                                                          'projection': 'show', 'show': 'event'})
-        self.assertRedirects(switch, reverse('events:calendar') + '?projection=show&show=event&date=2027-03-01&status=requested',
+                                                          'projection': 'show'})
+        self.assertRedirects(switch, reverse('events:calendar') + '?projection=show&date=2027-03-01&status=requested',
                              fetch_redirect_response=False)
-        page = self.client.get(reverse('events:calendar'), {'status': 'requested'})
-        self.assertEqual(page.context['chosen'], 'requested')
-        self.assertContains(page, 'data-lnl-calendar="%s?status=requested"' % reverse('cal:api-everything'))
-        self.assertNotContains(page, 'data-lnl-calendar-list')  # the list and the calendar aren't switched between
-        self.assertEqual(page.context['events_note'], 'Requested')  # said on the Events chip, not hidden in its menu
-        # The list decides which events: Undecided and hidden waits out of sight, for choosing the members' calendar again
-        self.assertContains(page, ' hidden><input class="form-check-input" type="checkbox" value="undecided"')
-        self.assertIn(('requested', 'Requested'), page.context['lists'])
-        # Its feed holds what the list does: an undecided event, which the members' calendar leaves out
-        self.assertIn('Maybe', {row['title'] for row in self.rows('cal:api-everything', status='requested')})
-        self.assertNotIn('Maybe', {row['title'] for row in self.rows('cal:api-everything')})
-        # A list they can't open, or one that doesn't exist, leaves the members' calendar
-        self.assertIsNone(self.client.get(reverse('events:calendar'), {'status': 'nonsense'}).context['chosen'])
-        self.assertEqual(self.client.get(reverse('cal:api-everything'), {'status': 'nonsense'}).status_code, 404)
+        page = self.client.get(reverse('events:calendar'), {'status': 'requested', 'date': '2027-03-01'}, follow=True)
+        shown = {chip.kind for chip in page.context['calendar_show'] if chip.ticked}
+        self.assertEqual(shown & set(cal.STAGES), {cal.UNDECIDED})  # that list's stage alone
+        self.assertIn('date=2027-03-01', page.request['QUERY_STRING'])
+        chiefs = self.client.get(reverse('events:calendar'), {'status': 'needs-chief'}, follow=True)
+        self.assertEqual(chiefs.context['events_note'], 'Need a chief')  # said on the Events chip, not hidden in its menu
+        # A list that isn't a stage, or one that doesn't exist, opens the members' calendar as it starts
+        for key in ('upcoming', 'nonsense'):
+            self.assertRedirects(self.client.get(reverse('events:calendar'), {'status': key}), reverse('events:calendar'),
+                                 fetch_redirect_response=False)
+        self.assertEqual(set(cal.LIST_TICKS) - set(LISTS), set())
         # The side chosen in the menu is said on the chip too (last: choosing it is remembered for the next request)
-        self.assertEqual(self.client.get(reverse('events:calendar'), {'status': 'requested', 'projection': 'only'})
-                         .context['events_note'], 'Requested · Projection')
+        self.assertEqual(self.client.get(reverse('events:calendar'), {'projection': 'only'}).context['events_note'],
+                         'Projection')
 
     def test_the_feed_asks_the_database_the_same_however_many_events(self):
         self.allow('view_events', 'list_mtgs', 'approve_event', 'view_hidden_event')
 
         def queries():
             with CaptureQueriesContext(connection) as asked:
-                self.client.get(reverse('cal:api-everything'), {'show': ','.join(cal.KINDS) + ',undecided'})
+                self.client.get(reverse('cal:api-everything'), {'show': ','.join(cal.KINDS) + ',' + cal.UNDECIDED})
             return len(asked)
         queries()  # the first also fills the permission cache
         before = queries()
         for name in ('Invented Recital', 'Invented Play'):
             self.show(name).occurrences.create(name='Load in', start=self.start - HOUR, end=self.start)
         self.assertEqual(queries(), before)
+
+    def billed(self, name, paid=None, no_bill=False, multi=False):
+        """A reviewed event with one bill (paid or not) or a multi-bill, or a *No bill needed* record."""
+        from finance.models import Billing, MultiBilling, NoBillNeeded
+        event = self.show(name, state=State.REVIEWED, datetime_start=self.start - 20 * DAY,
+                          datetime_end=self.start - 20 * DAY + HOUR, visibility='members')
+        if no_bill:
+            NoBillNeeded.objects.create(event=event, reason='lnl', decided_by=self.user)
+        elif multi:
+            MultiBilling.objects.create(date_billed=timezone.localdate(), amount=100, date_paid=paid).events.add(event)
+        elif paid is not None:
+            Billing.objects.create(event=event, amount=100, date_billed=timezone.localdate(), date_paid=paid or None)
+        return event
+
+    def test_the_bills_loaded_with_a_list_say_the_same_status(self):
+        today = timezone.localdate()
+        made = {'Paid': self.billed('One', paid=today), 'Awaiting Payment': self.billed('Two', paid=False),
+                'No Bill Needed': self.billed('Three', no_bill=True), 'To Be Billed': self.billed('Four'),
+                'Paid ': self.billed('Five', paid=today, multi=True)}
+        loaded = {event.pk: event for event in with_bills(BaseEvent.objects.filter(pk__in=[e.pk for e in made.values()]))}
+        for words, event in made.items():
+            with self.subTest(words):
+                fresh = BaseEvent.objects.get(pk=event.pk)
+                self.assertEqual((fresh.status, loaded[event.pk].status), (words.strip(), words.strip()))
+        with self.assertNumQueries(0):
+            [event.status for event in loaded.values()]
+
+    def test_reviewed_events_cost_the_calendar_and_the_list_nothing_more(self):
+        self.allow('view_events', 'approve_event', 'view_hidden_event')
+        ask = {'start': (self.start - 30 * DAY).isoformat(), 'end': (self.start + DAY).isoformat()}
+
+        def queries(address, **more):
+            with CaptureQueriesContext(connection) as asked:
+                self.assertEqual(self.client.get(address, dict(ask, **more)).status_code, 200)
+            return len(asked)
+        feed, listed = reverse('cal:api-everything'), reverse('events:list')
+        queries(feed), queries(listed, status='all')  # the first also fill the permission cache
+        self.billed('Reviewed first', paid=timezone.localdate())
+        before = queries(feed), queries(listed, status='all')
+        self.billed('Owed', paid=False)
+        self.billed('Not billed')
+        self.billed('Waived', no_bill=True)
+        self.assertEqual((queries(feed), queries(listed, status='all')), before)
 
     def test_an_event_its_parts_and_its_group_go_together(self):
         self.allow('view_events')

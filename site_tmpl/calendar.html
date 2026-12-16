@@ -1,7 +1,8 @@
 {% extends 'base_admin.html' %}
 {% comment %}
     The site's one members' calendar, and the person's own addresses for a calendar app (events.views.list.calendar).
-    The Events chip's menu picks the members' calendar or one event list, and the side.
+    The Events chip's menu ticks where events stand (it is the key to their colours, so there is no key under the
+    calendar), their occurrences, those that need a chief, and the side.
 {% endcomment %}
 
 {% block title %}Calendar | Lens and Lights at WPI{% endblock %}
@@ -20,7 +21,7 @@
                 <p>Copy an address into Outlook, Google Calendar or your phone, where it says to add a calendar by URL.</p>
                 {% for name, address in feeds %}
                     <label class="form-label" for="feed-{{ forloop.counter }}">{{ name }}</label>
-                    <input class="form-control mb-3" id="feed-{{ forloop.counter }}" type="text" readonly value="{{ address }}" onclick="this.select()">
+                    <input class="form-control mb-3" id="feed-{{ forloop.counter }}" type="text" readonly value="{{ address }}" data-lnl-select>
                 {% endfor %}
                 <p class="form-text">These are yours alone. Anyone who has one can read that calendar, so don't share them.</p>
                 <form method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit" data-confirm="Make new addresses? The ones in your calendar app will stop working.">Make new addresses</button></form>
@@ -31,6 +32,6 @@
 {% endblock %}
 
 {% block page %}
-    <div class="lnl-filters d-print-none">{% include 'partials/_calendar_show.html' with partition=True %}</div>
+    <div class="lnl-filters d-print-none">{% include 'partials/_calendar_show.html' with partition=True has_stages=True %}</div>
     {% include 'partials/_calendar.html' with feed=endpoint %}
 {% endblock %}

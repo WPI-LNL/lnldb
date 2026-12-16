@@ -1,15 +1,16 @@
 {% comment %}
     A calendar's Show filter, the one control over what the calendar holds: a chip for each kind, under the page header.
-    Events is a split chip: its tick box shows them, and its menu (the chevron) holds what narrows or adds to them, which
-    events (the members' calendar or one event list), their occurrences, the undecided and hidden ones (for exec), and
-    the partition switch. Meetings, office hours and academic dates are a chip each. Only what the reader may see is
-    offered, ticked as the address asks (calendar_show, from events.cal.chips). The page may also pass:
-      lists        (key, label) of the event lists for "Which events", and chosen, the key picked
+    Events is a split chip: its tick box shows them, and its menu (the chevron) is one list of tick boxes, no deeper:
+    the stages, each drawn in its colour so the menu is the key to them (Not confirmed yet only for exec), then their
+    occurrences and Only ones that need a chief, then the partition switch. Meetings, office hours and academic dates are
+    a chip each. Only what the reader may see is offered, ticked as the address asks (calendar_show, from
+    events.cal.chips, each Chip with its place). The page may also pass:
       partition    True for the partition switch in the menu
+      has_stages   True when the menu has the stages (the members' calendar)
       events_note  what the menu narrows the events to, shown on the chip so it is never hidden in the menu
     lnl-calendar.js does every change in place, with no new page: it has each month's entries of every kind already, so
-    the chips and the side only draw again what is there, and another list asks for its events. It keeps the choices in the
-    address (?show=, ?projection=, ?status=) and draws each sample as its kind is drawn on the calendar.
+    the chips and the side only draw again what is there. It keeps the choices in the address (?show=, ?projection=)
+    and draws each sample as its kind is drawn on the calendar.
 {% endcomment %}
 <div class="lnl-filter" role="group" aria-labelledby="f-show">
     <span class="lnl-filter-label" id="f-show">Show</span>
@@ -19,26 +20,24 @@
                 <div class="lnl-cal-split dropdown">
                     <label class="lnl-cal-chip"><input class="form-check-input" type="checkbox" value="event"{% if chip.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="event" aria-hidden="true"></span>{{ chip.words }}<span class="lnl-cal-note">{{ events_note }}</span></label>
                     <button class="lnl-cal-chip lnl-cal-more" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
-                            aria-expanded="false" aria-label="More about events: which ones, their occurrences"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                            aria-expanded="false" aria-label="Which events"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     <div class="dropdown-menu lnl-cal-menu">
-                        {% if lists %}
-                            <div class="lnl-cal-menu-part">
-                                <label class="lnl-filter-label" for="f-events">Which events</label>
-                                <select id="f-events" class="form-select" data-lnl-calendar-events>
-                                    <option value="">Members' calendar</option>
-                                    {% for key, label in lists %}<option value="{{ key }}"{% if key == chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
-                                </select>
-                            </div>
+                        {% if has_stages %}
+                        <div class="lnl-cal-menu-part" role="group" aria-label="Where they stand">
+                            {% for option in calendar_show %}{% if option.place == 'stage' %}
+                                <label class="lnl-cal-option"><input class="form-check-input" type="checkbox" value="{{ option.kind }}" data-lnl-calendar-under{% if option.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="event" data-stage="{{ option.kind }}" aria-hidden="true"></span>{{ option.words }}</label>
+                            {% endif %}{% endfor %}
+                        </div>
                         {% endif %}
                         <div class="lnl-cal-menu-part">
-                            {% for option in calendar_show %}{% if option.kind == 'part' or option.kind == 'undecided' %}
-                                <label class="lnl-cal-option"{% if option.kind == 'undecided' and chosen %} hidden{% endif %}><input class="form-check-input" type="checkbox" value="{{ option.kind }}" data-lnl-calendar-under{% if option.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="{{ option.kind }}" aria-hidden="true"></span>{{ option.words }}</label>
+                            {% for option in calendar_show %}{% if option.place == 'more' %}
+                                <label class="lnl-cal-option"><input class="form-check-input" type="checkbox" value="{{ option.kind }}" data-lnl-calendar-under{% if option.ticked %} checked{% endif %}>{% if option.kind == 'part' %}<span class="lnl-cal-sample" data-kind="part" aria-hidden="true"></span>{% endif %}{{ option.words }}</label>
                             {% endif %}{% endfor %}
                         </div>
                         {% if partition %}<div class="lnl-cal-menu-part">{% include 'partials/_projection_filter.html' %}</div>{% endif %}
                     </div>
                 </div>
-            {% elif chip.kind != 'part' and chip.kind != 'undecided' %}
+            {% elif chip.place == 'top' %}
                 <label class="lnl-cal-chip"><input class="form-check-input" type="checkbox" value="{{ chip.kind }}"{% if chip.ticked %} checked{% endif %}><span class="lnl-cal-sample" data-kind="{{ chip.kind }}" aria-hidden="true"></span>{{ chip.words }}</label>
             {% endif %}
         {% endfor %}

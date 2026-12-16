@@ -476,8 +476,8 @@ class Events(Kind):
         return self.ranked(user, query_words, [(pk, r[0], r[1], r[2]) for pk, r in rows.items()], qs)
 
     def objects(self, pks):
-        from events.models import BaseEvent
-        qs = BaseEvent.objects.filter(pk__in=pks).select_related('location__building').prefetch_related('org')
+        from events.models import BaseEvent, with_bills
+        qs = with_bills(BaseEvent.objects.filter(pk__in=pks)).select_related('location__building').prefetch_related('org')
         return {e.pk: e for e in qs}
 
 

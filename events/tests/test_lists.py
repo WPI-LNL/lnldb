@@ -1,6 +1,5 @@
 """The event lists (``events/lists.py``): what each holds, and that its calendar holds the same."""
 import datetime
-import json
 
 from django.contrib.auth.models import Permission
 from django.test import TestCase
@@ -44,10 +43,6 @@ class ListTests(ViewTestCase):
         page = self.client.get(reverse('events:list'), dict(params, status=status))
         return {event.event_name for event in page.context['events']}
 
-    def on_calendar(self, status):
-        rows = json.loads(self.client.get(reverse('cal:api-everything'), {'status': status}).content)
-        return {row['title'].replace('Cancelled: ', '') for row in rows}
-
     def test_what_each_holds(self):
         wanted = {
             'upcoming': {'Expected', 'Requested', 'Accepted', 'Confirmed', 'Declined', 'Cancelled', 'Not ours'},
@@ -67,28 +62,12 @@ class ListTests(ViewTestCase):
                 self.assertEqual(self.listed(status), names)
         self.assertEqual(len(self.listed('all')), 14)
 
-    def test_a_calendar_holds_what_its_list_does(self):
-        for status in LISTS:
-            with self.subTest(status):
-                calendar, listed = self.on_calendar(status), self.listed(status)
-                # A list that opens on a few dates has a calendar with them all.
-                self.assertEqual(calendar, listed) if LISTS[status].back is None else self.assertLessEqual(listed, calendar)
-
     def test_every_list_has_a_link_asking_for_the_same_permission(self):
         self.assertEqual({view.query['status']: view.perm for view in EVENT_VIEWS},
                          {status: which.perm for status, which in LISTS.items()})
 
-    def test_a_calendar_asks_for_its_lists_permission(self):
-        self.user.user_permissions.clear()
-        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
-        for status, which in LISTS.items():
-            wanted = 200 if which.perm == 'events.view_events' else 403
-            self.assertEqual(self.client.get(reverse('cal:api-everything'), {'status': status}).status_code, wanted, status)
-        self.assertEqual(self.client.get(reverse('cal:api-everything'), {'status': 'nonsense'}).status_code, 404)
-
     def test_dates_that_make_no_sense(self):
-        for address, ask in ((reverse('cal:api-everything'), {'status': 'all'}), (reverse('cal:api-everything'), {}),
-                             (reverse('cal:api-public'), {})):
+        for address, ask in ((reverse('cal:api-everything'), {}), (reverse('cal:api-public'), {})):
             for start in ('yesterday', '1' * 40, '2026-13-45', ''):
                 self.assertEqual(self.client.get(address, dict(ask, start=start, end=start)).status_code, 200,
                                  (address, ask, start))

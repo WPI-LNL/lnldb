@@ -20,7 +20,8 @@ import reversion
 from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
-from events.models import (BaseEvent, ClientCategory, Organization, OrganizationTransfer, OrgBillingVerificationEvent)
+from events.models import (BaseEvent, ClientCategory, Organization, OrganizationTransfer, OrgBillingVerificationEvent,
+                           with_bills)
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
 
@@ -131,7 +132,7 @@ def orgdetail(request, org_id):
     context['history'] = Version.objects.get_for_object(org)
     if request.user.has_perm('events.show_org_billing', org):
         context['fund_mismatch'] = clients.fund_mismatch(org)
-    context['events'] = BaseEvent.objects.filter(org=org).prefetch_related('hours__user', 
+    context['events'] = with_bills(BaseEvent.objects.filter(org=org)).prefetch_related('hours__user', 
                                                                            'positions__areas__category', 'positions__person',
                                                                            'location', 'org')
     return render(request, 'org_detail.html', context)

@@ -2,7 +2,7 @@
 
 What each list holds is in ``events/lists.py``. ``event_list`` picks one from ``?status=``, the dates from ``?from=`` and
 ``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``). The calendar is the Calendar page's alone;
-``?view=calendar``, from old links, sends a list there with the same list chosen. Everything that narrows a list is in its address, so a view can be
+``?view=calendar``, from old links, sends a list there, ticking that list's stage where it is one (``cal.LIST_TICKS``). Everything that narrows a list is in its address, so a view can be
 bookmarked and sent to someone. The old one-page-per-status addresses redirect here through ``old_list``.
 """
 import datetime
@@ -23,7 +23,7 @@ from django.utils.timezone import make_aware
 from accounts.models import UserPreferences
 from events import cal, terms
 from events.lists import LISTS, RENAMED
-from events.models import BaseEvent, projection_filter
+from events.models import BaseEvent, projection_filter, with_bills
 from events.states import LOCKED
 from events.visibility import public, visible_to
 
@@ -109,8 +109,8 @@ def event_list(request):
     elif not first and not last:
         first, last = which.dates()
     events = between(visible_to(request.user, which.events()), first, last)
-    events = projection_filter(events, request.GET.get('projection')) \
-        .select_related('location__building', 'kind', 'lnl_contact') \
+    events = with_bills(projection_filter(events, request.GET.get('projection'))) \
+        .select_related('location__building', 'lnl_contact') \
         .prefetch_related('org', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
     return _remember_projection(request, render(request, 'events.html', {
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
@@ -142,21 +142,25 @@ def public_facing(request):
                           'serviceinstance_set__service__category')
     return render(request, "events_public.html", {
         'h2': "Active events", 'events': events, 'bootcal_endpoint': reverse('cal:api-public'),
-        'calendar_show': cal.chips(request, 'public')})
+        'calendar_show': cal.chips(request, 'public'),
+        'calendar_key': cal.colour_key(cal.PUBLIC_STAGES)})
 
 
 @login_required
 def calendar(request):
-    """The site's one members' calendar: the members' calendar, or one event list (``?status=``) chosen in the Events
-    chip's menu of its Show filter with the partition switch, and the addresses to see it in a calendar app. Posting makes
-    new addresses, for when one got out. A list takes its own permission, as on the event list; the members' calendar
-    takes ``events.view_events``."""
-    from data.navigation import EVENT_VIEWS, _allowed
-    key = request.GET.get('status')
-    if key not in LISTS or not request.user.has_perm(LISTS[key].perm):
-        key = None  # a list they can't open, or one that doesn't exist, leaves the members' calendar
-    if key is None and not request.user.has_perm('events.view_events'):
+    """The site's one members' calendar, with what it shows chosen in its Show filter (the Events chip's menu holds the
+    stages, occurrences, *Only ones that need a chief* and the partition switch), and the addresses to see it in a
+    calendar app. Posting makes new addresses, for when one got out. An old link to a list's calendar (``?status=``)
+    comes back with that list's stage ticked."""
+    if not request.user.has_perm('events.view_events'):
         raise PermissionDenied
+    if 'status' in request.GET:
+        keep = request.GET.copy()
+        key = keep.pop('status')[-1]
+        show = cal.show_for_list(request.user, key)
+        if show and 'show' not in keep:
+            keep['show'] = show
+        return HttpResponseRedirect(reverse('events:calendar') + ('?' + keep.urlencode() if keep else ''))
     prefs, _ = UserPreferences.objects.get_or_create(user=request.user)
     if not prefs.calendar_key or request.method == 'POST':
         prefs.calendar_key = secrets.token_urlsafe(32)
@@ -175,11 +179,12 @@ def calendar(request):
     feeds.append(('Office hours', address('hours')))
     if decides:
         feeds.append(('Everything, undecided and hidden events too', address('exec')))
-    lists = [(view.query['status'], view.label) for view in EVENT_VIEWS if _allowed(request.user, view.perm)]
+    show = cal.chips(request, 'everything')
     side = {'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection'))
+    chief = any(chip.kind == cal.NEEDS_CHIEF and chip.ticked for chip in show)
     return _remember_projection(request, render(request, 'calendar.html', {
-        'feeds': feeds, 'lists': lists, 'chosen': key,
+        'feeds': feeds,
         # What the Events menu narrows the events to, on the chip itself, so it is never hidden in the menu
-        'events_note': ' · '.join(word for word in (dict(lists).get(key), side) if word),
-        'endpoint': reverse('cal:api-everything') + ('?' + urlencode({'status': key}) if key else ''),
-        'calendar_show': cal.chips(request, 'list' if key else 'everything')}))
+        # (lnl-calendar.js says it the same way as the menu changes)
+        'events_note': ' · '.join(word for word in (side, 'Need a chief' if chief else '') if word),
+        'endpoint': reverse('cal:api-everything'), 'calendar_show': show}))

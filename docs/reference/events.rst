@@ -144,7 +144,10 @@ old kind back hides it again until it is confirmed (``BaseEvent.follow_kind``).
 out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 
 ``BaseEvent.status`` is the word pages and calendars show: the status, and once the event is reviewed, where its bill is
-(To Be Billed, Awaiting Payment, Paid, No Bill Needed). ``events.progress.next_step`` says what happens next as a sentence for the top of the
+(To Be Billed, Awaiting Payment, Paid, No Bill Needed). It reads the event's bills, multi-bills and *No bill needed*
+record, so a list that shows it fetches them with the events through ``events.models.with_bills``, or each reviewed
+event costs up to five queries. *Paid* means any bill is paid, where finance's pages go by the latest bill.
+``events.progress.next_step`` says what happens next as a sentence for the top of the
 event page. ``events.progress.tab_flags`` puts the same thing on the tab it concerns: crew chiefs still needed on Crew
 before the event, reports still due on Reports after it.
 
@@ -783,21 +786,27 @@ meeting, office hours or an academic date, which takes in calendar notes as well
 they are one thing, though notes are typed and terms are worked out). ``cal.generate_ics`` writes the invites for crew
 chief emails and meetings.
 
-The members have one calendar, the Calendar page. The menu of its *Events* chip picks the members' calendar or one event
-list (``?status=``, with that list's permission), occurrences (the kind ``part``), *Undecided and hidden* and the side, and
-the chip says what it is narrowed to. Its feed
+The members have one calendar, the Calendar page. The menu of its *Events* chip is one list of tick boxes: the stages
+(``cal.STAGES``, the status colours, so the menu is the key and the page has no other), occurrences (the kind ``part``),
+*Only ones that need a chief* (``lists.needs_chief``) and the side; the chip says the side and the chief box when they
+narrow it. *Not confirmed yet* (``cal.UNDECIDED``) is offered only to exec, ticked at first, and ticking it is what has the
+feed send ``entries.for_exec``. An old link to a list's calendar (``?status=``) comes back with that list's stage ticked
+(``cal.LIST_TICKS``); a list that isn't a stage opens the calendar as it starts. Its feed
 (``cal.EverythingCalJsonView``) and the public one send the kinds in ``?show=``, a list such as ``event,part,meeting``.
-``cal.offered`` says which kinds a calendar offers a reader and which are on at first (``cal.CALENDARS``: the members'
-calendar, one list, the public calendar): meetings only to who can list them, *Undecided and hidden* only on the members'
-calendar and only to exec, and on the public calendar only events, their parts and academic dates with public notes.
-Office hours are off at first everywhere, and so are meetings when a list is chosen. The calendar script asks a feed for
+``cal.offered`` says which kinds and stages a calendar offers a reader and which are on at first (``cal.CALENDARS``: the
+members' calendar and the public calendar): meetings only to who can list them, *Not confirmed yet* only to exec, and on
+the public calendar only events, their parts and academic dates with public notes, with no stages to choose. Office hours
+are off at first everywhere. The calendar script asks a feed for
 a month at a time with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is
-drawn at once; the months either side are asked for ahead, and *Which events* asks for the other list in place. It
+drawn at once; the months either side are asked for ahead. It
 keeps the reader's place: a change to what shows keeps the week at the top where it was, another view opens on the day in
 sight (today if it is there), *Week* keeps its hour, and ``?date=`` is that day, so a reload comes back to it. For that
 the feed sends both sides of the partition, an event and its parts marked ``projection`` (``only`` for nothing but
-projection, ``also`` beside other services, as ``models.projection_filter`` divides them), and marks ``undecided`` the
-events members don't see. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
+projection, ``also`` beside other services, as ``models.projection_filter`` divides them), says each one's ``stage``
+(``cal.stage_of``), and on the members' calendar marks ``needsChief`` the ones that need a crew chief. A break or any
+academic date of more than a day is drawn as a shade over its days rather than an entry, a note's name a link to it. The
+ticks are remembered in the browser for each calendar (``localStorage``); an address with ``?show=`` wins. The public
+feed sends plain text, as the members' does, and the public page's key has only ``cal.PUBLIC_STAGES``. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
 (their group's, when the event is in one, so a whole group goes together); a part carries its own name and its event's, and
 an event the number of parts it shows on calendars, and its tooltip starts with what it goes with (*Part of VOX Mean
 Girls C27 (3 parts)*, *In Spring Weekend*). The group's name is left off the public calendar. On the site's calendars a

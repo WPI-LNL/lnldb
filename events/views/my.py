@@ -14,6 +14,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError
+from django.db.models import Prefetch
 from django.db.models.aggregates import Sum
 from django.forms.models import inlineformset_factory, modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
@@ -28,7 +29,7 @@ from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
 from events import office_hours as officehours, reports, surveys, terms
 from events.crew import chief_event, chiefs_of
-from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
+from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour, with_bills
 from events.states import OVER, State
 from helpers.util import curry_class
 
@@ -45,8 +46,8 @@ def mywo(request):
 
     l = {}
     for org in chain(orgs, ic_orgs):
-        l[org.name] = BaseEvent.objects.filter(org=org)
-    l["Submitted by Me"] = BaseEvent.objects.filter(submitted_by=user)
+        l[org.name] = with_bills(BaseEvent.objects.filter(org=org))
+    l["Submitted by Me"] = with_bills(BaseEvent.objects.filter(submitted_by=user))
 
     context['events'] = l
     owned = ic_orgs.values_list('name', flat=True)
@@ -102,8 +103,9 @@ def myevents(request):
                'owed': [instance for instance in led if instance.event_id in owed],
                'led_count': len(led), 'led': rest.get_page(request.GET.get('page')),
                'did_cc_report': set(CCReport.objects.filter(crew_chief=request.user, draft=False).values_list('event', flat=True)),
-               'orgs': request.user.all_orgs.prefetch_related('events__location'),
-               'submitted_events': request.user.submitter.select_related('location').all(),
+               'orgs': request.user.all_orgs.prefetch_related(
+                   Prefetch('events', queryset=with_bills(BaseEvent.objects.select_related('location')))),
+               'submitted_events': with_bills(request.user.submitter.select_related('location')),
                'hours': request.user.hours.select_related('event__location', 'category', 'service__category')}
 
     context.update(request.user.hours.aggregate(totalhours=Sum('hours')))

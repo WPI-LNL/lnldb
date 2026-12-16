@@ -1183,61 +1183,6 @@ class EventListBasicViewTest(ViewTestCase):
         resp = self.client.get(reverse(url, args=['2019-12-30', '2020-02-02']))
         self.assertIn('projection=only', resp.redirect_chain[-1][0])
 
-    def base_cal_json(self, status):
-        url = reverse('cal:api-everything') + '?status=' + status
-        self.client.cookies.pop('projection', None)  # the side the list pages above remembered; this starts from All
-        # Reset the permission generic_list grants
-        self.user.user_permissions.remove(Permission.objects.get(codename="view_hidden_event"))
-
-        # Check that page loads ok (should not include either event)
-        resp = self.client.get(url)
-        self.assertOk(resp)
-        self.assertNotContains(resp, "Test Event")
-        self.assertNotContains(resp, "first e occurrence")
-        self.assertNotContains(resp, "Other Event")
-        self.assertNotContains(resp, "e2 occurrence")
-
-        # Check that even with proper date range we don't see hidden events unless we have permission
-        # Note we use Epoch timestamps here
-        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600&projection=show'),
-                               "Test Event")
-        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600&projection=show'),
-                               "first e occurrence")
-
-        self.e.set_visibility('public')
-        self.e.save()
-
-        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Test Event")
-        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "first e occurrence")
-        # make sure we still don't see the occurrence that has display_on_cal=False
-        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600'), "second e occurrence")
-
-        self.e.set_visibility('involved')
-        self.e.save()
-
-        # event_view_sensitive is about internal notes, not hidden events: the calendar follows the lists
-        permission = Permission.objects.get(codename="event_view_sensitive")
-        self.user.user_permissions.add(permission)
-        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Test Event")
-
-        # Add view_hidden_event permission
-        permission = Permission.objects.get(codename="view_hidden_event")
-        self.user.user_permissions.add(permission)
-
-        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Test Event")
-        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "first e occurrence")
-        self.assertNotContains(self.client.get(url + '&from=1577664000&to=1580601600'), "second e occurrence")
-
-        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "Other Event")
-        self.assertContains(self.client.get(url + '&from=1577664000&to=1580601600'), "e2 occurrence")
-
-        # Both sides are sent, whatever the switch says, each event and its parts marked for lnl-calendar.js to keep to one
-        resp = self.client.get(url + '&from=1577664000&to=1580601600&projection=hide')
-        self.assertOk(resp)
-        sides = {row['title']: row.get('projection') for row in resp.json()}
-        self.assertEqual((sides['2019 Event'], sides['e2019 occurrence for 2019 Event'], sides['Test Event']),
-                         ('only', 'only', None))
-
     def test_public(self):
         response = self.client.get(reverse('cal:list'))
         self.assertEqual(response.status_code, 200)
@@ -1313,7 +1258,6 @@ class EventListBasicViewTest(ViewTestCase):
 
         # Run generic tests
         self.generic_list('events:prospective')
-        self.base_cal_json('requested')
 
     def test_prospective_cal(self):
         # By default, should not have permission to view
@@ -1321,6 +1265,9 @@ class EventListBasicViewTest(ViewTestCase):
 
         permission = Permission.objects.get(codename="approve_event")
         self.user.user_permissions.add(permission)
+        # The old address opens the members' calendar, which takes view_events as well (calendars plan, phase 8)
+        self.assertOk(self.client.get(reverse("events:prospective-cal")), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:prospective-cal")))
 
@@ -1347,7 +1294,6 @@ class EventListBasicViewTest(ViewTestCase):
 
         # Run generic tests
         self.generic_list('events:open')
-        self.base_cal_json('open')
 
     def test_open_cal(self):
         # By default, should not have permission to view
@@ -1372,7 +1318,6 @@ class EventListBasicViewTest(ViewTestCase):
 
         # Run generic tests
         self.generic_list('events:unreviewed')
-        self.base_cal_json('pending-review')
 
     def test_unreviewed_cal(self):
         # By default, should not have permission to view
@@ -1380,6 +1325,9 @@ class EventListBasicViewTest(ViewTestCase):
 
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
+        # The old address opens the members' calendar, which takes view_events as well (calendars plan, phase 8)
+        self.assertOk(self.client.get(reverse("events:unreviewed-cal")), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_events"))
 
         self.assertOk(self.client.get(reverse("events:unreviewed-cal")))
 
@@ -1413,7 +1361,6 @@ class EventListBasicViewTest(ViewTestCase):
 
         # Run generic tests
         self.generic_list('events:closed')
-        self.base_cal_json('closed')
 
     def test_closed_cal(self):
         # By default, should not have permission to view
@@ -1441,7 +1388,6 @@ class EventListBasicViewTest(ViewTestCase):
 
         # Run generic tests
         self.generic_list('events:all')
-        self.base_cal_json('all')
 
     def test_all_cal(self):
         # By default, should not have permission to view
