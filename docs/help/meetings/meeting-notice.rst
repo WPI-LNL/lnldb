@@ -17,24 +17,24 @@ notifications. This is often used by the Secretary to send meeting notices to th
 
 1. Start by logging into the `LNLDB <https://lnl.wpi.edu/db>`_, then click `Meetings` > `View Meetings`.
 2. Select the meeting you wish to send a meeting notice email for.
-3. On the page that appears, select `Emails` from the sidebar. This will list all of the emails that have been sent
+3. On the page that appears, select the `Emails` tab. This will list all of the emails that have been sent
    for this meeting.
 
 .. image:: ../../_static/img/meetings/email-list.png
     :align: center
 
-4. Click `Send Meeting E-Mail` and begin filling out the form.
+4. Click `Send meeting email` and begin filling out the form.
 
    - **Subject:** This will be the subject line of your email (i.e. `"LNL General Body Meeting"`)
    - **Message:** This will be the body of your email. Ensure that your message contains all of the necessary meeting
      details such as when the meeting will take place and how to get there (if applicable).
    - **Email to:** Select the email alias you wish to send the meeting notice to.
-   - **Events:** `You may skip this field`
+   - **Events:** tick any events the notice should list, or none
 
 .. image:: ../../_static/img/meetings/email-form.png
     :align: center
 
-5. Once you are satisfied with the details, click `Save Changes`. The LNLDB will then send your email and take you back
+5. Once you are satisfied with the details, click `Send`. The LNLDB will then send your email and take you back
    to the previous page.
 
 .. tip::
@@ -42,4 +42,4 @@ notifications. This is often used by the Secretary to send meeting notices to th
     Markdown for formatting and will display the result in realtime. To learn more about the Markdown formatting
     options available to you, click the blue `Help?` button located above the preview box.
 
-`Last Modified: May 17, 2021`
+`Last Modified: December 16, 2026`

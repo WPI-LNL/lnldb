@@ -415,6 +415,38 @@ class DesignRuleTests(SimpleTestCase):
         self.assertEqual(found, [])
 
 
+def our_python():
+    """ (path, text) of every Python file of ours but migrations and tests, comments left out. """
+    for app in settings.INSTALLED_APPS:
+        folder = os.path.join(REPO, app.split('.')[0])
+        if not os.path.isdir(folder):
+            continue
+        for root, dirs, files in os.walk(folder):
+            dirs[:] = [d for d in dirs if d not in ('migrations', 'tests', '__pycache__')]
+            for name in files:
+                if name.endswith('.py') and not name.startswith('test'):
+                    with open(os.path.join(root, name), encoding='utf-8') as f:
+                        text = '\n'.join(line for line in f.read().splitlines() if not line.lstrip().startswith('#'))
+                    yield os.path.relpath(os.path.join(root, name), REPO), text
+
+
+class FormRuleTests(SimpleTestCase):
+    """ One way to lay out and send a form (docs/develop/front-end.rst, "Form pages"). """
+
+    def test_no_form_puts_its_labels_at_the_left(self):
+        found = [path for path, text in our_python() if re.search(r'\.label_class\s*=', text)]
+        self.assertEqual(found, [], 'labels go above their boxes; a form in parts uses data.forms.Section')
+
+    def test_no_form_is_in_tabs(self):
+        found = [path for path, text in our_python() if re.search(r'crispy_forms\.bootstrap import[^\n]*\bTab', text)]
+        self.assertEqual(found, [], 'a form in parts uses data.forms.Section, listed at its left')
+
+    def test_a_button_says_what_it_does(self):
+        vague = re.compile(r"""Submit\(\s*['"]\w+['"]\s*,\s*['"](?:Submit|Update|Yes!|Enter|OK)['"]""")
+        found = [path for path, text in our_python() if vague.search(text)]
+        self.assertEqual(found, [], 'name the button for its action: Save changes, Send, Mark as reviewed')
+
+
 class PageHeaderTests(SimpleTestCase):
     """ base_admin.html draws every members' page's header. A page fills in its blocks (page_title and the rest). """
 

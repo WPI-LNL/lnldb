@@ -11,7 +11,7 @@ Set the password yourself
 -------------------------
 
 To set the password yourself, log into the LNLDB (using your WPI Microsoft account) then click on your name in the top
-right corner of the page. Next click the blue `Modify` button, then under the `User Info` section you should see a link
+right corner of the page. Next click `Edit profile`, then in the `Name and login` part you should see a link
 to `Set a password for non-SSO login`. Click that link then enter your desired password. Passwords must be at least 8
 characters long and contain at least one of each of the following:
 
@@ -29,4 +29,4 @@ Having trouble?
 If you’ve been locked out of your account or otherwise can’t sign in, contact the `Webmaster <mailto:lnl-w@wpi.edu>`_
 and they should be able to get you squared away.
 
-`Last Modified: April 17, 2021`
+`Last Modified: December 16, 2026`

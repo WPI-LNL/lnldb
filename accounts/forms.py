@@ -8,7 +8,7 @@ from django.conf import settings
 from django.db.models import Q
 from django import forms
 
-from data.forms import FieldAccessForm, FieldAccessLevel
+from data.forms import FieldAccessForm, FieldAccessLevel, Section
 from meetings.models import MeetingType
 from .models import Officer, ProfilePhoto, Radio, event_fields, mdc_key, UserPreferences
 from .ldap import get_student_id
@@ -55,33 +55,28 @@ class UserEditForm(FieldAccessForm):
     People outside LNL never see the student and internal fields. Choosing an officer title moves that position
     (and its photo) to this person.
     """
-    title = forms.ModelChoiceField(queryset=Officer.objects.filter(user__isnull=True), required=False)
+    title = forms.ModelChoiceField(queryset=Officer.objects.filter(user__isnull=True), required=False,
+                                   label="Officer title")
 
     def __init__(self, *args, **kwargs):
         request_user = kwargs['request_user']
         instance_user = kwargs['instance']
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
-        self.helper.label_class = 'col-lg-2'
-        self.helper.field_class = 'col-lg-8'
-        password = None
+        about = ['first_name', 'last_name', 'username', 'email', 'nickname', 'pronouns']
         if instance_user == request_user or request_user.is_superuser:
-            password = HTML("""<div class="offset-lg-2 col-lg-8 mb-3">
-            <a href="{% url 'accounts:password' object.pk %}">Set a password for non-SSO login</a></div>""")
+            about.append(HTML("""<p class="mb-3">
+            <a href="{% url 'accounts:password' object.pk %}">Set a password for non-SSO login</a></p>"""))
+        # In parts, listed beside the form (data.forms.Section), as every form in parts is.
         layout = [
-            Fieldset("User info", 'first_name', 'last_name', 'username', 'email', 'nickname', 'pronouns', password),
-            Fieldset("Contact info", 'phone', 'carrier', Field('addr', rows=3)),
+            Section("Name and login", *about),
+            Section("Contact", 'phone', 'carrier', Field('addr', rows=3)),
         ]
         if request_user.is_lnl:
             layout.extend([
-                Fieldset("Student info", 'wpibox', 'class_year', 'student_id'),
-                Fieldset("Internal info", 'title', 'mdc', 'groups', 'away_exp'),
+                Section("Student", 'wpibox', 'class_year', 'student_id'),
+                Section("Membership", 'title', 'mdc', 'groups', 'away_exp'),
             ])
-        layout.append(
-            FormActions(
-                Submit('save', 'Update member and return'),
-            )
-        )
+        layout.append(FormActions(Submit('save', 'Save changes'), css_class='lnl-form-actions lnl-form-actions-sticky'))
         self.helper.layout = Layout(*layout)
         super(UserEditForm, self).__init__(*args, **kwargs)
 
@@ -119,6 +114,11 @@ class UserEditForm(FieldAccessForm):
         model = get_user_model()
         fields = ['username', 'email', 'first_name', 'last_name', 'nickname', 'pronouns', 'groups', 'addr',
                   'wpibox', 'mdc', 'phone', 'class_year', 'student_id', 'away_exp', 'carrier', 'title']
+        # Sentence case, as every label on the site; the model's own names stay for the admin.
+        labels = {'phone': "Phone number", 'carrier': "Mobile carrier", 'addr': "Address or office",
+                  'wpibox': "WPI box number", 'away_exp': "Away until", 'mdc': "MDC"}
+        help_texts = {'carrier': "Only used to text you a code that checks this number."}
+        widgets = {'groups': forms.CheckboxSelectMultiple}
 
     class FieldAccess:
         def __init__(self):
@@ -168,7 +168,6 @@ class UserAddForm(UserCreationForm):
         self.helper = FormHelper()
         self.helper.form_method = 'post'
         self.helper.form_action = ''
-        self.helper.form_class = "form-horizontal"
 
         self.helper.layout = Layout(
             HTML('<div class="alert alert-warning">\
@@ -297,11 +296,8 @@ class OfficerPhotoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
-        self.helper.label_class = "col-lg-2"
-        self.helper.field_class = "col-lg-8"
         self.helper.layout = Layout(
-            Fieldset('Officer photo - {{ officer.get_full_name }}', 'img'),
+            Fieldset('Officer photo for {{ officer.get_full_name }}', 'img'),
             FormActions(
                 Submit('save', 'Save changes'),
                 HTML('<input type="submit" name="save" value="Remove" class="btn btn-link text-danger">'))

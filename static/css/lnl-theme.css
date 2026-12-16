@@ -1511,6 +1511,9 @@ span.flatpickr-weekday {
    the form has the width. */
 .lnl-form-with-nav { max-width: 64rem; }
 .lnl-form-parts { min-width: 0; }
+/* A long list of boxes to tick in a form in parts (a member's groups) reads in columns. */
+.lnl-form-section [id^="div_id_"] > div:has(> .form-check:nth-child(7)) { columns: 12rem 3; column-gap: 1.5rem; }
+.lnl-form-section [id^="div_id_"] > div:has(> .form-check:nth-child(7)) > .form-check { break-inside: avoid; }
 .lnl-form-nav { display: none; }
 .lnl-form-with-nav .lnl-form-section { scroll-margin-top: 1rem; }
 @media print, (min-width: 992px) {

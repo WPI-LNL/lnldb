@@ -1001,8 +1001,7 @@ class EventReviewForm(forms.ModelForm):
             Field('internal_notes', css_class="col-md-6", size="15"),
             'note',
             FormActions(
-                HTML('<h4> Does this look good to you?</h4>'),
-                Submit('save', 'Yes!', css_class='btn btn-primary'),
+                Submit('save', 'Mark as reviewed', css_class='btn btn-primary'),
                 HTML(
                     '<a class="btn btn-outline-secondary" href="{%% url "events:detail" %s %%}">Cancel</a>'
                     % event.id),
@@ -1904,7 +1903,7 @@ class SurveyForm(forms.Form):
             layout.append(Div(name, css_class='striped' if index % 2 == 0 else ''))
         self.helper = FormHelper()
         self.helper.form_class = "custom-survey-form"
-        self.helper.layout = Layout(*layout, FormActions(Submit('save', 'Submit')))
+        self.helper.layout = Layout(*layout, FormActions(Submit('save', 'Send answers')))
 
     def save(self, event, person):
         with transaction.atomic():
@@ -2063,6 +2062,6 @@ class BulkCheckinForm(forms.Form):
         self.helper.layout = Layout(
             output,
             Field('id'),
-            FormActions(Submit('save', 'Enter', css_class="d-none")),
+            FormActions(Submit('save', 'Check in', css_class="d-none")),
         )
         super(BulkCheckinForm, self).__init__(*args, **kwargs)

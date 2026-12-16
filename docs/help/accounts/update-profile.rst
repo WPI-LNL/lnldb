@@ -17,14 +17,14 @@ and how many hours you have spent on events, as well as your contact information
 Editing your profile
 --------------------
 
-Click the blue `Modify` button to edit your profile. Here you can update user, contact and student info. Contact the
-Secretary at `lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_ if you need to make changes to the non-editable fields. When you
-have completed your updates, click the blue `Update Member and Return` button at the bottom of the page to save your
-changes.
+Click `Edit profile` to edit your profile. The form is in parts, listed at its left: `Name and login`, `Contact`,
+`Student` and `Membership`. Contact the Secretary at `lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_ if you need to make
+changes to the non-editable fields. When you have completed your updates, click `Save changes` at the foot of the screen.
+Your mobile carrier is only used to text you a code that checks your phone number.
 
 
 .. note::
-    Internal info can only be edited by those with Officer level access. Please reach out to our Secretary if this
+    Membership can only be edited by those with Officer level access. Please reach out to our Secretary if this
     information is incorrect.
 
-`Last Modified: April 17, 2021`
+`Last Modified: December 16, 2026`

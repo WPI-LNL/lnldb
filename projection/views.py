@@ -248,10 +248,10 @@ def bulk_projection(request):
             context['form'] = filled
             return render(request, "form_crispy.html", context)
     else:
-        context['msg'] = "Bulk movie addition - choose movie details"
+        context['msg'] = "Bulk movie addition: choose each film"
         context['form'] = formset(initial=weeks)
         context['helper'] = DateEntryFormSetBase().helper
-        context['helper'].add_input(Submit('submit', 'Submit'))
+        context['helper'].add_input(Submit('submit', 'Add the movies'))
 
         return render(request, "form_crispy.html", context)
 

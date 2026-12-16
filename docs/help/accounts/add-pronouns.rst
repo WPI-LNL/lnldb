@@ -12,9 +12,9 @@ instructions on how to access the editing form.
 
 Adding pronouns
 ---------------
-Looking at the top section ("User Info"), if you scroll down to the bottom, you
-will see a new field called "Pronouns". Add your pronouns in this field, then
-scroll to the bottom and click the blue "Update Member and Return" button.
+In the first part of the form, `Name and login`, you will see a field called
+`Pronouns`. Add your pronouns in this field, then click the blue `Save changes`
+button at the foot of the screen.
 
 .. hint:
    The pronouns field has a maximum of 32 characters

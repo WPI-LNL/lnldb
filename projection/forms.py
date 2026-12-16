@@ -317,7 +317,7 @@ class PITRequestAdminForm(PITRequestForm):
             HTML('</div><br><br>'),
             Field('approved'),
             FormActions(
-                Submit('save', 'Update'),
+                Submit('save', 'Save changes'),
             )
         )
 

@@ -62,7 +62,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
 
     def get_context_data(self, **kwargs):
         context = super(UserUpdateView, self).get_context_data(**kwargs)
-        context['msg'] = "Edit user '%s'" % self.object
+        context['msg'] = "Edit profile: %s" % self.object
         return context
 
     def form_valid(self, form):

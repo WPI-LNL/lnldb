@@ -673,9 +673,6 @@ class BillingEmailForm(forms.ModelForm):
         if billing.event.contact:
             self.fields["email_to_users"].initial = [billing.event.contact.pk]
         self.helper = FormHelper()
-        self.helper.form_class = 'form-horizontal'
-        self.helper.label_class = 'col-lg-2'
-        self.helper.field_class = 'col-lg-10'
         self.helper.layout = Layout(
             HTML('<p class="text-muted">The bill PDF for this event will be attached to the email. The message you '
                  'type below is not the entire contents of the email; a large "PAY NOW" button and identifying '
@@ -732,9 +729,6 @@ class MultiBillingEmailForm(forms.ModelForm):
         self.fields["email_to_orgs"].initial = multibilling.org
         self.fields["email_to_users"].initial = contacts
         self.helper = FormHelper()
-        self.helper.form_class = 'form-horizontal'
-        self.helper.label_class = 'col-lg-2'
-        self.helper.field_class = 'col-lg-10'
         self.helper.layout = Layout(
             HTML('<p class="text-muted">The bill PDF will be attached to the email.</p>'),
             'subject',

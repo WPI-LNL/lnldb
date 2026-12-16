@@ -78,3 +78,26 @@ class FormInPartsPageTests(ViewTestCase):
         self.assertContains(page, 'data-section="event"')
         self.assertContains(page, '<a href="#services" data-section="services">Services</a>', html=True)
         self.assertNotContains(page, 'nav-tabs')
+
+    def test_edit_member_is_in_parts_with_groups_to_tick(self):
+        from django.contrib.auth.models import Group
+        self.user.groups.add(Group.objects.get_or_create(name='Active')[0])
+        page = self.client.get(reverse('accounts:update', args=[self.user.pk]))
+        for key in ('name-and-login', 'contact', 'student', 'membership'):
+            self.assertContains(page, 'data-section="%s"' % key)
+        self.assertRegex(page.content.decode(), r'<input type="checkbox"[^>]*name="groups"')
+        self.assertContains(page, 'value="Save changes"')
+        self.assertContains(page, 'Only used to text you a code that checks this number.')
+        self.assertNotContains(page, 'col-lg-2')
+
+
+class MeetingPageTests(ViewTestCase):
+
+    def test_a_meeting_is_read_in_tabs(self):
+        from model_bakery import baker
+        self.user.is_superuser = True
+        self.user.save()
+        meeting = baker.make('meetings.Meeting', meeting_type=baker.make('meetings.MeetingType'))
+        page = self.client.get(reverse('meetings:detail', args=[meeting.pk]))
+        self.assertContains(page, '<ul class="nav nav-tabs lnl-scroll-tabs" id="meetingtabs">')
+        self.assertNotContains(page, 'nav-pills')

@@ -2,9 +2,9 @@
 import datetime
 
 from ajax_select.fields import AutoCompleteSelectMultipleField
-from crispy_forms.bootstrap import FormActions, Tab, TabHolder
+from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Button, Field, Layout, Submit, HTML
+from crispy_forms.layout import Button, Layout, Submit, HTML
 from django import forms
 from helpers.widgets import NativeDateInput
 from django.db.models import Q
@@ -184,7 +184,7 @@ class MtgAttachmentEditForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.add_input(Submit('submit', 'Submit'))
+        self.helper.add_input(Submit('submit', 'Save changes'))
         super(MtgAttachmentEditForm, self).__init__(*args, **kwargs)
         # Sends this form to the delete page instead of saving it. The file goes with it, so it asks first.
         delete = Button('delete', 'Delete', css_class='btn-link text-danger', formnovalidate='formnovalidate',
@@ -213,16 +213,13 @@ class AnnounceSendForm(forms.ModelForm):
             datetime_start__lte=aweekfromnow
         ))
         self.helper = FormHelper()
-        self.helper.form_class = 'form-horizontal'
-        self.helper.label_class = 'col-lg-2'
-        self.helper.field_class = 'col-lg-7'
         self.helper.layout = Layout(
             'subject',
             'message',
             'email_to',
-            Field('events', css_class="col-md-6", size="15"),
+            'events',
             FormActions(
-                Submit('save', 'Submit'),
+                Submit('save', 'Send'),
             )
         )
 
@@ -241,7 +238,8 @@ class AnnounceSendForm(forms.ModelForm):
             'message': EasyMDEEditor(),
         }
 
-    events = forms.ModelMultipleChoiceField(queryset=Event2019.objects.all(), required=False)
+    events = forms.ModelMultipleChoiceField(queryset=Event2019.objects.all(), required=False,
+                                            widget=forms.CheckboxSelectMultiple)
 
 
 class AnnounceCCSendForm(forms.ModelForm):
@@ -255,13 +253,10 @@ class AnnounceCCSendForm(forms.ModelForm):
         self.meeting = meeting
 
         self.helper = FormHelper()
-        self.helper.form_class = 'form-horizontal'
-        self.helper.label_class = 'col-lg-2'
-        self.helper.field_class = 'col-lg-7'
         self.helper.layout = Layout(
-            Field('events', css_class="col-md-6", size="15"),
-            Field('addtl_message', css_class="col-md-6"),
-            Field('email_to', css_class="col-md-6"),
+            'events',
+            'addtl_message',
+            'email_to',
             FormActions(
                 Submit('save', 'Send'),
             ),
@@ -285,5 +280,6 @@ class AnnounceCCSendForm(forms.ModelForm):
         model = CCNoticeSend
         fields = ('events', 'addtl_message', 'email_to')
         widgets = {
-            'addtl_message': EasyMDEEditor()
+            'addtl_message': EasyMDEEditor(),
+            'events': forms.CheckboxSelectMultiple,
         }

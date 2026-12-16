@@ -23,10 +23,10 @@
 {% endblock %}
 
 {% block page %}
-    <div class="row">
-        <div class="col-md-2">
-            <ul class="nav nav-pills flex-column" id="meetingtabs">
-                <li class="nav-item"><a class="nav-link active" href="#attendance" data-bs-toggle="tab">Attendance</a></li>
+    {# A record's tabs, as on an event's page: tabs to read it, Edit to change it. #}
+    <div>
+            <ul class="nav nav-tabs lnl-scroll-tabs" id="meetingtabs">
+                <li class="nav-item"><a class="nav-link active" href="#attendance" data-bs-toggle="tab">Attendance{% if attendees %} <span class="lnl-count">{{ attendees|length }}</span>{% endif %}</a></li>
                 <li class="nav-item"><a class="nav-link" href="#emails" data-bs-toggle="tab">Emails</a></li>
                 <li class="nav-item"><a class="nav-link" href="#agenda" data-bs-toggle="tab">Agenda</a></li>
                 <li class="nav-item"><a class="nav-link" href="#minutes" data-bs-toggle="tab">Minutes</a></li>
@@ -36,8 +36,6 @@
                 <li class="nav-item"><a class="nav-link" href="#attachments" data-bs-toggle="tab">Attachments</a></li>
                 <li class="nav-item"><a class="nav-link" href="#events" data-bs-toggle="tab">Events</a></li>
             </ul>
-        </div>
-        <div class="col-md-10">
             <div class="tab-content">
                 <div class="tab-pane active" id="attendance">
                     <h2 class="lnl-section-title">Attendance <span class="lnl-count">{{ attendees|length }}</span></h2>
@@ -108,9 +106,8 @@
                 </div>
 
                 <div class="tab-pane" id="emails">
-                    <h2 class="lnl-section-title">E-mail</h2>
+                    <h2 class="lnl-section-title">Emails</h2>
                     {% if m.meetingannounce_set.exists or m.meetingccnotices.exists %}
-                        <strong> Emails Sent:</strong>
 
                         <div class="lnl-accordion" id="accordion0">
 
@@ -187,7 +184,7 @@
                             <th>Services</th>
                             <th>Schedule</th>
                             <th>Setup completed by</th>
-                            <th>CC's</th>
+                            <th>Crew chiefs</th>
                             <th></th>
                         </tr></thead>
                         {% projection_rows events as films %}
@@ -234,7 +231,7 @@
                             <th>Services</th>
                             <th>Schedule</th>
                             <th>Setup completed by</th>
-                            <th>CC's</th>
+                            <th>Crew chiefs</th>
                             <th></th>
                         </tr></thead>
                         {% projection_rows future as films %}
@@ -273,13 +270,6 @@
                     </table>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-12">
-            <hr>
-        </div>
     </div>
 {% endblock %}
 
