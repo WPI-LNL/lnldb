@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
 
+from data.forms import LinesInlineFormSet
 from events import clients, pricing, workflow
 from events.forms import (CancelForm, EventApprovalForm, EventDenialForm, EventReviewForm, ReopenForm,
                           ServiceInstanceForm, StepForm)
@@ -129,7 +130,7 @@ def approval(request, id):
     context = {'msg': "Confirm event", 'event': event, 'is_event2019': is_event2019}
     services_formset = None
     if is_event2019:
-        mk_serviceinstance_formset = inlineformset_factory(BaseEvent, ServiceInstance, extra=3, exclude=[])
+        mk_serviceinstance_formset = inlineformset_factory(BaseEvent, ServiceInstance, formset=LinesInlineFormSet, exclude=[])
         mk_serviceinstance_formset.form = curry_class(ServiceInstanceForm, event=event)
 
     if request.method == 'POST':

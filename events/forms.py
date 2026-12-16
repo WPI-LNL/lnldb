@@ -14,7 +14,7 @@ import uuid
 from ajax_select import make_ajax_field
 from ajax_select.fields import (AutoCompleteSelectField,
                                 AutoCompleteSelectMultipleField)
-from crispy_forms.bootstrap import FormActions, Tab, TabHolder
+from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Div, Field, Layout, Submit
 from django import forms
@@ -27,7 +27,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst
+from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
                            Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
@@ -100,16 +100,15 @@ class CrewAssign(forms.ModelForm):
 
 
 class IOrgForm(FieldAccessForm):
-    """The client form officers use. Tabs for notes, contact, options, money and people; each tab's fields are
-    shown, read-only or hidden by the user's object permissions on the client (``FieldAccess`` below). A locked
+    """The client form officers use. In parts (notes, contact, options, money and people), listed beside it; each
+    part's fields are shown, read-only or hidden by the user's object permissions on the client (``FieldAccess`` below). A locked
     client's name and owner are read-only."""
     def __init__(self, request_user, *args, **kwargs):
         self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
         tabs = []
         if request_user.has_perm('events.view_org_notes'):
             tabs.append(
-                Tab(
+                Section(
                     'Notes',
                     'notes',
                     'delinquent'
@@ -120,7 +119,7 @@ class IOrgForm(FieldAccessForm):
         if instance is not None and instance.locked is True:
             read_only = 'r'
         tabs.extend([
-            Tab(
+            Section(
                 'Contact',
                 Field('name', css_class=read_only),
                 'category',
@@ -128,26 +127,24 @@ class IOrgForm(FieldAccessForm):
                 'address',
                 Field('phone', data_lnl_phone="true"),
             ),
-            Tab(
+            Section(
                 'Options',
                 'associated_orgs',
             ),
-            Tab(
+            Section(
                 'Money',
                 'workday_fund',
                 Field('worktag', placeholder='e.g. 1234-CC'),
             ),
-            Tab(
+            Section(
                 'People',
                 Field('user_in_charge', css_class=read_only),
                 'associated_users',
             )
         ])
         self.helper.layout = Layout(
-            TabHolder(*tabs),
-            FormActions(
-                Submit('save', 'Save changes'),
-            )
+            *tabs,
+            FormActions(Submit('save', 'Save changes'), css_class='lnl-form-actions lnl-form-actions-sticky'),
         )
         super(IOrgForm, self).__init__(request_user, *args, **kwargs)
 
@@ -275,8 +272,8 @@ class EventApprovalForm(Times, forms.ModelForm):
         if self.instance.group_id:  # its group decides who pays, and bills them together
             del self.fields['billing_org'], self.fields['billed_in_bulk']
         tabs = (
-            Tab(
-                "Standard fields",
+            Section(
+                "Event",
                 Field('description', label="Description (optional)", css_class="col-md-6"),
                 Field('internal_notes', label="Internal notes", css_class="col-md-6"),
                 markdown_at_msgs,
@@ -287,13 +284,12 @@ class EventApprovalForm(Times, forms.ModelForm):
                 'org',
                 DynamicFieldContainer('billing_org'),
                 'lnl_contact',
-                DynamicFieldContainer('billed_in_bulk'),
-                active=True
+                DynamicFieldContainer('billed_in_bulk')
             ),
         )
         if isinstance(self.instance, Event):
             tabs += (
-                Tab(
+                Section(
                     "Services",
                     Field('lighting'),
                     Field('lighting_reqs', css_class="col-md-8"),
@@ -604,7 +600,7 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
     def __init__(self, request_user, *args, **kwargs):
         super(InternalEventForm, self).__init__(request_user, *args, **kwargs)
         tabs = (
-            Tab(
+            Section(
                 'Name and location',
                 'event_name',
                 DynamicFieldContainer('kind', 'subtype', 'visibility'),
@@ -612,16 +608,15 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
                 'lnl_contact',
                 Field('description'),
                 DynamicFieldContainer('internal_notes'),
-                'billed_in_bulk',
-                active=True
+                'billed_in_bulk'
             ),
-            Tab(
+            Section(
                 'Contact',
                 'contact',
                 'org',
                 DynamicFieldContainer('billing_org'),
             ),
-            Tab(
+            Section(
                 'Scheduling',
                 Div(
                     Div(Field('datetime_setup_complete', css_class='dtp', title="Setup Completed By"),
@@ -644,22 +639,22 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
                     Div(Field('datetime_end', css_class='dtp'), css_class="padleft"),
                 ),
             ),
-            Tab(
+            Section(
                 'Lighting',
                 'lighting',
                 'lighting_reqs'
             ),
-            Tab(
+            Section(
                 'Sound',
                 'sound',
                 'sound_reqs'
             ),
-            Tab(
+            Section(
                 'Projection',
                 'projection',
                 'proj_reqs'
             ),
-            Tab(
+            Section(
                 'Other services',
                 'otherservices',
                 'otherservice_reqs'

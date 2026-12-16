@@ -3,22 +3,28 @@
 {% load lnldb_tags %}
 {% load static %}
 {% comment %}
-    An event's form in tabs. The form's layout holds the tab panes; the page extending this one lists them in
-    ``form_tabs`` and names its button in ``form_save``. A 2019 event's services come last, in a table of their own.
+    An event's form in parts (the Confirm step, a 2012 event's form): the form's layout holds its sections
+    (data.forms.Section), listed at the left as on the event form, and a 2019 event's services come last, in a table of
+    their own. The page extending this one names its button in ``form_save`` and puts anything before it in
+    ``before_save``.
 {% endcomment %}
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 
 {% block page %}
-    <form method="post" class="lnl-form-page">
-        <ul class="nav nav-tabs">
-            {% block form_tabs %}{% endblock %}
-        </ul>
-        <div class="tab-content card-body">
+    <div class="lnl-form-with-nav">
+    {% if is_event2019 %}
+        {% include 'partials/_form_nav.html' with sections=form|form_sections extra_key="services" extra_title="Services" %}
+    {% else %}
+        {% include 'partials/_form_nav.html' with sections=form|form_sections %}
+    {% endif %}
+    <form method="post" class="lnl-form-parts">
+        <div>
             {% crispy form %}
             {% if is_event2019 %}
-                <div id="services" class="tab-pane" data-load-pricelist-url="{% url 'events:load-pricelist' %}">
+                <section class="lnl-form-section" id="services" aria-labelledby="services-title" data-load-pricelist-url="{% url 'events:load-pricelist' %}">
+                    <h2 class="lnl-section-title" id="services-title">Services</h2>
                     {% if services_formset %}
                         {% formset_table services_formset add_label="Add a service" service="Service" detail="Detail" %}
                     {% else %}
@@ -32,15 +38,16 @@
                         </ul>
                         <p class="text-muted">Only an officer or the event's crew chiefs can change services.</p>
                     {% endif %}
-                </div>
+                </section>
             {% endif %}
         </div>
         {% block before_save %}{% endblock %}
-        <div class="mb-3">
+        <div class="lnl-form-actions lnl-form-actions-sticky">
             <input name="save" value="{% block form_save %}Save changes{% endblock %}" class="btn btn-primary" type="submit">
             {% include "partials/_form_cancel.html" %}
         </div>
     </form>
+    </div>
 {% endblock %}
 
 {% block extras %}

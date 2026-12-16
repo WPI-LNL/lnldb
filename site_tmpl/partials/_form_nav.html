@@ -1,0 +1,14 @@
+{% comment %}
+    The parts of a form in parts, listed at its left: each jumps to its section and says how many boxes in it need
+    fixing; lnl.js ("Forms in parts") marks the one on screen. Pass sections, a list of key, title and errors
+    (lnldb_tags.form_sections, or a view's own), and extra_key and extra_title for one more drawn outside the form's
+    layout (an event's services).
+{% endcomment %}<nav class="lnl-form-nav" aria-label="Parts of this form">
+    <ul>
+        {% for section in sections %}
+            <li><a href="#{{ section.key }}" data-section="{{ section.key }}">{{ section.title }}{% if section.errors %}
+                <span class="lnl-tag lnl-tag-danger">{{ section.errors }} to fix</span>{% endif %}</a></li>
+        {% endfor %}
+        {% if extra_key %}<li><a href="#{{ extra_key }}" data-section="{{ extra_key }}">{{ extra_title }}</a></li>{% endif %}
+    </ul>
+</nav>

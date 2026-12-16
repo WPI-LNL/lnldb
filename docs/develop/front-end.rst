@@ -340,9 +340,12 @@ Form pages
 ----------
 
 A page that is only a form needs no template of its own. The view renders ``form_crispy.html`` with the ``form`` and its
-title as ``msg``, and ``helper`` when the layout isn't the form's own (a formset). The approval form and a 2012 event's
-edit form are in tabs, in ``form_crispy_tabs.html``: each lists its tabs in ``form_tabs`` and names its button in
-``form_save``.
+title as ``msg``, and ``helper`` when the layout isn't the form's own (a formset). No form is in tabs: a form in parts
+lays them out with ``data.forms.Section('Title', 'field', ...)`` in its crispy layout, and ``form_crispy.html`` then
+lists them at the left (``lnldb_tags.form_sections``, ``partials/_form_nav.html``), as the client form does. The
+Confirm step and a 2012 event's edit form, which add an event's services after the form, extend
+``form_crispy_tabs.html``, which does the same and names its button in ``form_save``. Tabs are for reading a record
+(the event page), the list at the left for editing one.
 
 A long form is one page in sections instead (``lnl-form-section``, an ``h2.lnl-section-title`` each), as on the meeting
 form (``meeting_form.html``) and the event form (``event_form.html``). The event form adds two pieces a long form can
@@ -350,7 +353,7 @@ use:
 
 - ``lnl-form-with-nav`` around an ``nav.lnl-form-nav`` and the form: from 992px up, the list of sections stays at the left,
   each link a ``data-section`` naming its section's id, with an ``lnl-tag-danger`` saying how many boxes need fixing.
-  ``static/js/event-form.js`` marks the one on screen with ``aria-current``.
+  ``partials/_form_nav.html`` draws it, and ``lnl.js`` ("Forms in parts") marks the one on screen with ``aria-current``.
 - ``details.lnl-fold``, a section folded under one line (``lnl-fold-sum``) with *Change* and *Hide*
   (``lnl-fold-show``, ``lnl-fold-hide``). Give it ``open`` when something in it has an error.
 

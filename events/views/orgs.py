@@ -83,12 +83,12 @@ def addeditorgs(request, org_id=None):
     context = {}
     if org_id:
         instance = get_object_or_404(Organization, pk=org_id)
-        msg = "Edit Client"
+        msg = "Edit client"
         if not request.user.has_perm('events.edit_org'):
             raise PermissionDenied
     else:
         instance = None
-        msg = "New Client"
+        msg = "New client"
         if not request.user.has_perm('events.list_org_members') \
                 or not request.user.has_perm('events.transfer_org_ownership'):
             raise PermissionDenied

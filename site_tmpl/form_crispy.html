@@ -1,21 +1,27 @@
 {% extends 'base_admin.html' %}
-{% load crispy_forms_tags %}
+{% load crispy_forms_tags lnldb_tags %}
 {% comment %}
     The page for any form that is only a form: the view gives ``form`` and the title as ``msg``, and ``helper``
     when the layout is not the form's own (a formset). Cancel goes to ``back_url``, else the record being edited.
-    Crispy writes the form tag and loads what the fields need. A form in tabs extends form_crispy_tabs.html.
+    Crispy writes the form tag and loads what the fields need. A form whose layout is in parts (data.forms.Section,
+    the client form) has its parts listed at the left, as the event form does. An event's form in parts, with its
+    services, extends form_crispy_tabs.html.
 {% endcomment %}
 
 {% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
 {% block page_title %}{{ msg }}{% endblock %}
 
 {% block page %}
-    <div class="lnl-form-page">
+    {% with sections=form|form_sections %}
+    <div class="{% if sections %}lnl-form-with-nav{% else %}lnl-form-page{% endif %}">
+        {% if sections %}{% include 'partials/_form_nav.html' %}<div class="lnl-form-parts">{% endif %}
         {% if helper %}
             {% crispy form helper %}
         {% else %}
             {% crispy form %}
         {% endif %}
         {% include "partials/_form_cancel.html" %}
+        {% if sections %}</div>{% endif %}
     </div>
+    {% endwith %}
 {% endblock %}

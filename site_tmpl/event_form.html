@@ -18,14 +18,7 @@
 
 {% block page %}
 <div class="lnl-form-with-nav">
-    <nav class="lnl-form-nav" aria-label="Parts of this form">
-        <ul>
-            {% for section in sections %}
-                <li><a href="#{{ section.key }}" data-section="{{ section.key }}">{{ section.title }}{% if section.errors %}
-                    <span class="lnl-tag lnl-tag-danger">{{ section.errors }} to fix</span>{% endif %}</a></li>
-            {% endfor %}
-        </ul>
-    </nav>
+    {% include 'partials/_form_nav.html' %}
 
     <form method="post" class="lnl-event-form" novalidate{% if new %} data-new{% endif %}>
         {% csrf_token %}

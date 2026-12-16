@@ -609,6 +609,27 @@
         e.detail.row.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
     });
 
+    /* ---- Forms in parts ---------------------------------------------------------
+       The list of a form's sections at its left (partials/_form_nav.html) marks
+       the first one on screen as the form scrolls. */
+    function markSections(nav) {
+        var links = Array.prototype.slice.call(nav.querySelectorAll('a[data-section]'));
+        if (!links.length || !('IntersectionObserver' in window)) { return; }
+        var showing = {};
+        var watcher = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) { showing[entry.target.id] = entry.isIntersecting; });
+            var current = links.filter(function (link) { return showing[link.getAttribute('data-section')]; })[0];
+            if (!current) { return; }
+            links.forEach(function (link) {
+                if (link === current) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); }
+            });
+        }, {rootMargin: '-15% 0px -55% 0px'});
+        links.forEach(function (link) {
+            var section = document.getElementById(link.getAttribute('data-section'));
+            if (section) { watcher.observe(section); }
+        });
+    }
+
     /* ---- On load ---------------------------------------------------------- */
     /* ---- A document just made ------------------------------------------
        Making a quote or an estimate comes back to the event with ?download=
@@ -634,6 +655,7 @@
         document.querySelectorAll('.lnl-picker .results_on_deck').forEach(dressPicker);
         pickerWatch.observe(document.body, {childList: true, subtree: true});
         document.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
+        document.querySelectorAll('.lnl-form-nav').forEach(markSections);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);
         });

@@ -3,7 +3,7 @@
 ``FieldAccessForm`` decides field by field what one person may do on a form: edit, read only, or not see. Its
 subclasses list ``FieldAccessLevel`` rules in an inner ``FieldAccess`` class; see the class for how they combine.
 ``LinesInlineFormSet`` and ``LinesModelFormSet`` are for a table of lines (the ``formset_table`` tag): opened, it shows
-the saved lines and no blank ones.
+the saved lines and no blank ones. ``Section`` is a part of a long form under its own heading, listed beside the form.
 """
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.layout import LayoutObject, Submit
@@ -11,6 +11,9 @@ from crispy_forms.utils import TEMPLATE_PACK, render_field
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import FileField
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
+from django.utils.text import slugify
 
 __author_orig__ = 'Killarny'
 __author__ = 'Jake Merdich'
@@ -145,3 +148,33 @@ class DynamicFieldContainer(LayoutObject):
                 # The field was removed for this person: draw nothing.
                 continue
         return fields
+
+
+class Section(LayoutObject):
+    """
+    A part of a form in parts, under its own heading, in place of a tab: every field stays on the page, findable by
+    scrolling, and the page lists the form's sections at its left (``lnldb_tags.form_sections`` and
+    ``partials/_form_nav.html``), marking the one on screen and how many boxes in each need fixing. A field the form no
+    longer has (``FieldAccessForm`` removed it) is left out, and a section left with nothing draws nothing.
+    """
+
+    def __init__(self, name, *fields, css_id=None):
+        self.name = name
+        self.fields = list(fields)
+        self.css_id = css_id or slugify(name)
+
+    def names(self):
+        """The form fields this section names, however deep in it."""
+        return [pointer.name for pointer in self.get_field_names()]
+
+    def present(self, form):
+        """Whether the form still has any field this section names."""
+        return any(name in form.fields for name in self.names())
+
+    def render(self, form, context, template_pack=TEMPLATE_PACK, **kwargs):
+        if not self.present(form):
+            return ''
+        inside = DynamicFieldContainer(*self.fields).render(form, context, template_pack)
+        return format_html('<section class="lnl-form-section" id="{0}" aria-labelledby="{0}-title">'
+                           '<h2 class="lnl-section-title" id="{0}-title">{1}</h2>{2}</section>',
+                           self.css_id, self.name, mark_safe(inside))

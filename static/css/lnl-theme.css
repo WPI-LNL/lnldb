@@ -1510,6 +1510,7 @@ span.flatpickr-weekday {
    section on screen, and says which sections need fixing. Narrower, it is put away and
    the form has the width. */
 .lnl-form-with-nav { max-width: 64rem; }
+.lnl-form-parts { min-width: 0; }
 .lnl-form-nav { display: none; }
 .lnl-form-with-nav .lnl-form-section { scroll-margin-top: 1rem; }
 @media print, (min-width: 992px) {

@@ -1,5 +1,5 @@
-// The New and Edit event page (site_tmpl/event_form.html), all optional: without it the form still works.
-// - The list of sections at the left marks the one on screen.
+// The New and Edit event page (site_tmpl/event_form.html), all optional: without it the form still works. (The list of
+// sections at the left is every form in parts', in lnl.js.)
 // - Billing's folded line says what the event will be billed with, from the boxes under it, and keeps up as they change.
 // - Moving the start date moves the end date with it, keeping the days between them, as the meeting form does. Changing
 //   the end sets how many days that is.
@@ -7,29 +7,6 @@ document.addEventListener('DOMContentLoaded', function () {
     'use strict';
     const form = document.querySelector('.lnl-event-form');
     if (!form) return;
-
-    // ---- The section on screen ----
-    const links = Array.from(document.querySelectorAll('.lnl-form-nav a[data-section]'));
-    if (links.length && 'IntersectionObserver' in window) {
-        const showing = new Map();
-        function mark() {
-            // The first section from the top that is on screen.
-            const current = links.find(function (link) { return showing.get(link.dataset.section); });
-            if (!current) return;
-            links.forEach(function (link) {
-                if (link === current) link.setAttribute('aria-current', 'true');
-                else link.removeAttribute('aria-current');
-            });
-        }
-        const watcher = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) { showing.set(entry.target.id, entry.isIntersecting); });
-            mark();
-        }, {rootMargin: '-15% 0px -55% 0px'});
-        links.forEach(function (link) {
-            const section = document.getElementById(link.dataset.section);
-            if (section) watcher.observe(section);
-        });
-    }
 
     // ---- Billing's line ----
     const summary = document.getElementById('billing-summary');

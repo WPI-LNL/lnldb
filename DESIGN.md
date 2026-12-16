@@ -190,7 +190,7 @@ Headings, buttons and labels are in sentence case. Names keep their capitals: LN
 
 Every members' page has the same frame: the navbar of areas, the open area's tabs, sometimes a row of views, then the page header with its title on the left and its actions on the right. The tab row is for going somewhere. The page header is for doing something.
 
-Filters sit in one grey bar above the list they change. Lists are tables or row lists at full width. A page that is one form is kept narrow enough to read. A long form is one page in sections, in the order the person has the answers, never tabs that hide required boxes. When it is long enough to need it, its sections are listed at the left, marking the one on screen and how many boxes in each need fixing, and Save stays at the foot of the screen.
+Filters sit in one grey bar above the list they change. Lists are tables or row lists at full width. A page that is one form is kept narrow enough to read. A long form is one page in sections, in the order the person has the answers, never tabs that hide required boxes. When it is long enough to need it, its sections are listed at the left, marking the one on screen and how many boxes in each need fixing, and Save stays at the foot of the screen. Every form in parts is laid out this way (the event form, a client, the Confirm step): tabs are for reading a record, the list at the left for editing one.
 
 Below 768px the event list becomes a stack of labelled lines. Tabs and views scroll sideways and never wrap.
 

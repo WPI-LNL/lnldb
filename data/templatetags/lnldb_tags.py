@@ -284,6 +284,28 @@ def formset_table(formset, add_label='Add a line', **columns):
     }
 
 
+@register.filter
+def form_sections(form):
+    """
+    ``{% with sections=form|form_sections %}``: the parts of a form laid out in ``data.forms.Section``, for the list
+    beside it (``partials/_form_nav.html``): each one's ``key``, ``title`` and how many of its boxes need fixing
+    (``errors``). A section the form has no fields left for is left out; a form not in sections gives an empty list.
+    """
+    from data.forms import Section
+    found = []
+
+    def walk(layout_object):
+        for item in getattr(layout_object, 'fields', None) or []:
+            if isinstance(item, Section):
+                if item.present(form):
+                    found.append({'key': item.css_id, 'title': item.name,
+                                  'errors': sum(1 for name in set(item.names()) if name in form.errors)})
+            elif not isinstance(item, str):
+                walk(item)
+    walk(getattr(getattr(form, 'helper', None), 'layout', None))
+    return found
+
+
 def record_url(obj):
     """ The page of a saved record, when it has one. Events and people have pages but no get_absolute_url. """
     if obj is None or not getattr(obj, 'pk', None):
