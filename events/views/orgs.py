@@ -20,7 +20,7 @@ import reversion
 from emails.generators import generate_transfer_email
 from events import clients
 from events.forms import (ClientCheckForm, ExternalOrgUpdateForm, IOrgForm, IOrgVerificationForm, OrgXFerForm)
-from events.models import (BaseEvent, Organization, OrganizationTransfer, OrgBillingVerificationEvent)
+from events.models import (BaseEvent, ClientCategory, Organization, OrganizationTransfer, OrgBillingVerificationEvent)
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
 
@@ -28,15 +28,24 @@ from helpers.revision import set_revision_comment
 @login_required
 @permission_required('events.view_org', raise_exception=True)
 def vieworgs(request):
-    """Every client that isn't archived."""
-    context = {}
-
-    orgs = Organization.objects \
-        .filter(archived=False) \
-        .select_related('user_in_charge').all()
-
-    context['orgs'] = orgs
-
+    """Every client that isn't archived, in one category with ``?category=``. Whoever may archive a client
+    (``deprecate_org``, officers) can switch to the archived ones with ``?archived=1``."""
+    sees_archived = request.user.has_perm('events.deprecate_org')
+    archived = sees_archived and request.GET.get('archived') == '1'
+    orgs = Organization.objects.select_related('user_in_charge', 'category')
+    categories = ClientCategory.objects.all()
+    category = request.GET.get('category', '')
+    if category == 'none':
+        orgs = orgs.filter(category__isnull=True)
+    elif category.isdigit():
+        orgs = orgs.filter(category_id=int(category))
+    else:
+        category = ''
+    context = {'orgs': orgs.filter(archived=archived), 'archived': archived, 'sees_archived': sees_archived,
+               'categories': categories, 'category': category}
+    if sees_archived:
+        context['current_count'] = orgs.filter(archived=False).count()
+        context['archived_count'] = orgs.filter(archived=True).count()
     return render(request, 'orgs.html', context)
 
 
@@ -100,6 +109,8 @@ def orgdetail(request, org_id):
     context['org'] = org
     context['history'] = Version.objects.get_for_object(org)
     context['latest_check'], context['check_due'] = clients.last_check(org), clients.is_due(org)
+    if request.user.has_perm('events.show_org_billing', org):
+        context['fund_mismatch'] = clients.fund_mismatch(org)
     context['can_check'] = request.user.has_perm('events.edit_org_billing', org) \
         and request.user.has_perm('events.edit_org_members', org)
     context['events'] = BaseEvent.objects.filter(org=org).prefetch_related('hours__user', 

@@ -122,6 +122,7 @@ class IOrgForm(FieldAccessForm):
             Tab(
                 'Contact',
                 Field('name', css_class=read_only),
+                'category',
                 'exec_email',
                 'address',
                 Field('phone', data_lnl_phone="true"),
@@ -129,7 +130,6 @@ class IOrgForm(FieldAccessForm):
             Tab(
                 'Options',
                 'associated_orgs',
-                Field('personal', )
             ),
             Tab(
                 'Money',
@@ -160,7 +160,7 @@ class IOrgForm(FieldAccessForm):
 
     class Meta:
         model = Organization
-        fields = ('name', 'exec_email', 'address', 'phone', 'associated_orgs', 'personal',
+        fields = ('name', 'category', 'exec_email', 'address', 'phone', 'associated_orgs',
                   'workday_fund', 'worktag', 'user_in_charge', 'associated_users', 'notes', 'delinquent')
 
     # associated_orgs = make_ajax_field(Organization,'associated_orgs','Orgs',plugin_options = {'minLength':2})
@@ -212,7 +212,7 @@ class IOrgForm(FieldAccessForm):
 
         everything_else_edit = FieldAccessLevel(
             lambda user, instance: user.has_perm("events.edit_org", instance),
-            enable=('name', 'exec_email', 'address', 'phone', 'associated_orgs', 'personal')
+            enable=('name', 'category', 'exec_email', 'address', 'phone', 'associated_orgs')
         )
 
 

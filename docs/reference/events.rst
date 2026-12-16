@@ -597,6 +597,27 @@ checks the two ask for the same permission.
 Pages and emails say what kinds of service an event has ("Lighting, Sound", ``BaseEvent.service_categories``), in the
 order set on the categories in the admin. A service's short name (L1, S2) is an old code and is never shown.
 
+Client categories
+-----------------
+
+Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External or Joke/Test to start
+with, edited in the admin. Officers set it on the client form. Code reads its two boxes, never its name. *Expects SGA
+funding* warns when such a client pays for an event that isn't ticked SGA-funded, and LNL's own events are left out
+(``clients.expects_sga``). The warning shows to whoever may set SGA-funded (``edit_event_fund``) after saving an event and
+on its Billing tab, and to everyone at Confirm, which still goes ahead, because a student organization can pay from its
+own money. *Checked every year* says whether the yearly check below asks about the client; External and Joke/Test are
+off, as the Personal box they replaced was.
+
+The category doesn't decide anything about money. Finance's student organization or department still comes from the
+Workday fund (``finance.models.client_type_for``), which is what Workday bills through. When the two disagree, the client's
+page says so to those who can see its billing (``clients.fund_mismatch``). Migration 0072 filled in existing clients:
+Personal ones became External, fund 810 a student organization and any other fund a department, and the rest were left
+blank.
+
+The Clients page lists clients that aren't archived, filtered by category. Whoever may archive a client
+(``deprecate_org``, officers) also gets a switch to the archived ones. Archiving and unarchiving are actions in the
+admin. Archived clients are left out of the client pickers and the yearly check.
+
 Checking clients
 ----------------
 

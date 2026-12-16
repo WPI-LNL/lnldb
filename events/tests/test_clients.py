@@ -10,7 +10,7 @@ from django.utils import timezone
 from data.jobs import SomeFailed
 from data.tests.util import ViewTestCase
 from events import clients, jobs
-from events.models import Organization, OrgBillingVerificationEvent
+from events.models import ClientCategory, Organization, OrgBillingVerificationEvent
 from events.states import State
 
 from .generators import Event2019Factory, OrgFactory, UserFactory
@@ -38,7 +38,7 @@ class ClientCheckTests(ViewTestCase):
         self.assertTrue(clients.is_due(self.org))
         self.checked(clients.year_start())
         self.assertFalse(clients.is_due(self.org))
-        self.assertFalse(clients.is_due(OrgFactory.create(personal=True)))
+        self.assertFalse(clients.is_due(OrgFactory.create(category=ClientCategory.objects.get(checked_yearly=False, name='External'))))
 
     def details(self, **values):
         return dict({'exec_email': 'new@example.com', 'phone': '5085551234', 'address': '',
@@ -67,7 +67,7 @@ class ClientCheckTests(ViewTestCase):
         coming = timezone.now() + datetime.timedelta(days=20)
         for org, values in ((self.org, {}), (OrgFactory.create(name='Over'), {'datetime_start': timezone.now()}),
                             (OrgFactory.create(name='Off'), {'state': State.CANCELLED}),
-                            (OrgFactory.create(name='A person', personal=True), {})):
+                            (OrgFactory.create(name='A person', category=ClientCategory.objects.get(name='External')), {})):
             event = Event2019Factory.create(**dict({'datetime_start': coming, 'datetime_end': coming}, **values))
             event.org.add(org)
         done = OrgFactory.create(name='Done')
@@ -96,3 +96,70 @@ class ClientCheckTests(ViewTestCase):
         page = reverse('events:detail', args=[event.pk])
         self.assertContains(self.client.get(page), 'Its details checked')
         self.assertContains(self.client.get(page), 'Never')
+
+
+class ClientCategoryTests(ViewTestCase):
+    """Categories, the SGA warning they drive, and the Clients page's filters."""
+
+    def setUp(self):
+        super().setUp()
+        self.student_org = ClientCategory.objects.get(name='WPI Student Organization')
+        self.org = OrgFactory.create(name='Masque', category=self.student_org, workday_fund=810)
+
+    def test_a_student_org_payer_without_sga_is_warned_of(self):
+        event = Event2019Factory.create(billing_org=self.org)
+        self.assertEqual(clients.expects_sga(event), self.org)
+        self.assertIn('SGA-funded', clients.sga_warning(self.org))
+        event.is_sga_funded = True
+        self.assertIsNone(clients.expects_sga(event))
+        event.is_sga_funded, event.lnl_own = False, True
+        self.assertIsNone(clients.expects_sga(event))
+        event.lnl_own = False
+        event.billing_org = OrgFactory.create(name='A department', category=ClientCategory.objects.get(name='WPI Department'))
+        self.assertIsNone(clients.expects_sga(event))
+
+    def test_confirming_warns_but_goes_ahead(self):
+        from events.workflow import warnings_for
+        event = Event2019Factory.create(billing_org=self.org, state=State.REQUESTED)
+        found = [caution for caution in warnings_for(event, State.CONFIRMED) if 'SGA' in caution.text]
+        self.assertEqual(len(found), 1)
+        self.assertFalse(found[0].reason)
+
+    def test_the_event_page_warns_whoever_sets_sga(self):
+        self.user.is_superuser = True
+        self.user.save()
+        event = Event2019Factory.create(billing_org=self.org)
+        self.assertContains(self.client.get(reverse('events:detail', args=[event.pk])), "tick SGA-funded")
+
+    def test_a_category_that_disagrees_with_the_fund_is_flagged(self):
+        self.assertIsNone(clients.fund_mismatch(self.org))
+        self.org.workday_fund = 110
+        self.assertIn('department', clients.fund_mismatch(self.org))
+        self.org.category = ClientCategory.objects.get(name='WPI Department')
+        self.assertIsNone(clients.fund_mismatch(self.org))
+        self.org.workday_fund = 810
+        self.assertIn('student organization', clients.fund_mismatch(self.org))
+        self.org.category = None
+        self.assertIsNone(clients.fund_mismatch(self.org))
+
+    def test_the_clients_page_filters_by_category(self):
+        self.user.is_superuser = True
+        self.user.save()
+        OrgFactory.create(name='Nobody yet')
+        page = self.client.get(reverse('orgs:list'), {'category': self.student_org.pk})
+        self.assertContains(page, 'Masque')
+        self.assertNotContains(page, 'Nobody yet')
+        page = self.client.get(reverse('orgs:list'), {'category': 'none'})
+        self.assertContains(page, 'Nobody yet')
+        self.assertNotContains(page, 'Masque')
+
+    def test_only_officers_see_archived_clients(self):
+        OrgFactory.create(name='Long gone', archived=True)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_org'))
+        page = self.client.get(reverse('orgs:list'), {'archived': '1'})
+        self.assertNotContains(page, 'Long gone')
+        self.assertNotContains(page, 'Archived <span')
+        self.user.user_permissions.add(Permission.objects.get(codename='deprecate_org'))
+        page = self.client.get(reverse('orgs:list'), {'archived': '1'})
+        self.assertContains(page, 'Long gone')
+        self.assertNotContains(page, 'Masque')

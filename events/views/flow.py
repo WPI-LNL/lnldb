@@ -508,6 +508,9 @@ def viewevent(request, id):
         context['stale_quote'] = documents.stale_quote(event)
         context['sends_documents'] = request.user.has_perm('events.send_event_documents') and documents.can_quote(event)
         context['price_problems'] = pricing.problems(event)
+        if request.user.has_perm('events.edit_event_fund'):
+            payer = clients.expects_sga(event)
+            context['sga_warning'] = payer and clients.sga_warning(payer)
         context['loose_lines'] = pricing.loose_lines(event)
 
     return render(request, 'uglydetail.html', context)

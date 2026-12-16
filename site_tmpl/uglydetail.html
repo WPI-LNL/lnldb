@@ -577,6 +577,7 @@
                     {% endif %}
 
                     {% for problem in price_problems %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endfor %}
+                    {% if sga_warning %}<div class="alert alert-warning" role="status">{{ sga_warning }}</div>{% endif %}
                     {% include "price_breakdown.html" with event=event only %}
 
                     {% if loose_lines %}<div class="alert alert-info" role="status">Added or changed since the prices were fixed {{ event.prices_frozen_on|when }}, so at today's price: {{ loose_lines|join:", " }}.</div>{% endif %}

@@ -1790,14 +1790,41 @@ class CrewNote(models.Model):
         return '%s on %s' % (self.author, self.event)
 
 
+class ClientCategory(models.Model):
+    """What sort of client one is, such as a WPI student organization or someone from outside WPI. Edited in the admin,
+    and seeded by migration 0072.
+
+    Code reads the boxes, never the name. It is for people to read and filter by, and for the SGA warning: finance's
+    student organization or department (``finance.models.client_type_for``) still comes from the Workday fund, which is
+    what Workday bills through.
+    """
+    name = models.CharField(max_length=64, unique=True)
+    order = models.PositiveSmallIntegerField(default=0, help_text="Where it comes in lists; lowest first.")
+    expects_sga_funding = models.BooleanField(
+        default=False, verbose_name="expects SGA funding",
+        help_text="Warn when an event it pays for isn't ticked SGA-funded, as SGA usually pays for these clients.")
+    checked_yearly = models.BooleanField(
+        default=True, verbose_name="checked every year",
+        help_text="Ask its person in charge to check its details once a year. Untick for clients with no Workday "
+                  "details to keep up to date.")
+
+    class Meta:
+        ordering = ['order', 'name']
+        verbose_name = "client category"
+        verbose_name_plural = "client categories"
+
+    def __str__(self):
+        return self.name
+
+
 class Organization(models.Model):
     """A client: a student group, department or person LNL works for. Pages call it a client; the code says
     organization (or org).
 
     ``user_in_charge`` owns it and ``associated_users`` can act for it. ``workday_fund`` and ``worktag`` are where
-    it pays from; finance's billing confirms them with the client for every event. ``personal`` marks a client that
-    is one person rather than a group, and ``delinquent`` one that owes LNL money (approving its events warns).
-    ``locked`` makes the name and owner read-only on the client form.
+    it pays from; finance's billing confirms them with the client for every event. ``category`` says what sort of
+    client it is, and ``delinquent`` marks one that owes LNL money (approving its events warns). ``archived`` takes it
+    off the Clients page and the client pickers. ``locked`` makes the name and owner read-only on the client form.
     """
     icon = 'mortarboard'
     name = models.CharField(max_length=128, unique=True)
@@ -1828,7 +1855,8 @@ class Organization(models.Model):
     associated_orgs = models.ManyToManyField("self", blank=True, verbose_name="Associated Clients")
 
     notes = models.TextField(null=True, blank=True)
-    personal = models.BooleanField(default=False)
+    category = models.ForeignKey(ClientCategory, on_delete=models.PROTECT, null=True, blank=True,
+                                 related_name='clients')
     delinquent = models.BooleanField(default=False)
 
     last_updated = models.DateTimeField(auto_now=True)

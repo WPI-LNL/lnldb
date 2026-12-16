@@ -8,10 +8,11 @@
     {% if org.delinquent %}
         <div class="alert alert-danger">This client is delinquent on one or more bills.</div>
     {% endif %}
+    {% if fund_mismatch %}<div class="alert alert-warning" role="status">{{ fund_mismatch }} Change the category or the fund so they agree.</div>{% endif %}
 {% endblock %}
 
 {% block page_back %}<a class="lnl-page-back" href="{% url 'orgs:list' %}">&larr; Clients</a>{% endblock %}
-{% block page_title %}{{ org }}{% if org.personal %} <span class="lnl-tag">Personal</span>{% endif %}{% endblock %}
+{% block page_title %}{{ org }}{% if org.category %} <span class="lnl-tag">{{ org.category }}</span>{% endif %}{% if org.archived %} <span class="lnl-tag" title="Not on the Clients page or in the client pickers">Archived</span>{% endif %}{% endblock %}
 {% block page_sub %}{{ org.shortname|default:'' }}{% endblock %}
 {% block page_actions %}
     {% if can_check and check_due %}<a class="btn btn-primary" href="{% url 'orgs:check' org.id %}">Check its details</a>{% endif %}

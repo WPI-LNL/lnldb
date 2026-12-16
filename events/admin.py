@@ -326,9 +326,15 @@ class CategoryAdmin(admin.ModelAdmin):
     list_editable = ('order', 'required_for_activation')
 
 
+class ClientCategoryAdmin(admin.ModelAdmin):
+    """What sort of client one is. Code reads the boxes, never the name."""
+    list_display = ('name', 'order', 'expects_sga_funding', 'checked_yearly')
+    list_editable = ('order', 'expects_sga_funding', 'checked_yearly')
+
+
 class OrgAdmin(VersionAdmin):
-    list_display = ('name', 'shortname', 'exec_email', 'user_in_charge', 'archived')
-    list_filter = ('archived',)
+    list_display = ('name', 'shortname', 'category', 'exec_email', 'user_in_charge', 'archived')
+    list_filter = ('category', 'archived')
     filter_horizontal = ('associated_users', 'associated_orgs')
     search_fields = ['name', 'shortname', 'email', 'exec_email', 'worktag']
     actions = [client_archive, client_unarchive]
@@ -357,6 +363,7 @@ admin.site.register(models.Event, EventAdmin)
 admin.site.register(models.Event2019, Event2019Admin)
 admin.site.register(models.BaseEvent, BaseEventAdmin)
 admin.site.register(models.CCReport)
+admin.site.register(models.ClientCategory, ClientCategoryAdmin)
 admin.site.register(models.Organization, OrgAdmin)
 admin.site.register(models.OrganizationTransfer, OTAdmin)
 admin.site.register(models.Extra, ExtraAdmin)
