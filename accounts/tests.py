@@ -299,6 +299,55 @@ class AccountsTestCase(ViewTestCase):
         self.assertEqual(contacts[0][8:14], ['0x5678', 'LNL MDC 1200', 'None', 'Selected', 'FALSE', 'Private Call'])
         self.assertEqual(contacts[1][8], '0x1234')
 
+    def test_lnl_radios_follow_the_members_in_both_files(self):
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        self.user.mdc = "1234"
+        self.user.save()
+        models.Radio.objects.create(name="Spare 3 (shop's)", mdc="0042")
+        xts = self.client.get(reverse("accounts:mdc_raw")).content.decode()
+        self.assertIn('"0042","SPARE 3 SHOP"', xts)
+        self.assertLess(xts.index('"1234"'), xts.index('"0042"'))
+        rows = list(csv.reader(StringIO(self.client.get(reverse("accounts:mdc_xpr_raw")).content.decode())))
+        self.assertEqual([(row[0], row[8]) for row in rows[2:]][-1], ("Spare 3 (shop's)", '0x0042'))
+        page = self.client.get(reverse("accounts:mdc"))
+        self.assertContains(page, "Spare 3 (shop&#x27;s)")
+        self.assertEqual(page.context['shared'], [])
+
+    def test_radio_mdc_name(self):
+        self.assertEqual(models.Radio(name="Spare radio #12, shop").mdc_name, "SPARE RADIO ")
+
+    def test_lnl_radios_page(self):
+        self.setup()
+        url = reverse("accounts:mdc_radios")
+        self.assertOk(self.client.get(url), 403)
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=["edit_mdc", "view_member"]))
+        self.assertOk(self.client.get(url))
+        UserFactory.create(first_name="Sam", last_name="Member", mdc="ab12")
+
+        def save(*rows, saved=0):
+            data = {'radios-TOTAL_FORMS': len(rows), 'radios-INITIAL_FORMS': saved}
+            for number, row in enumerate(rows):
+                data.update({'radios-%d-%s' % (number, name): value for name, value in row.items()})
+            return self.client.post(url, data)
+
+        # An MDC a member already sends is refused, by its first four characters and in any case
+        page = save({'name': 'Spare 1', 'mdc': 'AB12', 'notes': ''})
+        self.assertContains(page, "Sam Member already has AB12")
+        self.assertFalse(models.Radio.objects.exists())
+        self.assertRedirects(save({'name': 'Spare 1', 'mdc': '0101', 'notes': 'In the shop'}), reverse("accounts:mdc"))
+        radio = models.Radio.objects.get()
+        self.assertEqual((radio.name, radio.mdc, radio.notes), ('Spare 1', '0101', 'In the shop'))
+        save({'id': radio.pk, 'name': 'Spare 1', 'mdc': '0101', 'notes': '', 'DELETE': 'on'}, saved=1)
+        self.assertFalse(models.Radio.objects.exists())
+
+    def test_the_mdc_page_warns_of_a_shared_mdc(self):
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        UserFactory.create(first_name="Sam", last_name="Member", mdc="ab12")
+        models.Radio.objects.create(name="Spare 1", mdc="AB12")
+        self.assertEqual(self.client.get(reverse("accounts:mdc")).context['shared'], [('AB12', ['Sam Member', 'Spare 1'])])
+
     def test_secretary_dashboard(self):
         self.setup()
 

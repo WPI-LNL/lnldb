@@ -1,6 +1,6 @@
 # Accounts
 
-People: the one `User` model for members and clients alike, Preferences, officer positions and photos, the member lists, the radio (MDC) lists, and login. `docs/reference/accounts.rst` explains Preferences and the MDC files. Any change to how these work updates it.
+People: the one `User` model for members and clients alike, Preferences, officer positions and photos, the member lists, the radio (MDC) lists and LNL's own radios (`Radio`), and login. `docs/reference/accounts.rst` explains Preferences and the MDC files. Any change to how these work updates it.
 
 ## Rules that are easy to break
 
@@ -10,7 +10,7 @@ People: the one `User` model for members and clients alike, Preferences, officer
 - **Seeing another person's profile** needs `accounts.view_user` globally, or an object rule in `perms.py`: people who share an event, or a client (one step of associated clients, no more).
 - **Profile complete** (`User.is_complete`) is first name, last name and email. Class year is optional everywhere.
 - **Preferences store what the page doesn't show directly.** The four always-sent event fields (`forms.EVENT_FIELDS_ALWAYS`) are added on save; report reminders and event changes can't be switched off (no "off" value); `meeting_invites` follows whether any meeting type is ticked. `theme` is no longer used but the column stays.
-- **The MDC files are read by radio software.** CPS2 needs every column and both header rows (`XPR_CONTACT_COLUMNS`), and `User.mdc_name` keeps only what the radios accept. Test any change against the file format in the reference page.
+- **The MDC files are read by radio software.** CPS2 needs every column and both header rows (`XPR_CONTACT_COLUMNS`), and `User.mdc_name` and `Radio.mdc_name` keep only what the radios accept (`radio_chars`). LNL's own radios go in every MDC list and file after the members. Test any change against the file format in the reference page.
 - **The attendance picker** (`AttendeeLookup`) matches real first and last names before nicknames (#1007). Don't merge it back into `UserLookup`.
 - **A lookup channel refuses by raising.** `check_auth` must raise `PermissionDenied`; `ajax_select` throws away what it returns. The people pickers are for members (`lookups.require_member`). The Users picker also answers whoever is in charge of a client, because clients add their own people on their organization's edit page.
 - **Texts:** onboarding still texts a code to check a phone number (`PhoneVerificationCode`, the carrier gateways). Nothing else sends texts; the Messages page was removed and stays removed.

@@ -35,7 +35,13 @@ the name a radio shows for it. Its *Download for radios* menu has two files, bot
   must match the system's name in the XPR codeplug. CPS2 needs both header rows and every column, empty or not
   (``XPR_CONTACT_COLUMNS``).
 
-Members without an MDC are left out of both.
+Members without an MDC are left out of both. LNL's own radios (``Radio``), such as spares that aren't any one member's,
+follow the members in the table and in both files: the radio name is the radio's name in capitals, cut to 12 characters
+(``Radio.mdc_name``), and the XPR contact name is its name cut to 16. Officers with ``accounts.edit_mdc`` add, change and
+remove them on *LNL radios* (``/db/members/mdc/radios/``, ``accounts.views.radios``); the admin has them too. Radios
+only read an MDC's first four characters, so the form refuses a radio whose first four match a member's or another
+radio's (``accounts.models.mdc_key``), and the MDC page warns of any MDC two people or radios share, which can happen
+when a member's own MDC is edited.
 
 Models
 ------

@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.utils.translation import gettext_lazy as _
 
-from .models import User, Officer
+from .models import User, Officer, Radio
 
 
 class MemberAdmin(UserAdmin):
@@ -55,5 +55,13 @@ class SuperuserAdmin(admin.ModelAdmin):
 
 admin.site.register(User, MemberAdmin)
 admin.site.register(Officer)
+
+
+@admin.register(Radio)
+class RadioAdmin(admin.ModelAdmin):
+    """LNL's own radios. Officers usually edit them on the MDC page's *LNL radios*, which checks for a shared MDC."""
+    list_display = ('name', 'mdc', 'notes')
+    search_fields = ('name', 'mdc')
+
 
 admin.site.register(Superuser, SuperuserAdmin)

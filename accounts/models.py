@@ -1,4 +1,4 @@
-"""People: the user model, notification preferences, officer positions and photos.
+"""People: the user model, notification preferences, officer positions and photos, and LNL's own radios.
 
 There is one ``User`` for everyone, members and clients alike. What someone is comes from their groups: Active,
 Officer, Associate, Away, Inactive and Alumni make someone an LNL member (``User.is_lnl``); anyone in none of them is a
@@ -22,6 +22,8 @@ from events.models import Organization
 from meetings.models import MeetingType
 
 import os
+
+import reversion
 
 # Mobile carriers' email-to-text gateways (User.carrier). Onboarding still asks for one and texts a code to check
 # the number, but since the Messages page was removed nothing else sends texts.
@@ -163,20 +165,9 @@ class User(AbstractUser):
 
         Only letters, digits, spaces and hyphens are kept, because the radios take nothing else.
         """
-        max_chars = 12
-        clean_first, clean_last = "", ""
-
-        for char in self.first_name.upper().strip():
-            if ord(char) == ord(' ') or ord(char) == ord('-') \
-                    or ord('0') <= ord(char) <= ord('9') or ord('A') <= ord(char) <= ord('Z'):
-                clean_first += char
-        for char in self.last_name.upper().strip():
-            if ord(char) == ord(' ') or ord(char) == ord('-') \
-                    or ord('0') <= ord(char) <= ord('9') or ord('A') <= ord(char) <= ord('Z'):
-                clean_last += char
-
-        outstr = clean_last[:max_chars - 2] + ","  # leave room for at least an initial
-        outstr += clean_first[:max_chars - len(outstr)]  # fill whatever's left with the first name
+        clean_first, clean_last = radio_chars(self.first_name), radio_chars(self.last_name)
+        outstr = clean_last[:MDC_NAME_LENGTH - 2] + ","  # leave room for at least an initial
+        outstr += clean_first[:MDC_NAME_LENGTH - len(outstr)]  # fill whatever's left with the first name
         return outstr
 
     class Meta:
@@ -220,6 +211,42 @@ def officer_img_cleanup(sender, instance, **kwargs):
     :param instance: A ProfilePhoto instance
     """
     instance.img.delete(False)
+
+
+#: The longest name an XTS or APX radio shows for an MDC.
+MDC_NAME_LENGTH = 12
+
+
+def radio_chars(text):
+    """``text`` in capitals with only letters, digits, spaces and hyphens, the characters Motorola radios take."""
+    return ''.join(char for char in (text or '').upper().strip() if char in ' -' or '0' <= char <= '9' or 'A' <= char <= 'Z')
+
+
+def mdc_key(mdc):
+    """The part of an MDC the radios use, its first four characters, for comparing two."""
+    return (mdc or '').strip()[:4].upper()
+
+
+@reversion.register()
+class Radio(Model):
+    """A radio LNL owns that isn't any one member's, such as a spare or the shop's, with the ID it sends (MDC). Radios
+    go on the MDC page and in both radio files after the members (``accounts/views.py``). Edited on the page *LNL
+    radios* with ``accounts.edit_mdc``. No two radios, or a radio and a member, should share an MDC: the form refuses
+    one and the MDC page warns of any."""
+    name = CharField(max_length=40, help_text="What LNL calls it, such as Spare 3 or Shop.")
+    mdc = CharField(max_length=32, unique=True, verbose_name="MDC")
+    notes = CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def mdc_name(self):
+        """The name a Motorola radio shows for it: its name in capitals, 12 characters at most."""
+        return radio_chars(self.name)[:MDC_NAME_LENGTH]
 
 
 class Officer(Model):

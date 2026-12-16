@@ -1,0 +1,22 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    LNL's own radios, a row each (accounts.views.radios). They go on the MDC page and in both radio files after the
+    members.
+{% endcomment %}
+
+{% block title %}LNL radios | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'accounts:mdc' %}">&larr; MDC numbers</a>{% endblock %}
+{% block page_title %}LNL radios{% endblock %}
+{% block page_sub %}Radios LNL owns that aren't any one member's, such as spares. Each goes in the radio files with its name in capitals, 12 characters at most. Empty rows are skipped.{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-inline">
+        {% csrf_token %}
+        {% formset_table formset add_label="Add a radio" name="Name" mdc="MDC" notes="Notes" %}
+        <div class="lnl-form-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-outline-secondary" href="{% url 'accounts:mdc' %}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

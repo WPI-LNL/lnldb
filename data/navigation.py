@@ -216,7 +216,7 @@ AREAS = [
                 # it is listed to everyone who sees this tab.
                 Link('Authorized for CPD', 'members:authorization', None, group='b'),
             ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
-        Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw')),
+        Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership', names=('accounts:shame',)),
     ]),
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[

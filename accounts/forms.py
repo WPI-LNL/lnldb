@@ -10,8 +10,28 @@ from django import forms
 
 from data.forms import FieldAccessForm, FieldAccessLevel
 from meetings.models import MeetingType
-from .models import Officer, ProfilePhoto, event_fields, UserPreferences
+from .models import Officer, ProfilePhoto, Radio, event_fields, mdc_key, UserPreferences
 from .ldap import get_student_id
+
+
+class RadioForm(forms.ModelForm):
+    """One of LNL's own radios. Its MDC can't be one a member or another radio already sends, since radios use the
+    first four characters and couldn't tell the two apart."""
+
+    class Meta:
+        model = Radio
+        fields = ('name', 'mdc', 'notes')
+
+    def clean_mdc(self):
+        mdc = self.cleaned_data['mdc'].strip()
+        key = mdc_key(mdc)
+        members = [user.name for user in get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
+                   if mdc_key(user.mdc) == key]
+        radios = [radio.name for radio in Radio.objects.exclude(pk=self.instance.pk) if mdc_key(radio.mdc) == key]
+        if members or radios:
+            raise forms.ValidationError("%s already has %s. Change theirs first if it is moving to this radio." % (
+                ' and '.join(members + radios), key))
+        return mdc
 
 
 class LoginForm(AuthenticationForm):

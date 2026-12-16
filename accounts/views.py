@@ -1,5 +1,5 @@
-"""People: profiles, the member lists, adding and editing people, radio (MDC) lists, the Secretary's dashboard,
-Preferences, officer photos, and login."""
+"""People: profiles, the member lists, adding and editing people, radio (MDC) lists and LNL's own radios, the
+Secretary's dashboard, Preferences, officer photos, and login."""
 from datetime import timedelta
 import csv
 import math
@@ -14,6 +14,7 @@ from django.contrib.auth.models import Group
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q, Count, Case, When, Sum
+from django.forms import modelformset_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
@@ -32,7 +33,7 @@ from projection.models import PITLevel, PitInstance
 from slack.api import lookup_user, user_profile, check_presence, user_add, user_kick
 
 from . import forms
-from .models import Officer, ProfilePhoto, UserPreferences
+from .models import Officer, ProfilePhoto, Radio, UserPreferences, mdc_key
 
 
 class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, generic.CreateView):
@@ -287,29 +288,53 @@ def smart_login(request):
 @login_required
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc(request):
-    """Displays a list of radio MDCs for LNL members"""
+    """The radio IDs (MDCs) of members and of LNL's own radios, and any MDC two of them share."""
     context = {}
-    users_with_mdc = get_user_model().objects.exclude(mdc__isnull=True) \
-        .exclude(mdc='').order_by('last_name', 'first_name', 'mdc')
+    users_with_mdc = _with_mdc().order_by('last_name', 'first_name', 'mdc')
     members_without_mdc = get_user_model().objects.exclude(mdc__isnull=False) \
         .filter(groups__name__in=['Officer', 'Active', 'Away'])
 
     context['users'] = users_with_mdc
+    context['radios'] = Radio.objects.all()
+    context['shared'] = shared_mdcs()
     context['members_without_mdc'] = members_without_mdc
     context['h2'] = "MDC numbers"
 
     return render(request, 'users_mdc.html', context)
 
 
+def _with_mdc():
+    return get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='')
+
+
+def shared_mdcs():
+    """Each MDC that more than one member or radio has, as ``(mdc, [names])``. Radios can't tell them apart."""
+    holders = {}
+    everyone = [*((user.name, user.mdc) for user in _with_mdc()),
+                *((radio.name, radio.mdc) for radio in Radio.objects.all())]
+    for name, mdc in everyone:
+        holders.setdefault(mdc_key(mdc), []).append(name)
+    return sorted((mdc, names) for mdc, names in holders.items() if len(names) > 1)
+
+
+@login_required
+@permission_required('accounts.edit_mdc', raise_exception=True)
+def radios(request):
+    """Add, change or remove LNL's own radios: those that aren't any one member's."""
+    rows = modelformset_factory(Radio, form=forms.RadioForm, extra=2, can_delete=True)
+    formset = rows(request.POST or None, queryset=Radio.objects.all(), prefix='radios')
+    if request.method == 'POST' and formset.is_valid():
+        formset.save()
+        messages.success(request, "Saved LNL's radios.")
+        return HttpResponseRedirect(reverse('accounts:mdc'))
+    return render(request, 'users_mdc_radios.html', {'formset': formset})
+
+
 @login_required
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_raw(request):
-    """Downloads a CSV file containing the radio MDCs of LNL members"""
-    context = {}
-    users = get_user_model().objects.exclude(mdc__isnull=True) \
-        .exclude(mdc='').order_by('last_name')
-
-    context['users'] = users
+    """Downloads the XTS/APX call list: members' radio MDCs, then LNL's own radios"""
+    context = {'users': [*_with_mdc().order_by('last_name'), *Radio.objects.all()]}
 
     response = render(request, 'users_mdc_raw.csv', context)
     response['Content-Disposition'] = 'attachment; filename="lnl_mdc.csv"'
@@ -367,15 +392,15 @@ XPR_CONTACT_NAME_LENGTH = 16  # the longest contact name CPS2 accepts
 XPR_MDC_SYSTEM = 'LNL MDC 1200'  # the MDC system's name in the XPR codeplug; contacts must name it exactly
 
 
-def xpr_contact_row(user):
-    """One member's row in the CPS2 contact import: an MDC private call to their radio ID"""
+def xpr_contact_row(name, mdc):
+    """One row in the CPS2 contact import, for a member or one of LNL's radios: an MDC private call to its radio ID"""
     row = dict.fromkeys((key for key, _ in XPR_CONTACT_COLUMNS), '')
     for key in ('Delete_Contact', 'Delete_FiveToneCalls', 'Delete_MDCCalls', 'MDCCalls-AU_SPTPLDPL',
                 'Delete_QuikCallIICalls', 'Delete_DigitalCalls', 'Delete_CapacityPlusCalls', 'Delete_PhoneCalls'):
         row[key] = 'FALSE'
     row.update({
-        'ContactName': user.name.strip()[:XPR_CONTACT_NAME_LENGTH],
-        'MDCCalls-AU_CALLLSTID': '0x' + user.mdc.strip()[:4],
+        'ContactName': name.strip()[:XPR_CONTACT_NAME_LENGTH],
+        'MDCCalls-AU_CALLLSTID': '0x' + mdc.strip()[:4],
         'MDCCalls-AU_MDCSYS': XPR_MDC_SYSTEM,
         'MDCCalls-AU_RVRTPERS_Zone': 'None',
         'MDCCalls-AU_RVRTPERS': 'Selected',
@@ -387,8 +412,8 @@ def xpr_contact_row(user):
 @login_required
 @permission_required('accounts.view_member', raise_exception=True)
 def mdc_xpr_raw(request):
-    """Downloads a CSV file of LNL members' radio MDCs, for importing into Motorola CPS2 as XPR radio contacts"""
-    users = get_user_model().objects.exclude(mdc__isnull=True).exclude(mdc='').order_by('first_name', 'last_name')
+    """Downloads members' radio MDCs, then LNL's own radios, for importing into Motorola CPS2 as XPR radio contacts"""
+    users = _with_mdc().order_by('first_name', 'last_name')
 
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="lnl_xpr_mdc.csv"'
@@ -396,7 +421,9 @@ def mdc_xpr_raw(request):
     writer.writerow(key for key, _ in XPR_CONTACT_COLUMNS)
     writer.writerow(label for _, label in XPR_CONTACT_COLUMNS)
     for user in users:
-        writer.writerow(xpr_contact_row(user))
+        writer.writerow(xpr_contact_row(user.name, user.mdc))
+    for radio in Radio.objects.all():
+        writer.writerow(xpr_contact_row(radio.name, radio.mdc))
     return response
 
 

@@ -2,11 +2,15 @@
 {% load permissionif %}
 {% comment %}
     The radio IDs (MDC numbers) programmed into LNL's Motorola radios, and the
-    short upper-case name each radio shows for that person.
+    short upper-case name each radio shows for that person, then LNL's own radios
+    (accounts.Radio), which are edited on users_mdc_radios.html.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}The ID each member's radio sends (MDC) and the name a radio shows for it.{% endblock %}
+{% block page_sub %}The ID each member's radio and each of LNL's own radios sends (MDC), and the name a radio shows for it.{% endblock %}
 {% block page_actions %}
+    {% permission request.user has 'accounts.edit_mdc' %}
+        <a class="btn btn-outline-secondary" href="{% url 'accounts:mdc_radios' %}"><i class="bi bi-broadcast" aria-hidden="true"></i> LNL radios</a>
+    {% endpermission %}
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i> Download for radios</button>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -17,6 +21,12 @@
 {% endblock %}
 
 {% block page %}
+{% if shared %}
+    <div class="alert alert-warning" role="alert">
+        Radios can't tell these apart, because they share an MDC:
+        <ul class="mb-0">{% for mdc, names in shared %}<li><span class="lnl-num">{{ mdc }}</span>: {{ names|join:", " }}</li>{% endfor %}</ul>
+    </div>
+{% endif %}
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="lnl-filters d-print-none">
@@ -35,6 +45,13 @@
                             <td><a href="{% url 'accounts:detail' user.pk %}">{{ user }}</a></td>
                             <td><code>{{ user.mdc_name }}</code></td>
                             <td class="lnl-num">{{ user.mdc }}</td>
+                        </tr>
+                    {% endfor %}
+                    {% for radio in radios %}
+                        <tr>
+                            <td>{{ radio.name }} <span class="lnl-tag">LNL radio</span>{% if radio.notes %}<div class="small text-body-secondary">{{ radio.notes }}</div>{% endif %}</td>
+                            <td><code>{{ radio.mdc_name }}</code></td>
+                            <td class="lnl-num">{{ radio.mdc }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>

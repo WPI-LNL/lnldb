@@ -44,6 +44,7 @@ urlpatterns = [
     re_path(r'^db/members/mdc/xpr-raw/$', views.mdc_xpr_raw, name='mdc_xpr_raw'),
     re_path(r'^db/members/mdc/raw/$', views.mdc_raw, name='mdc_raw'),
     re_path(r'^db/members/mdc/$', views.mdc, name='mdc'),
+    re_path(r'^db/members/mdc/radios/$', views.radios, name='mdc_radios'),
     re_path(r'^db/members/secretary/$', views.secretary_dashboard, name='secretary_dashboard'),
     re_path(r'^db/members/shame/$', views.shame, name='shame'),
     re_path(r'^db/members/(?P<pk>[0-9]+)/set_password/$', views.PasswordSetView.as_view(), name="password"),
