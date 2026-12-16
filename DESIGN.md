@@ -213,6 +213,7 @@ Corners are nearly square: 3px on buttons, boxes and tags. The one round shape i
 - **A folded section:** a part of a form whose defaults are nearly always right (the event form's Billing), closed under one line that says what it holds, with *Change* to open it. It opens by itself when something in it is wrong.
 - **What happens next:** one sentence under an event's facts, tinted in its status label's colour, with an icon.
 - **Tags:** small, square and tinted by meaning. The event status label has the same shape.
+- **Called off is not closed:** a cancelled or declined event is hollow wherever it shows. On a calendar it is a dashed outline with its name struck through, where a closed one is solid grey; its status label is hollow and dashed with the slashed circle; a list puts the slashed circle before the word and strikes the name through. Shape and the word say it, not colour alone.
 - **The partition switch, the Projection bar and the Projection tag:** see *The two sides*.
 - **Removing a row:** an X at its end, never a box to tick.
 - **An event's schedule:** its own start and end at the top, then a small month grid with every day it runs marked, beside its parts listed day by day in time order, each with its place when it isn't the event's. The grid is quiet: the marked days in the accent tint, today outlined.

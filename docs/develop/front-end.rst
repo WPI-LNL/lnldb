@@ -237,6 +237,10 @@ something a class can say; the exceptions are a table column's width and what a 
   it is only the words. For one line in the middle of a page, ``lnl-empty``.
 - **Sections:** ``lnl-section-head`` with an ``h2.lnl-section-title`` and, at the right, a link or compact button.
 - **Tags:** ``lnl-tag`` (``-danger``, ``-warn``, ``-ok``, ``-info``) and the event status ``lnl-status``; same shape.
+  The status takes its tone from ``events.progress.next_step``: ``-attention``, ``-waiting``, ``-done``, or ``-off`` for
+  an event called off (cancelled or declined), hollow and dashed with the slashed circle. A list that prints an event's
+  status puts ``{{ event|off_mark }}`` before it (``{% load status_marks %}``), and the calendars draw one called off as
+  a dashed outline struck through (``.cal-status-cancelled``, ``.cal-status-declined``).
 - **Event Production and Projection:** blue and purple, with the same marks everywhere (``DESIGN.md``, "The two
   sides"). The switch is a ``btn-group lnl-partition`` whose chosen button has ``active is-event`` or
   ``active is-projection``; the event list and its calendar include ``partials/_projection_filter.html``. A Projection

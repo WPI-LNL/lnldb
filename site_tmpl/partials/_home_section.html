@@ -1,5 +1,5 @@
 {% load permissionif %}
-{% load projection_marks %}
+{% load projection_marks status_marks %}
 {% comment %}
     One section of rows on Home (admin.html), from events/home.py's Section `s`.
     Each kind of section draws its own rows; they share the row layout:
@@ -68,7 +68,7 @@
                                 <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ row|projection_word:films }}
                                 <div class="lnl-row-meta">{{ event.location }}</div>
                             </div>
-                            <div class="lnl-row-tag">{{ event.status }}</div>
+                            <div class="lnl-row-tag">{{ event|off_mark }}{{ event.status }}</div>
                         </li>
                     {% endwith %}
                 {% elif s.key == 'soon' %}

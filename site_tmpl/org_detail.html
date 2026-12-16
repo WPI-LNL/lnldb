@@ -1,6 +1,7 @@
 {% extends 'base_admin.html' %}
 {% load markdown_deux_tags %}
 {% load permissionif %}
+{% load status_marks %}
 {% load lnldb_tags %}
 {% load projection_marks %}
 {% block title %}{{org}} | Lens and Lights at WPI{% endblock %}
@@ -142,7 +143,7 @@
                             {% for s in e.allservices %}<i class="{{ s.i }} me-1" title="{{ s.title }}" aria-label="{{ s.title }}"></i>{% endfor %}
                         </td>
                         <td>
-                            {{ e.status }}
+                            {{ e|off_mark }}{{ e.status }}
                         </td>
                     </tr>
                         {% endpermission %}

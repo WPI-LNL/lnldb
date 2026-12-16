@@ -1,5 +1,5 @@
 {% extends 'base_admin.html' %}
-{% load projection_marks %}
+{% load projection_marks status_marks %}
 {% comment %}
     Everything you have done with LNL events: what you chiefed, the hours you
     worked, what you asked for, and your organizations' events. A chiefed event
@@ -88,7 +88,7 @@
                                 <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
                                 <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
                                 <td>{{ event.location }}</td>
-                                <td>{{ event.status }}</td>
+                                <td>{{ event|off_mark }}{{ event.status }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -116,7 +116,7 @@
                                             <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ event|projection_word:films }}</td>
                                             <td class="text-nowrap">{{ event.datetime_start|date:"M j, Y" }}</td>
                                             <td>{{ event.location }}</td>
-                                            <td>{{ event.status }}</td>
+                                            <td>{{ event|off_mark }}{{ event.status }}</td>
                                         </tr>
                                     {% endfor %}
                                 </tbody>

@@ -42,12 +42,13 @@ def tab_flags(event, now=None):
 
 
 def next_step(event, now=None):
-    """ ``(tone, sentence)``; tone is one of done, waiting, attention, for the label's colour. """
+    """ ``(tone, sentence)``; tone is one of done, waiting, attention, for the label's colour, or off for an event
+    called off, whose label is hollow so it never reads as closed. """
     now = now or timezone.now()
     if event.state == State.CANCELLED:
-        return 'done', 'Cancelled.'
+        return 'off', 'Cancelled.'
     if event.state == State.DECLINED:
-        return 'done', 'Declined.'
+        return 'off', 'Declined.'
     if event.state == State.CLOSED:
         return 'done', 'Closed. Nothing is left to do.'
     if event.not_ours:

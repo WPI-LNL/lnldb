@@ -1,0 +1,51 @@
+"""
+An event called off (cancelled or declined) never reads as closed: its label is hollow with the slashed circle, lists put
+that mark before its status (``status_marks.off_mark``), and the calendars draw it hollow and struck through.
+"""
+import os
+
+from django.template import Context, Template
+from django.test import TestCase
+from django.urls import reverse
+
+from data.tests.util import ViewTestCase
+from events.progress import next_step
+from events.states import State
+from events.tests.generators import Event2019Factory
+
+
+class OffMarkTests(TestCase):
+
+    def test_cancelled_and_declined_are_off_and_closed_is_done(self):
+        for state, tone in ((State.CANCELLED, 'off'), (State.DECLINED, 'off'), (State.CLOSED, 'done')):
+            with self.subTest(state=state):
+                self.assertEqual(next_step(Event2019Factory.create(state=state))[0], tone)
+
+    def test_a_list_marks_only_an_event_called_off(self):
+        template = Template('{% load status_marks %}{{ event|off_mark }}{{ event.status }}')
+        cancelled = template.render(Context({'event': Event2019Factory.create(state=State.CANCELLED)}))
+        closed = template.render(Context({'event': Event2019Factory.create(state=State.CLOSED)}))
+        self.assertIn('bi-slash-circle', cancelled)
+        self.assertNotIn('bi-slash-circle', closed)
+
+    def test_the_calendars_draw_one_called_off_hollow(self):
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(repo, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
+            css = f.read()
+        solid = css[css.index('.cal-status-paid, '):css.index('{', css.index('.cal-status-paid, '))]
+        self.assertNotIn('cancelled', solid)
+        self.assertNotIn('declined', solid)
+        self.assertIn('border-style: dashed !important;', css)
+
+
+class OffPageTests(ViewTestCase):
+
+    def test_the_event_page_label_is_hollow_and_the_key_names_it(self):
+        self.user.is_superuser = True
+        self.user.save()
+        event = Event2019Factory.create(state=State.CANCELLED)
+        page = self.client.get(reverse('events:detail', args=[event.pk]))
+        self.assertContains(page, '<span class="lnl-status lnl-status-off"><span class="bi bi-slash-circle" '
+                                  'aria-hidden="true"></span>Cancelled</span>', html=True)
+        calendar = self.client.get(reverse('events:list') + '?view=calendar')
+        self.assertContains(calendar, 'Cancelled or declined')

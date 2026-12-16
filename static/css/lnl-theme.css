@@ -861,6 +861,10 @@ nav.lnl-pager .pagination { margin: 0; flex-wrap: wrap; }
 .lnl-status-attention { background: var(--lnl-warn-bg); color: var(--lnl-warn); border-color: var(--lnl-warn-border); }
 .lnl-status-waiting { background: var(--lnl-accent-soft); color: var(--lnl-accent); border-color: var(--lnl-accent-border); }
 .lnl-status-done { background: var(--lnl-surface-tint); color: var(--lnl-text-soft); border-color: var(--lnl-border); }
+/* Called off (cancelled or declined): hollow and dashed, with the slashed circle, so it never reads as closed. The same
+   mark goes before the status word in a list (status_marks.off_mark). */
+.lnl-status-off { background: transparent; color: var(--lnl-text-soft); border-color: var(--lnl-border-strong); border-style: dashed; }
+.lnl-off-mark { color: var(--bs-secondary-color); }
 /* What happens next, tinted in the status label's tone. */
 .lnl-next-step {
     display: flex;
@@ -1224,7 +1228,7 @@ span.flatpickr-weekday {
     --lnl-cal-approval: #b03737;    /* waiting for approval */
     --lnl-cal-approved: #2f7d32;    /* confirmed */
     --lnl-cal-review: #8a5a00;      /* waiting for billing review */
-    --lnl-cal-done: #5c6670;        /* billed, paid, cancelled or closed */
+    --lnl-cal-done: #5c6670;        /* billed, paid or closed; the outline of one called off */
     --lnl-cal-other: #0d6efd;
 }
 .fc {
@@ -1247,9 +1251,27 @@ span.flatpickr-weekday {
 .cal-status-expected, .cal-status-requested, .cal-status-accepted { background-color: var(--lnl-cal-approval) !important; border-color: var(--lnl-cal-approval) !important; }
 .cal-status-confirmed { background-color: var(--lnl-cal-approved) !important; border-color: var(--lnl-cal-approved) !important; }
 .cal-status-happened { background-color: var(--lnl-cal-review) !important; border-color: var(--lnl-cal-review) !important; }
-.cal-status-paid, .cal-status-cancelled, .cal-status-declined, .cal-status-closed, .cal-status-reviewed, .cal-status-awaiting-payment, .cal-status-to-be-billed, .cal-status-no-bill-needed {
+.cal-status-paid, .cal-status-closed, .cal-status-reviewed, .cal-status-awaiting-payment, .cal-status-to-be-billed, .cal-status-no-bill-needed {
     background-color: var(--lnl-cal-done) !important;
     border-color: var(--lnl-cal-done) !important;
+}
+/* Called off (cancelled or declined): hollow, a dashed outline, its words struck through and quiet, so it can't be
+   taken for one that happened, nor for a note (a solid blue outline). Shape, not only colour, tells them apart. */
+.cal-status-cancelled, .cal-status-declined {
+    background-color: transparent !important;
+    border-color: var(--lnl-cal-done) !important;
+    border-style: dashed !important;
+}
+:is(.cal-status-cancelled, .cal-status-declined) :is(.fc-event-main, .fc-event-title, .fc-event-time, .fc-list-event-title, .fc-list-event-time) {
+    color: var(--bs-secondary-color) !important;
+    text-decoration: line-through;
+}
+:is(.cal-status-cancelled, .cal-status-declined) .fc-list-event-dot {
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border: 2px dashed var(--lnl-cal-done) !important;
+    background: transparent;
 }
 /* A calendar note (Spring break): an outline, not a filled bar, so it never reads as an event. The text is set on the
    parts inside too, or the white the feed gives events would hide it on the empty background. */
@@ -1259,6 +1281,7 @@ span.flatpickr-weekday {
 /* The key under a calendar: one chip per colour. */
 .lnl-cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .75rem; }
 .lnl-cal-key .lnl-tag { margin: 0; border: 0; color: var(--lnl-on-solid); }
+.lnl-cal-key .lnl-tag.cal-status-cancelled { border: 1px dashed var(--lnl-cal-done) !important; color: var(--bs-secondary-color); text-decoration: line-through; }
 /* A calendar event's fill is its status, so projection is the same purple bar at its left, with a hairline of the
    page's background between the two colours. */
 .fc .cal-projection {

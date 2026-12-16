@@ -1,6 +1,6 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
-{% load projection_marks %}
+{% load projection_marks status_marks %}
 
 {% block title %}My workorders | Lens and Lights at WPI{% endblock %}
 {% block page_title %}My workorders{% endblock %}
@@ -27,7 +27,7 @@
                     <td data-col="event_name">{{ event.event_name }}{{ event|projection_word:films }}{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.kind }}</span>{% endif %}</td>
                     <td data-label="End" title="{{ event.datetime_end|when }}">{% if event.over %}{{ event.datetime_end|timesince }} ago{% else %}in {{ event.datetime_end|timeuntil }}{% endif %}</td>
                     <td data-label="Location">{{ event.location }}</td>
-                    <td data-label="Status">{{ event.status }}</td>
+                    <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
                     <td data-col="actions" class="text-md-end text-nowrap">
                         {% if not event.closed and not event.cancelled and not event.over %}
                             <a class="btn btn-outline-secondary" href="{% url "my:event-attach" event.id %}"><i class="bi bi-paperclip" aria-hidden="true"></i> Attachments</a>

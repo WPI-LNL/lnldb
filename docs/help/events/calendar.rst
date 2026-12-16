@@ -3,7 +3,8 @@ The calendar
 ============
 
 `Events` > `Calendar` has LNL's events, meetings and academic days together. An event that was called off stays, marked
-*Cancelled*, and one LNL isn't doing is there too if an officer kept it on the calendar. Tick `Office hours` to see which officers are in when.
+*Cancelled*: an outline with dashes, its name struck through, where every other event is filled with the colour of its
+status. One LNL isn't doing is there too if an officer kept it on the calendar. Tick `Office hours` to see which officers are in when.
 Officers can tick `Undecided and hidden events` to see what hasn't been confirmed yet. Ticking a box keeps the calendar
 where you are, and the address remembers the month and view, so reloading or sharing the link opens the same place.
 

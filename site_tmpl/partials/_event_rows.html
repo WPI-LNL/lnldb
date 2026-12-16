@@ -2,7 +2,7 @@
     A short table of events for a program or group page: when, what, where it stands. Pass events, and leave=True to
     offer taking each out of its group.
 {% endcomment %}
-{% load lnldb_tags projection_marks %}
+{% load lnldb_tags projection_marks status_marks %}
 <div class="lnl-table-wrap">
     <table class="table lnl-table lnl-stack-table">
         <thead><tr>
@@ -19,7 +19,7 @@
                 <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{% if event.kind.stands_out %} <span class="lnl-tag">{{ event.subtype|default:event.kind }}</span>{% endif %}{{ event|projection_word:films }}</td>
                 <td data-label="When">{{ event.datetime_nice }}</td>
                 <td data-label="Place">{{ event.location }}</td>
-                <td data-label="Status">{{ event.status }}</td>
+                <td data-label="Status">{{ event|off_mark }}{{ event.status }}</td>
                 {% if leave %}
                     <td class="text-end" data-label="">
                         <form method="post" action="{% url 'events:group-leave' event.pk %}">{% csrf_token %}

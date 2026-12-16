@@ -16,10 +16,6 @@ ul.ui-autocomplete {
 .event-list .event-status-cancelled td,
 .event-list .event-status-declined td { color: var(--bs-secondary-color); }
 
-[data-event-class="cal-status-cancelled"] {
-	text-decoration: line-through;
-}
-
 /* ---- Navbar ------------------------------------------------------------------ */
 /* The colour-mode switch reads as a nav link inside the dark navbar. */
 .lnl-theme-switch .dropdown-toggle {
