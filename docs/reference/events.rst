@@ -517,6 +517,15 @@ on the event lists, which filter by term with ``?term=B26``. Every calendar and 
 day and the breaks between them, from the rows. Home's "This term" reads them too; finance's term over term report still
 has its own fixed dates (``docs/plans/terms.md``).
 
+``OfficeHour`` is one weekly slot an officer keeps, in one term (``events/office_hours.py``). Each of A to D has its own
+set; E-Terms have none. An officer sets theirs on *Office hours* (``/my/office-hours/``, the ``manage_hours``
+permission) for the term whose classes are on, or between terms the next one, and can copy the last term's set they had.
+A slot shows on the calendars, the profile page and the API (``/api/v1/office-hours``, which the club's website reads)
+only on its term's days of classes, and only while its officer holds an ``accounts.Officer`` position, so someone who
+leaves exec drops off at once. One with no term never shows. The ``office-hours-reminders`` job emails everyone on exec
+on the first day of classes, and again a week later those with none for the term. Migration 0081 put the slots of
+people then on exec into the term of the day it ran, and deleted the rest.
+
 Who can see an event
 --------------------
 
@@ -834,6 +843,11 @@ Forms
 Terms
 -----
 .. automodule:: events.terms
+    :members:
+
+Office hours
+------------
+.. automodule:: events.office_hours
     :members:
 
 Calendars

@@ -9,8 +9,8 @@ from django.utils import timezone
 import datetime
 from .templatetags import path_safe
 from accounts.models import Officer
-from events.tests.generators import UserFactory, Event2019Factory
-from events.models import OfficeHour, Building, Location
+from events.tests.generators import UserFactory, Event2019Factory, term_around
+from events.models import OfficeHour, Building, Location, Term
 from data.models import Notification, ResizedRedirect
 from pages.models import Page
 import zoneinfo
@@ -71,6 +71,7 @@ class APIViewTest(ViewTestCase):
         user2 = UserFactory.create(password="123")
         Officer.objects.create(user=self.user, title="President")
         Officer.objects.create(user=user2, title="Vice President")
+        term = term_around(timezone.localdate())
 
         # Test that no content returns a 204
         self.assertOk(self.client.get("/api/v1/office-hours"), 204)
@@ -81,10 +82,10 @@ class APIViewTest(ViewTestCase):
         building = Building.objects.create(name="Campus Center", shortname="CC")
         location = Location.objects.create(name="CC Office", building=building)
         location2 = Location.objects.create(name="Mail Room", building=building)
-        hour1 = OfficeHour.objects.create(officer=self.user, day=1, location=location, hour_start=start_time.time(),
-                                          hour_end=end_time.time())
-        hour2 = OfficeHour.objects.create(officer=user2, day=3, location=location2, hour_start=start_time.time(),
-                                          hour_end=end_time.time())
+        hour1 = OfficeHour.objects.create(term=term, officer=self.user, day=1, location=location,
+                                          hour_start=start_time.time(), hour_end=end_time.time())
+        hour2 = OfficeHour.objects.create(term=term, officer=user2, day=3, location=location2,
+                                          hour_start=start_time.time(), hour_end=end_time.time())
 
         self.assertEqual(self.client.get("/api/v1/office-hours").content.decode('utf-8'),
                          '[{"officer":"President","day":1,"location":"CC Office","hour_start":"' +
@@ -119,8 +120,8 @@ class APIViewTest(ViewTestCase):
         hour1.save()
         hour2.save()
 
-        OfficeHour.objects.create(officer=self.user, day=4, location=location, hour_start=start_time.time(),
-                                  hour_end=end_time.time())
+        OfficeHour.objects.create(term=term, officer=self.user, day=4, location=location,
+                                  hour_start=start_time.time(), hour_end=end_time.time())
 
         self.assertEqual(self.client.get("/api/v1/office-hours?start=13:30:00").content.decode('utf-8'),
                          '[{"officer":"President","day":4,"location":"CC Office","hour_start":"13:30:00",'
@@ -135,6 +136,20 @@ class APIViewTest(ViewTestCase):
         self.assertEqual(self.client.get("/api/v1/office-hours?start=13:00:00&end=14:00:00").content.decode('utf-8'),
                          '[{"officer":"President","day":4,"location":"CC Office","hour_start":"13:30:00",'
                          '"hour_end":"15:30:00"}]')
+
+    def test_office_hours_are_only_this_terms_and_only_exec(self):
+        term = term_around(timezone.localdate())
+        before = term.classes_start - datetime.timedelta(days=200)
+        last = Term.objects.create(term='D', year=before.year, classes_start=before,
+                                   classes_end=before + datetime.timedelta(days=50))
+        former = UserFactory.create(password="123")
+        Officer.objects.create(user=self.user, title="President")
+        location = Location.objects.create(name="CC Office", building=Building.objects.create(name="Campus Center"))
+        for officer, when in ((self.user, term), (self.user, last), (former, term), (self.user, None)):
+            OfficeHour.objects.create(term=when, officer=officer, day=2, location=location, hour_start=datetime.time(10),
+                                      hour_end=datetime.time(11))
+        found = self.client.get("/api/v1/office-hours").json()
+        self.assertEqual([(hour['officer'], hour['day']) for hour in found], [("President", 2)])
 
     def test_notification_viewset(self):
         # Test that we get 204 response when no notifications exist

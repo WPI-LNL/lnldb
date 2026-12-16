@@ -8,6 +8,7 @@ from __future__ import unicode_literals
 import datetime
 from itertools import chain
 
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -23,7 +24,7 @@ from django.template import loader
 from emails.generators import generate_selfservice_notice_email
 from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
-from events import surveys
+from events import office_hours as officehours, surveys
 from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
 from events.states import OVER
@@ -262,24 +263,31 @@ def survey_success(request):
 @login_required
 @permission_required('events.manage_hours', raise_exception=True)
 def office_hours(request):
-    """Edit your own office hours slots. The club's website and calendars show them, so they are for officers."""
-    context = {}
-    user = request.user
+    """Edit your own office hours for the term now, or between terms the next one (``events/office_hours.py``). The
+    club's website and calendars show them, so they are for officers. With none set yet, they can be copied from the
+    last term you had any in."""
+    user, term = request.user, officehours.term_now()
+    context = {'msg': "Office hours", 'term': term}
+    if term is None:
+        return render(request, 'office_hours.html', context)
 
-    context['msg'] = "Office hours"
-
-    hours = OfficeHour.objects.filter(officer=user)
-
+    hours = OfficeHour.objects.filter(officer=user, term=term)
+    earlier = None if hours.exists() else officehours.earlier(user, term)
     hour_formset = modelformset_factory(OfficeHour, exclude=[], extra=2, can_delete=True, form=OfficeHoursForm)
     formset = hour_formset(queryset=hours)
 
+    if request.method == 'POST' and 'copy' in request.POST:
+        if earlier:
+            copied = officehours.copy(user, earlier, term)
+            messages.success(request, "Copied %d slot%s from %s. Change any that are different this term." % (
+                copied, '' if copied == 1 else 's', earlier))
+        return HttpResponseRedirect(reverse("my:office-hours"))
     if request.method == 'POST':
         formset = hour_formset(request.POST, queryset=hours)
         if formset.is_valid():
             for form in formset.forms:
-                form.instance.officer = user
+                form.instance.officer, form.instance.term = user, term
             formset.save()
             return HttpResponseRedirect(reverse("accounts:detail", args=[user.id]))
-    context['formset'] = formset
-
-    return render(request, 'formset_generic.html', context)
+    context.update(formset=formset, earlier=earlier, on_exec=hasattr(user, 'exec_position'))
+    return render(request, 'office_hours.html', context)

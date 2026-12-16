@@ -14,7 +14,7 @@ from model_bakery import baker
 
 from data.tests.util import ViewTestCase
 from events.models import EventArbitrary, OfficeHour
-from events.tests.generators import Event2019Factory, LeadFactory, LocationFactory
+from events.tests.generators import Event2019Factory, LeadFactory, LocationFactory, term_around
 from projection.models import PITLevel, PitInstance, Projectionist
 
 
@@ -111,7 +111,8 @@ class FormsetPageTests(ViewTestCase):
         self.assertEqual(list(self.event.arbitraryfees.all()), [kept])
 
     def test_removing_office_hours_and_a_pit(self):
-        hour = OfficeHour.objects.create(officer=self.user, day=2, location=LocationFactory.create(setup_only=True),
+        hour = OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate()), day=2,
+                                         location=LocationFactory.create(setup_only=True),
                                          hour_start=datetime.time(8), hour_end=datetime.time(9))
         self.client.post(reverse('my:office-hours'), {
             'form-TOTAL_FORMS': 1, 'form-INITIAL_FORMS': 1, 'form-0-id': hour.pk, 'form-0-DELETE': 'on'})

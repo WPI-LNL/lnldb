@@ -4,6 +4,7 @@ LNLDB API
 
 The LNL API is a simple, public, read-only REST API that the club's website uses to read from the LNL Database
 (LNLDB): officers, office hours, upcoming events, website notifications and the sitemap. No authentication is needed.
+Office hours are those of the officers on exec now, for the term whose classes are on, or between terms the next one.
 
 -----
 

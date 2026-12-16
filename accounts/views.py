@@ -23,9 +23,9 @@ from django_saml2_auth.views import signin as saml_login
 
 from data.forms import form_footer
 from emails.generators import DefaultLNLEmailGenerator
-from events import reports
+from events import office_hours, reports
 from events.crew import chiefs_of
-from events.models import Category, Event2019, Hours, OfficeHour, events_with_projection
+from events.models import Category, Event2019, Hours, events_with_projection
 from events.states import State
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
@@ -156,7 +156,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         chiefed = Event2019.objects.filter(pk__in=chiefs_of(self.get_object()).values('event'), kind__counts_in_stats=True)
         context['moviesccd'] = len(events_with_projection(list(chiefed.values_list('pk', flat=True))))
 
-        hours = OfficeHour.objects.filter(officer=u)
+        hours = office_hours.showing().filter(officer=u).order_by('day', 'hour_start')
         output = []
         for hour in hours:
             output.append((hour.get_day, hour.hour_start, hour.hour_end))

@@ -10,11 +10,12 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import entries
-from events.models import CalendarNote, CrewSignup, EventKind, OfficeHour
+from accounts.models import Officer
+from events.models import CalendarNote, CrewSignup, EventKind, OfficeHour, Term
 from events.states import State
 from meetings.models import Meeting, MeetingType
 
-from .generators import clear_academic_calendar, crew_row, Event2019Factory, LocationFactory, UserFactory
+from .generators import clear_academic_calendar, term_around, crew_row, Event2019Factory, LocationFactory, UserFactory
 
 HOUR = datetime.timedelta(hours=1)
 
@@ -101,12 +102,33 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(call.start, self.start - 3 * HOUR)
 
     def test_office_hours_fall_on_their_day_and_keep_their_hour(self):
-        OfficeHour.objects.create(officer=UserFactory.create(), day=3, location=LocationFactory.create(),
+        officer = UserFactory.create()
+        Officer.objects.create(user=officer, title='President')
+        term = Term.objects.create(term='B', year=2026, classes_start=datetime.date(2026, 10, 19),
+                                   classes_end=datetime.date(2026, 12, 11))
+        OfficeHour.objects.create(officer=officer, term=term, day=3, location=LocationFactory.create(),
                                   hour_start=datetime.time(13), hour_end=datetime.time(14))
         found = entries.office_hours(datetime.date(2026, 10, 25), datetime.date(2026, 11, 7))
         eastern = zoneinfo.ZoneInfo('America/New_York')
         self.assertEqual([entry.start.astimezone(eastern).strftime('%a %b %d %H') for entry in found],
                          ['Wed Oct 28 13', 'Wed Nov 04 13'])
+
+    def test_office_hours_are_only_on_their_terms_classes_and_only_for_exec(self):
+        officer, former = UserFactory.create(), UserFactory.create()
+        Officer.objects.create(user=officer, title='President')
+        a = Term.objects.create(term='A', year=2026, classes_start=datetime.date(2026, 8, 20),
+                                classes_end=datetime.date(2026, 10, 9))
+        b = Term.objects.create(term='B', year=2026, classes_start=datetime.date(2026, 10, 19),
+                                classes_end=datetime.date(2026, 12, 11))
+        for person, term, day in ((officer, a, 1), (officer, b, 2), (former, a, 1), (officer, None, 3)):
+            OfficeHour.objects.create(officer=person, term=term, day=day, location=LocationFactory.create(),
+                                      hour_start=datetime.time(13), hour_end=datetime.time(14))
+        found = entries.office_hours(datetime.date(2026, 9, 28), datetime.date(2026, 10, 25))
+        eastern = zoneinfo.ZoneInfo('America/New_York')
+        # A's Mondays until its classes end, nothing in fall break, then B's Tuesday
+        found.sort(key=lambda entry: entry.start)
+        self.assertEqual([entry.start.astimezone(eastern).strftime('%a %b %d') for entry in found],
+                         ['Mon Sep 28', 'Mon Oct 05', 'Tue Oct 20'])
 
     def test_my_calls(self):
         call = self.start - 4 * HOUR
@@ -168,8 +190,9 @@ class CalendarTests(ViewTestCase):
         self.assertEqual({row['title'] for row in rows if 'Setup' not in row['title']}, {'Gala', 'Training', 'Cancelled: Called off'})
         self.assertEqual(next(row for row in rows if row['title'] == 'Gala')['url'],
                          reverse('events:detail', args=[self.public.pk]))
-        OfficeHour.objects.create(officer=self.user, day=first.isoweekday() % 7, location=LocationFactory.create(),
-                                  hour_start=datetime.time(13), hour_end=datetime.time(14))
+        Officer.objects.create(user=self.user, title='President')
+        OfficeHour.objects.create(officer=self.user, term=term_around(timezone.localdate()), day=first.isoweekday() % 7,
+                                  location=LocationFactory.create(), hour_start=datetime.time(13), hour_end=datetime.time(14))
         self.assertNotIn('Office hours', self.client.get(url, ask).content.decode())
         self.assertIn('Office hours', self.client.get(url, dict(ask, hours=1)).content.decode())
         self.assertContains(self.feed('hours', self.client.get(reverse('events:calendar')).context['feeds'][0][1].split('/')[-2]),

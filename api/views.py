@@ -18,7 +18,8 @@ from drf_spectacular.utils import extend_schema_view, extend_schema, OpenApiPara
     OpenApiExample, inline_serializer
 
 from accounts.models import Officer
-from events.models import OfficeHour, Event2019, Location
+from events import office_hours
+from events.models import Event2019, Location
 from events.visibility import public
 from events.states import BEFORE_REVIEW
 from data.models import Notification, ResizedRedirect
@@ -73,7 +74,8 @@ class OfficerViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class HourViewSet(viewsets.ReadOnlyModelViewSet):
-    """ Use this endpoint to get a list of our office hours """
+    """Use this endpoint to get our officers' office hours: those of the officers on exec now, for the term whose classes
+    are on now, or between terms the next one to start."""
     serializer_class = HourSerializer
     authentication_classes = []
 
@@ -119,7 +121,7 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
     def get_queryset(self):
-        queryset = OfficeHour.objects.all().order_by('day', 'hour_start')
+        queryset = office_hours.showing().order_by('day', 'hour_start')
         officer = self.request.query_params.get('officer', None)
         day = self.request.query_params.get('day', None)
         location = self.request.query_params.get('location', None)

@@ -113,6 +113,11 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Reminds crew chiefs who owe a report, or whose event has no hours, the day after it and weekly for three weeks
      - Every day at 9 AM
      - ``events/jobs.py``
+   * - ``office-hours-reminders``
+     - On the first day of classes of A, B, C and D-Term, emails everyone on exec to set their office hours for it, and a
+       week later those who still have none
+     - Every day at 9 AM
+     - ``events/jobs.py``
    * - ``events-with-no-lead``
      - Emails the confirmed events in the next week with no crew chief: movies and other projection-only events to the
        Head Projectionist's list, the rest to the VP list

@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from data.jobs import daily, each, every, weekly
 from emails.generators import SurveyEmailGenerator
-from events import checkin, reports, surveys
+from events import checkin, office_hours as officehours, reports, surveys
 from events.live25 import LookupFailed, find_event_id
 from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder,
                            get_host, projection_only_events)
@@ -180,6 +180,29 @@ def report_reminders():
 
     sent = each(_owed(since), send)
     return _plural(sent, 'reminder') + ' sent.' if sent else ''
+
+
+@daily('office-hours-reminders', hour=9)
+def office_hours_reminders():
+    """On the first day of classes of A, B, C and D-Term, everyone on exec is asked to set their office hours for it, and
+    a week later anyone who still has none is asked again (``events/office_hours.py``). By email, since it is part of
+    the job."""
+    from events.models import Term
+    today = timezone.localdate()
+    again = today - datetime.timedelta(days=officehours.REMIND_AGAIN)
+    sent = 0
+    for term in Term.objects.filter(term__in=officehours.TERMS, classes_start__in=(today, again)):
+        people = officehours.officers()
+        if term.classes_start == again:
+            people = [person for person in people if not term.office_hours.filter(officer=person).exists()]
+        if people:
+            tell_now({person: ['email'] for person in people}, 'Set your office hours for %s' % term.code,
+                     '%s classes %s %s. Set your office hours for this term, so they show on the calendars and the '
+                     "club's website. Last term's don't carry over, but you can copy them.\n\n%s%s" % (
+                         term.get_term_display(), 'start' if term.classes_start == today else 'started',
+                         '%s %d' % (term.classes_start.strftime('%A, %B'), term.classes_start.day), get_host(), reverse('my:office-hours')))
+            sent += len(people)
+    return _plural(sent, 'officer') + ' reminded.' if sent else ''
 
 
 @every('close-events-with-no-bill', minutes=15)

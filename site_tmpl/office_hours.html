@@ -1,0 +1,25 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+
+{% block title %}{{ msg }} | Lens and Lights at WPI{% endblock %}
+{% block page_title %}{{ msg }}{% endblock %}
+{% block page_sub %}{% if term %}For {{ term.get_term_display }} {{ term.year }} ({{ term.code }}), {{ term.classes_start|date:"M j" }} to {{ term.classes_end|date:"M j" }}{% endif %}{% endblock %}
+{% block page_actions %}{% if earlier %}
+    <form method="post" action="">
+        {% csrf_token %}
+        <button type="submit" name="copy" value="1" class="btn btn-outline-secondary"><i class="bi bi-copy" aria-hidden="true"></i> Copy my {{ earlier.code }} hours</button>
+    </form>
+{% endif %}{% endblock %}
+
+{% block page %}
+    {% if not term %}
+        <p class="lnl-empty">No term is typed in for now or next, so there is nothing to set office hours for yet. An officer adds WPI's terms in the admin, under Terms.</p>
+    {% else %}
+        <p>Each term has its own office hours. These show on the calendars and the club's website on each day of {{ term.code }}'s classes, while you are on exec.{% if not on_exec %} You aren't on exec now, so they won't show.{% endif %}</p>
+        <form method="post" action="" class="lnl-form-inline">
+            {% csrf_token %}
+            {% formset_table formset %}
+            <div class="form-actions"><input name="save" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"></div>
+        </form>
+    {% endif %}
+{% endblock %}

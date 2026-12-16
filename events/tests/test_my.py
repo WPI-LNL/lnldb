@@ -7,9 +7,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from model_bakery import baker
 
 from data.tests.util import ViewTestCase
-from ..models import OfficeHour, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer
+from ..models import OfficeHour, Term, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer
 from .generators import mark, UserFactory, EventFactory, OrgFactory, LeadFactory, Event2019Factory, ServiceFactory, \
-    LocationFactory
+    LocationFactory, clear_academic_calendar, term_around
 
 logging.disable(logging.WARNING)
 
@@ -360,7 +360,8 @@ class MyViewTest(ViewTestCase):
         url, location = reverse("my:office-hours"), LocationFactory.create(setup_only=True)
         self.assertOk(self.client.get(url), 403)
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
-        theirs = OfficeHour.objects.create(officer=UserFactory.create(), day=2, location=location,
+        theirs = OfficeHour.objects.create(officer=UserFactory.create(), term=term_around(timezone.localdate()), day=2,
+                                           location=location,
                                            hour_start=datetime.time(8), hour_end=datetime.time(9))
         for extra in ({}, {"form-0-DELETE": "on"}):
             self.client.post(url, dict({
@@ -372,9 +373,9 @@ class MyViewTest(ViewTestCase):
     def test_office_hours(self):
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
         location = LocationFactory.create(name="Test Location", setup_only=True)
-        hour = OfficeHour.objects.create(officer=self.user, day=2, location=location, hour_start=timezone.now().time(),
-                                         hour_end=timezone.now().time())
-        hour.save()
+        term = term_around(timezone.localdate())
+        OfficeHour.objects.create(officer=self.user, term=term, day=2, location=location,
+                                  hour_start=timezone.now().time(), hour_end=timezone.now().time())
         res = self.client.get(reverse("my:office-hours"))
         self.assertOk(res)
 
@@ -398,6 +399,31 @@ class MyViewTest(ViewTestCase):
 
         self.assertRedirects(self.client.post(reverse("my:office-hours"), valid_data),
                              reverse("accounts:detail", args=[self.user.pk]))
+        self.assertEqual(OfficeHour.objects.get(day=1).term, term)
+
+    def test_office_hours_copy_from_the_last_term(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
+        location = LocationFactory.create(setup_only=True)
+        term = term_around(timezone.localdate())
+        before = term.classes_start - datetime.timedelta(days=200)
+        last = Term.objects.create(term='D', year=before.year, classes_start=before,
+                                   classes_end=before + datetime.timedelta(days=50))
+        OfficeHour.objects.create(officer=self.user, term=last, day=2, location=location,
+                                  hour_start=datetime.time(10), hour_end=datetime.time(11))
+        url = reverse("my:office-hours")
+        self.assertEqual(self.client.get(url).context['earlier'], last)
+        self.client.post(url, {'copy': '1'})
+        copied, = OfficeHour.objects.filter(term=term)
+        self.assertEqual((copied.officer, copied.day, copied.hour_start), (self.user, 2, datetime.time(10)))
+        # With hours set for this term, there is nothing to copy
+        self.assertIsNone(self.client.get(url).context['earlier'])
+        self.client.post(url, {'copy': '1'})
+        self.assertEqual(OfficeHour.objects.filter(term=term).count(), 1)
+
+    def test_office_hours_with_no_term(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
+        clear_academic_calendar()
+        self.assertContains(self.client.get(reverse("my:office-hours")), "No term is typed in")
 
     def test_get_day(self):
         location = LocationFactory.create(setup_only=True)

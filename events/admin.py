@@ -287,6 +287,14 @@ class CalendarNoteAdmin(admin.ModelAdmin):
         messages.success(request, "Copied %d notes a year forward. Check their dates against WPI's calendar." % made)
 
 
+class OfficeHourAdmin(admin.ModelAdmin):
+    """Every officer's office hours, by term. Officers set their own on the Office hours page."""
+    list_display = ('officer', 'term', 'day', 'hour_start', 'hour_end', 'location')
+    list_filter = ('term',)
+    search_fields = ('officer__first_name', 'officer__last_name', 'officer__username')
+    raw_id_fields = ('officer',)
+
+
 class TermAdmin(admin.ModelAdmin):
     """WPI's terms, typed in once a year from its academic calendar. Which term each day counts in, breaks included, is
     worked out from these (``events/terms.py``)."""
@@ -378,7 +386,7 @@ admin.site.register(models.Vendor, VendorAdmin)
 admin.site.register(models.PostEventSurvey, ReadOnlyAdmin)
 admin.site.register(models.SurveyResponse, ReadOnlyAdmin)
 admin.site.register(models.SurveyQuestion, SurveyQuestionAdmin)
-admin.site.register(models.OfficeHour)
+admin.site.register(models.OfficeHour, OfficeHourAdmin)
 admin.site.register(models.Pricelist, PricelistAdmin)
 admin.site.register(models.Fee)
 admin.site.register(models.Discount)

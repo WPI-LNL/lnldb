@@ -3,7 +3,7 @@ The calendar
 ============
 
 `Events` > `Calendar` has LNL's events, meetings and academic days together. An event that was called off stays, marked
-*Cancelled*, and one LNL isn't doing is there too if an officer kept it on the calendar. Tick `Office hours` to see who is in when.
+*Cancelled*, and one LNL isn't doing is there too if an officer kept it on the calendar. Tick `Office hours` to see which officers are in when.
 Officers can tick `Undecided and hidden events` to see what hasn't been confirmed yet. Ticking a box keeps the calendar
 where you are, and the address remembers the month and view, so reloading or sharing the link opens the same place.
 
@@ -27,6 +27,15 @@ An event between terms counts in the term that just ended: fall break is A, Dece
 socials), spring break is C and commencement is D. Two exceptions: the weeks before A, from the day after E-Term 2 ends,
 are A, so orientation is A; and January is C. Hover over the tag to see whether an event is before or after classes.
 An event outside the terms typed in so far has no term, so put each year in, E-Terms included, when WPI publishes it.
+
+Office hours
+------------
+
+Officers set office hours for each term under the account menu's `Office hours`, and get an email on the first day of
+classes of A, B, C and D-Term asking them to. Last term's don't carry over: if you have none yet, `Copy my B26 hours` (or
+whichever term you last had) fills them in to change. Between terms, the page sets the next term's. Your hours show on the
+calendar and the club's website on each day of that term's classes, and only while you're on exec. Anyone still without
+hours a week into the term gets a second email.
 
 In your own calendar app
 ------------------------

@@ -53,6 +53,9 @@ kind is for.
 
 **Last year's event is the start of this year's.** Open it and choose `More` > `Duplicate`. See :doc:`duplicating`.
 
+**Office hours are set each term.** You get an email on the first day of classes; `Copy my hours` brings last term's
+over. Only people on exec now are shown. See :doc:`calendar`.
+
 Questions people ask
 --------------------
 

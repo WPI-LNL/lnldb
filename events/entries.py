@@ -19,9 +19,9 @@ from dataclasses import dataclass
 from django.db.models import Q
 from django.utils import timezone
 
-from events import terms
+from events import office_hours as officehours, terms
 from events.crew import calls_of
-from events.models import BaseEvent, CalendarNote, EventOccurrence, OfficeHour, get_host
+from events.models import BaseEvent, CalendarNote, EventOccurrence, get_host
 from events.states import State
 from events.visibility import LISTED, Visibility, public, visible_to
 
@@ -81,17 +81,13 @@ def meetings(first=None):
 
 
 def office_hours(first, last):
-    """Each weekly slot on every day it falls between two dates."""
+    """Each weekly slot of someone on exec, on every day of its term's classes between two dates."""
     found = []
-    for slot in OfficeHour.objects.select_related('officer', 'location'):
-        # A slot's days start from Sunday, and Python's from Monday
-        day = first + datetime.timedelta(days=(slot.day - 1 - first.weekday()) % 7)
-        while day <= last:
-            start, end = (timezone.make_aware(datetime.datetime.combine(day, moment))
-                          for moment in (slot.hour_start, slot.hour_end))
-            found.append(Entry('Office hours: %s' % slot.officer.get_full_name(), start, end, str(slot.location),
-                               'officehour%d-%s' % (slot.pk, day), '/'))
-            day += datetime.timedelta(days=7)
+    for slot, day in officehours.between(first, last):
+        start, end = (timezone.make_aware(datetime.datetime.combine(day, moment))
+                      for moment in (slot.hour_start, slot.hour_end))
+        found.append(Entry('Office hours: %s' % slot.officer.get_full_name(), start, end, str(slot.location),
+                           'officehour%d-%s' % (slot.pk, day), '/'))
     return found
 
 

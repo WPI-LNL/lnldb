@@ -2476,15 +2476,18 @@ DAYS_OF_WEEK = (
 
 
 class OfficeHour(models.Model):
-    """One weekly office hours slot for an officer. The club's website reads these through the API."""
+    """One weekly office hours slot for an officer, in one term. It shows on the calendars and the club's website (through
+    the API) only on its term's days of classes, and only while its officer is on exec (``events/office_hours.py``). One
+    with no term never shows."""
     officer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    term = models.ForeignKey(Term, on_delete=models.PROTECT, null=True, blank=True, related_name='office_hours')
     day = models.IntegerField(choices=DAYS_OF_WEEK)
     hour_start = models.TimeField(auto_now=False, auto_now_add=False, verbose_name="Start Time")
     hour_end = models.TimeField(auto_now=False, auto_now_add=False, verbose_name="End Time")
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="office_hours")
 
     def __str__(self):
-        return self.officer.first_name + " " + self.officer.last_name + " - " + self.get_day_display()
+        return '%s - %s%s' % (self.officer.get_full_name(), self.get_day_display(), ', %s' % self.term if self.term else '')
 
     @property
     def get_day(self):

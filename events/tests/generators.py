@@ -198,3 +198,12 @@ def clear_academic_calendar():
     CalendarNote.objects.all().delete()
     Term.objects.all().delete()
     terms.forget()
+
+
+def term_around(day, letter='A', before=10, after=30):
+    """Take away the seeded terms and make one whose classes run from ``before`` days before ``day`` to ``after`` days
+    after it, so a test doesn't depend on today's date."""
+    from events.models import Term
+    clear_academic_calendar()
+    start = day - timedelta(days=before)
+    return Term.objects.create(term=letter, year=start.year, classes_start=start, classes_end=day + timedelta(days=after))

@@ -18,6 +18,7 @@ Events are what LNL is asked to do and everything recorded about doing it: the r
 - `reports.py`: who owes a crew chief report. `views/reports.py`: writing them, crew notes and reminders. `reminders.py`: sending one.
 - `views/flow.py`: details, hours, the event page (`viewevent`, template `uglydetail.html`), and the client's Workday form. `jobs.py`: the scheduled jobs.
 - `views/mkedrm.py`: New and Edit (one view, `eventnew`). `views/copies.py`: Duplicate. `views/list.py`: the event list. `views/my.py`: `/my/` pages. `views/orgs.py`: clients. `views/indices.py` and `home.py`: Home.
+- `office_hours.py`: officers' office hours, one set per term, and who shows (only people on exec). The calendars, the profile page and the API all ask it.
 - `terms.py`: WPI's terms, which term a day counts in (breaks included), and the terms and breaks on calendars. Ask `terms.term_for`, never compare dates to term letters yourself.
 - `perms.py`: the object permission rules. `entries.py`: what goes on each calendar. `cal.py`: the feeds, calendar JSON and invites drawn from it. `signals.py`: the "you're on the crew" notice.
 
