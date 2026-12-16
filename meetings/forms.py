@@ -29,21 +29,39 @@ REPEAT_CHOICES = (('', 'Does not repeat'), ('1', 'Every week'), ('2', 'Every 2 w
 
 def meeting_defaults():
     """
-    What a new meeting of each type usually looks like, from that type's most
-    recent meeting: start time, length in minutes and room. The form fills these
-    in when a type is picked, so a weekly GBM is two clicks, not six fields.
+    What a new meeting of each type usually looks like, so a weekly GBM is two
+    clicks, not six fields. For each type: the start time, length in minutes and
+    room of its most recent meeting, and ``terms``, its weekly meeting in each term
+    from the last one on (``TermMeeting``: the term's days of classes, weekday,
+    start, length and room). The form uses the term the date falls in, if the type
+    has one there, and the last meeting otherwise.
     """
     out = {}
+    since = timezone.localdate() - datetime.timedelta(days=120)
+    rows = TermMeeting.objects.filter(term__classes_end__gte=since, meeting_type__archived=False) \
+        .select_related('term').order_by('term__classes_start')
+    by_type = {}
+    for row in rows:
+        by_type.setdefault(row.meeting_type_id, []).append({
+            'first': row.term.classes_start.isoformat(), 'last': row.term.classes_end.isoformat(), 'day': row.day,
+            'start': row.start.strftime('%H:%M'), 'location': str(row.location_id or ''),
+            'minutes': int((datetime.datetime.combine(datetime.date.min, row.end) -
+                            datetime.datetime.combine(datetime.date.min, row.start)).total_seconds() // 60),
+        })
     for kind in MeetingType.objects.filter(archived=False):
         last = Meeting.objects.filter(meeting_type=kind).order_by('-datetime').first()
-        if last is None:
+        terms = by_type.get(kind.pk, [])
+        if last is None and not terms:
             continue
-        start = timezone.localtime(last.datetime)
-        out[str(kind.pk)] = {
-            'start': start.strftime('%H:%M'),
-            'minutes': max(int(last.duration.total_seconds() // 60), 15) if last.duration else 60,
-            'location': str(last.location_id or ''),
-        }
+        entry = {'terms': terms}
+        if last is not None:
+            start = timezone.localtime(last.datetime)
+            entry.update({
+                'start': start.strftime('%H:%M'),
+                'minutes': max(int(last.duration.total_seconds() // 60), 15) if last.duration else 60,
+                'location': str(last.location_id or ''),
+            })
+        out[str(kind.pk)] = entry
     return out
 
 

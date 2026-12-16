@@ -1,16 +1,22 @@
 """The Secretary's *Terms and meetings*, a view of the Secretary tab beside *Membership*: one academic year's terms with
 each term's weekly meetings and calendar notes, the rooms still to book, and the pages that change them: a term's days
-of classes, a new academic year's terms, and a term's weekly meetings (``meetings/terms.py``).
+of classes, a new academic year's terms, a term's weekly meetings (``meetings/terms.py``), making a weekly meeting's
+meetings for the whole term, and moving those not changed by hand when its day, time or room changes.
 
 Seeing it needs the Secretary tab's permission (``accounts.change_membership``). Changing anything needs the officers'
 permission to edit terms (``events.change_term``) as well, and adding a year ``events.add_term`` too. Someone with only
-the terms permission still has the Django admin, as before.
+the terms permission still has the Django admin, as before. Making meetings needs ``meetings.create_mtg`` too, and
+moving them ``meetings.edit_mtg``.
 """
+import datetime
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.forms import modelformset_factory
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.urls import reverse
 
 from events import terms
@@ -20,6 +26,7 @@ from helpers.revision import set_revision_comment
 from meetings import terms as meeting_terms
 from meetings.forms import BaseTermMeetingFormSet, TermMeetingForm
 from meetings.models import TermMeeting
+from meetings.views import invite_failure_message, send_invites
 
 EDIT_TERMS = ('accounts.change_membership', 'events.change_term')
 
@@ -49,6 +56,7 @@ def terms_page(request):
         'has_year_after': terms.terms_of_year(year + 1).exists(),
         'to_book': to_book, 'typed_in_to': typed_in_to,
         'may_edit_terms': user.has_perm('events.change_term'),
+        'may_make': user.has_perm('events.change_term') and user.has_perm('meetings.create_mtg'),
         'may_add_terms': user.has_perm('events.change_term') and user.has_perm('events.add_term'),
         'may_add_notes': user.has_perm('events.add_calendarnote'),
         'may_edit_notes': user.has_perm('events.change_calendarnote'),
@@ -111,12 +119,87 @@ def term_meetings(request, pk):
     formset_class = modelformset_factory(TermMeeting, form=TermMeetingForm, formset=BaseTermMeetingFormSet,
                                          extra=max(len(initial), 1), can_delete=True)
     formset = formset_class(request.POST or None, queryset=rows, initial=initial, prefix='meetings')
+    before = {row.pk: meeting_terms.snapshot(row) for row in rows}
     if request.method == 'POST' and formset.is_valid():
         set_revision_comment("Changed the term's meetings", None)
         for form in formset.forms:
             form.instance.term = term
         formset.save()
         messages.success(request, "Saved %s's meetings." % term.code)
+        changed = {str(row.pk): before[row.pk] for row in TermMeeting.objects.filter(pk__in=before)
+                   if meeting_terms.moved(before[row.pk], row)
+                   and meeting_terms.moves(row, before[row.pk]).to_move}
+        if changed:
+            request.session[MOVES_KEY] = changed
+            return HttpResponseRedirect(reverse('accounts:secretary-term-move', args=[term.pk]))
         return HttpResponseRedirect(back_to(term))
     return render(request, 'secretary_term_meetings.html', {
         'formset': formset, 'term': term, 'source': source, 'copying': copying, 'back': back_to(term)})
+
+
+#: Where the rows' day, times and room before a save wait for the page that offers to move their meetings.
+MOVES_KEY = 'secretary-term-moves'
+
+
+@login_required
+@permission_required(EDIT_TERMS + ('meetings.create_mtg',), raise_exception=True)
+def make_meetings(request, pk):
+    """Make one weekly meeting's meetings for its whole term: a preview of every week, ticked unless it is past or
+    already has that meeting, with the calendar notes on each day beside it; then the ticked ones, each with its
+    invite. Any of them can be changed afterwards like any meeting."""
+    row = get_object_or_404(TermMeeting.objects.select_related('term', 'meeting_type', 'location'), pk=pk)
+    back = back_to(row.term)
+    if request.method == 'POST':
+        days = []
+        for value in request.POST.getlist('on'):
+            try:
+                days.append(datetime.date.fromisoformat(value))
+            except ValueError:
+                continue
+        days = [day for day in days if day in set(meeting_terms.days_of(row))]
+        if not days:
+            messages.info(request, "Nothing was made: no week was ticked.")
+            return HttpResponseRedirect(back)
+        made = meeting_terms.make(row, days)
+        failed = send_invites(made)
+        if failed:
+            messages.warning(request, invite_failure_message(made, failed))
+        if made:
+            messages.success(request, "Made %d %s meeting%s for %s, %s to %s." % (
+                len(made), row.meeting_type, '' if len(made) == 1 else 's', row.term.code,
+                _day(made[0]), _day(made[-1])))
+        else:
+            messages.info(request, "Nothing was made: those weeks already have the meeting.")
+        return HttpResponseRedirect(back)
+    return render(request, 'secretary_make_meetings.html', {
+        'row': row, 'weeks': meeting_terms.weeks(row), 'back': back})
+
+
+@login_required
+@permission_required(EDIT_TERMS + ('meetings.edit_mtg',), raise_exception=True)
+def move_meetings(request, pk):
+    """After a term's meetings were saved with a new day, time or room: the meetings yet to come that were made from
+    them and are still as they were, to move with them, and those someone changed by hand, which stay. Moving sends
+    each moved meeting's update to its invitees."""
+    term = get_object_or_404(Term, pk=pk)
+    back = back_to(term)
+    waiting = request.session.get(MOVES_KEY) or {}
+    rows = TermMeeting.objects.filter(term=term, pk__in=[int(key) for key in waiting]).select_related(
+        'meeting_type', 'location')
+    found = [meeting_terms.moves(row, waiting[str(row.pk)]) for row in rows]
+    found = [each for each in found if each.to_move]
+    if request.method == 'POST' or not found:
+        request.session.pop(MOVES_KEY, None)
+        if request.method == 'POST' and 'move' in request.POST and found:
+            done = [meeting for each in found for meeting in meeting_terms.move(each)]
+            failed = send_invites(done, is_update=True)
+            if failed:
+                messages.warning(request, "The calendar updates for %d meeting%s could not be sent. The meetings are "
+                                          "moved." % (len(failed), '' if len(failed) == 1 else 's'))
+            messages.success(request, "Moved %d meeting%s." % (len(done), '' if len(done) == 1 else 's'))
+        return HttpResponseRedirect(back)
+    return render(request, 'secretary_move_meetings.html', {'term': term, 'found': found, 'back': back})
+
+
+def _day(meeting):
+    return date_format(timezone.localtime(meeting.datetime).date(), 'M j')

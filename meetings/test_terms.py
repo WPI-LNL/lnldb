@@ -1,8 +1,10 @@
 """Each term's weekly meetings: how a row reads, the rooms still to book, and a year's terms on the Secretary page."""
 import datetime
+from unittest import mock
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from events import terms as event_terms
 from events.models import CalendarNote, Term
@@ -20,8 +22,7 @@ def term(letter, start, end, year=None):
 
 class TermMeetingTests(TestCase):
     def setUp(self):
-        clear_academic_calendar()
-        self.addCleanup(event_terms.forget)
+        clear_academic_calendar(self)
         self.term = term('A', D(2026, 8, 20), D(2026, 10, 9))
         self.gbm = MeetingType.objects.create(name='General', public_name='General Body Meetings (GBMs)')
 
@@ -45,8 +46,7 @@ class TermMeetingTests(TestCase):
 
 class RoomsToBookTests(TestCase):
     def setUp(self):
-        clear_academic_calendar()
-        self.addCleanup(event_terms.forget)
+        clear_academic_calendar(self)
         self.a = term('A', D(2026, 8, 20), D(2026, 10, 9))
         self.b = term('B', D(2026, 10, 19), D(2026, 12, 11))
         self.c = term('C', D(2027, 1, 13), D(2027, 3, 5))
@@ -114,8 +114,7 @@ class RoomsToBookTests(TestCase):
 
 class YearTests(TestCase):
     def setUp(self):
-        clear_academic_calendar()
-        self.addCleanup(event_terms.forget)
+        clear_academic_calendar(self)
         self.a = term('A', D(2026, 8, 20), D(2026, 10, 9))
         self.b = term('B', D(2026, 10, 19), D(2026, 12, 11))
         self.c = term('C', D(2027, 1, 13), D(2027, 3, 5))
@@ -147,3 +146,112 @@ class YearTests(TestCase):
         self.assertEqual(cards['A26'].notes, [wellness])
         # A day in winter break counts in B-Term, so its note is on B's card.
         self.assertEqual(cards['B26'].notes, [winter])
+
+
+class MakingMeetingsTests(TestCase):
+    """Making a weekly meeting's meetings for its term, and moving those still as they were when the row changes."""
+
+    def setUp(self):
+        clear_academic_calendar(self)
+        # Classes Thursday Aug 20 to Friday Oct 9, 2026.
+        self.term = term('A', D(2026, 8, 20), D(2026, 10, 9))
+        self.gbm = MeetingType.objects.create(name='General', public_name='GBMs')
+        self.room = LocationFactory(name='Room 219', available_for_meetings=True)
+        self.other_room = LocationFactory(name='Room 116', available_for_meetings=True)
+        self.row = TermMeeting.objects.create(term=self.term, meeting_type=self.gbm, day=3, start=T(17), end=T(18),
+                                              location=self.room)
+
+    def test_the_days_are_the_terms_wednesdays(self):
+        days = terms.days_of(self.row)
+        self.assertEqual((days[0], days[-1], len(days)), (D(2026, 8, 26), D(2026, 10, 7), 7))
+        self.assertTrue(all(day.weekday() == 2 for day in days))
+
+    def test_the_preview_shows_notes_past_weeks_and_meetings_already_made(self):
+        note = CalendarNote.objects.create(title='Wellness Day', start=D(2026, 9, 9), end=D(2026, 9, 9))
+        made = terms.make(self.row, [D(2026, 9, 16)])[0]
+        weeks = {week.day: week for week in terms.weeks(self.row, today=D(2026, 9, 1))}
+        self.assertFalse(weeks[D(2026, 8, 26)].ticked)
+        self.assertTrue(weeks[D(2026, 8, 26)].past)
+        # A day with a note stays ticked: the Secretary decides.
+        self.assertEqual(weeks[D(2026, 9, 9)].notes, [note])
+        self.assertTrue(weeks[D(2026, 9, 9)].ticked)
+        self.assertEqual(weeks[D(2026, 9, 16)].already, made)
+        self.assertFalse(weeks[D(2026, 9, 16)].ticked)
+
+    def test_making_sets_the_rows_time_room_and_length_and_never_makes_one_twice(self):
+        made = terms.make(self.row, [D(2026, 9, 2), D(2026, 9, 9)])
+        self.assertEqual(len(made), 2)
+        first = made[0]
+        self.assertEqual(timezone.localtime(first.datetime).replace(tzinfo=None), datetime.datetime(2026, 9, 2, 17))
+        self.assertEqual((first.duration, first.location, first.term_meeting), (datetime.timedelta(hours=1), self.room,
+                                                                                self.row))
+        self.assertEqual(terms.make(self.row, [D(2026, 9, 2), D(2026, 9, 16)])[0].datetime.date(), D(2026, 9, 16))
+        self.assertEqual(self.row.made.count(), 3)
+
+    def test_a_change_moves_only_meetings_to_come_still_as_they_were(self):
+        made = terms.make(self.row, terms.days_of(self.row))
+        before = terms.snapshot(self.row)
+        # One moved by hand to another room; one already past.
+        by_hand = made[3]
+        by_hand.location = self.other_room
+        by_hand.save()
+        now = timezone.make_aware(datetime.datetime(2026, 9, 3, 12))
+        self.row.day, self.row.start, self.row.end, self.row.location = 1, T(17, 30), T(18, 30), self.other_room
+        self.row.save()
+        self.assertTrue(terms.moved(before, self.row))
+        found = terms.moves(self.row, before, now=now)
+        self.assertEqual(found.left, [by_hand])
+        self.assertEqual(len(found.to_move), 4)
+        meeting, start = found.to_move[0]
+        self.assertEqual(meeting, made[2])
+        # Wednesday Sep 9 moves to Monday Sep 7 of the same week.
+        self.assertEqual(timezone.localtime(start).replace(tzinfo=None), datetime.datetime(2026, 9, 7, 17, 30))
+        terms.move(found)
+        meeting.refresh_from_db()
+        self.assertEqual((timezone.localtime(meeting.datetime).replace(tzinfo=None), meeting.location),
+                         (datetime.datetime(2026, 9, 7, 17, 30), self.other_room))
+        made[0].refresh_from_db()
+        self.assertEqual(timezone.localtime(made[0].datetime).date(), D(2026, 8, 26))
+
+    def test_the_meeting_form_offers_the_terms_weekly_meeting(self):
+        from meetings.forms import meeting_defaults
+        with mock.patch('meetings.forms.timezone.localdate', return_value=D(2026, 9, 1)):
+            entry = meeting_defaults()[str(self.gbm.pk)]
+        self.assertEqual(entry['terms'], [{'first': '2026-08-20', 'last': '2026-10-09', 'day': 3, 'start': '17:00',
+                                           'location': str(self.room.pk), 'minutes': 60}])
+        self.assertNotIn('start', entry)
+
+
+class WelcomeEmailTests(TestCase):
+    """The welcome email takes the term's public meetings, and says where to look when none are set."""
+
+    def setUp(self):
+        clear_academic_calendar(self)
+        today = timezone.localdate()
+        self.term = term('B', today - datetime.timedelta(days=5), today + datetime.timedelta(days=30))
+        self.gbm = MeetingType.objects.create(name='Weekly', public_name='General Body Meetings (GBMs)')
+        self.room = LocationFactory(name='Room 219', available_for_meetings=True)
+
+    def render(self):
+        from django.template.loader import render_to_string
+        context = {'new_member': 'Sam', 'meetings': terms.public_meetings()}
+        return (render_to_string('emails/email_welcome.txt', context),
+                render_to_string('emails/email_welcome.html', context))
+
+    def test_it_lists_the_terms_meetings(self):
+        TermMeeting.objects.create(term=self.term, meeting_type=self.gbm, day=3, start=T(17), end=T(18),
+                                   location=self.room)
+        text, html = self.render()
+        self.assertIn('- General Body Meetings (GBMs): Wednesdays, 5 to 6 PM in Room 219\n', text)
+        self.assertIn('<strong>General Body Meetings (GBMs)</strong>: Wednesdays, 5 to 6 PM in Room 219', html)
+
+    def test_a_room_not_booked_yet_is_to_be_announced(self):
+        TermMeeting.objects.create(term=self.term, meeting_type=self.gbm, day=3, start=T(17), end=T(18))
+        text, _ = self.render()
+        self.assertIn('Wednesdays, 5 to 6 PM, room to be announced', text)
+
+    def test_with_nothing_set_it_points_to_the_website(self):
+        text, html = self.render()
+        self.assertIn('Meetings: the days, times and rooms are on our website at https://lnl.wpi.edu/contact', text)
+        self.assertIn('lnl.wpi.edu/contact', html)
+        self.assertNotIn('AK 219', text)

@@ -360,7 +360,7 @@ class MyViewTest(ViewTestCase):
         url, location = reverse("my:office-hours"), LocationFactory.create(setup_only=True)
         self.assertOk(self.client.get(url), 403)
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
-        theirs = OfficeHour.objects.create(officer=UserFactory.create(), term=term_around(timezone.localdate()), day=2,
+        theirs = OfficeHour.objects.create(officer=UserFactory.create(), term=term_around(timezone.localdate(), test=self), day=2,
                                            location=location,
                                            hour_start=datetime.time(8), hour_end=datetime.time(9))
         for extra in ({}, {"form-0-DELETE": "on"}):
@@ -373,7 +373,7 @@ class MyViewTest(ViewTestCase):
     def test_office_hours(self):
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
         location = LocationFactory.create(name="Test Location", setup_only=True)
-        term = term_around(timezone.localdate())
+        term = term_around(timezone.localdate(), test=self)
         OfficeHour.objects.create(officer=self.user, term=term, day=2, location=location,
                                   hour_start=timezone.now().time(), hour_end=timezone.now().time())
         res = self.client.get(reverse("my:office-hours"))
@@ -404,7 +404,7 @@ class MyViewTest(ViewTestCase):
     def test_office_hours_copy_from_the_last_term(self):
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
         location = LocationFactory.create(setup_only=True)
-        term = term_around(timezone.localdate())
+        term = term_around(timezone.localdate(), test=self)
         before = term.classes_start - datetime.timedelta(days=200)
         last = Term.objects.create(term='D', year=before.year, classes_start=before,
                                    classes_end=before + datetime.timedelta(days=50))
@@ -422,7 +422,7 @@ class MyViewTest(ViewTestCase):
 
     def test_office_hours_with_no_term(self):
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         self.assertContains(self.client.get(reverse("my:office-hours")), "No term is typed in")
 
     def test_get_day(self):

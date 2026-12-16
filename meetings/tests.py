@@ -466,7 +466,7 @@ class MeetingFormTest(ViewTestCase):
         models.Meeting.objects.create(meeting_type=self.gbm, location=self.room, duration=datetime.timedelta(minutes=45),
                                       datetime=timezone.make_aware(datetime.datetime(2026, 12, 2, 20, 0)))
         self.assertEqual(meeting_defaults()[str(self.gbm.pk)],
-                         {'start': '20:00', 'minutes': 45, 'location': str(self.room.pk)})
+                         {'start': '20:00', 'minutes': 45, 'location': str(self.room.pk), 'terms': []})
 
     def test_edit_shows_times_and_keeps_them(self):
         m = models.Meeting.objects.create(meeting_type=self.gbm, duration=datetime.timedelta(hours=2),

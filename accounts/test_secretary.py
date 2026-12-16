@@ -5,9 +5,9 @@ from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.urls import reverse
+from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from events import terms
 from events.models import CalendarNote, Term
 from events.tests.generators import LocationFactory, clear_academic_calendar
 from meetings.models import MeetingType, TermMeeting
@@ -19,8 +19,7 @@ T = datetime.time
 class SecretaryTermsTests(ViewTestCase):
     def setUp(self):
         super().setUp()
-        clear_academic_calendar()
-        self.addCleanup(terms.forget)
+        clear_academic_calendar(self)
         self.a = Term.objects.create(term='A', year=2026, classes_start=D(2026, 8, 20), classes_end=D(2026, 10, 9))
         self.b = Term.objects.create(term='B', year=2026, classes_start=D(2026, 10, 19), classes_end=D(2026, 12, 11))
         self.gbm = MeetingType.objects.create(name='Weekly', public_name='General Body Meetings (GBMs)', public_order=1)
@@ -167,3 +166,73 @@ class SecretaryTermsTests(ViewTestCase):
             'notes-0-audience': 'public'})
         self.assertRedirects(response, back, fetch_redirect_response=False)
         self.assertTrue(CalendarNote.objects.filter(title='Wellness Day').exists())
+
+
+class MakingMeetingsPageTests(ViewTestCase):
+    """Making a term's weekly meetings from Terms and meetings, and moving them after a change."""
+
+    def setUp(self):
+        super().setUp()
+        clear_academic_calendar(self)
+        # A term far enough ahead that none of it is past.
+        self.term = Term.objects.create(term='C', year=2030, classes_start=D(2030, 1, 14), classes_end=D(2030, 3, 8))
+        self.gbm = MeetingType.objects.create(name='Weekly', public_name='GBMs')
+        self.room = LocationFactory(name='Room 219', available_for_meetings=True)
+        self.other = LocationFactory(name='Room 116', available_for_meetings=True)
+        self.row = TermMeeting.objects.create(term=self.term, meeting_type=self.gbm, day=3, start=T(17), end=T(18),
+                                              location=self.room)
+        for codename in ('change_membership', 'change_term', 'create_mtg', 'edit_mtg'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+
+    def test_making_needs_permission_to_add_meetings(self):
+        self.user.user_permissions.remove(Permission.objects.get(codename='create_mtg'))
+        self.assertOk(self.client.get(reverse('accounts:secretary-make-meetings', args=[self.row.pk])), 403)
+
+    def test_the_card_offers_to_make_them_then_counts_them(self):
+        url = reverse('accounts:secretary-make-meetings', args=[self.row.pk])
+        page = self.client.get(reverse('accounts:secretary-terms'), {'year': 2029})
+        self.assertContains(page, url)
+        self.assertContains(page, "Make this term's meetings")
+        self.client.post(url, {'on': ['2030-01-16', '2030-01-23']})
+        self.assertContains(self.client.get(reverse('accounts:secretary-terms'), {'year': 2029}), '2 of 8 made')
+
+    def test_making_the_ticked_weeks(self):
+        url = reverse('accounts:secretary-make-meetings', args=[self.row.pk])
+        response = self.client.get(url)
+        self.assertEqual(len(response.context['weeks']), 8)
+        response = self.client.post(url, {'on': ['2030-01-16', '2030-01-23', '2030-01-17', 'nonsense']})
+        self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2029#term-C30',
+                             fetch_redirect_response=False)
+        # A Thursday isn't one of the row's days, so it is left out.
+        self.assertEqual(sorted(m.datetime.date() for m in self.row.made.all()), [D(2030, 1, 16), D(2030, 1, 23)])
+
+    def save_row(self, **changes):
+        row = {'meeting_type': self.gbm.pk, 'day': '3', 'start': '17:00', 'end': '18:00', 'location': self.room.pk,
+               'id': self.row.pk}
+        row.update(changes)
+        data = {'meetings-TOTAL_FORMS': '1', 'meetings-INITIAL_FORMS': '1', 'meetings-MIN_NUM_FORMS': '0',
+                'meetings-MAX_NUM_FORMS': '1000'}
+        data.update({'meetings-0-%s' % key: value for key, value in row.items()})
+        return self.client.post(reverse('accounts:secretary-term-meetings', args=[self.term.pk]), data)
+
+    def test_a_new_room_offers_to_move_the_meetings_and_moves_them(self):
+        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]),
+                         {'on': ['2030-01-16', '2030-01-23']})
+        response = self.save_row(location=self.other.pk)
+        move_url = reverse('accounts:secretary-term-move', args=[self.term.pk])
+        self.assertRedirects(response, move_url, fetch_redirect_response=False)
+        self.assertContains(self.client.get(move_url), '2 meetings still at the old day, time and room will move')
+        self.client.post(move_url, {'move': '1'})
+        self.assertEqual(set(self.row.made.values_list('location', flat=True)), {self.other.pk})
+
+    def test_leaving_them_changes_nothing(self):
+        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2030-01-16']})
+        self.save_row(start='18:00', end='19:00')
+        self.client.post(reverse('accounts:secretary-term-move', args=[self.term.pk]), {'leave': '1'})
+        self.assertEqual(timezone.localtime(self.row.made.get().datetime).hour, 17)
+
+    def test_saving_without_a_change_goes_straight_back(self):
+        self.client.post(reverse('accounts:secretary-make-meetings', args=[self.row.pk]), {'on': ['2030-01-16']})
+        response = self.save_row()
+        self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2029#term-C30',
+                             fetch_redirect_response=False)

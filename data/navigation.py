@@ -224,7 +224,8 @@ AREAS = [
                 # A term's own pages (its meetings, its days of classes, a new year) count as this view.
                 Link('Terms and meetings', 'accounts:secretary-terms', 'accounts.change_membership',
                      names=('accounts:secretary-term', 'accounts:secretary-term-meetings',
-                            'accounts:secretary-add-year')),
+                            'accounts:secretary-add-year', 'accounts:secretary-term-move',
+                            'accounts:secretary-make-meetings')),
             ]),
     ]),
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[

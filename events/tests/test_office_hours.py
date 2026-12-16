@@ -29,7 +29,7 @@ def term(letter, start, end, year=None):
 
 class TermNowTests(TestCase):
     def setUp(self):
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         self.b = term('B', datetime.date(2026, 10, 19), datetime.date(2026, 12, 11))
         self.c = term('C', datetime.date(2027, 1, 13), datetime.date(2027, 3, 5))
         term('E1', datetime.date(2027, 5, 20), datetime.date(2027, 6, 25))
@@ -42,13 +42,13 @@ class TermNowTests(TestCase):
 
     def test_none_for_e_terms_or_with_nothing_typed_in(self):
         self.assertIsNone(terms.term_now(datetime.date(2027, 6, 1)))
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         self.assertIsNone(terms.term_now(datetime.date(2026, 11, 2)))
 
 
 class ShowingTests(TestCase):
     def test_only_people_on_exec_in_the_term(self):
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         today = timezone.localdate()
         now, before = term('A', today - 5 * DAY, today + 30 * DAY), term('D', today - 90 * DAY, today - 40 * DAY)
         on_exec, former = officer(), UserFactory.create()
@@ -64,7 +64,7 @@ class ShowingTests(TestCase):
 
 class ReminderTests(TestCase):
     def setUp(self):
-        clear_academic_calendar()
+        clear_academic_calendar(self)
         self.today = timezone.localdate()
         self.set, self.unset = officer('President'), officer('Treasurer')
         self.no_right = officer('Webmaster', can_set=False)

@@ -14,11 +14,11 @@
     <b>Slack</b>: Please join our Slack at <a href="https://lnl.wpi.edu/join-slack">lnl.wpi.edu/join-slack</a>! On Slack, we announce events, share funny things, and have a good time together.
 </p>
 <p>
-    <b>Meetings</b>:
+    <b>Meetings</b>:{% if meetings %}
     <ul>
-        <li><strong>General Body Meetings (GBMs)</strong>: Wednesdays at 5pm in AK 219</li>
-        <li><strong>Open Executive Board Meetings (Exec)</strong>: Mondays at 5:30pm in CC Chairs</li>
-    </ul>
+        {% for meeting in meetings %}<li><strong>{{ meeting.meeting_type.public_name }}</strong>: {{ meeting.when }}{% if meeting.where %} in {{ meeting.where }}{% else %}, room to be announced{% endif %}</li>
+        {% endfor %}
+    </ul>{% else %} the days, times and rooms are on our website at <a href="https://lnl.wpi.edu/contact">lnl.wpi.edu/contact</a>.{% endif %}
 </p>
 <p>
     <b>Events Calendar</b>: Our calendar (with setup times and locations) can be found at <a href="https://lnl.wpi.edu/list">lnl.wpi.edu/list</a>. You can add this calendar to your Outlook from the "Subscribe" button at the top of the page. 

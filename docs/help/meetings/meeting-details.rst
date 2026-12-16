@@ -17,13 +17,15 @@ attendance records, and related files.
 **To create a new meeting:**
 
 #. In the navigation bar, select `Meetings`, then click `New meeting` on the right.
-#. Choose the `Type`. The form fills in the usual start time, room and length from the last meeting of that type;
-   change any of them if this one is different.
+#. Choose the `Type`. The form fills in the usual start time, room and length: from that meeting's weekly time and
+   room for the term, if the Secretary has set them, with the date moved to its next meeting day; otherwise from the
+   last meeting of that type. Change any of them if this one is different. To make a whole term of weekly meetings at
+   once, the Secretary uses `Make this term's meetings` under `Terms and meetings` instead.
 #. Pick the `Date`, then the `Start` and `End` times. Moving the start moves the end with it, so the meeting keeps its
    length. The end has to be after the start on the same day.
 #. Choose the `Location`. If the meeting will be virtual, select `Zoom – Virtual Meeting`.
 #. To add the same meeting every week, or every two weeks, choose it under `Repeat` and pick the last date in
-   `Until`. The page lists every date it will add; untick any you want to skip (a holiday, a break). One repeat adds
+   `Until` (filled in with the term's last day of classes when the Secretary has set the meeting for the term). The page lists every date it will add; untick any you want to skip (a holiday, a break). One repeat adds
    up to 30 meetings.
 #. Add an agenda if you have one, then click `Add meeting` (or `Add 12 meetings`, and so on, when repeating).
 

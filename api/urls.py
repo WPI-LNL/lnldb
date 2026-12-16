@@ -8,6 +8,7 @@ from .routers import ReadOnlyRouter
 router = ReadOnlyRouter()
 router.register(r'officers', views.OfficerViewSet, basename='Officer')
 router.register(r'office-hours', views.HourViewSet, basename='Hour')
+router.register(r'meetings', views.MeetingViewSet, basename='Meeting')
 router.register(r'notifications', views.NotificationViewSet, basename='Notification')
 router.register(r'events', views.EventViewSet, basename="Event")
 router.register(r'sitemap', views.SitemapViewSet, basename='Sitemap')

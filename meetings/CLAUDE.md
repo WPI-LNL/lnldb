@@ -12,5 +12,6 @@ Meetings, attendance, minutes (open and closed), attachments, meeting notices an
 - **New and Edit are one form** (`forms.MeetingAdditionForm`). The stored `datetime` and `duration` are worked out from the date, start and end. Repeats make at most `REPEAT_LIMIT` (30) meetings in one transaction.
 - **"Active members came"** counts people in the Active group today; group history isn't kept.
 - **The attendance picker** is `accounts.lookups.AttendeeLookup`, which matches real names first.
+- **Each term's weekly meetings** (`TermMeeting`, `terms.py`) feed the welcome email, the API's `/api/v1/meetings` and the meeting form. Only types with a public name go public. Meetings made from a row point back at it (`Meeting.term_meeting`); a change to the row moves only meetings yet to come that are still as the row was, never one changed by hand or past, and only after the Secretary says so.
 
 `emails.models.MeetingNoticeMail` is an old record type; notices are `MeetingAnnounce` and `CCNoticeSend` now.

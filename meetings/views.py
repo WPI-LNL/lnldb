@@ -226,7 +226,7 @@ def newattendance(request):
                             datetime=when, duration=first.duration))
                 failed = send_invites(made)
                 if failed:
-                    messages.warning(request, _invite_failure_message(made, failed))
+                    messages.warning(request, invite_failure_message(made, failed))
                 if len(made) > 1:
                     messages.success(request, "Added %d %s meetings, %s to %s." % (
                         len(made), first.meeting_type, _day(made[0].datetime), _day(made[-1].datetime)))
@@ -266,7 +266,7 @@ def _clash_message(kind, clashes):
             "out, or tick Add anyway." % (kind, when, _days(clashes)))
 
 
-def _invite_failure_message(made, failed):
+def invite_failure_message(made, failed):
     saved = "The meeting is saved, so don't add it again." if len(made) == 1 else \
         "All %d meetings are saved, so don't add them again." % len(made)
     return "The calendar invites for %s could not be sent. %s" % (_days(failed), saved)
@@ -374,12 +374,12 @@ def download_invite(request, mtg_id):
     return response
 
 
-def send_invites(meetings):
+def send_invites(meetings, is_update=False):
     """
-    Send each new meeting's invites, all over one mail connection, and return
-    the meetings whose invites could not be sent. A failure is logged and the
-    rest still go: by now the meetings are saved, and a mail problem must not
-    turn into an error page.
+    Send each new meeting's invites, or with ``is_update`` each moved meeting's
+    update, all over one mail connection, and return the meetings whose invites
+    could not be sent. A failure is logged and the rest still go: by now the
+    meetings are saved, and a mail problem must not turn into an error page.
     """
     from django.core.mail import get_connection
 
@@ -388,7 +388,7 @@ def send_invites(meetings):
     for meeting in meetings:
         try:
             connection.open()        # does nothing while it is open; reopens after a failure
-            send_invite(meeting, connection=connection)
+            send_invite(meeting, is_update=is_update, connection=connection)
         except Exception:
             logger.exception("Calendar invites for meeting %s could not be sent", meeting.pk)
             failed.append(meeting)

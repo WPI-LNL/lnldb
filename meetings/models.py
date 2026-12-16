@@ -50,7 +50,8 @@ def notice_events(events):
 class Meeting(models.Model):
     """A meeting: its type, place, start and length, who came, the agenda, and the open and closed minutes.
 
-    Closed minutes and closed attachments need ``meetings.view_mtg_closed``.
+    Closed minutes and closed attachments need ``meetings.view_mtg_closed``. One made in bulk from a term's weekly
+    meeting remembers it (``term_meeting``), so a change to that row can move the ones not changed by hand.
     """
     icon = 'briefcase'
     datetime = models.DateTimeField(verbose_name="Start Time")
@@ -61,6 +62,9 @@ class Meeting(models.Model):
     agenda = models.TextField(null=True, blank=True)
     minutes = models.TextField(null=True, blank=True)
     minutes_private = models.TextField(verbose_name="Closed Minutes", null=True, blank=True)
+    term_meeting = models.ForeignKey(
+        'TermMeeting', on_delete=models.SET_NULL, null=True, blank=True, related_name='made', editable=False,
+        help_text="The term's weekly meeting this was made from, if it was made in bulk (meetings/terms.py).")
 
     @property
     def name(self):

@@ -53,6 +53,10 @@ urlpatterns = [
     re_path(r'^db/members/secretary/terms/(?P<pk>[0-9]+)/$', secretary.edit_term, name='secretary-term'),
     re_path(r'^db/members/secretary/terms/(?P<pk>[0-9]+)/meetings/$', secretary.term_meetings,
             name='secretary-term-meetings'),
+    re_path(r'^db/members/secretary/terms/(?P<pk>[0-9]+)/meetings/move/$', secretary.move_meetings,
+            name='secretary-term-move'),
+    re_path(r'^db/members/secretary/weekly/(?P<pk>[0-9]+)/make/$', secretary.make_meetings,
+            name='secretary-make-meetings'),
     re_path(r'^db/members/shame/$', views.shame, name='shame'),
     re_path(r'^db/members/(?P<pk>[0-9]+)/set_password/$', views.PasswordSetView.as_view(), name="password"),
 

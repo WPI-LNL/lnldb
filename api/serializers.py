@@ -4,6 +4,7 @@ from drf_spectacular.utils import extend_schema_serializer
 from events.models import OfficeHour, Event2019
 from accounts.models import Officer
 from data.models import ResizedRedirect
+from meetings.models import TermMeeting
 
 
 # Class docstrings here would show in the public API reference (Swagger), so these classes have none.
@@ -52,6 +53,29 @@ class HourSerializer(serializers.ModelSerializer):
     class Meta:
         model = OfficeHour
         fields = ('officer', 'day', 'location', 'hour_start', 'hour_end')
+
+
+class MeetingSerializer(serializers.ModelSerializer):
+    """One of the club's weekly meetings in a term, as the website shows it."""
+    name = serializers.CharField(source='meeting_type.public_name')
+    day_name = serializers.CharField(source='get_day_display')
+    when = serializers.CharField()
+    location = serializers.SerializerMethodField()
+    building = serializers.SerializerMethodField()
+    term = serializers.CharField(source='term.code')
+    term_classes_start = serializers.DateField(source='term.classes_start')
+    term_classes_end = serializers.DateField(source='term.classes_end')
+
+    class Meta:
+        model = TermMeeting
+        fields = ('name', 'day', 'day_name', 'start', 'end', 'when', 'location', 'building', 'term',
+                  'term_classes_start', 'term_classes_end')
+
+    def get_location(self, row) -> str:
+        return row.location.name if row.location_id else None
+
+    def get_building(self, row) -> str:
+        return row.location.building.name if row.location_id else None
 
 
 class NotificationSerializer(serializers.BaseSerializer):
