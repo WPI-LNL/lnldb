@@ -1795,6 +1795,19 @@ class Quote(models.Model):
         ordering = ("-date_generated",)
 
 
+class ReportPrompt(models.Model):
+    """One suggestion of what to put in a crew chief report, listed above the box on the chief's own page and on the
+    officers' form. Edited in the admin; seeded by migration 0083."""
+    text = models.CharField(max_length=200)
+    order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
+
+    class Meta:
+        ordering = ['order', 'pk']
+
+    def __str__(self):
+        return self.text
+
+
 class CCReport(models.Model):
     """A crew chief's report on an event, or on a whole group (then ``event`` is empty). ``events/reports.py`` says who owes
     one. While it is a ``draft`` only its author sees it and it counts as not written. It never locks.

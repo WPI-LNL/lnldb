@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import crew, groups, home, jobs, reports
-from events.models import (BaseEvent, CCReport, CrewNote, EventGroup, EventKind, Hours, ReportReminder)
+from events.models import (BaseEvent, CCReport, CrewNote, EventGroup, EventKind, Hours, ReportPrompt, ReportReminder)
 from events.states import State
 
 from .generators import crew_row, CCReportFactory, Event2019Factory, OrgFactory, UserFactory
@@ -132,7 +132,7 @@ class WritingTests(ViewTestCase):
     def test_only_its_leads(self):
         self.assertEqual(self.client.get(self.url).status_code, 403)
         lead(self.user, event=self.event)
-        self.assertContains(self.client.get(self.url), 'data-autosave')
+        self.assertContains(self.client.get(self.url), 'data-autosave="server"')
 
     def test_a_draft_saves_itself_until_it_is_handed_in(self):
         lead(self.user, event=self.event)
@@ -146,7 +146,25 @@ class WritingTests(ViewTestCase):
         self.assertRedirects(self.client.post(self.url, {'report': WORDS}), reverse('my:events'))
         self.client.post(self.url, {'autosave': 1, 'report': 'A late save from another tab'})
         self.assertEqual([(r.report, r.draft) for r in CCReport.objects.all()], [(WORDS, False)])
-        self.assertNotContains(self.client.get(self.url), 'data-autosave')
+        self.assertContains(self.client.get(self.url), 'data-autosave="local"')
+
+    def test_the_suggestions_are_the_ones_in_the_admin(self):
+        lead(self.user, event=self.event)
+        seeded = list(ReportPrompt.objects.values_list('text', flat=True))
+        self.assertEqual(len(seeded), 3)
+        ReportPrompt.objects.create(text='Anything about the {{ venue }}?', order=1)
+        ReportPrompt.objects.filter(text=seeded[0]).delete()
+        self.user.user_permissions.add(Permission.objects.get(codename='add_event_report'))
+        mine, officers = self.client.get(self.url), self.client.get(reverse('events:reports:new', args=[self.event.pk]))
+        for page in (mine, officers):
+            self.assertContains(page, 'data-autosave')
+            self.assertNotContains(page, seeded[0])
+            self.assertContains(page, seeded[1])
+        # Braces are shown as typed, never read as a template (the officers' form is one)
+        self.assertContains(mine, '<li>Anything about the {{ venue }}?</li>')
+        self.assertContains(officers, '<li>Anything about the &#123;&#123; venue &#125;&#125;?</li>')
+        # The line beside the buttons says from the start that typing isn't saved as it goes there
+        self.assertContains(officers, 'Changes are saved when you click Save.')
 
     def test_never_locked(self):
         lead(self.user, event=self.event)

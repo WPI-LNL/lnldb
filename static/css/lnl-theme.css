@@ -1104,6 +1104,17 @@ label, .form-label { font-weight: 700; }
 .editor-toolbar .fa-question-circle::before { content: "\f505"; } /* bi-question-circle */
 .editor-toolbar .fa-undo::before { content: "\f117"; }            /* bi-arrow-counterclockwise */
 .editor-toolbar .fa-repeat::before { content: "\f116"; }          /* bi-arrow-clockwise */
+/* The crew chief report box (events.forms.ReportEditor): Preview says what it does, and says how to get back. */
+.editor-toolbar button.preview { width: auto; padding: 0 .5rem; }
+.editor-toolbar button.preview::after {
+    content: "Preview";
+    margin-left: .35rem;
+    font-family: var(--bs-body-font-family);
+    font-size: var(--lnl-fs-body);
+    font-weight: 400;
+}
+.editor-toolbar button.preview.active::after { content: "Back to writing"; }
+.lnl-report-prompts { margin-bottom: 1rem; }
 [data-bs-theme="dark"] .EasyMDEContainer .CodeMirror {
     background: var(--bs-body-bg);
     color: var(--bs-body-color);

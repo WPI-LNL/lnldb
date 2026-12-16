@@ -236,9 +236,15 @@ still chief there, owes one for the group instead, due once its last event is ov
 what, for Home, a person's profile, the reminders and the Hall of Shame; ``BaseEvent.crew_needing_reports`` is the same
 for one event.
 
-A report saves itself as a draft while it is written (``static/js/report_draft.js``). Only its author sees a draft, and it
-counts as missing. A report can be written or changed at any time, on a closed event too. Officers with
-``events.add_event_report`` can add one for somebody else, and only an open event's reports can be deleted.
+A report saves itself as a draft while it is written (``static/js/report_autosave.js``). Only its author sees a draft,
+and it counts as missing. Once it is handed in, and on the officers' form, typing is not saved as it goes, since that
+would change what officers read: a copy stays in the browser until the form is saved, and if the page is closed first
+the next visit offers to put it back. The line beside the buttons always says which of the two it is. The box is
+``forms.ReportEditor``: the site's markdown editor, taller and with a placeholder, and its Preview button is labelled.
+The suggestions above it are ``ReportPrompt`` rows, edited in the admin (seeded by migration 0083, which lets officers
+edit them); the chief's page and the officers' form show the same ones. A report can be written or changed at any time,
+on a closed event too. Officers with ``events.add_event_report`` can add one for somebody else, and only an open event's
+reports can be deleted.
 
 Anyone who was on the crew can leave a note for next time. It is never owed. The event page also links what was written
 the last time: the latest event for the same client with the same name apart from the year (``reports.last_time``).

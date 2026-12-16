@@ -15,7 +15,12 @@ Writing it
 3. Click `Submit report`.
 
 What you write is saved as a draft every few seconds, so you can leave and come back. Only you can see a draft, and it
-counts as missing until you submit it. You can change a report at any time afterwards.
+counts as missing until you submit it. You can change a report at any time afterwards. Changes to a submitted report
+aren't saved until you click `Save`, but your browser keeps a copy: if you close the page first, it offers to put them
+back next time.
+
+Write it the way you'd write an email. The buttons above the box format text (bold, headings, lists, links and so on),
+and `Preview` shows how it will look. The line beside `Save` says whether your writing is saved. The suggestions above the box are edited by officers in the admin, under *Report prompts*.
 
 If you're crew chief of a whole group of events, you write one report for the group, once its last event is over.
 

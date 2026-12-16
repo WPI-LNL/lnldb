@@ -287,6 +287,13 @@ class CalendarNoteAdmin(admin.ModelAdmin):
         messages.success(request, "Copied %d notes a year forward. Check their dates against WPI's calendar." % made)
 
 
+class ReportPromptAdmin(admin.ModelAdmin):
+    """The suggestions listed above the crew chief report box, in order. Changes show at once on the writing page and
+    the officers' form."""
+    list_display = ('text', 'order')
+    list_editable = ('order',)
+
+
 class OfficeHourAdmin(admin.ModelAdmin):
     """Every officer's office hours, by term. Officers set their own on the Office hours page."""
     list_display = ('officer', 'term', 'day', 'hour_start', 'hour_end', 'location')
@@ -372,6 +379,7 @@ admin.site.register(models.Event, EventAdmin)
 admin.site.register(models.Event2019, Event2019Admin)
 admin.site.register(models.BaseEvent, BaseEventAdmin)
 admin.site.register(models.CCReport)
+admin.site.register(models.ReportPrompt, ReportPromptAdmin)
 admin.site.register(models.ClientCategory, ClientCategoryAdmin)
 admin.site.register(models.Organization, OrgAdmin)
 admin.site.register(models.OrganizationTransfer, OTAdmin)

@@ -10,7 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import CreateView, DeleteView, UpdateView
 
 from events import reports
-from events.forms import CrewNoteForm, InternalReportForm, MyReportForm
+from events.forms import CrewNoteForm, InternalReportForm, MyReportForm, LOCAL_COPY, report_prompts
 from events.models import BaseEvent, CCReport, CrewNote, EventGroup
 from events.reminders import remind
 from helpers.mixins import ConditionalFormMixin, HasPermOrTestMixin, LoginRequiredMixin, SetFormMsgMixin
@@ -59,7 +59,7 @@ def _write(request, event=None, group=None):
         messages.success(request, "Thanks! Your report is in." if was_draft else "Report saved.")
         return HttpResponseRedirect(reverse('my:events'))
     return render(request, 'cc_report.html', {
-        'form': form, 'report': report, 'about': about, 'group': group, 'draft': was_draft,
+        'form': form, 'report': report, 'about': about, 'group': group, 'draft': was_draft, 'prompts': report_prompts(), 'local_copy': LOCAL_COPY,
         'last_time': reports.last_time(event, request.user) if event is not None else None})
 
 

@@ -24,6 +24,7 @@ from django.db import transaction
 from django.db.models import Model, Q
 from django.forms import ModelChoiceField, ModelMultipleChoiceField, TextInput
 from django.utils import timezone
+from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
@@ -1032,13 +1033,39 @@ class EventReviewForm(forms.ModelForm):
     billing_org = AutoCompleteSelectField('Orgs', required=False, label="Payer")
 
 
+class ReportEditor(EasyMDEEditor):
+    """The box a crew chief report is written in: the site's markdown editor, taller, with a placeholder, and
+    ``js/report_autosave.js``, which keeps what is typed (``cc_report.html`` says how)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, easymde_options={
+            'minHeight': '240px', 'placeholder': "Plain sentences are fine. Use the buttons above for bold or a list."},
+            **kwargs)
+
+    @property
+    def media(self):
+        return super().media + forms.Media(js=('js/report_autosave.js',))
+
+
+#: What the line beside a report's buttons says while typing isn't saved as it goes (``js/report_autosave.js``).
+LOCAL_COPY = "Changes are saved when you click Save. Until then, this browser keeps a copy."
+
+
+def report_prompts():
+    """The suggestions above a report box, from ``ReportPrompt`` rows (edited in the admin), as a list."""
+    from events.models import ReportPrompt
+    return format_html('<ul class="lnl-report-prompts">{}</ul>', format_html_join(
+        '', '<li>{}</li>', ((prompt.text,) for prompt in ReportPrompt.objects.all()))) \
+        if ReportPrompt.objects.exists() else ''
+
+
 class MyReportForm(forms.ModelForm):
     """Someone's own crew chief report (``events/views/reports.py``)."""
 
     class Meta:
         model = CCReport
         fields = ('report',)
-        widgets = {'report': EasyMDEEditor()}
+        widgets = {'report': ReportEditor()}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1072,19 +1099,17 @@ class InternalReportForm(FieldAccessForm):
         self.helper.form_action = ""
         self.helper.layout = Layout(
             DynamicFieldContainer('crew_chief'),
-            HTML('<h4>What you might put in the report:</h4>'
-                 '<ul><li>How was the event set up?</li>'
-                 '<li>Roughly what equipment was used?</li>'
-                 '<li>Were there any last minute changes?</li>'
-                 '<li>Did you come across any issues?</li>'
-                 '<li>Would you classify this event as the level it was booked under?</li>'
-                 '<li>What information would be useful for somebody next year?</li></ul>'),
+            # Crispy reads HTML() as a template, so braces in a prompt are written as entities
+            HTML(format_html('<p>What would help whoever does this next time, and whoever bills it?</p>{}',
+                             report_prompts()).replace('{', '&#123;').replace('}', '&#125;')),
             Field('report', css_class="col-md-10"),
             markdown_at_msgs,
             FormActions(
                 Submit('save', 'Save changes'),
+                HTML('<span class="lnl-report-status text-body-secondary ms-2" role="status">%s</span>' % LOCAL_COPY),
             )
         )
+        self.helper.attrs = {'data-autosave': 'local'}
         super(InternalReportForm, self).__init__(*args, **kwargs)
         self.instance.event = event
         if 'crew_chief' in self.fields and not self.fields['crew_chief'].initial:
@@ -1103,7 +1128,7 @@ class InternalReportForm(FieldAccessForm):
         model = CCReport
         fields = ('crew_chief', 'report')
         widgets = {
-            'report': EasyMDEEditor()
+            'report': ReportEditor()
         }
 
     crew_chief = AutoCompleteSelectField('Members', required=False)
