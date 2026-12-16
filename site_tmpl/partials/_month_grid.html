@@ -1,0 +1,16 @@
+{% comment %}
+    A small calendar of each month some days fall in, those days marked and today outlined. Drawn by the month_grid tag
+    (data/templatetags/lnldb_tags.py). A marked day says so in words for screen readers, with what is on it.
+{% endcomment %}{% if months %}<div class="lnl-months">
+    {% for month in months %}
+        <table class="lnl-month">
+            <caption>{{ month.title }}</caption>
+            <thead><tr>{% for name, short in weekdays %}<th scope="col" abbr="{{ name }}">{{ short }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for week in month.weeks %}
+                    <tr>{% for cell in week %}{% if cell %}<td class="{% if cell.on %}lnl-month-on{% endif %}{% if cell.today %} lnl-month-today{% endif %}"{% if cell.note %} title="{{ cell.note }}"{% endif %}>{{ cell.date.day }}{% if cell.on or cell.today %}<span class="visually-hidden">{% if cell.today %}, today{% endif %}{% if cell.on %}, {{ cell.note|default:"on" }}{% endif %}</span>{% endif %}</td>{% else %}<td></td>{% endif %}{% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+</div>{% endif %}

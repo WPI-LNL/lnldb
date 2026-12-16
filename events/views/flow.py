@@ -9,6 +9,8 @@
 Most views check an object permission (``request.user.has_perm('events.x', event)``); the rules behind those are in
 ``events/perms.py``. A closed event refuses every change except hours and reports.
 """
+import datetime
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -431,6 +433,26 @@ def rain_plan(request, id):
     return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
 
+def schedule_by_day(event):
+    """
+    The event page's Schedule tab: its parts grouped under the day each starts, in time order, and for the month grid
+    every day the event or any part of it runs into, with the names of the parts that start on each (or the event's).
+    """
+    parts = sorted(event.occurrences.select_related('location'), key=lambda part: part.start)
+    by_day = {}
+    for part in parts:
+        by_day.setdefault(timezone.localtime(part.start).date(), []).append(part)
+    marked = set()
+    for start, end in [(event.datetime_start, event.datetime_end)] + [(part.start, part.end) for part in parts]:
+        day, last = timezone.localtime(start).date(), timezone.localtime(end).date()
+        while day <= last and len(marked) < 100:  # a long event is cut short; the grid then shows nothing anyway
+            marked.add(day)
+            day += datetime.timedelta(days=1)
+    notes = {day: event.event_name for day in marked}
+    notes.update({day: ', '.join(part.name for part in day_parts) for day, day_parts in by_day.items()})
+    return [{'date': day, 'parts': day_parts} for day, day_parts in sorted(by_day.items())], sorted(marked), notes
+
+
 @login_required
 def viewevent(request, id):
     """ View event details """
@@ -447,6 +469,7 @@ def viewevent(request, id):
     context['replaced_by'] = [copy for copy in event.copies.filter(rescheduled=True) if can_view(request.user, copy)]
     context['can_call_rain'] = event.state in (*UNDECIDED, State.CONFIRMED)
     context['tab_flags'] = tab_flags(event)
+    context['schedule_days'], context['schedule_marked'], context['schedule_notes'] = schedule_by_day(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
     context['history'] = Version.objects.get_for_object(event)
     context['positions'] = list(event.positions.select_related('person').prefetch_related(

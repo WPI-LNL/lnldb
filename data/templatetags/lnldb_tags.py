@@ -67,6 +67,51 @@ def daterange(datetime_start, datetime_end):
 
 
 @register.filter()
+def timerange(datetime_start, datetime_end):
+    """``{{ start|timerange:end }}``: "1:00 PM – 2:00 PM", for a list that already names the day; an end on another day
+    says that day ("9:00 PM – Sat, Aug 15, 2026 · 2:00 AM")."""
+    if not datetime_start:
+        return ''
+    start = _local(datetime_start)
+    if not datetime_end:
+        return time_format(start, 'g:i A')
+    end = _local(datetime_end)
+    shown = time_format(end, 'g:i A') if end.date() == start.date() else date_format(end, WHEN_FORMAT)
+    return '%s – %s' % (time_format(start, 'g:i A'), shown)
+
+
+@register.inclusion_tag('partials/_month_grid.html')
+def month_grid(days, notes=None, most=3):
+    """
+    ``{% month_grid days notes %}``: a small calendar of each month the dates in ``days`` fall in, Sunday first, with
+    those days marked and today outlined. ``notes`` maps a date to what is on it, said on hover and to screen readers.
+    Drawn on the server, so it prints and needs no script. More than ``most`` months draws nothing: a list says it better.
+    """
+    import calendar
+    from django.utils import timezone
+    days, notes = set(days or ()), notes or {}
+    if not days:
+        return {'months': []}
+    first, last = min(days), max(days)
+    count = (last.year - first.year) * 12 + last.month - first.month + 1
+    if count > most:
+        return {'months': []}
+    today = timezone.localdate()
+    weeks = calendar.Calendar(firstweekday=6)
+    months = []
+    year, month = first.year, first.month
+    for _ in range(count):
+        months.append({
+            'title': date_format(datetime.date(year, month, 1), 'F Y'),
+            'weeks': [[{'date': d, 'on': d in days, 'today': d == today, 'note': notes.get(d, '')} if d.month == month
+                       else None for d in week] for week in weeks.monthdatescalendar(year, month)],
+        })
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return {'months': months, 'weekdays': [(name, name[:2]) for name in
+                                           ('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday')]}
+
+
+@register.filter()
 def phone(value):
     """ A phone number, or the dash when it has no digits: an old input mask saved a lone "(" for some clients. """
     return value if value and any(c.isdigit() for c in str(value)) else or_dash(None)

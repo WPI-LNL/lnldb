@@ -1652,6 +1652,38 @@ span.flatpickr-weekday {
 /* A readable column for a page that is a short message (signed out, access denied, onboarding). */
 .lnl-measure { max-width: 650px; margin-left: auto; margin-right: auto; }
 
+/* ---- A month grid (the month_grid tag) and an event's Schedule tab ---------------------------------------------------
+   The grid is small and quiet: a caption, weekday labels, and the days it is about marked in the accent tint, bold, and
+   said in words for screen readers. Today is outlined. On the Schedule tab it sits beside the event's parts, day by day,
+   and above them on a narrow screen. */
+.lnl-months { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 1rem; max-width: 100%; }
+.lnl-month { border-collapse: separate; border-spacing: 2px; font-size: var(--lnl-fs-caption); font-variant-numeric: tabular-nums; }
+.lnl-month caption { caption-side: top; padding: 0 0 .25rem 2px; color: var(--bs-emphasis-color); font-size: var(--lnl-fs-panel); font-weight: 600; }
+.lnl-month th {
+    padding: 0 0 2px;
+    color: var(--bs-secondary-color);
+    font-size: var(--lnl-fs-label);
+    font-weight: 600;
+    letter-spacing: .4px;
+    text-align: center;
+    text-transform: uppercase;
+}
+.lnl-month td {
+    width: 1.9rem;
+    height: 1.7rem;
+    padding: 0;
+    color: var(--bs-secondary-color);
+    text-align: center;
+    border: var(--bs-border-width) solid transparent;
+    border-radius: var(--bs-border-radius);
+}
+.lnl-month td.lnl-month-on { color: var(--lnl-accent); background: var(--lnl-accent-soft); font-weight: 600; }
+.lnl-month td.lnl-month-today { border-color: var(--lnl-border-strong); }
+.lnl-schedule { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 2.5rem; margin: 1rem 0 1.5rem; }
+.lnl-schedule-days { flex: 1 1 24rem; min-width: 0; margin: 0; }
+.lnl-schedule-days > .lnl-subsection-title:first-child { margin-top: 0; }
+.lnl-schedule-day > tbody > tr > th { width: 15rem; font-variant-numeric: tabular-nums; }
+
 /* ---- Tables of lines to fill in (the formset_table tag; lnldb_tags.line_cell) ----------------------------------------
    Rows of boxes rather than rows to read, so no stripes: the boxes already mark each row. Every box is a table row's
    size (24px, as a button in a row is), at the top of its cell, and as wide as its column; a date and its time share a

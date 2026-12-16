@@ -76,6 +76,9 @@ go to the `Billing` tab, then click the `Add OneOff Charges` button.
 Rain Plans and Other Places
 ---------------------------
 
+The `Schedule` tab shows the event's start and end, then a small calendar with every day it runs marked, beside its
+parts (setup, each show, strike) listed day by day. A part held somewhere else names its place.
+
 On the event's `Schedule` tab, click `Edit other places` to add a rain location, or where load-in or storage is. If it
 rains, `Call the rain plan` moves the event there: every page and calendar follows, and the crew are told. The client
 isn't, so tell them yourself. Officers and the event's LNL contact can call it, and call it off again.

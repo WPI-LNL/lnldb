@@ -118,7 +118,8 @@ One way of writing each, everywhere but emails and client PDFs:
 - When something is on (events, meetings, schedules), with the day of the week: ``{{ value|when }}`` gives
   ``Sun, Jun 9, 2019 · 1:00 PM`` and ``{{ value|day }}`` gives ``Sun, Jun 9, 2019``. A span is
   ``{{ start|daterange:end }}``: ``Sun, Jun 9, 2019 · 1:00 PM – 2:00 PM``, both days in full when it runs overnight.
-  These are in ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``.
+  These are in ``lnldb_tags``; Python code uses ``lnldb_tags.format_range``. Under a heading that already names the
+  day, ``{{ start|timerange:end }}`` gives the times alone, ``1:00 PM – 2:00 PM``, with the end's day when it is another.
 - Nothing there: ``{{ value|or_dash }}`` gives the grey dash (``.lnl-na``).
   Only ``None`` and an empty string count; ``0`` is a value. Never print ``None``, ``N/A``, ``True`` or ``False``: a
   yes/no is ``|yesno:"Yes,No"``. A list with nothing in it says so in a plain line ("No files yet.").
@@ -271,6 +272,10 @@ something a class can say; the exceptions are a table column's width and what a 
   table (``lnl-lines``) has no stripes, since its boxes already mark each row. A formset of saved lines uses
   ``data.forms.LinesInlineFormSet`` or ``LinesModelFormSet`` (or mixes in ``SavedLinesFirst``), so it opens with its
   saved lines and no blank ones, or one blank line when nothing is saved. A page of them has Cancel beside Save.
+- **Month grid:** ``{% month_grid days notes %}`` (``lnldb_tags``) draws a small calendar of each month the dates in
+  ``days`` fall in, Sunday first, those days marked and today outlined; ``notes`` maps a date to what is on it, for hover
+  and screen readers. It is drawn on the server, so it prints, and draws nothing past three months. An event's Schedule
+  tab puts it beside the event's parts, day by day (``events.views.flow.schedule_by_day``).
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.
 - **A record's tabs:** ``nav nav-tabs lnl-scroll-tabs``, then the ``tab-content`` straight after it, which gives every tab
   the same space at its top and between its sections. Start each tab with an ``lnl-section-head``, its Edit button at
