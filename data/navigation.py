@@ -152,6 +152,7 @@ EVENT_VIEWS = [
     Link('Open', 'events:list', 'events.view_events', query={'status': 'open'}, group='stage'),
     Link('Pending review', 'events:list', 'events.review_event', query={'status': 'pending-review'}, group='stage'),
     Link('Closed', 'events:list', 'events.view_events', query={'status': 'closed'}, group='stage'),
+    Link('Gear still out', 'events:list', 'events.view_events', query={'status': 'gear-out'}, group='all'),
     Link('Called off', 'events:list', 'events.view_events', query={'status': 'called-off'}, group='all'),
     Link('All', 'events:list', 'events.view_events', query={'status': 'all'}, group='all'),
     Link('Never settled', 'events:list', 'events.approve_event', query={'status': 'never-settled'}, group='all'),

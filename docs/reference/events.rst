@@ -15,8 +15,9 @@ Words used here
   Rigging, Power, Misc).
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
 - **One-off**: a charge or credit typed in for one event (``EventArbitrary``).
-- **Rental**: gear hired from outside and passed on to the client (``Rental``). On screen these will become
-  sub-rentals (``docs/plans/equipment-rentals.md``).
+- **Sub-rental**: gear hired from outside and passed on to the client (the ``Rental`` model, ``flow.rentals``). Called
+  sub-rentals on every page, quote and bill, so that "rental" means LNL's own gear going out; the model and its URLs
+  keep the old name.
 - **Gear rented out**: LNL's own gear lent to another organization for a price, on an event whose kind is priced item
   by item (``EventKind.priced_by_gear``). It is charged from the priced lines of the pull list.
 - **Crew row**: one person on an event's crew (``Position``): a crew chief or assigned crew, with the departments they cover
@@ -139,7 +140,8 @@ keeps its status, shows on the members' calendar, and drops out of the crew and 
 answer. A new event made as a Placeholder shows there at once too, since nobody confirms what LNL isn't doing. Giving one its
 old kind back hides it again until it is confirmed (``BaseEvent.follow_kind``).
 
-*Never settled*, in the event list, is the clean-up list: requests whose date passed without an answer.
+*Never settled*, in the event list, is the clean-up list: requests whose date passed without an answer. *Gear still
+out* lists the rentals of LNL's gear with a line ticked Out and not Back.
 
 ``BaseEvent.status`` is the word pages and calendars show: the status, and once the event is reviewed, where its bill is
 (To Be Billed, Awaiting Payment, Paid, No Bill Needed). ``events.progress.next_step`` says what happens next as a sentence for the top of the
@@ -374,7 +376,7 @@ it; a 2012 event keeps its own extras page.
 officers and its crew chiefs have. The price list, fees, discounts and *SGA-funded* are for officers: they take
 ``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough.
 
-**Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Priced item by item* ticked
+**Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
 (``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
 the gear on its pull list. A pull list line (``PullItem``) on such an event can have a price each (``unit_price``), for
 each week, day or the whole rental (``per``), charged for ``periods`` of them; with ``periods`` empty it is the event's
@@ -387,7 +389,10 @@ kinds the event page has a Gear tab instead of Services, the services page sends
 (``Gear and prices``), a new one goes on to it rather than to services, and Confirm lists the gear. The price breakdown,
 quotes, estimates (a *Gear* section in ``documents.snapshot``) and the 2025 bill list each priced line. The page shows
 only Detail, Schedule, Gear, Billing and History: no Crew, Reports, Resources or Survey tab, the pull list is on the
-Gear tab, and no post-event survey is sent (``surveys.due``). Any kind can carry terms printed under the total on its
+Gear tab, and no post-event survey is sent (``surveys.due``). On these kinds the pull list's tick means a line went
+out, and a second box, *Back* (``PullItem.returned``), is ticked when it returns, so what went out is kept
+(``files.mark_pulled`` takes either). Once the event's end has passed, a line out and not back puts "N not back" on the
+Gear tab (``progress.tab_flags``, from ``crew.still_out``) and a warning above its lines, until it is closed. Any kind can carry terms printed under the total on its
 estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Rental kind is seeded with one saying the
 renter answers for lost or damaged gear (migration 0088). Copying a pull
 list keeps prices only onto a kind priced item by item, and works out how many weeks or days again from the new dates.

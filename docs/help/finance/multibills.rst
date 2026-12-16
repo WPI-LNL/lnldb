@@ -86,10 +86,10 @@ the bill's name and description, who it is billed to, its events with their date
 grand total.
 
 - A percentage fee or discount is listed under the events, since it is a percentage of what they come to.
-- Rentals are listed with LNL's rental fee, as on an event. One-offs are listed under *Additional Fees*. A credit shows
+- Rentals are listed as *Sub-rentals*, with LNL's sub-rental fee, as on an event. One-offs are listed under *Additional Fees*. A credit shows
   as a negative amount, such as *-$25.00*.
 - When the events are for different clients, each event's client is shown beside it.
-- An SGA-funded event is marked, with a note that SGA-funded events are charged only for rentals and additional fees.
+- An SGA-funded event is marked, with a note that SGA-funded events are charged only for sub-rentals and additional fees.
 
 **Add each event's invoice.** Tick `Add each event's invoice` when you create or edit the bill, and each event's own
 itemized invoice follows the bill's, earliest event first, in the same file. The download and every email get the same

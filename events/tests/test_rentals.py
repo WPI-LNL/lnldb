@@ -125,7 +125,7 @@ class RentalTests(ViewTestCase):
         self.user.is_superuser = True
         self.user.save()
         page = self.client.get(reverse('admin:events_eventkind_change', args=[self.kind.pk]))
-        self.assertContains(page, 'Priced item by item')
+        self.assertContains(page, 'Rents out LNL&#x27;s gear')
         self.assertContains(page, 'Terms on quotes and bills')
 
     def test_a_new_rental_goes_on_to_its_gear(self):
@@ -160,3 +160,61 @@ class RentalTests(ViewTestCase):
         self.assertTrue(documents.snapshot(self.event)[0]['sections'][0]['covered'])
         self.assertEqual(sections[0]['rows'][0]['unit'], '20.00')
         self.assertEqual(sections[0]['rows'][0]['total'], '80.00')
+
+
+class OutAndBackTests(ViewTestCase):
+    """A rental's pull list is ticked Out as the gear goes and Back as it returns (phase 2)."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_events', 'adjust_event_charges')))
+        start = timezone.now() - datetime.timedelta(days=10)
+        self.event = Event2019Factory.create(event_name='Formal', kind=EventKind.objects.get(name='Rental'),
+                                             state=State.CONFIRMED, uses_new_discounts=True, datetime_start=start,
+                                             datetime_end=start + datetime.timedelta(days=7))
+        self.page = reverse('events:detail', args=[self.event.pk])
+
+    def tick(self, row, **box):
+        return self.client.post(reverse('events:pull-list-pulled', args=[row.event_id, row.pk]), box,
+                                HTTP_ACCEPT='application/json')
+
+    def test_out_then_back_keeps_what_went_out(self):
+        row = PullItem.objects.create(event=self.event, quantity=4, item='Uplight')
+        self.assertEqual(self.tick(row, pulled='1').json(), {'pulled': True})
+        self.assertEqual(self.tick(row, returned='1').json(), {'returned': True})
+        row.refresh_from_db()
+        self.assertEqual((row.pulled, row.returned), (True, True))
+        page = self.client.get(self.page)
+        self.assertContains(page, '1 of 1 out, 1 back')
+        self.assertNotContains(page, 'not back')
+
+    def test_a_rental_past_its_return_says_what_isnt_back(self):
+        PullItem.objects.create(event=self.event, quantity=4, item='Uplight', pulled=True)
+        PullItem.objects.create(event=self.event, quantity=2, item='Speaker', pulled=True, returned=True)
+        PullItem.objects.create(event=self.event, quantity=9, item='Cable')  # never went out
+        page = self.client.get(self.page)
+        self.assertEqual(page.context['tab_flags'], {'gear': '4 not back'})
+        self.assertContains(page, 'Past its return and not back:')
+        listed = self.client.get(reverse('events:list'), {'status': 'gear-out'})
+        self.assertContains(listed, 'Formal')
+        PullItem.objects.filter(item='Uplight').update(returned=True)
+        self.assertEqual(self.client.get(self.page).context['tab_flags'], {})
+        self.assertNotContains(self.client.get(reverse('events:list'), {'status': 'gear-out'}), 'Formal')
+
+    def test_only_a_rental_has_a_back_box(self):
+        concert = Event2019Factory.create(event_name='Concert', state=State.CONFIRMED)
+        row = PullItem.objects.create(event=concert, item='Lift', pulled=True)
+        self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
+        self.assertEqual(self.tick(row, returned='1').status_code, 403)
+        self.assertNotIn('returned', self.client.get(reverse('events:pull-list', args=[concert.pk]))
+                         .context['formset'].forms[0].fields)
+        page = self.client.get(reverse('events:detail', args=[concert.pk]))
+        self.assertContains(page, '1 of 1 pulled')
+        self.assertNotContains(page, 'lnl-pull-back')
+
+    def test_a_copy_starts_neither_out_nor_back(self):
+        PullItem.objects.create(event=self.event, item='Uplight', pulled=True, returned=True)
+        again = Event2019Factory.create(event_name='Formal again', kind=self.event.kind)
+        copying.copy_pull_list(self.event, again)
+        self.assertEqual([(row.pulled, row.returned) for row in again.pull_list.all()], [(False, False)])

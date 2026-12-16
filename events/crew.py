@@ -304,6 +304,18 @@ class PullPlace:
     def pulled(self):
         return sum(1 for row in self.rows if row.pulled)
 
+    @property
+    def back(self):
+        return sum(1 for row in self.rows if row.returned)
+
+
+def still_out(event):
+    """The lines of a rental of LNL's gear (a kind priced item by item) that went out and haven't come back. Empty on
+    any other kind, whose pull list has no Back box."""
+    if not event.kind.priced_by_gear:
+        return []
+    return [row for row in event.pull_list.all() if row.still_out]
+
 
 def pull_list_by_place(event):
     """An event's pull list split by where each line is pulled from, so whoever is at the shelf sees only theirs.

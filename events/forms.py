@@ -1785,7 +1785,7 @@ class CopyForm(forms.Form):
                                      "parts. Needs the times.")
     places = forms.BooleanField(required=False, initial=True, label="Rain plan and other places")
     lines = forms.BooleanField(required=False, initial=True, label="What's booked",
-                               help_text="Services, extras, rentals and charges, at today's price list.")
+                               help_text="Services, extras, sub-rentals and charges, at today's price list.")
     positions = forms.ChoiceField(label="Crew", initial='open', choices=(
         ('', "Don't copy them"), ('open', 'As wanted rows'), ('people', 'With the people in them')), required=False)
     files = forms.BooleanField(required=False, label="Files, patch and pull list")
@@ -1919,13 +1919,13 @@ class PullItemForm(forms.ModelForm):
 
     ``priced`` is for an event whose kind is priced item by item: the line has a price too, which only someone who can
     change what the client pays (``adjust_event_charges``) may set, so for anyone else it is shown but can't be changed
-    (``may_price``). On any other event the line has no price.
+    (``may_price``), and a Back box beside Pulled. On any other event the line has neither.
     """
 
     def __init__(self, *args, priced=False, may_price=False, **kwargs):
         super().__init__(*args, **kwargs)
         if not priced:
-            for name in ('unit_price', 'per', 'periods'):
+            for name in ('unit_price', 'per', 'periods', 'returned'):
                 del self.fields[name]
         else:
             self.fields['unit_price'].widget.attrs.update({'min': 0, 'step': '0.01'})
@@ -1951,7 +1951,7 @@ class PullItemForm(forms.ModelForm):
 
     class Meta:
         model = PullItem
-        fields = ('quantity', 'item', 'source', 'note', 'unit_price', 'per', 'periods', 'pulled')
+        fields = ('quantity', 'item', 'source', 'note', 'unit_price', 'per', 'periods', 'pulled', 'returned')
 
 
 class RentalForm(forms.ModelForm):

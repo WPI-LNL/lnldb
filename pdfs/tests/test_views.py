@@ -165,7 +165,7 @@ class PdfViewTest(TestCase):
         self.assertTrue("Test Sound Extra" in text)
         self.assertTrue("Rigging Service" in text)
         self.assertTrue("rental lights" in text)
-        self.assertTrue("LNL Rental Fee" in text)
+        self.assertTrue("LNL Sub-rental Fee" in text)
         self.assertTrue("rental transportation" in text)
 
     def test_bill_pdf_standalone(self):

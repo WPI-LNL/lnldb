@@ -196,7 +196,7 @@
 
         {% if event.rentals.exists %}
         <div class="category-header">
-            <span class="left category-header">Rentals</span>
+            <span class="left category-header">Sub-rentals</span>
             {% if event.is_sga_funded %}
             <span class="right category-header">${{ event.rentals_total|sub:event.rental_fee_total|floatformat:2|intcomma }}</span>
             {% else %}
@@ -227,14 +227,14 @@
             {% endfor %}
             <tr>
                 <td>-</td>
-                <td>LNL Rental Fee</td>
+                <td>LNL Sub-rental Fee</td>
                 <td>{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
             </tr>
             {% if event.is_sga_funded %}
             <tr class="sga-funded">
                 <td>-</td>
-                <td>SGA-funded Student Organization [Applies to Rental Fee]</td>
+                <td>SGA-funded Student Organization [Applies to Sub-rental Fee]</td>
                 <td>-{{ event.rental_fee_percent|floatformat }}%</td>
                 <td>${{ event.rental_fee_total|floatformat:2|intcomma }}</td>
             </tr>

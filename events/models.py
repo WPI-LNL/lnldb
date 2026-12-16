@@ -105,9 +105,9 @@ class EventKind(models.Model):
     counts_in_stats = models.BooleanField(default=True, help_text="Counts in finance's figures and the club's stats.")
     needs_cc_report = models.BooleanField(default=True, help_text="Its crew chiefs owe a report.")
     priced_by_gear = models.BooleanField(
-        default=False, verbose_name="Priced item by item",
-        help_text="LNL's own gear rented out: no services, and each line of its pull list has a price, which is what it "
-                  "is quoted and billed for. Its page has no Crew, Reports, Resources or Survey tabs, and no survey is "
+        default=False, verbose_name="Rents out LNL's gear",
+        help_text="No services: each line of its pull list has a price, which is what it is quoted and billed for, and "
+                  "is ticked Out and Back. Its page has no Crew, Reports, Resources or Survey tabs, and no survey is "
                   "sent.")
     quote_terms = models.TextField(
         blank=True, verbose_name="terms on quotes and bills",
@@ -2237,7 +2237,8 @@ class PullItem(models.Model):
     On an event whose kind is priced item by item (``EventKind.priced_by_gear``, renting LNL's gear out), a line can carry
     a price: ``unit_price`` for each item, for each ``per`` (a week, a day or the whole rental), charged for ``periods``
     of them, which when empty are worked out from the event's start and end. A line with no price is not charged, which
-    is every line on any other event. ``pulled`` is ticked when the gear goes out (``docs/plans/equipment-rentals.md``).
+    is every line on any other event. ``pulled`` is ticked when the gear goes out, and on those kinds ``returned`` when it
+    comes back, so what went out is never lost (``docs/plans/equipment-rentals.md``).
     """
     WEEK, DAY, RENTAL = 'week', 'day', 'rental'
     # The arithmetic depends on these, so they are fixed here rather than edited in the admin
@@ -2250,6 +2251,8 @@ class PullItem(models.Model):
                                verbose_name="pull from")
     note = models.CharField(max_length=128, blank=True)
     pulled = models.BooleanField(default=False)
+    returned = models.BooleanField(default=False, verbose_name="back",
+                                   help_text="Ticked when the gear comes back. Only a kind priced item by item shows it.")
     unit_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, verbose_name="price each",
                                      help_text="For each item, for each week, day or the whole rental. Empty: not "
                                                "charged.")
@@ -2259,6 +2262,11 @@ class PullItem(models.Model):
 
     class Meta:
         ordering = ['pk']
+
+    @property
+    def still_out(self):
+        """True for a line that went out and hasn't come back."""
+        return self.pulled and not self.returned
 
     @property
     def charged(self):

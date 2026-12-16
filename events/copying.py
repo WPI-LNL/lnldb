@@ -203,7 +203,7 @@ def copy_pull_list(source, event):
     priced = event.kind.priced_by_gear
     rows = list(source.pull_list.all())
     for row in rows:
-        row.pk, row.event, row.pulled, row.periods = None, event, False, None
+        row.pk, row.event, row.pulled, row.returned, row.periods = None, event, False, False, None
         if not priced:
             row.unit_price = None
     PullItem.objects.bulk_create(rows)

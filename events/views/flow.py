@@ -319,8 +319,9 @@ def oneoff(request, id):
 
 @login_required
 def rentals(request, id):
-    """ This form is for adding rentals to an event """
-    context = {'msg': "Rentals"}
+    """An event's sub-rentals: gear LNL hires in for it and passes on to the client (the ``Rental`` model). Called
+    sub-rentals on screen, since a rental is LNL's own gear going out (``docs/plans/equipment-rentals.md``)."""
+    context = {'msg': "Sub-rentals"}
 
     event = get_object_or_404(BaseEvent, pk=id)
     context['event'] = event
@@ -332,16 +333,16 @@ def rentals(request, id):
         messages.add_message(request, messages.ERROR, 'Event is closed.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     if not isinstance(event, Event2019):
-        messages.add_message(request, messages.ERROR, "Can't add rentals to 2012 events")
+        messages.add_message(request, messages.ERROR, "Can't add sub-rentals to 2012 events")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     if not event.uses_new_discounts:
-        messages.add_message(request, messages.ERROR, "Can't add rentals to an event that doesn't have the new discounts and fees enabled")
+        messages.add_message(request, messages.ERROR, "Can't add sub-rentals to an event that doesn't have the new discounts and fees enabled")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
     mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, extra=3)
 
     if request.method == 'POST':
-        set_revision_comment("Edited rental charges", None)
+        set_revision_comment("Edited sub-rentals", None)
         formset = mk_rental_formset(request.POST, request.FILES, instance=event)
         if formset.is_valid():
             formset.save()
@@ -462,6 +463,8 @@ def viewevent(request, id):
                                                       or request.user.has_perm('events.edit_event_text', event))
     # A rental of LNL's gear has no services: its Gear tab lists what it is charged for instead
     context['priced_by_gear'] = isinstance(event, Event2019) and event.kind.priced_by_gear
+    context['out_and_back'] = context['priced_by_gear']
+    context['still_out'] = crew.still_out(event) if context['priced_by_gear'] else []
     context['edits_gear'] = context['priced_by_gear'] and not event.closed and \
         request.user.has_perm('events.adjust_event_charges', event)
     context['can_sign_up'] = crew.can_sign_up(request.user, event)

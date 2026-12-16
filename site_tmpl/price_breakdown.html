@@ -126,7 +126,7 @@
                     {% endif %}
                 {% endfor %}
                 <tr>
-                    <td>LNL rental fee ({{ event.rental_fee_percent|floatformat }}%)</td>
+                    <td>LNL sub-rental fee ({{ event.rental_fee_percent|floatformat }}%)</td>
                     <td class="lnl-num">${{ event.rental_fee_total|floatformat:2}}</td>
                 </tr>
             {% endif %}
@@ -139,7 +139,7 @@
                 {% endif %}
             {% endfor %}
             <tr class="lnl-price-sub">
-                <td>Rentals subtotal</td>
+                <td>Sub-rentals subtotal</td>
                 <td class="lnl-num">${{ event.rentals_total }}</td>
             </tr>
         {% endif %}
@@ -183,7 +183,7 @@
 
         {% if event.uses_new_discounts and event.rental_fee_total %}
         <tr>
-            <td>SGA-funded rental fee</td>
+            <td>SGA-funded sub-rental fee</td>
             <td class="lnl-num text-danger-emphasis">-${{ event.rental_fee_total|floatformat:2 }}</td>
         </tr>
         {% endif %}

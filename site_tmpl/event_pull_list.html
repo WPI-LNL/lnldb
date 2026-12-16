@@ -8,7 +8,7 @@
 {% block list_table %}
     {% if priced %}
         <p class="text-body-secondary">Each line is charged its price for each item, for each week or day of the event (rounded up) unless "How many" says otherwise. A line with no price isn't charged.</p>
-        {% formset_table formset add_label="Add an item" quantity="Qty" item="Item" source="Pull from" note="Note" unit_price="Price each" per="Per" periods="How many" pulled="Pulled" %}
+        {% formset_table formset add_label="Add an item" quantity="Qty" item="Item" source="Pull from" note="Note" unit_price="Price each" per="Per" periods="How many" pulled="Out" returned="Back" %}
     {% else %}
         {% formset_table formset add_label="Add an item" quantity="How many" item="Item" source="Pull from" note="Note" pulled="Pulled" %}
     {% endif %}

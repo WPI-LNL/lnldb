@@ -107,21 +107,25 @@ def pull_list_now(request, id):
     if not can_view(request.user, event):
         raise PermissionDenied
     return render(request, 'partials/_pull_list_places.html', {
-        'event': event, 'places': crew.pull_list_by_place(event),
+        'event': event, 'places': crew.pull_list_by_place(event), 'out_and_back': event.kind.priced_by_gear,
         'can_pull': crew.on_crew(request.user, event) and not event.closed})
 
 
 @login_required
 @require_POST
 def mark_pulled(request, id, item):
-    """Tick a line off as pulled, or untick it. Not kept in the event's history: it changes a lot while the crew
-    pulls. Answers the page's script with the new state, and anyone without it with the page."""
+    """Tick a line off as pulled (on a rental, gone out), or untick it; on a rental of LNL's gear, ``returned`` ticks
+    it back in instead. Not kept in the event's history: it changes a lot while the crew pulls. Answers the page's script
+    with the new state, and anyone without it with the page."""
     event, refused = _pull_list_editor(request, id)
     if refused:
         return refused
     row = get_object_or_404(PullItem, pk=item, event=event)
-    row.pulled = request.POST.get('pulled') == '1'
-    row.save(update_fields=['pulled'])
+    field = 'returned' if 'returned' in request.POST else 'pulled'
+    if field == 'returned' and not event.kind.priced_by_gear:
+        raise PermissionDenied  # only a rental's pull list has a Back box
+    setattr(row, field, request.POST.get(field) == '1')
+    row.save(update_fields=[field])
     if request.headers.get('Accept') == 'application/json':
-        return JsonResponse({'pulled': row.pulled})
+        return JsonResponse({field: getattr(row, field)})
     return _files_of(event)

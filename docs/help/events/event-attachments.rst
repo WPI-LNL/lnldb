@@ -35,7 +35,12 @@ Renting LNL's gear out
 
 When another organization rents LNL's gear, make the event a `Rental`. A rental has no services: it is priced from its
 pull list, and the event's start and end are when the gear is picked up and returned. Its page has no crew, reports,
-files or survey: the pull list is on its `Gear` tab, where you tick lines off as the gear goes out.
+files or survey: the pull list is on its `Gear` tab.
+
+- When the renter picks up, tap each line as it goes out. When it comes back, tap `Back` at the end of the line. A
+  line stays ticked out after it's back, so you can still see what went.
+- Once the return date has passed, anything not ticked back shows on the `Gear` tab as *not back*. `Gear still out`,
+  in the event list, lists every rental with something still out.
 
 - After saving a new rental you go straight to `Gear and prices`. You can also get there from `Edit gear and prices` on
   the event's `Gear` tab.

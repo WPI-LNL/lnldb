@@ -134,8 +134,8 @@ def snapshot(about):
         rentals = [_row(rental.name, rental.quantity, rental.cost, rental.totalcost) for rental in event.rentals.all()]
         if rentals and event.uses_new_discounts:
             if event.rental_fee_total and not event.is_sga_funded:
-                rentals.append(_row('LNL rental fee (%g%%)' % event.rental_fee_percent, None, None, event.rental_fee_total))
-            sections.append({'title': 'Rentals', 'rows': rentals, 'covered': False})
+                rentals.append(_row('LNL sub-rental fee (%g%%)' % event.rental_fee_percent, None, None, event.rental_fee_total))
+            sections.append({'title': 'Sub-rentals', 'rows': rentals, 'covered': False})
         oneoffs = [_row(oneoff.key_name, oneoff.key_quantity, oneoff.key_value, oneoff.totalcost) for oneoff in event.oneoffs]
         if oneoffs:
             sections.append({'title': 'Other charges', 'rows': oneoffs, 'covered': False})

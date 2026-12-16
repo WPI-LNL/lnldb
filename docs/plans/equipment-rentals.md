@@ -1,6 +1,6 @@
 # Renting LNL's equipment out
 
-Status: plan written 2026-12-16; phase 1 (priced gear lines) built 2026-12-16, waiting for review.
+Status: all three phases built 2026-12-16; phase 1 committed (da2bdfd7), phases 2 and 3 waiting for review.
 
 ## Goal
 
@@ -49,7 +49,8 @@ Later, not planned yet: R4's price list or Snipe-IT prices.
 
 ## Open questions
 
-- The R1 box's name in the admin: "Priced item by item" for now, on the admin's Event kinds page.
+None. The R1 box is *Rents out LNL's gear* in the admin (migration 0090, 2026-12-16). Back on a closed rental stays
+refused like any other edit (decided 2026-12-16): reopen it to tick something back.
 
 ## Progress
 
@@ -74,3 +75,16 @@ Later, not planned yet: R4's price list or Snipe-IT prices.
   with the loss-and-damage line (R12; migrations 0087 and 0088, since 0085 and 0086 were already applied to a local
   database). The box and the terms are on the admin's Event kinds page (they were missing from its fieldsets). All four
   migrations checked forward and back on SQLite; MySQL not run.
+- 2026-12-16: phase 1 and the review changes committed (da2bdfd7).
+- 2026-12-16: **phase 3 built, waiting for review.** The gear LNL hires in is *sub-rentals* on screen: the Billing
+  tab's button and stat, its page and messages, the price breakdown, the quote snapshot, the 2025 bill, the multi-bill
+  invoice and the Billing page's SGA tag, with the fee called the *sub-rental fee*. The `Rental` model, its URLs and the
+  Treasurer's own words for suppliers ("rental house", "rental invoice") are unchanged, as is the multi-bill charge
+  kind "Rental" (renaming its label would need a finance migration; left for the Treasurer to decide).
+- 2026-12-16: **phase 2 built, waiting for review.** `PullItem.returned` (*Back*, migration 0089, checked forward and
+  back on SQLite; MySQL not run). On a rental the pull list's tick is *Out* and each line has a *Back* button
+  (`files.mark_pulled` takes `returned`, refused on any other kind); *Back* doesn't untick *Out*. The Gear tab shows
+  what is out now, and once the end has passed a "N not back" tab flag (`progress.tab_flags`, `crew.still_out`) and a
+  warning, until the event is closed. A new event list, *Gear still out* (`gear-out`), lists rentals with something out.
+  The Gear and prices page has Out and Back columns. Copies start neither out nor back. The Billing tab's note says
+  "gear" on a rental. Not done: ticking Back on a closed event is refused, as every edit is; reopen it first.

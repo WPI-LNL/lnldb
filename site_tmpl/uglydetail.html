@@ -77,7 +77,7 @@
                 <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
                 <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
                 {% if priced_by_gear %}
-                    <li class="nav-item"><a class="nav-link" href="#gear" data-bs-toggle="tab">Gear{% if event.gear_lines %} <span class="lnl-count">{{ event.gear_lines|length }}</span>{% endif %}</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#gear" data-bs-toggle="tab">Gear{% if tab_flags.gear %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.gear }}</span>{% elif event.gear_lines %} <span class="lnl-count">{{ event.gear_lines|length }}</span>{% endif %}</a></li>
                 {% else %}
                     <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
                 {% endif %}
@@ -363,6 +363,14 @@
                             <a class="btn btn-outline-primary" href="{% url "events:pull-list" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit gear and prices</a>
                         {% endif %}
                     </div>
+                    {% if still_out %}
+                        {# Gear that went out and hasn't been ticked Back: a warning once the return date has passed #}
+                        <div class="alert {% if tab_flags.gear %}alert-warning{% else %}alert-info{% endif %}" role="status">
+                            <i class="bi bi-{% if tab_flags.gear %}exclamation-triangle{% else %}box-arrow-up-right{% endif %}" aria-hidden="true"></i>
+                            {% if tab_flags.gear %}Past its return and not back:{% else %}Out now:{% endif %}
+                            {% for row in still_out %}{{ row.quantity }} &times; {{ row.item }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+                        </div>
+                    {% endif %}
                     {% include 'partials/_gear_lines.html' with event=event only %}
                     {% if on_crew or pull_places %}
                         {% include 'partials/_pull_list.html' with places=pull_places %}
@@ -566,7 +574,7 @@
                             {% permission request.user has 'events.adjust_event_charges' of event %}
                                 <div class="d-flex flex-wrap gap-1">
                                     {% if event.uses_new_discounts %}
-                                        <a class="btn btn-outline-primary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit rentals</a>
+                                        <a class="btn btn-outline-primary" href="{% url "events:rentals" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit sub-rentals</a>
                                     {% endif %}
                                     <a class="btn btn-outline-primary" href="{% url "events:oneoffs" event.id %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add one-off charges</a>
                                 </div>
@@ -585,7 +593,7 @@
                         </div>
                     {% endif %}
                     {% if not event.approved %}
-                        <p class="text-danger-emphasis">This is not a quote. It is what the services entered so far would come to, and Lens and Lights hasn't agreed to it. A quote is made by an officer, and is listed here once it is.</p>
+                        <p class="text-danger-emphasis">This is not a quote. It is what the {% if priced_by_gear %}gear{% else %}services{% endif %} entered so far would come to, and Lens and Lights hasn't agreed to it. A quote is made by an officer, and is listed here once it is.</p>
                     {% endif %}
 
                     {% for problem in price_problems %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endfor %}
@@ -763,7 +771,7 @@
                             </div>
                             {% if finance.rentals_billed or finance.passthrough_cost %}
                                 <div class="lnl-stat">
-                                    <div class="lnl-stat-label">Rentals</div>
+                                    <div class="lnl-stat-label">Sub-rentals</div>
                                     <div class="lnl-stat-value">{{ finance.rentals_recovered|money }}</div>
                                     <div class="lnl-stat-sub">billed, against {{ finance.passthrough_cost|money }} cost</div>
                                 </div>

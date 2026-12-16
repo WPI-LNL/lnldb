@@ -1568,6 +1568,27 @@ button.lnl-pull-tick:focus-visible { outline: 2px solid var(--bs-focus-ring-colo
 .lnl-pull-what .lnl-row-meta { display: block; }
 .lnl-pull-n { font-weight: 600; font-variant-numeric: tabular-nums; }
 .lnl-pull-item.is-pulled .lnl-pull-what { color: var(--bs-secondary-color); text-decoration: line-through; }
+/* A rental of LNL's gear: going out isn't done, coming back is. A line that is out stays plain, and only a line ticked
+   Back is struck through. Back is a second, smaller button at the line's end. */
+[data-pull-back] .lnl-pull-item.is-pulled .lnl-pull-what { color: inherit; text-decoration: none; }
+[data-pull-back] .lnl-pull-item.is-returned .lnl-pull-what { color: var(--bs-secondary-color); text-decoration: line-through; }
+.lnl-pull-back-form { flex: 0 0 auto; }
+.lnl-pull-back {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 2.75rem;
+    padding: .5rem .75rem;
+    border: 0;
+    background: none;
+    color: var(--bs-secondary-color);
+    font: inherit;
+    font-size: var(--lnl-fs-caption);
+    cursor: pointer;
+}
+.lnl-pull-back > .bi { font-size: var(--lnl-fs-section); }
+.lnl-pull-back:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: -2px; }
+.lnl-pull-item.is-returned .lnl-pull-back { color: var(--bs-primary); }
 /* Adding a line: how many, what, from where, on one row; on a phone "what" takes a row of its own. */
 .lnl-pull-add { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .lnl-pull-add input[type="number"] { flex: 0 0 5rem; }

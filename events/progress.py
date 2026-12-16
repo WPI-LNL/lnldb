@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.timesince import timesince, timeuntil
 
 from events.checkin import closes_at
+from events.crew import still_out
 from events.states import State
 
 
@@ -28,10 +29,16 @@ def chiefs_missing(event):
 def tab_flags(event, now=None):
     """
     What is missing on the event page's tabs, as short words for the tab: ``{'crew': '1 needed'}`` while an approved
-    event is still to come, ``{'reports': '2 due'}`` from its end until it is reviewed. The same things, at the same
+    event is still to come, ``{'reports': '2 due'}`` from its end until it is reviewed, and on a rental of LNL's gear
+    ``{'gear': '3 not back'}`` once it is past its return. The same things, at the same
     times, as ``next_step`` says in its sentence.
     """
     now = now or timezone.now()
+    # A rental of LNL's gear past its return with something not back, at any stage until it is closed or called off
+    if event.datetime_end <= now and event.state not in (State.CLOSED, State.CANCELLED, State.DECLINED):
+        out = sum(row.quantity for row in still_out(event))
+        if out:
+            return {'gear': '%d not back' % out}
     if event.state not in (State.CONFIRMED, State.HAPPENED):
         return {}
     if event.datetime_end > now:
