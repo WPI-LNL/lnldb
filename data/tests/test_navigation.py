@@ -52,10 +52,7 @@ def _every_url(user):
             continue
         seen.add(_norm(url))
         shell = _shell_for(user, url)
-        found = [i.url for i in shell['tabs'] + shell['views'] + shell['actions'] + shell['areas']]
-        if shell['calendar']:
-            found += [shell['calendar'].list_url, shell['calendar'].calendar_url]
-        todo.extend(found)
+        todo.extend(i.url for i in shell['tabs'] + shell['views'] + shell['actions'] + shell['areas'])
     return seen
 
 
@@ -72,6 +69,8 @@ class ShellTests(TestCase):
             # An old list's address redirects to its view of the one event list.
             response = self.client.get(reverse(name))
             url = response['Location'] if response.status_code == 302 and name.startswith('events:') else reverse(name)
+            if 'view=calendar' in url:  # an old list's calendar is the Calendar tab's, with the list chosen in its menu
+                url = reverse('events:calendar')
             if _norm(url) not in reachable:
                 missing.append(name)
         self.assertEqual(missing, [], 'Pages the old menus linked to that the shell no longer reaches')
@@ -101,7 +100,6 @@ class ShellTests(TestCase):
         shell = _shell_for(self.admin, reverse('events:list') + '?status=confirmed')
         self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Events'])
         self.assertEqual([v.label for v in shell['views'] if v.active], ['Confirmed'])
-        self.assertFalse(shell['in_calendar'])
 
     def test_no_status_marks_the_first_view(self):
         shell = _shell_for(self.admin, reverse('events:list'))
@@ -112,13 +110,12 @@ class ShellTests(TestCase):
         closed_to_open = [v for v in shell['views'] if v.label == 'Open'][0]
         self.assertEqual(_norm(closed_to_open.url), _norm(reverse('events:list') + '?status=open&from=2026-01-01'))
 
-    def test_calendar_keeps_you_in_calendar(self):
+    def test_the_event_list_has_no_calendar_of_its_own(self):
+        """ The calendar is the Calendar tab's alone: no List/Calendar switch, and a view doesn't carry one. """
         shell = _shell_for(self.admin, reverse('events:list') + '?status=confirmed&view=calendar')
-        self.assertTrue(shell['in_calendar'])
-        self.assertEqual([v.label for v in shell['views'] if v.active], ['Confirmed'])
+        self.assertNotIn('calendar', shell)
         upcoming = [v for v in shell['views'] if v.label == 'Upcoming'][0]
-        self.assertEqual(_norm(upcoming.url), _norm(reverse('events:list') + '?status=upcoming&view=calendar'))
-        self.assertEqual(shell['calendar'].list_url, reverse('events:list') + '?status=confirmed')
+        self.assertEqual(_norm(upcoming.url), _norm(reverse('events:list') + '?status=upcoming'))
 
     def test_tab_action_replaces_area_action(self):
         clients = _shell_for(self.admin, reverse('orgs:list'))

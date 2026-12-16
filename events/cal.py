@@ -15,6 +15,7 @@ What goes on each is decided in ``events/entries.py``. Anything that goes on a c
 (``cal_name``, ``cal_desc``, ``cal_start``, ``cal_end``, ``cal_location``, ``cal_link``, ``cal_guid``) and ``cal_kind``.
 """
 import json
+from collections import namedtuple
 from urllib.parse import urlsplit
 
 import icalendar
@@ -49,7 +50,7 @@ JSON = 'application/json'
 #: What can be on the site's calendars (each entry's ``cal_kind``), in the order a calendar's Show filter lists them,
 #: with its words. Academic dates are WPI's terms and breaks and the calendar notes officers type (a reading day, a
 #: holiday): to a reader they are one thing.
-KINDS = {'event': 'Events', 'part': 'Event parts', 'meeting': 'Meetings', 'hours': 'Office hours',
+KINDS = {'event': 'Events', 'part': 'Occurrences', 'meeting': 'Meetings', 'hours': 'Office hours',
          'academic': 'Academic dates'}
 #: Events still being decided and ones kept hidden. Not a kind, but chosen beside them, on the members' calendar, by exec.
 UNDECIDED = 'undecided'
@@ -83,11 +84,15 @@ def shown(request, which):
     return asked & offer.keys()
 
 
+Chip = namedtuple('Chip', 'kind words ticked')
+
+
 def chips(request, which):
-    """A calendar's Show filter as its page draws it (``partials/_calendar_show.html``): ``(kind, words, ticked)``, ticked
-    as the page's address asks, the same way the feed reads it."""
+    """A calendar's Show filter as its page draws it (``partials/_calendar_show.html``): a ``Chip`` for each kind, ticked
+    as the page's address asks, the same way the feed reads it. Occurrences and *Undecided and hidden* go in the Events
+    chip's menu."""
     show = shown(request, which)
-    return [(kind, words, kind in show) for kind, words, _ in offered(request.user, which)]
+    return [Chip(kind, words, kind in show) for kind, words, _ in offered(request.user, which)]
 
 
 class BaseFeed(ICalFeed):
@@ -268,8 +273,8 @@ def _fields(found, escaped=False, edit_notes=False):
         title, classes = entry.cal_name(), 'cal-kind-' + entry.cal_kind
         if is_event:
             classes += ' ' + _cal_classes(event, films)
-            together = [('Part of %s (%s)' % (event.event_name, _parts(parts.get(event.pk, 0)))) if entry is not event
-                        else _parts(parts[event.pk]) if parts.get(event.pk) else '',
+            together = [_occurrence_of(event.event_name, parts.get(event.pk, 0)) if entry is not event
+                        else _occurrences(parts[event.pk]) if parts.get(event.pk) else '',
                         'In %s' % groups[event.group_id] if event.group_id in groups else '']
             if any(together):
                 description = ' · '.join(line for line in together if line) + '\n' + description
@@ -295,8 +300,12 @@ def _fields(found, escaped=False, edit_notes=False):
     return out
 
 
-def _parts(count):
-    return '%d part%s' % (count, '' if count == 1 else 's')
+def _occurrences(count):
+    return '%d occurrence%s' % (count, '' if count == 1 else 's')
+
+
+def _occurrence_of(name, count):
+    return 'One of %d occurrences of %s' % (count, name) if count > 1 else 'Occurrence of %s' % name
 
 
 def _note_fields(notes, first, last):

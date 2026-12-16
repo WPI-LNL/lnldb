@@ -2,26 +2,32 @@
 The calendar
 ============
 
-`Events` > `Calendar` has LNL's events, meetings and academic days together. It is the one calendar: `Calendar` at the
-right of an event list's views opens it with that list (`Events`, under the title, says which), and `List` at the top of
-the calendar goes back. Pick `Members' calendar` in `Events` for everything again. An event that was called off stays, marked
+`Events` > `Calendar` has LNL's events, meetings and academic days together. It is LNL's one calendar; the event lists
+are lists only. An event that was called off stays, marked
 *Cancelled*: an outline with dashes, its name struck through, where every other event is filled with the colour of its
 status. One LNL isn't doing is there too if an officer kept it on the calendar.
 
-`Show`, under the title, picks what the calendar has: `Events`, `Event parts` (an event's load in, rehearsals and the
-like), `Meetings`, `Office hours` and `Academic dates` (WPI's terms and breaks, and the notes below). Office hours are off
-at first: tick them to see which
-officers are in when. Officers can tick `Undecided and hidden` to see what hasn't been confirmed yet. `Partition` shows only
-Event Production or only Projection, as on the event list. Ticking a box keeps the calendar where you are, and the address
-remembers the month, the view and what is ticked, so reloading or sharing the link opens the same place.
+`Show`, under the title, picks what the calendar has: `Events`, `Meetings`, `Office hours` and `Academic dates` (WPI's
+terms and breaks, and the notes below). Office hours are off at first: tick them to see which officers are in when.
 
-With a list chosen, meetings and office hours are off at first. The public calendar has the same `Show`.
+The arrow beside `Events` opens what goes with events:
+
+- `Which events`: the members' calendar, or one of the event lists, such as `Requested` or `Called off`. With a list
+  chosen, meetings and office hours are off at first.
+- `Occurrences`: each event's load in, rehearsals and the like, at their own times.
+- `Undecided and hidden`, for officers who decide events: what hasn't been confirmed yet.
+- `Partition`: only Event Production or only Projection, as on the event list.
+
+Whatever you chose there shows on the `Events` chip itself, such as `Requested · Projection`. Ticking a box keeps the
+calendar where you are, and the address remembers the month, the view and what is ticked, so reloading or sharing the link
+opens the same place. The public calendar has the same `Show`.
 
 Each chip in `Show` has a sample of how its kind looks. An event is filled with the colour of its status (the key under
-the calendar says which). A part of an event, such as a load in or a rehearsal, is a lighter shade of its event's colour and
+the calendar says which). An occurrence, such as a load in or a rehearsal, is a lighter shade of its event's colour and
 says the event's name after its own, and the event itself is a band across its days, at the top of each day on `Week`.
-Meetings have a grey outline; office hours and academic dates are quiet words with their icon. Point at a part, at an event
-that has parts, or at an event in a group, and everything that goes with it is outlined; the box that opens says what.
+Meetings have a grey outline; office hours and academic dates are quiet words with their icon. Point at an occurrence, at
+an event that has some, or at an event in a group, and everything that goes with it is outlined; the box that opens says
+what.
 Things at the same time sit side by side on `Week`.
 
 Notes

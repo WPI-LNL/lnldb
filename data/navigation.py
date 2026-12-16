@@ -85,13 +85,11 @@ class Link(object):
 class Tab(Link):
     """ A tab in an area's tab row. A tab with ``views`` is a family of lists. """
 
-    def __init__(self, label, url_name=None, perm=None, views=(), actions=None, carry=(), modes=None, **kwargs):
+    def __init__(self, label, url_name=None, perm=None, views=(), actions=None, carry=(), **kwargs):
         super(Tab, self).__init__(label, url_name, perm, **kwargs)
         # Filters that stay put when you switch between this tab's views (the
-        # dates you chose apply to every list), and the parameter that switches
-        # the same list between ways of drawing it (list or calendar).
+        # dates you chose apply to every list).
         self.carry = tuple(carry)
-        self.modes = modes
         self.views = list(views)
         # The tab's own main action, when it has one, replaces the area's: on the
         # Clients tab the thing to make is a client, not an event. An empty list
@@ -184,7 +182,7 @@ AREAS = [
         Tab('My workorders', 'my:workorders', paths=('/my/workorders/',)),
     ]),
     Area('events', 'Events', paths=('/db/events/', '/db/clients/', '/db/survey-dashboard/'), tabs=[
-        Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection', 'view'), modes='view',
+        Tab('Events', views=EVENT_VIEWS, carry=('from', 'to', 'projection'),
             paths=('/db/events/view/', '/db/events/edit/')),
         Tab('Calendar', 'events:calendar', 'events.view_events', paths=('/db/events/calendar/',), actions=[
             Link('Add notes', 'events:calendar-note-new', 'events.add_calendarnote', icon='plus-lg')]),
@@ -333,11 +331,12 @@ def _with(request, keep, **changes):
 
 def _views_row(request, tab, view_name):
     """
-    The row of a list family's views, and its List / Calendar switch.
+    The row of a list family's views. The calendar is the Calendar tab's
+    alone (an event list has no calendar of its own to switch to).
 
     Views that share one page (the event list's statuses) are told apart by
     their query. On that page, switching view keeps the filters the tab
-    carries (dates, projection, list or calendar) and drops the rest (sort,
+    carries (dates, projection) and drops the rest (sort,
     page), which belong to the list you were on. With no status in the
     address, the page shows the first view the person may see, so that one is
     marked.
@@ -356,7 +355,7 @@ def _views_row(request, tab, view_name):
     if current is None:
         # A record page (one event, one member) is in the tab but on none of
         # its lists, so the row of lists would only be noise there.
-        return [], None, False
+        return []
 
     views = []
     for v in visible:
@@ -368,15 +367,7 @@ def _views_row(request, tab, view_name):
         item.new_group = bool(views) and views[-1].group != v.group
         item.group = v.group
         views.append(item)
-
-    calendar, in_calendar = None, False
-    if tab.modes:
-        in_calendar = request.GET.get(tab.modes) == 'calendar'
-        keep = tuple(k for k in tab.carry if k != tab.modes) + tuple(current.query)
-        calendar = _Item(current.label, None)
-        calendar.list_url = _with(request, keep)
-        calendar.calendar_url = _with(request, keep, **{tab.modes: 'calendar'})
-    return views, calendar, in_calendar
+    return views
 
 
 def build_shell(request):
@@ -394,8 +385,7 @@ def build_shell(request):
             continue
         areas.append(_Item(a.label, tabs[0].url_for(user), active=(a is area), icon=a.icon))
 
-    tabs, views, actions, calendar = [], [], [], None
-    in_calendar = False
+    tabs, views, actions = [], [], []
     if area is not None:
         for t in area.tabs:
             if t.allowed(user):
@@ -405,7 +395,7 @@ def build_shell(request):
             if _allowed(user, act.perm):
                 actions.append(_Item(act.label, act.url(), icon=act.icon))
         if tab is not None and tab.views:
-            views, calendar, in_calendar = _views_row(request, tab, view_name)
+            views = _views_row(request, tab, view_name)
 
     # An area the user cannot see (a member's own profile for someone without
     # People access, say) draws no tab row rather than an empty one.
@@ -418,8 +408,6 @@ def build_shell(request):
         'tabs': tabs,
         'views': views,
         'actions': actions,
-        'calendar': calendar,
-        'in_calendar': in_calendar,
         'is_officer': _is_officer(user) if user.is_authenticated else False,
     }
 

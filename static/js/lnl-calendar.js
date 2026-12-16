@@ -110,15 +110,23 @@
         var list = el.getAttribute('data-lnl-calendar-list');
         var chips = document.querySelector('[data-lnl-calendar-show]');
 
-        // The ticked kinds, as the feed's ?show= wants them.
-        function shown() {
-            return Array.prototype.filter.call(chips.querySelectorAll('input'), function (box) { return box.checked; })
-                .map(function (box) { return box.value; }).join(',');
+        // The ticked kinds, as ?show= wants them. What is under Events (occurrences, the undecided ones) only shows with
+        // them, so the feed is sent it only then; the address keeps the ticks either way, to come back to.
+        function shown(forFeed) {
+            var events = chips.querySelector('input[value="event"]');
+            return Array.prototype.filter.call(chips.querySelectorAll('input[type="checkbox"]'), function (box) {
+                return box.checked && !(forFeed && box.hasAttribute('data-lnl-calendar-under') && events && !events.checked);
+            }).map(function (box) { return box.value; }).join(',');
+        }
+
+        function follow() {
+            var events = chips.querySelector('input[value="event"]');
+            chips.querySelectorAll('[data-lnl-calendar-under]').forEach(function (box) { box.disabled = !!events && !events.checked; });
         }
 
         function source() {
             var feed = new URL(el.getAttribute('data-lnl-calendar'), window.location.href);
-            if (chips) { feed.searchParams.set('show', shown()); }
+            if (chips) { feed.searchParams.set('show', shown(true)); }
             return {id: 'feed', url: feed.pathname + feed.search, color: window.lnlCssVar('--lnl-cal-other'),
                     textColor: window.lnlCssVar('--lnl-on-solid')};
         }
@@ -184,10 +192,13 @@
         calendar.render();
 
         if (chips) {
-            chips.addEventListener('change', function () {
+            follow();
+            chips.addEventListener('change', function (e) {
+                if (e.target.type !== 'checkbox') { return; }  // the Which events box opens the page again (below)
+                follow();
                 calendar.getEventSourceById('feed').remove();
                 calendar.addEventSource(source());
-                remember({show: shown()});
+                remember({show: shown(false)});
             });
         }
         var events = document.querySelector('[data-lnl-calendar-events]');

@@ -1,8 +1,8 @@
 """The event list (``/db/events/``), the public list, and the Calendar page, the site's one members' calendar.
 
 What each list holds is in ``events/lists.py``. ``event_list`` picks one from ``?status=``, the dates from ``?from=`` and
-``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``). ``?view=calendar`` (the views row's Calendar
-switch) sends it to the Calendar page with the same list chosen. Everything that narrows a list is in its address, so a view can be
+``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``). The calendar is the Calendar page's alone;
+``?view=calendar``, from old links, sends a list there with the same list chosen. Everything that narrows a list is in its address, so a view can be
 bookmarked and sent to someone. The old one-page-per-status addresses redirect here through ``old_list``.
 """
 import datetime
@@ -147,8 +147,8 @@ def public_facing(request):
 
 @login_required
 def calendar(request):
-    """The site's one members' calendar: the members' calendar, or one event list (``?status=``) chosen in its Events
-    filter, with the Show filter and the partition switch, and the addresses to see it in a calendar app. Posting makes
+    """The site's one members' calendar: the members' calendar, or one event list (``?status=``) chosen in the Events
+    chip's menu of its Show filter with the partition switch, and the addresses to see it in a calendar app. Posting makes
     new addresses, for when one got out. A list takes its own permission, as on the event list; the members' calendar
     takes ``events.view_events``."""
     from data.navigation import EVENT_VIEWS, _allowed
@@ -176,8 +176,10 @@ def calendar(request):
     if decides:
         feeds.append(('Everything, undecided and hidden events too', address('exec')))
     lists = [(view.query['status'], view.label) for view in EVENT_VIEWS if _allowed(request.user, view.perm)]
+    side = {'hide': 'Event Production', 'only': 'Projection'}.get(request.GET.get('projection'))
     return _remember_projection(request, render(request, 'calendar.html', {
         'feeds': feeds, 'lists': lists, 'chosen': key,
+        # What the Events menu narrows the events to, on the chip itself, so it is never hidden in the menu
+        'events_note': ' · '.join(word for word in (dict(lists).get(key), side) if word),
         'endpoint': reverse('cal:api-everything') + ('?' + urlencode({'status': key}) if key else ''),
-        'list_url': reverse('events:list') + '?' + urlencode({'status': key}) if key else '',
         'calendar_show': cal.chips(request, 'list' if key else 'everything')}))

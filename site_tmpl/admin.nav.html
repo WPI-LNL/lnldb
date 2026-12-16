@@ -102,14 +102,6 @@
                             {% endfor %}
                         </ul>
                     </nav>
-                    {% if shell.calendar %}
-                        <div class="btn-group lnl-viewmode" role="group" aria-label="Show as">
-                            <a class="btn btn-outline-secondary{% if not shell.in_calendar %} active{% endif %}" href="{{ shell.calendar.list_url }}" aria-label="List"
-                               {% if not shell.in_calendar %}aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i> <span class="lnl-viewmode-label">List</span></a>
-                            <a class="btn btn-outline-secondary{% if shell.in_calendar %} active{% endif %}" href="{{ shell.calendar.calendar_url }}" aria-label="Calendar"
-                               {% if shell.in_calendar %}aria-current="page"{% endif %}><i class="bi bi-calendar3" aria-hidden="true"></i> <span class="lnl-viewmode-label">Calendar</span></a>
-                        </div>
-                    {% endif %}
                 </div>
             {% endif %}
         </div>

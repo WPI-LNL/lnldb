@@ -182,7 +182,8 @@ one map, ``data/navigation.py``, read by the ``data.navigation.shell`` context p
 * The tab is found from the URL name (``names``, which may use ``*``) or else the longest matching ``paths`` prefix.
 * A tab's own ``actions`` replace the area's (the Clients tab offers *Add client*, not *Add event*).
 * Views that share a page, like the event list's statuses, are told apart by ``query``; switching view keeps the
-  parameters the tab ``carry``-s (dates, projection, list or calendar) and drops sort and page.
+  parameters the tab ``carry``-s (dates, projection) and drops sort and page. A list has no calendar of its own: the
+  calendar is the Calendar tab's.
 
 ``data/tests/test_navigation.py`` checks that every page the old drop-down menus reached is still reachable.
 
@@ -315,8 +316,10 @@ something a class can say; the exceptions are a table column's width and what a 
 - **Groups in a table:** a row ``lnl-row-apart lnl-row-group`` with one ``th`` across it names the rows under it.
 - **Labels and values in a panel:** an ``lnl-facts-table`` straight inside the ``card``, with no ``card-body``.
 - **Calendars:** every calendar drawn from a feed is one piece, ``static/js/lnl-calendar.js``. Its page puts
-  ``partials/_calendar_show.html`` (the Show filter) in a ``div.lnl-filters`` straight after the header, with
-  ``partials/_projection_filter.html`` beside it when the calendar has events of both sides;
+  ``partials/_calendar_show.html`` (the Show filter, the one control: a chip per kind, and the Events chip's menu of
+  occurrences, *Undecided and hidden*, and, when the page passes them, ``lists``/``chosen`` for which events,
+  ``partition=True`` for the switch and ``events_note`` for what the chip says it is narrowed to) in a
+  ``div.lnl-filters`` straight after the header;
   ``{% include 'partials/_calendar.html' with feed=... %}`` where the calendar goes, which loads FullCalendar and draws
   the box and the key; and ``partials/_calendar_subscribe.html`` in the modals block. The view gives the page
   ``calendar_show`` from ``events.cal.chips(request, which)``, where ``which`` names an entry of ``events.cal.CALENDARS``

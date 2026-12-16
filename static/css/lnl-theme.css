@@ -574,10 +574,6 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     margin: .2rem .5rem;
     background-color: var(--bs-border-color);
 }
-.lnl-viewmode { flex: 0 0 auto; }
-@media (max-width: 575.98px) {
-    .lnl-viewmode .lnl-viewmode-label { display: none; }
-}
 /* The page below sits inside two container-fluids; the shell's rows line up with it. */
 .lnl-shell .lnl-areabar .container-fluid { padding-left: 1.5rem; padding-right: 1.5rem; }
 @media (max-width: 575.98px) {
@@ -1410,6 +1406,28 @@ span.flatpickr-weekday {
 }
 .lnl-cal-chip:hover { border-color: var(--lnl-button-border-hover); background: var(--lnl-button-bg-hover); }
 .lnl-cal-chip .form-check-input { margin: 0; cursor: pointer; }
+/* Events is a split chip: its tick box, and a chevron that opens its menu (which events, their occurrences, the undecided
+   ones, the partition switch), floating over the page like every menu. What the menu narrows the events to is said on
+   the chip, in quieter words, so it is never hidden. */
+.lnl-cal-split { display: inline-flex; }
+.lnl-cal-split > .lnl-cal-chip:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.lnl-cal-split > .lnl-cal-more {
+    margin-left: -1px;
+    padding-left: .45rem;
+    padding-right: .45rem;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.lnl-cal-more .bi { font-size: var(--lnl-fs-label); }
+.lnl-cal-more[aria-expanded="true"] { border-color: var(--lnl-button-border-hover); background: var(--lnl-button-bg-hover); }
+.lnl-cal-note { font-weight: 400; color: var(--bs-secondary-color); }
+.lnl-cal-menu { width: max-content; min-width: 15rem; max-width: calc(100vw - 2rem); padding: .75rem; font-size: var(--lnl-fs-body); }
+.lnl-cal-menu .lnl-partition .btn { white-space: nowrap; }
+.lnl-cal-menu-part + .lnl-cal-menu-part { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--lnl-border); }
+.lnl-cal-menu .lnl-filter-label { display: block; margin-bottom: .35rem; }
+.lnl-cal-option { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .15rem 0; font-weight: 400; cursor: pointer; }
+.lnl-cal-option .form-check-input { margin: 0; cursor: pointer; }
+.lnl-cal-option:has(:disabled) { color: var(--bs-secondary-color); cursor: default; }
 /* A chip's sample of its kind, drawn as it is on the calendar: an icon for the kinds that have one (lnl-calendar.js). */
 .lnl-cal-sample { flex: none; width: .9rem; height: .65rem; border: 1px solid transparent; border-radius: var(--bs-border-radius-sm); }
 .lnl-cal-sample[data-kind="event"] { background: var(--lnl-cal-approved); }

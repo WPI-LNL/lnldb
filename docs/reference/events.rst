@@ -630,8 +630,8 @@ Pages
      - What
      - Code
    * - ``/db/events/``
-     - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``). ``?view=calendar`` (the
-       views row's Calendar switch) opens the Calendar page with the same list. Old per-status addresses redirect here.
+     - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``). ``?view=calendar``, from old
+       links, opens the Calendar page with the same list; the list itself has no calendar. Old per-status addresses redirect here.
        ``?projection=`` picks a side: ``hide`` (Event Production) leaves out events that are only projection,
        ``only`` (Projection) shows every event with projection, and the choice is remembered in a cookie.
      - ``views/list.py``
@@ -779,8 +779,9 @@ meeting, office hours or an academic date, which takes in calendar notes as well
 they are one thing, though notes are typed and terms are worked out). ``cal.generate_ics`` writes the invites for crew
 chief emails and meetings.
 
-The members have one calendar, the Calendar page. Its *Events* box picks the members' calendar or one event list
-(``?status=``, with that list's permission), and an event list's Calendar switch opens it with that list chosen. Its feed
+The members have one calendar, the Calendar page. The menu of its *Events* chip picks the members' calendar or one event
+list (``?status=``, with that list's permission), occurrences (the kind ``part``), *Undecided and hidden* and the side, and
+the chip says what it is narrowed to. Its feed
 (``cal.EverythingCalJsonView``) and the public one send the kinds in ``?show=``, a list such as ``event,part,meeting``.
 ``cal.offered`` says which kinds a calendar offers a reader and which are on at first (``cal.CALENDARS``: the members'
 calendar, one list, the public calendar): meetings only to who can list them, *Undecided and hidden* only on the members'

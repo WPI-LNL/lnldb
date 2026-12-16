@@ -283,7 +283,8 @@ class CalendarTests(ViewTestCase):
         page = self.client.get(reverse('events:calendar'), {'status': 'requested'})
         self.assertEqual(page.context['chosen'], 'requested')
         self.assertContains(page, 'data-lnl-calendar="%s?status=requested"' % reverse('cal:api-everything'))
-        self.assertContains(page, 'data-lnl-calendar-list="%s?status=requested"' % reverse('events:list'))
+        self.assertNotContains(page, 'data-lnl-calendar-list')  # the list and the calendar aren't switched between
+        self.assertEqual(page.context['events_note'], 'Requested')  # said on the Events chip, not hidden in its menu
         self.assertNotContains(page, 'Undecided and hidden')  # the list decides which events
         self.assertIn(('requested', 'Requested'), page.context['lists'])
         # Its feed holds what the list does: an undecided event, which the members' calendar leaves out
@@ -292,6 +293,9 @@ class CalendarTests(ViewTestCase):
         # A list they can't open, or one that doesn't exist, leaves the members' calendar
         self.assertIsNone(self.client.get(reverse('events:calendar'), {'status': 'nonsense'}).context['chosen'])
         self.assertEqual(self.client.get(reverse('cal:api-everything'), {'status': 'nonsense'}).status_code, 404)
+        # The side chosen in the menu is said on the chip too (last: choosing it is remembered for the next request)
+        self.assertEqual(self.client.get(reverse('events:calendar'), {'status': 'requested', 'projection': 'only'})
+                         .context['events_note'], 'Requested · Projection')
 
     def test_an_event_its_parts_and_its_group_go_together(self):
         self.allow('view_events')
@@ -300,8 +304,8 @@ class CalendarTests(ViewTestCase):
         self.assertEqual(gala['together'], setup['together'])
         self.assertEqual((gala['parts'], setup['partName'], setup['eventName']), (1, 'Setup', 'Gala'))  # one is hidden
         self.assertEqual((gala['className'].split()[0], setup['className'].split()[0]), ('cal-kind-event', 'cal-kind-part'))
-        self.assertTrue(setup['description'].startswith('Part of Gala (1 part)\n'), setup['description'])
-        self.assertTrue(gala['description'].startswith('1 part\n'), gala['description'])
+        self.assertTrue(setup['description'].startswith('Occurrence of Gala\n'), setup['description'])
+        self.assertTrue(gala['description'].startswith('1 occurrence\n'), gala['description'])
         self.assertNotEqual(gala['together'], rows['Training']['together'])
         self.assertNotIn('parts', rows['Training'])
 
