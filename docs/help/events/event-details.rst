@@ -26,7 +26,9 @@ something needs fixing when you save, it says which part it is in. Check the hel
    *clients* are the organizations it is for. The *LNL contact* is responsible for it overall; left empty, a new event
    gets the officer its kind names. Type a name in a box and pick it from the results. If the requester isn't a member
    of one of the clients, you are asked after saving whether to add them. Only do that for someone who should see that
-   client's events and billing.
+   client's events and billing. Under the clients, each one's details on file are shown, and the payer's too: its email,
+   person in charge, phone and worktag. Check them with the client while you have them, and use `Edit client` (it opens
+   in a new tab) to fix anything; the panel catches up when you come back.
 #. **Services:** What LNL is providing, one row each. `Add a service` adds another row, and the X at the end of a row
    removes it.
 #. **Billing:** On a new event this is folded under one line saying what it will use, because the usual choices are

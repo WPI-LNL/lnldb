@@ -1,0 +1,40 @@
+{% load lnldb_tags %}
+{% comment %}
+    What is on file for each client and the payer picked on the event form (events.views.orgs.details_for_event_form),
+    so it can be checked with the client while the event is made. static/js/client-details.js fetches it.
+{% endcomment %}
+{% for each in shown %}
+    <div class="card lnl-client-details">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <a href="{% url 'orgs:detail' each.org.pk %}" target="_blank" rel="noopener">{{ each.org }}</a>
+            {% if each.payer %}<span class="lnl-tag">Payer</span>{% endif %}
+            {% if each.org.category %}<span class="lnl-tag">{{ each.org.category }}</span>{% endif %}
+            {% if each.org.delinquent %}<span class="lnl-tag lnl-tag-danger" title="This client owes LNL money">Delinquent</span>{% endif %}
+            {% if each.can_edit %}<a class="ms-auto" href="{% url 'orgs:edit' each.org.pk %}" target="_blank" rel="noopener"><i class="bi bi-pencil" aria-hidden="true"></i> Edit client</a>{% endif %}
+        </div>
+        <table class="table lnl-facts-table">
+            <tr>
+                <th>Email</th>
+                <td>{% if each.org.exec_email %}{{ each.org.exec_email }}{% else %}<span class="lnl-tag lnl-tag-warn">No email on file</span>{% endif %}</td>
+            </tr>
+            <tr>
+                <th>Person in charge</th>
+                <td>{{ each.org.user_in_charge.get_full_name|default:each.org.user_in_charge }}</td>
+            </tr>
+            <tr>
+                <th>Phone</th>
+                <td>{{ each.org.phone|phone }}</td>
+            </tr>
+            {% if each.billing %}
+                <tr>
+                    <th>Fund and worktag</th>
+                    <td>{% if each.org.workday_fund or each.org.worktag %}{{ each.org.get_workday_fund_display|or_dash }}, {{ each.org.worktag|or_dash }}{% else %}<span class="lnl-na" title="None on file">&mdash;</span>{% endif %}</td>
+                </tr>
+            {% endif %}
+            <tr>
+                <th>Last changed</th>
+                <td>{{ each.org.last_updated|when }}</td>
+            </tr>
+        </table>
+    </div>
+{% endfor %}

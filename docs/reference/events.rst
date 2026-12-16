@@ -615,6 +615,12 @@ The Clients page lists clients that aren't archived, filtered by category. Whoev
 (``deprecate_org``, officers) also gets a switch to the archived ones. Archiving and unarchiving are actions in the
 admin. Archived clients are left out of the client pickers.
 
+On the New and Edit event pages, whoever can see clients gets a panel under *Clients* for each client and the payer
+picked: email (flagged when there is none), person in charge, phone, fund and worktag for those who see billing, when it
+last changed, and *Edit client* in a new tab (``orgs.details_for_event_form``, ``static/js/client-details.js``). It is
+fetched again as the pickers change and when the page is shown again, so details fixed in the other tab appear. That is
+the time to bring a client's details up to date, with the client on the phone or in the email being typed in.
+
 The site never asks a client to check its details. The yearly check that did (an email each year to the person in
 charge, and its check page) was removed by migrations 0076 and 0077: a client's details are best brought up to date
 when an event is made for it, and finance confirms the worktag with the client for every bill. Officers can still record

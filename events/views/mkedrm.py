@@ -126,7 +126,8 @@ def _page(request, form, services, event=None):
     """The New or Edit page. ``services`` is None for someone who may not change them, who sees them as text."""
     is_event2019 = event is None or isinstance(event, Event2019)
     context = {'form': form, 'msg': "Edit event" if event else "New event", 'new': event is None, 'event': event,
-               'is_event2019': is_event2019, 'kinds': _kinds(new=event is None)}
+               'is_event2019': is_event2019, 'kinds': _kinds(new=event is None),
+               'shows_client_details': request.user.has_perm('events.view_org') and 'org' in form.fields}
     if services is not None:
         context['services_formset'] = services
     elif is_event2019:

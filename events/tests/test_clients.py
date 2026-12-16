@@ -75,3 +75,38 @@ class ClientCategoryTests(ViewTestCase):
         page = self.client.get(reverse('orgs:list'), {'archived': '1'})
         self.assertContains(page, 'Long gone')
         self.assertNotContains(page, 'Masque')
+
+
+class EventFormClientDetailsTests(ViewTestCase):
+    """The details of the picked clients and payer on the event form."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('orgs:event-form-details')
+        self.club = OrgFactory.create(name='Masque', exec_email='', workday_fund=810, worktag='123-AG')
+        self.payer = OrgFactory.create(name='Dean of Students', exec_email='dos@example.com')
+
+    def grant(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+
+    def test_needs_the_client_list_permission(self):
+        self.assertEqual(self.client.get(self.url, {'clients': self.club.pk}).status_code, 403)
+
+    def test_shows_each_client_and_the_payer_and_flags_a_missing_email(self):
+        self.grant('view_org')
+        page = self.client.get(self.url, {'clients': '%d,%d' % (self.club.pk, self.payer.pk), 'payer': self.payer.pk})
+        self.assertContains(page, 'Masque')
+        self.assertContains(page, 'No email on file')
+        self.assertContains(page, 'dos@example.com')
+        self.assertContains(page, 'Payer', count=1)
+        self.assertNotContains(page, '123-AG')  # the worktag is for those who see billing
+        self.assertNotContains(page, 'Edit client')
+        self.grant('show_org_billing', 'edit_org')
+        page = self.client.get(self.url, {'clients': self.club.pk})
+        self.assertContains(page, '123-AG')
+        self.assertContains(page, 'Edit client')
+
+    def test_the_event_form_has_the_box_for_those_who_see_clients(self):
+        self.user.is_superuser = True
+        self.user.save()
+        self.assertContains(self.client.get(reverse('events:new')), 'id="client-details"')

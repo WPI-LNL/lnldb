@@ -89,6 +89,7 @@
                 <div class="col-md-6">{{ form.lnl_contact|as_crispy_field }}</div>
             </div>
             {{ form.org|as_crispy_field }}
+            {% if shows_client_details %}<div id="client-details" class="lnl-client-details-list" data-url="{% url 'orgs:event-form-details' %}" aria-live="polite"></div>{% endif %}
         </section>
 
         <section class="lnl-form-section" id="services" aria-labelledby="services-title"
@@ -171,4 +172,5 @@
     <script src="{% static 'js/event-kind.js' %}"></script>
     <script src="{% static 'js/refresh-event-pricelist.js' %}"></script>
     <script src="{% static 'js/event-form.js' %}"></script>
+    {% if shows_client_details %}<script src="{% static 'js/client-details.js' %}"></script>{% endif %}
 {% endblock %}

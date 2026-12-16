@@ -50,6 +50,27 @@ def vieworgs(request):
 
 
 @login_required
+@permission_required('events.view_org', raise_exception=True)
+def details_for_event_form(request):
+    """The details of the clients and payer picked on the event form (``?clients=1,2&payer=3``), so whoever is making the
+    event sees what is on file while they are talking to the client, and can fix it. A client this person can't see is
+    left out, and its fund and worktag need ``show_org_billing``. Nothing is emailed or asked of the client."""
+    def ids(name):
+        return [int(part) for part in request.GET.get(name, '').split(',') if part.strip().isdigit()]
+    payer = (ids('payer') or [None])[0]
+    wanted = list(dict.fromkeys(ids('clients') + ([payer] if payer else [])))
+    found = Organization.objects.filter(pk__in=wanted).select_related('user_in_charge', 'category').in_bulk()
+    shown = []
+    for pk in wanted:
+        org = found.get(pk)
+        if org is None or not request.user.has_perm('events.view_org', org):
+            continue
+        shown.append({'org': org, 'payer': pk == payer, 'billing': request.user.has_perm('events.show_org_billing', org),
+                      'can_edit': request.user.has_perm('events.edit_org', org)})
+    return render(request, 'partials/_client_details.html', {'shown': shown})
+
+
+@login_required
 def addeditorgs(request, org_id=None):
     """
     The officers' form for a new or existing client.

@@ -398,6 +398,11 @@ code {
     font-weight: 500;
 }
 .lnl-facts-table > tbody > tr > th { width: 13rem; }
+
+/* The event form's client details (partials/_client_details.html): one small panel per client, under the Clients box. */
+.lnl-client-details-list { display: grid; gap: .75rem; margin-top: .75rem; }
+.lnl-client-details-list:empty { display: none; }
+.lnl-client-details .lnl-facts-table { margin-bottom: 0; }
 /* A row that names the rows under it (Lighting, above the lighting services). With lnl-row-apart. */
 .table > tbody > tr.lnl-row-group > th { background-color: var(--lnl-surface-tint); color: var(--bs-emphasis-color); font-weight: 600; }
 /* A column of figures, its heading included. */

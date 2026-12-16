@@ -10,6 +10,7 @@ app_name = 'lnldb'
 urlpatterns = [
     re_path(r'^$', views.orgs.vieworgs, name="list"),
     re_path(r'^add/$', views.orgs.addeditorgs, name="add"),
+    re_path(r'^details/$', views.orgs.details_for_event_form, name="event-form-details"),
     re_path(r'^(?P<org_id>[0-9]+)/', include([
         re_path(r'^$', views.orgs.orgdetail, name="detail"),
         re_path(r'^edit/$', views.orgs.addeditorgs, name="edit"),
