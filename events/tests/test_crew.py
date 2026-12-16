@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import checkin, crew, groups, jobs, workflow
-from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewRole, CrewSignup, EventGroup, EventKind,
+from events.models import (BaseEvent, Category, CrewAttendanceRecord, CrewSignup, EventGroup, EventKind,
                            Hours)
 from events.progress import chiefs_missing
 from events.states import State
@@ -38,14 +38,12 @@ def on_now(**values):
 
 
 class Categories:
-    """Lighting and Sound, tied to their roles, as on a site whose roles were seeded after its categories."""
+    """Lighting and Sound, the departments the tests' roles are in (``generators.ROLE_DEPARTMENTS``)."""
 
     def setUp(self):
         super().setUp()
         self.lighting = Category.objects.create(name='Lighting', order=10)
         self.sound = Category.objects.create(name='Sound', order=20)
-        CrewRole.objects.filter(name='LD').update(category=self.lighting)
-        CrewRole.objects.filter(name__in=('A1', 'A2')).update(category=self.sound)
 
     def book(self, event, category):
         return ServiceInstanceFactory.create(event=event, service=ServiceFactory.create(category=category))
@@ -277,7 +275,8 @@ class PositionPageTests(Categories, ViewTestCase):
         LeadFactory.create(event=self.event, crew_chief=self.user, departments=[self.lighting])
         self.assertOk(self.client.get(self.url))
         engineer = person()
-        self.assertEqual(self.post({'tier': 'assigned', 'role': 'A1', 'person': engineer.pk}).status_code, 302)
+        self.assertEqual(self.post({'tier': 'assigned', 'role': 'A1', 'person': engineer.pk,
+                                    'department': self.sound.pk}).status_code, 302)
         row = self.event.positions.get(person=engineer)
         self.assertEqual((row.job, row.departments, row.call_time), ('A1', 'Sound', None))
         page = self.client.get(reverse('events:detail', args=[self.event.pk]))
@@ -328,7 +327,7 @@ class PositionPageTests(Categories, ViewTestCase):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
         page = self.client.get(self.url)
         self.assertEqual(page.context['formset'].empty_form['tier'].value(), 'chief')
-        self.assertContains(page, '<datalist id="crew-roles">')
+        self.assertNotContains(page, '<datalist')
 
     def test_two_leads_warn(self):
         self.user.user_permissions.add(Permission.objects.get(codename='assign_positions'))
@@ -361,7 +360,7 @@ class PositionPageTests(Categories, ViewTestCase):
         groups.join(self.event, group, self.user)
         url = reverse('events:group-positions', args=[group.pk])
         self.assertOk(self.client.get(url))
-        self.post({'tier': 'assigned', 'role': 'LD', 'person': self.user.pk}, url=url)
+        self.post({'tier': 'assigned', 'role': 'LD', 'person': self.user.pk, 'department': self.lighting.pk}, url=url)
         copy = self.event.positions.get()
         self.assertEqual((copy.person, copy.job, copy.departments), (self.user, 'LD', 'Lighting'))
 

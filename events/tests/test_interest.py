@@ -8,16 +8,12 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from events import interest
-from events.models import CrewRole, EventKind, Position, PositionInterest
+from events.models import EventKind, Position, PositionInterest
 from events.states import State
 
 from .generators import crew_row, Event2019Factory, UserFactory
 
 DAY = datetime.timedelta(days=1)
-
-
-def role(name):
-    return CrewRole.objects.get(name=name)
 
 
 class InterestTests(ViewTestCase):

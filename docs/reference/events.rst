@@ -166,10 +166,8 @@ occurrences it is called for. Someone in two departments has two rows; the same 
 refused by the form, since the department is in a table of its own and the database can't. The *Edit crew* page lists
 the departments the event books first, under "Booked on this event", and every other under "Other departments", since
 crew are often picked before the services are settled; a group, or an event that books nothing, gets one plain list. The
-role is free text. The
-roles in the admin (``CrewRole``) are only suggestions: the *Edit crew* page offers a row those for its department and
-those for every department (``static/js/crew-form.js``). A typed role that matches one by name, in any case, fills in
-the department when none was picked. Nothing checks a role against trainings. Code reads the tier and the department,
+role is free text, with no list of suggestions behind it: migrations 0074 and 0075 dropped the crew roles that were
+edited in the admin (``CrewRole``), so every row picks its department itself. Nothing checks a role against trainings. Code reads the tier and the department,
 never a role.
 
 - Officers and any of the event's chiefs change the whole crew (``events.assign_positions``), on the *Edit crew* page.

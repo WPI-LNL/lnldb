@@ -7,7 +7,7 @@ from factory import Faker, LazyAttribute, Sequence, SubFactory
 from factory.django import DjangoModelFactory
 
 from events.models import (Building, CCReport, Event, Event2019, Location, Category, Organization,
-                           CrewRole, EventKind, Position, Service, ServiceInstance)
+                           EventKind, Position, Service, ServiceInstance)
 
 from events.states import AGREED, State
 from events.visibility import Visibility
@@ -159,15 +159,18 @@ class LeadFactory(DjangoModelFactory):
         return position
 
 
+#: The department a test's role is in, when the test doesn't say. Looked up by name, so only once the test has made it.
+ROLE_DEPARTMENTS = {'LD': 'Lighting', 'A1': 'Sound', 'A2': 'Sound'}
+
+
 def crew_row(tier=Position.ASSIGNED, roles=(), departments=(), leads=(), **values):
-    """A crew row with its role and its one department. ``roles`` are suggestion names or ``CrewRole`` rows, joined into
-    the free-text role; the department is the first of ``departments``, else the first role's, else the first of
-    ``leads``. It is the lead when it is in ``leads``."""
-    found = [CrewRole.objects.filter(name=role).first() if isinstance(role, str) else role for role in roles]
-    names = [role if isinstance(role, str) else role.name for role in roles]
-    position = Position.objects.create(tier=tier, role=', '.join(names), **values)
+    """A crew row with its role and its one department. ``roles`` are joined into the free-text role; the department is
+    the first of ``departments``, else the first role's in ``ROLE_DEPARTMENTS`` that the test has made, else the first
+    of ``leads``. It is the lead when it is in ``leads``."""
+    position = Position.objects.create(tier=tier, role=', '.join(roles), **values)
     leads = list(leads)
-    candidates = [*departments, *(role.category for role in found if role is not None and role.category_id), *leads]
+    found = [Category.objects.filter(name=ROLE_DEPARTMENTS[role]).first() for role in roles if role in ROLE_DEPARTMENTS]
+    candidates = [*departments, *(category for category in found if category is not None), *leads]
     if candidates:
         position.areas.create(category=candidates[0], is_lead=candidates[0] in leads)
     return position

@@ -64,8 +64,7 @@ On the event's `Crew` tab:
 
 - `Edit crew` is who is on it: one row per person and department. A new row starts as `Crew chief`; change it to
   `Assigned crew` if they aren't in charge. Pick the person and the department (the ones the event books are at the
-  top), and type their role, or pick one of the suggestions for that department (a suggestion picks its department for
-  you if you haven't). Someone in two departments
+  top), and type their role, such as LD or A1. Someone in two departments
   gets two rows. Leave the person empty while somebody is still wanted. The call time is optional. Tick `Lead` for the
   chief in charge of the department; it is only a label, and saving warns if a department has two. Only active members,
   alumni and officers can be crew chiefs.

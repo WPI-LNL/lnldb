@@ -1961,24 +1961,6 @@ class Hours(models.Model):
         ordering = ('event',)
 
 
-class CrewRole(models.Model):
-    """A suggested job for the crew: LD, A1, rigger. Edited in the admin. A crew row's role is free text
-    (``Position.role``); these are only offered as suggestions on the Edit crew page, those of the row's department
-    first. Crew chief isn't a role: it is the crew row's tier (``Position.tier``)."""
-    name = models.CharField(max_length=48, unique=True)
-    order = models.PositiveSmallIntegerField(default=100, help_text="Where this comes in the suggestions. Lowest first.")
-    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='crew_roles',
-                                 help_text="The department it is suggested for. Empty: suggested for every department.")
-    active = models.BooleanField(default=True, help_text="Offered as a suggestion. Untick to stop suggesting it; rows "
-                                                         "that already say it keep it.")
-
-    class Meta:
-        ordering = ['order', 'name']
-
-    def __str__(self):
-        return self.name
-
-
 @reversion.register(follow=['areas'])
 class Position(models.Model):
     """One person in one department of an event's crew, or one still wanted (``events/crew.py``). A **crew chief** is in

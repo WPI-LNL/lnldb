@@ -28,7 +28,7 @@ from easymde.widgets import EasyMDEEditor
 
 from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel
 from events.fields import GroupedModelChoiceField
-from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewRole, CrewSignup, Discount, Event,
+from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
                            Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
@@ -1391,13 +1391,9 @@ class PositionForm(forms.ModelForm):
     wanted. Someone in two departments has two rows. A crew chief must be an active member, alumni or an officer
     (``events.crew.may_be_chief``); there is no way round it."""
     person = AutoCompleteSelectField('Users', required=False)
-    department = forms.ModelChoiceField(queryset=Category.objects.all(), label="Department", required=False,
-                                        widget=forms.Select(attrs={'data-crew-department': ''}))
+    department = forms.ModelChoiceField(queryset=Category.objects.all(), label="Department", required=False)
     role = forms.CharField(max_length=64, required=False, label="Role",
-                           widget=forms.TextInput(attrs={'list': 'crew-roles', 'data-crew-role': '',
-                                                         'autocomplete': 'off'}),
-                           help_text="Their job, such as LD or A1. Type anything; the suggestions are for the "
-                                     "department picked.")
+                           help_text="Their job, such as LD or A1.")
     lead = forms.BooleanField(required=False, label="Lead",
                               help_text="In charge of the department. Crew chiefs only, and only a label.")
     call_time = forms.SplitDateTimeField(required=False, label="Call time",
@@ -1458,11 +1454,7 @@ class PositionForm(forms.ModelForm):
             return cleaned
         tier, role = cleaned.get('tier'), (cleaned.get('role') or '').strip()
         cleaned['role'] = role
-        if cleaned.get('department') is None and role:
-            # A role that is one of the suggestions knows its department.
-            suggestion = CrewRole.objects.filter(name__iexact=role).select_related('category').first()
-            cleaned['department'] = suggestion.category if suggestion else None
-        if cleaned['department'] is None:
+        if cleaned.get('department') is None:
             self.add_error('department', "Pick a department.")
         if cleaned.get('lead') and tier != Position.CHIEF:
             self.add_error('lead', "Only a crew chief can be the lead of a department.")
@@ -1492,12 +1484,6 @@ class CrewFormSet(forms.BaseInlineFormSet):
                 raise ValidationError("%s is in %s twice. Give them one row there." % (data['person'], data['department']))
             seen.add(key)
         super().clean()
-
-    def role_suggestions(self):
-        """The suggested roles (``CrewRole``, edited in the admin) for the page's list of suggestions, in their order:
-        each one's name and the department it is for, or None for every department. The page offers a row the ones
-        for its department."""
-        return [{'name': role.name, 'department': role.category_id} for role in CrewRole.objects.filter(active=True)]
 
 
 class ChooseForm(forms.Form):

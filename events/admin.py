@@ -236,13 +236,6 @@ class GroupAdmin(VersionAdmin):
     search_fields = ['name']
 
 
-class CrewRoleAdmin(admin.ModelAdmin):
-    """The roles suggested on the Edit crew page (LD, A1), each for a department. A crew row's role is free text; these
-    are only suggestions. Crew chief isn't one: it is the crew row's tier."""
-    list_display = ('name', 'order', 'category', 'active')
-    list_editable = ('order', 'active')
-
-
 class LocationRoleAdmin(admin.ModelAdmin):
     """What a place can be to an event: main, rain, load-in and so on."""
     list_display = ('name', 'order', 'purpose')
@@ -384,7 +377,6 @@ admin.site.register(models.Discount)
 admin.site.register(models.EventKind, EventKindAdmin)
 admin.site.register(models.Program, GroupAdmin)
 admin.site.register(models.EventGroup, GroupAdmin)
-admin.site.register(models.CrewRole, CrewRoleAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Quote)

@@ -2,12 +2,11 @@
 {% load lnldb_tags static %}
 {% comment %}
     Who is on the crew of an event, or of a whole group (events/views/crew.py): crew chiefs and assigned crew, one row per
-    person and department. The role is free text; static/js/crew-form.js offers each row the suggestions for its
-    department (``formset.role_suggestions``, edited in the admin as crew roles).
+    person and department. The role is free text. static/js/crew-form.js greys out Lead on assigned crew rows.
 {% endcomment %}
 
 {% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{{ block.super }}{% endif %}{% endblock %}
-{% block page_sub %}One row per person and department: someone in two departments gets two rows. Leave the person empty while somebody is still wanted. A crew chief must be an active member, alumni or an officer. Type any role, or pick a suggestion; the call time is optional. Stagehands sign up themselves, or just turn up.{% endblock %}
+{% block page_sub %}One row per person and department: someone in two departments gets two rows. Leave the person empty while somebody is still wanted. A crew chief must be an active member, alumni or an officer. Type any role; the call time is optional. Stagehands sign up themselves, or just turn up.{% endblock %}
 
 {% block list_table %}
     <div class="lnl-crew-form">
@@ -19,8 +18,6 @@
         {% formset_table formset add_label="Add someone" tier="Crew" person="Person" department="Department" role="Role" lead="Lead" call_time="Call time" %}
     {% endif %}
     </div>
-    <datalist id="crew-roles">{% for role in formset.role_suggestions %}<option value="{{ role.name }}">{% endfor %}</datalist>
-    {{ formset.role_suggestions|json_script:"crew-role-suggestions" }}
 {% endblock %}
 
 {% block extras %}
