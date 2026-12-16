@@ -1,7 +1,8 @@
 """What goes on a calendar, for whoever is looking: events, their occurrences, meetings, office hours and calendar notes.
 Every feed and every calendar on the site is drawn from here (``events/cal.py``), so they can't disagree about what counts.
 
-Each entry has the ``cal_*`` methods. There are four audiences:
+Each entry has the ``cal_*`` methods. WPI's terms and the breaks between them (``events/terms.py``) are on every one of
+them, as they are public dates. There are four audiences:
 
 - ``for_everyone``: no sign-in. Public events, their shown occurrences, meetings and public notes, a year back. An event stays
   once it has been billed and closed, so it doesn't vanish from a subscriber's calendar days after it happened.
@@ -18,6 +19,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 from django.utils import timezone
 
+from events import terms
 from events.crew import calls_of
 from events.models import BaseEvent, CalendarNote, EventOccurrence, OfficeHour, get_host
 from events.states import State
@@ -97,7 +99,8 @@ def for_everyone(occurrences=True):
     first = timezone.localdate() - PUBLIC_BACK
     events = public(BaseEvent.objects.filter(datetime_end__date__gte=first))
     found = with_occurrences(events) if occurrences else list(events.order_by('datetime_start'))
-    return [*found, *CalendarNote.objects.filter(audience=Visibility.PUBLIC, end__gte=first), *meetings(first)]
+    return [*found, *CalendarNote.objects.filter(audience=Visibility.PUBLIC, end__gte=first), *terms.calendar_entries(first),
+            *meetings(first)]
 
 
 def hours(user, first=None, last=None):
@@ -112,7 +115,7 @@ def _for_signed_in(user, events, first):
     events = visible_to(user, events).filter(datetime_end__date__gte=first)
     notes = CalendarNote.for_user(user).filter(end__gte=first)
     sees_meetings = user.has_perm('meetings.list_mtgs')
-    return [*with_occurrences(events), *notes, *(meetings(first) if sees_meetings else [])]
+    return [*with_occurrences(events), *notes, *terms.calendar_entries(first), *(meetings(first) if sees_meetings else [])]
 
 
 def for_members(user, first=None):

@@ -287,6 +287,14 @@ class CalendarNoteAdmin(admin.ModelAdmin):
         messages.success(request, "Copied %d notes a year forward. Check their dates against WPI's calendar." % made)
 
 
+class TermAdmin(admin.ModelAdmin):
+    """WPI's terms, typed in once a year from its academic calendar. Which term each day counts in, breaks included, is
+    worked out from these (``events/terms.py``)."""
+    list_display = ('code', 'term', 'year', 'classes_start', 'classes_end', 'counts_from')
+    list_filter = ('year', 'term')
+    ordering = ('-classes_start',)
+
+
 class PricelistAdmin(admin.ModelAdmin):
     """A price list with its prices for services, extras, fees and discounts on one page. A change reaches the events on
     the list whose prices aren't frozen yet: ones not quoted or billed."""
@@ -379,4 +387,5 @@ admin.site.register(models.Program, GroupAdmin)
 admin.site.register(models.EventGroup, GroupAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
+admin.site.register(models.Term, TermAdmin)
 admin.site.register(models.Quote)

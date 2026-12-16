@@ -38,11 +38,12 @@ CHIEFS, SERVICES = Column('crew_chief', 'Crew chief', sortable=False), Column('s
 REPORTS = Column('num_crew_needing_reports', 'Missing reports')
 CHIEF_COUNT = Column('num_ccs', 'Crew chiefs so far', sortable=False)
 TASKS, CONFIRMED = Column('tasks', 'Tasks', sortable=False), Column('approval', 'Confirmed', sortable=False)
+TERM = Column('term', 'Term', sortable=False)
 
 #: What most lists show.
-USUAL = (NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, SERVICES)
+USUAL = (NAME, CLIENT, PLACE, STATUS, CONTACT, CHIEFS, STARTS, ENDS, TERM, SERVICES)
 #: The lists of requests and confirmed events.
-SETTLING = (NAME, CLIENT, PLACE, CONTACT, ASKED, STARTS, SERVICES)
+SETTLING = (NAME, CLIENT, PLACE, CONTACT, ASKED, STARTS, TERM, SERVICES)
 
 #: How far back and ahead a list looks when nobody picks dates. None is as far as there is.
 YEAR, TODAY = datetime.timedelta(days=366), datetime.timedelta(0)

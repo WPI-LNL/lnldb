@@ -150,10 +150,13 @@ def _next_meetings(user, now):
 
 
 def _this_term(user, now):
-    """ This person's events crewed, hours and General meetings in the current WPI term (finance's term dates). """
-    from finance.activity import term_for
+    """ This person's events crewed, hours and General meetings in the current WPI term (``events/terms.py``), or
+    ``(None, [])`` when no term typed in covers today. """
+    from events.terms import term_for
     from meetings.models import Meeting
     term = term_for(timezone.localdate(now))
+    if term is None:
+        return None, []
     start = timezone.make_aware(datetime.datetime.combine(term.first, datetime.time.min))
     hours = user.hours.filter(event__datetime_start__gte=start, event__datetime_start__lte=now)
     events = hours.values('event').distinct().count()
@@ -240,8 +243,9 @@ def build(user, now=None):
                             [{'meeting': m, 'url': m.get_absolute_url() if can_open else None} for m in meetings]))
         if allowed('term'):
             term, counts = _this_term(user, now)
-            add(Section('term', 'This term', counts=counts,
-                        note='%s term, since %s %d' % (term.code, term.first.strftime('%b'), term.first.day)))
+            if term is not None:
+                add(Section('term', 'This term', counts=counts,
+                            note='%s term, since %s %d' % (term.code, term.first.strftime('%b'), term.first.day)))
         if allowed('soon'):
             events, days = _soon(user, now)
             calendar = events_url('upcoming', view='calendar') if user.has_perm('events.view_events') else None

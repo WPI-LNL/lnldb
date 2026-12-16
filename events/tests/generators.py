@@ -189,3 +189,12 @@ class OrgFactory(DjangoModelFactory):
         model = Organization
     user_in_charge = SubFactory(UserFactory)
     name = Faker('company')
+
+
+def clear_academic_calendar():
+    """Take away the WPI terms and calendar notes migration 0079 seeds, for a test that counts what is on a calendar."""
+    from events import terms
+    from events.models import CalendarNote, Term
+    CalendarNote.objects.all().delete()
+    Term.objects.all().delete()
+    terms.forget()

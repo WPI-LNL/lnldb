@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from data.tests.util import ViewTestCase
 from ..models import Category, Projection, events_with_projection
-from .generators import LeadFactory, Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
+from .generators import clear_academic_calendar, LeadFactory, Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 
 BAR = 'lnl-row-projection'
 
@@ -16,6 +16,7 @@ BAR = 'lnl-row-projection'
 class ProjectionMarksTests(ViewTestCase):
     def setUp(self):
         super(ProjectionMarksTests, self).setUp()
+        clear_academic_calendar()
         film = Category.objects.get_or_create(name='Projection', is_projection=True)[0]
         sound = Category.objects.get_or_create(name='Sound')[0]
         self.film_service = ServiceFactory.create(category=film)

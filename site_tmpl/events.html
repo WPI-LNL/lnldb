@@ -26,6 +26,13 @@
     {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}
     {% if request.GET.projection %}<input type="hidden" name="projection" value="{{ request.GET.projection }}">{% endif %}
     <div class="lnl-filter">
+        <label for="f-term">Term</label>
+        <select id="f-term" class="form-select" name="term">
+            <option value="">Any</option>
+            {% for each in terms %}<option value="{{ each.code }}"{% if each.code == term %} selected{% endif %}>{{ each.code }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="lnl-filter">
         <label for="f-from">From</label>
         <input id="f-from" class="form-control" type="date" name="from" value="{{ request.GET.from }}">
     </div>
@@ -34,8 +41,8 @@
         <input id="f-to" class="form-control" type="date" name="to" value="{{ request.GET.to }}">
     </div>
     <button class="btn btn-outline-secondary" type="submit">Show</button>
-    {% if request.GET.from or request.GET.to %}
-        <a class="btn btn-link" href="{% append_to_get from=None to=None page=None %}">Clear dates</a>
+    {% if request.GET.from or request.GET.to or term %}
+        <a class="btn btn-link" href="{% append_to_get from=None to=None term=None page=None %}">Clear dates</a>
     {% endif %}
     <div class="lnl-filter ms-md-auto">
         {% include 'partials/_projection_filter.html' %}
@@ -50,7 +57,8 @@
 </form>
 {% if not events %}
     <p class="lnl-empty-state">
-        No events in this list{% if request.GET.from or request.GET.to %} between these dates.
+        No events in this list{% if term %} in {{ term }}.
+        <a href="{% append_to_get from=None to=None term=None page=None %}">Clear the dates</a>{% elif request.GET.from or request.GET.to %} between these dates.
         <a href="{% append_to_get from=None to=None page=None %}">Clear the dates</a>{% else %}.{% endif %}
     </p>
 {% else %}

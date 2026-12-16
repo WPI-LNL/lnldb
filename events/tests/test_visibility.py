@@ -14,7 +14,7 @@ from events.models import BaseEvent, CalendarNote, Event2019, EventKind, EventSu
 from events.lists import needs_chief
 from events.visibility import Visibility, can_view, public, visible_to
 
-from .generators import (LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
+from .generators import (clear_academic_calendar, LeadFactory, Event2019Factory, LocationFactory, OrgFactory, ServiceFactory,
                          ServiceInstanceFactory, UserFactory)
 
 
@@ -192,6 +192,7 @@ class CalendarNoteTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
+        clear_academic_calendar()
         cache.clear()
         today = timezone.localdate()
         for audience in ('public', 'members', 'officers'):

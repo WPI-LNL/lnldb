@@ -14,7 +14,7 @@ from events.models import BaseEvent, EventKind
 from events.states import State
 from events.views.list import between, paginate_helper
 
-from .generators import crew_row, Event2019Factory
+from .generators import clear_academic_calendar, crew_row, Event2019Factory
 
 DAY = datetime.timedelta(days=1)
 
@@ -22,6 +22,7 @@ DAY = datetime.timedelta(days=1)
 class ListTests(ViewTestCase):
     def setUp(self):
         super().setUp()
+        clear_academic_calendar()
         self.user.user_permissions.add(*Permission.objects.filter(
             codename__in=('view_events', 'approve_event', 'review_event', 'view_hidden_event')))
         now = timezone.now()

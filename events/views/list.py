@@ -1,7 +1,7 @@
 """The event list (``/db/events/``), the calendar beside it, the public list, and the Calendar page.
 
 What each list holds is in ``events/lists.py``. ``event_list`` picks one from ``?status=``, the dates from ``?from=`` and
-``?to=``, and the calendar from ``?view=calendar``. Everything that narrows a list is in its address, so a view can be
+``?to=`` or a WPI term from ``?term=`` (such as B26, ``events/terms.py``), and the calendar from ``?view=calendar``. Everything that narrows a list is in its address, so a view can be
 bookmarked and sent to someone. The old one-page-per-status addresses redirect here through ``old_list``.
 """
 import datetime
@@ -20,6 +20,7 @@ from django.utils.http import urlencode
 from django.utils.timezone import make_aware
 
 from accounts.models import UserPreferences
+from events import terms
 from events.lists import LISTS, RENAMED
 from events.models import BaseEvent, projection_filter
 from events.states import LOCKED
@@ -99,7 +100,10 @@ def event_list(request):
             'h2': which.title, 'bootcal_endpoint': reverse('cal:api-list', args=[key])}))
 
     first, last = _day(request.GET.get('from')), _day(request.GET.get('to'))
-    if not first and not last:
+    term = terms.days_of(request.GET.get('term'))
+    if term:
+        first, last = (str(day) for day in term)
+    elif not first and not last:
         first, last = which.dates()
     events = between(visible_to(request.user, which.events()), first, last)
     events = projection_filter(events, request.GET.get('projection')) \
@@ -107,6 +111,7 @@ def event_list(request):
         .prefetch_related('org', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
     return _remember_projection(request, render(request, 'events.html', {
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
+        'terms': terms.all_terms(), 'term': request.GET.get('term', '').strip().upper() if term else '',
         'events': paginate_helper(events, request.GET.get('page'), request.GET.get('sort') or which.order),
         'pdfurl_workorders': reverse('events:pdf-multi'), 'pdfurl_bills': reverse('events:bill-pdf-multi')}))
 

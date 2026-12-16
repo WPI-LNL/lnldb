@@ -1,14 +1,15 @@
 """Tells a person when they are put on an event's crew. Crew chiefs and assigned crew alike get an email with the workorder
 PDF and a calendar invite, a Slack message, or both, as their preferences say, since both are expected to show up. A
 place on a whole group's crew is one short message about the group, not one for each of its events."""
-from django.db.models.signals import post_save, pre_save
+from django.db.models.signals import post_delete, post_save, pre_save
 from email.mime.base import MIMEBase
 from email.encoders import encode_base64
 from django.dispatch import receiver
 from django.utils.text import slugify
 
 from emails.generators import CcAddEmailGenerator
-from events.models import Position
+from events import terms
+from events.models import Position, Term
 from events.cal import generate_ics, EventAttendee
 from events.tell import later, link_to, slack, tell, ways
 from pdfs.views import generate_pdfs_standalone
@@ -76,3 +77,9 @@ def tell_group_member(position, group):
     the change is saved, so they name the role given with it."""
     words = "You are %s for every event in %s." % (position.job, group.name)
     tell([position.person], "%s for %s" % (position.job, group.name), "%s\n\n%s" % (words, link_to(group)))
+
+
+@receiver([post_save, post_delete], sender=Term)
+def forget_terms(sender, **kwargs):
+    """A term changed, so which term each day counts in may have too (``events/terms.py``)."""
+    terms.forget()

@@ -15,6 +15,19 @@ A note is something for the calendar that isn't an event, such as Spring break o
 sees it, everyone, members or officers. `Add a line` gives another row, and empty rows are skipped, so a whole term's
 academic days can go in at once. To change or delete a note, click it on the calendar.
 
+Terms
+-----
+
+WPI's terms are on the calendar: the first and last day of each, and the breaks between them, such as Fall break and Winter
+break. They come from the terms an officer types in once a year from WPI's academic calendar (the admin's *Terms*), so they
+are never typed twice. Each event shows the term it counts in next to its status, such as B26, and the event list can
+show one term with `Term`.
+
+An event between terms counts in the term that just ended: fall break is A, December after classes is B (holiday
+socials), spring break is C and commencement is D. Two exceptions: the weeks before A, from the day after E-Term 2 ends,
+are A, so orientation is A; and January is C. Hover over the tag to see whether an event is before or after classes.
+An event outside the terms typed in so far has no term, so put each year in, E-Terms included, when WPI publishes it.
+
 In your own calendar app
 ------------------------
 

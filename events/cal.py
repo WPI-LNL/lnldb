@@ -34,7 +34,7 @@ from django_ical.views import ICalFeed
 
 
 from accounts.models import UserPreferences
-from events import entries
+from events import entries, terms
 from events.lists import LISTS
 from events.models import (BaseEvent, CalendarNote, EventOccurrence, events_with_projection, projection_filter)
 from events.states import LOCKED
@@ -130,7 +130,8 @@ class ListCalJsonView(LoginRequiredMixin, View):
         found = entries.with_occurrences(_between(events, first, last))
         notes = _note_fields(CalendarNote.for_user(request.user), first, last,
                              editable=request.user.has_perm('events.change_calendarnote'))
-        response = HttpResponse(json.dumps(_fields(found) + notes), content_type=JSON)
+        response = HttpResponse(json.dumps(_fields(found) + notes + _fields(terms.calendar_entries(first, last))),
+                                content_type=JSON)
         if request.GET.get('projection') and request.GET['projection'] != request.COOKIES.get('projection'):
             response.set_cookie('projection', request.GET['projection'])
         return response
@@ -145,7 +146,8 @@ class PublicFacingCalJsonView(View):
         first, last = asked_for(request)
         notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
         return HttpResponse(json.dumps(
-            _fields(_between(events, first, last), escaped=True) + _note_fields(notes, first, last)), content_type=JSON)
+            _fields(_between(events, first, last), escaped=True) + _note_fields(notes, first, last)
+            + _fields(terms.calendar_entries(first, last), escaped=True)), content_type=JSON)
 
 
 class EverythingCalJsonView(LoginRequiredMixin, View):

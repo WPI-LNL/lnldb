@@ -172,7 +172,26 @@ class NewHomeSectionTests(TestCase):
     def test_no_meeting_section_without_a_meeting(self):
         self.assertNotIn('meeting', _keys(_member()))
 
+    def _only_term_around_now(self):
+        from events import terms
+        from events.models import Term
+        Term.objects.all().delete()
+        today = timezone.localdate(self.now)
+        Term.objects.create(term='A', year=today.year, classes_start=today - timedelta(days=10),
+                            classes_end=today + timedelta(days=10))
+        terms.forget()
+        self.addCleanup(terms.forget)
+
+    def test_no_term_section_when_no_term_covers_today(self):
+        from events import terms
+        from events.models import Term
+        Term.objects.all().delete()
+        terms.forget()
+        self.addCleanup(terms.forget)
+        self.assertNotIn('term', _keys(_member()))
+
     def test_this_term_counts_events_hours_and_general_meetings(self):
+        self._only_term_around_now()
         user = _member()
         event = Event2019Factory(approved=True, datetime_start=self.now - timedelta(hours=5),
                                  datetime_end=self.now - timedelta(hours=2))

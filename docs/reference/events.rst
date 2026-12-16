@@ -507,6 +507,16 @@ and last day and an audience. Officers add several at once with *Add notes* on t
 (``views/notes.py``, the ``add_calendarnote`` permission, given to the Officer group by migration 0070), and change or
 delete one by clicking it on the calendar. The admin still has them, and copies a year's notes 52 weeks forward.
 
+``Term`` holds WPI's terms, typed into the admin once a year from WPI's academic calendar: A to D and E-Terms 1 and 2,
+each with its first and last day of classes (migration 0078; 0079 adds 2026 to 2027 and that year's academic days as
+public notes, and lets officers edit terms). ``events/terms.py`` says which term any day counts in: a break stays with
+the term that just ended, except that the weeks before A are A from the day after E-Term 2 ends (orientation) and C
+counts from January 1, so December is B. ``counts_from`` moves that cut for one year. A day no row covers has no term:
+nothing is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term of its start, shown as a tag on the event page and as a column
+on the event lists, which filter by term with ``?term=B26``. Every calendar and feed draws each term's first and last
+day and the breaks between them, from the rows. Home's "This term" reads them too; finance's term over term report still
+has its own fixed dates (``docs/plans/terms.md``).
+
 Who can see an event
 --------------------
 
@@ -820,6 +830,11 @@ Forms
     :undoc-members:
 
 -----
+
+Terms
+-----
+.. automodule:: events.terms
+    :members:
 
 Calendars
 ---------

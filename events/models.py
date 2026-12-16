@@ -166,6 +166,45 @@ class EventSubtype(models.Model):
         return self.name
 
 
+class Term(models.Model):
+    """One WPI term of one year, with the first and last day of classes from WPI's academic calendar. Typed into the admin
+    once a year. ``events/terms.py`` says which term any day counts in (breaks included) and draws the terms and breaks
+    on the calendars.
+
+    ``counts_from`` is only for a year that should be split differently: left empty, a term counts from its first day of
+    classes, A from the day after the term before it ends, so orientation is A, and C from January 1, so December stays
+    B."""
+    LETTERS = (('A', 'A-Term'), ('B', 'B-Term'), ('C', 'C-Term'), ('D', 'D-Term'), ('E1', 'E-Term 1'), ('E2', 'E-Term 2'))
+    term = models.CharField(max_length=2, choices=LETTERS)
+    year = models.PositiveSmallIntegerField(help_text="The year its classes are in, such as 2026 for B26 or 2027 for C27.")
+    classes_start = models.DateField(verbose_name="first day of classes")
+    classes_end = models.DateField(verbose_name="last day of classes")
+    counts_from = models.DateField(
+        null=True, blank=True,
+        help_text="Leave empty for the usual rule: from its first day of classes, A from the day after the term before "
+                  "it ends, C from January 1. Set it only to split a break differently this year.")
+
+    class Meta:
+        ordering = ['classes_start']
+        constraints = [models.UniqueConstraint(fields=['term', 'year'], name='unique_term_per_year')]
+
+    def __str__(self):
+        return self.code
+
+    @property
+    def code(self):
+        """How LNL writes it: B26, C27, E1-27."""
+        return '%s%s%02d' % (self.term, '-' if len(self.term) > 1 else '', self.year % 100)
+
+    def clean(self):
+        if self.classes_start and self.classes_end and self.classes_end < self.classes_start:
+            raise ValidationError({'classes_end': "The last day of classes can't be before the first."})
+        if self.classes_start and self.year and self.classes_start.year != self.year:
+            raise ValidationError({'year': "Its classes start in %d." % self.classes_start.year})
+        if self.counts_from and self.classes_start and self.counts_from > self.classes_start:
+            raise ValidationError({'counts_from': "It has to count from its first day of classes or earlier."})
+
+
 @reversion.register()
 class CalendarNote(models.Model):
     """Something for calendars that isn't an event, such as a WPI academic day. It is never in an event list, the
@@ -610,6 +649,19 @@ class BaseEvent(PolymorphicModel):
         paid_multibills = self.multibillings.filter(date_paid__isnull=False)
         if paid_multibills.exists():
             return paid_multibills.order_by('-date_paid').first().date_paid
+
+    @property
+    def term(self):
+        """The WPI term it counts in, from its start (``events/terms.py``): a ``Period``, shown as its code, such as B26,
+        or None when no term typed in covers it."""
+        from events.terms import term_for
+        return term_for(self.datetime_start)
+
+    @property
+    def term_note(self):
+        """"before classes" or "after classes" when it falls in a break its term takes in, else ''."""
+        term = self.term
+        return term.break_label(timezone.localtime(self.datetime_start).date()) if term else ''
 
     @property
     def datetime_nice(self):

@@ -1,0 +1,183 @@
+"""WPI's terms: which term any day counts in, and the terms and breaks the calendars draw.
+
+The terms are ``Term`` rows, typed into the admin from WPI's academic calendar each year: A to D, and E-Term 1 and 2 over
+the summer. Every day counts in exactly one term, so a report by term adds up to the whole year. A break stays with the
+term that just ended, with two exceptions: the days before A count as A, from the day after E-Term 2 ends, so orientation
+is A; and C counts from January 1, so December after B is B (holiday socials) and early January is C. A term's
+``counts_from`` overrides that for one year.
+
+A day no row covers, such as one in a year nobody has typed in, has no term: nothing is guessed. So a term whose next
+term hasn't been typed in yet ends on its last day of classes until it is, and A, with no E-Term 2 before it, counts
+from its first day of classes unless ``counts_from`` says otherwise.
+
+Finance's reports still use their own fixed dates (``finance/activity.py``), until they are moved onto this.
+"""
+import datetime
+import re
+from dataclasses import dataclass
+
+from django.core.cache import cache
+
+#: The term after each, so a row can tell whether the next one is missing.
+NEXT = {'A': 'B', 'B': 'C', 'C': 'D', 'D': 'E1', 'E1': 'E2', 'E2': 'A'}
+LABELS = {'A': 'A-Term', 'B': 'B-Term', 'C': 'C-Term', 'D': 'D-Term', 'E1': 'E-Term 1', 'E2': 'E-Term 2'}
+#: The breaks the calendars name, by the terms on either side.
+BREAKS = {('A', 'B'): 'Fall break', ('B', 'C'): 'Winter break', ('C', 'D'): 'Spring break',
+          ('D', 'E1'): 'Break before E-Term', ('E1', 'E2'): 'Break between E-Terms', ('E2', 'A'): 'Break before A-Term'}
+#: A gap longer than this between two rows is a missing row, not a break.
+LONGEST_BREAK = datetime.timedelta(days=60)
+
+DAY = datetime.timedelta(days=1)
+CACHE_KEY, CACHE_SECONDS = 'events-terms', 60
+_CODE = re.compile(r'^(A|B|C|D|E1|E2)-?(\d\d)$')
+
+
+def code_of(term, year):
+    """How LNL writes a term: B26, C27, E1-27."""
+    return '%s%s%02d' % (term, '-' if len(term) > 1 else '', year % 100)
+
+
+@dataclass(frozen=True)
+class Period:
+    """The days one term counts, from ``first`` to ``last``, and its days of classes if a row gives them."""
+    term: str
+    year: int
+    first: datetime.date
+    last: datetime.date
+    classes_start: datetime.date = None
+    classes_end: datetime.date = None
+
+    @property
+    def code(self):
+        return code_of(self.term, self.year)
+
+    def __str__(self):
+        return self.code
+
+    @property
+    def label(self):
+        return LABELS[self.term]
+
+    def in_classes(self, day):
+        """Whether ``day`` is between the first and last day of classes. None if the dates aren't known."""
+        if self.classes_start is None:
+            return None
+        return self.classes_start <= day <= self.classes_end
+
+    def break_label(self, day):
+        """A word for a day outside classes, such as "winter break", or '' in classes or when the dates aren't known."""
+        if self.in_classes(day) is not False:
+            return ''
+        return 'before classes' if day < self.classes_start else 'after classes'
+
+
+def forget():
+    """Drop the cached rows, after a term is saved or deleted (``events/signals.py``)."""
+    cache.delete(CACHE_KEY)
+
+
+def _rows():
+    rows = cache.get(CACHE_KEY)
+    if rows is None:
+        from events.models import Term
+        rows = list(Term.objects.order_by('classes_start').values_list(
+            'term', 'year', 'classes_start', 'classes_end', 'counts_from'))
+        cache.set(CACHE_KEY, rows, CACHE_SECONDS)
+    return rows
+
+
+def _usual_start(row, before):
+    term, year, start, _, _ = row
+    if term == 'C':
+        return min(datetime.date(year, 1, 1), start)
+    if term == 'A' and _follows(before, row):
+        return before[3] + DAY
+    return start
+
+
+def _follows(before, row):
+    """Whether ``row`` is the term straight after ``before``: B26 after A26, C27 after B26."""
+    if before is None or row is None or NEXT[before[0]] != row[0]:
+        return False
+    return row[1] == before[1] + (1 if before[0] == 'B' else 0)
+
+
+def periods():
+    """Every term with a row, as ``Period`` rows in order. Each runs until the term after it starts, or, while that one
+    hasn't been typed in, to its own last day of classes."""
+    rows = _rows()
+    starts = [row[4] or _usual_start(row, rows[i - 1] if i else None) for i, row in enumerate(rows)]
+    found = []
+    for i, (row, first) in enumerate(zip(rows, starts)):
+        term, year, start, end, _ = row
+        after = rows[i + 1] if i + 1 < len(rows) else None
+        last = starts[i + 1] - DAY if _follows(row, after) else end
+        found.append(Period(term, year, first, max(last, end), start, end))
+    return found
+
+
+def term_for(day):
+    """The ``Period`` a day counts in, or None when no term row covers it. A ``datetime`` counts by its local date."""
+    if isinstance(day, datetime.datetime):
+        from django.utils import timezone
+        day = timezone.localtime(day).date()
+    for period in periods():
+        if period.first <= day <= period.last:
+            return period
+    return None
+
+
+def parse(code):
+    """``(term, year)`` from a code such as B26 or E1-27, or None."""
+    found = _CODE.match((code or '').strip().upper())
+    return (found.group(1), 2000 + int(found.group(2))) if found else None
+
+
+def days_of(code):
+    """The first and last day a term counts, from its code, or None if it isn't one with a row."""
+    parsed = parse(code)
+    if parsed is None:
+        return None
+    for period in periods():
+        if (period.term, period.year) == parsed:
+            return period.first, period.last
+    return None
+
+
+def all_terms():
+    """Every term with a row, newest first, for picking one."""
+    return periods()[::-1]
+
+
+def calendar_entries(first=None, last=None):
+    """What the calendars draw for the terms with a row: each one's first and last day of classes, and the breaks
+    between them, as all-day entries (``events.entries.Entry``). ``first`` and ``last`` are days to keep to."""
+    from events.entries import Entry
+    rows = [period for period in periods()]
+    found = []
+    for i, period in enumerate(rows):
+        found.append(_entry(Entry, '%s begins' % period.label, period.classes_start, period.classes_start,
+                            'term-%s-begins' % period.code, period.code))
+        found.append(_entry(Entry, '%s ends' % period.label, period.classes_end, period.classes_end,
+                            'term-%s-ends' % period.code, period.code))
+        after = rows[i + 1] if i + 1 < len(rows) else None
+        if after is None:
+            continue
+        gap_first, gap_last = period.classes_end + DAY, after.classes_start - DAY
+        name = BREAKS.get((period.term, after.term)) if _follows((period.term, period.year), (after.term, after.year)) else None
+        if name and gap_first <= gap_last and gap_last - gap_first < LONGEST_BREAK:
+            found.append(_entry(Entry, name, gap_first, gap_last, 'term-%s-break' % period.code, ''))
+    return [entry for entry in found if (first is None or entry.end > _date(first))
+            and (last is None or entry.start <= _date(last))]
+
+
+def _date(moment):
+    if isinstance(moment, datetime.datetime):
+        from django.utils import timezone
+        return timezone.localtime(moment).date()
+    return moment
+
+
+def _entry(Entry, name, first, last, guid, about):
+    """An all-day calendar entry. Like a calendar note, its end is the day after its last day."""
+    return Entry(name, first, last + DAY, '', guid, '', about=about, css='cal-note cal-term')

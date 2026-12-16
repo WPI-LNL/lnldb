@@ -14,7 +14,7 @@ from events.models import CalendarNote, CrewSignup, EventKind, OfficeHour
 from events.states import State
 from meetings.models import Meeting, MeetingType
 
-from .generators import crew_row, Event2019Factory, LocationFactory, UserFactory
+from .generators import clear_academic_calendar, crew_row, Event2019Factory, LocationFactory, UserFactory
 
 HOUR = datetime.timedelta(hours=1)
 
@@ -22,6 +22,7 @@ HOUR = datetime.timedelta(hours=1)
 class CalendarTests(ViewTestCase):
     def setUp(self):
         super().setUp()
+        clear_academic_calendar()
         cache.clear()
         self.start = timezone.now().replace(microsecond=0) + datetime.timedelta(days=10)
         self.public = self.show('Gala')
@@ -178,6 +179,10 @@ class CalendarTests(ViewTestCase):
 
 class CalendarNotePageTests(ViewTestCase):
     """Adding, changing and deleting calendar notes from the Calendar page."""
+
+    def setUp(self):
+        super().setUp()
+        clear_academic_calendar()
 
     def allow(self, *codenames):
         self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))

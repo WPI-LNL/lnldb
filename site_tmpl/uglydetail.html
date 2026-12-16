@@ -13,6 +13,7 @@
     {% if event.icon %}<span class="bi bi-{{ event.icon }} me-2" aria-hidden="true"></span>{% endif %}{{ event }}
     <span class="lnl-status lnl-status-{{ next_step.0 }}">{{ event.status }}</span>
     {% if event.has_projection %}<span class="lnl-tag lnl-tag-projection">Projection</span>{% endif %}
+    {% with term=event.term %}{% if term %}<span class="lnl-tag" title="The WPI term it counts in{% if event.term_note %}, {{ event.term_note }}{% endif %}">{{ term.code }}</span>{% endif %}{% endwith %}
 {% endblock %}
 {% block page_sub %}
     {{ event.datetime_nice }}
