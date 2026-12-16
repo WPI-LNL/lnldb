@@ -45,7 +45,8 @@ toolbar. ``autoDownloadFontAwesome`` is off, and ``lnl-theme.css`` draws the too
 Icons instead. A new toolbar button needs a rule there, or it has no icon.
 
 ``500.html`` is the one exception: Django renders it with no context while the site is failing, so it stands alone and
-loads only ``bootstrap.min.css``.
+loads only ``bootstrap.min.css``. It copies the other error pages' look (LNL's mark, the message centred, the status
+under it) with Bootstrap's own classes, and stays light in dark mode because it runs no script.
 
 Chart.js 2.4 (``static/js/Chart.bundle.min.js``) is loaded by ``base.html`` for the finance dashboard.
 

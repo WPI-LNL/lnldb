@@ -213,6 +213,7 @@ class FrontEndTests(SimpleTestCase):
         html = response.content.decode()
         self.assertIn("I don't know what went wrong!", html)
         self.assertIn('vendor/bootstrap-5.3.9/css/bootstrap.min.css', html)
+        self.assertIn('img/lnl-mark.svg', html)  # the other error pages' look, from Bootstrap's classes
         self.assertNotIn('<script', html)
 
     def test_print_layout_is_generated_from_the_vendored_bootstrap(self):

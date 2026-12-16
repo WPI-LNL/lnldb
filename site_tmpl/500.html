@@ -1,7 +1,8 @@
 {% load static %}<!DOCTYPE html>
 {% comment %}
     Shown when the site itself has failed. Django renders it with no context, so it uses no variables,
-    no context processors and no base template: only the local Bootstrap file.
+    no context processors and no base template: only the local Bootstrap file. It takes the other error pages' look
+    (base_error.html: LNL's mark, the message centred, the status under it) from Bootstrap's own classes.
 {% endcomment %}
 <html lang="en">
 <head>
@@ -14,12 +15,14 @@
 <body class="min-vh-100 d-flex align-items-center">
     <main class="container py-5">
         <div class="row justify-content-center">
-            <div class="col-lg-9">
-                <h1 class="h2 mb-3"><span class="text-danger" aria-hidden="true">&#x2716;</span> I don't know what went wrong!</h1>
+            <div class="col-sm-10 col-md-8 col-lg-6 col-xl-5 text-center">
+                <img class="mb-4" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" width="72" height="72" draggable="false">
+                <h1 class="h3">I don't know what went wrong!</h1>
                 <p>Our web code has goofed. Rest assured, our Webmaster has been informed. In the meantime, some of your
                     data may have gotten through, so please go back and check again. If the problem persists, please write to
                     our Webmaster at <a href="mailto:lnl-w@wpi.edu">lnl-w@wpi.edu</a>.</p>
-                <a class="btn btn-dark" href="javascript:window.history.back();">Back</a>
+                <a class="btn btn-primary" href="javascript:window.history.back();">Back</a>
+                <p class="small text-body-secondary mt-4 mb-0">500 &middot; Server Error</p>
             </div>
         </div>
     </main>
