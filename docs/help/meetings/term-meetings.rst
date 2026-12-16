@@ -16,7 +16,7 @@ need booking: book A and B-Term's rooms over the summer, and C and D-Term's duri
 **To set a term's meetings:**
 
 #. In the navigation bar, select `People`, then the `Secretary` tab, then `Terms and meetings`. It shows the academic
-   year of the term now; the buttons at the top right go to the year before or after.
+   year of the term now; pick another under `Academic year`.
 #. On the term's card, click `Meetings`.
 #. For a term with no meetings yet, click `Same as` and the term named to start from the last term's, or fill in a
    row for each meeting: the meeting, its day, when it starts and ends, and its room.
@@ -36,9 +36,9 @@ were already made, LNLDB lists the ones still to come at the old day, time and r
 changed by hand stay as they are. Click `Move them` to move them and send everyone an update, or `Leave them where they
 are`.
 
-**To add a new year's terms:** when the last year shown has all its terms, click `Add` and the next year at the top
-right, type in the first and last day of classes of each term from WPI's academic calendar, and click `Add the
-terms`. The E-Terms can be left empty.
+**To add a new year's terms:** with the last year typed in shown, click `Add` and the next year at the top right, type
+in the first and last day of classes of each term from WPI's academic calendar, and click `Add the terms`. The E-Terms
+can be left empty.
 
 **To change a term's days of classes:** click `Days of classes` on its card.
 

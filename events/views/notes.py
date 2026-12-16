@@ -38,7 +38,7 @@ def add_notes(request):
         first = min(note.start for note in made)
         return HttpResponseRedirect('%s?date=%s' % (reverse('events:calendar'), first.isoformat()))
     return render(request, 'calendar_notes_add.html', {
-        'formset': formset, 'back': back, 'next': asked if asked and back == asked else ''})
+        'formset': formset, 'back': back, 'back_label': _back_label(back), 'next': asked if asked and back == asked else ''})
 
 
 def _back(request):
@@ -49,6 +49,14 @@ def _back(request):
                                                  require_https=request.is_secure()):
         return asked
     return reverse('events:calendar')
+
+
+def _back_label(back):
+    """The back link's words: the page it goes to, as every back link says."""
+    for name, words in (('events:calendar', 'Calendar'), ('accounts:secretary-terms', 'Terms and meetings')):
+        if back.startswith(reverse(name)):
+            return words
+    return 'Back'
 
 
 @login_required
@@ -72,5 +80,5 @@ def edit_note(request, id):
         return HttpResponseRedirect(back)
     return render(request, 'calendar_note.html', {
         'form': form, 'note': note, 'title': 'Edit note', 'back': back,
-        'back_label': 'Calendar' if back.startswith(reverse('events:calendar')) else 'Back',
+        'back_label': _back_label(back),
         'may_delete': request.user.has_perm('events.delete_calendarnote')})

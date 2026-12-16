@@ -39,9 +39,9 @@ def back_to(term):
 @login_required
 @permission_required('accounts.change_membership', raise_exception=True)
 def terms_page(request):
-    """One academic year (``?year=``, the year it starts in; else the year of the term now): a card for each term with
-    its days of classes, weekly meetings and calendar notes, and above them the rooms still to book. The edit buttons
-    show only to someone who may change them."""
+    """One academic year (``?year=``, the year it starts in; else the year of the term now), chosen in the filter bar
+    from the years with terms typed in: a card for each term with its days of classes, weekly meetings and calendar
+    notes, and above them the rooms still to book. The edit buttons show only to someone who may change them."""
     try:
         year = int(request.GET.get('year'))
     except (TypeError, ValueError):
@@ -52,7 +52,7 @@ def terms_page(request):
         'year': year, 'year_label': '%d to %d' % (year, year + 1),
         'here': '%s?year=%d' % (reverse('accounts:secretary-terms'), year),
         'term_cards': meeting_terms.year_cards(year),
-        'has_year_before': terms.terms_of_year(year - 1).exists(),
+        'years': sorted({terms.academic_year(term) for term in Term.objects.only('term', 'year')} | {year}),
         'has_year_after': terms.terms_of_year(year + 1).exists(),
         'to_book': to_book, 'typed_in_to': typed_in_to,
         'may_edit_terms': user.has_perm('events.change_term'),
@@ -75,7 +75,7 @@ def edit_term(request, pk):
         messages.success(request, "Saved %s's days of classes." % term.code)
         return HttpResponseRedirect(back_to(term))
     return render(request, 'form_crispy.html', {
-        'form': form, 'msg': "%s %d (%s)" % (term.get_term_display(), term.year, term.code),
+        'form': form, 'msg': "%s %d days of classes" % (term.get_term_display(), term.year),
         'back_url': back_to(term)})
 
 
@@ -106,8 +106,8 @@ def term_meetings(request, pk):
     each public type, or, with ``?copy=<term>``, the rows of an earlier term to change and save."""
     term = get_object_or_404(Term, pk=pk)
     rows = TermMeeting.objects.filter(term=term).select_related('meeting_type')
-    initial, source, copying = [], None, False
-    if not rows.exists():
+    initial, source, copying, saved = [], None, False, rows.exists()
+    if not saved:
         source = meeting_terms.earlier_with_meetings(term)
         copy_from = request.GET.get('copy')
         if copy_from and source and copy_from == str(source.pk):
@@ -116,8 +116,10 @@ def term_meetings(request, pk):
                         'location': row.location_id} for row in TermMeeting.objects.filter(term=source)]
         else:
             initial = [{'meeting_type': kind.pk} for kind in meeting_terms.public_types()]
+    # Saved rows open with no blank one under them, as every table of lines does (its Add button makes one); with
+    # none saved, the rows to start from.
     formset_class = modelformset_factory(TermMeeting, form=TermMeetingForm, formset=BaseTermMeetingFormSet,
-                                         extra=max(len(initial), 1), can_delete=True)
+                                         extra=0 if saved else max(len(initial), 1), can_delete=True)
     formset = formset_class(request.POST or None, queryset=rows, initial=initial, prefix='meetings')
     before = {row.pk: meeting_terms.snapshot(row) for row in rows}
     if request.method == 'POST' and formset.is_valid():

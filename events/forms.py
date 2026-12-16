@@ -27,7 +27,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from easymde.widgets import EasyMDEEditor
 
-from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section
+from data.forms import DynamicFieldContainer, FieldAccessForm, FieldAccessLevel, SavedLinesFirst, Section, form_footer
 from events.fields import GroupedModelChoiceField
 from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote, CrewSignup, Discount, Event,
                            Event2019, EventAttachment, EventGroup, EventKind, EventLocation, EventOccurrence,
@@ -390,8 +390,8 @@ class TermForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.helper = FormHelper()
-        self.helper.form_tag = False
+        self.helper = FormHelper()  # drawn on form_crispy.html, which leaves the form tag and its Save to the form
+        self.helper.layout = Layout(*self.Meta.fields, form_footer('Save changes'))
 
 
 class TermYearForm(forms.Form):

@@ -81,7 +81,9 @@ class SecretaryTermsTests(ViewTestCase):
     def test_changing_a_terms_days_of_classes(self):
         self.grant('change_term')
         url = reverse('accounts:secretary-term', args=[self.a.pk])
-        self.assertOk(self.client.get(url))
+        page = self.client.get(url)
+        self.assertContains(page, '<form')  # a form that can be sent, with its Save
+        self.assertContains(page, 'value="Save changes"')
         response = self.client.post(url, {'classes_start': '2026-08-21', 'classes_end': '2026-10-09'})
         self.assertRedirects(response, reverse('accounts:secretary-terms') + '?year=2026#term-A26',
                              fetch_redirect_response=False)
@@ -125,6 +127,19 @@ class SecretaryTermsTests(ViewTestCase):
         initial = [form.initial.get('meeting_type') for form in response.context['formset'].forms]
         self.assertEqual(initial, [self.gbm.pk, self.exec.pk])
 
+    def test_saved_meetings_open_with_no_blank_row_under_them(self):
+        # As every table of lines does: its Add button makes a row when one is wanted
+        TermMeeting.objects.create(term=self.a, meeting_type=self.gbm, day=3, start=T(17), end=T(18), location=self.room)
+        self.grant('change_term')
+        response = self.client.get(reverse('accounts:secretary-term-meetings', args=[self.a.pk]))
+        self.assertEqual([form.instance.meeting_type_id for form in response.context['formset'].forms], [self.gbm.pk])
+
+    def test_the_year_is_chosen_from_the_years_typed_in(self):
+        Term.objects.create(term='C', year=2028, classes_start=D(2028, 1, 13), classes_end=D(2028, 3, 3))
+        response = self.page()
+        self.assertEqual(response.context['years'], [2026, 2027])
+        self.assertContains(response, '<option value="2026" selected>2026 to 2027</option>', html=True)
+
     def test_saving_a_terms_meetings_skips_a_row_left_empty(self):
         self.grant('change_term')
         url = reverse('accounts:secretary-term-meetings', args=[self.a.pk])
@@ -160,6 +175,8 @@ class SecretaryTermsTests(ViewTestCase):
     def test_a_note_added_from_the_page_comes_back_to_it(self):
         self.grant('add_calendarnote')
         back = reverse('accounts:secretary-terms') + '?year=2026#term-A26'
+        self.assertContains(self.client.get(reverse('events:calendar-note-new'), {'next': back}),
+                            '&larr; Terms and meetings</a>')  # the back link says where it goes
         response = self.client.post(reverse('events:calendar-note-new'), {
             'next': back, 'notes-TOTAL_FORMS': '1', 'notes-INITIAL_FORMS': '0', 'notes-MIN_NUM_FORMS': '0',
             'notes-MAX_NUM_FORMS': '1000', 'notes-0-title': 'Wellness Day', 'notes-0-start': '2026-09-25',
