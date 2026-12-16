@@ -188,10 +188,10 @@ def _kinds(new):
 
 def _done(request, form, event):
     """Where to go after saving: to ask whether the requester should join the client, if they haven't, else the event.
-    Whoever sets SGA-funded is warned when the payer is a client SGA usually pays for and it isn't ticked."""
-    payer = clients.expects_sga(event)
-    if payer is not None and request.user.has_perm('events.edit_event_fund'):
-        messages.warning(request, clients.sga_warning(payer))
+    Whoever sets SGA-funded is warned when it disagrees with the payer's category (``clients.sga_warning``)."""
+    sga = clients.sga_warning(event)
+    if sga and request.user.has_perm('events.edit_event_fund'):
+        messages.warning(request, sga)
     if {'contact', 'org'} & set(form.changed_data) and clients.not_members_of(event, request.user):
         return HttpResponseRedirect(reverse('events:add-to-clients', args=[event.pk]))
     return HttpResponseRedirect(event.get_absolute_url())

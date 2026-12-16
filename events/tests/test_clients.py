@@ -20,22 +20,32 @@ class ClientCategoryTests(ViewTestCase):
 
     def test_a_student_org_payer_without_sga_is_warned_of(self):
         event = Event2019Factory.create(billing_org=self.org)
-        self.assertEqual(clients.expects_sga(event), self.org)
-        self.assertIn('SGA-funded', clients.sga_warning(self.org))
+        self.assertIn("isn't SGA-funded", clients.sga_warning(event))
         event.is_sga_funded = True
-        self.assertIsNone(clients.expects_sga(event))
+        self.assertIsNone(clients.sga_warning(event))
         event.is_sga_funded, event.lnl_own = False, True
-        self.assertIsNone(clients.expects_sga(event))
-        event.lnl_own = False
-        event.billing_org = OrgFactory.create(name='A department', category=ClientCategory.objects.get(name='WPI Department'))
-        self.assertIsNone(clients.expects_sga(event))
+        self.assertIsNone(clients.sga_warning(event))
+
+    def test_sga_funded_for_a_client_sga_doesnt_pay_for_is_warned_of(self):
+        department = OrgFactory.create(name='A department', category=ClientCategory.objects.get(name='WPI Department'))
+        event = Event2019Factory.create(billing_org=department)
+        self.assertIsNone(clients.sga_warning(event))
+        event.is_sga_funded = True
+        self.assertIn('untick SGA-funded', clients.sga_warning(event))
+        event.lnl_own = True
+        self.assertIsNone(clients.sga_warning(event))
+        # A payer with no category can't be judged either way
+        event.lnl_own, event.billing_org = False, OrgFactory.create(name='Unsorted', category=None)
+        self.assertIsNone(clients.sga_warning(event))
 
     def test_confirming_warns_but_goes_ahead(self):
         from events.workflow import warnings_for
-        event = Event2019Factory.create(billing_org=self.org, state=State.REQUESTED)
-        found = [caution for caution in warnings_for(event, State.CONFIRMED) if 'SGA' in caution.text]
-        self.assertEqual(len(found), 1)
-        self.assertFalse(found[0].reason)
+        department = OrgFactory.create(name='A department', category=ClientCategory.objects.get(name='WPI Department'))
+        for payer, funded in ((self.org, False), (department, True)):
+            event = Event2019Factory.create(billing_org=payer, is_sga_funded=funded, state=State.REQUESTED)
+            found = [caution for caution in warnings_for(event, State.CONFIRMED) if 'SGA' in caution.text]
+            self.assertEqual(len(found), 1)
+            self.assertFalse(found[0].reason)
 
     def test_the_event_page_warns_whoever_sets_sga(self):
         self.user.is_superuser = True

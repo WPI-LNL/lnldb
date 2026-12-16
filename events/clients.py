@@ -12,19 +12,20 @@ def not_members_of(event, user):
     return others.filter(pk__in=[org.pk for org in others if user.has_perm('events.edit_org_members', org)])
 
 
-def expects_sga(event):
-    """The event's payer, when its category expects SGA to pay but the event isn't ticked SGA-funded, else None. This
-    is usually a slip, but a student organization can pay from its own money, so it only ever warns."""
-    if not getattr(event, 'kind', None) or not event.kind.billable or event.lnl_own or getattr(event, 'is_sga_funded', True):
+def sga_warning(event):
+    """What to say when SGA-funded and the payer's category disagree, else None. Either way round: a client whose
+    category expects SGA funding on an event that isn't SGA-funded, or SGA-funded ticked for a client whose category
+    doesn't (SGA-funded charges nothing for LNL's own services, so that one undercharges). Both are usually a slip, but
+    a student organization can pay from its own money and SGA can pay for something unusual, so it only ever warns.
+    LNL's own events, events nobody is billed for, 2012 events and payers with no category are left alone."""
+    if not getattr(event, 'kind', None) or not event.kind.billable or event.lnl_own or not hasattr(event, 'is_sga_funded'):
         return None
     payer = event.org_to_be_billed
-    if payer is not None and payer.category is not None and payer.category.expects_sga_funding:
-        return payer
-    return None
-
-
-def sga_warning(payer):
-    """What to say when ``expects_sga`` finds a payer."""
+    if payer is None or payer.category is None or event.is_sga_funded == payer.category.expects_sga_funding:
+        return None
+    if event.is_sga_funded:
+        return "%s is a %s, but this event is ticked SGA-funded, so LNL's services are charged to nobody. Unless SGA " \
+               "really is paying, untick SGA-funded under Billing." % (payer, payer.category)
     return "%s is a %s, but this event isn't SGA-funded. If SGA is paying, tick SGA-funded under Billing." % (
         payer, payer.category)
 

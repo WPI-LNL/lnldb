@@ -627,10 +627,11 @@ Client categories
 
 Each client has a category (``ClientCategory``): WPI Student Organization, WPI Department, External or Joke/Test to start
 with, edited in the admin. Officers set it on the client form. Code reads its box, never its name. *Expects SGA
-funding* warns when such a client pays for an event that isn't ticked SGA-funded, and LNL's own events are left out
-(``clients.expects_sga``). The warning shows to whoever may set SGA-funded (``edit_event_fund``) after saving an event and
-on its Billing tab, and to everyone at Confirm, which still goes ahead, because a student organization can pay from its
-own money.
+funding* warns both ways (``clients.sga_warning``): when such a client pays for an event that isn't ticked SGA-funded,
+and when an event is ticked SGA-funded but its payer's category doesn't expect it, which would charge nobody for LNL's
+services. LNL's own events, and payers with no category, are left out. The warning shows to whoever may set SGA-funded
+(``edit_event_fund``) after saving an event and on its Billing tab, and to everyone at Confirm, which still goes ahead,
+because a student organization can pay from its own money and SGA can pay for something unusual.
 
 The category doesn't decide anything about money. Finance's student organization or department still comes from the
 Workday fund (``finance.models.client_type_for``), which is what Workday bills through. When the two disagree, the client's

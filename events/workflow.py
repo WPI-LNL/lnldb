@@ -111,9 +111,9 @@ def warnings_for(event, to):
             # A note is welcome but not required: until clients are used to accepting quotes, this is most confirmations.
             found.append(Caution("The client hasn't accepted a quote, so this is confirmed on an estimate. If you know how "
                                  "they agreed, say so in the note.", False))
-        payer = clients.expects_sga(event)
-        if payer is not None:
-            found.append(Caution(clients.sga_warning(payer), False))
+        sga = clients.sga_warning(event)
+        if sga:
+            found.append(Caution(sga, False))
         stale = event.kind.billable and stale_quote(event)
         if stale:
             quote, now = stale
