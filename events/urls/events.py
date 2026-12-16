@@ -156,8 +156,8 @@ urlpatterns = [
             re_path(r'^pdf/$', pdf_views.generate_event_bill_pdf, name="pdf"),
         ], 'lnldb'), namespace="bills")),
         re_path(r'^report/', view=include(([
-            re_path(r'^mk/$', report_views.CCRCreate.as_view(), name="new"),
-            re_path(r'^update/(?P<pk>[0-9]+)/$', report_views.CCRUpdate.as_view(), name="edit"),
+            re_path(r'^mk/$', report_views.add_report, name="new"),
+            re_path(r'^update/(?P<pk>[0-9]+)/$', report_views.edit_report, name="edit"),
             re_path(r'^rm/(?P<pk>[0-9]+)/$', report_views.CCRDelete.as_view(), name="remove")
         ], 'lnldb'), namespace="reports")),
     ])),

@@ -353,7 +353,7 @@ class MyViewTest(ViewTestCase):
                 'report': "lorem ipsum something or another",
                 'crew_chief': self.user.pk
             }
-        ), reverse("my:events"))
+        ), reverse("events:detail", args=[self.e.pk]) + "#reports", fetch_redirect_response=False)
         self.assertIsNotNone(self.e.ccreport_set.get(crew_chief=self.user))
 
     def test_office_hours_are_for_officers_and_your_own(self):

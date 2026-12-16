@@ -243,15 +243,26 @@ still chief there, owes one for the group instead, due once its last event is ov
 what, for Home, a person's profile, the reminders and the Hall of Shame; ``BaseEvent.crew_needing_reports`` is the same
 for one event.
 
-A report saves itself as a draft while it is written (``static/js/report_autosave.js``). Only its author sees a draft,
-and it counts as missing. Once it is handed in, and on the officers' form, typing is not saved as it goes, since that
-would change what officers read: a copy stays in the browser until the form is saved, and if the page is closed first
-the next visit offers to put it back. The line beside the buttons always says which of the two it is. The box is
-``forms.ReportEditor``: the site's markdown editor, taller and with a placeholder, and its Preview button is labelled.
-The suggestions above it are ``ReportPrompt`` rows, edited in the admin (seeded by migration 0083, which lets officers
-edit them); the chief's page and the officers' form show the same ones. A report can be written or changed at any time,
-on a closed event too. Officers with ``events.add_event_report`` can add one for somebody else, and only an open event's
-reports can be deleted.
+Every report is written and changed on one page (``cc_report.html``, ``forms.ReportForm``), an event's or a whole
+group's. Your own report saves itself as a draft while you write it (``static/js/report_autosave.js``). Only its author
+sees a draft, and it counts as missing. Once it is handed in, and for a report in someone else's name, typing is not
+saved as it goes, since that would change what officers read: a copy stays in the browser until the page is saved, and
+if it is closed first the next visit offers to put it back. The line beside the buttons always says which of the two it
+is. The box is ``forms.ReportEditor``: the site's markdown editor, taller and with a placeholder, and its Preview button
+is labelled. The suggestions above it are ``ReportPrompt`` rows, edited in the admin (seeded by migration 0083, which
+lets officers edit them). A report can be written or changed at any time, on a closed event too, and only an open
+event's reports can be deleted.
+
+Officers with ``events.add_event_report`` can write reports without being a crew chief, for themselves or for someone
+else, such as one sent by email. Their page asks whose report it is, starting on them. Naming someone else stops the
+draft (a draft is only ever its author's): the page saves only when asked, and what was drafted moves to that person,
+replacing any unfinished draft of theirs. Nobody gets two reports on one event. Whose a report is is said only when it is
+made: a report already handed in keeps its author. Anyone can change a report in their own name, and
+``events.change_ccreport`` lets an officer change anyone's.
+
+The event page's Reports tab has one button: ``Write your report`` for a chief whose report on it isn't in, else
+``Add report`` for officers. Add report is the officer's own page until their report is in, then a new report in someone
+else's name. Each report has one Edit beside it.
 
 Anyone who was on the crew can leave a note for next time. It is never owed. The event page also links what was written
 the last time: the latest event for the same client with the same name apart from the year (``reports.last_time``).

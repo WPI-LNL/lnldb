@@ -474,8 +474,13 @@ def viewevent(request, id):
     context['can_pull'] = context['on_crew'] and not event.closed
     if context['can_pull']:
         context['pull_form'] = PullItemForm.for_adding(event)
-    if reports.is_chief(request.user, event):
-        context['my_report_url'] = reports.write_url(event=event)
+    # One button for reports: a chief's own until it is in, then the Edit beside it is the way back. Officers add
+    # anyone's, their own included, on the same page. A report on the whole group has no Edit here, so the button stays.
+    own_in = event.ccreport_set.filter(crew_chief=request.user, draft=False).exists()
+    if reports.is_chief(request.user, event) and not own_in:
+        context['report_button'] = ('Write your report', reports.write_url(event=event), 'pencil')
+    elif request.user.has_perm('events.add_event_report'):
+        context['report_button'] = ('Add report', reverse('events:reports:new', args=[event.pk]), 'plus-lg')
     context['can_note'] = reports.may_note(request.user, event)
     context['my_note'] = event.crew_notes.filter(author=request.user).first()
     context['last_time'] = reports.last_time(event, request.user)

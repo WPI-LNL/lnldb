@@ -880,15 +880,16 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.assertOk(self.client.get(reverse("events:reports:new", args=[self.e.pk])))
+        # Until your own is in, Add report is your own page, which also asks whose it is
+        self.assertRedirects(self.client.get(reverse("events:reports:new", args=[self.e.pk])),
+                             reverse("my:report", args=[self.e.pk]))
 
         # Test valid data
         valid_data = {
             "crew_chief": str(self.user.pk),
             "report": "There was food at this event!",
-            "save": "Save Changes"
         }
-        self.assertRedirects(self.client.post(reverse("events:reports:new", args=[self.e.pk]), valid_data),
+        self.assertRedirects(self.client.post(reverse("my:report", args=[self.e.pk]), valid_data),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
 
     def test_ccr_edit(self):
@@ -904,7 +905,6 @@ class EventBasicViewTest(ViewTestCase):
         permission = Permission.objects.get(codename="view_events")
         self.user.user_permissions.add(permission)
 
-        self.report.crew_chief = self.user
         self.report.report = "There was no food"
         self.report.save()
 
@@ -912,9 +912,7 @@ class EventBasicViewTest(ViewTestCase):
 
         # Test valid input
         valid_data = {
-            "crew_chief": str(self.user.pk),
             "report": "Ok...there was some food. But it wasn't very good.",
-            "save": "Save Changes"
         }
         self.assertRedirects(self.client.post(reverse("events:reports:edit", args=[self.e.pk, self.report.pk]),
                                               valid_data), reverse("events:detail", args=[self.e.pk]) + "#reports")

@@ -499,12 +499,9 @@
                 <div id="reports" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Reports</h2>
-                            {% if my_report_url %}
-                                <a class="btn btn-outline-primary" href="{{ my_report_url }}"><i class="bi bi-pencil" aria-hidden="true"></i> Your report</a>
+                            {% if report_button %}
+                                <a class="btn btn-outline-primary" href="{{ report_button.1 }}"><i class="bi bi-{{ report_button.2 }}" aria-hidden="true"></i> {{ report_button.0 }}</a>
                             {% endif %}
-                            {% permission request.user has 'events.add_event_report' %}
-                                <a class="btn btn-outline-secondary" href="{% url "events:reports:new" event.id%}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add report</a>
-                            {% endpermission %}
                     </div>
                     {% include 'partials/_reports.html' with reports=event.submitted_reports %}
                     {% if last_time %}<p><i class="bi bi-clock-history" aria-hidden="true"></i> <a href="{% url 'events:detail' last_time.pk %}#reports">What was written last time: {{ last_time }}</a></p>{% endif %}

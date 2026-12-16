@@ -1058,16 +1058,27 @@ def report_prompts():
         if ReportPrompt.objects.exists() else ''
 
 
-class MyReportForm(forms.ModelForm):
-    """Someone's own crew chief report (``events/views/reports.py``)."""
+class ReportForm(forms.ModelForm):
+    """A crew chief report, on the one page everyone writes and changes them on (``events/views/reports.py``). Officers
+    who can add reports also say whose a new one is (``choose``): empty means their own, unless it is ``someone_else``'s
+    page, where a name is needed. A report already handed in keeps its author."""
+    crew_chief = AutoCompleteSelectField('Members', required=False, label="Whose report", show_help_text=False)
 
     class Meta:
         model = CCReport
         fields = ('report',)
         widgets = {'report': ReportEditor()}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, choose=False, someone_else=False, **kwargs):
         super().__init__(*args, **kwargs)
+        if choose:
+            self.fields['crew_chief'].required = someone_else
+            self.fields['crew_chief'].initial = self.instance.crew_chief_id
+            self.fields['crew_chief'].help_text = "Whoever wrote it, such as a crew chief who sent theirs by email." \
+                if someone_else else "You, unless you're adding someone else's, such as one sent by email."
+            self.order_fields(['crew_chief', 'report'])
+        else:
+            del self.fields['crew_chief']
         self.fields['report'].help_text = "A paragraph or two is plenty."
         self.helper = FormHelper()
         self.helper.form_tag = False
@@ -1086,65 +1097,6 @@ class CrewNoteForm(forms.ModelForm):
         self.fields['text'].widget.attrs['rows'] = 5
         self.helper = FormHelper()
         self.helper.form_tag = False
-
-
-class InternalReportForm(FieldAccessForm):
-    """Any crew chief's report, for those with ``events.add_event_report``."""
-    def __init__(self, event, *args, **kwargs):
-        self.event = event
-        self.helper = FormHelper()
-        self.helper.form_class = "form-horizontal"
-        self.helper.form_method = "post"
-        self.helper.form_action = ""
-        self.helper.layout = Layout(
-            DynamicFieldContainer('crew_chief'),
-            # Crispy reads HTML() as a template, so braces in a prompt are written as entities
-            HTML(format_html('<p>What would help whoever does this next time, and whoever bills it?</p>{}',
-                             report_prompts()).replace('{', '&#123;').replace('}', '&#125;')),
-            Field('report', css_class="col-md-10"),
-            markdown_at_msgs,
-            FormActions(
-                Submit('save', 'Save changes'),
-                HTML('<span class="lnl-report-status text-body-secondary ms-2" role="status">%s</span>' % LOCAL_COPY),
-            )
-        )
-        self.helper.attrs = {'data-autosave': 'local'}
-        super(InternalReportForm, self).__init__(*args, **kwargs)
-        self.instance.event = event
-        if 'crew_chief' in self.fields and not self.fields['crew_chief'].initial:
-            self.fields['crew_chief'].initial = self.user.pk
-
-    def save(self, commit=True):
-        obj = super(InternalReportForm, self).save(commit=False)
-        if 'crew_chief' not in self.cleaned_data:
-            self.instance.crew_chief = self.user  # FieldAccessForm keeps the person filling it in as self.user
-        if commit:
-            obj.save()
-            self.save_m2m()
-        return obj
-
-    class Meta:
-        model = CCReport
-        fields = ('crew_chief', 'report')
-        widgets = {
-            'report': ReportEditor()
-        }
-
-    crew_chief = AutoCompleteSelectField('Members', required=False)
-
-    class FieldAccess:
-        def __init__(self):
-            pass
-
-        avg_user = FieldAccessLevel(
-            lambda user, instance: not user.has_perm('events.add_event_report'),
-            exclude=('crew_chief',)
-        )
-        admin = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.add_event_report'),
-            enable=('crew_chief',)
-        )
-        all = FieldAccessLevel(lambda user, instance: True, enable=('report',))
 
 
 class ExternalOrgUpdateForm(forms.ModelForm):

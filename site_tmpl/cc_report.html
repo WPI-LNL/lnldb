@@ -1,27 +1,30 @@
 {% extends 'base_admin.html' %}
 {% load static crispy_forms_tags %}
 {% comment %}
-    Writing your own crew chief report on an event or a group (events/views/reports.py). A draft saves itself to the
-    server as it is typed; once handed in, unsaved typing is kept in the browser instead (js/report_autosave.js, loaded
-    by the form's ReportEditor). The suggestions are ReportPrompt rows, edited in the admin.
+    The one page crew chief reports are written and changed on, an event's or a whole group's (events/views/reports.py).
+    Your own draft saves itself to the server as it is typed; anything else, once handed in or in someone else's name,
+    is kept in the browser until it is saved (js/report_autosave.js, loaded by the form's ReportEditor, which also
+    switches between the two when an officer changes whose report it is). The suggestions are ReportPrompt rows, edited
+    in the admin.
 {% endcomment %}
 
 {% block title %}Report on {{ about }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}<a class="lnl-page-back" href="{% url 'events:detail' about.pk %}">&larr; {{ about }}</a>{% endif %}{% endblock %}
-{% block page_title %}Crew chief report{% if draft and report.pk %} <span class="lnl-tag">Draft</span>{% endif %}{% endblock %}
-{% block page_sub %}{% if group %}One report for every event in {{ group }}{% else %}{{ about }}{% endif %}{% endblock %}
+{% block page_title %}{% if not own and not report.pk %}Add a crew chief report{% else %}Crew chief report{% endif %}{% if draft and report.pk %} <span class="lnl-tag">Draft</span>{% endif %}{% endblock %}
+{% block page_sub %}{% if group %}One report for every event in {{ group }}{% else %}{{ about }}{% if not own and report.pk %} &middot; by {{ report.crew_chief }}{% endif %}{% endif %}{% endblock %}
 
 {% block page %}
-    <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}">
+    <form method="post" class="lnl-form-page" data-autosave="{% if draft %}server{% else %}local{% endif %}" data-me="{{ request.user.pk }}" data-local-copy="{{ local_copy }}">
         {% csrf_token %}
         <p>What would help whoever does this next time, and whoever bills it?</p>
         {{ prompts }}
         {% if last_time %}<p><i class="bi bi-clock-history" aria-hidden="true"></i> <a href="{% url 'events:detail' last_time.pk %}#reports" target="_blank" rel="noopener">What was written last time: {{ last_time }}</a></p>{% endif %}
         {% crispy form %}
-        <button type="submit" class="btn btn-primary">{% if draft %}Submit report{% else %}Save{% endif %}</button>
+        <button type="submit" class="btn btn-primary" data-report-submit>{% if draft %}Submit report{% else %}Save{% endif %}</button>
         {% if draft %}
-            <button type="submit" name="save_draft" value="1" class="btn btn-outline-secondary" formnovalidate>Save draft</button>
+            <button type="submit" name="save_draft" value="1" data-report-draft class="btn btn-outline-secondary" formnovalidate>Save draft</button>
         {% endif %}
+        {% include "partials/_form_cancel.html" %}
         <span class="lnl-report-status text-body-secondary ms-2" role="status">{% if draft %}Saves itself as a draft while you type. Only you can see it until you submit it.{% else %}{{ local_copy }}{% endif %}</span>
     </form>
 {% endblock %}

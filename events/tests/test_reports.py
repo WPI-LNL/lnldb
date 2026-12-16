@@ -134,6 +134,21 @@ class WritingTests(ViewTestCase):
         lead(self.user, event=self.event)
         self.assertContains(self.client.get(self.url), 'data-autosave="server"')
 
+    def test_one_an_officer_added_in_your_name_is_yours_to_change(self):
+        # Officers who weren't crew chiefs add their own reports on the officers' page; the Edit beside it leads here
+        CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=False)
+        self.assertContains(self.client.get(self.url), 'data-autosave="local"')
+
+    def test_the_button_on_the_event_goes_once_the_report_is_in(self):
+        lead(self.user, event=self.event)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_event_reports'))
+        page = reverse('events:detail', args=[self.event.pk])
+        self.assertContains(self.client.get(page), 'Write your report')
+        CCReport.objects.create(event=self.event, crew_chief=self.user, report=WORDS, draft=True)
+        self.assertContains(self.client.get(page), 'Write your report')
+        CCReport.objects.update(draft=False)
+        self.assertNotContains(self.client.get(page), 'Write your report')
+
     def test_a_draft_saves_itself_until_it_is_handed_in(self):
         lead(self.user, event=self.event)
         self.assertEqual(self.client.post(self.url, {'autosave': 1, 'report': ' '}).json(), {'draft': True})
@@ -143,7 +158,8 @@ class WritingTests(ViewTestCase):
         self.assertEqual([(r.report, r.draft) for r in CCReport.objects.all()], [('It went', True)])
         self.assertContains(self.client.get(self.url), 'It went')
         self.assertContains(self.client.post(self.url, {'report': 'Short'}), 'at least 20')
-        self.assertRedirects(self.client.post(self.url, {'report': WORDS}), reverse('my:events'))
+        self.assertRedirects(self.client.post(self.url, {'report': WORDS}),
+                             reverse('events:detail', args=[self.event.pk]) + '#reports', fetch_redirect_response=False)
         self.client.post(self.url, {'autosave': 1, 'report': 'A late save from another tab'})
         self.assertEqual([(r.report, r.draft) for r in CCReport.objects.all()], [(WORDS, False)])
         self.assertContains(self.client.get(self.url), 'data-autosave="local"')
@@ -154,17 +170,57 @@ class WritingTests(ViewTestCase):
         self.assertEqual(len(seeded), 3)
         ReportPrompt.objects.create(text='Anything about the {{ venue }}?', order=1)
         ReportPrompt.objects.filter(text=seeded[0]).delete()
+        page = self.client.get(self.url)
+        self.assertNotContains(page, seeded[0])
+        self.assertContains(page, seeded[1])
+        # Braces are shown as typed, never read as a template
+        self.assertContains(page, '<li>Anything about the {{ venue }}?</li>')
+
+    def test_one_page_and_one_button_for_officers_too(self):
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('add_event_report', 'change_ccreport', 'view_event_reports', 'view_events')))
+        event_page, add = reverse('events:detail', args=[self.event.pk]), reverse('events:reports:new', args=[self.event.pk])
+        # Not a chief: Add report, which is your own page until yours is in, asking whose it is
+        self.assertContains(self.client.get(event_page), 'Add report')
+        self.assertNotContains(self.client.get(event_page), 'Write your report')
+        self.assertRedirects(self.client.get(add), self.url)
+        self.assertContains(self.client.get(self.url), 'Whose report')
+        # A chief who is an officer sees one button too
+        lead(self.user, event=self.event)
+        self.assertContains(self.client.get(event_page), 'Write your report')
+        self.assertNotContains(self.client.get(event_page), 'Add report')
+        self.client.post(self.url, {'report': WORDS})
+        self.assertContains(self.client.get(event_page), 'Add report')
+        # Once yours is in, Add report is a new one in someone else's name
+        self.assertContains(self.client.get(add), 'Add a crew chief report')
+        self.assertContains(self.client.post(add, {'report': WORDS}), 'This field is required')
+        chief = person()
+        self.client.post(add, {'report': WORDS + ' Sent by email.', 'crew_chief': chief.pk})
+        theirs = CCReport.objects.get(crew_chief=chief)
+        self.assertFalse(theirs.draft)
+        # Nobody gets two
+        self.assertContains(self.client.post(add, {'report': WORDS, 'crew_chief': chief.pk}), 'already has a report')
+        # Theirs is changed on the same page, and never as a draft
+        edit = reverse('events:reports:edit', args=[self.event.pk, theirs.pk])
+        self.assertContains(self.client.get(edit), 'data-autosave="local"')
+        # A report already handed in keeps its author
+        self.assertNotContains(self.client.get(edit), 'Whose report')
+        self.assertNotContains(self.client.get(self.url), 'Whose report')
+        self.assertEqual(self.client.post(edit, {'autosave': 1, 'report': 'Half a thought'}).status_code, 409)
+        self.client.post(edit, {'report': WORDS + ' Changed.', 'crew_chief': self.user.pk})
+        self.assertEqual((CCReport.objects.get(pk=theirs.pk).report, CCReport.objects.get(pk=theirs.pk).crew_chief),
+                         (WORDS + ' Changed.', chief))
+
+    def test_a_draft_handed_in_for_someone_else_is_theirs(self):
         self.user.user_permissions.add(Permission.objects.get(codename='add_event_report'))
-        mine, officers = self.client.get(self.url), self.client.get(reverse('events:reports:new', args=[self.event.pk]))
-        for page in (mine, officers):
-            self.assertContains(page, 'data-autosave')
-            self.assertNotContains(page, seeded[0])
-            self.assertContains(page, seeded[1])
-        # Braces are shown as typed, never read as a template (the officers' form is one)
-        self.assertContains(mine, '<li>Anything about the {{ venue }}?</li>')
-        self.assertContains(officers, '<li>Anything about the &#123;&#123; venue &#125;&#125;?</li>')
-        # The line beside the buttons says from the start that typing isn't saved as it goes there
-        self.assertContains(officers, 'Changes are saved when you click Save.')
+        self.client.post(self.url, {'autosave': 1, 'report': 'Typed before picking a name'})
+        chief = person()
+        CCReport.objects.create(event=self.event, crew_chief=chief, report='Their old unfinished draft', draft=True)
+        # Once a name is picked the page stops drafting
+        self.assertEqual(self.client.post(self.url, {'autosave': 1, 'report': 'More', 'crew_chief': chief.pk}).status_code,
+                         409)
+        self.client.post(self.url, {'report': WORDS, 'crew_chief': chief.pk})
+        self.assertEqual([(r.crew_chief, r.report, r.draft) for r in CCReport.objects.all()], [(chief, WORDS, False)])
 
     def test_never_locked(self):
         lead(self.user, event=self.event)
