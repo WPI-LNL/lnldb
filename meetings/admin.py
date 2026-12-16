@@ -1,4 +1,4 @@
-"""Admin for meetings, their types, notices and mailing lists."""
+"""Admin for meetings, their types, each term's weekly meetings, notices and mailing lists."""
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
@@ -10,13 +10,26 @@ class MAAdmin(VersionAdmin):
     list_display = ('added', 'uuid', 'email_to')
 
 
+class MeetingTypeAdmin(admin.ModelAdmin):
+    """Kinds of meeting. One with a public name is shown on the club's website and in the welcome email."""
+    list_display = ('name', 'public_name', 'public_order', 'archived')
+    list_editable = ('public_order',)
+
+
+class TermMeetingAdmin(VersionAdmin):
+    """Each term's weekly meetings. The Secretary sets these on the Secretary page."""
+    list_display = ('term', 'meeting_type', 'day', 'start', 'end', 'location')
+    list_filter = ('meeting_type', 'term__year', 'term__term')
+
+
 class CCAdmin(admin.ModelAdmin):
     """Crew list notices."""
     list_display = ('uuid',)
 
 
 admin.site.register(models.Meeting)
-admin.site.register(models.MeetingType)
+admin.site.register(models.MeetingType, MeetingTypeAdmin)
+admin.site.register(models.TermMeeting, TermMeetingAdmin)
 admin.site.register(models.MeetingAnnounce, MAAdmin)
 admin.site.register(models.TargetEmailList)
 admin.site.register(models.AnnounceSend)

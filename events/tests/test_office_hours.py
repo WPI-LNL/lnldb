@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from accounts.models import Officer
-from events import jobs, office_hours
+from events import jobs, office_hours, terms
 from events.models import OfficeHour, Term
 
 from .generators import LocationFactory, UserFactory, clear_academic_calendar
@@ -35,15 +35,15 @@ class TermNowTests(TestCase):
         term('E1', datetime.date(2027, 5, 20), datetime.date(2027, 6, 25))
 
     def test_the_term_in_classes_or_the_next_to_start(self):
-        self.assertEqual(office_hours.term_now(datetime.date(2026, 11, 2)), self.b)
-        self.assertEqual(office_hours.term_now(datetime.date(2026, 12, 11)), self.b)
+        self.assertEqual(terms.term_now(datetime.date(2026, 11, 2)), self.b)
+        self.assertEqual(terms.term_now(datetime.date(2026, 12, 11)), self.b)
         # In winter break, officers set C's
-        self.assertEqual(office_hours.term_now(datetime.date(2026, 12, 15)), self.c)
+        self.assertEqual(terms.term_now(datetime.date(2026, 12, 15)), self.c)
 
     def test_none_for_e_terms_or_with_nothing_typed_in(self):
-        self.assertIsNone(office_hours.term_now(datetime.date(2027, 6, 1)))
+        self.assertIsNone(terms.term_now(datetime.date(2027, 6, 1)))
         clear_academic_calendar()
-        self.assertIsNone(office_hours.term_now(datetime.date(2026, 11, 2)))
+        self.assertIsNone(terms.term_now(datetime.date(2026, 11, 2)))
 
 
 class ShowingTests(TestCase):

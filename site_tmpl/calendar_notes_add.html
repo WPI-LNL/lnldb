@@ -6,17 +6,18 @@
 {% endcomment %}
 
 {% block title %}Add calendar notes | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{% url 'events:calendar' %}">&larr; Calendar</a>{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ back }}">&larr; {% if next %}Back{% else %}Calendar{% endif %}</a>{% endblock %}
 {% block page_title %}Add calendar notes{% endblock %}
 {% block page_sub %}Things for the calendars that aren't events, such as Spring break. A row each; leave the last day empty for one day, and empty rows are skipped.{% endblock %}
 
 {% block page %}
     <form method="post" class="lnl-form-inline">
         {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         {% formset_table formset add_label="Add a line" title="Title" start="First day" end="Last day" audience="Who sees it" %}
         <div class="lnl-form-actions">
             <button type="submit" class="btn btn-primary">Save</button>
-            <a class="btn btn-outline-secondary" href="{% url 'events:calendar' %}">Cancel</a>
+            <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
         </div>
     </form>
 {% endblock %}

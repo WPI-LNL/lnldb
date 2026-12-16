@@ -18,7 +18,8 @@ from data.forms import FieldAccessForm, FieldAccessLevel
 from helpers.form_text import slack_channel_msgs
 from events.models import Event2019, Location
 from events.states import State
-from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, notice_events)
+from meetings.models import (CCNoticeSend, Meeting, MeetingAnnounce, MeetingType, MtgAttachment, TermMeeting,
+                             notice_events)
 
 
 #: The most meetings one "repeat" may make, so a wrong "until" date cannot fill a year.
@@ -287,3 +288,46 @@ class AnnounceCCSendForm(forms.ModelForm):
         widgets = {
             'addtl_message': EasyMDEEditor()
         }
+
+
+class TermMeetingForm(forms.ModelForm):
+    """One weekly meeting of a term: which type, its day and times, and its room once booked. The rooms offered are those
+    marked available for meetings."""
+
+    class Meta:
+        model = TermMeeting
+        fields = ('meeting_type', 'day', 'start', 'end', 'location')
+        widgets = {'start': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                   'end': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        kinds = MeetingType.objects.filter(archived=False)
+        if self.instance.pk:
+            kinds = kinds | MeetingType.objects.filter(pk=self.instance.meeting_type_id)
+        self.fields['meeting_type'].queryset = kinds.distinct()
+        # A room no longer offered for meetings stays on the row it is already on.
+        self.fields['location'].queryset = Location.objects.filter(
+            Q(available_for_meetings=True) | Q(pk=self.instance.location_id))
+        # The shared table of lines draws the bare widgets, so they carry Bootstrap's classes themselves.
+        for box in self.fields.values():
+            box.widget.attrs['class'] = 'form-select' if isinstance(box.widget, forms.Select) else 'form-control'
+            box.widget.attrs.setdefault('aria-label', box.label)
+
+
+class BaseTermMeetingFormSet(forms.BaseModelFormSet):
+    """A term's weekly meetings, at most one of each type."""
+
+    def clean(self):
+        super().clean()
+        seen = set()
+        for form in self.forms:
+            if not getattr(form, 'cleaned_data', None) or form.cleaned_data.get('DELETE'):
+                continue
+            kind = form.cleaned_data.get('meeting_type')
+            if kind is None:
+                continue
+            if kind.pk in seen:
+                raise forms.ValidationError("%s is in the list twice. A term has one weekly time for each meeting."
+                                            % kind.name)
+            seen.add(kind.pk)

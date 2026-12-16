@@ -455,6 +455,9 @@ def secretary_dashboard(request):
     activation" in the admin (lighting, sound and projection). An event counts for a category when they have hours on
     it there. Associates who meet the events and meetings but not a category are listed with what is missing, and those
     with everything but PIT 1 as waiting on PIT 1.
+
+    Above them, a line naming the terms whose meeting rooms still need booking, linking to *Terms and meetings*
+    (``accounts/secretary.py``).
     """
     semester_ago = timezone.now() - timedelta(weeks=17)
     term_ago = timezone.now() - timedelta(weeks=8)
@@ -504,6 +507,8 @@ def secretary_dashboard(request):
     context['members_to_deactivate'] = members_to_deactivate
     context['members_to_associate'] = members_to_associate
     context['members_on_away'] = members_on_away
+    from meetings import terms as meeting_terms
+    context['to_book'], context['typed_in_to'] = meeting_terms.rooms_to_book()
 
     return render(request, 'users_secretary_dashboard.html', context)
 

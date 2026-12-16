@@ -6,6 +6,7 @@ A finished plan stays here as the record of why things are the way they are. Mar
 
 | Plan | Status |
 |---|---|
+| [term-meetings.md](term-meetings.md): each term's GBM and Exec day, time and room set on the Secretary tab (with the terms' dates and calendar notes), warned about ahead of booking season, the weekly meetings made from them in bulk with one-week overrides, and read by the welcome email, the API and the club's website | Phase 1 built (Secretary tab's Terms and meetings, terms and meeting rows), waiting for review; phases 2 to 4 not started |
 | [event-series.md](event-series.md): showing the earlier times an event was done, probably as a named series of events across years, suggested from the name on New and carried by Duplicate; the old "What was written last time" link on Reports was removed meanwhile | Idea, parked to think about; nothing built |
 | [equipment-rentals.md](equipment-rentals.md): the Rental kind for LNL renting its own gear out: no services, the pull list priced item by item (per week by default, kept generic), checked out and back, and sub-rentals named apart | Done (da2bdfd7, 2b3a5aa9), on `events-overhaul` |
 | [services-editor.md](services-editor.md): one page for an event's services, their question answers and their extras, a card per category, opened from the Services tab; New makes events without services and goes straight there | Done (d488ce34), on `events-overhaul` |

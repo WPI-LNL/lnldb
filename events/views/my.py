@@ -24,7 +24,7 @@ from django.template import loader
 from emails.generators import generate_selfservice_notice_email
 from events.forms import (EditHoursForm, HoursFormSet, MKHoursForm,
                           SelfServiceOrgRequestForm, SurveyForm, OfficeHoursForm)
-from events import office_hours as officehours, surveys
+from events import office_hours as officehours, surveys, terms
 from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour
 from events.states import OVER
@@ -266,7 +266,7 @@ def office_hours(request):
     """Edit your own office hours for the term now, or between terms the next one (``events/office_hours.py``). The
     club's website and calendars show them, so they are for officers. With none set yet, they can be copied from the
     last term you had any in."""
-    user, term = request.user, officehours.term_now()
+    user, term = request.user, terms.term_now()
     context = {'msg': "Office hours", 'term': term}
     if term is None:
         return render(request, 'office_hours.html', context)

@@ -127,6 +127,37 @@ def term_for(day):
     return None
 
 
+#: The terms with classes through the academic year: office hours and the weekly meetings are kept for these, not
+#: the E-Terms.
+TEACHING = ('A', 'B', 'C', 'D')
+
+
+def term_now(day=None):
+    """The ``Term`` row that office hours and the club's meeting times are shown for on a day: the A to D-Term whose
+    classes are on, or else the next to start, so over the summer it is A-Term and in winter break C-Term. None if
+    neither is typed in."""
+    from django.utils import timezone
+
+    from events.models import Term
+    day = day or timezone.localdate()
+    terms = Term.objects.filter(term__in=TEACHING).order_by('classes_start')
+    return (terms.filter(classes_start__lte=day, classes_end__gte=day).first()
+            or terms.filter(classes_start__gt=day).first())
+
+
+def academic_year(term):
+    """The year an academic year starts in, for a ``Term`` row or a ``Period``: 2026 for A26 to E2-27."""
+    return term.year if term.term in ('A', 'B') else term.year - 1
+
+
+def terms_of_year(year):
+    """The ``Term`` rows of the academic year starting in ``year``: A and B of that year, C to E-Term 2 of the next."""
+    from django.db.models import Q
+
+    from events.models import Term
+    return Term.objects.filter(Q(term__in=('A', 'B'), year=year) | Q(term__in=('C', 'D', 'E1', 'E2'), year=year + 1))
+
+
 def parse(code):
     """``(term, year)`` from a code such as B26 or E1-27, or None."""
     found = _CODE.match((code or '').strip().upper())
