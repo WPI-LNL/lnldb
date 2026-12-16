@@ -263,16 +263,18 @@ def event_price(event, book):
     oneoffs = sum((fee.totalcost for fee in event.arbitraryfees.all()), ZERO)
     if isinstance(event, Event2019):
         services = sum((line.net for line in _lines_2019(event, book)), ZERO)
+        # LNL's own gear rented out takes no discount or fee, and like its services SGA-funded doesn't pay it
+        gear = _gear(event)
         rentals = list(event.rentals.all())
         # The original discount never charged for hired gear, so there is no fee to take back off.
         rental_fee = _rental_fee(event, rentals) if event.uses_new_discounts else ZERO
         if event.uses_new_discounts:
-            before_sga = (services + oneoffs + sum((rental.totalcost for rental in rentals), ZERO)
+            before_sga = (services + oneoffs + gear + sum((rental.totalcost for rental in rentals), ZERO)
                           + rental_fee)
         else:
-            before_sga = services + oneoffs
+            before_sga = services + oneoffs + gear
         if event.is_sga_funded:
-            return before_sga - services - rental_fee
+            return before_sga - services - gear - rental_fee
         return before_sga
     if isinstance(event, Event):
         total = sum((service.base_cost for service in (event.lighting, event.sound, event.projection)
@@ -308,6 +310,7 @@ class Work(object):
         self.rental_cost = sum((money(rental.totalcost) for rental in rentals), ZERO)
         self.rental_fee = _rental_fee(event, rentals)
         self.oneoff_cost = sum((money(fee.totalcost) for fee in event.arbitraryfees.all()), ZERO)
+        self.gear_cost = money(_gear(event))
         self.is_sga_funded = getattr(event, 'is_sga_funded', False)
 
     @property
@@ -319,9 +322,10 @@ class Work(object):
     def full_price(self):
         """
         What the show costs at full price: its service value, its one-off
-        charges, the gear hired in for it and LNL's fee on that gear.
+        charges, LNL's own gear rented out, the gear hired in for it and LNL's
+        fee on that gear.
         """
-        return self.value + self.oneoff_cost + self.rental_cost + self.rental_fee
+        return self.value + self.oneoff_cost + self.gear_cost + self.rental_cost + self.rental_fee
 
     @property
     def charged(self):
@@ -342,6 +346,17 @@ class Work(object):
     def uses(self, category_name):
         """ Whether LNL brought anything in that category. """
         return any(line.category_name == category_name for line in self.lines)
+
+
+def _gear(event):
+    """
+    LNL's own gear rented out on a 2019 event, as ``Event2019.gear_total``
+    adds it up from the priced lines of its prefetched pull list. A 2012
+    event has none.
+    """
+    if not hasattr(event, 'pricelist_id'):
+        return ZERO
+    return sum((line.totalcost for line in event.pull_list.all() if line.charged), ZERO)
 
 
 def _rental_fee(event, rentals):
@@ -376,7 +391,7 @@ def load_work(first=None, last=None, today=None):
         queryset = model.objects.filter(started_between(first, last), WENT_AHEAD,
                                         kind__counts_in_stats=True)
         return (queryset.select_related('billing_org', *selected.get('select', ()))
-                .prefetch_related('org', 'rentals', 'arbitraryfees', 'billings',
+                .prefetch_related('org', 'rentals', 'arbitraryfees', 'pull_list', 'billings',
                                   'multibillings__events', 'extrainstance_set__extra__category',
                                   *related))
 

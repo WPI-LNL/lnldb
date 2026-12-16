@@ -460,6 +460,10 @@ def viewevent(request, id):
     context['checkin_open'] = isinstance(event, Event2019) and checkin_rules.opens_at(event) <= timezone.now()
     context['edits_services'] = not event.closed and (request.user.has_perm('events.adjust_event_charges', event)
                                                       or request.user.has_perm('events.edit_event_text', event))
+    # A rental of LNL's gear has no services: its Gear tab lists what it is charged for instead
+    context['priced_by_gear'] = isinstance(event, Event2019) and event.kind.priced_by_gear
+    context['edits_gear'] = context['priced_by_gear'] and not event.closed and \
+        request.user.has_perm('events.adjust_event_charges', event)
     context['can_sign_up'] = crew.can_sign_up(request.user, event)
     context['signed_up'] = event.signups.filter(person=request.user).exists()
     context['on_crew'] = crew.on_crew(request.user, event)

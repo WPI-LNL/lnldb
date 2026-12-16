@@ -26,11 +26,14 @@ def uploaded(formset, user):
 
 
 def _files_of(event):
-    return HttpResponseRedirect(reverse('events:detail', args=[event.pk]) + '#files')
+    """Back to the tab with the pull list: Resources, or Gear on a rental of LNL's gear, which has no Resources tab."""
+    return HttpResponseRedirect(reverse('events:detail', args=[event.pk])
+                                + ('#gear' if event.kind.priced_by_gear else '#files'))
 
 
 def _pull_list_editor(request, id):
-    """The event, if the person can change its pull list now. Anyone on the crew can, until the event is closed."""
+    """The event, if the person can change its pull list now. Anyone on the crew can, and whoever can change what the
+    client pays, until the event is closed (``crew.on_crew``)."""
     event = get_object_or_404(BaseEvent, pk=id)
     if not crew.on_crew(request.user, event):
         raise PermissionDenied
@@ -46,14 +49,17 @@ def edit_pull_list(request, id):
     event, refused = _pull_list_editor(request, id)
     if refused:
         return refused
+    priced = event.kind.priced_by_gear
     mk = inlineformset_factory(BaseEvent, PullItem, form=PullItemForm, extra=3)
-    formset = mk(request.POST or None, instance=event)
+    formset = mk(request.POST or None, instance=event, form_kwargs={
+        'priced': priced, 'may_price': request.user.has_perm('events.adjust_event_charges', event)})
     if request.method == 'POST' and formset.is_valid():
         set_revision_comment('Edited the pull list', None)
         formset.save()
         event.save()  # saving the event gives the change a revision in its history
         return _files_of(event)
-    return render(request, 'event_pull_list.html', {'event': event, 'formset': formset, 'msg': 'Pull list'})
+    return render(request, 'event_pull_list.html', {'event': event, 'formset': formset, 'priced': priced,
+                                                    'msg': 'Gear and prices' if priced else 'Pull list'})
 
 
 @login_required

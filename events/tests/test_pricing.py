@@ -13,7 +13,7 @@ from data.tests.util import ViewTestCase
 from events import documents, groups, pricing, workflow
 from events.models import (Category, Discount, DiscountPrice, Document, Event2019, EventGroup, Extra, ExtraInstance,
                            ExtraPrice, Fee, FeePrice, Pricelist, Rental, ServiceInstance, ServicePrice, ServicePrompt,
-                           StatusChange, Vendor)
+                           StatusChange)
 from events.states import State
 from finance.calculators import event_prices
 from finance.models import Billing, MultiBilling, ParsedTransaction, TransactionStatus
@@ -414,12 +414,6 @@ class LineTests(Priced, ViewTestCase):
         self.assertContains(self.client.get(reverse('events:detail', args=[self.event.pk])), 'How many microphones?')
         self.client.post(url, dict(kept, **{box: '', prefix + 'detail': ''}))
         self.assertFalse(line.answers.exists())
-
-    def test_a_retired_vendor_stays_on_its_rentals(self):
-        from events.forms import RentalForm
-        old = Vendor.objects.create(name='Old', active=False)
-        self.assertNotIn(old, RentalForm().fields['vendor'].queryset)
-        self.assertIn(old, RentalForm(instance=Rental(vendor=old)).fields['vendor'].queryset)
 
     def test_costs_from_finance(self):
         self.user.user_permissions.add(Permission.objects.get(codename='view_event_billing'))

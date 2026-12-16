@@ -25,7 +25,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from events.models import (Discount, DiscountPrice, Event, EventArbitrary, Extra,
-                           ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, Rental,
+                           ExtraInstance, ExtraPrice, Fee, FeePrice, Lighting, Pricelist, PullItem, Rental,
                            Service, ServiceInstance, ServicePrice, Sound)
 from events.tests.generators import CategoryFactory, Event2019Factory, EventFactory, OrgFactory
 from finance import activity, reports
@@ -234,15 +234,20 @@ class PricingTests(Catalogue, TestCase):
                                   rental_fee_applied=False)
             EventArbitrary.objects.create(event=event, key_name='Gels', key_value=Decimal('20.00'),
                                           key_quantity=3)
+            PullItem.objects.create(event=event, item='Uplight', quantity=4, unit_price=Decimal('10.00'),
+                                    periods=2)
+            PullItem.objects.create(event=event, item='Cable', quantity=9)
             work = priced(event)
             model = type(event).objects.get(pk=event.pk)
             self.assertEqual(work.rental_fee, model.rental_fee_total)
             self.assertEqual(work.full_price, model.cost_total_pre_sga)
             self.assertEqual(work.charged, model.cost_total)
-            # 700 of services, 60 of one-offs, 750 of gear and 10% of the 600 the fee applies to.
+            # 700 of services, 60 of one-offs, 80 of LNL's gear rented out (4 for 2 weeks at 10, the
+            # unpriced cable free), 750 of hired gear and 10% of the 600 the fee applies to.
+            self.assertEqual(work.gear_cost, Decimal('80.00'))
             self.assertEqual((work.full_price, work.charged),
-                             (Decimal('1570.00'), Decimal('810.00') if sga_funded
-                              else Decimal('1570.00')))
+                             (Decimal('1650.00'), Decimal('810.00') if sga_funded
+                              else Decimal('1650.00')))
 
 
 class EventPriceTests(Catalogue, TestCase):
@@ -263,12 +268,14 @@ class EventPriceTests(Catalogue, TestCase):
         return prices
 
     def extras(self, event):
-        """ Hired gear, part of it under the rental fee, and a one-off charge. """
+        """ Hired gear, part of it under the rental fee, a one-off charge and LNL's own gear rented out. """
         Rental.objects.create(event=event, name='Truss', cost=Decimal('300.00'), quantity=2)
         Rental.objects.create(event=event, name='Van', cost=Decimal('150.00'),
                               rental_fee_applied=False)
         EventArbitrary.objects.create(event=event, key_name='Gels', key_value=Decimal('20.00'),
                                       key_quantity=3)
+        PullItem.objects.create(event=event, item='Uplight', quantity=4, unit_price=Decimal('10.00'),
+                                per=PullItem.RENTAL)
         return event
 
     def test_every_2019_path(self):
@@ -294,7 +301,8 @@ class EventPriceTests(Catalogue, TestCase):
         events.append(self.book(show('No price list', when(2026, 9, 1)), self.s2, haze=1))
         prices = self.assertPricedLikeTheModel(*events)
         # The original discount leaves hired gear out, fee and all, so an
-        # SGA-funded show on it comes to its one-offs: 3 at $20.
+        # SGA-funded show on it comes to its one-offs, 3 at $20: not LNL's
+        # gear rented out either.
         self.assertEqual(prices[events[1].pk], Decimal('60.00'))
 
     def test_a_2012_event(self):

@@ -3,7 +3,8 @@
 ``eventnew`` is both the New and the Edit page. New events are always 2019 events (``events/making.py`` has what each starts
 with). A 2019 event's page is ``event_form.html``, one page in the sections ``InternalEventForm2019.SECTIONS`` lists; a
 2012 event keeps its tabs (``form_crispy_event.html``). Each field on the form opens by permission. Services aren't on the
-form: a new event goes on to the services page (``lines.services``) once it is saved. Editing emails the VP (and the Head Projectionist if the event has
+form: a new event goes on to the services page (``lines.services``) once it is saved, or a rental of LNL's gear to its
+pull list with prices. Editing emails the VP (and the Head Projectionist if the event has
 projection), the Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a
 test event. Duplicating is in ``copies.py``.
 """
@@ -165,9 +166,15 @@ def _done(request, form, event, new=False):
 
 
 def _onward(request, event, then):
-    """After a new event's last question, its services page, when this person may open it; else the event's page."""
-    if then and isinstance(event, Event2019) and (request.user.has_perm('events.adjust_event_charges', event)
-                                                  or request.user.has_perm('events.edit_event_text', event)):
+    """After a new event's last question, its services page, when this person may open it; else the event's page. A kind
+    priced item by item (a rental of LNL's gear) has no services, so it goes on to its gear and prices instead."""
+    if not (then and isinstance(event, Event2019)):
+        return event.get_absolute_url()
+    if event.kind.priced_by_gear:
+        if request.user.has_perm('events.adjust_event_charges', event):
+            return reverse('events:pull-list', args=[event.pk])
+    elif (request.user.has_perm('events.adjust_event_charges', event)
+          or request.user.has_perm('events.edit_event_text', event)):
         return reverse('events:services', args=[event.pk])
     return event.get_absolute_url()
 

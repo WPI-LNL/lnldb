@@ -288,8 +288,10 @@ def turnout(event, now=None):
 
 
 def on_crew(user, event):
-    """Who keeps the pull list: anyone on the crew, and whoever can change the crew."""
-    return user.has_perm('events.assign_positions', event) or event.positions.filter(person=user).exists()
+    """Who keeps the pull list: anyone on the crew, whoever can change the crew, and whoever can change what the client
+    pays, since a rental of LNL's gear is priced from its pull list and has no crew."""
+    return (user.has_perm('events.assign_positions', event) or user.has_perm('events.adjust_event_charges', event)
+            or event.positions.filter(person=user).exists())
 
 
 @dataclass

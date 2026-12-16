@@ -15,7 +15,10 @@ Words used here
   Rigging, Power, Misc).
 - **Extra**: an add-on to a service, such as a mirror ball, charged per item.
 - **One-off**: a charge or credit typed in for one event (``EventArbitrary``).
-- **Rental**: gear hired from outside and passed on to the client (``Rental``).
+- **Rental**: gear hired from outside and passed on to the client (``Rental``). On screen these will become
+  sub-rentals (``docs/plans/equipment-rentals.md``).
+- **Gear rented out**: LNL's own gear lent to another organization for a price, on an event whose kind is priced item
+  by item (``EventKind.priced_by_gear``). It is charged from the priced lines of the pull list.
 - **Crew row**: one person on an event's crew (``Position``): a crew chief or assigned crew, with the departments they cover
   and their roles, or nobody yet while the row is **wanted**.
 - **Crew chief** (CC): someone in charge of an event, a crew row whose tier is chief. The **lead** of a department is a
@@ -347,10 +350,12 @@ A 2019 event's price comes from, in order:
   names. Saving an event adds any discount whose ``required_categories`` it now has, and takes back one it got that way
   and no longer earns (``pricing.apply_automatic_discounts``). One an officer ticked by hand stays;
 - rentals, plus the price list's rental fee (15% by default) on those marked for it;
-- one-offs.
+- one-offs;
+- LNL's own gear rented out (``Event2019.gear_total``): the pull list lines with a price, on a kind priced item by item.
+  See "Renting LNL's gear out" below.
 
-``Event2019.is_sga_funded`` charges the client only for rentals (without the fee) and one-offs: LNL's own services come
-to $0. ``cost_total`` is the figure billed. Finance reads it and its parts, and works the same sums out in bulk in
+``Event2019.is_sga_funded`` charges the client only for rentals (without the fee) and one-offs: LNL's own services and
+its gear rented out come to $0. ``cost_total`` is the figure billed. Finance reads it and its parts, and works the same sums out in bulk in
 ``finance/activity.py``, so a change to any of these properties changes bills and has to be made in both.
 
 **The services page** (``views/lines.services``, ``forms.ServicesForm``, ``docs/plans/services-editor.md``) edits an event's
@@ -365,13 +370,33 @@ Saving applies the automatic discounts again and tells people as an edit does (`
 as the field, which crew chiefs can subscribe to in Preferences). The old extras and What's-needed addresses redirect to
 it; a 2012 event keeps its own extras page.
 
-**Who sets the price.** Services, extras, rentals and one-offs take ``events.adjust_event_charges`` on the event, which
+**Who sets the price.** Services, extras, rentals, one-offs and the prices of gear rented out take ``events.adjust_event_charges`` on the event, which
 officers and its crew chiefs have. The price list, fees, discounts and *SGA-funded* are for officers: they take
 ``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough.
 
+**Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Priced item by item* ticked
+(``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for
+the gear on its pull list. A pull list line (``PullItem``) on such an event can have a price each (``unit_price``), for
+each week, day or the whole rental (``per``), charged for ``periods`` of them; with ``periods`` empty it is the event's
+start to end in whole weeks or days, rounded up and at least one (``PullItem.period_count``). The event's start and end
+are the pick-up and return, and the bill says so. A line with no price isn't charged, which is every line on any other
+kind. Gear takes no discount, fee or rental fee, and like LNL's services an SGA-funded event doesn't pay it. Setting the price
+takes ``adjust_event_charges`` (the pull list page shows it to others but won't change it); anyone who keeps the pull
+list can add lines, and ``crew.on_crew`` lets ``adjust_event_charges`` keep it too, since a rental has no crew. On these
+kinds the event page has a Gear tab instead of Services, the services page sends people to the pull list
+(``Gear and prices``), a new one goes on to it rather than to services, and Confirm lists the gear. The price breakdown,
+quotes, estimates (a *Gear* section in ``documents.snapshot``) and the 2025 bill list each priced line. The page shows
+only Detail, Schedule, Gear, Billing and History: no Crew, Reports, Resources or Survey tab, the pull list is on the
+Gear tab, and no post-event survey is sent (``surveys.due``). Any kind can carry terms printed under the total on its
+estimates, quotes and bills (``EventKind.quote_terms``, in the admin); the Rental kind is seeded with one saying the
+renter answers for lost or damaged gear (migration 0088). Copying a pull
+list keeps prices only onto a kind priced item by item, and works out how many weeks or days again from the new dates.
+
 **Prices freeze** (``events/pricing.py``) when a quote is sent, or else when the event is billed, alone or on a multi-bill.
 Each service, extra, fee and discount keeps its price or percentage on its own row, and the rental fee's percentage goes on
-the event, so a price list can change without touching it. Before that, prices are read live from the list. A line added or
+the event, so a price list can change without touching it. A gear line's price is typed, so it needs no freezing, but a
+priced line with no ``periods`` gets the number worked out from the dates, so moving them later doesn't change what was
+quoted. Before that, prices are read live from the list. A line added or
 changed after the freeze takes today's price until the next quote or bill, and the Billing tab names it. *Reprice* lets go
 of every frozen price, with a reason. ``manage.py price_drift`` lists the billed events that had moved away from their bill
 before prices were frozen.
@@ -411,7 +436,7 @@ Services, rentals and costs
 Services are dragged into order on the services page; quotes, bills and workorders follow it. A service can have
 questions for the client (``ServicePrompt``, edited on the service in the admin), answered on the services page with a
 box for notes. The notes are drawn with the ``notes`` markdown style (``MARKDOWN_DEUX_STYLES`` in settings), where a new
-line is kept and a bare link is clickable, on the event page and the workorder. Rentals can name the company they come from (``Vendor``, in the admin).
+line is kept and a bare link is clickable, on the event page and the workorder. Rentals (gear LNL hires in) don't record which company they come from: the vendor list was removed (migration 0084).
 
 Officers who can see billing but not the subledger see *Costs from finance* on the event's and its group's page: what has
 been paid for it and what is encumbered, such as a film's rights.
@@ -513,6 +538,10 @@ admin. Code reads a kind's boxes, never its name:
      - Finance's figures and pickers, the survey charts, movies shown
    * - ``needs_cc_report``
      - Which chiefs owe a report
+   * - ``priced_by_gear``
+     - No services: priced from its pull list, and no crew, reports, files or survey (see "Renting LNL's gear out")
+   * - ``quote_terms``
+     - Printed under the total on its estimates, quotes and bills
    * - ``default_visibility``
      - Who can see one once it is confirmed; a sub-type can have its own
    * - ``default_location``, ``default_start``, ``default_end``, ``default_payer``, ``default_lnl_own``,
@@ -697,8 +726,9 @@ A copy of an event made with its files gets copies of all of them, so deleting o
 ``events.event_images`` is a permission from before, given to crew and clients on their own events, and nothing checks
 it now: the Add photos page that used it was removed on 2026-12-15 (migration 0068 dropped its marks).
 
-The pull list (``PullItem``) is the gear to bring, a line for each thing, and anyone on the crew keeps it (``crew.on_crew``)
-until the event is closed. Each line says where it is pulled from: one of the locations marked ``holds_equipment`` in the
+The pull list (``PullItem``) is the gear to bring, a line for each thing, and anyone on the crew keeps it (``crew.on_crew``,
+which also lets whoever can change the crew or the charges) until the event is closed. On a kind priced item by item its
+lines carry prices too (see "Renting LNL's gear out"). Each line says where it is pulled from: one of the locations marked ``holds_equipment`` in the
 admin, or none. The Resources tab (``#files``) shows it split by place (``crew.pull_list_by_place``), so whoever is at one shelf reads only
 theirs. Tapping a line ticks it off at once (``files.mark_pulled``, with ``static/js/pull-list.js``), and a short form
 under it adds a line, starting at the place used last. The page keeps itself current, since several people pull at once

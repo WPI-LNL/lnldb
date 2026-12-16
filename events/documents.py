@@ -126,6 +126,11 @@ def snapshot(about):
             rows.append(_row('Lighting and sound together (15%)', None, None, -event.discount_value))
         if rows:
             sections.append({'title': 'Fees and discounts', 'rows': rows, 'covered': event.is_sga_funded})
+        # LNL's own gear rented out: the unit is each item for the whole time, and SGA-funded doesn't pay it
+        gear = [_row(line.item, line.quantity, line.each_total, line.totalcost, line.terms)
+                for line in event.gear_lines]
+        if gear:
+            sections.append({'title': 'Gear', 'rows': gear, 'covered': event.is_sga_funded})
         rentals = [_row(rental.name, rental.quantity, rental.cost, rental.totalcost) for rental in event.rentals.all()]
         if rentals and event.uses_new_discounts:
             if event.rental_fee_total and not event.is_sga_funded:

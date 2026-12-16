@@ -64,9 +64,11 @@ def questions_for(event):
 
 def due():
     """The events whose survey should go out now. Only an event that has just happened: an old one whose box was never
-    unticked would only puzzle its client."""
+    unticked would only puzzle its client. A rental of LNL's gear (a kind priced item by item) gets none: there was no
+    crew or show to rate."""
     return Event2019.objects.filter(
         state__in=OVER, survey_sent=False, send_survey=True, lnl_own=False, kind__client_facing=True,
+        kind__priced_by_gear=False,
         costs_billed=False, contact__isnull=False, datetime_end__gte=timezone.now() - SEND_WITHIN,
         datetime_end__lt=timezone.now()).exclude(contact__email='').select_related('contact')
 

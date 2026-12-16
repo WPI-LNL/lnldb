@@ -34,7 +34,7 @@ from events.models import (BaseEvent, CalendarNote, Category, CCReport, CrewNote
                            EventSubtype, Extra, ExtraInstance, Fee, Hours, Location, LocationRole, OfficeHour,
                            Organization, OrganizationTransfer, OrgBillingVerificationEvent, Position, Pricelist,
                            Program, PullItem, Rental, Service, ServiceAnswer, ServiceInstance, StatusChange,
-                           SurveyAnswer, SurveyResponse, Vendor)
+                           SurveyAnswer, SurveyResponse)
 from events.states import State
 from events.visibility import Visibility
 from helpers.form_text import markdown_at_msgs
@@ -1915,10 +1915,24 @@ class AttachmentForm(forms.ModelForm):
 
 
 class PullItemForm(forms.ModelForm):
-    """One line of a pull list. It can be pulled from any place that holds gear, and keeps one that no longer does."""
+    """One line of a pull list. It can be pulled from any place that holds gear, and keeps one that no longer does.
 
-    def __init__(self, *args, **kwargs):
+    ``priced`` is for an event whose kind is priced item by item: the line has a price too, which only someone who can
+    change what the client pays (``adjust_event_charges``) may set, so for anyone else it is shown but can't be changed
+    (``may_price``). On any other event the line has no price.
+    """
+
+    def __init__(self, *args, priced=False, may_price=False, **kwargs):
         super().__init__(*args, **kwargs)
+        if not priced:
+            for name in ('unit_price', 'per', 'periods'):
+                del self.fields[name]
+        else:
+            self.fields['unit_price'].widget.attrs.update({'min': 0, 'step': '0.01'})
+            self.fields['periods'].widget.attrs['placeholder'] = 'From dates'
+            if not may_price:
+                for name in ('unit_price', 'per', 'periods'):
+                    self.fields[name].disabled = True
         self.fields['source'].queryset = Location.objects.filter(
             Q(holds_equipment=True) | Q(pk=self.instance.source_id)).order_by('name')
         self.fields['source'].empty_label = "Not said"
@@ -1937,19 +1951,15 @@ class PullItemForm(forms.ModelForm):
 
     class Meta:
         model = PullItem
-        fields = ('quantity', 'item', 'source', 'note', 'pulled')
+        fields = ('quantity', 'item', 'source', 'note', 'unit_price', 'per', 'periods', 'pulled')
 
 
 class RentalForm(forms.ModelForm):
-    """One rental row. A vendor that is no longer used stays on the rentals that have it."""
+    """One sub-rental row: gear LNL hires in for the event."""
 
     class Meta:
         model = Rental
-        fields = ('name', 'cost', 'quantity', 'rental_fee_applied', 'vendor')
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['vendor'].queryset = Vendor.objects.filter(Q(active=True) | Q(pk=self.instance.vendor_id))
+        fields = ('name', 'cost', 'quantity', 'rental_fee_applied')
 
 
 class ExtraForm(forms.ModelForm):

@@ -1,0 +1,162 @@
+"""Renting LNL's own gear out: a kind priced item by item, quoted and billed from the priced lines of its pull list
+(``docs/plans/equipment-rentals.md``)."""
+import datetime
+from decimal import Decimal
+from types import SimpleNamespace
+
+from django.contrib.auth.models import Permission
+from django.urls import reverse
+from django.utils import timezone
+
+from data.tests.util import ViewTestCase
+from events import copying, documents, pricing
+from events.models import Event2019, EventArbitrary, EventKind, PullItem
+from events.states import State
+from events.views.mkedrm import _onward
+
+from .generators import Event2019Factory
+
+
+class RentalTests(ViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.kind = EventKind.objects.get(name='Rental')
+        start = timezone.make_aware(datetime.datetime(2026, 3, 2, 9))
+        self.event = Event2019Factory.create(event_name='Formal', kind=self.kind, state=State.CONFIRMED,
+                                             uses_new_discounts=True, datetime_start=start,
+                                             datetime_end=start + datetime.timedelta(days=9))
+
+    def allow(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+
+    def line(self, **fields):
+        return PullItem.objects.create(event=self.event, **dict({'item': 'Uplight'}, **fields))
+
+    def test_the_seeded_rental_kind_is_priced_item_by_item(self):
+        self.assertTrue(self.kind.priced_by_gear)
+        self.assertFalse(EventKind.objects.get(name='Event').priced_by_gear)
+
+    def test_weeks_and_days_come_from_the_dates_rounded_up(self):
+        # Nine days: two weeks, or nine days, unless how many is typed
+        self.assertEqual(self.line(quantity=4, unit_price=Decimal('10.00')).totalcost, Decimal('80.00'))
+        self.assertEqual(self.line(unit_price=Decimal('5.00'), per=PullItem.DAY).totalcost, Decimal('45.00'))
+        self.assertEqual(self.line(unit_price=Decimal('5.00'), periods=3).totalcost, Decimal('15.00'))
+        self.assertEqual(self.line(quantity=2, unit_price=Decimal('7.50'), per=PullItem.RENTAL, periods=4).totalcost,
+                         Decimal('15.00'))
+        self.assertEqual(self.line(item='Cable').totalcost, 0)
+        self.assertEqual(self.line(quantity=4, unit_price=Decimal('10.00')).terms, '$10.00 each a week, 2 weeks')
+
+    def test_gear_takes_no_discount_and_sga_funded_doesnt_pay_it(self):
+        self.line(quantity=4, unit_price=Decimal('10.00'))
+        self.line(item='Cable', quantity=9)
+        EventArbitrary.objects.create(event=self.event, key_name='Delivery', key_value=Decimal('25.00'))
+        self.assertEqual([line.item for line in self.event.gear_lines], ['Uplight'])
+        self.assertEqual(self.event.gear_total, Decimal('80.00'))
+        self.assertEqual(self.event.cost_total, Decimal('105.00'))
+        self.event.is_sga_funded = True
+        self.assertEqual(self.event.cost_total, Decimal('25.00'))
+
+    def test_prices_on_the_pull_list_take_adjusting_charges(self):
+        self.allow('view_events', 'assign_positions')
+        line = self.line(quantity=2, unit_price=Decimal('10.00'))
+        url = reverse('events:pull-list', args=[self.event.pk])
+        page = self.client.get(url)
+        self.assertTrue(page.context['formset'].forms[0].fields['unit_price'].disabled)
+        data = {'pull_list-TOTAL_FORMS': 1, 'pull_list-INITIAL_FORMS': 1, 'pull_list-0-id': line.pk,
+                'pull_list-0-quantity': 3, 'pull_list-0-item': 'Uplight', 'pull_list-0-unit_price': '99.00',
+                'pull_list-0-per': 'day'}
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        line.refresh_from_db()
+        self.assertEqual((line.quantity, line.unit_price, line.per), (3, Decimal('10.00'), PullItem.WEEK))
+        self.allow('adjust_event_charges')
+        self.assertFalse(self.client.get(url).context['formset'].forms[0].fields['unit_price'].disabled)
+        self.client.post(url, data)
+        line.refresh_from_db()
+        self.assertEqual((line.unit_price, line.per), (Decimal('99.00'), PullItem.DAY))
+
+    def test_only_a_priced_kind_has_prices_on_its_pull_list(self):
+        self.allow('view_events', 'adjust_event_charges')
+        other = Event2019Factory.create(event_name='Concert', state=State.CONFIRMED)
+        self.assertNotIn('unit_price', self.client.get(reverse('events:pull-list', args=[other.pk]))
+                         .context['formset'].forms[0].fields)
+
+    def test_the_event_page_has_gear_instead_of_services(self):
+        self.allow('view_events', 'adjust_event_charges')
+        self.line(quantity=4, unit_price=Decimal('10.00'))
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        self.assertContains(page, 'Gear rented out')
+        self.assertContains(page, '$10.00 each a week, 2 weeks')
+        self.assertNotContains(page, 'href="#services"')
+        self.assertRedirects(self.client.get(reverse('events:services', args=[self.event.pk])),
+                             reverse('events:pull-list', args=[self.event.pk]), fetch_redirect_response=False)
+
+    def test_a_rental_has_no_crew_reports_resources_or_survey_tabs(self):
+        self.allow('view_events', 'adjust_event_charges', 'view_event_reports', 'view_posteventsurveyresults')
+        page = self.client.get(reverse('events:detail', args=[self.event.pk]))
+        for tab in ('crew', 'reports', 'files', 'survey'):
+            self.assertNotContains(page, 'href="#%s"' % tab)
+            self.assertNotContains(page, 'id="%s"' % tab)
+        # The pull list is on the Gear tab instead, once, and changing it comes back there
+        self.assertContains(page, 'Pull list', count=1)
+        self.assertRedirects(self.client.post(reverse('events:pull-list-add', args=[self.event.pk]),
+                                              {'pull-quantity': 1, 'pull-item': 'Mixer'}),
+                             reverse('events:detail', args=[self.event.pk]) + '#gear', fetch_redirect_response=False)
+        concert = Event2019Factory.create(event_name='Concert', state=State.CONFIRMED)
+        self.assertContains(self.client.get(reverse('events:detail', args=[concert.pk])), 'href="#crew"')
+
+    def test_no_survey_goes_to_a_renter(self):
+        from events import surveys
+        ended = timezone.now() - datetime.timedelta(days=1)
+        Event2019.objects.filter(pk=self.event.pk).update(
+            state=State.HAPPENED, send_survey=True, datetime_start=ended - datetime.timedelta(days=7),
+            datetime_end=ended, contact=self.user)
+        self.assertNotIn(self.event, surveys.due())
+        EventKind.objects.filter(pk=self.kind.pk).update(priced_by_gear=False)
+        self.assertIn(self.event, surveys.due())
+
+    def test_the_kinds_terms_are_on_its_quotes_and_bills(self):
+        from pdfs.views import _event_html
+        self.assertIn('responsible for all equipment', self.kind.quote_terms)
+        self.assertIn('responsible for all equipment', _event_html(self.event))
+        concert = Event2019Factory.create(event_name='Concert')
+        self.assertNotIn('responsible for all equipment', _event_html(concert))
+
+    def test_the_box_and_terms_are_in_the_admin(self):
+        self.user.is_superuser = True
+        self.user.save()
+        page = self.client.get(reverse('admin:events_eventkind_change', args=[self.kind.pk]))
+        self.assertContains(page, 'Priced item by item')
+        self.assertContains(page, 'Terms on quotes and bills')
+
+    def test_a_new_rental_goes_on_to_its_gear(self):
+        self.allow('adjust_event_charges')
+        request = SimpleNamespace(user=self.user)
+        self.assertEqual(_onward(request, self.event, True), reverse('events:pull-list', args=[self.event.pk]))
+        other = Event2019Factory.create(event_name='Concert')
+        self.assertEqual(_onward(request, other, True), reverse('events:services', args=[other.pk]))
+
+    def test_copying_keeps_prices_only_on_a_priced_kind(self):
+        self.line(quantity=4, unit_price=Decimal('10.00'), periods=3)
+        again = Event2019Factory.create(event_name='Formal again', kind=self.kind)
+        concert = Event2019Factory.create(event_name='Concert')
+        copying.copy_pull_list(self.event, again)
+        copying.copy_pull_list(self.event, concert)
+        self.assertEqual([(line.unit_price, line.periods) for line in again.pull_list.all()], [(Decimal('10.00'), None)])
+        self.assertEqual([line.unit_price for line in concert.pull_list.all()], [None])
+
+    def test_freezing_fixes_how_many_weeks(self):
+        line = self.line(quantity=4, unit_price=Decimal('10.00'))
+        whole = self.line(unit_price=Decimal('10.00'), per=PullItem.RENTAL)
+        pricing.freeze(self.event)
+        line.refresh_from_db()
+        whole.refresh_from_db()
+        self.assertEqual((line.periods, whole.periods), (2, None))
+
+    def test_the_quote_has_a_gear_section(self):
+        self.line(quantity=4, unit_price=Decimal('10.00'))
+        sections = documents.snapshot(self.event)[0]['sections']
+        self.assertEqual([(section['title'], section['covered']) for section in sections], [('Gear', False)])
+        self.event.is_sga_funded = True
+        self.assertTrue(documents.snapshot(self.event)[0]['sections'][0]['covered'])
+        self.assertEqual(sections[0]['rows'][0]['unit'], '20.00')
+        self.assertEqual(sections[0]['rows'][0]['total'], '80.00')

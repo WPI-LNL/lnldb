@@ -76,17 +76,26 @@
             <ul class="nav nav-tabs lnl-scroll-tabs">
                 <li class="nav-item"><a class="nav-link active" href="#home" data-bs-toggle="tab">Detail</a></li>
                 <li class="nav-item"><a class="nav-link" href="#schedule" data-bs-toggle="tab">Schedule</a></li>
-                <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
+                {% if priced_by_gear %}
+                    <li class="nav-item"><a class="nav-link" href="#gear" data-bs-toggle="tab">Gear{% if event.gear_lines %} <span class="lnl-count">{{ event.gear_lines|length }}</span>{% endif %}</a></li>
+                {% else %}
+                    <li class="nav-item"><a class="nav-link" href="#services" data-bs-toggle="tab">Services</a></li>
+                {% endif %}
+                {# A kind priced item by item (a rental of LNL's gear) has no crew, reports, files or survey: its pull list is on the Gear tab #}
+                {% if not priced_by_gear %}
                 <li class="nav-item"><a class="nav-link" href="#crew" data-bs-toggle="tab">Crew{% if tab_flags.crew %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.crew }}</span>{% elif positions %} <span class="lnl-count">{{ positions|length }}</span>{% endif %}</a></li>
                 {% permission request.user has 'events.view_event_reports' of event %}
                     <li class="nav-item"><a class="nav-link" href="#reports" data-bs-toggle="tab">Reports{% if tab_flags.reports %} <span class="lnl-tag lnl-tag-warn">{{ tab_flags.reports }}</span>{% elif event.ccreport_set.all %} <span class="lnl-count">{{ event.ccreport_set.all|length }}</span>{% endif %}</a></li>
                 {% endpermission %}
+                {% endif %}
                 {% permission request.user has 'events.view_event_billing' of event %}
                     <li class="nav-item"><a class="nav-link" href="#billing" data-bs-toggle="tab">Billing</a></li>
                 {% endpermission %}
+                {% if not priced_by_gear %}
                 <li class="nav-item"><a class="nav-link" href="#files" data-bs-toggle="tab">Resources{% if event.attachments.all %} <span class="lnl-count">{{ event.attachments.all|length }}</span>{% endif %}</a></li>
                 {% if sees_survey %}
                     <li class="nav-item"><a class="nav-link" href="#survey" data-bs-toggle="tab">Survey</a></li>
+                {% endif %}
                 {% endif %}
                 <li class="nav-item"><a class="nav-link" href="#history" data-bs-toggle="tab">History</a></li>
             </ul>
@@ -245,7 +254,7 @@
                                             <td>
                                                 {% if event.survey_sent %}
                                                     Sent
-                                                {% elif event.send_survey and event.kind.client_facing and not event.lnl_own %}
+                                                {% elif event.send_survey and event.kind.client_facing and not event.kind.priced_by_gear and not event.lnl_own %}
                                                     Will be sent
                                                 {% else %}
                                                     Will not be sent
@@ -345,6 +354,21 @@
                         {% endpermission %}
                     {% endif %}
                 </div>
+                {% if priced_by_gear %}
+                <div id="gear" class="tab-pane">
+                    {# A kind priced item by item (a rental of LNL's gear): no services, and the priced lines of the pull list are what it is charged for. #}
+                    <div class="lnl-section-head">
+                        <h2 class="lnl-section-title">Gear rented out</h2>
+                        {% if edits_gear %}
+                            <a class="btn btn-outline-primary" href="{% url "events:pull-list" event.id %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit gear and prices</a>
+                        {% endif %}
+                    </div>
+                    {% include 'partials/_gear_lines.html' with event=event only %}
+                    {% if on_crew or pull_places %}
+                        {% include 'partials/_pull_list.html' with places=pull_places %}
+                    {% endif %}
+                </div>
+                {% else %}
                 <div id="services" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Services</h2>
@@ -410,6 +434,8 @@
                         <p class="lnl-empty">No services yet.</p>
                     {% endif %}
                 </div>
+                {% endif %}
+                {% if not priced_by_gear %}
                 <div id="crew" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Crew chiefs</h2>
@@ -521,6 +547,7 @@
                     </table>
                 </div>
                 {% endpermission %}
+                {% endif %}
                 {% permission request.user has 'events.view_event_billing' of event %}
                 <div id="billing" class="tab-pane">
                     {% comment %}
@@ -825,6 +852,7 @@
                     {% endpermission %}
                 </div>
                 {% endpermission %}
+                {% if not priced_by_gear %}
                 <div id="files" class="tab-pane">
                     <div class="lnl-section-head">
                         <h2 class="lnl-section-title">Files</h2>
@@ -894,6 +922,7 @@
                         <p class="lnl-empty">Nobody has taken the survey.</p>
                     {% endif %}
                 </div>
+                {% endif %}
                 {% endif %}
                 <div id="history" class="tab-pane">
                     <div class="lnl-section-head"><h2 class="lnl-section-title">Status log</h2></div>

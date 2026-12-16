@@ -104,6 +104,15 @@ class EventKind(models.Model):
     times_required = models.BooleanField(default=True, help_text="Confirming one without its times warns.")
     counts_in_stats = models.BooleanField(default=True, help_text="Counts in finance's figures and the club's stats.")
     needs_cc_report = models.BooleanField(default=True, help_text="Its crew chiefs owe a report.")
+    priced_by_gear = models.BooleanField(
+        default=False, verbose_name="Priced item by item",
+        help_text="LNL's own gear rented out: no services, and each line of its pull list has a price, which is what it "
+                  "is quoted and billed for. Its page has no Crew, Reports, Resources or Survey tabs, and no survey is "
+                  "sent.")
+    quote_terms = models.TextField(
+        blank=True, verbose_name="terms on quotes and bills",
+        help_text="Printed under the total on every estimate, quote and bill for this kind, such as who answers for "
+                  "lost or damaged gear.")
     default_visibility = models.CharField(
         max_length=10, choices=Visibility.choices, default=Visibility.MEMBERS,
         help_text="Who can see one of these once it is confirmed, unless an officer chooses otherwise.")
@@ -1122,9 +1131,21 @@ class Event2019(BaseEvent):
         return sum(rental.totalcost for rental in self.rentals.all()) + self.rental_fee_total
 
     @property
+    def gear_lines(self):
+        """The priced lines of its pull list: LNL's own gear rented out (``PullItem.charged``)."""
+        return [line for line in self.pull_list.all() if line.charged]
+
+    @property
+    def gear_total(self):
+        """LNL's own gear rented out, added up. It takes no discount or fee, and like LNL's services an SGA-funded event
+        doesn't pay it."""
+        return sum((line.totalcost for line in self.gear_lines), decimal.Decimal('0.00'))
+
+    @property
     def cost_total_pre_discount(self):
-        """Services, extras and one-offs, before discounts and fees. Rentals are not included."""
-        return self.services_total + self.extras_total + self.oneoff_total
+        """Services, extras, one-offs and LNL's gear rented out, before discounts and fees. Sub-rentals are not
+        included."""
+        return self.services_total + self.extras_total + self.oneoff_total + self.gear_total
 
     def category_subtotal(self, category):
         """One category's services and extras, less its discounts and plus its fees (new discount system only)."""
@@ -1211,12 +1232,13 @@ class Event2019(BaseEvent):
     def cost_total(self):
         """What the client is charged.
 
-        An SGA-funded event pays only for rentals (without the fee) and one-offs. On the old discount system rentals
-        and their fee were never in the total, so it pays only for one-offs.
+        An SGA-funded event pays only for rentals (without the fee) and one-offs: neither LNL's services nor its own gear
+        rented out. On the old discount system rentals and their fee were never in the total, so it pays only for
+        one-offs.
         """
         if not self.is_sga_funded:
             return self.cost_total_pre_sga
-        total = self.cost_total_pre_sga - self.lnl_services_subtotal
+        total = self.cost_total_pre_sga - self.lnl_services_subtotal - self.gear_total
         if self.uses_new_discounts:
             total -= self.rental_fee_total
         return total
@@ -1460,19 +1482,6 @@ class Extra(models.Model):
             return forms.IntegerField(min_value=0, ),
 
 
-class Vendor(models.Model):
-    """A company LNL hires gear or gets film rights from. Edited in the admin."""
-    name = models.CharField(max_length=64, unique=True)
-    notes = models.TextField(blank=True, help_text="Who to call, account numbers, what they're good for.")
-    active = models.BooleanField(default=True, help_text="Untick to stop offering it. Rentals already from it keep it.")
-
-    class Meta:
-        ordering = ['name']
-
-    def __str__(self):
-        return self.name
-
-
 class Rental(models.Model):
     """Gear LNL hires from outside for an event and passes on to the client. ``rental_fee_applied`` adds the price
     list's rental fee to it."""
@@ -1481,7 +1490,6 @@ class Rental(models.Model):
     cost = models.DecimalField(max_digits=8, decimal_places=2)
     quantity = models.PositiveSmallIntegerField(default=1)
     rental_fee_applied = models.BooleanField(default=True)
-    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, null=True, blank=True, related_name='rentals')
 
     @property
     def totalcost(self):
@@ -2224,7 +2232,17 @@ delete_files_with_rows(EventAttachment, 'attachment')
 
 class PullItem(models.Model):
     """One line of an event's pull list: gear to bring, and where it is kept. The places to pull from are the locations
-    marked ``holds_equipment`` in the admin."""
+    marked ``holds_equipment`` in the admin.
+
+    On an event whose kind is priced item by item (``EventKind.priced_by_gear``, renting LNL's gear out), a line can carry
+    a price: ``unit_price`` for each item, for each ``per`` (a week, a day or the whole rental), charged for ``periods``
+    of them, which when empty are worked out from the event's start and end. A line with no price is not charged, which
+    is every line on any other event. ``pulled`` is ticked when the gear goes out (``docs/plans/equipment-rentals.md``).
+    """
+    WEEK, DAY, RENTAL = 'week', 'day', 'rental'
+    # The arithmetic depends on these, so they are fixed here rather than edited in the admin
+    PER = ((WEEK, 'week'), (DAY, 'day'), (RENTAL, 'rental'))
+
     event = models.ForeignKey(BaseEvent, on_delete=models.CASCADE, related_name='pull_list')
     quantity = models.PositiveSmallIntegerField(default=1)
     item = models.CharField(max_length=128)
@@ -2232,9 +2250,54 @@ class PullItem(models.Model):
                                verbose_name="pull from")
     note = models.CharField(max_length=128, blank=True)
     pulled = models.BooleanField(default=False)
+    unit_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, verbose_name="price each",
+                                     help_text="For each item, for each week, day or the whole rental. Empty: not "
+                                               "charged.")
+    per = models.CharField(max_length=8, choices=PER, default=WEEK)
+    periods = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="how many",
+                                               help_text="Weeks or days charged. Empty: from the event's start and end.")
 
     class Meta:
         ordering = ['pk']
+
+    @property
+    def charged(self):
+        """True for a line with a price, which counts in the event's price."""
+        return self.unit_price is not None
+
+    @property
+    def period_count(self):
+        """How many weeks or days the line is charged for: ``periods``, else the event's length in whole weeks or days,
+        rounded up and at least one. A line priced for the whole rental is one."""
+        if self.per == self.RENTAL:
+            return 1
+        if self.periods:
+            return self.periods
+        length = self.event.datetime_end - self.event.datetime_start
+        unit = datetime.timedelta(weeks=1) if self.per == self.WEEK else datetime.timedelta(days=1)
+        return max(1, -(-length // unit))
+
+    @property
+    def each_total(self):
+        """One item for the whole time: the price each times how many weeks or days. Zero for a line with no price."""
+        if not self.charged:
+            return decimal.Decimal('0.00')
+        return self.period_count * self.unit_price
+
+    @property
+    def totalcost(self):
+        """Quantity times the price each times how many weeks or days. Zero for a line with no price."""
+        return self.quantity * self.each_total
+
+    @property
+    def terms(self):
+        """How the line is charged, in words for quotes and bills: "$10.00 each a week, 2 weeks"."""
+        if not self.charged:
+            return ''
+        if self.per == self.RENTAL:
+            return '$%s each for the rental' % self.unit_price
+        count = self.period_count
+        return '$%s each a %s, %d %s%s' % (self.unit_price, self.per, count, self.per, '' if count == 1 else 's')
 
     def __str__(self):
         return '%d x %s' % (self.quantity, self.item)

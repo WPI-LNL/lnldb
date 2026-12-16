@@ -22,6 +22,9 @@ def services(request, id):
     back = reverse('events:detail', args=[event.pk]) + '#services'
     if not isinstance(event, Event2019):
         return HttpResponseRedirect(reverse('events:extras', args=[event.pk]))
+    if event.kind.priced_by_gear:
+        # A rental of LNL's gear has no services: it is priced from its pull list
+        return HttpResponseRedirect(reverse('events:pull-list', args=[event.pk]))
     charges = request.user.has_perm('events.adjust_event_charges', event)
     text = request.user.has_perm('events.edit_event_text', event)
     if not (charges or text):

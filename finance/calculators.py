@@ -502,7 +502,7 @@ def event_prices(event_ids, prices=None):
                  .prefetch_related('serviceinstance_set__service__category',
                                    'extrainstance_set__extra__category',
                                    'discount_rows__discount__categories', 'fee_rows__fee__categories',
-                                   'rentals', 'arbitraryfees'))
+                                   'rentals', 'arbitraryfees', 'pull_list'))
     shows += list(Event.objects.filter(pk__in=wanted)
                   .select_related('lighting', 'sound', 'projection')
                   .prefetch_related('otherservices', 'extrainstance_set__extra__category',

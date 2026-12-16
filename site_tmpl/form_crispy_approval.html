@@ -5,7 +5,14 @@
     <li class="nav-item"><a class="nav-link active" href="#standard-fields" data-bs-toggle="tab">Standard fields</a></li>
 {% endblock %}
 {% block before_save %}
-    {% if is_event2019 %}
+    {% if is_event2019 and event.kind.priced_by_gear %}
+        {# A rental of LNL's gear has no services: what it is charged for is its priced gear #}
+        <div class="card-body">
+            <h2 class="lnl-section-title">Gear</h2>
+            {% include 'partials/_gear_lines.html' with event=event only %}
+            <p class="lnl-section-note mb-0">To change it, open the <a href="{% url 'events:pull-list' event.pk %}">gear and prices</a> before confirming. Anything changed on this page is lost when you go there.</p>
+        </div>
+    {% elif is_event2019 %}
         <div class="card-body">
             <h2 class="lnl-section-title">Services</h2>
             <ul class="list-unstyled">

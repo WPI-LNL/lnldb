@@ -1,6 +1,6 @@
 # One services editor
 
-Status: phases 1 to 3 built 2026-12-16, waiting for review.
+Status: done 2026-12-16 (d488ce34), on `events-overhaul`.
 
 ## Goal
 

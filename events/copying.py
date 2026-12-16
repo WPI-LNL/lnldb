@@ -142,7 +142,7 @@ def _copy_lines(event, copy):
         ExtraInstance.objects.create(event=copy, extra=line.extra, quant=line.quant, order=line.order)
     for rental in event.rentals.all():
         Rental.objects.create(event=copy, name=rental.name, cost=rental.cost, quantity=rental.quantity,
-                              rental_fee_applied=rental.rental_fee_applied, vendor=rental.vendor)
+                              rental_fee_applied=rental.rental_fee_applied)
     for oneoff in event.arbitraryfees.all():
         EventArbitrary.objects.create(event=copy, key_name=oneoff.key_name, key_value=oneoff.key_value,
                                       key_quantity=oneoff.key_quantity)
@@ -196,10 +196,16 @@ def _copy_files(event, copy):
 
 
 def copy_pull_list(source, event):
-    """Add another event's pull list to this one's, unticked, after any lines it has. Returns how many lines came."""
+    """Add another event's pull list to this one's, unticked, after any lines it has. Returns how many lines came.
+
+    Prices come along only to an event priced item by item, and how many weeks or days is worked out again from the
+    new event's dates."""
+    priced = event.kind.priced_by_gear
     rows = list(source.pull_list.all())
     for row in rows:
-        row.pk, row.event, row.pulled = None, event, False
+        row.pk, row.event, row.pulled, row.periods = None, event, False, None
+        if not priced:
+            row.unit_price = None
     PullItem.objects.bulk_create(rows)
     return len(rows)
 
