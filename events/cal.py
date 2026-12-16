@@ -243,8 +243,9 @@ def _fields(found, escaped=False, edit_notes=False):
     """What the calendar script draws, for anything with the ``cal_*`` methods. ``escaped`` is for the public calendar,
     which also leaves out group names. With ``edit_notes``, clicking a calendar note opens its edit page.
 
-    Each entry says its ``kind``. An event and its parts share ``together``, their group's when the event is in one, so
-    the calendar can mark them as one. A part carries its own name and its event's, an event how many parts it shows."""
+    Each entry says its ``kind`` and has its ``cal-kind-*`` class. An event and its parts share ``together``, their
+    group's when the event is in one, so the calendar can mark them as one. A part carries its own name and its event's,
+    an event how many parts it shows, and the tooltip starts with what each goes with. A meeting is named by its type."""
     safe = conditional_escape if escaped else str
     ids = [entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
            if isinstance(entry, (BaseEvent, EventOccurrence))]
@@ -264,10 +265,22 @@ def _fields(found, escaped=False, edit_notes=False):
             url = reverse('events:calendar-note', args=[entry.pk]) if edit_notes else ''
         else:
             url = urlsplit(entry.cal_link() or '').path
+        title, classes = entry.cal_name(), 'cal-kind-' + entry.cal_kind
+        if is_event:
+            classes += ' ' + _cal_classes(event, films)
+            together = [('Part of %s (%s)' % (event.event_name, _parts(parts.get(event.pk, 0)))) if entry is not event
+                        else _parts(parts[event.pk]) if parts.get(event.pk) else '',
+                        'In %s' % groups[event.group_id] if event.group_id in groups else '']
+            if any(together):
+                description = ' · '.join(line for line in together if line) + '\n' + description
+        elif isinstance(entry, CalendarNote):
+            classes += ' cal-note'
+        elif entry.cal_kind == 'meeting':
+            kind = entry.meeting_type.name
+            title = kind if 'meeting' in kind.lower() else '%s meeting' % kind
         out.append({
-            'id': entry.cal_guid(), 'title': safe(entry.cal_name()), 'description': safe(description), 'url': url,
-            'className': _cal_classes(event, films) if is_event else (
-                'cal-note' if isinstance(entry, CalendarNote) else getattr(entry, 'css', 'cal-status-other')),
+            'id': entry.cal_guid(), 'title': safe(title), 'description': safe(description), 'url': url,
+            'className': classes,
             'allDay': entry is event and is_event and event.time_unknown or not isinstance(
                 entry.cal_start(), datetime.datetime),
             'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end()), 'kind': entry.cal_kind})
@@ -282,9 +295,12 @@ def _fields(found, escaped=False, edit_notes=False):
     return out
 
 
-def _note_fields(notes, first, last, editable=False):
-    """Calendar JSON for calendar notes: all-day entries, in the range the calendar asked for. With ``editable``, a
-    click opens the note's edit page."""
+def _parts(count):
+    return '%d part%s' % (count, '' if count == 1 else 's')
+
+
+def _note_fields(notes, first, last):
+    """Calendar JSON for the public calendar's notes: all-day academic dates, in the range the calendar asked for."""
     if first:
         notes = notes.filter(end__gte=_day(first))
     if last:
@@ -292,10 +308,9 @@ def _note_fields(notes, first, last, editable=False):
     found = []
     for note in notes:
         entry = {"id": note.cal_guid(), "title": conditional_escape(note.cal_name()), "allDay": True,
-                 "className": "cal-note", "start": note.cal_start().isoformat(), "end": note.cal_end().isoformat(),
+                 "className": "cal-kind-academic cal-note", "start": note.cal_start().isoformat(),
+                 "end": note.cal_end().isoformat(),
                  "description": "", "kind": note.cal_kind}
-        if editable:
-            entry["url"] = reverse('events:calendar-note', args=[note.pk])
         found.append(entry)
     return found
 

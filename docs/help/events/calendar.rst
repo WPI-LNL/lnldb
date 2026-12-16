@@ -17,6 +17,13 @@ remembers the month, the view and what is ticked, so reloading or sharing the li
 
 With a list chosen, meetings and office hours are off at first. The public calendar has the same `Show`.
 
+Each chip in `Show` has a sample of how its kind looks. An event is filled with the colour of its status (the key under
+the calendar says which). A part of an event, such as a load in or a rehearsal, is a lighter shade of its event's colour and
+says the event's name after its own, and the event itself is a band across its days, at the top of each day on `Week`.
+Meetings have a grey outline; office hours and academic dates are quiet words with their icon. Point at a part, at an event
+that has parts, or at an event in a group, and everything that goes with it is outlined; the box that opens says what.
+Things at the same time sit side by side on `Week`.
+
 Notes
 -----
 

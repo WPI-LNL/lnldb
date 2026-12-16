@@ -32,7 +32,6 @@
             allDaySlot: false,
             slotMinTime: grid.from,
             slotMaxTime: grid.to,
-            slotEventOverlap: false,  // parts at the same time side by side, none hidden under another
             events: grid.blocks,
             // A block says its times, its name, and where it is when that isn't the event's place, in words (a part
             // left off the calendars says so too, not only by its grey).

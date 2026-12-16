@@ -180,4 +180,4 @@ def _date(moment):
 
 def _entry(Entry, name, first, last, guid, about):
     """An all-day calendar entry. Like a calendar note, its end is the day after its last day."""
-    return Entry(name, first, last + DAY, '', guid, '', about=about, css='cal-note cal-term', cal_kind='academic')
+    return Entry(name, first, last + DAY, '', guid, '', about=about, cal_kind='academic')

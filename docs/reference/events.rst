@@ -787,7 +787,9 @@ calendar, one list, the public calendar): meetings only to who can list them, *U
 calendar and only to exec, and on the public calendar only events, their parts and academic dates with public notes.
 Office hours are off at first everywhere, and so are meetings when a list is chosen. Each entry of the JSON says its ``kind``. An event and its parts share ``together``
 (their group's, when the event is in one, so a whole group goes together); a part carries its own name and its event's, and
-an event the number of parts it shows on calendars. The group's name is left off the public calendar.
+an event the number of parts it shows on calendars, and its tooltip starts with what it goes with (*Part of VOX Mean
+Girls C27 (3 parts)*, *In Spring Weekend*). The group's name is left off the public calendar. On the site's calendars a
+meeting is named by its type (*Exec meeting*); the ``.ics`` feeds keep *LNL Meeting - Exec*.
 
 Old code still here
 -------------------

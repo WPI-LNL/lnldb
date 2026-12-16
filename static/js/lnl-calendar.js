@@ -11,7 +11,10 @@
    button or a filter link brings you back where you were. Its Show filter (partials/_calendar_show.html) picks the
    kinds the feed sends (?show=) in place, without reloading, and the address keeps that too. The links in the page's
    .lnl-filters bar (the Partition switch) are kept up to date with all three. The Calendar page's Events box
-   (data-lnl-calendar-events) opens the page again with another list (?status=), keeping the rest. */
+   (data-lnl-calendar-events) opens the page again with another list (?status=), keeping the rest.
+
+   Each entry is drawn as its kind (the feed's kind, DESIGN.md "A calendar"): its icon and words, an event that has parts
+   as a band over them, and an event, its parts and its group marked together while one is pointed at or focused. */
 (function () {
     'use strict';
 
@@ -29,7 +32,8 @@
             firstDay: 1,
             slotLabelFormat: function (arg) { return clock(arg.date.hour, arg.date.minute, true); },
             eventTimeFormat: function (arg) { return clock(arg.date.hour, arg.date.minute); },
-            eventDisplay: 'block'
+            eventDisplay: 'block',
+            slotEventOverlap: false  // things at the same time side by side, none hidden under another
         }, more, {buttonText: Object.assign({today: 'Today', year: 'Year', month: 'Month', week: 'Week'}, more.buttonText)});
     }
 
@@ -48,6 +52,56 @@
         document.querySelectorAll('.lnl-filters a[href^="?"]').forEach(function (link) {
             link.setAttribute('href', withQuery(link.getAttribute('href'), changes).search);
         });
+    }
+
+    // Each kind's Bootstrap icon, on the calendar and in its Show chip. An event and a part of one have none.
+    var ICONS = {meeting: 'people', hours: 'door-open', academic: 'mortarboard'};
+
+    function node(tag, className, text) {
+        var made = document.createElement(tag);
+        if (className) { made.className = className; }
+        if (text) { made.textContent = text; }
+        return made;
+    }
+
+    function icon(kind) {
+        var made = node('i', 'bi bi-' + ICONS[kind]);
+        made.setAttribute('aria-hidden', 'true');
+        return made;
+    }
+
+    // An event that has parts is a band over them. On Week it moves to the all-day row across the days it runs, so it no
+    // longer covers the hours its parts are in; a month draws it across its days anyway, and a list keeps its times. Its
+    // times come local with no zone, so its days are their first ten characters.
+    function asBand(raw, week) {
+        if (raw.kind !== 'event' || !raw.parts) { return raw; }
+        var band = Object.assign({}, raw, {className: raw.className + ' cal-band'});
+        if (!week || raw.allDay) { return band; }
+        var after = new Date(raw.end.slice(0, 10) + 'T00:00:00Z');
+        if (raw.end.slice(11) !== '00:00:00') { after.setUTCDate(after.getUTCDate() + 1); }
+        return Object.assign(band, {allDay: true, start: raw.start.slice(0, 10), end: after.toISOString().slice(0, 10)});
+    }
+
+    // What an entry says: its time where it helps (a month has room for it only on meetings and office hours, whose
+    // time is the point; a list has its own column), its kind's icon, and its words; a part says its own name, then its
+    // event's.
+    var TIMED_IN_A_MONTH = {meeting: true, hours: true};
+
+    function content(arg) {
+        var props = arg.event.extendedProps, view = arg.view.type, box = node('div', 'lnl-cal-entry');
+        if (arg.timeText && view.indexOf('list') !== 0 && (view.indexOf('dayGrid') !== 0 || TIMED_IN_A_MONTH[props.kind])) {
+            box.appendChild(node('span', 'lnl-cal-time', arg.timeText));
+        }
+        var words = node('span', 'lnl-cal-words');
+        if (ICONS[props.kind]) { words.appendChild(icon(props.kind)); }
+        if (props.kind === 'part') {
+            words.appendChild(node('strong', '', props.partName));
+            words.appendChild(document.createTextNode(' · ' + props.eventName));
+        } else {
+            words.appendChild(document.createTextNode(arg.event.title));
+        }
+        box.appendChild(words);
+        return {domNodes: [box]};
     }
 
     function feedCalendar(el) {
@@ -69,9 +123,11 @@
                     textColor: window.lnlCssVar('--lnl-on-solid')};
         }
 
+        var first = VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') :
+            (window.innerWidth < 765 ? 'listMonth' : 'dayGridMonth');
+        var week = first.indexOf('timeGrid') === 0;  // whether bands are in the all-day row, as asBand draws them
         var calendar = new FullCalendar.Calendar(el, options({
-            initialView: VIEWS.indexOf(asked.get('calview')) !== -1 ? asked.get('calview') :
-                (window.innerWidth < 765 ? 'listMonth' : 'dayGridMonth'),
+            initialView: first,
             // ?date=2027-03-14 opens at that month, as after saving a calendar note or changing a filter.
             initialDate: asked.get('date') || undefined,
             eventSources: [source()],
@@ -98,13 +154,31 @@
             },
             timeZone: 'America/New_York',
             businessHours: {daysOfWeek: [1, 2, 3, 4, 5], startTime: '00:00', endTime: '24:00'},
-            views: {dayGrid: {displayEventTime: false}},
+            eventDataTransform: function (raw) { return asBand(raw, week); },
+            // Moving to or from Week draws the bands again, the one view that moves them.
+            viewDidMount: function (arg) {
+                var now = arg.view.type.indexOf('timeGrid') === 0;
+                if (now !== week) { week = now; arg.view.calendar.refetchEvents(); }
+            },
+            eventContent: content,
             eventDidMount: function (info) {
-                var text = info.event.extendedProps.description;
-                if (text) {
-                    new bootstrap.Tooltip(info.el, {title: text, placement: 'top', container: 'body',
+                var props = info.event.extendedProps, key = props.together;
+                if (props.description) {
+                    new bootstrap.Tooltip(info.el, {title: props.description, placement: 'top', container: 'body',
                                                     customClass: 'lnl-cal-tip'});
                 }
+                // Only what has company: an event with parts, a part, or an event in a group.
+                if (!key || !(props.parts || props.kind === 'part' || key.indexOf('group-') === 0)) { return; }
+                info.el.setAttribute('data-together', key);
+                function mark(on) {
+                    el.querySelectorAll('[data-together="' + key + '"]').forEach(function (each) {
+                        each.classList.toggle('is-together', on);
+                    });
+                }
+                info.el.addEventListener('mouseenter', function () { mark(true); });
+                info.el.addEventListener('mouseleave', function () { mark(false); });
+                info.el.addEventListener('focusin', function () { mark(true); });
+                info.el.addEventListener('focusout', function () { mark(false); });
             }
         }));
         calendar.render();
@@ -126,6 +200,10 @@
 
     window.lnlCalendar = {options: options, clock: clock};
     document.addEventListener('DOMContentLoaded', function () {
+        // A Show chip's sample of its kind: the icon, or a swatch lnl-theme.css draws.
+        document.querySelectorAll('.lnl-cal-sample[data-kind]').forEach(function (sample) {
+            if (ICONS[sample.getAttribute('data-kind')]) { sample.appendChild(icon(sample.getAttribute('data-kind'))); }
+        });
         document.querySelectorAll('[data-lnl-calendar]').forEach(feedCalendar);
     });
 })();

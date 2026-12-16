@@ -32,10 +32,11 @@ class OffMarkTests(TestCase):
         repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with open(os.path.join(repo, 'static', 'css', 'lnl-theme.css'), encoding='utf-8') as f:
             css = f.read()
-        solid = css[css.index('.cal-status-paid, '):css.index('{', css.index('.cal-status-paid, '))]
-        self.assertNotIn('cancelled', solid)
-        self.assertNotIn('declined', solid)
-        self.assertIn('border-style: dashed !important;', css)
+        # An event or a part of one that was called off is hollow and dashed, where a closed one is solid grey
+        start = css.index(':is(.cal-kind-event, .cal-kind-part):is(.cal-status-cancelled, .cal-status-declined)')
+        hollow = css[start:css.index('}', start)]
+        self.assertIn('background-color: transparent !important;', hollow)
+        self.assertIn('border-style: dashed !important;', hollow)
 
 
 class OffPageTests(ViewTestCase):

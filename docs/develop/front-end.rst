@@ -323,7 +323,10 @@ something a class can say; the exceptions are a table column's width and what a 
   (the kinds that calendar offers and the ones on at first), and its feed reads ``cal.shown(request, which)``: a new
   calendar adds an entry there. A calendar that isn't drawn from a feed (the Schedule tab) builds on
   ``lnlCalendar.options``, so every calendar has the same week, button words and clock. ``data/tests/test_front_end.py``
-  fails on a calendar built any other way, and on a page with a calendar and no Show filter.
+  fails on a calendar built any other way, and on a page with a calendar and no Show filter. Each entry is drawn as
+  its kind: a ``cal-kind-*`` class from the feed, the status colours as ``--cal-colour`` (``lnl-theme.css``), and the
+  kind's icon in ``ICONS`` in ``lnl-calendar.js``, which also puts it in the Show chip's sample. A new kind is an entry
+  in ``cal.KINDS``, a ``cal_kind`` on what goes on the calendar, a class, and an icon if it isn't an event.
 
 ``data/tests/test_front_end.py`` fails on what a scan can catch:
 

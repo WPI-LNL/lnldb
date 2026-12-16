@@ -41,7 +41,6 @@ class Entry:
     guid: str
     path: str
     about: str = ''
-    css: str = 'cal-status-other'
     cal_kind: str = ''  # which of cal.KINDS, for the site's calendars
 
     def cal_name(self):
@@ -144,6 +143,5 @@ def my_calls(user):
         if call.event.time_unknown and not call.called:
             start, end = call.event.cal_start(), call.event.cal_end()  # only the day is known
         found.append(Entry('%s %s' % ('Coming to' if call.signed_up else call.job + ':', call.event.event_name), start, end,
-                           str(call.event.location), call.key, call.event.get_absolute_url(), call.note,
-                           'cal-status-confirmed'))
+                           str(call.event.location), call.key, call.event.get_absolute_url(), call.note))
     return found

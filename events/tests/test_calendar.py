@@ -83,7 +83,7 @@ class CalendarTests(ViewTestCase):
         self.allow('view_events')
         self.show('Band night', state=State.REQUESTED, kind=EventKind.for_purpose('not-ours'), visibility='members')
         rows = json.loads(self.client.get(reverse('cal:api-everything')).content)
-        self.assertEqual({row['title']: row['className'] for row in rows}['Band night'], 'cal-status-other')
+        self.assertIn('cal-status-other', {row['title']: row['className'] for row in rows}['Band night'].split())
 
     def test_an_event_shown_early_is_on_the_members_calendar(self):
         self.allow('view_events')
@@ -229,6 +229,7 @@ class CalendarTests(ViewTestCase):
             kinds.setdefault(row['kind'], set()).add(row['title'])
         self.assertEqual(kinds.keys(), set(cal.KINDS))
         self.assertIn('Setup for Gala', kinds['part'])
+        self.assertIn('General meeting', kinds['meeting'])  # named by its type on the site's calendars
         self.assertNotIn('hours', {row['kind'] for row in self.rows('cal:api-everything', **ask)})  # off at first
         self.assertEqual({row['kind'] for row in self.rows('cal:api-everything', show='meeting,nonsense', **ask)},
                          {'meeting'})
@@ -298,6 +299,9 @@ class CalendarTests(ViewTestCase):
         gala, setup = rows['Gala'], rows['Setup for Gala']
         self.assertEqual(gala['together'], setup['together'])
         self.assertEqual((gala['parts'], setup['partName'], setup['eventName']), (1, 'Setup', 'Gala'))  # one is hidden
+        self.assertEqual((gala['className'].split()[0], setup['className'].split()[0]), ('cal-kind-event', 'cal-kind-part'))
+        self.assertTrue(setup['description'].startswith('Part of Gala (1 part)\n'), setup['description'])
+        self.assertTrue(gala['description'].startswith('1 part\n'), gala['description'])
         self.assertNotEqual(gala['together'], rows['Training']['together'])
         self.assertNotIn('parts', rows['Training'])
 
@@ -307,6 +311,7 @@ class CalendarTests(ViewTestCase):
         self.assertEqual({rows[name]['together'] for name in ('Gala', 'Setup for Gala', 'Training')},
                          {rows['Gala']['together']})
         self.assertEqual(rows['Setup for Gala']['groupName'], 'Spring Weekend')
+        self.assertTrue(rows['Training']['description'].startswith('In Spring Weekend\n'))
         self.assertFalse(any('groupName' in row for row in self.rows('cal:api-public')))  # the group's name is ours
 
 
@@ -391,4 +396,4 @@ class CalendarNotePageTests(ViewTestCase):
         # A note on the Calendar page is drawn as a note, and opens its edit page.
         feed = reverse('cal:api-everything') + '?start=2027-03-01&end=2027-03-31'
         rows = {row['title']: row for row in json.loads(self.client.get(feed).content)}
-        self.assertEqual(rows['Spring recess']['className'], 'cal-note')
+        self.assertEqual(set(rows['Spring recess']['className'].split()), {'cal-note', 'cal-kind-academic'})
