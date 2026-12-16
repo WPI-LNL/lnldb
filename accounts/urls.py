@@ -7,7 +7,7 @@ from django.contrib.auth import views as auth_views
 from django.urls.base import reverse_lazy
 from django_saml2_auth.views import signout as saml_logout
 
-from . import views, forms
+from . import forms, onboarding, views
 
 app_name = 'accounts'
 
@@ -30,6 +30,8 @@ urlpatterns = [
     re_path(r'^my/preferences/$', views.user_preferences, name='preferences'),
     re_path(r'^my/profile/photo/$', views.officer_photos, name='photo'),
     re_path(r'^auth/scopes/$', views.application_scope_request, name='scope-request'),
+    re_path(r'^onboarding/$', onboarding.new_member_welcome, name="new-member"),
+    re_path(r'^onboarding/wizard/$', onboarding.OnboardingWizard.as_view(), name="onboarding-wizard"),
 
     re_path(r'^db/members/add/$', views.UserAddView.as_view(), name='add'),
     re_path(r'^db/members/officers/$', views.OfficerList.as_view(), name='officers'),

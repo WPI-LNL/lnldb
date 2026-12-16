@@ -4,7 +4,6 @@ from drf_spectacular.utils import extend_schema_serializer
 from events.models import OfficeHour, Event2019
 from accounts.models import Officer
 from data.models import ResizedRedirect
-from pages.models import Page
 
 
 # Class docstrings here would show in the public API reference (Swagger), so these classes have none.
@@ -101,20 +100,4 @@ class RedirectSerializer(serializers.ModelSerializer):
             'title': instance.name,
             'path': path,
             'category': 'Redirects'
-        }
-
-
-class CustomPageSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Page
-        fields = ('title', 'slug', 'sitemap_category')
-
-    def to_representation(self, instance):
-        category = 'Redirects'
-        if instance.sitemap_category is not None:
-            category = instance.sitemap_category
-        return {
-            'title': instance.title,
-            'path': instance.slug,
-            'category': category
         }

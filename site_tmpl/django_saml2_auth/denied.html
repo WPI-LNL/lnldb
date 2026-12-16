@@ -1,11 +1,12 @@
-{% extends 'base_admin.html' %}
+{% extends 'base_account.html' %}
 {% comment %}
     Microsoft SSO said who the person is, but the LNLDB wouldn't let them in (django_saml2_auth renders it).
 {% endcomment %}
 
-{% block title %}Unable to log in | Lens and Lights at WPI{% endblock %}
-{% block page_title %}Hmm. We were unable to log you in.{% endblock %}
+{% block title %}Unable to log in | WPI Lens and Lights{% endblock %}
+{% block card_title %}We couldn't log you in{% endblock %}
+{% block card_sub %}Your login may not be valid, or your account may have been turned off. If you think that's a mistake, write to our <a href="mailto:lnl-w@wpi.edu">Webmaster</a>.{% endblock %}
 
-{% block page %}
-    <div class="alert alert-danger lnl-narrow" role="alert">Your login credentials may be invalid or your account may have been disabled.</div>
+{% block card_body %}
+    <a class="btn btn-outline-secondary w-100" href="{% url 'accounts:login' %}">Back to log in</a>
 {% endblock %}

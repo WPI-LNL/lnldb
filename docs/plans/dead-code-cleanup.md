@@ -1,6 +1,6 @@
 # Dead code cleanup
 
-Status: Phases 1 and 2 built, waiting for review. Phase 3 waits for production to apply Phase 2's migrations.
+Status: Phases 1 and 2 built, waiting for review. Phase 3 waits for production to apply Phase 2's migrations. Phases 5 and 6 (the `pages` app, and LNLDB's own look for the login, error and maintenance pages) built 2026-12-16, waiting for review; Phase 7 waits for production to apply `pages.0009`.
 
 ## Goal
 
@@ -37,14 +37,36 @@ It has two halves:
 - **Public, read-only:** officers, office hours, events, website notifications and the sitemap, with no login. Nothing in this repo calls them. Their wording ("notifications for the website", sitemap links) points to the club's public website, which lives outside this repo. Unless the webmaster confirms otherwise, assume they are in use.
 - **Token-authenticated:** the token request and fetch pages, the crew attendance write endpoint, and the Spotify endpoints. In the production copy they are dead: no API tokens exist, no `data.Extension` (registered application) exists, and the only token request dates from January 2022. Without an Extension, the token flow cannot hand out a token at all.
 
+## The `pages` app and the public website's files (added 2026-12-16)
+
+The developer moved every public page to the static website repository (`website`, beside this one), because it is easier to keep up there, and said the whole `pages` app is unused and none of its data needs keeping. The `pages` app held more than public pages, though:
+
+- **Custom public pages and carousel pictures** (`Page`, `CarouselImg`), served at any `/<slug>/` by a catch-all URL, with `processors.navs` adding them to every template. Unused.
+- **Onboarding screens** (`OnboardingScreen`, `OnboardingRecord`): screens written in the admin that Home showed to a new member's people or groups once each.
+- **The new member welcome page and profile wizard** (`/onboarding/`, `/onboarding/wizard/`): live. Home sends a new member there once, and the "finish your profile" banner links to the wizard.
+
+Separately, the login, maintenance, error and centred pages loaded files from `/assets/`, which is the public website's folder (its `main.css`, logos, icons and `api.js`). Production's web server shares that folder between the two sites, so it worked there. A dev server has no `/assets/`, and LNLDB should not depend on the public site at all. The developer chose to move those pages onto LNLDB's own look rather than copy the public site's files.
+
+### Decisions
+
+- **The wizard and welcome page move to `accounts`**, where a person's details live, at the same addresses (`accounts:new-member`, `accounts:onboarding-wizard`). The admin-written onboarding screens and their records are dropped (the developer's choice), so Home no longer walks anyone through them.
+- **The public API's sitemap endpoint stays, listing only redirects.** The static website's `assets/js/site.js` calls `/api/v1/sitemap` to fill its "Redirects" links (`getRedirects`). The `Page` half of the endpoint goes.
+- **`pages` comes out in two steps, like Spotify:** a migration drops its four tables and every use goes now; the empty package and its `INSTALLED_APPS` entry go once production has migrated (Phase 7).
+- **The login, maintenance and 403, 404 and 405 pages move onto `base_centered.html`**, with LNLDB's theme and light and dark mode. `base_static.html`, `base_error.html`, `static_page.html` and `public.css` go. Every icon comes from `static/ico/`. Nothing in LNLDB links to `/assets/` any more, and a test keeps it that way.
+- **Quotes and bills lost their logo off production-like servers**: `pdfs.url_fetcher` gave WeasyPrint 52 no file type, so it handed the PNG to GDK-Pixbuf, which most Macs lack. It now passes the type. (Found while looking at static files; fixed in Phase 6.)
+
 ## Phases
 
 1. **Small removals:** the workorder wizard views, `acct` (adapter moved to `accounts`), the Heroku files and the old event search. Investigate `api` and report back.
 2. **Spotify, step 1, and the API's token half:** migrations dropping the tables (`spotify.0002`, `api.0008`, `data.0010`), and every reference removed. The `spotify` app stays installed, holding only its migrations.
 3. **Spotify, step 2** (after production has applied `spotify.0002`): delete the `spotify` package and its `INSTALLED_APPS` entry.
 4. **Third-party leftovers:** django-watson (registrations in `accounts`, `events` and `meetings`, its middleware, `site_tmpl/watson/`, the package) and `rest_framework.authtoken`. Both own tables, so this needs a plan for dropping them on production (for example `migrate watson zero` and `migrate authtoken zero` before the apps leave `INSTALLED_APPS`).
+5. **The `pages` app, step 1:** a migration dropping `Page`, `CarouselImg`, `OnboardingScreen` and `OnboardingRecord`; the welcome page and wizard moved to `accounts`; the catch-all page URL, `processors.py`, the admin, the sitemap's page half, the onboarding screens on Home, and the docs. `pages` stays installed, holding only its migrations.
+6. **No more public website files:** the login, maintenance and error pages on `base_centered.html`, `/assets/` links gone, the old public templates and `public.css` deleted, a test against `/assets/`, and the PDF logo fix.
+7. **The `pages` app, step 2** (after production has applied step 1's migration): delete the `pages` package and its `INSTALLED_APPS` entry, with Phase 3.
 
 ## Progress
 
 - 2026-12-09: plan written. Phase 1 built: wizard views and `fuzzywuzzy` / `Levenshtein` removed, the `acct` adapter moved into `accounts` and `acct` deleted, `Procfile`, `app.json` and the old search removed. API investigation reported to the developer.
 - 2026-12-09: Phase 2 built. The three migrations were applied, rolled back and applied again on a MariaDB 10.5 copy of production data. Full suite: 2,525 tests; the only failures are the 7 Windows-only ones (slack, pdfs, an accounts path test), which fail the same way on a clean checkout.
+- 2026-12-16: Phases 5 and 6 built. `pages.0009_remove_pages` drops the app's four models; it went forward, back and forward again on SQLite (empty and a copy of the developer's database, where rolling back leaves the tables empty, as meant) and on MariaDB 10.5 (empty and a copy, through PyMySQL standing in for mysqlclient, which this Mac can't build). The welcome page, wizard and their tests are in `accounts/onboarding.py`; Home no longer shows admin-written screens. The sitemap endpoint lists redirects only, and the static website's `getRedirects` still gets the same shape. The login, maintenance and 403, 404 and 405 pages are on `base_centered.html` with blue buttons and dark mode; `base_static.html`, `static_page.html`, `public.css` and `processors.py` are gone, every icon comes from `partials/_icons.html`, and `test_nothing_comes_from_the_public_websites_folder` fails on a link to `/assets/`. Quotes and bills draw their logo again on machines without GDK-Pixbuf. Full suite: 3,124 tests; the one failure (`slack.tests.SlackViews.test_event_edited_message`) fails the same way on a clean checkout.

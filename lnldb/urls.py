@@ -1,8 +1,8 @@
 """The site's URL map.
 
 ``/db/...`` is the members' side (events, clients, meetings, finance, members), ``/my/...`` a person's own pages,
-``/api/`` the public API, ``/list/`` the calendars, and ``/<slug>/`` the custom pages written in the admin. Each app
-keeps its own ``urls.py``; this file only mounts them.
+``/api/`` the public API, and ``/list/`` the calendars. The public pages are the static website's, served beside this
+site in production. Each app keeps its own ``urls.py``; this file only mounts them.
 """
 import permission
 from ajax_select import urls as ajax_select_urls
@@ -16,7 +16,6 @@ import hijack.urls
 import data.views
 from events.views.indices import admin as db_home, index
 from events.views.indices import survey_dashboard
-from pages.views import page as view_page
 
 admin.autodiscover()
 permission.autodiscover()
@@ -32,6 +31,12 @@ if settings.SAML2_ENABLED:
     import django_saml2_auth.views
     urlpatterns += [
         re_path(r'^saml2_auth/', include('django_saml2_auth.urls', namespace='djangosaml2')),
+    ]
+
+if settings.DEBUG:
+    # The error pages on purpose (/__errors__/404/ and so on): with DEBUG on, Django shows its own for 404 and 500.
+    urlpatterns += [
+        re_path(r'^__errors__/(?P<code>403|404|405|500)/$', data.views.error_preview, name='error-preview'),
     ]
 
 if settings.USE_DEBUG_TOOLBAR:
@@ -59,7 +64,6 @@ urlpatterns += [
     re_path(r'', include(('members.urls', 'members'), namespace='members')),
     re_path(r'^api/', include(('api.urls', 'api'), namespace='api')),
     re_path(r'^slack/', include(('slack.urls', 'slack'), namespace='slack')),
-    re_path(r'', include(('pages.urls', 'pages'), namespace='pages')),
 
     # Pages that belong to no one app.
     re_path(r'^db/$', db_home, name="home"),
@@ -73,7 +77,4 @@ urlpatterns += [
     # /lnadmin/ was the old name for /db/.
     re_path(r'^lnadmin/$', RedirectView.as_view(url="/db/", permanent=True)),
     re_path(r'^lnadmin/(?P<newpath>.+)$', RedirectView.as_view(url="/db/%(newpath)s", permanent=True)),
-
-    # Custom pages match any /<slug>/, so this must stay last or it would hide other pages.
-    re_path(r'^(?P<slug>[-\w]+)/$', view_page, name="page"),
 ]

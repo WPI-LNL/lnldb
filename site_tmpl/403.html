@@ -1,13 +1,8 @@
 {% extends 'base_error.html' %}
 
-{% block content %}
-    <div class="p-5 mb-4 rounded-3 text-center lnl-error-card">
-        <i class="bi bi-person-fill-lock lnl-icon-5x"></i>
-        <br>
-        <br>
-        <h1>Please take a step back</h1>
-        <p></p>
-        <p>You lack permission to view this page. Please check with our Webmaster if you believe this is a mistake.</p>
-        <p><a class="btn btn-warning" href="{% url "home" %}">LNLDB home</a></p>
-    </div>
+{% block error %}
+    <h1 class="h3">Please take a step back</h1>
+    <p>You don't have permission to see this page. If you think that's a mistake, ask our
+        <a href="mailto:lnl-w@wpi.edu">Webmaster</a>.</p>
+    <a class="btn btn-primary" href="{% url "home" %}">LNLDB home</a>
 {% endblock %}

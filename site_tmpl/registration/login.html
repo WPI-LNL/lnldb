@@ -1,75 +1,49 @@
-{% extends 'base_static.html' %}
-{% load crispy_forms_tags %}
+{% extends 'base_account.html' %}
+{% load static crispy_forms_tags %}
+{% comment %}
+    The login page (accounts.views.smart_login). With Microsoft SSO on, it offers SSO first and the local login on a
+    second step, and remembers in a cookie if someone always wants SSO. LOGIN_BACKGROUND, if set, is a picture behind
+    the card.
+{% endcomment %}
 
-{% block extras %}
-    {% if SAML2_ENABLED  %}
-    <script type="application/javascript">
+{% block title %}Log in | WPI Lens and Lights{% endblock %}
+{% block card_title %}Log in to LNLDB{% endblock %}
 
-        $(function () {
-            var value = "; " + document.cookie;
-            var parts = value.split("; prefer_saml=");
-            if (parts.length == 2) {
-                var cook = parts.pop().split(";").shift();
-                $("#prefer_saml").prop('checked', cook == "true");
-            }
-
-            $("#prefer_saml").change(function () {
-                var d = new Date();
-                d.setTime(d.getTime() + (24 * 60 * 60 * 365 * 1000)); // remembered for a year
-                document.cookie = "prefer_saml=" + $(this).is(":checked") + ";expires=" + d.toUTCString() + ";path=/";
-            });
-        });
-
-    </script>
+{% block card_body %}
+    {% if SAML2_ENABLED %}
+    <div id="btns"{% if form.errors %} hidden{% endif %}>
+        <a class="btn btn-primary w-100 lnl-login-sso" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next|urlencode }}{% endif %}">
+            <span class="lnl-login-sso-mark"><img src="{% static 'img/microsoft-logo.svg' %}" alt=""></span> Sign in with Microsoft
+        </a>
+        <div class="form-check small mt-3">
+            <input type="checkbox" class="form-check-input" id="prefer_saml">
+            <label class="form-check-label" for="prefer_saml">Always send me to Microsoft from now on</label>
+        </div>
+        <button type="button" class="btn btn-outline-secondary w-100 mt-3" onclick="lnlLogin(true);">Log in with an LNLDB password</button>
+    </div>
     {% endif %}
-{% endblock %}
-
-{% block body_class %} lnl-login-page{% endblock %}
-{% block body %}
-    <div class="p-0 bg-dark lnl-login"{% if background_img %} style="background-image: url('{{ background_img }}');"{% endif %}>
-        <div class="col-md-4 container mx-auto">
-            <div class="mx-2 bg-light p-4 lnl-login-card">
-                <div class="text-center">
-                    <img class="lnl-login-logo" src="/assets/ico/apple-touch-icon-144-precomposed.png" draggable="false" alt="Lens and Lights">
-                </div>
-                <br>
-                <p class="text-center"><strong>Connecting to:</strong> LNLDB</p>
-                <hr>
-                {% if SAML2_ENABLED %}
-                <div id="btns"{% if form.errors %} hidden{% endif %}>
-                    <button class="btn btn-warning btn w-100" onclick="local_login();">Local login</button>
-                    <a class="btn w-100 btn-primary mt-2 lnl-login-sso" href="{% url 'accounts:login' %}?force_saml=true{% if request.GET.next %}&next={{ request.GET.next | urlencode }}{% endif %}"
-                       aria-label="Sign in with Microsoft">&nbsp;</a>
-                    <br>
-                    <form>
-                        <div class="form-check small">
-                            <input type="checkbox" class="form-check-input" id="prefer_saml" name="prefer_saml">
-                            <label class="form-check-label" for="prefer_saml">Automatically send me to Microsoft SSO in the future</label>
-                        </div>
-                    </form>
-                </div>
-                {% endif %}
-                <div id="local-login"{% if SAML2_ENABLED and not form.errors %} hidden{% endif %} class="pb-4">
-                    {% crispy form %}
-                    {% if SAML2_ENABLED %}<button class="btn text-secondary p-0 lnl-login-back" onclick="back();"><span class="small"><i class="bi bi-arrow-left-circle-fill"></i> Back</span></button>{% endif %}
-                    <a href="{% url "accounts:reset:start" %}" class="small pt-2 float-end">Forgot password?</a>
-                </div>
-            </div>
+    <div id="local-login"{% if SAML2_ENABLED and not form.errors %} hidden{% endif %}>
+        {% crispy form %}
+        <div class="d-flex justify-content-between small mt-2">
+            {% if SAML2_ENABLED %}<button type="button" class="btn btn-link p-0 small" onclick="lnlLogin(false);"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>{% else %}<span></span>{% endif %}
+            <a href="{% url "accounts:reset:start" %}">Forgot password?</a>
         </div>
     </div>
-    <div class="bg-dark w-100 d-flex justify-content-between align-items-center lnl-login-foot">
-        <a class="p-2 ps-4 text-white small text-decoration-none" href="/">WPI Lens and Lights</a>
-        <p class="mb-0 p-2 pe-4 text-white small"><a href="/help">Help</a> &middot; <a href="/legal/privacy/">Privacy</a> &middot; <a href="/sitemap">Sitemap</a></p>
-    </div>
     <script>
-    function local_login() {
-        document.getElementById("btns").hidden = true;
-        document.getElementById("local-login").hidden = false;
+    function lnlLogin(local) {
+        document.getElementById('local-login').hidden = !local;
+        var buttons = document.getElementById('btns');
+        if (buttons) { buttons.hidden = local; }
     }
-
-    function back() {
-        document.getElementById("btns").hidden = false;
-        document.getElementById("local-login").hidden = true;
-    }
+    {% if SAML2_ENABLED %}
+    (function () {
+        var box = document.getElementById('prefer_saml');
+        box.checked = /(?:^|; )prefer_saml=true(?:;|$)/.test(document.cookie);
+        box.addEventListener('change', function () {
+            var year = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);  // remembered for a year
+            document.cookie = 'prefer_saml=' + box.checked + ';expires=' + year.toUTCString() + ';path=/';
+        });
+    })();
+    {% endif %}
     </script>
 {% endblock %}

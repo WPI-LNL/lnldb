@@ -40,7 +40,7 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super(LoginForm, self).__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.add_input(Submit('submit', 'Log in', css_class="btn btn-lg w-100 btn-warning"))
+        self.helper.add_input(Submit('submit', 'Log in', css_class="w-100"))
 
 
 class UserEditForm(FieldAccessForm):

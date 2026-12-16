@@ -18,7 +18,6 @@
         {% csrf_token %}
         <p>What would help whoever does this next time, and whoever bills it?</p>
         {{ prompts }}
-        {% if last_time %}<p><i class="bi bi-clock-history" aria-hidden="true"></i> <a href="{% url 'events:detail' last_time.pk %}#reports" target="_blank" rel="noopener">What was written last time: {{ last_time }}</a></p>{% endif %}
         {% crispy form %}
         <button type="submit" class="btn btn-primary" data-report-submit>{% if draft %}Submit report{% else %}Save{% endif %}</button>
         {% if draft %}

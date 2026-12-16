@@ -1,16 +1,23 @@
-{% extends 'base_static.html' %}
+{% extends 'base_centered.html' %}
+{% load static %}
+{% comment %}
+    Shown while the site is down for maintenance (data.views.maintenance): two gears turning slowly, the small one the
+    other way, and still for anyone who asks for less motion.
+{% endcomment %}
+
+{% block title %}Maintenance | WPI Lens and Lights{% endblock %}
+
 {% block content %}
-    <div class="lnl-maintenance">
-        <div>
-            <h2 class="h5 text-center mb-4">Maintenance in progress</h2>
-            <div class="lnl-maintenance-icons" aria-hidden="true">
+    <main class="lnl-centered-box">
+        <div class="lnl-centered-box-inner text-center">
+            <img class="lnl-centered-mark" src="{% static 'img/lnl-mark.svg' %}" alt="Lens and Lights" draggable="false">
+            <h1 class="h3">Maintenance in progress</h1>
+            <div class="lnl-maintenance-icons my-4" aria-hidden="true">
                 <span class="bi bi-gear-fill lnl-icon-4x lnl-spin"></span>
                 <span class="bi bi-gear-fill lnl-icon-2x lnl-spin lnl-spin-back"></span>
             </div>
-            <div class="text-center mt-4">
-                <p>We apologize for the inconvenience.<br>We hope to be back up and rolling again soon!</p>
-                <p>Need assistance? Contact us at <a href="mailto:lnl-w@wpi.edu" class="link-warning">lnl-w@wpi.edu</a>.</p>
-            </div>
+            <p>Sorry for the trouble. We hope to be back up and running soon!</p>
+            <p class="mb-0">Need help? Write to <a href="mailto:lnl-w@wpi.edu">lnl-w@wpi.edu</a>.</p>
         </div>
-    </div>
+    </main>
 {% endblock %}

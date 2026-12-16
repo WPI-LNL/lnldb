@@ -193,7 +193,7 @@ def serve_file(request, att_file, forced_name=None):
 
 def err403(request, *args, **kwargs):
     """The site's 403 page."""
-    context = {}
+    context = {'status': '403', 'error_message': 'Forbidden'}
     return render(request, '403.html', context, status=403)
 
 
@@ -207,3 +207,12 @@ def err500(request, *args, **kwargs):
     """The site's 500 page."""
     context = {}
     return render(request, '500.html', context, status=500)
+
+
+def error_preview(request, code):
+    """One of the error pages on purpose, with its real status, so it can be looked at in development, where Django
+    shows its own debug pages for 404 and 500 instead. Only mounted while DEBUG is on (``lnldb/urls.py``)."""
+    if code == '405':
+        context = {'status': '405', 'error_message': 'Method Not Allowed (GET)'}
+        return render(request, '405.html', context, status=405)
+    return {'403': err403, '404': err404, '500': err500}[code](request)

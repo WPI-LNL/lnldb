@@ -1,6 +1,6 @@
 # Renting LNL's equipment out
 
-Status: all three phases built 2026-12-16; phase 1 committed (da2bdfd7), phases 2 and 3 waiting for review.
+Status: done. All three phases built 2026-12-16 and reviewed: phase 1 in da2bdfd7, phases 2 and 3 in 2b3a5aa9, on `events-overhaul`.
 
 ## Goal
 

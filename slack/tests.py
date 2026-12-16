@@ -216,7 +216,7 @@ class SlackViews(ViewTestCase):
                 "text": {
                     "type": "mrkdwn",
                     "text": "*Fields changed*: location, description\n\n> *Test Event*\n> _Quad_\n"
-                            "> *Start*: Jan 1, 2020, 1:00 AM\n> *End*: Jan 1, 2020, 1:00 AM\n> *Services*: L1\n"
+                            "> *Start*: Jan 1, 2020, 1:00 AM\n> *End*: Jan 1, 2020, 1:00 AM\n> *Services*: Lighting\n"
                             "> *Client*: None"
                 }
             },

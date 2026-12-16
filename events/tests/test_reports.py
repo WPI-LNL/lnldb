@@ -105,24 +105,6 @@ class GroupReportTests(TestCase):
         self.assertEqual(self.missing(over=False), [(self.chief, self.group)])
 
 
-class LastTimeTests(TestCase):
-    def test_the_same_name_without_the_year(self):
-        for name, plain in (('NSO 2025', 'nso'), ('NSO26', 'nso'), ('VOX Mean Girls C27', 'vox mean girls'),
-                            ("President's Holiday Social B26", 'president holiday social'), ('2026', '')):
-            self.assertEqual(reports.plain_name(name), plain)
-
-    def test_found_by_client_and_name(self):
-        client, reader = OrgFactory.create(), UserFactory.create()
-        now, year_ago, other = over(1, event_name='Gala C26'), over(366, event_name='Gala C25'), over(360)
-        for event in (now, year_ago, other):
-            event.org.add(client)
-            CCReportFactory.create(event=event, crew_chief=person(), report=WORDS)
-        self.assertEqual(reports.last_time(now, reader), year_ago)
-        self.assertIsNone(reports.last_time(now, person()) if not reader.is_superuser else None)
-        year_ago.ccreport_set.update(draft=True)
-        self.assertIsNone(reports.last_time(now, reader))
-
-
 class WritingTests(ViewTestCase):
     def setUp(self):
         super().setUp()

@@ -21,7 +21,6 @@
     }
 
     function showChoice(choice) {
-        if (document.documentElement.hasAttribute('data-lnl-fixed-theme')) { return; }
         document.documentElement.setAttribute('data-bs-theme', applied(choice));
         document.querySelectorAll('[data-lnl-theme]').forEach(function (el) {
             var on = el.getAttribute('data-lnl-theme') === choice;
