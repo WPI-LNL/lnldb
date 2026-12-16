@@ -58,6 +58,9 @@ SNIPE_API_KEY = env.str('SNIPE_API_KEY', '')
 
 
 TESTING = sys.argv[1:2] == ['test']
+if TESTING:
+    # The real hasher takes over a second a password, and the test factories set one for every user they make.
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
 DEBUG = env.bool("DEBUG", default=True)
 
@@ -101,6 +104,13 @@ else:
 DATABASES = {
     'default': env.db(default="sqlite:///" + from_runtime('lnldb.db'))
 }
+# SQLite's test database lives in memory, so --keepdb would have nothing to keep. With --keepdb it goes in a file
+# instead, and later runs skip the minute of migrations. Without --keepdb, tests run in memory as before.
+# The name has to be default.sqlite3 in the folder tests run from: on Windows each parallel worker loads its copy from
+# default_<n>.sqlite3 there, whatever the database is called, and copies of default.sqlite3 get exactly those names.
+if TESTING and '--keepdb' in sys.argv and DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
+    DATABASES['default']['TEST'] = {'NAME': 'default.sqlite3'}
+TEST_RUNNER = 'data.test_runner.TestRunner'
 CCC_PASS = env.str("CCC_PASS", "")
 SECRET_KEY = env.str("SECRET_KEY", "I am insecure.")
 

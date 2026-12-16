@@ -32,6 +32,14 @@ coverage. Examples for how to write some of these test cases are provided below.
 .. tip::
     When writing test cases, be sure to test multiple inputs; especially edge cases. Test both valid inputs and invalid inputs.
 
+Run the tests with ``python manage.py test <app> --parallel 16``, or leave out the app for the whole suite. Add
+``--keepdb`` while you work: the test database is then kept in ``default.sqlite3`` and later runs skip the minute of
+migrations. A kept database only ever gains migrations, so delete ``default.sqlite3`` after switching to a branch that
+has fewer migrations or different ones.
+
+Tests hash passwords with MD5 (see ``lnldb/settings.py``), because the real hasher takes over a second a password and
+the factories set one for every user they make.
+
 Models
 ------
 
