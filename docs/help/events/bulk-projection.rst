@@ -81,17 +81,17 @@ You should now be presented with a form containing several rows, one for each we
 Step 1, shown by its Saturday. Each row has the film and a tick for each day, Monday to the Sunday after the Saturday,
 ticked as you chose in Step 1.
 
-- **You know the film:** type its title, with the format in brackets if you know it, as in *Jaws (35mm)* or
+- **You know the film:** type its title, with the format if you know it, as in *Jaws in 35mm* or
   *Jaws (digital)*. The format is added to the showings as a service, and is in their names only for film: *LNL
-  Presents: Jaws (35mm) #1*, but *LNL Presents: Jaws #1* in digital. Type
-  *SocComm Films presents: Jaws (35mm)* for another organization's. Each week gets a film record of its own, so a film
+  Presents: Jaws in 35mm #1*, but *LNL Presents: Jaws #1* in digital. Type
+  *SocComm Films presents: Jaws in 35mm* for another organization's. Each week gets a film record of its own, so a film
   shown again next year has its own poster. A film shown before starts with the last showing's blurb, rating and
   runtime; add the poster on its page afterwards.
 - **Not chosen yet:** leave it empty. The showings are made as *Movie TBD #1*, *#2* and so on (or
   *CS Social Movie: TBD* with a name for the showings). Fill in the title later; see below.
 - **No movie that week:** remove the week with the × at the end of its row, or untick all its days.
 
-Each showing is named from its film and numbered within the week, as in *LNL Presents: Jaws (35mm) #1*, and is
+Each showing is named from its film and numbered within the week, as in *LNL Presents: Jaws in 35mm #1*, and is
 attached to the film. Every showing is at the time you chose in Step 1.
 
 .. note::
@@ -112,10 +112,10 @@ Fill in the films
 -----------------
 
 Go to `Projection` > `Film showings`. Every week still waiting for its title is listed at the top, under *Waiting for
-a title*, from two weeks ago on. The section only shows when a week is waiting. Type each film you know, as in *Jaws (35mm)*, and click `Save the films`. Leave the others empty.
+a title*, from two weeks ago on. The section only shows when a week is waiting. Type each film you know, as in *Jaws in 35mm*, and click `Save the films`. Leave the others empty.
 
 - A *Movie TBD* week gets a film record, and its showings are attached and renamed, as in
-  *LNL Presents: Jaws (35mm) #1*. Add the poster and blurb on the film's page; it then shows on the public movies page.
+  *LNL Presents: Jaws in 35mm #1*. Add the poster and blurb on the film's page; it then shows on the public movies page.
 - A week tagged *Not on the movies page*, such as *CS Social Movie: TBD*, is only renamed: *CS Social Movie: Jaws*.
 
 A showing renamed by hand is no longer listed here.

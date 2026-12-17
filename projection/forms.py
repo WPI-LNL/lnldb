@@ -326,7 +326,7 @@ class DateEntryFormSetBase(forms.Form):
         nothing.
 
         With a title, the week is a run: a new film (``films.new_run``), its showings attached and named from it,
-        numbered from 1 (``LNL Presents: Die Hard (35mm) #1``). With none, they are placeholders named ``Movie TBD #1``
+        numbered from 1 (``LNL Presents: Die Hard in 35mm #1``). With none, they are placeholders named ``Movie TBD #1``
         and so on, for the film list's Waiting for a title section. A batch not on the movies page (step one's name for the showings) makes
         no film: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
         if not self.is_valid():
@@ -439,12 +439,22 @@ class FilmForm(forms.ModelForm):
         fields = ('title', 'year', 'format', 'presents', 'rating', 'runtime', 'blurb', 'poster', 'advertised')
         widgets = {'blurb': forms.Textarea(attrs={'rows': 4})}
 
+    rename = forms.BooleanField(
+        label="Rename its showings to match", required=False, initial=True,
+        help_text="Each showing not yet closed or billed is named from the film, keeping its number: LNL Presents: "
+                  "Jaws in 35mm #1. Untick to keep names changed by hand.")
+
     def __init__(self, *args, **kwargs):
         super(FilmForm, self).__init__(*args, **kwargs)
         self.fields['format'].queryset = films.formats().order_by('longname')
         self.fields['format'].empty_label = "Not chosen yet"
+        shown = list(self.Meta.fields)
+        if self.instance.pk and self.instance.showings.exists():
+            shown.append('rename')  # a new film has no showings to rename yet
+        else:
+            del self.fields['rename']
         self.helper = FormHelper()
-        self.helper.layout = Layout(*self.Meta.fields, form_footer("Save film"))
+        self.helper.layout = Layout(*shown, form_footer("Save film"))
 
 
 class EventFilmForm(forms.Form):

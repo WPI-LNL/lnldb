@@ -58,6 +58,8 @@ class ReadNameTests(TestCase):
     def test_a_plain_name(self):
         self.assertEqual(films.read_name('Movie on the Quad'), {'title': 'Movie on the Quad'})
         self.assertEqual(films.base_name('LNL Presents: Die Hard (35mm) #12'), 'LNL Presents: Die Hard (35mm)')
+        self.assertEqual(films.read_name('LNL Presents: Die Hard in 35mm #1'),
+                         {'presents': 'LNL Presents', 'title': 'Die Hard', 'format': '35mm'})
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
@@ -293,7 +295,7 @@ class BulkFilmTests(ViewTestCase):
             films.new_run('#2')
 
     def test_showing_names(self):
-        self.assertEqual(films.showing_name(Film(title='Jaws', format=fmt('35mm')), 3), 'LNL Presents: Jaws (35mm) #3')
+        self.assertEqual(films.showing_name(Film(title='Jaws', format=fmt('35mm')), 3), 'LNL Presents: Jaws in 35mm #3')
         self.assertEqual(films.showing_name(Film(title='Jaws', format=fmt('Digital Projection')), 2),
                          'LNL Presents: Jaws #2')  # digital isn't named
         self.assertEqual(films.showing_name(Film(title='Jaws'), 1), 'LNL Presents: Jaws #1')
@@ -321,6 +323,25 @@ class BulkFilmTests(ViewTestCase):
         films.attach(film, [quad])  # already its showing: not booked twice
         self.assertEqual(quad.serviceinstance_set.count(), 1)
 
+    def test_editing_a_film_renames_its_showings(self):
+        made = self.week('Jaws in 35mm', friday=True)
+        film = made[0].showing.film
+        BaseEvent.objects.filter(pk=made[0].pk).update(event_name='LNL Presents: Die Hard #1')  # named for another film
+        BaseEvent.objects.filter(pk=made[2].pk).update(costs_billed=True)  # billed
+        self.user.user_permissions.add(Permission.objects.get(codename='change_film'))
+        details = {'title': 'Jaws 2', 'format': fmt('Digital Projection').pk, 'presents': 'LNL Presents',
+                   'advertised': 'on'}
+        self.assertIn('rename', self.client.get(reverse('projection:film-edit', args=[film.pk])).context['form'].fields)
+        self.client.post(reverse('projection:film-edit', args=[film.pk]), dict(details, rename='on'))
+        self.assertEqual([BaseEvent.objects.get(pk=e.pk).event_name for e in made],
+                         ['LNL Presents: Jaws 2 #1', 'LNL Presents: Jaws 2 #2', 'LNL Presents: Jaws in 35mm #3'])
+        self.assertEqual(BaseEvent.objects.get(pk=made[0].pk).group.name, 'Jaws 2')
+        BaseEvent.objects.filter(pk=made[1].pk).update(event_name='Jaws, members only')
+        self.client.post(reverse('projection:film-edit', args=[film.pk]), dict(details, title='Jaws 3'))  # unticked
+        self.assertEqual(BaseEvent.objects.get(pk=made[1].pk).event_name, 'Jaws, members only')
+        from projection.forms import FilmForm
+        self.assertNotIn('rename', FilmForm().fields)  # a new film has nothing to rename
+
     def test_the_format_is_chosen_from_the_projection_services(self):
         from projection.forms import FilmForm
         fmt('35mm')
@@ -335,7 +356,7 @@ class BulkFilmTests(ViewTestCase):
     def test_each_week_is_a_run_of_its_own(self):
         first = self.week('Jaws (35mm)')
         later = self.week('Jaws', day=datetime.date(2030, 1, 12), friday=True)
-        self.assertEqual([e.event_name for e in first], ['LNL Presents: Jaws (35mm) #1', 'LNL Presents: Jaws (35mm) #2'])
+        self.assertEqual([e.event_name for e in first], ['LNL Presents: Jaws in 35mm #1', 'LNL Presents: Jaws in 35mm #2'])
         self.assertEqual([e.event_name for e in later], ['LNL Presents: Jaws #%d' % n for n in (1, 2, 3)])
         self.assertEqual(Film.objects.filter(title='Jaws').count(), 2)
         self.assertEqual({e.showing.film for e in later}, {Film.objects.order_by('-pk').first()})
@@ -362,7 +383,7 @@ class BulkFilmTests(ViewTestCase):
         films.attach(film, [made[0], kept])
         made[0].refresh_from_db()
         kept.refresh_from_db()
-        self.assertEqual(made[0].event_name, 'LNL Presents: Jaws (35mm) #1')
+        self.assertEqual(made[0].event_name, 'LNL Presents: Jaws in 35mm #1')
         self.assertEqual(kept.event_name, 'Jaws on the Quad')
 
     def test_the_event_page_attaches_any_event(self):

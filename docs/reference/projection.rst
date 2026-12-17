@@ -32,7 +32,7 @@ How it works
   Each week is a run (``docs/plans/films.md``, F22). A typed title makes a new film for the run
   (``films.new_run``: read as an event name is read; a title shown before starts with its last run's year, blurb,
   rating and runtime, never its poster), its showings attached and named from it, numbered from 1
-  (``films.showing_name``: ``LNL Presents: Jaws (35mm) #1``). A week left empty, or typed ``TBD``, makes placeholders,
+  (``films.showing_name``: ``LNL Presents: Jaws in 35mm #1``). A week left empty, or typed ``TBD``, makes placeholders,
   ``Movie TBD #1`` and so on, with no film. With a name for the showings (*CS Social Movie*) the batch makes no films
   at all: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known (F20, F25).
   Each week's showings go in a group under the program, if one is given, and are confirmed if asked and allowed. LNL's
@@ -58,10 +58,13 @@ How it works
 - **A film's format is booked on its showings** (``films.book_format``): when an event is attached, made by the bulk
   form or filled in, and, when the format is changed, swapped on the showings, taking the old one off. An event that is
   closed or billed is left as it is. Other projection services booked by hand stay, so one night can also be on 16mm.
-  A showing's name has the format only for a film gauge: ``LNL Presents: Jaws (35mm) #1``, but ``LNL Presents: Jaws
-  #1`` in digital (``showing_name``, ``is_gauge``). A typed format (*Jaws (35mm)*, *on DCP*) is read to a service by
+  A showing's name has the format only for a film gauge: ``LNL Presents: Jaws in 35mm #1``, but ``LNL Presents: Jaws
+  #1`` in digital (``showing_name``, ``is_gauge``). A typed format (*Jaws in 35mm*, *Jaws (35mm)*, *on DCP*) is read to a service by
   ``format_for``: a gauge to that gauge, anything else to digital. Migrations ``0011`` to ``0013`` read the old typed
   formats the same way.
+- **Editing a film renames its showings** while *Rename its showings to match* is ticked (the default, on Edit only;
+  ``films.rename_showings``): each showing not closed or billed is named from the film, numbered soonest first, and a
+  group named for the old title, or the event's, takes the new one. Unticked, names changed by hand stay.
 - **The Film showings tab** (``projection.view_film``) lists every film, those still to show first. New, Edit and attaching take
   ``add_film`` and ``change_film``, and Delete ``delete_film``; deleting a film or taking a showing off it leaves the
   events alone. The Officer group has all four (migration 0009 and ``fixtures/groups.json``); give them to another

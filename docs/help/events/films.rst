@@ -27,7 +27,11 @@ You can also go to `Projection` > `Film showings` and click `New film showing`.
 - **Format**: how it is shown: *16mm*, *35mm*, *70mm* or *Digital Projection*, the Projection services. It is added
   to every showing as a service, and changing it swaps the service on the showings not yet closed or billed. A service
   added to one showing by hand, such as 16mm for one night, stays. A film format is in the showings' names, as in
-  *LNL Presents: Jaws (35mm) #1*; digital isn't: *LNL Presents: Jaws #1*.
+  *LNL Presents: Jaws in 35mm #1*; digital isn't: *LNL Presents: Jaws #1*.
+
+Saving a film with **Rename its showings to match** ticked (it starts ticked) names every showing from the film,
+numbered soonest first, as in *LNL Presents: Jaws in 35mm #1*. One that is closed or billed keeps its name. Untick it
+to keep names you changed by hand, such as a members-only night.
 - **Presents line**: what goes above the title. It starts as *LNL Presents*. For a showing with a client, say who, for
   example *SocComm and LNL present*.
 - **Rating**, **Runtime** (in minutes) and **Blurb**: for the public page.

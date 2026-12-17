@@ -86,12 +86,15 @@ def film_new(request):
 def film_edit(request, pk):
     film = get_object_or_404(Film, pk=pk)
     old = film.format
+    before = Film(title=film.title, presents=film.presents, format=film.format)
     form = FilmForm(request.POST or None, request.FILES or None, instance=film)
     if request.method == 'POST' and form.is_valid():
         form.save()
         if film.format != old:  # the showings that can still change swap to the new format
             films.book_format(film, [showing.event for showing in films.showings_of(film)], old=old)
-        messages.success(request, "Film saved.")
+        renamed = films.rename_showings(film, before) if form.cleaned_data.get('rename') else 0
+        messages.success(request, "Film saved." + (" %d showing%s renamed." % (renamed, '' if renamed == 1 else 's')
+                                                   if renamed else ''))
         return HttpResponseRedirect(film.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit %s" % film,
                                                 'back_url': film.get_absolute_url()})

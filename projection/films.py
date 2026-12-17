@@ -10,7 +10,8 @@ from django.utils import timezone
 from events.models import BaseEvent
 from events.visibility import visible_to
 
-# "LNL Presents: Die Hard (35mm) #1": a prefix that presents, the title, a format or year in brackets, a showing number.
+# "LNL Presents: Die Hard in 35mm #1" or, typed or older, "LNL Presents: Die Hard (35mm) #1": a prefix that presents, the
+# title, a format ("in 35mm", or in brackets) or a year in brackets, a showing number.
 _NUMBER = re.compile(r'\s*#\s*\d+\s*$')
 _BRACKETS = re.compile(r'\s*\(([^()]*)\)\s*$')
 _PRESENTS = re.compile(r'^(?P<who>[^:]*present[^:]*):\s*(?P<rest>.+)$', re.I)
@@ -183,16 +184,38 @@ def fill_in(events, title):
 
 
 def showing_name(film, n):
-    """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard (35mm) #1``, with the format only for a
+    """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard in 35mm #1``, with the format only for a
     film gauge (``LNL Presents: Die Hard #1`` in digital). The title is shortened if the whole would be too long for an
     event name."""
-    tail = '%s #%d' % (' (%s)' % film.format.longname if is_gauge(film.format) else '', n)
+    tail = '%s #%d' % (' in %s' % film.format.longname if is_gauge(film.format) else '', n)
     head = '%s: ' % film.presents if film.presents else ''
     return head + film.title[:max(0, EVENT_NAME_MAX - len(head) - len(tail))] + tail
 
 
+def rename_showings(film, before):
+    """Name each of ``film``'s showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``), and its
+    week's group with the title when the group was named for the film's old title (``before``) or the event's. Called
+    when the film is saved with *Rename its showings to match* ticked. An event closed or billed keeps its name.
+    Returns how many were renamed."""
+    n = 0
+    for number, showing in enumerate(showings_of(film).select_related('event__group'), start=1):
+        event = showing.event
+        name = showing_name(film, number)
+        if event.closed or event.costs_billed or event.event_name == name:
+            continue
+        old_title = read_name(event.event_name)['title']
+        event.event_name = name
+        event.save(update_fields=['event_name'])
+        n += 1
+        if event.group_id and event.group.name in (before.title[:128], old_title[:128]) \
+                and event.group.name != film.title[:128]:
+            event.group.name = film.title[:128]
+            event.group.save(update_fields=['name'])
+    return n
+
+
 def base_name(name):
-    """An event's name without its showing number: ``LNL Presents: Die Hard (35mm)``."""
+    """An event's name without its showing number: ``LNL Presents: Die Hard in 35mm``."""
     return _NUMBER.sub('', name or '').strip()
 
 

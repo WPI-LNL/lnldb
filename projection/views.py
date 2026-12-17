@@ -263,7 +263,7 @@ def bulk_projection(request):
                           "showing is at %s." % (series, at))
     else:
         context['msg'] = "Bulk movie addition: the weeks"
-        context['sub'] = ("On the movies page. Type each week's film if you know it, such as Jaws (35mm), and leave the "
+        context['sub'] = ("On the movies page. Type each week's film if you know it, such as Jaws in 35mm, and leave the "
                           "rest empty to fill in later under Film showings. To skip a week, remove it with its ×. Every "
                           "showing is at %s." % at)
     context['helper'] = DateEntryFormSetBase().helper
