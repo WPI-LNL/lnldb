@@ -221,7 +221,8 @@ class EventKindAdmin(admin.ModelAdmin):
     list_display = ('name', 'order', 'active', 'billable', 'needs_crew', 'default_visibility')
     inlines = [EventSubtypeInline]
     fieldsets = (
-        (None, {'fields': ('name', 'order', 'active', 'purpose')}),
+        (None, {'fields': ('name', 'order', 'active', 'purpose'),
+                'description': "Each purpose belongs to one kind. Choosing one here takes it from the kind that had it."}),
         ('What events of this kind can do', {'fields': (
             'billable', 'client_facing', 'needs_crew', 'checkin_allowed', 'needs_cc_report', 'times_required',
             'counts_for_activity', 'counts_in_stats', 'priced_by_gear')}),

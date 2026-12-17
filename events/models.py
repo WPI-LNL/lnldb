@@ -139,8 +139,17 @@ class EventKind(models.Model):
         return self.name
 
     def clean(self):
-        if self.purpose and EventKind.objects.filter(purpose=self.purpose).exclude(pk=self.pk).exists():
-            raise ValidationError({'purpose': 'Another kind is already used for this.'})
+        had = EventKind.objects.filter(pk=self.pk).values_list('purpose', flat=True).first()
+        if had and had != self.purpose:
+            raise ValidationError({'purpose': 'The site needs a kind for "%s". Choose that on the kind that should have it, '
+                                              'and it moves there from this one.' % self.Purpose(had).label})
+
+    def save(self, *args, **kwargs):
+        """One kind for each purpose: giving it to this one takes it from whichever had it."""
+        with transaction.atomic():
+            if self.purpose:
+                EventKind.objects.filter(purpose=self.purpose).exclude(pk=self.pk).update(purpose='')
+            super().save(*args, **kwargs)
 
     @classmethod
     def for_purpose(cls, purpose):

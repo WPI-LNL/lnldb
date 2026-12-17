@@ -569,7 +569,8 @@ admin. Code reads a kind's boxes, never its name:
      - What a new event, and the bulk movie form, start with
 
 Where the site needs a particular kind it asks for the one with that ``purpose`` (new events, the bulk movie form,
-events LNL isn't doing, tests). The admin's event list can filter for events that look like another kind by name, and
+events LNL isn't doing, tests). Giving a purpose to a kind in the admin takes it from the one that had it, and it can't
+be cleared, so there is always one. The admin's event list can filter for events that look like another kind by name, and
 change the kind of the ones ticked.
 
 ``CalendarNote`` holds things that belong on calendars but aren't events, such as WPI academic days: a title, a first
