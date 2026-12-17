@@ -13,6 +13,21 @@ import logging
 logging.disable(logging.WARNING)
 
 
+class HiddenEventTests(ViewTestCase):
+    def test_a_clients_page_lists_the_events_its_reader_may_see(self):
+        org = OrgFactory.create(name='Drama')
+        for name, visibility in (('Open Show', 'members'), ('Quiet Show', 'officers')):
+            Event2019Factory.create(event_name=name, visibility=visibility).org.add(org)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('view_org', 'list_org_events', 'view_events')))
+        url = reverse('orgs:detail', args=[org.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'Open Show')
+        self.assertNotContains(page, 'Quiet Show')
+        org.associated_users.add(self.user)
+        self.assertContains(self.client.get(url), 'Quiet Show')
+
+
 class OrgViewTest(ViewTestCase):
     def setUp(self):
         super(OrgViewTest, self).setUp()
