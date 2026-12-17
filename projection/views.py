@@ -330,10 +330,8 @@ def pit_complete(request, id):
     """ Mark a PIT as complete """
     pit = get_object_or_404(PitRequest, pk=id)
 
-    # Add the PIT to the user's record automatically
-    try:
-        PitInstance.objects.get(projectionist=pit.projectionist, pit_level=pit.level)
-    except PitInstance.DoesNotExist:
+    # Add the PIT to the user's record automatically. One taken away before counts again, and bulk entry can have made two
+    if not PitInstance.objects.filter(projectionist=pit.projectionist, pit_level=pit.level).update(valid=True):
         PitInstance.objects.create(projectionist=pit.projectionist, pit_level=pit.level, created_on=pit.scheduled_for)
 
     pit.delete()

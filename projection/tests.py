@@ -659,6 +659,18 @@ class ProjViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[2])),
                              reverse("projection:pit-schedule"))
 
+    def test_completing_a_pit_they_have_rows_for_already(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        person = models.Projectionist.objects.create(user=self.user)
+        level = models.PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
+        for rows in (1, 2):  # taken away once, then passed twice over
+            models.PitInstance.objects.create(projectionist=person, pit_level=level, valid=False,
+                                              created_on=timezone.now())
+            request = models.PitRequest.objects.create(projectionist=person, level=level)
+            self.assertRedirects(self.client.post(reverse('projection:pit-complete', args=[request.pk])),
+                                 reverse('projection:pit-schedule'))
+            self.assertEqual(list(models.PitInstance.objects.values_list('valid', flat=True)), [True] * rows)
+
     def test_mark_pit_complete(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()
