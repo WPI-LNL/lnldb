@@ -44,6 +44,14 @@ def film_detail(request, pk):
         'hidden': len(showings) - len(seen), 'events': [s.event for s in showings if s.event_id in seen]})
 
 
+def _day(text):
+    """The day a search was given, or None for nothing or a day that doesn't exist."""
+    try:
+        return parse_date(text or '')
+    except ValueError:
+        return None
+
+
 def _starting_from(request):
     """The event a new film is started from (``?from=<id>``), if the person may see it."""
     pk = request.GET.get('from')
@@ -103,7 +111,7 @@ def film_attach(request, pk):
         if event is not None:
             suggested = films.siblings(request.user, event)
     name = request.GET.get('name', '')
-    start, end = parse_date(request.GET.get('from') or ''), parse_date(request.GET.get('to') or '')
+    start, end = _day(request.GET.get('from')), _day(request.GET.get('to'))
     found = list(films.candidates(request.user, film, name, start, end))
     ticked = {e.pk for e in suggested}
     found = suggested + [e for e in found if e.pk not in ticked]

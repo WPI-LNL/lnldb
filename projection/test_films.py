@@ -143,6 +143,17 @@ class FilmPageTests(ViewTestCase):
         self.client.post(reverse('projection:film-attach', args=[self.film.pk]), {'event': [hidden.pk]})
         self.assertFalse(Showing.objects.exists())
 
+    def test_a_search_by_day_counts_both_ends_and_ignores_a_day_that_does_not_exist(self):
+        self.grant('change_film', 'view_film')
+        url = reverse('projection:film-attach', args=[self.film.pk])
+        # 9 PM here is already the next day in UTC, which is what is stored
+        start = timezone.make_aware(datetime.datetime(2027, 2, 27, 21))
+        event = Event2019Factory(event_name='Jaws', visibility=Visibility.PUBLIC, datetime_start=start,
+                                 datetime_end=start + timedelta(hours=2))
+        for query, found in (('from=2027-02-27&to=2027-02-27', [event]), ('from=2027-02-28', []), ('to=2027-02-26', []),
+                             ('from=2027-02-30&name=Jaws', [event])):
+            self.assertEqual(self.client.get(url + '?' + query).context['found'], found, query)
+
     def test_a_showing_of_a_hidden_event_is_not_named_dated_or_changed(self):
         self.grant('change_film', 'view_film')
         start = timezone.now() + timedelta(days=400)
