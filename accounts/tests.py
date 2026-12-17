@@ -3,6 +3,7 @@ from django.test.client import RequestFactory
 from django.urls.base import reverse
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from io import StringIO
@@ -12,7 +13,7 @@ from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, L
 from events.models import Category, Service
 from helpers.challenges import is_officer
 from . import graph, ldap, models, lookups, onboarding
-import csv, importlib, os, logging, random
+import csv, importlib, os, logging
 from unittest import mock
 
 
@@ -109,7 +110,6 @@ class AccountsTestCase(ViewTestCase):
             'class_year': '',
             'student_id': '123456789',
             'away_exp': '',
-            'carrier': '',  # Opt out of SMS communications
             'save': 'Update Member and Return'
         }
 
@@ -976,24 +976,8 @@ class OnboardingTestCase(ViewTestCase):
             'line_2': 'Apt. 4B',
             'city': 'Worcester',
             'state': 'Massachusetts',
-            'phone': '1234567890',
-            'sms': 'True',
-            'carrier': ''
+            'phone': '1234567890'
         }
-
-        verification_code = random.randint(100000, 999999)
-        models.PhoneVerificationCode.objects.create(user=self.user, code=verification_code)
-        phone_verification = {
-            'code': verification_code
-        }
-        invalid_verification = {
-            'code': verification_code - 1
-        }
-
-        contact_form = onboarding.OnboardingContactInfoForm(data=contact_info, has_address=False)
-        self.assertFalse(contact_form.is_valid())
-
-        contact_info['carrier'] = 'txt.att.net'
 
         user_info = onboarding.OnboardingUserInfoForm(data=valid_user_info)
         contact_form = onboarding.OnboardingContactInfoForm(data=contact_info, has_address=False)
@@ -1004,17 +988,6 @@ class OnboardingTestCase(ViewTestCase):
         no_year = onboarding.OnboardingUserInfoForm(data=dict(valid_user_info, class_year=''), instance=self.user)
         self.assertTrue(no_year.is_valid())
         self.assertIsNone(no_year.cleaned_data['class_year'])
-
-        verification = onboarding.SMSVerificationForm(data=phone_verification, user=self.user)
-        self.assertTrue(verification.is_valid())
-
-        # Check invalid code
-        failed_verification = onboarding.SMSVerificationForm(data=invalid_verification, user=self.user)
-        self.assertFalse(failed_verification.is_valid())
-
-        # The code's record should be deleted from the database after use
-        verification.save()
-        self.assertFalse(models.PhoneVerificationCode.objects.filter(code=verification_code).exists())
 
     def test_onboarding_flow(self):
         step1 = {
@@ -1034,9 +1007,7 @@ class OnboardingTestCase(ViewTestCase):
             '1-line_2': ['Apt 1'],
             '1-city': ['Worcester'],
             '1-state': ['MA'],
-            '1-phone': ['1234567890'],
-            '1-sms': ['False'],
-            '1-carrier': ['txt.att.net']
+            '1-phone': ['1234567890']
         }
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
@@ -1047,44 +1018,18 @@ class OnboardingTestCase(ViewTestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.nickname, 'Chief')
         self.assertEqual(self.user.phone, '1234567890')
-        self.assertEqual(self.user.carrier, '')  # User did not want to opt in so this field should be blank
+        self.assertEqual(self.user.addr, '123 Main St, Apt 1\nWorcester, MA')
+        self.assertTrue(self.user.onboarded)
+        self.assertEqual(mail.outbox, [])  # it used to text a code to the phone
 
-        # Test with existing address and SMS opt-in set to true
+        # Again, with an address on file: it is kept
         self.user.address = "123 Main St"
         self.user.save()
 
         resp = self.client.post(reverse("accounts:onboarding-wizard"), step1)
         self.assertContains(resp, "Already Complete")
 
-        step2_with_sms = {
-            'onboarding_wizard-current_step': ['1'],
-            '1-address': [''],
-            '1-line_2': [''],
-            '1-city': [''],
-            '1-state': [''],
-            '1-phone': ['1234567890'],
-            '1-sms': ['True'],
-            '1-carrier': ['txt.att.net']
-        }
-
-        resp = self.client.post(reverse("accounts:onboarding-wizard"), step2_with_sms)
-        self.assertOk(resp)
-        self.assertContains(resp, "SMS Verification")
-
-        # User should still be opted out until after completing the verification
+        step2.update({'1-address': [''], '1-line_2': [''], '1-city': [''], '1-state': [''], '1-phone': ['5555555555']})
+        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step2), reverse("home"))
         self.user.refresh_from_db()
-        self.assertEqual(self.user.carrier, '')
-
-        # Verify that the verification process can be completed successfully
-        verification_code = random.randint(100000, 999999)
-        code = models.PhoneVerificationCode.objects.get(user=self.user)
-        code.code = verification_code
-        code.save()
-        step3 = {
-            'onboarding_wizard-current_step': ['2'],
-            '2-code': [str(verification_code)]
-        }
-
-        self.assertRedirects(self.client.post(reverse("accounts:onboarding-wizard"), step3), reverse("home"))
-        self.user.refresh_from_db()
-        self.assertEqual(self.user.carrier, 'txt.att.net')
+        self.assertEqual((self.user.phone, self.user.addr), ('5555555555', '123 Main St, Apt 1\nWorcester, MA'))

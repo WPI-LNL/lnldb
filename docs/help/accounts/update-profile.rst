@@ -20,7 +20,6 @@ Editing your profile
 Click `Edit profile` to edit your profile. The form is in parts, listed at its left: `Name and login`, `Contact`,
 `Student` and `Membership`. Contact the Secretary at `lnl-s@wpi.edu <mailto:lnl-s@wpi.edu>`_ if you need to make
 changes to the non-editable fields. When you have completed your updates, click `Save changes` at the foot of the screen.
-Your mobile carrier is only used to text you a code that checks your phone number.
 
 
 .. note::

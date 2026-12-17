@@ -1,5 +1,5 @@
 """Building and sending the site's emails: one generator class per kind of email, templates in
-``site_tmpl/emails/``. Meeting notices, transfers, self-service requests and texts have functions of their own."""
+``site_tmpl/emails/``. Meeting notices, transfers and self-service requests have functions of their own."""
 import datetime
 import re
 
@@ -18,25 +18,6 @@ DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
 def render_text(template, context):
     """An email's plain-text part: the template rendered, with the blank lines its tags leave cut to one."""
     return re.sub(r'\n[ \t]*(\n[ \t]*)+\n', '\n\n', render_to_string(template, context)).strip() + '\n'
-
-
-def generate_sms_email(data):
-    """
-    Generate a plain SMS text message for delivery via email
-
-    :param data: A dictionary - {'message': <str>, 'user': <User>}
-    :returns: A basic (non-HTML) email object
-    """
-    body = data["message"]
-    user = data["user"]
-
-    if user.carrier is None or user.carrier == "" or user.phone is None:
-        return None
-
-    to_email = ''.join(e for e in user.phone if e.isalnum()) + "@" + user.carrier
-
-    email = BasicEmailGenerator(to_emails=to_email, body=body)
-    return email
 
 
 def generate_notice_email(notice):
@@ -415,23 +396,3 @@ class GenericEmailGenerator(DefaultLNLEmailGenerator):
             body=body,
             attachments=attachments
         )
-
-
-class BasicEmailGenerator(object):
-    """ Non-HTML email with no LNL branding or formatting. Uses no-reply address by default. """
-    def __init__(self, to_emails=settings.DEFAULT_TO_ADDR, from_email=settings.EMAIL_FROM_NOREPLY, reply_to=None,
-                 bcc=None, context=None, template_basename="emails/email_basic", body=None):
-        if isinstance(to_emails, str):
-            to_emails = [to_emails]
-        if context is None:
-            context = {}
-        if body:
-            context['body'] = body
-
-        template_txt = "%s.txt" % template_basename
-        content_txt = render_text(template_txt, context)
-        subject = ""
-        self.email = EmailMultiAlternatives(subject, content_txt, from_email, to_emails, bcc=bcc, reply_to=reply_to)
-
-    def send(self):
-        self.email.send()

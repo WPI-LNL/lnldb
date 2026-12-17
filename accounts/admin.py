@@ -19,7 +19,7 @@ class MemberAdmin(UserAdmin):
                                        'groups', 'user_permissions')}),
         (_('Important dates'), {'fields': ('last_login', 'date_joined', 'away_exp')}),
         ('Other', {
-            'fields': ['addr', 'mdc', 'wpibox', 'phone', 'carrier', 'class_year', 'student_id', 'locked', 'onboarded']
+            'fields': ['addr', 'mdc', 'wpibox', 'phone', 'class_year', 'student_id', 'locked', 'onboarded']
         })
     )
 
