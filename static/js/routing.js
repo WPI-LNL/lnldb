@@ -291,7 +291,8 @@
             $target.data('fin-watched', true);
             $target.on('change', function (event) {
                 if (event.namespace === 'fin-inherit') { return; }
-                $target.removeData('fin-inherited');
+                // The attribute too, as for the fund below
+                $target.removeData('fin-inherited').removeAttr('data-fin-inherited');
             });
         });
     }
