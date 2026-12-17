@@ -14,7 +14,8 @@ How it works
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring.
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
-- **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it.
+- **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it. Only the
+  person who asked, and whoever has ``projection.edit_pits``, can change or cancel a request.
 - **Bulk showings** (``views.bulk_projection``): say who is showing the movies, the requester, the place and a date range;
   then, for each week (by its Saturday), a film name and the showings (Friday, Saturday matinee, Saturday, Sunday). Each
   ticked showing becomes a 2019 event of the Movie kind at that place, each film's showings go in a group under the term's

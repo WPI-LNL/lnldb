@@ -5,7 +5,7 @@ import datetime
 from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField)
 from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import HTML, Field, Layout, Submit, Hidden
+from crispy_forms.layout import HTML, Field, Layout, Submit
 from django import forms
 from django.contrib.auth import get_user_model
 from django.forms.models import inlineformset_factory
@@ -290,7 +290,6 @@ class PITRequestForm(forms.ModelForm):
             HTML('<div style="max-width: 30rem">'),
             Field('scheduled_for', css_class="form-control"),
             HTML('</div><br><br>'),
-            Hidden('approved', False),
             FormActions(
                 Submit('save', 'Submit request'),
             )
@@ -302,7 +301,7 @@ class PITRequestForm(forms.ModelForm):
 
     class Meta:
         model = PitRequest
-        fields = ('level', 'scheduled_for', 'approved')
+        fields = ('level', 'scheduled_for')
 
 
 class PITRequestAdminForm(PITRequestForm):
@@ -324,3 +323,6 @@ class PITRequestAdminForm(PITRequestForm):
     scheduled_for = forms.SplitDateTimeField(label="Date / time", required=True)
     approved = forms.BooleanField(label="Approve", required=False, help_text="Select this to approve the request "
                                                                              "and schedule this PIT")
+
+    class Meta(PITRequestForm.Meta):
+        fields = ('level', 'scheduled_for', 'approved')

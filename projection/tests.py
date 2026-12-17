@@ -613,6 +613,24 @@ class ProjViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("projection:manage-request", args=[request.pk]), valid_data),
                              reverse("projection:pit-schedule"))
 
+    def test_a_pit_request_is_its_own_persons_and_only_the_hp_approves(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        level = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
+        other = models.Projectionist.objects.create(user=UserFactory.create(password="123"))
+        theirs = models.PitRequest.objects.create(projectionist=other, level=level)
+        data = {'main-level': level.pk, 'main-approved': 'on'}
+        for name in ('edit-request', 'cancel-request'):
+            self.assertOk(self.client.get(reverse('projection:' + name, args=[theirs.pk])), 403)
+            self.assertOk(self.client.post(reverse('projection:' + name, args=[theirs.pk]), data), 403)
+        self.client.post(reverse('projection:pit-request'), {'level': level.pk, 'approved': 'on'})
+        mine = models.PitRequest.objects.get(projectionist__user=self.user)
+        self.assertFalse(mine.approved)
+        self.client.post(reverse('projection:edit-request', args=[mine.pk]), data)
+        mine.refresh_from_db()
+        self.assertFalse(mine.approved)
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        self.assertOk(self.client.get(reverse('projection:edit-request', args=[theirs.pk])))
+
     def test_cancel_pit_request(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()

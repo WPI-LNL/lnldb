@@ -6,6 +6,7 @@ from crispy_forms.layout import Submit
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.conf import settings
 from django.forms.formsets import formset_factory
@@ -340,12 +341,23 @@ def pit_complete(request, id):
     return HttpResponseRedirect(reverse('projection:pit-schedule'))
 
 
+def check_can_change_request(user, pit_request):
+    """Refuse (403) anyone but the person who asked and whoever manages PITs."""
+    if pit_request.projectionist.user != user and not user.has_perm('projection.edit_pits'):
+        raise PermissionDenied
+
+
 class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
-    """ Cancel a PIT request """
+    """ Cancel a PIT request: your own, or anyone's for whoever manages PITs """
     model = PitRequest
     template_name = "form_cancel_request.html"
     msg = "Cancelled PIT Request"
     perms = 'projection.view_pits'
+
+    def get_object(self, *args, **kwargs):
+        pit_request = super(CancelPITRequest, self).get_object(*args, **kwargs)
+        check_can_change_request(self.request.user, pit_request)
+        return pit_request
 
     def get_success_url(self):
         if self.request.user.has_perm('projection.edit_pits', self):
@@ -357,8 +369,9 @@ class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
 @login_required
 @permission_required('projection.view_pits', raise_exception=True)
 def pit_request_update(request, id):
-    """ Edit a PIT request (accessible by trainee) """
+    """ Edit a PIT request (accessible by the trainee who asked) """
     pit_request = get_object_or_404(PitRequest, pk=id)
+    check_can_change_request(request.user, pit_request)
 
     context = {'title': "Update PIT request"}
 
