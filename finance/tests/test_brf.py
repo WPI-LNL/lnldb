@@ -308,4 +308,4 @@ class PageTests(BudgetFormMixin, FinanceViewTestCase):
         ParsedTransaction.objects.all().delete()
         FundingRequest.objects.all().delete()
         response = self.client.get(self.url)
-        self.assertContains(response, 'There is no budget yet')
+        self.assertContains(response, 'No budget yet')

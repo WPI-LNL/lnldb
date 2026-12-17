@@ -424,7 +424,7 @@ def rain_plan(request, id):
         raise PermissionDenied
     place = rain_place(event)
     if place is None or event.state not in (*UNDECIDED, State.CONFIRMED):
-        messages.add_message(request, messages.ERROR, "There is no rain plan to call for this event now.")
+        messages.add_message(request, messages.ERROR, "No rain plan to call.")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     on = request.POST.get('on') == '1'
     if place.active != on:

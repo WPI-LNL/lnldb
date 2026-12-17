@@ -169,8 +169,7 @@ def report(request, slug):
         budget_choices, budget = report_form_budget(request, state.fiscal_year)
         if budget is None:
             built = reports.Report(slug, title, 'No budget', '', 'none', [], [],
-                                   warnings=["There is no budget yet. Enter one on the SGA "
-                                             "Funding tab."])
+                                   warnings=["No budget yet. Enter one on the SGA Funding tab."])
         else:
             budget_form = brf.gather(budget)
             wanted = request.GET.get('format')

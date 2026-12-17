@@ -1057,7 +1057,7 @@ def owed_to_lnl(is_projection=None, today=None):
         Section('SGA: funding requests', sga_rows, total(sga_rows, 'Total owed by SGA'),
                 empty="SGA owes nothing: every request's spending has been repaid."),
         Section('Clients: event bills', client_rows, total(client_rows, 'Total owed by clients'),
-                empty="No client owes anything on a bill sent since the books started."),
+                empty="Nothing owed."),
     ]
 
     everything = sga_rows + client_rows
@@ -1209,7 +1209,7 @@ def work_split(period, today=None):
     total = {'category': 'All services', 'wear': wear}
     total.update(totals)
     sections.append(Section('By service', rows, Row(total), columns=service,
-                            empty="No service was booked on these events."))
+                            empty="No services booked."))
 
     client_columns = [Column('client', 'Client'), Column('type', 'Type'),
                       Column('events', 'Events', Column.NUMBER),
@@ -1433,7 +1433,7 @@ def activity_trends(fiscal_year, by='term', measure='events', today=None):
     services = [row(name, ('category', name)) for name in names]
     sections.append(Section('Services', [item for item in services if busy(item)],
                             row('All events', ('all',)),
-                            empty="No service was booked in these periods."))
+                            empty="No services booked."))
 
     tiers = [row(labels[key], ('item',) + key) for key in sorted(order, key=order.get)]
     rentals = row('Hired-in gear' + (' (items)' if counting else ', at cost'), ('rentals',),
@@ -1896,9 +1896,9 @@ def overrides_report():
         # nothing left to be in effect on.
         (current if override.in_effect and override.record is not None else cleared).append(row)
     sections = [
-        Section('In effect', current, empty="Nothing has been saved past a check."),
+        Section('In effect', current, empty="None in effect."),
         Section('No longer needed', cleared,
-                empty="No override has been made unnecessary by a later save yet."),
+                empty="None yet."),
     ]
     if removed:
         sections.append(Section('Workday lines removed', removed))
