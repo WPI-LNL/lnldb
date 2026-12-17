@@ -143,7 +143,7 @@ class ServicesPageTests(Priced, ViewTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.url, self.data(**{'extra_%d' % self.hazer.pk: 5}))
         message, = mail.outbox
-        self.assertIn('services', message.body)
+        self.assertIn('Fields changed: Services', message.body)
 
     def test_a_chief_who_subscribes_to_services_is_told(self):
         listening, other = UserFactory(email='listening@example.com'), UserFactory(email='other@example.com')

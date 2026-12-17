@@ -43,7 +43,7 @@ def services(request, id):
         pricing.apply_automatic_discounts(event)
         event.save()  # saving the event gives the change a revision in its history
         if not event.is_test:
-            tell_of_edit(event, request.user, ['services'], had_projection)
+            tell_of_edit(event, request.user, ['services'], had_projection, ["Services"])
         if to_answer:
             messages.info(request, "Saved. Answer the questions for %s." % ', '.join(str(line.service) for line in to_answer))
             return HttpResponseRedirect(reverse('events:services', args=[event.pk]))

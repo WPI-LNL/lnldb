@@ -204,7 +204,7 @@ def event_edited_notification(event, triggered_by, fields_changed):
 
     :param event: The event object
     :param triggered_by: The user that edited the event
-    :param fields_changed: A list of fields that have changed
+    :param fields_changed: What the form calls each field that changed
     """
 
     user = triggered_by.get_full_name()

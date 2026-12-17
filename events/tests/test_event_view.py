@@ -13,6 +13,7 @@ from django.test.client import RequestFactory
 from data.tests.util import ViewTestCase
 from finance.models import Billing
 from django.utils import timezone
+from reversion.models import Version
 
 from .generators import (mark, UserFactory, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory,
                          ServiceFactory)
@@ -338,6 +339,11 @@ class EventBasicViewTest(ViewTestCase):
 
         self.e3.refresh_from_db()
         self.assertEqual((self.e3.event_name, self.e3.pricelist), ("Edited Event", pricelist2))
+
+        # Its history names the fields as the form does
+        comment = Version.objects.get_for_object(self.e3).first().revision.comment
+        self.assertTrue(comment.startswith('Edited - Fields changed: Name, '), comment)
+        self.assertNotIn('_', comment)
 
     def test_the_edit_page_leaves_services_alone(self):
         """ Services have their own page: the edit page neither shows nor changes them. """
