@@ -2,8 +2,8 @@
 How to Pay Your Bill
 ====================
 
-After your event, our Treasurer emails you the bill. A WPI club, organization or department pays through Workday. You
-can also pay by cash or check, but not by card.
+After your event, our Treasurer emails you the bill. Bills are paid through Workday: LNL can't take cash, checks or
+cards.
 
 .. seealso::
     `Why we charge for events <https://lnl.wpi.edu/why-we-charge>`_
@@ -27,10 +27,5 @@ on our site, and filling it in doesn't add them.
 
 Our Treasurer then creates an Internal Service Delivery (ISD) in Workday. Approve it when it reaches you.
 
-
-Pay by cash or check
---------------------
-
-To pay by cash or check, write to our Treasurer at `lnl-t@wpi.edu <mailto:lnl-t@wpi.edu>`_.
 
 `Last Modified: December 11, 2026`
