@@ -1434,7 +1434,7 @@ def suggest_linked_event(txn):
     # A term code in the memo says when the show was. Without this, "Convocation
     # CM27" with the code taken off matched a show called plain "Convocation"
     # six years earlier, and filled the box in with it.
-    term = term_window(_event_text_of_transaction(txn))
+    term = term_window(_event_text_of_transaction(txn), txn.accounting_date)
     if term:
         events = events.filter(started_between(*term))
     matches = list(events.select_related('billing_org')[:10])
@@ -1557,22 +1557,24 @@ def _event_label(event):
     return '%s · %s' % (event.event_name, _event_day(event))
 
 
-def term_window(text):
+def term_window(text, day):
     """
     ``(first day, last day)`` of the WPI term a piece of text names, or ``None``.
 
-    The first term code found wins, widened by :data:`WPI_TERM_SLACK_DAYS` on
-    each side. See :data:`WPI_TERM_MONTHS` for why the code is read rather than
+    The first code for a term within a year of ``day``, the line's own date,
+    wins, widened by :data:`WPI_TERM_SLACK_DAYS` on each side. Any further off
+    is a product that looks like a code: ``A24`` is a film company and ``E26``
+    a lamp. See :data:`WPI_TERM_MONTHS` for why the code is read rather than
     thrown away.
     """
-    match = WPI_TERM_CODE.search(text or '')
-    if not match:
-        return None
-    code = match.group(0).upper()
-    letter, year = (code[:2], code[2:]) if code.startswith('CM') else (code[:1], code[1:])
-    first, last = _term_days(letter, 2000 + int(year))
-    slack = datetime.timedelta(days=WPI_TERM_SLACK_DAYS)
-    return first - slack, last + slack
+    slack, near = datetime.timedelta(days=WPI_TERM_SLACK_DAYS), datetime.timedelta(days=365)
+    for match in WPI_TERM_CODE.finditer(text or ''):
+        code = match.group(0).upper()
+        letter, year = (code[:2], code[2:]) if code.startswith('CM') else (code[:1], code[1:])
+        first, last = _term_days(letter, 2000 + int(year))
+        if first - near <= day <= last + near:
+            return first - slack, last + slack
+    return None
 
 
 def _term_days(letter, year):
@@ -1667,7 +1669,7 @@ def suggest_expense_event(txn, spend_category=None):
     memo = txn.journal_line_memo or txn.memo or ''
     # A term code in the memo says when the show was, which beats any window
     # drawn round the date the money moved. See WPI_TERM_MONTHS.
-    term = term_window(memo)
+    term = term_window(memo, txn.accounting_date)
 
     names = event_names_in_expense_memo(txn)
     if names:

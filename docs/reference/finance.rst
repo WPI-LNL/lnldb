@@ -1915,7 +1915,9 @@ the charge. A show from another term is left blank rather than filled in.
 The term's days are WPI's own, from :mod:`events.terms`, where it is typed in;
 a memo's ``E`` is E-Term 1 and 2 together. A year nobody has typed in, and
 ``CM`` (Commencement, which is no term), go by rough months
-(``WPI_TERM_MONTHS``): it only narrows where the suggestion looks.
+(``WPI_TERM_MONTHS``): it only narrows where the suggestion looks. A code counts only
+when its term is within a year of the line's own date, because products look like
+codes too (``A24`` rights, ``E26`` lamps).
 Event names are matched with and without their term code, since lnldb has both
 ``Goat Talent C26`` and ``Pan Asian Festival``.
 
