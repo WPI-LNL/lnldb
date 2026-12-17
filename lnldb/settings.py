@@ -165,9 +165,6 @@ SAML2_AUTH = {
 
 LOGIN_BACKGROUND = env.str('LOGIN_BACKGROUND', None)
 
-# Two-Factor Verification
-TFV_ATTEMPTS = env.str('TFV_ATTEMPTS', 3)
-
 # Database options that are always the same, so they aren't environment variables.
 for key in DATABASES:
     db = DATABASES[key]
@@ -483,17 +480,12 @@ LANDING_TIMEDELTA = 72
 DEFAULT_TO_ADDR = "lnl@wpi.edu"
 DEFAULT_FROM_ADDR = 'WPI Lens and Lights <lnl@wpi.edu>'
 EMAIL_FROM_NOREPLY = "WPI Lens and Lights <lnl-no-reply@wpi.edu>"
-EMAIL_TARGET_P = "lnl-p@wpi.edu"
 EMAIL_TARGET_VP = "lnl-vp@wpi.edu"
 EMAIL_TARGET_VP_DB = "gr-lnl-vp-db@wpi.edu"
 EMAIL_TARGET_S = "lnl-s@wpi.edu"
 EMAIL_TARGET_T = "lnl-t@wpi.edu"
-EMAIL_TARGET_TD = "lnl-td@wpi.edu"
 EMAIL_TARGET_W = "lnl-w@wpi.edu"
 EMAIL_TARGET_HP = "lnl-hp@wpi.edu"
-EMAIL_TARGET_NEWS = "lnl-news@wpi.edu"
-EMAIL_TARGET_ACTIVE = "lnl-active@wpi.edu"
-EMAIL_TARGET_RENTALS = "lnl-rental@wpi.edu"
 
 SEND_EMAIL_ORG_TRANSFER = True
 SEND_START_END_EMAILS = False
@@ -503,8 +495,6 @@ EMAIL_KEY_START_END = None
 
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/db/"
-
-CAS_FORCE_POST_LOGIN = False
 
 AIRPLANE_MODE = True
 
@@ -582,10 +572,6 @@ EASYMDE_OPTIONS = {
 
 }
 
-# Markdown extensions for the editor.
-EXTENSIONS = ["newlines", "smart-strong", "strikethrough",
-              "smartypants", "tables"]
-
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
@@ -595,27 +581,13 @@ CACHES = {
 
 MPTT_ADMIN_LEVEL_INDENT = 20
 
-REGISTER_CALENDAR_EVENTS_MODEL = False
-
-# CAS (WPI's old login) was replaced by SAML:
-# if env.str("CAS_SERVER_URL", ""):
-#     CAS_SERVER_URL = env.str("CAS_SERVER_URL")
-#     # CAS_LOGOUT_COMPLETELY = True
-#     CAS_REDIRECT_URL = '/db/'
-#     AUTHENTICATION_BACKENDS = AUTHENTICATION_BACKENDS + (
-#         'django_cas_ng.backends.CASBackend',
-#     )
-#     USE_CAS = True
-# else:
-#     USE_CAS = False
-
 # local_settings.py, if present, runs last and can override anything above.
 try:
     local_settings_file = open(here('local_settings.py'), 'r')
     local_settings_script = local_settings_file.read()
     exec (local_settings_script)
     print("Successfully loaded local settings file", file=sys.stderr)
-except IOError as e:
+except IOError:
     pass
 
 if "STATIC_ROOT" in locals() and not os.path.exists(STATIC_ROOT):

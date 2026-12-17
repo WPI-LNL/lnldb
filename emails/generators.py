@@ -161,21 +161,6 @@ def generate_selfservice_notice_email(context):
     return email
 
 
-# A self-service request for a member account, no longer offered:
-# def generate_selfmember_notice_email(context):
-#     subject = "Self Service Member Request Submission"
-#     from_email = settings.DEFAULT_FROM_ADDR
-#     to_email = settings.EMAIL_TARGET_S
-#
-#     cont_html = render_to_string('emails/email_selfmember.html', context)
-#     cont_text = render_to_string('emails/email_selfmember.txt', context)
-#
-#     email = EmailMultiAlternatives(subject, cont_text, from_email, [to_email])
-#     email.attach_alternative(cont_html, "text/html")
-#
-#     return email
-
-
 class DefaultLNLEmailGenerator(object):
     """An LNL email: a text part and (unless ``build_html`` is off) an HTML part, both from
     ``<template_basename>.txt`` and ``.html``. Attachments are dicts with ``name`` and ``file_handle`` (a PDF), or

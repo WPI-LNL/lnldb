@@ -66,6 +66,6 @@ Forms
 
 Decorators
 ----------
-.. automodule:: data.decorators
+.. automodule:: data.dates
     :members:
     :undoc-members:

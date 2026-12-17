@@ -27,66 +27,6 @@ def _unreachable():
 
 # Calls to Slack.
 
-def delete_file(id):
-    """Delete a file from Slack."""
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    response = client.files_delete(file=id)
-    return response['ok']
-
-
-def load_channels(archived=False):
-    """
-    Get a list of all the public channels in Slack
-
-    :param archived: Boolean - Include archived channels
-
-    :returns: Response object (Dictionary)
-    """
-    if not settings.SLACK_TOKEN:
-        return {'ok': False, 'error': 'config_error'}
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    try:
-        response = client.conversations_list(exclude_archived=not archived)
-        assert response['ok'] is True
-
-        channels = []
-        for channel in response['channels']:
-            channels.append((channel['id'], channel['name']))
-
-        return {'ok': True, 'channels': channels}
-    except SlackApiError as e:
-        return e.response
-    except OSError:
-        return _unreachable()
-
-
-def channel_info(channel_id):
-    """
-    Retrieves all the information about a channel
-
-    :param channel_id: The ID of the channel
-    :return: Channel details (Dictionary)
-    """
-
-    if not settings.SLACK_TOKEN:
-        return None
-
-    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
-
-    try:
-        response = client.conversations_info(channel=channel_id)
-        assert response['ok'] is True
-        return response['channel']
-    except SlackApiError:
-        return None
-    except OSError:
-        _unreachable()
-        return None
-
-
 def join_channel(channel):
     """
     If the app gets the 'not_in_channel' error when accessing a public channel, call this method
@@ -349,5 +289,3 @@ def handle_event(request):
                 join_channel(event['channel']['id'])
         return HttpResponse()
     return HttpResponse("Not implemented")
-
-

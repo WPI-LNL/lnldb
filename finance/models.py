@@ -130,28 +130,17 @@ def summed_money(column):
 # it starts in is a FinanceSettings field, not a constant; see below.
 # ---------------------------------------------------------------------------
 
-# Not read by anything. The live values are the FinanceSettings row, edited from
-# the admin; migration 0002 seeds that row with its own copy of these figures.
-DEFAULT_FISCAL_YEAR_START_MONTH = getattr(settings, 'LNL_FISCAL_YEAR_START_MONTH', 7)
-DEFAULT_STUDENT_ORG_WORKDAY_FUND = getattr(settings, 'LNL_STUDENT_ORG_WORKDAY_FUND', 810)
-
 # The account codes that say which side of the partition a line starts on are
 # rows in the PartitionCode table, editable from the admin: the codes and the
 # worktag they live in have both already changed once, which is exactly why
 # they are no longer constants. Migration 0002 seeds 226-AG and 315-AG from its
-# own list; DEFAULT_PARTITION_CODES below is not read by anything.
-# DEFAULT_PARTITION_WORKTAG is where to look for the code while the table is
+# own list. DEFAULT_PARTITION_WORKTAG is where to look for the code while the table is
 # empty.
 #
 # A code is a starting position, not a lock: see PartitionCode. A 315-AG line
 # filed as Event Production needs a written reason; any other crossing only
 # shows a warning. Lines carrying neither code start on Event Production.
 DEFAULT_PARTITION_WORKTAG = 'student_organization'
-DEFAULT_PARTITION_CODES = (
-    # (code, is_projection, note)
-    ('226-AG', False, 'Lens & Light Club — Event Production'),
-    ('315-AG', True, 'Projection'),
-)
 
 # Joins Journal Line Memo and Header Memo into WorkdayTransaction.memo, and
 # splits them back apart for rows imported before the two were kept separately.
@@ -907,21 +896,6 @@ class FundSource(Vocabulary):
     def draws_on_budget(self):
         """ Whether spending from this fund has to name a budget's line. """
         return self.draws_on == DrawsOn.BUDGET
-
-    @property
-    def draws_on_lines(self):
-        """ Whether spending from this fund has to name a request's or a budget's line. """
-        return bool(self.draws_on)
-
-    @property
-    def line_word(self):
-        """ What one of the lines this fund draws on is called: "budget line", "funding request line". """
-        return LINE_WORDS.get(self.draws_on, '')
-
-    @property
-    def carries_forward(self):
-        """ Whether what is left on June 30 is next year's opening balance. """
-        return self.behaviour == FundBehaviour.CARRIES
 
     @property
     def returns_to_sga(self):

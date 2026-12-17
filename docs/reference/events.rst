@@ -836,7 +836,6 @@ Known oddities
 
 - Rentals are not in the price of an event on the old discount system, so an SGA-funded one pays only for its
   one-offs.
-- No template uses the ``@123`` link filters (``at_event_linking``).
 
 Models
 ------

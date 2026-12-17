@@ -13,49 +13,12 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, LeadFactory
 from events.models import Category, Service
 from helpers.challenges import is_officer
-from .templatetags import at_user_linking
 from . import graph, ldap, models, lookups, onboarding
 import csv, importlib, os, logging, random
 from unittest import mock
 
 
 logging.disable(logging.WARNING)
-
-
-class TemplateTagsTestCase(test.TestCase):
-    def setUp(self):
-        self.user = UserFactory.create(password="123", username="tnurse18")
-        self.user2 = UserFactory.create(password="456")
-        self.org = OrgFactory.create(user_in_charge=self.user, name="LNL")
-
-    def test_userlink(self):
-        text_with_link = "This is some example text that was written by @tnurse18 some time ago"
-        text_without_link = "This is some more example text that was written by no one in particular"
-        self.assertEqual(
-            at_user_linking.userlink(text_with_link),
-            "This is some example text that was written by <a href=\"" +
-            reverse("accounts:detail", args=[self.user.pk]) + "\">@tnurse18</a> some time ago"
-        )
-        self.assertEqual(at_user_linking.userlink(text_without_link), text_without_link)
-
-    def test_mduserlink(self):
-        text_with_link = "This is some example text that was written by @tnurse18 some time ago"
-        text_without_link = "This is some more example text that was written by no one in particular"
-        self.assertEqual(
-            at_user_linking.mduserlink(text_with_link),
-            "This is some example text that was written by [@tnurse18](" +
-            reverse("accounts:detail", args=[self.user.pk]) + ") some time ago"
-        )
-        self.assertEqual(at_user_linking.mduserlink(text_without_link), text_without_link)
-
-    def test_linkify_join(self):
-        context = Context({'result': {'object': self.user}})
-        template = Template(
-            '{% load linkify_map %}'
-            '{{ result.object.orgowner|linkify_join:"orgs:detail" }}'
-        )
-        rendered = template.render(context)
-        self.assertInHTML('<a href="' + reverse("orgs:detail", args=[self.org.pk]) + '">LNL</a>', rendered)
 
 
 class AccountsTestCase(ViewTestCase):

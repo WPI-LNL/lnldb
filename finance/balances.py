@@ -1073,9 +1073,3 @@ def closed_years():
     """ ``{fiscal year: FiscalYearClose}`` for every year closed so far. """
     return {close.fiscal_year: close
             for close in FiscalYearClose.objects.select_related('closed_by')}
-
-
-def fiscal_year_of_books_start():
-    """ The fiscal year the books start in, or ``None`` with nothing imported. """
-    start = books_start_date()
-    return fiscal_year_for(start) if start else None

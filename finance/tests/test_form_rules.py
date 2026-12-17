@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from finance.forms import (BulkReconcileForm, EncumbranceLineForm, FilterBarForm, FRLineItemForm,
+from finance.forms import (BulkReconcileForm, EncumbranceLineForm, FRLineItemForm,
                            ReconcileForm, SplitFormSet, WorkdayCSVUploadForm)
 from finance.models import FRLineItem, FundingRequest, WorkdayTransaction
 from finance.tests.util import category, fund
@@ -319,27 +319,6 @@ class UploadFormTests(TestCase):
                                                                 size=16 * 1024 * 1024)})
         self.assertFalse(form.is_valid())
         self.assertIn('larger than 15 MB', ' '.join(form.errors['csv_file']))
-
-
-class FilterBarFormTests(TestCase):
-    """ The persistent top bar, whose two controls every page reads. """
-
-    def test_the_partition_flag_is_a_tri_state(self):
-        for value, expected in (('projection', True), ('event', False), ('all', None)):
-            form = FilterBarForm({'partition': value})
-            self.assertEqual(form.partition_flag, expected, value)
-
-    def test_an_unsubmitted_form_has_no_opinion(self):
-        self.assertIsNone(FilterBarForm().partition_flag)
-        self.assertIsNone(FilterBarForm().selected_fiscal_year)
-
-    def test_the_year_comes_back_as_an_integer(self):
-        form = FilterBarForm({'fiscal_year': '2026', 'partition': 'all'})
-        self.assertEqual(form.selected_fiscal_year, 2026)
-
-    def test_all_years_is_no_year(self):
-        form = FilterBarForm({'fiscal_year': '', 'partition': 'all'})
-        self.assertIsNone(form.selected_fiscal_year)
 
 
 class BulkReconcileFormTests(TestCase):

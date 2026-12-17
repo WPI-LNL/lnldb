@@ -103,6 +103,8 @@ class SlackTemplateTags(TestCase):
             "You should totally go join [#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev) on Slack!"
         )
         self.assertEqual(slack.slack(test_without_channel), test_without_channel)
+        link = "[#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev)"
+        self.assertEqual(slack.slack("#webdev, yes #webdev"), "%s, yes %s" % (link, link))
 
 
 class SlackViews(ViewTestCase):

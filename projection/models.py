@@ -7,22 +7,9 @@ from django.utils.functional import cached_property
 # A licence this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
 
-# The old fixed PIT levels, from before PITLevel. Unused.
-PIT_CHOICES = (
-    ('P1', 'PIT1'),
-    ('P2', 'PIT2'),
-    ('P3', 'PIT3'),
-    ('P4', 'PIT4'),
-    ('P5', 'PIT5'),
-    ('PP', 'Past Practical'),
-    ('L', 'Licensed'),
-)
-
-
 class Projectionist(models.Model):
     """A member's projection record: their licence and the PIT levels they have passed."""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    # pit_level = models.CharField(choices=PIT_CHOICES,max_length=2,null=True,blank=True)
 
     license_number = models.CharField(max_length=10, null=True, blank=True)
     license_expiry = models.DateField(null=True, blank=True)
@@ -65,11 +52,6 @@ class Projectionist(models.Model):
         """Short names of every valid PIT they hold."""
         return self.pitinstances.filter(valid=True) \
             .values_list('pit_level__name_short', flat=True)
-
-    @property
-    def is_alumni(self):
-        """True if they are in the Alumni group."""
-        return self.user.groups.filter(name="Alumni").exists()
 
     class Meta:
         permissions = (

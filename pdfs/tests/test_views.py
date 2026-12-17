@@ -149,11 +149,6 @@ class PdfViewTest(TestCase):
         self.assertEqual(html_response.status_code, 200)
         self.assertContains(html_response, "WPI Lens and Lights Workorder")
 
-    def test_currency(self):
-        self.assertEqual(views.currency(1), "$1.00")
-        self.assertEqual(views.currency(25.5), "$25.50")
-        self.assertEqual(views.currency(0.758), "$0.76")
-
     def test_pdf_bill(self):
         response = self.client.get(reverse("events:bills:pdf", args=[self.e.pk]))
         self.assertEqual(response.status_code, 200)

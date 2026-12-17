@@ -16,7 +16,7 @@ from django.utils import timezone
 from .generators import mark, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory, \
     ServiceFactory, ServiceInstanceFactory
 from .. import models, lookups, cal
-from ..templatetags import append_get, at_event_linking, gpa_scale_emoji
+from ..templatetags import append_get, gpa_scale_emoji
 
 
 logging.disable(logging.WARNING)
@@ -1525,60 +1525,6 @@ class EventTemplateTags(TestCase):
         # Check that replace=False allows duplicate
         self.assertEqual(append_get.append_to_get(context, False, test='something-else'),
                          "?test=test-content&test=something-else")
-
-    def test_eventlink(self):
-        event = EventFactory.create(event_name="Test Event")
-        test_with_link = "If you would like more information about @1 then you should read my report"
-        test_without_link = "You should read some of those reports from previous events"
-
-        self.assertEqual(
-            at_event_linking.eventlink(test_with_link),
-            "If you would like more information about <a href=\"" + reverse("events:detail", args=[event.pk]) +
-            "\">@Test Event</a> then you should read my report"
-        )
-
-        self.assertEqual(
-            at_event_linking.eventlink(test_with_link, "events:add-crew"),
-            "If you would like more information about <a href=\"" + reverse("events:add-crew", args=[event.pk]) +
-            "\">@Test Event</a> then you should read my report"
-        )
-
-        self.assertEqual(at_event_linking.eventlink(test_without_link), test_without_link)
-
-    def test_event_links_find_2019_events(self):
-        event = Event2019Factory.create(event_name="Rock & Roll")
-        url = reverse("events:detail", args=[event.pk])
-        text = "See @%d" % event.pk
-        self.assertEqual(at_event_linking.eventlink(text), 'See <a href="%s">@Rock &amp; Roll</a>' % url)
-        self.assertEqual(at_event_linking.mdeventlink(text), 'See [@Rock & Roll](%s)' % url)
-
-        # An ID that starts with this one's is a different event.
-        longer = "See @%d99999" % event.pk
-        self.assertEqual(at_event_linking.eventlink(longer), longer)
-
-        # A hidden event isn't named.
-        event.set_visibility('involved')
-        event.save()
-        self.assertEqual(at_event_linking.eventlink(text), text)
-
-    def test_mdeventlink(self):
-        event = EventFactory.create(event_name="Test Event")
-        test_with_link = "If you would like more information about @1 then you should read my report"
-        test_without_link = "You should read some of those reports from previous events"
-
-        self.assertEqual(
-            at_event_linking.mdeventlink(test_with_link),
-            "If you would like more information about [@Test Event](" + reverse("events:detail", args=[event.pk]) +
-            ") then you should read my report"
-        )
-
-        self.assertEqual(
-            at_event_linking.mdeventlink(test_with_link, "events:add-crew"),
-            "If you would like more information about [@Test Event](" + reverse("events:add-crew", args=[event.pk]) +
-            ") then you should read my report"
-        )
-
-        self.assertEqual(at_event_linking.mdeventlink(test_without_link), test_without_link)
 
     def test_gpa_scale_clean(self):
         dash = '<span class="lnl-na" title="None">&mdash;</span>'

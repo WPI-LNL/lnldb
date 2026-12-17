@@ -637,32 +637,9 @@ class BaseEvent(PolymorphicModel):
             return self.billing_org
 
     @property
-    def last_billed(self):
-        """Date of the newest bill, or of the newest multi-bill if the event has no bill of its own."""
-        if self.billings.exists():
-            return self.billings.order_by('-date_billed').first().date_billed
-        elif self.multibillings.exists():
-            return self.multibillings.order_by('-date_billed').first().date_billed
-
-    @property
     def last_bill(self):
         """The newest bill of the event's own (multi-bills not included)."""
         return self.billings.order_by('-date_billed').first()
-
-    @property
-    def times_billed(self):
-        """Bills plus multi-bills that include this event."""
-        return self.billings.count() + self.multibillings.count()
-
-    @property
-    def last_paid(self):
-        """Date the newest paid bill was paid, falling back to multi-bills."""
-        paid_bills = self.billings.filter(date_paid__isnull=False)
-        if paid_bills.exists():
-            return paid_bills.order_by('-date_paid').first().date_paid
-        paid_multibills = self.multibillings.filter(date_paid__isnull=False)
-        if paid_multibills.exists():
-            return paid_multibills.order_by('-date_paid').first().date_paid
 
     @property
     def term(self):
@@ -1836,12 +1813,6 @@ class CCReport(models.Model):
     def about(self):
         """The event or group it is for."""
         return self.event or self.group
-
-    @property
-    def pretty_cat_list(self):
-        """The report's service categories, comma-separated."""
-        return ", ".join([x.name for x in self.for_service_cat.all()])
-
 
 class CrewNote(models.Model):
     """Something a crew member wants remembered about an event: what broke, what to bring next time. Never required."""

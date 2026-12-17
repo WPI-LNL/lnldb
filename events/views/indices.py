@@ -58,16 +58,6 @@ def admin(request, msg=None):
 
 
 @login_required
-@permission_required('events.event_view_granular', raise_exception=True)
-def dbg_land(request):
-    """Debug page: the request's headers, for people with ``events.event_view_granular``."""
-    context = {}
-    context['env'] = os.environ
-    context['meta'] = request.META
-    return HttpResponse("<pre>-%s</pre>" % request.META.items())
-
-
-@login_required
 @permission_required('events.view_posteventsurveyresults', raise_exception=True)
 def survey_dashboard(request):
     """ Dashboard for post-event survey results """

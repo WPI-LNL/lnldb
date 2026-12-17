@@ -216,12 +216,6 @@ def generate_event_pdf(request, id):
     return resp
 
 
-def currency(dollars):
-    """A dollar amount as ``$1,234.50``."""
-    dollars = round(float(dollars), 2)
-    return "$%s%s" % (intcomma(int(dollars)), ("%0.2f" % dollars)[-3:])
-
-
 def document_word(event, estimate=False):
     """The word in the corner of an event's bill: INVOICE once it is reviewed, and before that QUOTE, or ESTIMATE when
     that was asked for."""
