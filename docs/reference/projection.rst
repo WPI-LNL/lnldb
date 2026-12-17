@@ -44,7 +44,8 @@ How it works
   range of days, newest first, and makes the ticked ones showings, moving any from another film. **A film can be
   started from a movie's page** (*Make a film from this showing*): ``films.read_name`` fills in the form from the event's
   name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2`` is
-  dropped), and saving lists the events within two weeks with the same name but for the number, ticked.
+  dropped), and saving lists the events within two weeks with the same name but for the number, ticked. From a *Movie TBD*
+  it lists only that week's, and the title is left for you to type.
 - **Posters** are public files in ``MEDIA_ROOT/films/``, because the movies page is public. They must be images (Pillow
   checks) under 5 MB (``POSTER_MAX_BYTES``). The development server doesn't serve ``/media/``, so a poster shows as a
   broken picture there; production's web server does.

@@ -114,7 +114,7 @@ SAMPLES = [
 
 
 def build(key):
-    """One sample's subject, HTML and text, as ``(subject, html, text)``. KeyError if there is no such sample."""
+    """One sample's subject, HTML and text, as ``(subject, html, text)``. StopIteration if there is no such sample."""
     _, _, template, subject, context = next(sample for sample in SAMPLES if sample[0] == key)
     context = dict(context(), subject=subject)
     return subject, render_to_string(template + '.html', context), render_text(template + '.txt', context)

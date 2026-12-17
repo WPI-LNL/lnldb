@@ -22,7 +22,7 @@
     {% if film.poster %}<img class="lnl-film-poster" src="{{ film.poster.url }}" alt="Poster for {{ film.title }}">{% endif %}
     <div>
         {% if film.blurb %}<p>{{ film.blurb|linebreaksbr }}</p>{% endif %}
-        <p class="text-body-secondary">{% if film.advertised %}On the public movies page, with its public showings.{% else %}Not advertised: it isn't on the public movies page.{% endif %}</p>
+        <p class="text-body-secondary">{% if film.advertised %}Advertised: it is on the public movies page while it has a public showing.{% else %}Not advertised: it isn't on the public movies page.{% endif %}</p>
     </div>
 </div>
 
