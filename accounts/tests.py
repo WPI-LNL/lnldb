@@ -230,6 +230,11 @@ class AccountsTestCase(ViewTestCase):
     def test_login(self):
         # Start logged in and check that it goes to the home page automatically
         self.assertRedirects(self.client.get(reverse("accounts:login")), reverse("home"))
+        # It goes on to a page of this site, and never to another one
+        self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': reverse("accounts:preferences")}),
+                             reverse("accounts:preferences"))
+        for elsewhere in ('https://example.test/', '//example.test/', 'javascript:alert(1)'):
+            self.assertRedirects(self.client.get(reverse("accounts:login"), {'next': elsewhere}), reverse("home"))
 
         # Logout and check that it goes to the login page
         self.client.logout()

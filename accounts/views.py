@@ -19,6 +19,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
 from django_saml2_auth.views import signin as saml_login
 
@@ -269,7 +270,7 @@ class MeDirectView(mixins.LoginRequiredMixin, generic.RedirectView):
 def smart_login(request):
     """
     Intelligent signin handler. Presents the `Sign in with Microsoft` option if enabled. If already logged in,
-    redirects to the requested page (can be used to check for an active session). Also checks for the `Prefer SAML`
+    redirects to the requested page if it is on this site, else Home (can be used to check for an active session). Also checks for the `Prefer SAML`
     cookie and automatically attempts to log in via Microsoft SSO if present. Falls back on Django's native login form
     otherwise.
     """
@@ -277,6 +278,9 @@ def smart_login(request):
     use_saml = request.GET.get('force_saml', None)
 
     next_url = request.GET.get('next', reverse('home'))
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        next_url = reverse('home')
     if request.user.is_authenticated:
         return HttpResponseRedirect(next_url)
     if settings.SAML2_ENABLED and use_saml == "true":
