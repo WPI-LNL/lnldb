@@ -6,7 +6,7 @@
 {% endcomment %}
 
 {% block page_back %}{% if group %}<a class="lnl-page-back" href="{{ group.get_absolute_url }}">&larr; {{ group }}</a>{% else %}{{ block.super }}{% endif %}{% endblock %}
-{% block page_sub %}One row per person and department: someone in two departments gets two rows. Leave the person empty while somebody is still wanted. A crew chief must be an active member, alumni or an officer. Type any role; the call time is optional. Stagehands sign up themselves, or just turn up.{% endblock %}
+{% block page_sub %}One row per person and department. Leave the person empty while someone is still wanted. Crew chiefs must be active members, alumni or officers. Role and call time are free; stagehands sign themselves up.{% endblock %}
 
 {% block list_table %}
     {% if group %}

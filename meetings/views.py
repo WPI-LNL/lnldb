@@ -287,8 +287,8 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
         # DeleteView confirms through a form, so the cancellation goes out here, just
         # before the meeting is deleted (#1010: delete() is no longer called).
         if send_invites([self.object], is_cancellation=True):
-            messages.warning(self.request, "The meeting is deleted, but the cancellations could not be sent. Please tell "
-                                           "whoever had it in their calendar.")
+            messages.warning(self.request, 'The meeting is deleted, but the cancellations could not be sent. Tell '
+                                           'whoever had it in their calendar.')
         return super(DeleteMeeting, self).form_valid(form)
 
 

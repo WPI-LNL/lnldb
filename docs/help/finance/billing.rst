@@ -95,9 +95,10 @@ This tab has three sections:
 - **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Multi-bill these` to start
   a multi-bill with all of one client's events.
 
-To put any other set of events on one bill, tick them in either section and click `Multi-bill ticked events`. The new multi-bill opens with those events already ticked. If one of them is not marked to be billed in bulk,
-the list widens to every event that can be billed, so it is still there. If the events are for different clients, the
-form asks you to confirm before billing them together. See :doc:`multibills`.
+To put any other set of events on one bill, tick them in either section and click `Multi-bill ticked events`. The new
+multi-bill opens with those events already ticked. If one of them is not marked to be billed in bulk, the list widens
+to every event that can be billed, so it is still there. If the events are for different clients, the form asks you to
+confirm before billing them together. See :doc:`multibills`.
 
 
 No Bill Needed

@@ -209,7 +209,7 @@ class OrgViewTest(ViewTestCase):
     def test_org_mkxfer_with_email_off(self):
         """ The transfer is still made, and the message doesn't claim a link was emailed. """
         response = self.start_transfer(new_user_in_charge=self.user.pk)
-        self.assertContains(response, "email is turned off")
+        self.assertContains(response, "email is off")
         self.assertNotContains(response, "just emailed")
         self.assertTrue(models.OrganizationTransfer.objects.filter(org=self.o1).exists())
         self.assertEqual(mail.outbox, [])

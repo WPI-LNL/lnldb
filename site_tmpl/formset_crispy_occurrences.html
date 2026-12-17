@@ -1,7 +1,7 @@
 {% extends 'formset_event.html' %}
 {% load lnldb_tags %}
 
-{% block page_sub %}The parts of the event, such as setup, each show and strike, each with its own times. Crew are called for them on Edit crew. Leave the place empty when it is the event's own.{% endblock %}
+{% block page_sub %}Setup, each show, strike: each with its own times. Crew are called for them on Edit crew. Leave the place empty for the event's own.{% endblock %}
 
 {% block list_table %}
     {% formset_table formset add_label="Add an occurrence" name="Name" start="Start" end="End" location="Place, if elsewhere" display_on_cal="Show on calendar" %}

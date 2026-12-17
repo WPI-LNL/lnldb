@@ -63,7 +63,7 @@ class TransactionDetailTests(FinanceViewTestCase):
 
     def test_a_balancing_split_is_saved(self):
         response = self._split('-600.00', '-400.00')
-        self.assertContains(response, 'add up to the')
+        self.assertContains(response, 'Split saved')
         self.assertEqual(self.txn.slices.count(), 2)
         self.assertEqual(self.txn.unallocated_amount, Decimal('0.00'))
 
@@ -184,7 +184,7 @@ class TransactionDetailTests(FinanceViewTestCase):
     def test_amounts_can_be_typed_without_a_minus(self):
         """ As they read on the receipt; the bank line says the money went out. """
         response = self._split('600.00', '400.00')
-        self.assertContains(response, 'add up to the')
+        self.assertContains(response, 'Split saved')
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
                          [Decimal('-600.00'), Decimal('-400.00')])
 
@@ -312,7 +312,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
                 'slices-%s-lnl_spend_category' % index: str(entry.lnl_spend_category_id),
             })
         response = self.client.post(self._url(), data, follow=True)
-        self.assertContains(response, 'add up to the')
+        self.assertContains(response, 'Split saved')
         self.assertEqual(sorted(self.txn.slices.values_list('amount', flat=True)),
                          [Decimal('-4000.00'), Decimal('-3324.72')])
         self.assertFalse(self._in_queue())
@@ -359,7 +359,7 @@ class SplitLeavesTheQueueTests(FinanceViewTestCase):
         self.revoke('settle_subledger')
         response = self._resplit([(first, '4342.40', first.description), (second, '2000.00', 'Cable'),
                                   (None, '982.32', 'Tape')])
-        self.assertContains(response, 'that were settled stay settled')
+        self.assertContains(response, 'Settled entries stay settled')
         statuses = dict(self.txn.slices.values_list('description', 'status'))
         self.assertEqual(statuses['Cable'], TransactionStatus.SETTLED)
         self.assertEqual(statuses['Tape'], TransactionStatus.PENDING)

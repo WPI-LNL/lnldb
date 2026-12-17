@@ -111,7 +111,7 @@ def addeditorgs(request, org_id=None):
             return HttpResponseRedirect(reverse('orgs:detail', kwargs={'org_id': org.pk}))
         else:
             context['form'] = form
-            messages.add_message(request, messages.WARNING, 'Invalid Data. Please try again.')
+            messages.add_message(request, messages.WARNING, 'Check the form and try again.')
     else:
         form = IOrgForm(request.user, instance=instance)
         context['form'] = form
@@ -199,15 +199,15 @@ def org_mkxfer(request, id):
                         email.send()
             except OSError:
                 logger.exception("The link for a transfer of client %s could not be emailed", org.pk)
-                messages.error(request, "The link that completes the transfer couldn't be emailed, so nothing was started. "
-                                        "Please try again in a few minutes.")
+                messages.error(request, "The link that completes the transfer couldn't be emailed, so nothing was "
+                                        "started. Try again in a few minutes.")
             else:
                 if settings.SEND_EMAIL_ORG_TRANSFER:
-                    messages.add_message(request, messages.SUCCESS, 'Created transfer request. To complete \
-                    the transfer, you must use the link that was just emailed to ' + ', '.join(email.to))
+                    messages.add_message(request, messages.SUCCESS,
+                        'Transfer request created. Finish it with the link just emailed to ' + ', '.join(email.to))
                 else:
-                    messages.add_message(request, messages.WARNING, 'Created transfer request, but email is turned off, \
-                    so the link that completes it was not sent to anyone.')
+                    messages.add_message(request, messages.WARNING,
+                        'Transfer request created, but email is off, so nobody was sent the link that finishes it.')
                 return HttpResponseRedirect(reverse("orgs:detail", args=(org.id,)))
 
     else:

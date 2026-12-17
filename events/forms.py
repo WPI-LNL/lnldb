@@ -594,7 +594,7 @@ class EventDenialForm(forms.ModelForm):
         self.helper.layout = Layout(
             Field('cancelled_reason', css_class="col-md-6"),
             Field('send_email', css_class=""),
-            HTML('Please note that the reason will be included in the email to the event contact. <p />'),
+            HTML('The reason goes in the email to the event contact. <p />'),
             FormActions(
                 Submit('save', 'Decline event'),
             ),

@@ -283,9 +283,9 @@ def extras(request, id):
     context['formset'] = formset
 
     if any(event.extrainstance_set.values_list('extra__disappear', flat=True)):
-        messages.add_message(request, messages.ERROR, 'One or more of the existing extras of this \
-        event has since been removed as an available extra. You cannot make any changes to the extras \
-        of this event without deleting those rows. If you believe this is in error, contact the webmaster.')
+        messages.add_message(request, messages.ERROR, "Some of this event's extras are no longer offered. Delete "
+                                                      "those rows before changing its extras. If that looks wrong, "
+                                                      "contact the webmaster.")
     return render(request, 'formset_crispy_extras.html', context)
 
 
@@ -340,7 +340,8 @@ def rentals(request, id):
         messages.add_message(request, messages.ERROR, "Can't add sub-rentals to 2012 events")
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     if not event.uses_new_discounts:
-        messages.add_message(request, messages.ERROR, "Can't add sub-rentals to an event that doesn't have the new discounts and fees enabled")
+        messages.add_message(request, messages.ERROR, 'Sub-rentals need the new discounts and fees turned on for '
+                                                      'this event.')
         return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
     mk_rental_formset = inlineformset_factory(BaseEvent, Rental, form=RentalForm, formset=LinesInlineFormSet)
@@ -433,7 +434,7 @@ def rain_plan(request, id):
         tell_crew(event, "%s: %s" % ("Rain plan" if on else "Rain plan called off", event.event_name),
                   '"%s" is now in %s.' % (event.event_name, now_in))
         messages.add_message(request, messages.INFO, "The event is now in %s. The crew are being told. The client "
-                                                     "isn't, so please tell them." % now_in)
+                                                     "isn't, so tell them." % now_in)
     return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
 
 
@@ -643,9 +644,8 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
             messages.add_message(request, messages.ERROR, 'Event has already been paid.')
             return HttpResponseRedirect(self.get_success_url())
         if self.object.entered_into_workday:
-            messages.add_message(request, messages.ERROR, 'An Internal Service Delivery has already been created in '
-                                                          'Workday for this event. The worktag to charge can no longer '
-                                                          'be edited through this website.')
+            messages.add_message(request, messages.ERROR, 'The Internal Service Delivery is already in Workday, so '
+                                                          'the worktag can no longer be changed here.')
             return HttpResponseRedirect(self.get_success_url())
         if is_update:
             messages.add_message(request, messages.INFO, 'This bill payment form has already been filled out by {}. '
@@ -669,8 +669,8 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
             org.save()
         self.email_treasurer(form)
         self.object.workday_entered_by = self.request.user
-        messages.success(self.request, "Billing info received. Please approve the Internal Service Delivery in "
-                                       "Workday when you receive it.", extra_tags='success')
+        messages.success(self.request, 'Billing info received. Approve the Internal Service Delivery in Workday when '
+                                       'it arrives.', extra_tags='success')
         return super(WorkdayEntry, self).form_valid(form)
 
     def email_treasurer(self, form):

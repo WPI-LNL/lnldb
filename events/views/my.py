@@ -89,7 +89,8 @@ def myorgform(request):
                 generate_selfservice_notice_email(email_context).send()
             except OSError:  # as every smtplib error is
                 logger.exception("A client request could not be emailed")
-                messages.error(request, "Your request couldn't be sent, so nobody has it yet. Please try again in a few minutes.")
+                messages.error(request, "Your request couldn't be sent, so nobody has it yet. Try again in a few "
+                                        "minutes.")
             else:
                 return render(request, 'org.service.html', context)
     else:
