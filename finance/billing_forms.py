@@ -715,7 +715,7 @@ class BillingEmailForm(forms.ModelForm):
         queryset=Organization.objects.all(),
         widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
         required=False, label="Client recipients",
-        help_text="The email address listed is the client's exec email alias on file."
+        help_text="The client's exec email alias on file."
     )
 
 
@@ -769,5 +769,5 @@ class MultiBillingEmailForm(forms.ModelForm):
         queryset=Organization.objects.all(),
         widget=forms.CheckboxSelectMultiple(attrs={'class': 'checkbox'}),
         required=False, label="Client recipients",
-        help_text="The email address listed is the client's exec email alias on file."
+        help_text="The client's exec email alias on file."
     )

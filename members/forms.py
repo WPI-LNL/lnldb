@@ -33,8 +33,8 @@ class TrainerCheckMixin(forms.Form):
     """
     record_anyway = forms.BooleanField(
         required=False, label='Record anyway',
-        help_text='Tick only if the trainer was qualified to run it, for example the first session of a new type or '
-                  'a trainer from outside LNL.')
+        help_text="Only if the trainer was qualified to run it, such as a new type's first session or an outside "
+                  "trainer.")
 
     layout_fields = ()
 
@@ -74,7 +74,7 @@ class TrainingForm(TrainerCheckMixin):
     trainees = AutoCompleteSelectMultipleField('Users', label='People trained')
     expiration_date = forms.DateField(
         required=False, label='Expiry',
-        help_text='Given to everyone recorded here. One person\'s expiry can be changed later on its own.')
+        help_text="Given to everyone recorded here. Each person's expiry can be changed later.")
     notes = forms.CharField(widget=forms.Textarea(), required=False)
 
     def __init__(self, *args, **kwargs):

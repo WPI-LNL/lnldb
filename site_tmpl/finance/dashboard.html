@@ -23,7 +23,7 @@
             </div>
             {% permission request.user has 'finance.edit_subledger' %}
                 <a href="{% url 'finance:queue' %}?{{ filter_state.querystring }}" class="btn btn-primary">
-                    Clear the queue &rarr;
+                    Clear queue &rarr;
                 </a>
             {% endpermission %}
         </div>

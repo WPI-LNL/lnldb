@@ -55,13 +55,13 @@ class ResizedRedirect(models.Model):
         _('redirect from'),
         max_length=190,
         db_index=True,
-        help_text=_("This should be an absolute path, excluding the domain name. Example: '/events/search/'."),
+        help_text=_('A path without the domain name, such as /events/search/.'),
     )
     new_path = models.CharField(
         _('redirect to'),
         max_length=200,
         blank=True,
-        help_text=_("This can be either an absolute path (as above) or a full URL starting with 'http://'."),
+        help_text=_('A path, as above, or a full URL starting with http://.'),
     )
     sitemap = models.BooleanField(default=False, verbose_name='Include in Sitemap')
 
@@ -89,10 +89,8 @@ class Notification(models.Model):
     type = models.CharField(max_length=8, choices=NOTIF_TYPE)
     dismissible = models.BooleanField(default=False)
     target = models.CharField(max_length=200,
-                              help_text="To target a specific page, include the full pathname (i.e. "
-                                        "'/services/lighting.html' or '/events/'). To target a directory, "
-                                        "include only the directory name (i.e. 'events'). For a sitewide "
-                                        "notification, enter 'All'.")
+                              help_text="A page's path, such as /services/lighting.html or /events/, or a folder's "
+                                        "name, such as events. All for every page.")
     expires = models.DateTimeField()
 
     def __str__(self):

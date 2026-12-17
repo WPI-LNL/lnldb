@@ -201,7 +201,7 @@
             <span>Emails sent</span>
             <span class="d-print-none">
                 {% if not bill.date_paid and not has_closed_events %}
-                    <a href="{% url 'finance:multibill-sent' bill.pk %}" class="btn btn-outline-secondary" title="It reached the client some other way, such as by hand">{% if bill.sent_on %}Change when it was sent{% else %}Mark sent…{% endif %}</a>
+                    <a href="{% url 'finance:multibill-sent' bill.pk %}" class="btn btn-outline-secondary" title="It reached the client some other way, such as by hand">{% if bill.sent_on %}Change sent date{% else %}Mark sent…{% endif %}</a>
                 {% endif %}
                 <a href="{% url 'finance:multibill-email' bill.pk %}" class="btn btn-outline-secondary">Email client</a>
             </span>

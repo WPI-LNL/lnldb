@@ -394,7 +394,7 @@ class BillingPageTests(ViewTestCase):
         self.assertContains(resp, 'name="events" value="%s"' % gala.pk)
         self.assertContains(resp, '%s?events=%s&amp;events=%s' % (reverse('finance:multibill-new'),
                                                                   films[0].pk, films[1].pk))
-        self.assertContains(resp, 'Make a multi-bill of the ticked events')
+        self.assertContains(resp, 'Multi-bill ticked events')
 
     def test_a_bill_need_not_be_emailed_to_be_paid(self):
         gala = show('Gala')

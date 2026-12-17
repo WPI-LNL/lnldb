@@ -230,7 +230,7 @@ class GroupPageTests(ViewTestCase):
         self.assertContains(self.client.post(url, {}), 'required')
         self.client.post(url, {'note': 'One bill for both'})
         self.assertEqual(set(self.group.events.values_list('state', flat=True)), {State.REVIEWED})
-        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), "Create the group's bill")
+        self.assertContains(self.client.get(reverse('events:group', args=[self.group.pk])), 'Create group bill')
 
     def test_an_event_in_a_group_is_not_billed_alone(self):
         self.allow('bill_event')

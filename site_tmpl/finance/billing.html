@@ -170,7 +170,7 @@
                                     <td></td>
                                     <td class="text-end">
                                         <a href="{% url 'finance:multibill-new' %}?{% for item in group.items %}events={{ item.event.pk }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}"
-                                           class="btn btn-primary">Make a multi-bill of these</a>
+                                           class="btn btn-primary">Multi-bill these</a>
                                     </td>
                                 </tr>
                                 {% projection_rows group.items as films %}
@@ -203,7 +203,7 @@
 
             {% if ready.alone or ready.bulk %}
                 <div class="text-end d-print-none mb-4">
-                    <button type="submit" class="btn btn-primary">Make a multi-bill of the ticked events</button>
+                    <button type="submit" class="btn btn-primary">Multi-bill ticked events</button>
                 </div>
             {% endif %}
         </form>
@@ -269,7 +269,7 @@
         </div>
         {% if can_close %}
             <div class="text-end d-print-none mb-4">
-                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event for edits, and cannot be easily undone.">Close the ticked events</button>
+                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event for edits, and cannot be easily undone.">Close ticked events</button>
             </div>
         {% endif %}
 
@@ -471,7 +471,7 @@
         </div>
         {% if stage == 'paid' and can_close %}
             <div class="text-end d-print-none mb-3">
-                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event for edits, and cannot be easily undone.">Close the ticked events</button>
+                <button type="submit" form="fin-close-form" class="btn btn-primary" data-confirm="Close the ticked events? Closing locks each event for edits, and cannot be easily undone.">Close ticked events</button>
             </div>
             <p class="text-body-secondary">
                 Closing a multi-bill's row closes each of its events. A bill with less received in Workday than it was

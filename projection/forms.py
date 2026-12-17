@@ -178,12 +178,11 @@ class BulkCreateForm(forms.Form):
                                     help_text="For another organization whose showings SGA covers in full.")
     gets_rights = forms.BooleanField(
         label="LNL gets the rights", required=False,
-        help_text="For another organization's movies. They pay what the rights cost, SGA-funded or not. Leave it unticked "
-                  "when they get the rights themselves.")
+        help_text="For another organization's movies: they pay for the rights, SGA-funded or not. Untick it if they "
+                  "get the rights themselves.")
     rights_cost = forms.DecimalField(
         label="Rights for each film", required=False, min_value=0, max_digits=8, decimal_places=2,
-        help_text="The estimate. It goes on the first showing of each film; change it there to what the rights company "
-                  "charged before billing.")
+        help_text="An estimate, put on each film's first showing. Change it there to the real charge before billing.")
     program = forms.CharField(label="Program", required=False, max_length=128,
                               help_text="The term's program, such as C27 Films. It is made if there isn't one yet.")
     location = GroupedModelChoiceField(
@@ -345,8 +344,8 @@ class PITRequestAdminForm(PITRequestForm):
         )
 
     scheduled_for = forms.SplitDateTimeField(label="Date / time", required=True)
-    approved = forms.BooleanField(label="Approve", required=False, help_text="Select this to approve the request "
-                                                                             "and schedule this PIT")
+    approved = forms.BooleanField(label="Approve", required=False,
+            help_text='Approves the request and schedules the PIT.')
 
     class Meta(PITRequestForm.Meta):
         fields = ('level', 'scheduled_for', 'approved')

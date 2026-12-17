@@ -269,10 +269,9 @@ class FinanceSettings(models.Model):
     """
     fiscal_year_start_month = models.PositiveSmallIntegerField(
         choices=MONTH_CHOICES, default=7, verbose_name="Fiscal year starts in",
-        help_text="WPI's runs July–June, so FY26 is Jul 2025 – Jun 2026 and is named for "
-                  "the year it ends in. Changing this moves every transaction ever "
-                  "recorded into different fiscal years, so change it only if the "
-                  "institution genuinely moves its year.")
+        help_text="WPI's runs July–June, so FY26 is Jul 2025 – Jun 2026 and is named for the year it ends in. "
+                  "Changing this moves every transaction ever recorded into different fiscal years, so change it "
+                  "only if WPI moves its year.")
     student_org_workday_fund = models.PositiveIntegerField(
         default=810, verbose_name="Student organization fund",
         help_text="The Workday fund number that marks a client as a student organization "
@@ -792,14 +791,12 @@ class Vocabulary(models.Model):
     name = models.CharField(max_length=96, unique=True)
     slug = models.SlugField(
         max_length=48, unique=True,
-        help_text="Stable key used in links and by the importer. Safe to leave alone; "
-                  "changing it will break saved links and bookmarks.")
+        help_text='Used in links and by the importer. Changing it breaks saved links and bookmarks.')
     sort_order = models.PositiveIntegerField(
         default=0, help_text="Lower numbers appear first in dropdowns.")
     is_active = models.BooleanField(
         default=True,
-        help_text="Uncheck to retire an option. Existing records keep it; it just "
-                  "stops being offered for new ones.")
+        help_text='Untick to retire an option. Records that have it keep it; it stops being offered for new ones.')
 
     objects = VocabularyQuerySet.as_manager()
 
@@ -827,10 +824,8 @@ class SpendCategory(Vocabulary):
     description = models.TextField(blank=True)
     is_event_passthrough = models.BooleanField(
         default=False, verbose_name="Use for costs billed to an event",
-        help_text="The category an expense gets when it names the event it was "
-                  "incurred for, such as a sub-rental hired for one show and passed straight "
-                  "through. Filled in automatically, since the linked event already says "
-                  "what the money was for.")
+        help_text='The category an expense gets when it names its event, such as a sub-rental hired for one show and '
+                  'passed through. Filled in automatically.')
 
     class Meta(Vocabulary.Meta):
         abstract = False
@@ -851,11 +846,10 @@ class FundSource(Vocabulary):
     draws_on = models.CharField(
         max_length=16, choices=DrawsOn.choices, blank=True, default=DrawsOn.NOTHING,
         verbose_name="Charged to lines of",
-        help_text="Money SGA grants line by line has to burn down one of those lines, or the "
-                  "balance silently drifts. Spending from a fund set to funding requests can't "
-                  "be saved without a funding request line, and spending from one set to budgets "
-                  "without a budget line; no other fund may name either. SGA's own payments "
-                  "into and out of the fund name the request or budget they're for.")
+        help_text="Money SGA grants line by line has to come off one of those lines, or the balance drifts. Spending "
+                  "from a fund set to funding requests needs a funding request line, and from one set to budgets a "
+                  "budget line; no other fund may name either. SGA's own payments in and out name the request or "
+                  "budget they're for.")
     is_default = models.BooleanField(
         default=False, verbose_name="Fill this in when nothing else says",
         help_text="The fund an expense is filled in with when neither the memo nor the "
@@ -2668,8 +2662,8 @@ class WorkdayTransaction(AccountLine, models.Model):
 
     worktags_json = models.JSONField(
         default=dict, blank=True, verbose_name="Workday worktags",
-        help_text="Remaining Workday columns (fund, cost center, ledger account, "
-                  "spend category, program...) kept verbatim for auto-suggest and audit")
+        help_text='The other Workday columns (fund, cost center, ledger account, spend category, program...), kept '
+                  'as exported for suggestions and checks.')
 
     # -- identity -----------------------------------------------------------
     # See workday_fingerprint() for what goes into the hash, and

@@ -80,7 +80,7 @@
                 <a href="{{ item.worktag_url }}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-secondary">Enter worktag</a>
                 <a href="{% url 'finance:bill-email' event.pk item.bill.pk %}" class="btn btn-outline-secondary">Email{% if not item.sent_by_hand %} again{% endif %}</a>
                 {% if item.sent_by_hand %}
-                    <a href="{{ item.sent_url }}?next={{ request.get_full_path|urlencode }}%23billing" class="btn btn-link">Change when it was sent</a>
+                    <a href="{{ item.sent_url }}?next={{ request.get_full_path|urlencode }}%23billing" class="btn btn-link">Change sent date</a>
                 {% endif %}
             {% elif item.stage == 'create-isd' %}
                 <a href="{{ item.isd_url }}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary">Record ISD</a>

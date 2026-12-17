@@ -37,7 +37,7 @@ Attach its showings
 -------------------
 
 After saving a film started from an event, you see that event and the others with the same name within two weeks
-already ticked. Click *Attach the ticked events*.
+already ticked. Click *Attach ticked events*.
 
 To find others, open the film and click `Attach showings`, then search by name or dates. **Any event can be a
 showing**, not only Movies: a movie on the quad with sound and an inflatable screen stays an Event for its crew and its

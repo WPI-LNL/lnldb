@@ -318,11 +318,11 @@ class UserPreferences(Model):
     )
 
     ignore_user_action = BooleanField(
-        default=False, help_text="Uncheck this to ignore notifications for actions triggered by the user"
+        default=False, help_text='Untick to skip notices about changes you make yourself.'
     )
 
     meeting_invites = BooleanField(
-        default=False, help_text="Opt-in to receiving calendar invites for meetings"
+        default=False, help_text='Get calendar invites for meetings.'
     )
 
     meeting_invite_subscriptions = ManyToManyField(MeetingType, blank=True, related_name="invite_subscriptions")

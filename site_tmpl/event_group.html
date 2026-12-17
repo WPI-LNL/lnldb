@@ -6,7 +6,7 @@
 {% block page_title %}{{ group }}{% endblock %}
 {% block page_sub %}Group · {{ summary }}{% endblock %}
 {% block page_actions %}
-    {% if bill_url %}<a class="btn btn-primary" href="{{ bill_url }}">Create the group's bill</a>{% endif %}
+    {% if bill_url %}<a class="btn btn-primary" href="{{ bill_url }}">Create group bill</a>{% endif %}
     {% if can_review %}<a class="btn {% if review_due %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'events:group-review' group.pk %}">Review group for billing</a>{% endif %}
     {% if edits %}
         <a class="btn btn-outline-primary" href="{% url 'events:group-edit' group.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>

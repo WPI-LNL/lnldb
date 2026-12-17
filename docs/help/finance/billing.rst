@@ -45,7 +45,7 @@ Waiting on approval    The ISD is in Workday, waiting for the client to approve 
                        and the money to arrive.                                      arrives, which marks the bill
                                                                                      paid; or `Mark paid...`.
 Paid                   The bill is paid, and the event is still open.                `Close`, or tick several and
-                                                                                     `Close the ticked events`.
+                                                                                     `Close ticked events`.
 =====================  ============================================================  ===============================
 
 Events appear only once they are reviewed for billing, and leave once they are closed. An event can also be closed from its
@@ -92,11 +92,10 @@ This tab has three sections:
   the worktag the client sent, or `Mark paid...` if they have paid. A day after today, or before the bill was made,
   stops the form; tick `Save anyway` and say why if it's right. `Mark paid...` does the same for a day after today.
 - **Bill on its own.** Click `Bill` to make the event's bill, as on the event page.
-- **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Make a multi-bill of these` to start
+- **Bill in bulk.** Events marked to be billed in bulk, grouped by client. Click `Multi-bill these` to start
   a multi-bill with all of one client's events.
 
-To put any other set of events on one bill, tick them in either section and click `Make a multi-bill of the ticked
-events`. The new multi-bill opens with those events already ticked. If one of them is not marked to be billed in bulk,
+To put any other set of events on one bill, tick them in either section and click `Multi-bill ticked events`. The new multi-bill opens with those events already ticked. If one of them is not marked to be billed in bulk,
 the list widens to every event that can be billed, so it is still there. If the events are for different clients, the
 form asks you to confirm before billing them together. See :doc:`multibills`.
 

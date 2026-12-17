@@ -285,7 +285,7 @@ class Program(models.Model):
     lnl_contact = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                     verbose_name="LNL contact", related_name='programs')
     default_payer = models.ForeignKey('Organization', on_delete=models.PROTECT, null=True, blank=True,
-                                      related_name='+', help_text="Filled in on a new event straight under it.")
+                                      related_name='+', help_text='Filled in on new events under it.')
     funding_request = models.CharField(max_length=64, blank=True, help_text="The SGA request that pays for it, if any.")
     notes = models.TextField(blank=True)
     created_on = models.DateTimeField(auto_now_add=True)
@@ -397,7 +397,8 @@ class BaseEvent(PolymorphicModel):
         help_text="The date is known but the times aren't. The start and end are then the whole day.")
 
     internal_notes = models.TextField(null=True, blank=True, help_text="Notes that the client and general body should never see.")
-    billed_in_bulk = models.BooleanField(default=False, db_index=True, help_text="Check if billing of this event will be deferred so that it can be combined with other events in a single invoice")
+    billed_in_bulk = models.BooleanField(default=False, db_index=True,
+            help_text='Billed later with other events, on one invoice.')
 
     state = models.CharField("status", max_length=10, choices=State.choices, default=State.REQUESTED, db_index=True,
                              editable=False)
@@ -1036,34 +1037,37 @@ class Event2019(BaseEvent):
                                            related_name="workdayentries", null=True, blank=True)
     entered_into_workday = models.BooleanField(
         default=False,
-        help_text='Checked when the Treasurer has created an Internal Service Delivery in Workday for this event'
+        help_text='The Treasurer has created an ISD in Workday for this event.'
     )
 
     # Post-event survey
     send_survey = models.BooleanField(
-        default=True, help_text='Check if the event contact should be emailed the post-event survey after the event'
+        default=True, help_text='Email the event contact the survey after the event.'
     )
-    survey_sent = models.BooleanField(default=False, help_text='The post-event survey has been sent to the client')
+    survey_sent = models.BooleanField(default=False, help_text='The survey has been sent to the client.')
 
     # The event's booking in 25Live, the university's room scheduler.
     reference_code = models.CharField(max_length=12, null=True, blank=True,
-                                      help_text="The 25Live reference code, found on the event page")
+                                      help_text="From the event's 25Live page.")
     event_id = models.IntegerField(null=True, blank=True,
-                                   help_text="The 25Live event ID. If not provided, it will be generated from the reference code.")
+                                   help_text='The 25Live event ID. Worked out from the reference code if left empty.')
 
     # With no price list, each service and extra is charged at its own base price.
-    pricelist = models.ForeignKey("Pricelist", null=True, blank=True, on_delete=models.PROTECT, help_text="Which pricelist this event will be billed using.")
+    pricelist = models.ForeignKey("Pricelist", null=True, blank=True, on_delete=models.PROTECT,
+            help_text='The price list it is billed from.')
 
-    uses_new_discounts = models.BooleanField(default=False, help_text="Whether or not this event uses the new discount system.")
-    applied_fees = models.ManyToManyField("Fee", through='EventFee', blank=True, help_text="Which fees will be applied to this event.")
-    applied_discounts = models.ManyToManyField("Discount", through='EventDiscount', blank=True, help_text="Which discounts will be applied to this event.")
+    uses_new_discounts = models.BooleanField(default=False, help_text='Uses the new discount system.')
+    applied_fees = models.ManyToManyField("Fee", through='EventFee', blank=True, help_text='Fees applied to it.')
+    applied_discounts = models.ManyToManyField("Discount", through='EventDiscount', blank=True,
+            help_text='Discounts applied to it.')
 
     # Set when a quote is sent or the event is billed (events/pricing.py).
     prices_frozen_on = models.DateTimeField(null=True, blank=True, editable=False)
     frozen_rental_fee_percent = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True,
                                                     editable=False)
 
-    is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded", help_text="Whether or not this event is fully funded by SGA and the client should be charged $0.")
+    is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded",
+            help_text='Fully funded by SGA, so the client is charged $0.')
 
     @property
     def eventservices(self):
@@ -1449,7 +1453,7 @@ class Extra(models.Model):
     services = models.ManyToManyField('Service')
     category = models.ForeignKey('Category', on_delete=models.PROTECT)
     disappear = models.BooleanField(default=False, help_text="Disappear this extra instead of disable")
-    checkbox = models.BooleanField(default=False, help_text="Use a checkbox instead of an integer entry")
+    checkbox = models.BooleanField(default=False, help_text='A tick box instead of a number.')
 
     def __str__(self):
         return self.name
@@ -1543,7 +1547,7 @@ class Fee(models.Model):
     """A percentage added to some categories' services and extras, for example a short-notice fee. Its percentage
     comes from the price list (``FeePrice``). New discount system only."""
     name = models.CharField(max_length=64)
-    categories = models.ManyToManyField(Category, help_text="Which categories of services this fee will apply to")
+    categories = models.ManyToManyField(Category, help_text='Service categories this fee applies to.')
 
     def __str__(self):
         return self.name
@@ -1555,8 +1559,10 @@ class Discount(models.Model):
     booked, the discount is added to it, and it goes again when they no longer are
     (``events.pricing.apply_automatic_discounts``)."""
     name = models.CharField(max_length=64)
-    categories = models.ManyToManyField(Category, related_name="possible_discounts", help_text="Which categories this discount applies to")
-    required_categories = models.ManyToManyField(Category, blank=True, related_name="discounts_that_require_this_category", help_text="Which categories must exist in an event for this discount to automatically apply")
+    categories = models.ManyToManyField(Category, related_name="possible_discounts",
+            help_text='Categories this discount applies to.')
+    required_categories = models.ManyToManyField(Category, blank=True, related_name="discounts_that_require_this_category",
+            help_text='Categories an event needs for this discount to apply by itself.')
 
     def __str__(self):
         return self.name
