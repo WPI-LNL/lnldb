@@ -143,6 +143,21 @@ class FilmPageTests(ViewTestCase):
         self.client.post(reverse('projection:film-attach', args=[self.film.pk]), {'event': [hidden.pk]})
         self.assertFalse(Showing.objects.exists())
 
+    def test_a_showing_of_a_hidden_event_is_not_named_dated_or_changed(self):
+        self.grant('change_film', 'view_film')
+        start = timezone.now() + timedelta(days=400)
+        hidden = Event2019Factory(event_name='Secret screening', visibility=Visibility.OFFICERS, datetime_start=start,
+                                  datetime_end=start + timedelta(hours=2))
+        showing = Showing.objects.create(event=hidden, film=self.film)
+        self.assertEqual(self.client.get(reverse('projection:showing-edit', args=[showing.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse('projection:showing-remove', args=[showing.pk])).status_code, 404)
+        self.assertTrue(Showing.objects.filter(pk=showing.pk).exists())
+        film = self.client.get(reverse('projection:films')).context['films'][0]
+        self.assertEqual((film.first, film.last, film.count), (None, None, 1))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_hidden_event'))
+        self.assertOk(self.client.get(reverse('projection:showing-edit', args=[showing.pk])))
+        self.assertEqual(self.client.get(reverse('projection:films')).context['films'][0].first, start)
+
     def poster(self, size=(20, 30)):
         out = io.BytesIO()
         Image.new('RGB', size, 'black').save(out, 'PNG')

@@ -3,7 +3,7 @@ and a showing's MyWPI link. The public ``/movies`` page is separate."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Max, Min
+from django.db.models import Count, F, Max, Min, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -21,9 +21,11 @@ from projection.models import Film, Showing
 @login_required
 @permission_required('projection.view_film', raise_exception=True)
 def film_list(request):
-    """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top."""
-    found = Film.objects.annotate(first=Min('showings__event__datetime_start'),
-                                  last=Max('showings__event__datetime_start'), count=Count('showings')) \
+    """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top. The
+    dates are of the showings the viewer may see; the count is of all of them, as on the film's page."""
+    seen = Q(showings__in=visible_to(request.user, Showing.objects.all(), 'event__'))
+    found = Film.objects.annotate(first=Min('showings__event__datetime_start', filter=seen),
+                                  last=Max('showings__event__datetime_start', filter=seen), count=Count('showings')) \
         .order_by(F('last').desc(nulls_first=True), 'title')
     return render(request, 'films/list.html', {
         'films': Paginator(found, 50).get_page(request.GET.get('page')), 'now': timezone.now()})
@@ -132,7 +134,7 @@ def event_film(request, pk):
 @permission_required('projection.change_film', raise_exception=True)
 def showing_edit(request, pk):
     """A showing's MyWPI link."""
-    showing = get_object_or_404(Showing.objects.select_related('film', 'event'), pk=pk)
+    showing = get_object_or_404(visible_to(request.user, Showing.objects.select_related('film', 'event'), 'event__'), pk=pk)
     form = ShowingForm(request.POST or None, instance=showing)
     if request.method == 'POST' and form.is_valid():
         form.save()
@@ -147,7 +149,7 @@ def showing_edit(request, pk):
 @permission_required('projection.change_film', raise_exception=True)
 def showing_remove(request, pk):
     """Take an event off a film. The event itself is untouched."""
-    showing = get_object_or_404(Showing.objects.select_related('film'), pk=pk)
+    showing = get_object_or_404(visible_to(request.user, Showing.objects.select_related('film'), 'event__'), pk=pk)
     film = showing.film
     showing.delete()
     messages.success(request, "Showing removed. The event is unchanged.")
