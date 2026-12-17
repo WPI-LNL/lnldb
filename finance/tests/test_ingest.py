@@ -611,7 +611,7 @@ class SettleViewTests(FinanceViewTestCase):
             lnl_spend_category=category('consumables'))
         response = self._settle()
         self.assertContains(response, 'Cannot settle')
-        self.assertContains(response, '300.00')
+        self.assertContains(response, '($300.00) left to settle')
         self.assertEqual(self.txn.slices.get().status, TransactionStatus.PENDING)
 
     def test_settling_needs_its_own_permission(self):

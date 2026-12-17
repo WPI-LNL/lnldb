@@ -712,6 +712,7 @@ class WorktagAndISDTests(ViewTestCase):
                                 {'kind': 'oneoff', 'description': 'Popcorn', 'quantity': '1', 'unit_price': '40.00'},
                                 follow=True)
         self.assertContains(resp, 'ISD 25090300-ISD charges $0, but the bill now comes to $40.00.')
+        self.assertContains(resp, 'now comes to $40.00.', count=2)  # the ISD's warning and the charge's own message
         bulk.refresh_from_db()
         self.assertTrue(bulk.isd_differs)
 

@@ -2966,7 +2966,7 @@ class WorkdayTransaction(AccountLine, models.Model):
             raise ValidationError(
                 "Cannot settle: the entries add up to %s but the line is %s (%s left to settle). "
                 "Put the difference on an entry of its own, such as Adjustments."
-                % (self.allocated_amount, self.net_amount, self.unallocated_amount))
+                % (dollars(self.allocated_amount), dollars(self.net_amount), dollars(self.unallocated_amount)))
         self.slices.update(status=TransactionStatus.SETTLED)
         # update() skips save(), so django-reversion never saw a line settled:
         # each entry's history stayed Pending, and whoever edited it next was
@@ -3998,7 +3998,7 @@ class ParsedTransaction(models.Model):
                     errors['status'] = (
                         "The entries add up to %s but the line is %s. Settle only once they "
                         "add up to the line exactly: put any difference on an entry of its own."
-                        % (allocated, money(parent.net_amount)))
+                        % (dollars(allocated), dollars(parent.net_amount)))
 
         if errors:
             raise ValidationError(errors)

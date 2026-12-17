@@ -830,7 +830,7 @@ def multibill_edit(request, pk=None):
         # Only the box this form has: the bill's ISD and dates are other pages'.
         record_overrides([saved], '', request.user, rules=('mixed-clients',))
         messages.success(request, "%s %s. It comes to %s."
-                         % ("Saved" if pk else "Created", saved.display_name, money(saved.amount)))
+                         % ("Saved" if pk else "Created", saved.display_name, dollars(saved.amount)))
         if saved.isd_differs:
             messages.warning(request, isd_now_differs(saved))
         if 'save-and-email' in request.POST:
@@ -863,7 +863,7 @@ def multibill_charge(request, pk, charge_pk=None):
         bill.recalculate()
         messages.success(request, "%s %s. %s now comes to %s."
                          % ("Saved" if charge_pk else "Added", saved.description, bill.display_name,
-                            money(bill.amount)))
+                            dollars(bill.amount)))
         if bill.isd_differs:
             messages.warning(request, isd_now_differs(bill))
         return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
@@ -890,7 +890,7 @@ def multibill_charge_delete(request, pk, charge_pk):
     charge.delete()
     bill.recalculate()
     messages.success(request, "Removed %s. %s now comes to %s."
-                     % (charge.description, bill.display_name, money(bill.amount)))
+                     % (charge.description, bill.display_name, dollars(bill.amount)))
     if bill.isd_differs:
         messages.warning(request, isd_now_differs(bill))
     return HttpResponseRedirect(reverse('finance:multibill-detail', args=(bill.pk,)))
@@ -908,11 +908,11 @@ def multibill_update_total(request, pk):
     refused = _refuse_change(request, bill)
     if refused:
         return refused
-    before = money(bill.amount)
+    before = dollars(bill.amount)
     set_revision_comment("Recalculated the total", None)
     if bill.recalculate():
         messages.success(request, "%s now comes to %s; it was %s."
-                         % (bill.display_name, money(bill.amount), before))
+                         % (bill.display_name, dollars(bill.amount), before))
         if bill.isd_differs:
             messages.warning(request, isd_now_differs(bill))
     else:
