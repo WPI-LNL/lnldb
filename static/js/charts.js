@@ -42,13 +42,11 @@
        Chart.js 2.x paints its tooltip onto the canvas, so it can never be
        wider than the canvas it belongs to. The doughnuts here are 150px wide
        and their labels are things like "Supplies - Personal Protection
-       Equipment (PPE): $1,234.56 (12.3%)", so the text simply ran off the edge
+       Equipment (PPE): $1,234.56 (12.3%)", so the text ran off the edge
        and was clipped.
 
-       Rendering it as one absolutely-positioned element on <body> instead
-       costs nothing and removes the constraint entirely: it is laid out by the
-       browser, sized by its own content, and clamped to the viewport so it
-       cannot run off any edge either. */
+       So it is one absolutely positioned element on <body> instead, sized by
+       its content and kept inside the viewport. */
 
     var tipEl = null;
 
