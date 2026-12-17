@@ -1386,8 +1386,8 @@ class InternalServiceDeliveryPayeeTests(TestCase):
         txn = WorkdayTransaction.objects.create(
             operational_transaction='Expense Report: 25085678-EXP',
             accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('-36.71'),
-            employee='Dillan Agarwalla', memo='Mic stand parts')
-        self.assertEqual(txn.payee, 'Dillan Agarwalla')
+            employee='Pat Example', memo='Mic stand parts')
+        self.assertEqual(txn.payee, 'Pat Example')
 
     def test_a_journal_entry_says_so(self):
         txn = WorkdayTransaction.objects.create(

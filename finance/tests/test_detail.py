@@ -675,30 +675,30 @@ class RefundRoutingTests(FinanceViewTestCase):
                          (fund('legacy'), category('consumables')))
 
     def test_a_refund_cannot_be_moved_off_its_purchase(self):
-        self.refund.fund_source = fund('legacy')
+        self.refund.fund_source = fund('sga_mandatory')
         self.refund.save()
         self.refund.refresh_from_db()
         self.assertEqual(self.refund.fund_source, fund('legacy'))
 
     def test_changing_the_purchase_moves_its_refunds(self):
-        self.purchase.fund_source = fund('legacy')
+        self.purchase.fund_source = fund('sga_mandatory')
         self.purchase.lnl_spend_category = category('repairs')
         self.purchase.save()
         self.refund.refresh_from_db()
         self.assertEqual((self.refund.fund_source, self.refund.lnl_spend_category),
-                         (fund('legacy'), category('repairs')))
+                         (fund('sga_mandatory'), category('repairs')))
 
     def test_the_bulk_bar_skips_a_refund_and_says_why(self):
-        response = self._bulk('fund_source', fund('legacy').pk, self.refund)
+        response = self._bulk('fund_source', fund('sga_mandatory').pk, self.refund)
         self.assertContains(response, '1 refund was skipped')
         self.refund.refresh_from_db()
         self.assertEqual(self.refund.fund_source, fund('legacy'))
 
     def test_a_refund_ticked_with_its_purchase_moves_with_it(self):
-        response = self._bulk('fund_source', fund('legacy').pk, self.purchase, self.refund)
+        response = self._bulk('fund_source', fund('sga_mandatory').pk, self.purchase, self.refund)
         self.assertNotContains(response, 'skipped')
         self.refund.refresh_from_db()
-        self.assertEqual(self.refund.fund_source, fund('legacy'))
+        self.assertEqual(self.refund.fund_source, fund('sga_mandatory'))
 
     def test_the_bulk_bar_skips_a_refund_for_a_spend_category_too(self):
         self._bulk('lnl_spend_category', category('repairs').pk, self.refund)
@@ -715,7 +715,7 @@ class RefundRoutingTests(FinanceViewTestCase):
         self.client.post(reverse('finance:entry-detail', args=[self.refund.pk]), {
             'amount': '40.00', 'effective_date': self.refund.effective_date.isoformat(),
             'description': 'Tape back', 'refund_of': str(self.purchase.pk),
-            'fund_source': str(fund('legacy').pk)})
+            'fund_source': str(fund('sga_mandatory').pk)})
         self.refund.refresh_from_db()
         self.assertEqual(self.refund.description, 'Tape back')
         self.assertEqual(self.refund.fund_source, fund('legacy'))
