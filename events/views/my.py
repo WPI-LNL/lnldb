@@ -127,7 +127,7 @@ def hours_list(request, eventid):
 
     event = chief_event(user, eventid)
     if event is None:
-        return HttpResponse("You must not have cc'd this event, or it's closed")
+        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
     context['event'] = event
     # The one-person form only works for pre-2019 events; newer ones add hours on
     # the crew form, which takes one person as well as many (#582).
@@ -173,7 +173,7 @@ def hours_edit(request, eventid, userid):
     user = request.user
     event = chief_event(user, eventid)
     if event is None:
-        return HttpResponse("You must not have cc'd this event, or it's closed")
+        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
 
     # Someone with hours in two categories has two rows, so the link says which one (?row=).
     rows = Hours.objects.filter(event=event, user_id=userid)
@@ -205,7 +205,7 @@ def hours_bulk(request, eventid):
     user = request.user
     event = chief_event(user, eventid)
     if event is None:
-        return HttpResponse("You must not have cc'd this event, or it's closed")
+        raise PermissionDenied("You aren't a crew chief of this event, or it's closed.")
     context['msg'] = "Bulk hours entry"
 
     context['event'] = event

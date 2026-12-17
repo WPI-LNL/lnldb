@@ -234,9 +234,21 @@ class PdfViewTest(TestCase):
 
     def test_pdf_multi_asks_what_each_workorder_asks(self):
         url = reverse('events:pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)])
+        type(self.e3).objects.filter(pk__in=[self.e3.pk, self.e4.pk]).update(visibility='members')
         self.log_in_with('view_event')
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.log_in_with('view_event_reports')
+        self.log_in_with('view_events', 'view_event_reports')
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_a_hidden_events_workorder_is_only_for_those_who_may_see_the_event(self):
+        """A member may read the workorders of listed events, but a hidden event's only with ``view_hidden_event``."""
+        type(self.e3).objects.filter(pk=self.e3.pk).update(visibility='officers')
+        url = reverse('events:pdf', args=[self.e3.pk])
+        self.log_in_with('view_events', 'view_event_reports')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        multi = reverse('events:pdf-multi', args=["%s,%s" % (self.e3.pk, self.e4.pk)])
+        self.assertEqual(self.client.get(multi).status_code, 403)
+        self.log_in_with('view_events', 'view_event_reports', 'view_hidden_event')
         self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_bill_pdf_multi_asks_what_each_bill_asks(self):

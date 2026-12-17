@@ -30,6 +30,7 @@ from pypdf import PdfWriter
 
 from events import crew
 from events.models import Category, BaseEvent, Event2019, ExtraInstance, Quote
+from events.visibility import can_view
 from projection.models import PITLevel, Projectionist
 
 
@@ -168,8 +169,9 @@ def generate_projection_pdf(request):
 
 
 def check_can_view_workorder(user, event):
-    """Refuse (403) anyone who may not see this event's workorder."""
-    if not user.has_perm('events.view_event_reports', event):
+    """Refuse (403) anyone who may not see this event's workorder: it shows what the event's page shows, so a hidden
+    event's needs ``view_hidden_event`` or a tie to it too (``events.visibility.can_view``)."""
+    if not user.has_perm('events.view_event_reports', event) or not can_view(user, event):
         raise PermissionDenied
 
 

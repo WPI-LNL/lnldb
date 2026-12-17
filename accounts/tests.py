@@ -961,6 +961,11 @@ class OnboardingTestCase(ViewTestCase):
         self.assertOk(self.client.get(reverse("home")))
 
     def test_onboarding_forms(self):
+        # Someone signed out is sent to log in, not shown an error
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("accounts:onboarding-wizard")).status_code, 302)
+        self.client.force_login(self.user)
+
         # Check that forms in wizard handle data properly
         self.assertOk(self.client.get(reverse("accounts:onboarding-wizard")))
 

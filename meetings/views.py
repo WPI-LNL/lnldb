@@ -365,8 +365,10 @@ def mkccnotice(request, mtg_id):
 
 @login_required
 def download_invite(request, mtg_id):
-    """ Generate and download an ics file """
+    """The meeting as a calendar file, for whoever may open the meeting's page."""
     meeting = get_object_or_404(Meeting, pk=mtg_id)
+    if not request.user.has_perm('meetings.view_mtg', meeting):
+        raise PermissionDenied
     invite = generate_ics([meeting], None)
 
     response = HttpResponse(invite, content_type="text/calendar")

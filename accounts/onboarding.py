@@ -205,7 +205,7 @@ def new_member_welcome(request):
     return render(request, 'onboarding.html', context)
 
 
-class OnboardingWizard(SessionWizardView, LoginRequiredMixin):
+class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
     """The new member wizard: their details, contact information and, if they ask for texts, a code sent to their
     phone to check the number."""
     template_name = 'onboarding.html'

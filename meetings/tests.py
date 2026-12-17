@@ -291,6 +291,9 @@ class MeetingsViewTest(ViewTestCase):
                              reverse("meetings:detail", args=[self.meeting.pk]) + "#emails")
 
     def test_download_invite(self):
+        # Only for those who may open the meeting
+        self.assertOk(self.client.get(reverse("meetings:invite", args=[self.meeting.pk])), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_mtg"))
         resp = self.client.get(reverse("meetings:invite", args=[self.meeting.pk]))
         self.assertEqual(resp.get('Content-Disposition'), "attachment; filename=invite.ics")
 

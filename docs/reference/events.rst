@@ -629,7 +629,8 @@ which then stays. People tied to an event see its page whatever the visibility. 
 list, calendar, feeds and API, and stays on members' pages and calendar, marked as cancelled.
 
 ``visible_to(user, events)`` filters a list, ``public(events)`` is what a page with no login may show, and
-``can_view(user, event)`` is the rule for one event's page. ``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
+``can_view(user, event)`` is the rule for one event's page, and for anything that shows the same details, such as
+its calendar file and its workorder PDF (``pdfs.views.check_can_view_workorder``). ``events.event_view_sensitive`` is a different permission: it shows the internal notes, not hidden events.
 
 Pages
 -----
