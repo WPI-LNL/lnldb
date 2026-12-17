@@ -152,7 +152,7 @@ it with the tokens in both modes. flatpickr hides the real box, which still hold
 its own after it, written the site's way (*Thu, Aug 13, 2026*, *1:00 PM*) with a calendar or clock icon. A label for the
 real box is moved to the shown one. Typing works: ``8/13/2026``, ``Aug 13``, ``2026-08-13``, ``7:30 pm``, ``0915``;
 something that isn't a date keeps the one there was. A calendar's header is a plain title between two Bootstrap Icons
-chevrons (the year can be typed over), and it has *Clear* and *Today* at its foot. Phones (a coarse
+chevrons (the year can be typed over), its week starts on Monday as the Calendar tab's does, and it has *Clear* and *Today* at its foot. Phones (a coarse
 pointer) and pages without JavaScript keep the browser's own boxes. Rows a table adds after the page loads get it from
 ``formset:row-added``. A script that sets a date or time box's value must send ``change`` after it, or the shown box
 keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself.

@@ -203,6 +203,11 @@ class FrontEndTests(SimpleTestCase):
         self.assertLess(include.index('vendor/flatpickr-4.6.13/flatpickr.min.css'), include.index('css/lnl-theme.css'))
         self.assertLess(include.index('vendor/flatpickr-4.6.13/flatpickr.min.js'), include.index('js/lnl.js'))
         self.assertTrue(os.path.exists(os.path.join(REPO, 'static', 'vendor', 'flatpickr-4.6.13', 'LICENSE.md')))
+
+    def test_every_week_starts_on_monday(self):
+        for name, setting in (('lnl.js', 'firstDayOfWeek: 1'), ('lnl-calendar.js', 'firstDay: 1')):
+            with open(os.path.join(REPO, 'static', 'js', name), encoding='utf-8') as script:
+                self.assertIn(setting, script.read(), name)
         from helpers.widgets import NativeDateInput, NativeTimeInput
         self.assertIn('type="date"', NativeDateInput().render('day', None))
         self.assertIn('type="time"', NativeTimeInput().render('at', None))

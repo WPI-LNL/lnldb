@@ -534,6 +534,7 @@
     // names are the shown box's too: "Thu, Aug 13, 2026" needs the three letters.)
     var CALENDAR = {
         monthSelectorType: 'static',
+        locale: {firstDayOfWeek: 1},  // Monday, as on the calendars
         prevArrow: '<i class="bi bi-chevron-left" aria-hidden="true"></i>',
         nextArrow: '<i class="bi bi-chevron-right" aria-hidden="true"></i>'
     };
