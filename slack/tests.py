@@ -4,6 +4,8 @@ import json
 import time
 import zoneinfo
 import logging
+from unittest import mock
+
 from django.test import TestCase, override_settings
 from data.tests.util import ViewTestCase
 from django.utils import timezone
@@ -11,7 +13,7 @@ from django.shortcuts import reverse
 
 from events.tests.generators import LeadFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
 from events.models import ServiceInstance
-from . import views
+from . import api, views
 from .templatetags import slack
 
 
@@ -78,6 +80,18 @@ class SlackAPITests(ViewTestCase):
     def test_everything_is_refused_until_the_secret_is_set(self):
         validation_info = {"type": "url_verification", "challenge": "abc"}
         self.assertOk(signed_post(self.client, validation_info, secret='anything'), 403)
+
+
+class UnreachableTests(ViewTestCase):
+    @override_settings(SLACK_TOKEN='token')
+    def test_pages_do_without_slack(self):
+        with mock.patch('slack_sdk.WebClient.api_call', side_effect=TimeoutError('timed out')):
+            self.assertIsNone(api.lookup_user('pat@example.test'))
+            self.assertIsNone(api.check_presence('U1'))
+            for answer in (api.user_profile('U1'), api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
+                           api.slack_post('U1', text='Hello')):
+                self.assertFalse(answer['ok'])
+            self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
 
 
 class SlackTemplateTags(TestCase):

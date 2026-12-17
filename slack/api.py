@@ -15,12 +15,21 @@ from . import views
 
 logger = logging.getLogger(__name__)
 
+#: How many seconds to wait for Slack. Several pages ask it something while someone waits for them.
+TIMEOUT = 5
+
+
+def _unreachable():
+    """What a call answers when Slack can't be reached or takes too long. No page depends on Slack, so it is logged."""
+    logger.warning("Slack could not be reached", exc_info=True)
+    return {'ok': False, 'error': 'unreachable'}
+
 
 # Calls to Slack.
 
 def delete_file(id):
     """Delete a file from Slack."""
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     response = client.files_delete(file=id)
     return response['ok']
@@ -37,7 +46,7 @@ def load_channels(archived=False):
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.conversations_list(exclude_archived=not archived)
@@ -49,8 +58,9 @@ def load_channels(archived=False):
 
         return {'ok': True, 'channels': channels}
     except SlackApiError as e:
-        assert e.response['ok'] is False
         return e.response
+    except OSError:
+        return _unreachable()
 
 
 def channel_info(channel_id):
@@ -64,14 +74,16 @@ def channel_info(channel_id):
     if not settings.SLACK_TOKEN:
         return None
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.conversations_info(channel=channel_id)
         assert response['ok'] is True
         return response['channel']
-    except SlackApiError as e:
-        assert e.response['ok'] is False
+    except SlackApiError:
+        return None
+    except OSError:
+        _unreachable()
         return None
 
 
@@ -85,15 +97,16 @@ def join_channel(channel):
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.conversations_join(channel=channel)
         assert response['ok'] is True
         return {'ok': response['ok']}
     except SlackApiError as e:
-        assert e.response['ok'] is False
         return e.response
+    except OSError:
+        return _unreachable()
 
 
 def upload(attachment, filename, title=None, message=None, channels=None):
@@ -111,7 +124,7 @@ def upload(attachment, filename, title=None, message=None, channels=None):
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
     client.timeout = 600
 
     try:
@@ -123,8 +136,9 @@ def upload(attachment, filename, title=None, message=None, channels=None):
         assert response['ok'] is True
         return {'ok': True, 'file': response['file']}
     except SlackApiError as e:
-        assert e.response['ok'] is False
         return e.response
+    except OSError:
+        return _unreachable()
 
 
 def slack_post(channel, thread=None, text=None, content=None, username=None, icon_url=None, attachment=None):
@@ -147,7 +161,7 @@ def slack_post(channel, thread=None, text=None, content=None, username=None, ico
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     if attachment:
         filename = attachment['filepath'].split('/')[-1]
@@ -163,8 +177,9 @@ def slack_post(channel, thread=None, text=None, content=None, username=None, ico
             assert response['ok'] is True
             return {'ok': True, 'message': response['message']}
         except SlackApiError as e:
-            assert e.response['ok'] is False
             return e.response
+        except OSError:
+            return _unreachable()
     elif text:
         try:
             if username:
@@ -175,8 +190,9 @@ def slack_post(channel, thread=None, text=None, content=None, username=None, ico
             assert response['ok'] is True
             return {'ok': True, 'message': response['message']}
         except SlackApiError as e:
-            assert e.response['ok'] is False
             return e.response
+        except OSError:
+            return _unreachable()
     elif not content and not text:
         return {'ok': False, 'error': 'no_text'}
 
@@ -193,15 +209,16 @@ def user_add(channel, users):
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.conversations_invite(channel=channel, users=users)
         assert response['ok'] is True
         return {'ok': response['ok']}
     except SlackApiError as e:
-        assert e.response['ok'] is False
         return e.response
+    except OSError:
+        return _unreachable()
 
 
 def user_kick(channel, user):
@@ -216,15 +233,16 @@ def user_kick(channel, user):
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.conversations_kick(channel=channel, user=user)
         assert response['ok'] is True
         return {'ok': response['ok']}
     except SlackApiError as e:
-        assert e.response['ok'] is False
         return e.response
+    except OSError:
+        return _unreachable()
 
 
 def user_profile(user_id):
@@ -238,15 +256,16 @@ def user_profile(user_id):
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.users_info(user=user_id)
         assert response['ok'] is True
         return response
     except SlackApiError as e:
-        assert e.response['ok'] is False
         return e.response
+    except OSError:
+        return _unreachable()
 
 
 def lookup_user(email):
@@ -260,14 +279,16 @@ def lookup_user(email):
     if not settings.SLACK_TOKEN:
         return None
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.users_lookupByEmail(email=email)
         assert response['ok'] is True
         return response['user']['id']
-    except SlackApiError as e:
-        assert e.response['ok'] is False
+    except SlackApiError:
+        return None
+    except OSError:
+        _unreachable()
         return None
 
 
@@ -282,7 +303,7 @@ def check_presence(user):
     if not settings.SLACK_TOKEN:
         return None
 
-    client = WebClient(token=settings.SLACK_TOKEN)
+    client = WebClient(token=settings.SLACK_TOKEN, timeout=TIMEOUT)
 
     try:
         response = client.users_getPresence(user=user)
@@ -291,8 +312,10 @@ def check_presence(user):
             return True
         else:
             return False
-    except SlackApiError as e:
-        assert e.response['ok'] is False
+    except SlackApiError:
+        return None
+    except OSError:
+        _unreachable()
         return None
 
 
