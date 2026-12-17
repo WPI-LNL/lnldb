@@ -224,7 +224,7 @@
             if (raw.stage && !ticked(raw.stage)) { return false; }
             var chief = box('needs-chief');
             if (chief && chief.checked && !raw.needsChief) { return false; }
-            return side === 'only' ? !!raw.projection : side !== 'hide' || raw.projection !== 'only';
+            return side === 'only' ? !!raw.projection : side !== 'hide' || !raw.projection;
         }
 
         // Day cells and a list's day headings: the rows of every view but Week.

@@ -2,16 +2,16 @@
 {% load lnldb_tags %}
 {% load projection_marks %}
 {% comment %}
-    The events with projection. Every row here has the purple bar, because that is
+    The movies (events.models.HAS_PROJECTION). Every row here has the purple bar, because that is
     what it means on every other list of events.
 {% endcomment %}
 {% block title %}{{ h2 }} | Lens and Lights at WPI{% endblock %}
-{% block page_sub %}{% if events %}{{ events.paginator.count }} event{{ events.paginator.count|pluralize }} with projection{% endif %}{% endblock %}
+{% block page_sub %}{% if events %}{{ events.paginator.count }} movie{{ events.paginator.count|pluralize }}{% endif %}{% endblock %}
 
 {% block page %}
 {% if not events %}
     <p class="lnl-empty-state">
-        {% if past %}No events with projection are over yet.{% else %}No events with projection are coming up.{% if perms.projection.add_bulk_events %}
+        {% if past %}No movies are over yet.{% else %}No movies are coming up.{% if perms.projection.add_bulk_events %}
         <a href="{% url 'projection:add-movies' %}">Add a term's movies</a>{% endif %}{% endif %}
     </p>
 {% else %}

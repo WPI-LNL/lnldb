@@ -19,7 +19,7 @@ from django.utils import timezone
 from reversion.models import Revision
 
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, Category, ServiceInstance, StatusChange
+from events.models import BaseEvent, Category, EventKind, ServiceInstance, StatusChange
 from events.tests.generators import mark, Event2019Factory, OrgFactory, ServiceFactory, UserFactory
 from events.models import EventArbitrary
 from finance import billing
@@ -37,6 +37,10 @@ def days_ago(days):
 def evening(day):
     """ 7pm on ``day``, local time, so it is that day wherever it is read. """
     return timezone.make_aware(datetime.datetime(day.year, day.month, day.day, 19, 0))
+
+
+def movie():
+    return EventKind.for_purpose(EventKind.Purpose.MOVIE)
 
 
 def show(name, client=None, reviewed_days_ago=3, start=None, **extra):
@@ -307,26 +311,24 @@ class FilterTests(TestCase):
         self.assertEqual([found.name for found in billing.filter_items(items, fiscal_year=2026)], ['Spring show'])
         self.assertEqual(len(billing.filter_items(items)), 2)
 
-    def test_projection_is_film_showings(self):
+    def test_projection_is_the_movies(self):
         projection = Category.objects.create(name='Projection', is_projection=True)
         lighting = Category.objects.create(name='Lighting')
-        film = show('Film')
+        film = show('Film', kind=movie())
         concert = show('Concert with a screen')
-        plain = show('Talk')
+        quad = show('Movie on the quad')  # an Event that books projection: Event Production's
         ServiceInstance.objects.create(service=ServiceFactory.create(category=projection), event=film)
         ServiceInstance.objects.create(service=ServiceFactory.create(category=projection), event=concert)
         ServiceInstance.objects.create(service=ServiceFactory.create(category=lighting), event=concert)
+        ServiceInstance.objects.create(service=ServiceFactory.create(category=projection), event=quad)
         items = billing.billing_items()
         self.assertEqual([found.name for found in billing.filter_items(items, is_projection=True)], ['Film'])
         self.assertEqual(sorted(found.name for found in billing.filter_items(items, is_projection=False)),
-                         ['Concert with a screen', 'Talk'])
-        self.assertEqual(billing.projection_event_ids([plain.pk]), set())
+                         ['Concert with a screen', 'Movie on the quad'])
+        self.assertEqual(billing.projection_event_ids([quad.pk]), set())
 
     def test_a_multibill_is_projections_when_every_event_on_it_is(self):
-        projection = Category.objects.create(name='Projection', is_projection=True)
-        films = [show('Film %s' % n) for n in (1, 2)]
-        for film in films:
-            ServiceInstance.objects.create(service=ServiceFactory.create(category=projection), event=film)
+        films = [show('Film %s' % n, kind=movie()) for n in (1, 2)]
         multibill(films)
         self.assertEqual(len(billing.filter_items(billing.billing_items(), is_projection=True)), 1)
         films.append(show('Talk'))

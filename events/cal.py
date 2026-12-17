@@ -40,7 +40,7 @@ from django_ical.views import ICalFeed
 from accounts.models import UserPreferences
 from events import entries, terms
 from events.lists import needs_chief
-from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection, projection_only_events
+from events.models import BaseEvent, CalendarNote, EventGroup, EventOccurrence, events_with_projection
 from events.states import LOCKED, OFF, UNDECIDED as UNDECIDED_STATES, State
 from events.visibility import Visibility, public
 from helpers.mixins import LoginRequiredMixin
@@ -321,14 +321,13 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
     group's when the event is in one, so the calendar can mark them as one. A part carries its own name and its event's,
     an event how many parts it shows, and the tooltip starts with what each goes with. A meeting is named by its type.
 
-    For the partition switch an event and its parts say ``projection``: ``only`` for nothing but projection, ``also``
-    beside other services, left out for none (``projection_filter``'s two sides). Each says its
+    For the partition switch a movie and its parts say ``projection`` (``projection_filter``'s Projection side; every
+    other event is Event Production's). Each says its
     ``stage``, which the Events menu ticks, and a meeting its ``meetingType``, its box in the Meetings menu. On the public
     calendar a meeting links nowhere, as its page is for members."""
     ids = [entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
            if isinstance(entry, (BaseEvent, EventOccurrence))]
     films = events_with_projection(ids)
-    alone = projection_only_events(films)
     parts = dict(EventOccurrence.objects.filter(event__in=ids, display_on_cal=True).order_by()
                  .values_list('event').annotate(Count('pk')))
     groups = {} if public else dict(EventGroup.objects.filter(events__in=ids).values_list('pk', 'name').distinct())
@@ -378,7 +377,7 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
             if event.pk in wanting:
                 out[-1]['needsChief'] = True
             if event.pk in films:
-                out[-1]['projection'] = 'only' if event.pk in alone else 'also'
+                out[-1]['projection'] = True
             if event.group_id in groups:
                 out[-1]['groupName'] = groups[event.group_id]
             if entry is not event:

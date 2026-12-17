@@ -7,8 +7,8 @@ and their requests for the next level. It also lists the film showings and adds 
 How it works
 ------------
 
-- **Movies** (``views.movies``) lists the events with projection, upcoming or past, on the same rule as the event
-  list's *Projection* choice: a movie, booked service or not, or any event with a projection service. It needs
+- **Movies** (``views.movies``) lists the movies, upcoming or past, on the same rule as the event list's *Projection*
+  choice: the kind, whatever services are booked. An Event with a projection service isn't one. It needs
   ``events.view_events``. The events themselves belong to ``events``.
 - A **projectionist** (``Projectionist``) is a member with a licence number and expiry. A licence within
   ``EXPIRY_WARNING_DAYS`` (30) of expiring shows as expiring.

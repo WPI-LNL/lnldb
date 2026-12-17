@@ -254,15 +254,19 @@ class KindAdminTests(ViewTestCase):
         rental = Event2019.objects.get(pk=rental.pk)
         self.assertEqual((rental.kind.name, rental.visibility), ('Rental', 'members'))
 
-    def test_mixed_projection(self):
+    def test_an_event_that_books_projection_may_be_a_movie(self):
         film = ServiceFactory.create(category__is_projection=True)
         concert = Event2019Factory.create(event_name='Concert with a screen')
         for service in (film, ServiceFactory.create()):
             ServiceInstanceFactory.create(event=concert, service=service)
         ServiceInstanceFactory.create(event=Event2019Factory.create(event_name='Just a film'), service=film)
+        ServiceInstanceFactory.create(event=Event2019Factory.create(event_name='A real movie', kind=kind('Movie')), service=film)
+        Event2019Factory.create(event_name='No projection')
         page = self.client.get(self.url + '?looks_like=mixed')
         self.assertContains(page, 'Concert with a screen')
-        self.assertNotContains(page, 'Just a film')
+        self.assertContains(page, 'Just a film')
+        self.assertNotContains(page, 'A real movie')  # already one
+        self.assertNotContains(page, 'No projection')
 
 
 class ActivityTests(TestCase):

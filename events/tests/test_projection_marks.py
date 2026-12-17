@@ -1,4 +1,5 @@
-"""The purple bar on events with projection, and the event list's partition switch (DESIGN.md, "The two sides")."""
+"""The purple bar on movies, and the event list's partition switch (DESIGN.md, "The two sides"). Every movie is projection
+and nothing else is, whatever services an event books (docs/plans/projection-by-kind.md)."""
 import json
 
 from django.contrib.auth.models import Permission
@@ -7,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from data.tests.util import ViewTestCase
-from ..models import BaseEvent, Category, Projection, events_with_projection, projection_filter
+from ..models import BaseEvent, Category, EventKind, Projection, events_with_projection, projection_filter
 from .generators import clear_academic_calendar, LeadFactory, Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 
 BAR = 'lnl-row-projection'
@@ -21,28 +22,31 @@ class ProjectionMarksTests(ViewTestCase):
         sound = Category.objects.get_or_create(name='Sound')[0]
         self.film_service = ServiceFactory.create(category=film)
         self.sound_service = ServiceFactory.create(category=sound)
-        self.film = self.event('Invented Film', self.film_service)
+        self.film = self.event('Invented Film', self.film_service, kind=EventKind.for_purpose(EventKind.Purpose.MOVIE))
+        # An Event that books projection, such as a movie on the quad run as an event: Event Production's
         self.mixed = self.event('Invented Gala', self.film_service, self.sound_service)
         self.concert = self.event('Invented Concert', self.sound_service)
         for codename in ('view_events', 'approve_event', 'view_hidden_event', 'view_test_event'):
             self.user.user_permissions.add(Permission.objects.get(codename=codename))
 
     @staticmethod
-    def event(name, *services):
+    def event(name, *services, **values):
         start = timezone.now() + timezone.timedelta(days=1)
         event = Event2019Factory.create(event_name=name, approved=True, datetime_start=start,
-                                        datetime_end=start + timezone.timedelta(hours=2))
+                                        datetime_end=start + timezone.timedelta(hours=2), **values)
         for service in services:
             ServiceInstanceFactory.create(event=event, service=service)
         return event
 
-    def test_any_projection_service_counts(self):
-        old = EventFactory.create(event_name='Old Film')
-        old.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
-                                                   category=self.film_service.category)
-        old.save()
-        ids = [self.film.pk, self.mixed.pk, self.concert.pk, old.pk]
-        self.assertEqual(events_with_projection(ids), {self.film.pk, self.mixed.pk, old.pk})
+    def test_only_movies_count_whatever_their_services(self):
+        old = EventFactory.create(event_name='Old Film', kind=EventKind.for_purpose(EventKind.Purpose.MOVIE))
+        talk = EventFactory.create(event_name='Old Talk')  # a 2012 event that booked a projector
+        talk.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
+                                                    category=self.film_service.category)
+        talk.save()
+        ids = [self.film.pk, self.mixed.pk, self.concert.pk, old.pk, talk.pk]
+        self.assertEqual(events_with_projection(ids), {self.film.pk, old.pk})
+        self.assertEqual([event.has_projection for event in (self.film, self.mixed, old, talk)], [True, False, True, False])
 
     def test_nothing_to_ask_asks_nothing(self):
         with self.assertNumQueries(0):
@@ -52,16 +56,16 @@ class ProjectionMarksTests(ViewTestCase):
         template = Template('{% load projection_marks %}{% projection_rows rows as films %}'
                             '{% for row in rows %}[{{ row|projection_class:films }}]{% endfor %}')
         chief = LeadFactory.create(event=self.film, crew_chief=self.user)
-        rows = [self.film, self.concert, {'event': self.mixed}, chief, {'meeting': 1}]
+        rows = [self.film, self.concert, {'event': self.mixed}, chief, {'event': self.film}, {'meeting': 1}]
         with self.assertNumQueries(1):
             drawn = template.render(Context({'rows': rows}))
-        self.assertEqual(drawn, '[%s][][%s][%s][]' % (BAR, BAR, BAR))
+        self.assertEqual(drawn, '[%s][][][%s][%s][]' % (BAR, BAR, BAR))
 
     def test_the_list_marks_events_with_projection(self):
         response = self.client.get('/db/events/?status=upcoming&projection=show', follow=True)
         self.assertContains(response, 'Invented Concert')
-        self.assertContains(response, BAR, count=2)
-        self.assertContains(response, '(Projection)', count=2)
+        self.assertContains(response, BAR, count=1)
+        self.assertContains(response, '(Projection)', count=1)
 
     def test_the_switch_uses_finances_words_and_colours(self):
         for choice, words, colour in (('show', 'All', None), ('hide', 'Event Production', 'is-event'),
@@ -75,7 +79,7 @@ class ProjectionMarksTests(ViewTestCase):
     def test_projection_shows_the_marked_events_and_event_production_drops_films(self):
         only = self.client.get('/db/events/?status=upcoming&projection=only', follow=True)
         self.assertContains(only, 'Invented Film')
-        self.assertContains(only, 'Invented Gala')
+        self.assertNotContains(only, 'Invented Gala')
         self.assertNotContains(only, 'Invented Concert')
         hide = self.client.get('/db/events/?status=upcoming&projection=hide', follow=True)
         self.assertNotContains(hide, 'Invented Film')
@@ -86,9 +90,9 @@ class ProjectionMarksTests(ViewTestCase):
         # The feed sends both sides, whatever the switch says, and marks each event for lnl-calendar.js to keep to one
         rows = json.loads(self.client.get(reverse('cal:api-everything'), {'show': 'event,undecided', 'projection': 'only'}).content)
         sides = {row['title']: row.get('projection') for row in rows}
-        self.assertEqual((sides['Invented Film'], sides['Invented Gala'], sides['Invented Concert']), ('only', 'also', None))
+        self.assertEqual((sides['Invented Film'], sides['Invented Gala'], sides['Invented Concert']), (True, None, None))
         # The script's rule (kept() in lnl-calendar.js) leaves the same events as the event list's switch
-        for choice, keeps in (('only', lambda side: side is not None), ('hide', lambda side: side != 'only')):
+        for choice, keeps in (('only', lambda side: bool(side)), ('hide', lambda side: not side)):
             chosen = projection_filter(BaseEvent.objects.filter(event_name__in=sides), choice)
             self.assertEqual({name for name, side in sides.items() if keeps(side)},
                              set(chosen.values_list('event_name', flat=True)), choice)

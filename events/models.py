@@ -692,12 +692,14 @@ class BaseEvent(PolymorphicModel):
 
     @property
     def is_movie(self):
-        """A movie is projection whether or not a service is booked: LNL's own showings book none."""
+        """Whether its kind is a movie. Every movie is projection, whether or not a service is booked (LNL's own showings
+        book none), and nothing else is."""
         return self.kind.purpose == EventKind.Purpose.MOVIE
 
     @property
     def has_projection(self):
-        assert False, 'You did not implement has_projection in your subclass!'
+        """Whether it is on Projection's side: a movie, whatever services it books (``HAS_PROJECTION``)."""
+        return self.is_movie
 
     @property
     def eventservices(self):
@@ -760,23 +762,21 @@ class BaseEvent(PolymorphicModel):
         ordering = ['-datetime_start']
 
 
-#: Events with a projection service, whatever else is booked on them, and movies, because LNL's own book no service.
-HAS_PROJECTION = (Q(serviceinstance__service__category__is_projection=True) | Q(Event___projection__isnull=False)
-                  | Q(kind__purpose=EventKind.Purpose.MOVIE))
-#: Events with any service that isn't projection.
-HAS_OTHER_SERVICE = (Q(serviceinstance__service__category__is_projection=False) | Q(Event___lighting__isnull=False)
-                     | Q(Event___sound__isnull=False) | Q(Event___otherservices__category__is_projection=False))
+#: Projection's side of the partition: the movies. Every movie is projection and nothing else is, whatever services an
+#: event books (docs/plans/projection-by-kind.md). The kind's purpose is set in the admin.
+HAS_PROJECTION = Q(kind__purpose=EventKind.Purpose.MOVIE)
+#: Events that book a projection service. Not a side of the partition: what the admin's "Looks like another kind" and
+#: the cleanup after the deploy look through for events that may be movies.
+BOOKS_PROJECTION = Q(serviceinstance__service__category__is_projection=True) | Q(Event___projection__isnull=False)
 
 
 def projection_filter(events, choice):
-    """The partition switch on event lists and calendars. ``hide`` (Event Production) leaves out events that are only
-    projection, and ``only`` (Projection) keeps every event with projection. Anything else keeps all."""
-    with_projection = BaseEvent.objects.filter(HAS_PROJECTION)
+    """The partition switch on event lists and calendars: ``only`` (Projection) keeps the movies and ``hide`` (Event
+    Production) everything else, so every event is on one side. Anything else keeps all."""
     if choice == 'only':
-        return events.filter(pk__in=with_projection.values('pk'))
+        return events.filter(HAS_PROJECTION)
     if choice == 'hide':
-        mixed = BaseEvent.objects.filter(HAS_OTHER_SERVICE)
-        return events.exclude(Q(pk__in=with_projection.values('pk')) & ~Q(pk__in=mixed.values('pk')))
+        return events.exclude(HAS_PROJECTION)
     return events
 
 
@@ -788,19 +788,11 @@ def with_bills(events):
 
 
 def events_with_projection(event_ids):
-    """Of these events, the ids of those with projection (``HAS_PROJECTION``), whatever else is booked on them. One query
-    for a whole list, where ``has_projection`` asks about one event at a time."""
+    """Of these events, the ids of those on Projection's side, the movies (``HAS_PROJECTION``). One query for a whole
+    list, where ``has_projection`` asks about one event at a time."""
     if not event_ids:
         return set()
     return set(BaseEvent.objects.filter(pk__in=event_ids).filter(HAS_PROJECTION).values_list('pk', flat=True))
-
-
-def projection_only_events(event_ids):
-    """Of these events, the ids of those with projection and no other service, as a movie is."""
-    if not event_ids:
-        return set()
-    mixed = BaseEvent.objects.filter(pk__in=event_ids).filter(HAS_OTHER_SERVICE).values_list('pk', flat=True)
-    return events_with_projection(event_ids) - set(mixed)
 
 
 # do not use ignore_duplicates=True because it does not follow relations
@@ -1021,10 +1013,6 @@ class Event(BaseEvent):
     def categories(self):
         return {service.category for service in self.eventservices}
 
-    @property
-    def has_projection(self):
-        return self.is_movie or self.projection is not None
-
     class Meta:
         verbose_name = '2012 Event'
 
@@ -1093,11 +1081,6 @@ class Event2019(BaseEvent):
                                                     editable=False)
 
     is_sga_funded = models.BooleanField(default=False, verbose_name="Is SGA-funded", help_text="Whether or not this event is fully funded by SGA and the client should be charged $0.")
-
-    @property
-    def has_projection(self):
-        """True for a movie, or if a Projection service is booked. The same rule as ``HAS_PROJECTION``."""
-        return self.is_movie or self.serviceinstance_set.filter(service__category__is_projection=True).exists()
 
     @property
     def eventservices(self):

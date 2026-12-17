@@ -13,7 +13,7 @@ from emails.generators import SurveyEmailGenerator
 from events import checkin, office_hours as officehours, reports, surveys
 from events.live25 import LookupFailed, find_event_id
 from events.models import (BaseEvent, CrewAttendanceRecord, Event2019, Hours, ReportReminder,
-                           get_host, projection_only_events)
+                           get_host, events_with_projection)
 from events.reminders import remind
 from events.states import OVER, State
 from events.tell import line_about, tell_exec_now, tell_hp_now, tell_now
@@ -121,8 +121,8 @@ def close_check_ins():
 @daily('events-with-no-lead', hour=8)
 def no_lead():
     """Every day, the confirmed events in the next week that are missing a crew chief: none at all, a department they
-    book that no chief covers, or one still wanted (``events.lists.needs_chief``). Movies and other events with only
-    projection go to the Head Projectionist's list, the rest to the VP's. An event is listed each day until it has the
+    book that no chief covers, or one still wanted (``events.lists.needs_chief``). Movies go to the Head
+    Projectionist's list, the rest to the VP's. An event is listed each day until it has the
     chiefs it needs."""
     from events.crew import chief_gaps
     from events.lists import needs_chief
@@ -132,7 +132,7 @@ def no_lead():
         datetime_start__date__lte=timezone.localdate() + datetime.timedelta(days=7))).order_by('datetime_start'))
     if not events:
         return ''
-    projection = projection_only_events([event.pk for event in events])
+    projection = events_with_projection([event.pk for event in events])
     for send, these in ((tell_exec_now, [event for event in events if event.pk not in projection]),
                         (tell_hp_now, [event for event in events if event.pk in projection])):
         if these:

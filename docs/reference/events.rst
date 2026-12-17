@@ -214,8 +214,7 @@ row. Filling a row, from here or anywhere else, closes the asking. The board is 
 screen for a general body meeting, and names nobody.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
-which departments ("no Sound chief"): movies, and anything else with only projection, to the Head Projectionist's list,
-the rest to the VP list. An event is listed each day until it has the chiefs it needs.
+which departments ("no Sound chief"): movies to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
 
 **Where someone is expected** is worked out once, in ``crew.calls_of``: their crew rows and what they signed up for, from
 their call time, their parts of the event, or its first part. *My calls* and their calendar feed both show it.
@@ -640,8 +639,8 @@ Pages
    * - ``/db/events/``
      - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``). ``?view=calendar``, from old
        links, opens the Calendar page with the same list; the list itself has no calendar. Old per-status addresses redirect here.
-       ``?projection=`` picks a side: ``hide`` (Event Production) leaves out events that are only projection,
-       ``only`` (Projection) shows every event with projection, and the choice is remembered in a cookie.
+       ``?projection=`` picks a side: ``only`` (Projection) shows the movies, ``hide`` (Event Production) the rest,
+       and the choice is remembered in a cookie.
      - ``views/list.py``
    * - ``/db/events/view/<id>/``
      - The event page (template ``uglydetail.html``)
@@ -681,9 +680,11 @@ Pages
      - Home: what the person can act on, built from sections
      - ``views/indices.py``, ``home.py``
 
-Every list marks an event with projection, which is a movie or anything with a projection service
-(``models.HAS_PROJECTION``; LNL's own movies book no service), with a purple bar at its left
-(``models.events_with_projection``), and so do the calendars.
+Every list marks a movie, which is what projection is (``models.HAS_PROJECTION``: the kind's purpose, whatever services
+are booked; LNL's own movies book none, and an Event with a projection service is Event Production's), with a purple
+bar at its left (``models.events_with_projection``), and so do the calendars. The Head Projectionist hears about edits to
+movies only. ``models.BOOKS_PROJECTION`` finds the Events that book a projection service, for the admin's *Looks like
+another kind* and the cleanup after the deploy (``docs/plans/projection-by-kind.md``).
 
 Each list is one entry in ``events/lists.py``: what it holds, who may open it, its columns and the dates it opens on. The
 list, the Calendar page showing that list, and Home all read that. ``EVENT_VIEWS`` in ``data/navigation.py`` draws the tab row, and a test

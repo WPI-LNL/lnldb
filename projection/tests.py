@@ -7,8 +7,8 @@ from events.tests.generators import (CategoryFactory, LeadFactory, Event2019Fact
                                      ServiceFactory, ServiceInstanceFactory, UserFactory)
 from events import pricing
 from events.crew import categories_on
-from events.models import (Organization, Event2019, Pricelist, Projection, ServicePrice, events_with_projection,
-                           projection_only_events)
+from events.models import (Organization, Event2019, EventKind, Pricelist, Projection, ServicePrice,
+                           events_with_projection)
 from django.utils import timezone
 from . import models, forms, views
 import datetime
@@ -465,7 +465,7 @@ class ProjViewTest(ViewTestCase):
         self.assertEqual(own.no_bill_needed.reason, 'lnl')
         # It has no service, and is projection all the same
         self.assertTrue(own.has_projection)
-        self.assertEqual((events_with_projection([own.pk]), projection_only_events([own.pk])), ({own.pk}, {own.pk}))
+        self.assertEqual(events_with_projection([own.pk]), {own.pk})
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'),
                                        Permission.objects.get(codename='view_hidden_event'))
         self.assertContains(self.client.get(reverse('projection:movies')), 'Dune')
@@ -666,7 +666,7 @@ class ProjViewTest(ViewTestCase):
 
 
 class MoviesTests(ViewTestCase):
-    """ Projection > Movies: the events with projection, upcoming or past. """
+    """ Projection > Movies: the movies, upcoming or past. Only movies are projection, whatever services an event books. """
 
     def setUp(self):
         super(MoviesTests, self).setUp()
@@ -675,9 +675,11 @@ class MoviesTests(ViewTestCase):
         self.url = reverse("projection:movies")
 
     def event(self, name, days, *services, **kwargs):
+        """A movie, unless ``kind`` says otherwise."""
         start = timezone.now() + datetime.timedelta(days=days)
         event = Event2019Factory.create(event_name=name, datetime_start=start, **{
-            'approved': True, 'datetime_end': start + datetime.timedelta(hours=3), **kwargs})
+            'approved': True, 'datetime_end': start + datetime.timedelta(hours=3),
+            'kind': EventKind.for_purpose(EventKind.Purpose.MOVIE), **kwargs})
         for service in services:
             ServiceInstanceFactory.create(event=event, service=service)
         return event
@@ -692,24 +694,26 @@ class MoviesTests(ViewTestCase):
     def test_needs_permission_to_view_events(self):
         self.assertOk(self.client.get(self.url), 403)
         self.allow('view_events')
-        self.assertContains(self.client.get(self.url), 'No events with projection are coming up.')
-        self.assertContains(self.client.get(self.url + '?when=past'), 'No events with projection are over yet.')
+        self.assertContains(self.client.get(self.url), 'No movies are coming up.')
+        self.assertContains(self.client.get(self.url + '?when=past'), 'No movies are over yet.')
 
-    def test_lists_every_event_with_projection_once(self):
+    def test_lists_every_movie_once(self):
         self.allow('view_events')
+        event = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
         self.event('Later Film', 9, self.film)
-        self.event('Gala With Film', 2, self.film, self.sound, self.film)
-        self.event('Concert', 3, self.sound)
-        self.event('On Now', 0, self.film)
+        self.event('Film With Sound', 2, self.film, self.sound, self.film)
+        self.event('Movie On The Quad', 2, self.film, kind=event)  # an Event that books projection isn't one
+        self.event('Concert', 3, self.sound, kind=event)
+        self.event('On Now', 0)  # LNL's own showings book no service
         self.event('Last Week', -7, self.film)
-        old = EventFactory.create(event_name='Old Film', approved=True,
+        old = EventFactory.create(event_name='Old Film', approved=True, kind=EventKind.for_purpose(EventKind.Purpose.MOVIE),
                                   datetime_start=timezone.now() - datetime.timedelta(days=900),
                                   datetime_end=timezone.now() - datetime.timedelta(days=899))
         old.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
                                                    category=self.film.category)
         old.save()
         old.crew_chief.add(self.user)
-        self.assertEqual(self.names(), ['On Now', 'Gala With Film', 'Later Film'])
+        self.assertEqual(self.names(), ['On Now', 'Film With Sound', 'Later Film'])
         self.assertEqual(self.names('?when=past'), ['Last Week', 'Old Film'])
         self.assertContains(self.client.get(self.url + '?when=past'), str(self.user))
 
@@ -719,8 +723,9 @@ class MoviesTests(ViewTestCase):
         self.event('Unapproved Film', 3, self.film, approved=False, visibility='officers')
         self.allow('view_events')
         self.assertEqual(self.names(), [])
-        self.allow('view_hidden_event')
-        self.assertEqual(self.names(), ['Hidden Film', 'Test Film', 'Unapproved Film'])
+        self.allow('view_hidden_event', 'view_test_event')
+        # A test event is the Test kind, not a movie, so never projection
+        self.assertEqual(self.names(), ['Hidden Film', 'Unapproved Film'])
         self.assertContains(self.client.get(self.url), 'Awaiting approval')
 
     def test_does_not_change_the_event_lists_filter(self):

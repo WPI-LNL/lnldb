@@ -4,8 +4,8 @@
 with). A 2019 event's page is ``event_form.html``, one page in the sections ``InternalEventForm2019.SECTIONS`` lists; a
 2012 event keeps its tabs (``form_crispy_event.html``). Each field on the form opens by permission. Services aren't on the
 form: a new event goes on to the services page (``lines.services``) once it is saved, or a rental of LNL's gear to its
-pull list with prices. Editing emails the VP (and the Head Projectionist if the event has
-projection), the Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a
+pull list with prices. Editing emails the VP (and the Head Projectionist if the event is a
+movie), the Treasurer once the event is reviewed, and each crew chief subscribed to the changed fields, unless it is a
 test event. Duplicating is in ``copies.py``.
 """
 from django.conf import settings
@@ -180,7 +180,7 @@ def _onward(request, event, then):
 
 
 def tell_of_edit(event, editor, changed, had_projection):
-    """After an edit (here, or the services page with ``changed`` of ``['services']``): email the VP, the Head Projectionist if it has or had projection, the Treasurer once it is reviewed, and tell each
+    """After an edit (here, or the services page with ``changed`` of ``['services']``): email the VP, the Head Projectionist if it is or was a movie, the Treasurer once it is reviewed, and tell each
     crew chief who asked to hear about one of the fields that changed, by email, Slack or both."""
     bcc = [settings.EMAIL_TARGET_VP_DB]
     if had_projection or event.has_projection:

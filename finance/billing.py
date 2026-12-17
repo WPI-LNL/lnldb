@@ -522,13 +522,12 @@ def stage_of(event, bill=None):
 
 def projection_event_ids(event_ids):
     """
-    Of these events, the ones on Projection's side of the partition: every
-    service on them is a Projection service, as a film showing's is. An event
-    that also had lighting or sound is Event Production's.
+    Of these events, the ones on Projection's side of the partition: the
+    movies (``events.models.HAS_PROJECTION``), whatever services they book.
     """
-    from events.models import projection_only_events
+    from events.models import events_with_projection
 
-    return projection_only_events(event_ids)
+    return events_with_projection(event_ids)
 
 
 def filter_items(items, fiscal_year=None, is_projection=None):

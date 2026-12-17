@@ -264,7 +264,7 @@ something a class can say; the exceptions are a table column's width and what a 
   ``active is-projection``; the event list and the Calendar page include ``partials/_projection_filter.html``. A Projection
   row has the class ``lnl-row-projection``, on a ``tr``, an ``lnl-row`` or a block, which draws a thin purple bar at its
   left. A lone tag is ``lnl-tag lnl-tag-projection``. For a list of events, ``{% load projection_marks %}`` finds the
-  ones with projection in one query::
+  movies, which are projection, in one query::
 
       {% projection_rows events as films %}
       {% for event in events %}

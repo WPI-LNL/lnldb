@@ -83,7 +83,6 @@ Each film's showings are a group, so they are reviewed and billed together. The 
 first showing. When the rights company sends its invoice, change it there to what they charged, before the movies are reviewed
 for billing.
 
-The movies then appear under `Projection` > `Movies`, along with every other event that has projection, and on the
-event list.
+The movies then appear under `Projection` > `Movies`, along with every other movie, and on the event list.
 
 `Last Modified: December 11, 2026`

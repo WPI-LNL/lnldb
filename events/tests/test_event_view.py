@@ -1113,7 +1113,9 @@ class EventListBasicViewTest(ViewTestCase):
                                       datetime_start=timezone.make_aware(timezone.datetime(2020, 1, 1)),
                                       datetime_end=timezone.make_aware(timezone.datetime(2020, 2, 1)))
 
+        # A movie, so it is on Projection's side of the switch (its projection service alone wouldn't be)
         self.e2019 = Event2019Factory.create(event_name="2019 Event", approved=True,
+                                             kind=models.EventKind.for_purpose(models.EventKind.Purpose.MOVIE),
                                              datetime_start=timezone.make_aware(timezone.datetime(2020, 1, 1)),
                                              datetime_end=timezone.make_aware(timezone.datetime(2020, 1, 2)))
         proj = models.Category.objects.create(name="Projection", is_projection=True)
