@@ -116,6 +116,20 @@ class RoundTripTests(ImportFixture, TestCase):
         comments = [r['comment'] for r in csv.DictReader(io.StringIO(again.read('revisions.csv').decode()))]
         self.assertEqual(comments, ['Tape settled', 'Imported from lnl-books.zip'])
 
+    def test_an_override_whose_line_was_removed_is_left_out_and_said(self):
+        """ Removing a Workday line keeps an override on a line that is gone. It used to stop the whole import. """
+        RuleOverride.objects.create(content_type=ContentType.objects.get_for_model(WorkdayTransaction), object_id=987654,
+                                    rule='line-removed', message='Sep 1, $1.00, Gone', reason='Imported twice')
+        books = exported()
+        emptied()
+        RuleOverride.objects.all().delete()
+        self.new_store()
+        report, log = load.load(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertIsNotNone(log)
+        self.assertFalse(RuleOverride.objects.filter(rule='line-removed').exists())
+        self.assertTrue(any('Gone (Imported twice)' in w for w in report.warnings), report.warnings)
+
     def test_ids_timestamps_links_and_receipts_are_kept(self):
         created = self.entry.created_on
         emptied()
@@ -329,6 +343,13 @@ class FileTests(ImportFixture, TestCase):
         self.assertTrue(report.ok, report.as_json())
         self.assertEqual(report.renumbered, {'overrides.csv': 1})
         self.assertEqual(RuleOverride.objects.exclude(pk=self.override.pk).get().object_id, self.cost.pk)
+
+    def test_an_override_the_file_lost_still_stops_the_import(self):
+        books = edited(self.books, {'overrides.csv': lambda rows: rows[:-1]})
+        self.new_store()
+        report, log = load.load(books, load.Options())
+        self.assertIsNone(log)
+        self.assertEqual(report.figures[0]['of'], 'overrides.csv')
 
     def test_without_files_the_receipt_is_left_off_and_said(self):
         source = zipfile.ZipFile(self.books)
