@@ -16,7 +16,7 @@ from django.views.generic.base import RedirectView
 import hijack.urls
 import data.views
 import projection.movies
-from events.views.indices import admin as db_home, index
+from events.views.indices import admin as db_home
 from events.views.indices import survey_dashboard
 
 admin.autodiscover()
@@ -70,7 +70,7 @@ urlpatterns += [
 
     # Pages that belong to no one app.
     re_path(r'^db/$', db_home, name="home"),
-    re_path(r'^welcome/$', index, name="index"),
+    re_path(r'^welcome/$', RedirectView.as_view(pattern_name='home')),  # an old landing page, for bookmarks
     re_path(r'^db/search$', data.views.search, name="search"),
     re_path(r'^db/search/quick$', data.views.search_quick, name="search-quick"),
     re_path(r'^db/survey-dashboard/$', survey_dashboard, name="survey-dashboard"),

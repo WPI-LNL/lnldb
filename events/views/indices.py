@@ -1,4 +1,4 @@
-"""The front pages: the public landing page, Home (``admin``, after login), and the survey dashboard.
+"""Home (``admin``, the first page after login) and the survey dashboard.
 
 Home is built from sections in ``events/home.py``; this view only sends a new member to the welcome page first.
 """
@@ -16,16 +16,6 @@ from data.models import QuickLink
 from events import home
 from events.models import BaseEvent, SurveyQuestion
 from events.states import OVER
-from helpers.challenges import is_officer
-
-
-def index(request):
-    """The public landing page."""
-    context = {}
-
-    is_off = is_officer(request.user)
-    context['is_officer'] = is_off
-    return render(request, 'index.html', context)
 
 
 @login_required

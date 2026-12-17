@@ -1475,8 +1475,8 @@ class EventListBasicViewTest(ViewTestCase):
 
 
 class EventIndices(ViewTestCase):
-    def test_index(self):
-        self.assertOk(self.client.get(reverse("index")))
+    def test_the_old_landing_page_goes_home(self):
+        self.assertRedirects(self.client.get("/welcome/"), reverse("home"))
 
     def test_admin(self):
         self.assertOk(self.client.get(reverse("home")))
