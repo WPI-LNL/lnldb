@@ -3,8 +3,8 @@ Film showings
 =============
 
 A **film showing** is one run of a film: *Interstellar in 35mm* this spring is one, and the next time the club shows
-Interstellar is another, with its own format, poster and presents line. The events it is shown at are its **nights**,
-the events you already know. Film showings ticked to *Advertise* (the default) are on the public movies page,
+Interstellar is another, with its own format, poster and presents line. The events it is shown at are its
+**nights**. Film showings ticked to *Advertise* (the default) are on the public movies page,
 `/movies/ <https://lnl.wpi.edu/movies/>`_, with their public nights.
 
 .. caution::
@@ -34,7 +34,7 @@ You can also go to `Projection` > `Film showings` and click `New film showing`.
 - **Rating**, **Runtime** (in minutes) and **Blurb**: for the public page. A film shown before starts with its last
   run's year, blurb, rating and runtime when the bulk form makes it.
 - **Poster**: an image file under 25 MB, made at 11x17 portrait, at least 660×1020 pixels. A poster of another shape
-  is trimmed to 11x17 where it is shown. There's no need to compress it first: the site shrinks it on upload.
+  is trimmed to 11x17 where it is shown. The site shrinks it on upload.
 - **Advertise**: starts ticked, which puts it on the public movies page with its Public nights. A members-only
   screening stays off the page anyway. Untick it for a film whose licence doesn't allow advertising.
 
@@ -61,7 +61,7 @@ Weeks the bulk movie form made before their title was known are listed at the to
 for a title*, to fill in.
 
 On the film showing's page, each night has its **MyWPI** link, where people check in: click *Add* beside it to paste
-the link. The red × takes a night off the film showing; the event itself stays as it is.
+the link. The red × takes a night off the film showing; the event stays as it is.
 
 
 Filling in past films

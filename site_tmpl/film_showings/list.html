@@ -9,12 +9,12 @@
 {% endcomment %}
 {% block title %}Film showings | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Film showings{% endblock %}
-{% block page_sub %}{% if film_showings %}{{ film_showings.paginator.count }} film showing{{ film_showings.paginator.count|pluralize }}. Those ticked to advertise are on the public movies page.{% endif %}{% endblock %}
+{% block page_sub %}{% if film_showings %}{{ film_showings.paginator.count }} film showing{{ film_showings.paginator.count|pluralize }}. Advertised ones are on the public movies page.{% endif %}{% endblock %}
 {% block page %}
 {% if rows %}
 <section class="mb-4" aria-labelledby="waiting-title">
 <h2 class="lnl-section-title" id="waiting-title">Waiting for a title</h2>
-<p class="text-body-secondary">Weeks made by <a href="{% url 'projection:add-movies' %}">Bulk add movies</a> without their film. Type a week's film once you know it, such as Jaws in 35mm, and save. A Movie TBD week gets a film record, ready for its poster and the movies page; a week marked Not on the movies page, such as CS Social Movie, is only renamed. Leave the rest empty.</p>
+<p class="text-body-secondary">Weeks from <a href="{% url 'projection:add-movies' %}">Bulk add movies</a> with no film yet. Type the ones you know, such as Jaws in 35mm, and save. A Movie TBD week gets a film showing for the movies page; a Not on the movies page week is only renamed.</p>
 <form method="post" action="{% url 'projection:fill-in' %}">
     {% csrf_token %}
     <div class="lnl-table-wrap">
@@ -45,7 +45,7 @@
         </table>
     </div>
     <div class="lnl-form-actions">
-        <button class="btn btn-primary" type="submit">Save the titles</button>
+        <button class="btn btn-primary" type="submit">Save titles</button>
     </div>
 </form>
 </section>

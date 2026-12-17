@@ -233,10 +233,10 @@ class BulkCreateForm(forms.Form):
 
     listing = forms.ChoiceField(
         label="These showings are", required=False, initial=LISTED, widget=forms.RadioSelect,
-        choices=((LISTED, format_html('On the movies page<span class="form-text d-block mt-0">A film record for each week, '
-                                      'ready for its poster, advertised on the public movies page. LNL Films.</span>')),
-                 (UNLISTED, format_html('Not on the movies page<span class="form-text d-block mt-0">Events with a name '
-                                        'only, no film record, such as the CS department&rsquo;s weekly movie.</span>'))))
+        choices=((LISTED, format_html('On the movies page<span class="form-text d-block mt-0">A film showing for each '
+                                      'week, advertised on the public movies page. LNL Films.</span>')),
+                 (UNLISTED, format_html('Not on the movies page<span class="form-text d-block mt-0">Named events only, '
+                                        'such as the CS department&rsquo;s weekly movie.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the movies?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
     contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
@@ -261,8 +261,8 @@ class BulkCreateForm(forms.Form):
     )
     service = forms.ModelChoiceField(
         queryset=Service.objects.filter(category__is_projection=True, enabled_event2019=True).order_by('longname'),
-        required=False, help_text="Booked on each showing for another organization, at today's price list. Leave it empty "
-                                  "to add services on each event later. LNL doesn't charge itself.")
+        required=False, help_text="Booked on each showing, at today's price list. Leave it empty to add services on "
+                                  "each event later.")
     series = forms.CharField(
         label="Name of the showings", required=False, max_length=100,
         widget=forms.TextInput(attrs={'data-shown-for': 'listing:unlisted'}),
@@ -272,8 +272,8 @@ class BulkCreateForm(forms.Form):
     date_second = forms.DateField(label="Date of last movie")
     days = forms.MultipleChoiceField(
         choices=[(name, label) for name, label, offset in DAYS], initial=['friday', 'saturday', 'sunday'],
-        widget=forms.CheckboxSelectMultiple, help_text="Ticked on each week to start. A week can still be changed.")
-    time = forms.TimeField(help_text="For every showing. One at another time is changed on its event afterwards.")
+        widget=forms.CheckboxSelectMultiple, help_text="Ticked on every week to start. Change a week on the next page.")
+    time = forms.TimeField(help_text="For every showing. Change one at another time on its event.")
     auto_approve = forms.BooleanField(label="Confirm them now", initial=True, required=False)
 
 
