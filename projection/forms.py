@@ -440,8 +440,8 @@ class FilmForm(forms.ModelForm):
         widgets = {'blurb': forms.Textarea(attrs={'rows': 4})}
 
     rename = forms.BooleanField(
-        label="Rename its showings to match", required=False, initial=True,
-        help_text="Each showing not yet closed or billed is named from the film, keeping its number: LNL Presents: "
+        label="Rename its nights to match", required=False, initial=True,
+        help_text="Each night not yet closed or billed is named from the film, keeping its number: LNL Presents: "
                   "Jaws in 35mm #1. Untick to keep names changed by hand.")
 
     def __init__(self, *args, **kwargs):

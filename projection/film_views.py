@@ -70,7 +70,7 @@ def film_new(request):
         form = FilmForm(request.POST, request.FILES)
         if form.is_valid():
             film = form.save()
-            messages.success(request, "Film added.")
+            messages.success(request, "Film showing added.")
             url = reverse('projection:film-attach', args=[film.pk])
             return HttpResponseRedirect(url + ('?suggest=%d' % event.pk if event else ''))
     else:
@@ -93,7 +93,7 @@ def film_edit(request, pk):
         if film.format != old:  # the showings that can still change swap to the new format
             films.book_format(film, [showing.event for showing in films.showings_of(film)], old=old)
         renamed = films.rename_showings(film, before) if form.cleaned_data.get('rename') else 0
-        messages.success(request, "Film saved." + (" %d showing%s renamed." % (renamed, '' if renamed == 1 else 's')
+        messages.success(request, "Film showing saved." + (" %d night%s renamed." % (renamed, '' if renamed == 1 else 's')
                                                    if renamed else ''))
         return HttpResponseRedirect(film.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit %s" % film,
@@ -109,7 +109,7 @@ def film_attach(request, pk):
     if request.method == 'POST':
         ids = [pk for pk in request.POST.getlist('event') if pk.isdigit()]
         n = films.attach(film, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids)))
-        messages.success(request, "%d showing%s attached." % (n, '' if n == 1 else 's'))
+        messages.success(request, "%d night%s attached." % (n, '' if n == 1 else 's'))
         return HttpResponseRedirect(film.get_absolute_url())
     suggested = []
     pk = request.GET.get('suggest')
@@ -138,10 +138,10 @@ def event_film(request, pk):
     if request.method == 'POST' and form.is_valid():
         film = form.cleaned_data['film']
         films.attach(film, [event])
-        messages.success(request, "%s is a showing of %s." % (BaseEvent.objects.get(pk=event.pk).event_name, film))
+        messages.success(request, "%s is a night of %s." % (BaseEvent.objects.get(pk=event.pk).event_name, film))
         return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
     # shortcut: a plain list of every film; swap for a search box if the list grows past a few hundred.
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach %s to a film" % event.event_name,
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach %s to a film showing" % event.event_name,
                                                 'back_url': reverse('events:detail', args=[event.pk])})
 
 
@@ -153,7 +153,7 @@ def showing_edit(request, pk):
     form = ShowingForm(request.POST or None, instance=showing)
     if request.method == 'POST' and form.is_valid():
         form.save()
-        messages.success(request, "Showing saved.")
+        messages.success(request, "MyWPI link saved.")
         return HttpResponseRedirect(showing.film.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "%s: MyWPI link" % showing.event,
                                                 'back_url': showing.film.get_absolute_url()})
@@ -167,7 +167,7 @@ def showing_remove(request, pk):
     showing = get_object_or_404(Showing.objects.select_related('film'), pk=pk)
     film = showing.film
     showing.delete()
-    messages.success(request, "Showing removed. The event is unchanged.")
+    messages.success(request, "Night removed. The event is unchanged.")
     return HttpResponseRedirect(film.get_absolute_url())
 
 
@@ -178,7 +178,7 @@ def film_delete(request, pk):
     """Delete a film and its showings' links to it. The events are untouched."""
     film = get_object_or_404(Film, pk=pk)
     film.delete()
-    messages.success(request, "Film deleted. Its events are unchanged.")
+    messages.success(request, "Film showing deleted. Its events are unchanged.")
     return HttpResponseRedirect(reverse('projection:films'))
 
 

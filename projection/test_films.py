@@ -125,7 +125,7 @@ class FilmPageTests(ViewTestCase):
         self.assertEqual(quad.kind, kind)
         self.assertFalse(quad.has_projection)
         self.user.user_permissions.add(Permission.objects.get(codename='view_events', content_type__app_label='events'))
-        self.assertContains(self.client.get(reverse('events:detail', args=[quad.pk])), 'Showing of')
+        self.assertContains(self.client.get(reverse('events:detail', args=[quad.pk])), 'Night of')
 
     def test_attaching_moves_a_showing_from_another_film_and_removing_keeps_the_event(self):
         self.grant('change_film', 'view_film', 'delete_film')
@@ -397,7 +397,7 @@ class BulkFilmTests(ViewTestCase):
         self.assertOk(self.client.get(url))
         self.assertRedirects(self.client.post(url, {'film': film.pk}), reverse('events:detail', args=[quad.pk]))
         self.assertEqual(Showing.objects.get(event=quad).film, film)
-        self.assertContains(self.client.get(reverse('events:detail', args=[quad.pk])), 'Showing of')
+        self.assertContains(self.client.get(reverse('events:detail', args=[quad.pk])), 'Night of')
         hidden = Event2019Factory(event_name='Secret', visibility=Visibility.OFFICERS)
         self.assertOk(self.client.get(reverse('projection:event-film', args=[hidden.pk])), 404)
 

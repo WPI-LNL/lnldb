@@ -48,7 +48,7 @@ How it works
   run (``new_run``), attached and renamed from it, and its group takes the film's title; a ``<name>: TBD`` week is
   renamed ``<name>: <title>`` and tagged *Not on the movies page*. A placeholder renamed by hand into something else is no longer offered. Rows left empty
   stay as they are, and a title with nothing to read leaves its week and says so.
-- **Films** (``Film``, ``films.py``, ``film_views.py``): a film the club shows, with what the public movies page says
+- **Films** (``Film``, ``films.py``, ``film_views.py``; called *film showings* on the pages, and their showings *nights*, since each ``Film`` is one run, F22, F29): a film the club shows, with what the public movies page says
   about it: title, year, format (one of the Projection services still offered: 16mm, 35mm, 70mm, Digital Projection),
   presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating
   and *Advertise*. Its showings are ``Showing`` rows: an event (one each) and its MyWPI link. **Any kind of event can be
@@ -62,7 +62,7 @@ How it works
   #1`` in digital (``showing_name``, ``is_gauge``). A typed format (*Jaws in 35mm*, *Jaws (35mm)*, *on DCP*) is read to a service by
   ``format_for``: a gauge to that gauge, anything else to digital. Migrations ``0011`` to ``0013`` read the old typed
   formats the same way.
-- **Editing a film renames its showings** while *Rename its showings to match* is ticked (the default, on Edit only;
+- **Editing a film renames its showings** while *Rename its nights to match* is ticked (the default, on Edit only;
   ``films.rename_showings``): each showing not closed or billed is named from the film, numbered soonest first, and a
   group named for the old title, or the event's, takes the new one. Unticked, names changed by hand stay.
 - **The Film showings tab** (``projection.view_film``) lists every film, those still to show first. New, Edit and attaching take
@@ -72,9 +72,9 @@ How it works
 - **An event's page** has *Attach to a film* (``film_views.event_film``, ``change_film``), a list of every film, for an
   event of any kind, such as a quad movie, attached where it is booked; a showing has *Change* beside its film.
   ``films.attach`` renames an event still named ``Movie TBD`` from its film; no other name is ever rewritten.
-- **Attach showings** finds events the person may see (``events.visibility.visible_to``) by words in the name and a
+- **Attach nights** (the pages say *nights* for showings) finds events the person may see (``events.visibility.visible_to``) by words in the name and a
   range of days, newest first, and makes the ticked ones showings, moving any from another film. **A film can be
-  started from a movie's page** (*Make a film from this showing*): ``films.read_name`` fills in the form from the event's
+  started from a movie's page** (*Make a film showing from this event*): ``films.read_name`` fills in the form from the event's
   name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2`` is
   dropped), and saving lists the events within two weeks with the same name but for the number, ticked.
 - **Posters** are public files in ``MEDIA_ROOT/films/``, because the movies page is public. They must be images (Pillow

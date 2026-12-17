@@ -195,7 +195,7 @@ def showing_name(film, n):
 def rename_showings(film, before):
     """Name each of ``film``'s showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``), and its
     week's group with the title when the group was named for the film's old title (``before``) or the event's. Called
-    when the film is saved with *Rename its showings to match* ticked. An event closed or billed keeps its name.
+    when the film is saved with *Rename its nights to match* ticked. An event closed or billed keeps its name.
     Returns how many were renamed."""
     n = 0
     for number, showing in enumerate(showings_of(film).select_related('event__group'), start=1):

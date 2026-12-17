@@ -112,7 +112,7 @@ Fill in the films
 -----------------
 
 Go to `Projection` > `Film showings`. Every week still waiting for its title is listed at the top, under *Waiting for
-a title*, from two weeks ago on. The section only shows when a week is waiting. Type each film you know, as in *Jaws in 35mm*, and click `Save the films`. Leave the others empty.
+a title*, from two weeks ago on. The section only shows when a week is waiting. Type each film you know, as in *Jaws in 35mm*, and click `Save the titles`. Leave the others empty.
 
 - A *Movie TBD* week gets a film record, and its showings are attached and renamed, as in
   *LNL Presents: Jaws in 35mm #1*. Add the poster and blurb on the film's page; it then shows on the public movies page.

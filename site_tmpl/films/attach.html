@@ -4,10 +4,10 @@
     Attaching events to a film as its showings (projection.film_views.film_attach). Any kind of event can be one: a
     movie on the quad stays an Event. Started from an event, its film's other showings are listed first, ticked.
 {% endcomment %}
-{% block title %}Attach showings | {{ film }} | Lens and Lights at WPI{% endblock %}
+{% block title %}Attach nights | {{ film }} | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{{ film.get_absolute_url }}">&larr; {{ film }}</a>{% endblock %}
-{% block page_title %}Attach showings of {{ film }}{% endblock %}
-{% block page_sub %}Any event can be a showing, whatever its kind. Attaching one changes nothing about the event.{% endblock %}
+{% block page_title %}Attach nights to {{ film }}{% endblock %}
+{% block page_sub %}Any event can be a night of a film showing, whatever its kind. Attaching one changes nothing about the event.{% endblock %}
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
     <div class="lnl-filter">
@@ -26,7 +26,7 @@
 {% if not searched %}
     <p class="lnl-empty-state">Find events by their name or their dates.</p>
 {% elif not found %}
-    <p class="lnl-empty-state">No events found that aren't already showings of this film.</p>
+    <p class="lnl-empty-state">No events found that aren't already nights of this film showing.</p>
 {% else %}
 <form method="post" action="">
     {% csrf_token %}
@@ -48,7 +48,7 @@
                     <td data-label="When"><label for="e-{{ event.pk }}">{{ event.datetime_nice }}</label></td>
                     <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
                         <span class="lnl-tag">{{ event.kind }}</span>
-                        {% if event.showing %}<div class="text-body-secondary">Now a showing of <a href="{{ event.showing.film.get_absolute_url }}">{{ event.showing.film }}</a>; attaching moves it here.</div>{% endif %}</td>
+                        {% if event.showing %}<div class="text-body-secondary">Now a night of <a href="{{ event.showing.film.get_absolute_url }}">{{ event.showing.film }}</a>; attaching moves it here.</div>{% endif %}</td>
                     <td data-label="Where">{{ event.location|or_dash }}</td>
                 </tr>
             {% endfor %}
