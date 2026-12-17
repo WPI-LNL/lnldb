@@ -61,6 +61,7 @@ def check_can_view(user, event):
 
 
 @login_required
+@require_POST
 def rmcrew(request, id, user):
     """
     Remove a user from the list of crew members who attended an event (pre-2019 events only)

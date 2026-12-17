@@ -45,7 +45,7 @@
             {% for crew in event.crew_needing_reports %}
                 <tr>
                     <td>{{ crew.person }}</td>
-                    <td class="text-end"><a class="btn btn-outline-secondary" href="{% url 'events:remind' id=event.id uid=crew.person.id %}">Remind</a></td>
+                    <td class="text-end"><form class="lnl-form-inline" action="{% url 'events:remind' id=event.id uid=crew.person.id %}" method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">Remind</button></form></td>
                 </tr>
             {% endfor %}
             </table>

@@ -431,7 +431,7 @@ class EventBasicViewTest(ViewTestCase):
         self.setup()
 
         # By default, user should not have this power
-        self.assertOk(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])), 403)
+        self.assertOk(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])), 403)
 
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
@@ -441,7 +441,7 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Should now redirect as event has not yet been approved
-        self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
         mark(self.e, approved=True)
@@ -449,20 +449,20 @@ class EventBasicViewTest(ViewTestCase):
         self.e.save()
 
         # Someone who isn't a crew chief of it isn't reminded
-        self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk]))
+        self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk]))
         self.assertFalse(models.ReportReminder.objects.exists())
 
         # Add CC
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
-        self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:review", args=[self.e.pk]))
 
     def test_remindall(self):
         self.setup()
 
         # By default, user should not have this power
-        self.assertOk(self.client.get(reverse("events:remindall", args=[self.e.pk])), 403)
+        self.assertOk(self.client.post(reverse("events:remindall", args=[self.e.pk])), 403)
 
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
@@ -472,7 +472,7 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Should now redirect as event has not yet been approved
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
         mark(self.e, reviewed=False)
@@ -480,7 +480,7 @@ class EventBasicViewTest(ViewTestCase):
         self.e.save()
 
         # All crew chiefs have already submitted reports
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
 
         # Add CC
@@ -489,12 +489,21 @@ class EventBasicViewTest(ViewTestCase):
 
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
 
         # Supply next URL
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk]), {'next': reverse("home")}),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk]) + '?next=' + reverse("home")),
                              reverse("home"))
+
+    def test_following_a_link_reminds_and_removes_nobody(self):
+        self.setup()
+        self.e.crew.add(self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=("review_event", "view_events", "edit_event_hours")))
+        for name, args in (("remind", [self.user.pk]), ("remindall", []), ("remove-crew", [self.user.pk])):
+            self.assertOk(self.client.get(reverse("events:" + name, args=[self.e.pk, *args])), 405)
+        self.assertTrue(self.e.crew.exists())
 
     def test_rmcrew(self):
         self.setup()
@@ -502,12 +511,12 @@ class EventBasicViewTest(ViewTestCase):
         self.e.crew.add(self.user)
 
         # By default user should not have permission to do this
-        self.assertOk(self.client.get(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])), 403)
+        self.assertOk(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])), 403)
 
         permission = Permission.objects.get(codename="edit_event_hours")
         self.user.user_permissions.add(permission)
 
-        self.assertRedirects(self.client.get(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:add-crew", args=[self.e.pk]))
 
         # Check that crew member has been removed
@@ -519,7 +528,7 @@ class EventBasicViewTest(ViewTestCase):
 
         mark(self.e, closed=True)
         self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
     def test_assigncrew(self):

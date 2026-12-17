@@ -528,7 +528,7 @@
                         <div class="lnl-section-head">
                             <h2 class="lnl-section-title">Crew chiefs needing reports</h2>
                             {% permission request.user has 'events.review_event' %}
-                                <a class="btn btn-outline-secondary" href="{% url 'events:remindall' id=event.id %}">Remind all</a>
+                                <form class="lnl-form-inline" action="{% url 'events:remindall' id=event.id %}" method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">Remind all</button></form>
                             {% endpermission %}
                         </div>
                         <ul>
