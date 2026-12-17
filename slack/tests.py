@@ -254,4 +254,5 @@ class SlackViews(ViewTestCase):
             }
         ]
 
+        self.event.refresh_from_db()  # as stored, in UTC
         self.assertEqual(expected, views.event_edited_notification(self.event, self.user, ['location', 'description']))

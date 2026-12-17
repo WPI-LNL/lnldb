@@ -226,8 +226,9 @@ def event_edited_notification(event, triggered_by, fields_changed):
                 "type": "mrkdwn",
                 "text": "*Fields changed*: %s\n\n> *%s*\n> _%s_\n> *Start*: %s\n> *End*: %s\n> *Services*: %s\n"
                         "> *Client*: %s" % (', '.join(fields_changed), event.event_name, event.location,
-                                            event.datetime_start.strftime('%b %-d, %Y, %-I:%M %p'),
-                                            event.datetime_end.strftime('%b %-d, %Y, %-I:%M %p'), event.service_categories,
+                                            date_format(timezone.localtime(event.datetime_start), 'M j, Y, g:i A'),
+                                            date_format(timezone.localtime(event.datetime_end), 'M j, Y, g:i A'),
+                                            event.service_categories,
                                             event.org_to_be_billed)
             }
         },
