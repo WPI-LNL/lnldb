@@ -8,7 +8,7 @@
 {% block title %}Fill in films | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'projection:movies' %}">&larr; Movies</a>{% endblock %}
 {% block page_title %}Fill in films{% endblock %}
-{% block page_sub %}Type a week's film once you know it, such as Jaws (35mm), and save. A Movie TBD week gets a film record, ready for its poster; a named week, such as CS Social Movie, is only renamed. Leave the rest empty.{% endblock %}
+{% block page_sub %}Type a week's film once you know it, such as Jaws (35mm), and save. A Movie TBD week gets a film record, ready for its poster and the movies page; a week marked Not on the movies page, such as CS Social Movie, is only renamed. Leave the rest empty.{% endblock %}
 {% block page %}
 {% if not rows %}
     <p class="lnl-empty-state">No weeks are waiting for a title. Weeks made by <a href="{% url 'projection:add-movies' %}">Bulk add movies</a> without one show up here.</p>
@@ -30,7 +30,8 @@
                 <tr class="{{ row.events.0|projection_class:movies }}">
                     <td data-label="When">{% for event in row.events %}<div>{{ event.datetime_start|when }}</div>{% endfor %}</td>
                     <td data-label="Showings">{% for event in row.events %}<div><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></div>{% endfor %}
-                        <div class="text-body-secondary">{{ row.events.0.location|or_dash }}</div></td>
+                        <div class="text-body-secondary">{{ row.events.0.location|or_dash }}</div>
+                        {% if row.unlisted %}<span class="lnl-tag">Not on the movies page</span>{% endif %}</td>
                     <td data-label="Film">
                         <label class="visually-hidden" for="title-{{ row.key }}">Film for the week of {{ row.events.0.datetime_start|day }}</label>
                         <input class="form-control{% if row.error %} is-invalid{% endif %}" type="text" name="title-{{ row.key }}" id="title-{{ row.key }}" value="{{ row.value }}" maxlength="128">

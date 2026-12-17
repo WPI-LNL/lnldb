@@ -27,14 +27,21 @@ Step 1
 ^^^^^^
 
 On the first page you will be asked to provide some basic information about the collection of movies you are about to
-add.
+add, in three parts: the showings, who and billing, and when and where.
+
+- **These showings are:** *On the movies page* for movies LNL advertises, such as LNL Films: each week gets a film
+  record, ready for its poster, on the public movies page. *Not on the movies page* for showings that are only named
+  events, such as the CS department's weekly movie, which gets its own rights. Choosing it asks for a **Name**: type
+  *CS Social Movie* and the showings are named *CS Social Movie: TBD* until the title is filled in, then
+  *CS Social Movie: Jaws*.
 
 - **Who is showing the movies?** Choose *LNL* for our own weekend movies. Nobody is billed and no service is booked.
   Choose *Another organization* when a client has asked us to show them.
 - **Requester:** The one person LNL talks to about these movies. As you type, the field will automatically search our
   database and display a list of users matching your query. Select the desired person from the search results to
   continue.
-- **Payer:** The organization that will be billed. Not needed for LNL's own movies.
+- **Payer:** The organization that will be billed. This, SGA-funded, the rights and the service only appear when
+  another organization is showing the movies; LNL's own bill nobody.
 - **SGA-funded:** Tick this when SGA covers another organization's showings in full.
 - **LNL gets the rights:** For another organization's movies. Tick it when LNL is asking the rights company, and put the
   estimate in `Rights for each film`. The organization pays what the rights cost, even when SGA covers the showing. Leave it
@@ -43,10 +50,6 @@ add.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
 - **Service:** The projection service each movie will be billed for, at today's price list, when another organization is
   showing them. It starts empty: leave it empty if it isn't known yet, and add services on each event later.
-- **Name the showings:** For showings that get no film record and aren't advertised, such as the CS department's
-  weekly movie, which gets its own rights. Type *CS Social Movie* and the showings are named *CS Social Movie: TBD*
-  until the title is filled in, then *CS Social Movie: Jaws*. Leave it empty for LNL's own movies, which get a film
-  record each week, ready for a poster.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
 - **Date of last movie:** Enter the planned date for the final movie in the series. Its calendar opens on the month of
@@ -107,7 +110,7 @@ weeks ago on. Type each film you know, as in *Jaws (35mm)*, and click `Save the 
 
 - A *Movie TBD* week gets a film record, and its showings are attached and renamed, as in
   *LNL Presents: Jaws (35mm) #1*. Add the poster and blurb on the film's page; it then shows on the public movies page.
-- A named week, such as *CS Social Movie: TBD*, is only renamed: *CS Social Movie: Jaws*.
+- A week tagged *Not on the movies page*, such as *CS Social Movie: TBD*, is only renamed: *CS Social Movie: Jaws*.
 
 A showing renamed by hand is no longer listed here.
 

@@ -15,7 +15,7 @@ from django.utils import timezone
 from PIL import Image
 
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, EventKind
+from events.models import BaseEvent, EventKind, Organization
 from events.states import State
 from events.tests.generators import Event2019Factory
 from events.visibility import Visibility
@@ -342,6 +342,51 @@ class BulkFilmTests(ViewTestCase):
         form = self.client.get(url).context['form'].forms[0]
         self.assertEqual([name for name in form.fields if name in form.days and form.initial.get(name)], ['tuesday'])
 
+    def test_not_on_the_movies_page_needs_a_name_and_films_drop_one(self):
+        from events.tests.generators import LocationFactory
+        from projection.forms import BulkCreateForm
+        details = {'contact': str(self.user.pk), 'location': str(LocationFactory().pk), 'date_first': '2030-01-01',
+                   'date_second': '2030-01-14', 'days': ['tuesday'], 'time': '19:00', 'showing': 'lnl'}
+        self.assertIn('series', BulkCreateForm(data=dict(details, listing='unlisted')).errors)
+        named = BulkCreateForm(data=dict(details, listing='unlisted', series='CS Social Movie'))
+        self.assertEqual(named.is_valid() and named.cleaned_data['series'], 'CS Social Movie')
+        films_form = BulkCreateForm(data=dict(details, listing='listed', series='Left over'))
+        self.assertEqual(films_form.is_valid() and films_form.cleaned_data['series'], '')
+        plain = BulkCreateForm(data=details)
+        self.assertEqual(plain.is_valid() and plain.cleaned_data['listing'], 'listed')  # an older link makes films
+
+    def test_lnls_own_drop_what_only_another_organization_needs(self):
+        from events.tests.generators import LocationFactory
+        from projection.forms import BulkCreateForm
+        org = Organization.objects.create(name='Film Club', phone='1', user_in_charge=self.user)
+        details = {'contact': str(self.user.pk), 'location': str(LocationFactory().pk), 'date_first': '2030-01-01',
+                   'date_second': '2030-01-14', 'days': ['saturday'], 'time': '20:00', 'showing': 'lnl',
+                   'billing': str(org.pk), 'sga_funded': 'on', 'gets_rights': 'on', 'rights_cost': 'oops'}
+        form = BulkCreateForm(data=details)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual([form.cleaned_data[name] for name in BulkCreateForm.FOR_ANOTHER], [None, False, False, None, None])
+        made = self.week('Jaws', basics=form.cleaned_data, sunday=False)
+        self.assertFalse(made[0].org.exists())
+        self.assertIn('data-shown-for="showing:client"', str(form['billing']))
+        self.assertIn('data-shown-for="showing:client gets_rights"', str(form['rights_cost']))
+        client = BulkCreateForm(data=dict(details, showing='client', gets_rights=''))
+        self.assertTrue(client.is_valid(), client.errors)  # a rights estimate left behind the unticked box is dropped
+        self.assertIsNone(client.cleaned_data['rights_cost'])
+
+    def test_page_one_and_two_say_which_kind_of_batch(self):
+        from events.tests.generators import LocationFactory
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        page = self.client.get(reverse('projection:add-movies'))
+        self.assertContains(page, 'Not on the movies page<span class="form-text')
+        self.assertContains(page, 'data-shown-for="listing:unlisted"')
+        room = LocationFactory(name='Test Auditorium', show_in_wo_form=True)
+        url = ('%s?listing=unlisted&series=CS+Social+Movie&showing=lnl&contact=%d&location=%d&date_first=2030-01-01'
+               '&date_second=2030-01-07&days=tuesday&time=19:00&save=Continue') % (
+            reverse('projection:add-movies'), self.user.pk, room.pk)
+        page = self.client.get(url)
+        self.assertContains(page, 'CS Social Movie: the weeks')
+        self.assertEqual(page.context['form'].forms[0].fields['name'].label, 'Title')
+
     def test_a_name_only_batch_makes_no_film(self):
         cs = {'series': 'CS Social Movie'}
         self.assertEqual([e.event_name for e in self.week('', basics=cs, sunday=False)], ['CS Social Movie: TBD'])
@@ -363,6 +408,8 @@ class BulkFilmTests(ViewTestCase):
         page = self.client.get(url)
         self.assertEqual([[e.pk for e in row['events']] for row in page.context['rows']],
                          [[e.pk for e in lnl], [e.pk for e in cs]])  # not the week that has its film
+        self.assertEqual([row['unlisted'] for row in page.context['rows']], [False, True])
+        self.assertContains(page, 'Not on the movies page', count=2)  # the CS week's tag, and the page's words
         self.assertRedirects(self.client.post(url, {'title-%d' % lnl[0].pk: 'Jaws (DCP)', 'title-%d' % cs[0].pk: 'Up'}), url)
         run = Film.objects.exclude(pk=jaws.pk).get(title='Jaws')
         self.assertEqual((run.format, run.year, run.blurb), ('DCP', 1975, 'A shark.'))

@@ -629,6 +629,25 @@
         e.detail.row.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
     });
 
+    // A box needed only for some choices: data-shown-for="<name>:<value>" shows its field while that radio choice is
+    // picked, "<name>" while that tick box is ticked, and several, space-separated, while all of them hold. The server
+    // ignores or refuses it otherwise on its own.
+    function shownFor(box) {
+        var rules = box.getAttribute('data-shown-for').split(' ').map(function (rule) { return rule.split(':'); });
+        var field = box.closest('[id^="div_id_"]') || box.parentElement;
+        var inputs = function (rule) { return document.querySelectorAll('input[name="' + rule[0] + '"]'); };
+        var holds = function (rule) {
+            return Array.prototype.some.call(inputs(rule), function (input) {
+                return input.checked && (rule.length < 2 || input.value === rule[1]);
+            });
+        };
+        var follow = function () { field.hidden = !rules.every(holds); };
+        rules.forEach(function (rule) {
+            inputs(rule).forEach(function (input) { input.addEventListener('change', follow); });
+        });
+        follow();
+    }
+
     // A last date that can't come before a first one, and whose calendar opens on the first one's month while it is
     // empty: data-not-before="<the first box's id>" on the last box.
     function notBefore(box) {
@@ -785,6 +804,7 @@
         pickerWatch.observe(document.body, {childList: true, subtree: true});
         document.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
         document.querySelectorAll('[data-not-before]').forEach(notBefore);
+        document.querySelectorAll('[data-shown-for]').forEach(shownFor);
         document.querySelectorAll('.lnl-form-nav').forEach(markSections);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);

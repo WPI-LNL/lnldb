@@ -16,9 +16,14 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it.
-- **Bulk showings** (``views.bulk_projection``): step one says who is showing the movies, the requester, the place, a
-  date range, the days of the week (Friday to Sunday to start), the time (the Movie kind's usual start to start) and,
-  optionally, a name for the showings. Step two has a row for each week (by its Saturday) with the film and a tick for
+- **Bulk showings** (``views.bulk_projection``): step one, in three parts (``data.forms.Section``), says whether the
+  showings are on the movies page (``listing``: films) or not (named events only, with their ``series`` name, which is
+  then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice), who is showing the
+  movies, the requester, the place, a date range, the days of the week (Friday to Sunday to start) and the time (the
+  Movie kind's usual start to start). Step two's heading, words and column (*Film* or *Title*) follow the choice. The payer, SGA-funded, the
+  rights and the service show only for another organization's movies, the rights estimate only with *LNL gets the
+  rights* ticked, and the form drops them (and any error in them) otherwise, so nothing typed before switching reaches
+  the events. Step two has a row for each week (by its Saturday) with the film and a tick for
   each day, Monday to Sunday, ticked as step one said. Every showing is at step one's time, as long as the Movie kind's
   usual start to end (three hours if it has none). A week removed with its × (the formset's ``DELETE``), or with no
   day ticked, makes nothing. The service is optional, and none is booked when it is left empty.
@@ -38,7 +43,7 @@ How it works
   bulk form): the weeks still named as placeholders, from ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or
   billed, one row per group. The placeholder name says what to do (F25): a ``Movie TBD`` week gets a new film for the
   run (``new_run``), attached and renamed from it, and its group takes the film's title; a ``<name>: TBD`` week is
-  renamed ``<name>: <title>``. A placeholder renamed by hand into something else is no longer offered. Rows left empty
+  renamed ``<name>: <title>`` and tagged *Not on the movies page*. A placeholder renamed by hand into something else is no longer offered. Rows left empty
   stay as they are, and a title with nothing to read leaves its week and says so.
 - **Films** (``Film``, ``films.py``, ``film_views.py``): a film the club shows, with what the public movies page says
   about it: title, year, format, presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating

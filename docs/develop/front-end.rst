@@ -159,6 +159,11 @@ keeps the old one; hiding, requiring or switching off the real box reaches the s
 (first and last) puts ``data-not-before="<the first box's id>"`` on the last box: it can't be set before the first, and
 while empty its calendar opens on the first one's month.
 
+A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<value>"`` shows its field only while that
+radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and several, space-separated, only while
+all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices, as the
+bulk movie form's name for its showings does.
+
 **Pickers** (django-ajax-selects' ``AutoCompleteSelectField`` and ``AutoCompleteSelectMultipleField``) look different
 for one value and for several, so a person can tell which a field takes. A one-value picker (Requester, Payer) shows
 the chosen name in the box, with an × to change it. A several-value picker (Clients) shows each name as a chip with its

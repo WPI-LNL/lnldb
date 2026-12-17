@@ -195,6 +195,7 @@ def fill_in(request):
             return HttpResponseRedirect(reverse('projection:fill-in'))
         weeks = films.placeholders(request.user)
     rows = [{'key': events[0].pk, 'events': events, 'error': errors.get(events[0].pk),
+             'unlisted': films.series_placeholder(events[0].event_name) is not None,
              'value': request.POST.get('title-%d' % events[0].pk, '')} for events in weeks]
     return render(request, 'films/fill_in.html', {'rows': rows, 'firsts': [row['events'][0] for row in rows]})
 

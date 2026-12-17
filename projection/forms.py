@@ -11,8 +11,9 @@ from django.contrib.auth import get_user_model
 from django.forms.models import inlineformset_factory
 from django.db import transaction
 from django.utils import timezone
+from django.utils.html import format_html
 
-from data.forms import LinesInlineFormSet, form_footer
+from data.forms import LinesInlineFormSet, Section, form_footer
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events.models import Event2019, EventGroup, EventKind, Location, Service
@@ -145,28 +146,38 @@ def showing_length(movie):
 
 
 class BulkCreateForm(forms.Form):
-    """Step one of adding a term's showings: who is showing them, requester, payer, place, service, rights, date range, and
-    (for people who confirm events) whether to confirm them. The place starts as the last bulk showing's; the service
-    starts empty.
+    """Step one of adding a term's showings, in three parts. The showings: on the movies page (a film for each week) or
+    not (named events only, with the name for them), and the program. Who and billing: who is showing them, requester,
+    payer, rights and service. When and where: place, date range, days, time, and (for people who confirm events)
+    whether to confirm them. The place starts as the last bulk showing's; the service starts empty.
 
     LNL's own movies bill nobody: they need no payer and book no service. Another organization pays for the service
     chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
     LNL, CLIENT = 'lnl', 'client'
+    LISTED, UNLISTED = 'listed', 'unlisted'
+    #: Only for another organization's movies: shown only then, and dropped for LNL's own.
+    FOR_ANOTHER = ('billing', 'sga_funded', 'gets_rights', 'rights_cost', 'service')
 
     def __init__(self, *args, user=None, **kwargs):
         super(BulkCreateForm, self).__init__(*args, **kwargs)
         if not (user and user.has_perm('events.approve_event')):
             del self.fields['auto_approve']
         self.fields['date_second'].widget.attrs['data-not-before'] = 'id_date_first'
+        for name in self.FOR_ANOTHER:
+            self.fields[name].widget.attrs['data-shown-for'] = 'showing:%s' % self.CLIENT
+        self.fields['rights_cost'].widget.attrs['data-shown-for'] = 'showing:%s gets_rights' % self.CLIENT
         self.fields['time'].initial = showing_time(EventKind.for_purpose(EventKind.Purpose.MOVIE))
         self.helper = FormHelper()
         self.helper.form_method = "GET"
-        dates = ('date_first', 'date_second')
         self.helper.layout = Layout(
-            HTML('<div class="alert alert-info">The next page has a row for each week, Monday to Sunday, with a Saturday '
-                 'in these dates. Titles can be filled in later.</div>'),
-            *[Field(name, css_class="datepick") if name in dates else InlineCheckboxes(name) if name == 'days'
-              else Field(name) for name in self.fields],
+            Section('The showings', 'listing', 'series', 'program'),
+            Section('Who and billing', 'showing', 'contact', 'billing', 'sga_funded', 'gets_rights', 'rights_cost',
+                    'service'),
+            Section('When and where', 'location', Field('date_first', css_class="datepick"),
+                    Field('date_second', css_class="datepick"), InlineCheckboxes('days'), 'time',
+                    *[name for name in ('auto_approve',) if name in self.fields],
+                    HTML('<p class="form-text">The next page has a row for each week, Monday to Sunday, with a Saturday '
+                         'in these dates. Titles can be filled in later.</p>')),
             FormActions(Submit('save', 'Continue')))
 
         last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
@@ -179,21 +190,41 @@ class BulkCreateForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get('listing') == self.UNLISTED:
+            if not cleaned.get('series') and 'series' not in self.errors:
+                self.add_error('series', "Name these showings, such as CS Social Movie.")
+        else:
+            cleaned['listing'], cleaned['series'] = self.LISTED, ''  # films; a name typed before switching is dropped
         first, last = cleaned.get('date_first'), cleaned.get('date_second')
         if first and last and last < first:
             self.add_error('date_second', "The last movie can't come before the first.")
-        if cleaned.get('showing') == self.CLIENT:
+        if cleaned.get('showing') != self.CLIENT:
+            # LNL's own bill nobody, so what was typed before switching to LNL is dropped, never put on the events.
+            cleaned.update(billing=None, sga_funded=False, gets_rights=False, rights_cost=None, service=None)
+            for name in self.FOR_ANOTHER:
+                self.errors.pop(name, None)  # a hidden box can't hold the form up
+        else:
             if not cleaned.get('billing') and 'billing' not in self.errors:
                 self.add_error('billing', "Needed when another organization is showing the movies.")
-            if cleaned.get('gets_rights') and not cleaned.get('rights_cost') and 'rights_cost' not in self.errors:
+            if not cleaned.get('gets_rights'):
+                cleaned['rights_cost'] = None  # hidden while the box is unticked
+                self.errors.pop('rights_cost', None)
+            elif not cleaned.get('rights_cost') and 'rights_cost' not in self.errors:
                 self.add_error('rights_cost', "Put the estimate for one film. It can be changed on each one later.")
         return cleaned
 
+    listing = forms.ChoiceField(
+        label="These showings are", required=False, initial=LISTED, widget=forms.RadioSelect,
+        choices=((LISTED, format_html('On the movies page<span class="form-text d-block mt-0">A film record for each week, '
+                                      'ready for its poster, advertised on the public movies page. LNL Films.</span>')),
+                 (UNLISTED, format_html('Not on the movies page<span class="form-text d-block mt-0">Events with a name '
+                                        'only, no film record, such as the CS department&rsquo;s weekly movie, which '
+                                        'gets its own rights.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the movies?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
     contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
-    billing = AutoCompleteSelectField('Orgs', required=False, label="Payer", help_text="Not needed for LNL's own.", show_help_text=False, plugin_options={
+    billing = AutoCompleteSelectField('Orgs', required=False, label="Payer", help_text="Billed for the showings, a bill for each week.", show_help_text=False, plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
     sga_funded = forms.BooleanField(label="SGA-funded", required=False,
                                     help_text="For another organization whose showings SGA covers in full.")
@@ -217,10 +248,9 @@ class BulkCreateForm(forms.Form):
         required=False, help_text="Booked on each showing for another organization, at today's price list. Leave it empty "
                                   "to add services on each event later. LNL doesn't charge itself.")
     series = forms.CharField(
-        label="Name the showings", required=False, max_length=100,
-        help_text="For showings that get no film record and aren't advertised, such as another organization's that gets "
-                  "its own rights: CS Social Movie names them CS Social Movie: TBD until the title is filled in, then "
-                  "CS Social Movie: Jaws. Leave it empty to make a film for each title.")
+        label="Name", required=False, max_length=100, widget=forms.TextInput(attrs={'data-shown-for': 'listing:unlisted'}),
+        help_text="Each showing is named this and its title: CS Social Movie: Jaws, or CS Social Movie: TBD until the "
+                  "title is filled in.")
     date_first = forms.DateField(label="Date of first movie")
     date_second = forms.DateField(label="Date of last movie")
     days = forms.MultipleChoiceField(
@@ -279,8 +309,8 @@ class DateEntryFormSetBase(forms.Form):
 
         With a title, the week is a run: a new film (``films.new_run``), its showings attached and named from it,
         numbered from 1 (``LNL Presents: Die Hard (35mm) #1``). With none, they are placeholders named ``Movie TBD #1``
-        and so on, for the Fill in films page. A name-only batch (step one's "Name the showings") makes no film: its
-        events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
+        and so on, for the Fill in films page. A batch not on the movies page (step one's name for the showings) makes
+        no film: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
         if not self.is_valid():
             return []
         title, series = self.cleaned_data['name'], (basics.get('series') or '').strip()
