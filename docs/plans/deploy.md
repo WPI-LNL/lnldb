@@ -29,7 +29,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 These need working out; each may become a plan of its own.
 - **Collapse the migrations** (see Decisions).
 - **Reference data out of migrations, and the fixtures**: the sanitized and exec sets (see Decisions).
-- **The past terms**, back to fall 2019, and 2027 to 2028 when WPI publishes them. Loaded with the reference data, not by a migration.
+- **The past terms**: in `events/data/` since 2026-12-16 (A16 to E2-28, and 2027 to 2028's academic days), loaded by `manage.py load_terms`; run it on the dev server and on production. The first piece of reference data outside the migrations.
 - **Clients need an audit and a sort.**
 - **Event files move to the private folder**: `private_files copy`, `check` and `delete-public` (`docs/develop/deploy.rst`).
 - **The cron job for the scheduled jobs** (`docs/develop/deploy.rst`).

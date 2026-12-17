@@ -578,9 +578,13 @@ and last day and an audience. Officers add several at once with *Add notes* on t
 delete one by clicking it on the calendar. Both pages also open from the Secretary's *Terms and meetings*, and go back
 to the page they came from (``?next=``). The admin still has them, and copies a year's notes 52 weeks forward.
 
-``Term`` holds WPI's terms, typed into the admin once a year from WPI's academic calendar: A to D and E-Terms 1 and 2,
-each with its first and last day of classes (migration 0078; 0079 adds 2026 to 2027 and that year's academic days as
-public notes, and lets officers edit terms). ``events/terms.py`` says which term any day counts in: a break stays with
+``Term`` holds WPI's terms: A to D and E-Terms 1 and 2, each with its first and last day of classes (migration 0078;
+0079 adds 2026 to 2027 and that year's academic days as public notes, and lets officers edit terms). Every term from
+A16 on is in ``events/data/wpi_terms.csv``, from WPI's published calendars (the revised ones where WPI changed a year, as
+in 2020 to 2021, with a note on any date to check), and the coming year's academic days are in ``wpi_days.csv``.
+``python manage.py load_terms`` adds what a database doesn't have, keeps a term typed in with other dates (``--update``
+sets it to the file's), and has ``--dry-run``. A new year is new rows in the files and the command run again, not a
+migration; it can also still be typed into the admin. ``events/terms.py`` says which term any day counts in: a break stays with
 the term that just ended, except that the weeks before A are A from the day after E-Term 2 ends (orientation) and C
 counts from January 1, so December is B. ``counts_from`` moves that cut for one year. A day no row covers has no term:
 nothing is guessed, so a term whose next term isn't typed in yet ends on its last day of classes. ``BaseEvent.term`` is the term of its start, shown as a tag on the event page and as a column

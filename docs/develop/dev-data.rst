@@ -10,7 +10,8 @@ Fixtures and seeds (anyone)
 
 ``python manage.py migrate`` then ``python manage.py loaddata fixtures/*.json`` gives the groups, permissions and
 other reference data the site expects. The finance app seeds its own reference data (spend categories, fund and revenue
-sources, suggestion rules) in its migrations.
+sources, suggestion rules) in its migrations. ``python manage.py load_terms`` adds WPI's terms from fall 2016 on and the
+coming year's academic days, from ``events/data/`` (see the events reference, "Terms").
 
 ``python manage.py seed_test_events`` adds a spread of searchable events, for trying the event pickers. Everything it
 writes is marked, so ``seed_test_events --clear`` removes it again.
