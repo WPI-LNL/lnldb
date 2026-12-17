@@ -29,6 +29,7 @@ from events import office_hours, reports
 from events.crew import chiefs_of
 from events.models import Category, Event2019, Hours, events_with_projection
 from events.states import State
+from events.visibility import visible_to
 from meetings import terms as meeting_terms
 from helpers import mixins, challenges
 from projection.models import PITLevel, PitInstance
@@ -135,9 +136,17 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
     def get_context_data(self, **kwargs):
         context = super(UserDetailView, self).get_context_data(**kwargs)
         context['u'] = u = self.object
-        context['hours'] = u.hours.filter(hours__isnull=False).select_related('event', 'service', 'category')
+        hours = u.hours.filter(hours__isnull=False).select_related('event', 'service', 'category')
+        chiefed = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
+        chiefed_2012 = u.crewchiefx.all()
+        # The totals count everything, but only someone's own page names the events hidden from whoever is looking
         context['hour_total'] = u.hours.aggregate(hours=Sum('hours'))
-        context['ccs'] = chiefs_of(u).select_related('event').order_by('-event__datetime_start')
+        context['chiefed_count'] = chiefed.count() + chiefed_2012.count()
+        if self.request.user != u:
+            hours = visible_to(self.request.user, hours, path='event__')
+            chiefed = visible_to(self.request.user, chiefed, path='event__')
+            chiefed_2012 = visible_to(self.request.user, chiefed_2012)
+        context.update(hours=hours, ccs=chiefed, ccs_2012=chiefed_2012)
         context['meetings'] = u.meeting_set.select_related('meeting_type').order_by('-datetime')
         context['trainings'] = u.trainings.select_related(
             'person', 'revoked_by', 'training__training_type', 'training__trainer').order_by(

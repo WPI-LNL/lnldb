@@ -44,7 +44,7 @@
                 {% endif %}
                 <tr>
                     <th>Events chiefed</th>
-                    <td>{{ u.crewchiefx.count|add:ccs.count }}</td>
+                    <td>{{ chiefed_count }}</td>
                 </tr>
                 <tr>
                     <th>Events worked</th>
@@ -151,7 +151,7 @@
             </table>
         </div>
 
-        {% if ccs or u.crewchiefx.exists %}
+        {% if ccs or ccs_2012 %}
         <div class="col-md-4">
             <h2 class="lnl-section-title">Events chiefed</h2>
             <ul class="list-unstyled">
@@ -165,7 +165,7 @@
                         {% endfor %}
                     </ul></details></li>
                 {% endif %}
-                {% for event in u.crewchiefx.all %}
+                {% for event in ccs_2012 %}
                     <li><a href="{% url "events:detail" event.id %}">{{ event }}</a> ({{ event.datetime_start }})</li>
                 {% endfor %}
             </ul>

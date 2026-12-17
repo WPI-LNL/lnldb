@@ -934,6 +934,22 @@ class NamePageTests(ViewTestCase):
         self.assertContains(page, 'Pat &quot;Sparky&quot; Example')
         self.assertNotContains(page, 'Example, Pat')
 
+    def test_a_page_names_only_the_events_its_reader_may_see(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_member', 'view_events')))
+        member = UserFactory.create(first_name='Pat', last_name='Example', password='x', is_superuser=False)
+        member.groups.add(Group.objects.get_or_create(name='Active')[0])
+        for name, visibility in (('Open Show', 'members'), ('Quiet Show', 'officers')):
+            event = Event2019Factory.create(event_name=name, visibility=visibility)
+            event.hours.create(user=member, hours=2)
+            event.positions.create(person=member, tier='chief')
+        url = reverse('accounts:detail', args=[member.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'Open Show', count=2)
+        self.assertNotContains(page, 'Quiet Show')
+        self.assertEqual((page.context['chiefed_count'], page.context['hour_total']['hours']), (2, 4))
+        self.client.force_login(member)
+        self.assertContains(self.client.get(url), 'Quiet Show')
+
     def test_a_clients_page_has_no_empty_stats_and_dashes_for_nothing(self):
         self.user.is_superuser = True
         self.user.save()
