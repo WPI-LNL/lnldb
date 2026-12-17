@@ -324,6 +324,15 @@ class BulkFilmTests(ViewTestCase):
         Event2019Factory(event_name='Movie TBD #2', visibility=Visibility.PUBLIC)
         self.assertEqual([event.pk for event in films.siblings(self.user, BaseEvent.objects.get(pk=alone.pk))], [alone.pk])
 
+    def test_tbd_showings_attached_together_are_numbered_soonest_first(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='change_film'))
+        now, film = timezone.now(), Film.objects.create(title='Jaws')
+        later, sooner = [Event2019Factory(event_name='Movie TBD #%d' % n, visibility=Visibility.PUBLIC, datetime_end=now + timedelta(days=9),
+                                          datetime_start=now + timedelta(days=days)) for n, days in ((1, 8), (2, 1))]
+        self.client.post(reverse('projection:film-attach', args=[film.pk]), {'event': [later.pk, sooner.pk]})
+        self.assertEqual(BaseEvent.objects.get(pk=sooner.pk).event_name, 'LNL Presents: Jaws #1')
+        self.assertEqual(BaseEvent.objects.get(pk=later.pk).event_name, 'LNL Presents: Jaws #2')
+
     def test_the_event_page_attaches_any_event(self):
         film = Film.objects.create(title='Jaws')
         quad = Event2019Factory(event_name='Movie on the Quad', visibility=Visibility.PUBLIC)

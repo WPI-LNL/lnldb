@@ -102,7 +102,8 @@ def film_attach(request, pk):
     film = get_object_or_404(Film, pk=pk)
     if request.method == 'POST':
         ids = [pk for pk in request.POST.getlist('event') if pk.isdigit()]
-        n = films.attach(film, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids)))
+        # Soonest first, the order any named from the film are numbered in
+        n = films.attach(film, visible_to(request.user, BaseEvent.objects.filter(pk__in=ids)).order_by('datetime_start'))
         messages.success(request, "%d showing%s attached." % (n, '' if n == 1 else 's'))
         return HttpResponseRedirect(film.get_absolute_url())
     suggested = []
