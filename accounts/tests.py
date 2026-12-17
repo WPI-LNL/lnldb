@@ -14,8 +14,9 @@ from events.tests.generators import UserFactory, OrgFactory, Event2019Factory, L
 from events.models import Category, Service
 from helpers.challenges import is_officer
 from .templatetags import at_user_linking
-from . import ldap, models, lookups, onboarding
-import csv, os, logging, random
+from . import graph, ldap, models, lookups, onboarding
+import csv, importlib, os, logging, random
+from unittest import mock
 
 
 logging.disable(logging.WARNING)
@@ -781,6 +782,36 @@ class UserTestCase(test.TestCase):
 #         self.some_user.refresh_from_db()
 #         self.assertNotEquals(self.some_user.first_name, "")
 #         # assert that it fill in some info and saves it.
+
+
+class DirectoryTests(test.TestCase):
+    """ Finding people in WPI's directory, with Microsoft's answers made up. """
+
+    def search(self, **answer):
+        response = mock.Mock(**{'raise_for_status.side_effect': None, 'json.return_value': answer})
+        with mock.patch('accounts.graph.acquire_graph_access_token', return_value='token'), \
+                mock.patch('accounts.graph.requests.get', return_value=response) as asked:
+            found = graph.search_or_create_users('pat "example')
+        self.assertIsNotNone(asked.call_args.kwargs.get('timeout'))
+        return found
+
+    def test_someone_with_no_address_on_file_gets_their_own(self):
+        person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'mailNickname': 'pexample'}])
+        self.assertEqual((person.email, person.class_year), ('pexample@wpi.edu', None))
+        user = models.User(username='cexample')
+        answer = [{'attributes': {'givenName': ['Casey'], 'sn': ['Example'], 'mail': ['casey@example.test']}}]
+        with mock.patch('accounts.ldap.ldap3.Connection') as connection:
+            connection.return_value.__enter__.return_value.response = answer
+            ldap.fill_in_user(user)
+        self.assertEqual(user.email, 'casey@example.test')
+
+    def test_a_refusal_finds_nobody(self):
+        with self.assertLogs('accounts.graph', 'ERROR'):
+            self.assertEqual(self.search(error={'code': 'InvalidAuthenticationToken'}), [])
+
+    def test_nothing_is_asked_until_someone_searches(self):
+        with mock.patch('msal.ConfidentialClientApplication', side_effect=OSError('unreachable')):
+            importlib.reload(graph)
 
 
 class OfficerImgTestCase(test.TestCase):

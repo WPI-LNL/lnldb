@@ -89,7 +89,7 @@ def fill_in_user(user):
         if not user.last_name:
             user.last_name = resp.get('sn', [''])[0][0:NAME_LENGTH - 1]
         if not user.email:
-            user.email = resp.get('mail', [False])[0][0] or user.username + "@wpi.edu"
+            user.email = (resp.get('mail') or [None])[0] or user.username + "@wpi.edu"
         if not user.class_year:
             try:
                 class_year = resp.get('wpieduPersonClass', [None])[0]
