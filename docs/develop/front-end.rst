@@ -309,8 +309,8 @@ something a class can say; the exceptions are a table column's width and what a 
   zone, as the calendar feeds send them.
 - **Asking first:** ``data-confirm="Delete this note?"`` on a button, a link or a form opens the one confirmation dialog
   (``lnl.js``), never the browser's ``confirm()``, which ``data/tests/test_front_end.py`` refuses. Its button names the
-  action, from ``data-confirm-button`` or the words on what was pressed, and is red with ``data-confirm-danger`` (a
-  removal); Cancel has the focus. ``data-confirm-post`` on a link to a plain delete page sends the POST once confirmed;
+  action, from ``data-confirm-button`` or the words on what was pressed (*Remove* for a row's ×), and is red with
+  ``data-confirm-danger`` (a removal); Cancel has the focus. ``data-confirm-post`` on a link to a plain delete page sends the POST once confirmed;
   without JavaScript the link opens that page, which stays. A delete page that says more than the question (a bill's
   ISD warning, a training session's count of people) stays the only step.
 - **Count pills:** ``lnl-count`` beside a heading or a tab's name.

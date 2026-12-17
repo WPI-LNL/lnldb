@@ -672,7 +672,9 @@
         var box = confirmBox();
         var go = box.querySelector('.lnl-confirm-go');
         box.querySelector('.lnl-confirm-text').textContent = source.getAttribute('data-confirm');
-        go.textContent = source.getAttribute('data-confirm-button') || (words || '').replace(/\s+/g, ' ').trim() || 'Continue';
+        var said = (words || '').replace(/\s+/g, ' ').trim();
+        if (said === '×') { said = 'Remove'; }  // a row's X says nothing on a button of its own
+        go.textContent = source.getAttribute('data-confirm-button') || said || 'Continue';
         go.className = 'btn lnl-confirm-go ' + (source.hasAttribute('data-confirm-danger') ? 'btn-danger' : 'btn-primary');
         pending = {source: source, then: then};
         bootstrap.Modal.getOrCreateInstance(box).show();
