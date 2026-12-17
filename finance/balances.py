@@ -53,9 +53,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from finance.models import (ZERO, BalanceCheckpoint, FiscalYearClose, FundBehaviour, local_day, started_between,
-                            FundSource, FundTransfer, ParsedTransaction, PartitionCode,
-                            TransactionStatus, WorkdayTransaction, account_own_funds,
-                            books_start_date, fiscal_year_bounds, fiscal_year_for, money,
+                            FundSource, FundTransfer, ParsedTransaction, PartitionCode, TransactionStatus,
+                            WorkdayTransaction, account_own_funds, books_start_date, fiscal_year_bounds, money,
                             org_code_matches, partition_codes, worktag_value)
 from events.states import OFF
 

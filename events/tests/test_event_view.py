@@ -5,7 +5,6 @@ from django.urls import reverse
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.exceptions import ValidationError
 from django.core.cache import cache
 from django.conf import settings
 from django.http import QueryDict
@@ -15,8 +14,8 @@ from data.tests.util import ViewTestCase
 from finance.models import Billing
 from django.utils import timezone
 
-from .generators import mark, UserFactory, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory, \
-    ServiceFactory, ServiceInstanceFactory
+from .generators import (mark, UserFactory, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory,
+                         ServiceFactory)
 from .. import models, lookups, cal
 from ..templatetags import append_get, gpa_scale_emoji
 

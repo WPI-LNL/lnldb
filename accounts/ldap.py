@@ -5,7 +5,6 @@ import subprocess
 import ldap3
 
 try:
-    from django.contrib.auth import get_user_model
     from django.conf.settings import CCC_PASS
 except:
     # Without the password the search runs anonymously and may return less.

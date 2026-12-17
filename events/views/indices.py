@@ -3,11 +3,10 @@
 Home is built from sections in ``events/home.py``; this view only sends a new member to the welcome page first.
 """
 import datetime
-import os
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Q
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import render, reverse
 from django.utils import timezone
 

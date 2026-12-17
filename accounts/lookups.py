@@ -18,7 +18,6 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Count
 from django.utils.html import format_html
 
-from . import ldap
 from . import graph
 
 #: Members of these groups may look people up.

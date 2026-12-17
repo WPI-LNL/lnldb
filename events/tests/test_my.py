@@ -4,7 +4,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from model_bakery import baker
 
 from data.tests.util import ViewTestCase
 from ..models import OfficeHour, Term, Category, Lighting, Hours, ServiceInstance, OrganizationTransfer

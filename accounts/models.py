@@ -11,7 +11,7 @@ from django.db.models import (Model, BooleanField, CharField, IntegerField, BigI
                               TextField, DateField, DateTimeField, OneToOneField, ForeignKey, ManyToManyField, ImageField,
                               PositiveSmallIntegerField, CASCADE, SET_NULL, signals)
 from multiselectfield import MultiSelectField
-from django.core.validators import MinValueValidator,MaxValueValidator
+from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings

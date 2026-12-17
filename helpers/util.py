@@ -1,6 +1,4 @@
 """Small helpers used across apps."""
-from django.utils.text import slugify
-from django.utils.crypto import get_random_string
 
 
 def curry_class(cls, *args, **kwargs):

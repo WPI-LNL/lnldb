@@ -3,9 +3,7 @@ from django.test.client import RequestFactory
 from django.urls.base import reverse
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
-from django.core import management
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.template import Context, Template
 from django.utils import timezone
 from io import StringIO
 
