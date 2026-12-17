@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.test import override_settings
 from django.core import mail
 from django.urls import reverse
@@ -211,6 +213,14 @@ class OrgViewTest(ViewTestCase):
         self.assertNotContains(response, "just emailed")
         self.assertTrue(models.OrganizationTransfer.objects.filter(org=self.o1).exists())
         self.assertEqual(mail.outbox, [])
+
+    def test_org_mkxfer_when_the_mail_server_is_down(self):
+        """ The link is the only way to finish one, so none is left behind, and the form comes back to try again. """
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            response = self.start_transfer(new_user_in_charge=self.user.pk)
+        self.assertContains(response, "nothing was started")
+        self.assertContains(response, 'name="new_user_in_charge"')
+        self.assertFalse(models.OrganizationTransfer.objects.exists())
 
     def test_org_mkxfer_refused_shows_the_form_again(self):
         response = self.start_transfer(new_user_in_charge="")

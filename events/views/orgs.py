@@ -4,11 +4,13 @@ ownership and billing checks.
 Pages call these clients; the code and URLs say org.
 """
 import datetime
+import logging
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
@@ -25,6 +27,8 @@ from events.models import (BaseEvent, ClientCategory, Organization, Organization
 from events.visibility import visible_to
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from helpers.revision import set_revision_comment
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -187,16 +191,24 @@ def org_mkxfer(request, id):
         if form.is_valid():
             f = form.save(commit=False)
             f.expiry = wfn
-            f.save()
-            if settings.SEND_EMAIL_ORG_TRANSFER:
-                email = generate_transfer_email(f)
-                email.send()
-                messages.add_message(request, messages.SUCCESS, 'Created transfer request. To complete \
-                the transfer, you must use the link that was just emailed to ' + ', '.join(email.to))
+            try:
+                with transaction.atomic():  # no transfer without its link
+                    f.save()
+                    if settings.SEND_EMAIL_ORG_TRANSFER:
+                        email = generate_transfer_email(f)
+                        email.send()
+            except OSError:
+                logger.exception("The link for a transfer of client %s could not be emailed", org.pk)
+                messages.error(request, "The link that completes the transfer couldn't be emailed, so nothing was started. "
+                                        "Please try again in a few minutes.")
             else:
-                messages.add_message(request, messages.WARNING, 'Created transfer request, but email is turned off, \
-                so the link that completes it was not sent to anyone.')
-            return HttpResponseRedirect(reverse("orgs:detail", args=(org.id,)))
+                if settings.SEND_EMAIL_ORG_TRANSFER:
+                    messages.add_message(request, messages.SUCCESS, 'Created transfer request. To complete \
+                    the transfer, you must use the link that was just emailed to ' + ', '.join(email.to))
+                else:
+                    messages.add_message(request, messages.WARNING, 'Created transfer request, but email is turned off, \
+                    so the link that completes it was not sent to anyone.')
+                return HttpResponseRedirect(reverse("orgs:detail", args=(org.id,)))
 
     else:
         form = OrgXFerForm(org, user)

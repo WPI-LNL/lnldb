@@ -6,6 +6,7 @@ chief can do these things for their own events only.
 """
 from __future__ import unicode_literals
 import datetime
+import logging
 from itertools import chain
 
 from django.contrib import messages
@@ -32,6 +33,8 @@ from events.crew import chief_event, chiefs_of
 from events.models import CCReport, BaseEvent, Event, Hours, OfficeHour, with_bills
 from events.states import OVER, State
 from helpers.util import curry_class
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -82,9 +85,13 @@ def myorgform(request):
             email_context = {'client_name': form.cleaned_data['client_name'], 'email': form.cleaned_data['email'],
                              'address': form.cleaned_data['address'], 'phone': form.cleaned_data['phone'],
                              'user': request.user, 'submitted_ip': request.META['REMOTE_ADDR']}
-            email = generate_selfservice_notice_email(email_context)
-            email.send()
-            return render(request, 'org.service.html', context)
+            try:
+                generate_selfservice_notice_email(email_context).send()
+            except OSError:  # as every smtplib error is
+                logger.exception("A client request could not be emailed")
+                messages.error(request, "Your request couldn't be sent, so nobody has it yet. Please try again in a few minutes.")
+            else:
+                return render(request, 'org.service.html', context)
     else:
         form = SelfServiceOrgRequestForm()
     context['formset'] = form

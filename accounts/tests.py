@@ -145,6 +145,19 @@ class AccountsTestCase(ViewTestCase):
             self.user2.refresh_from_db()
             self.assertFalse(models.Officer.objects.filter(user=self.user2).exists())
 
+    def test_a_new_member_is_saved_when_their_welcome_cannot_be_sent(self):
+        self.setup()
+        self.associate.user_set.add(self.user)  # the form offers groups only to a member
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("change_membership", "change_user", "view_user")))
+        self.user2.groups.clear()
+        data = {'username': self.user2.username, 'email': 'new@example.test', 'first_name': 'Pat', 'last_name': 'Example',
+                'groups': [self.associate.pk], 'save': 'Save changes'}
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            response = self.client.post(reverse("accounts:update", args=[self.user2.pk]), data, follow=True)
+        self.assertContains(response, "the welcome email couldn't be sent".replace("'", "&#x27;"))
+        self.assertNotContains(response, "Welcome email sent")
+        self.assertTrue(self.user2.groups.filter(name="Associate").exists())
+
     def test_user_detail_view(self):
         self.setup()
         # Should be allowed to view own profile

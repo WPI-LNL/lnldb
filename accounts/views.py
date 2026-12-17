@@ -2,6 +2,7 @@
 Secretary's dashboard, Preferences, officer photos, and login."""
 from datetime import timedelta
 import csv
+import logging
 import math
 
 from crispy_forms.helper import FormHelper
@@ -37,6 +38,8 @@ from slack.api import lookup_user, user_profile, check_presence, user_add, user_
 
 from . import forms
 from .models import Officer, ProfilePhoto, Radio, UserPreferences, mdc_key
+
+logger = logging.getLogger(__name__)
 
 
 class UserAddView(mixins.SetFormMsgMixin, mixins.HasPermMixin, generic.CreateView):
@@ -83,8 +86,14 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
                     context={'new_member': self.object, 'meetings': meeting_terms.public_meetings()},
                     template_basename='emails/email_welcome'
                 )
-                email.send()
-                messages.success(self.request, "Welcome email sent")
+                try:
+                    email.send()
+                except OSError:
+                    logger.exception("The welcome email could not be sent")
+                    messages.warning(self.request, "The membership is saved, but the welcome email couldn't be sent. Send %s "
+                                                   "a welcome yourself." % self.object.email)
+                else:
+                    messages.success(self.request, "Welcome email sent")
 
             exec_group = Group.objects.get(name="Officer")
             if exec_group not in newgroups:

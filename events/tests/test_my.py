@@ -1,5 +1,7 @@
 import datetime
 import logging
+from unittest import mock
+
 from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Permission
@@ -272,6 +274,13 @@ class MyViewTest(ViewTestCase):
         }
 
         self.assertContains(self.client.post(reverse("my:org-request"), data), "Request Received")
+
+        # The email is all there is of a request, so when it can't go, what was typed comes back to send again
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('down')):
+            response = self.client.post(reverse("my:org-request"), data)
+        self.assertContains(response, "couldn't be sent".replace("'", "&#x27;"))
+        self.assertContains(response, "Campus Center 339")
+        self.assertNotContains(response, "Request Received")
 
         # Check that nothing happens on invalid data
         data['client_name'] = ''
