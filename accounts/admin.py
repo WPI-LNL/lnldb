@@ -1,6 +1,7 @@
 """Admin for people and officer positions."""
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import PermissionDenied
 from django.utils.translation import gettext_lazy as _
 
 from .models import User, Officer, Radio
@@ -21,6 +22,13 @@ class MemberAdmin(UserAdmin):
             'fields': ['addr', 'mdc', 'wpibox', 'phone', 'carrier', 'class_year', 'student_id', 'locked', 'onboarded']
         })
     )
+
+    def user_change_password(self, request, id, form_url=''):
+        """Only a superuser sets a superuser's password."""
+        person = self.get_object(request, id)
+        if person is not None and person.is_superuser and not request.user.is_superuser:
+            raise PermissionDenied
+        return super().user_change_password(request, id, form_url)
 
 # A model can have only one admin page, so a proxy of User gets a second one, where superusers manage superuser
 # status and single permissions.

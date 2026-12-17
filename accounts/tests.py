@@ -919,6 +919,16 @@ class HelpersTestCase(ViewTestCase):
         self.assertTrue(is_officer(self.user))
 
 class AdminTestCase(ViewTestCase):
+    def test_only_a_superuser_sets_a_superusers_password(self):
+        self.user.user_permissions.add(*Permission.objects.filter(codename__in=("view_user", "change_user")))
+        boss, member = UserFactory.create(password='x'), UserFactory.create(password='x', is_superuser=False)
+        data = {'password1': 'Quite-long-1', 'password2': 'Quite-long-1', 'usable_password': 'true'}
+        for person, status in ((boss, 403), (member, 302)):
+            url = reverse('admin:auth_user_password_change', args=[person.pk])
+            self.assertEqual(self.client.post(url, data).status_code, status)
+        boss.refresh_from_db()
+        self.assertFalse(boss.check_password('Quite-long-1'))
+
     def test_superuser_permissions(self):
         self.user.is_staff = False
         self.user.user_permissions.add(Permission.objects.get(codename="view_user"))
