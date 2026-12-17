@@ -7,6 +7,7 @@ from io import StringIO
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -14,7 +15,7 @@ from django.utils import timezone
 
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
-from events import checkin, surveys, workflow
+from events import checkin, forms, surveys, workflow
 from events.models import (BaseEvent, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
                            Program)
 from events.places import call_rain_plan
@@ -222,6 +223,25 @@ class EventFormTests(ViewTestCase):
         self.assertRedirects(self.client.get(ask), reverse('events:services', args=[event.pk]))
         self.assertRedirects(self.client.get(reverse('events:add-to-clients', args=[event.pk])),
                              reverse('events:detail', args=[event.pk]))
+
+
+class WholeCodeTests(ViewTestCase):
+    def test_nothing_may_follow_a_worktag_or_a_25live_code(self):
+        for form in (forms.WorkdayForm, forms.ExternalOrgUpdateForm):
+            for typed, good in (('1234-CC', True), ('1234-CC x', False), ('1234-CCX', False)):
+                self.assertEqual('worktag' not in form({'worktag': typed}).errors, good, (form, typed))
+        code = forms.InternalEventForm2019.base_fields['reference_code']
+        self.assertEqual(code.clean('2026-ABCDEF'), '2026-ABCDEF')
+        for typed in ('2026-ABCDEFG', 'x 2026-ABCDEF'):
+            with self.assertRaises(ValidationError):
+                code.clean(typed)
+
+    def test_a_calendar_entry_with_no_client_doesnt_say_requested_by_nobody(self):
+        event = Event2019Factory.create(event_name='Show', description='Bring gloves')
+        self.assertEqual(event.cal_desc(), 'Bring gloves\n')
+        event.org.add(OrgFactory.create(name='Drama'), OrgFactory.create(name='Band'))
+        self.assertIn('Requested by ', event.cal_desc())
+        self.assertIn('.\n', event.cal_desc())
 
 
 class ReadOnlyFormTests(ViewTestCase):

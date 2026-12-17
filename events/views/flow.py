@@ -20,6 +20,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.views.generic import UpdateView
 from django.views.decorators.http import require_GET, require_POST
 from reversion.models import Version
@@ -599,7 +600,8 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
 
     def user_passes_test(self, request, *args, **kwargs):
         obj = self.get_object()
-        return request.user.has_perm(self.perms, obj.org_to_be_billed) or request.GET.get('verification') == obj.workday_form_hash
+        return request.user.has_perm(self.perms, obj.org_to_be_billed) or constant_time_compare(
+            request.GET.get('verification', ''), obj.workday_form_hash)
 
     def get_initial(self):
         """

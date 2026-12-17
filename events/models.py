@@ -524,12 +524,9 @@ class BaseEvent(PolymorphicModel):
         """Calendar description: the clients, the crew chiefs and their services, and the first 50 characters of
         the description."""
         desc = ""
-        desc += "Requested by "
         orgs = self.org.all()
-        if len(orgs) > 0:
-            for org in orgs:
-                desc += org.name + ", "
-            desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
+        if orgs:
+            desc += "Requested by %s.\n" % ", ".join(org.name for org in orgs)
         if self.chiefs:
             desc += "Crew Chiefs: %s.\n" % ", ".join(
                 chief.person.get_full_name() + (" [%s]" % chief.departments if chief.areas.all() else "")
