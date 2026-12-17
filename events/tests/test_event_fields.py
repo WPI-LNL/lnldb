@@ -5,18 +5,21 @@ from decimal import Decimal
 from io import StringIO
 
 from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Officer
 from data.tests.util import ViewTestCase
 from events import checkin, forms, surveys, workflow
-from events.models import (BaseEvent, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
+from events.models import (BaseEvent, Category, Discount, Event2019, EventGroup, EventKind, EventLocation, LocationRole, Pricelist,
                            Program)
 from events.places import call_rain_plan
 from events.states import State
@@ -242,6 +245,24 @@ class WholeCodeTests(ViewTestCase):
         event.org.add(OrgFactory.create(name='Drama'), OrgFactory.create(name='Band'))
         self.assertIn('Requested by ', event.cal_desc())
         self.assertIn('.\n', event.cal_desc())
+
+
+class EventPageQueryTests(ViewTestCase):
+    def test_more_hours_take_no_more_queries(self):
+        self.user.is_superuser = True
+        self.user.save()
+        event = Event2019Factory.create(event_name='Show', state=State.CONFIRMED)
+        category = Category.objects.create(name='Lighting')
+
+        def count(people):
+            for _ in range(people):
+                event.hours.create(user=UserFactory.create(), category=category, hours=2, typed_by=UserFactory.create())
+            ContentType.objects.clear_cache()
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get(event.get_absolute_url()))
+            return len(queries)
+        count(1)  # the first view of the page fills the caches
+        self.assertEqual(count(0), count(5))
 
 
 class ReadOnlyFormTests(ViewTestCase):

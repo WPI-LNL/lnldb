@@ -551,7 +551,7 @@
                             <th>Category</th>
                         </tr>
                         </thead>
-                        {% for hour in event.hours.all %}
+                        {% for hour in hours %}
                             <tr>
                                 <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a>
                                 </td>

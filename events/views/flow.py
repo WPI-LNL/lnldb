@@ -508,7 +508,8 @@ def viewevent(request, id):
     context['tab_flags'] = tab_flags(event)
     context['schedule_days'], context['schedule_grid'] = schedule_by_day(event)
     # Not .get_unique(): it skips versions where only a related row (a service, an extra) changed.
-    context['history'] = Version.objects.get_for_object(event)
+    context['history'] = Version.objects.get_for_object(event).select_related('revision__user')
+    context['hours'] = event.hours.select_related('user', 'category', 'service__category', 'typed_by')
     context['positions'] = list(event.positions.select_related('person').prefetch_related(
         'occurrences', 'areas__category'))
     came = {row.person.pk: row for row in crew.turnout(event)} if isinstance(event, Event2019) else {}
