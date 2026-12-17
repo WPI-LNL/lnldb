@@ -113,7 +113,7 @@ cases used to check a couple of our more typical views:
             f = SimpleUploadedFile(path, b"some content")
             self.attachment = models.MtgAttachment.objects.create(name="Attachment1", file=f, author=self.user, meeting=self.meeting)
 
-        def test_viewattendace(self):
+        def test_viewattendance(self):
             # By default, should not have permission to view attendance
             self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])), 403)
 

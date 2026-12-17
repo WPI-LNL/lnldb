@@ -53,7 +53,7 @@ class SlackAPITests(ViewTestCase):
         )
 
     def test_welcome_message(self):
-        # If you wish to actually test this, replace "id" with your user id
+        # To test this for real, replace "id" with your user ID
         event_info = {
             "type": "event_callback",
             "event": {

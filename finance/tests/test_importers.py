@@ -769,7 +769,7 @@ class NearDuplicateTests(TestCase):
         self.assertEqual(result.suspects, [])
 
     def test_a_flagged_row_still_imports(self):
-        """ A warning, never a block: it may genuinely be a second charge. """
+        """ A warning, never a block: it may be a second charge. """
         import_workday_export(upload(INVOICE_LINE_1))
         import_workday_export(upload(self._drifted()))
         self.assertEqual(WorkdayTransaction.objects.count(), 2)

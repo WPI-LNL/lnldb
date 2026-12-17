@@ -136,7 +136,7 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
-        # we can view the form now!
+        # with the permission, the form opens
         self.assertOk(self.client.get(reverse("projection:new")))
 
         # submitting with invalid data redisplays form
@@ -150,7 +150,7 @@ class ProjViewTest(ViewTestCase):
         resp = self.client.post(reverse("projection:new"), valid_form_data)
         self.assertRedirects(resp, reverse("projection:grid"))
 
-        # check it was actually created
+        # check it was created
         self.assertTrue(models.Projectionist.objects.filter(user=self.user).exists())
 
     def test_delete(self):
@@ -165,7 +165,7 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='edit_pits')
         self.user.user_permissions.add(permission)
 
-        # we can view the form now!
+        # with the permission, the form opens
         self.assertOk(self.client.get(reverse("projection:remove", args=[self.user.pk])))
 
         # needed for the page we redirect to
@@ -176,7 +176,7 @@ class ProjViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("projection:remove", args=[self.user.pk])),
                              reverse("projection:grid"))
 
-        # check it was actually deleted
+        # check it was deleted
         self.assertFalse(models.Projectionist.objects.filter(user=self.user).exists())
 
     def test_edit(self):
@@ -222,7 +222,7 @@ class ProjViewTest(ViewTestCase):
         permission = Permission.objects.get(codename='view_pits')
         self.user.user_permissions.add(permission)
 
-        # we can view the form now!
+        # with the permission, the form opens
         self.assertOk(self.client.get(reverse("projection:edit", args=[proj.pk])))
 
         # Get a redirect on valid data
@@ -233,7 +233,7 @@ class ProjViewTest(ViewTestCase):
         resp = self.client.post(reverse("projection:edit", args=[proj.pk]), invalid_form_data)
         self.assertOk(resp)
 
-        # check it was actually changed
+        # check it was changed
         self.assertEqual(models.Projectionist.objects.get(user=self.user).license_number, '12345')
 
     def test_bulk_edit(self):

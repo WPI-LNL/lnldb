@@ -363,7 +363,7 @@ class BillingViewTests(ViewTestCase):
         # on success, redirects to the page that asked
         self.assertRedirects(self.client.post(url + "?next=/db/", paid), reverse("home"))
 
-        # check it is actually paid
+        # check it is paid
         b.refresh_from_db()
         self.assertEqual((b.date_paid, b.paid_note), (timezone.localdate(), 'Cash'))
         self.assertTrue(self.e.paid)

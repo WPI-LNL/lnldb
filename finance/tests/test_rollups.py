@@ -117,7 +117,7 @@ class FundingRequestRollupTest(TestCase):
 
     def test_listing_query_count_does_not_grow_with_rows(self):
         """
-        The whole point of the annotations: a flat cost per page.
+        What the annotations are for: a flat cost per page.
 
         Reading the same properties the funding list template reads, over
         three requests and then over nine, must cost the same.

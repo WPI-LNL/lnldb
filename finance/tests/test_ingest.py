@@ -6,7 +6,7 @@ covered in ``test_views``. What is here is everything those flows *say*: the
 warnings after an import, the messages when something is refused, and the
 paths that only run when a file or a selection is not what was expected.
 
-That reporting is not decoration. An import that silently drops eleven rows, or
+That reporting matters. An import that silently drops eleven rows, or
 a settle that quietly does nothing, is indistinguishable from one that worked,
 and this module is the only thing that notices the difference.
 """
@@ -795,7 +795,7 @@ class QueueRefundTests(FinanceViewTestCase):
         return self.client.post(reverse('finance:reconcile', args=[txn.pk]), prefixed)
 
     def test_a_credit_can_be_filed_as_a_refund_from_the_queue(self):
-        """ The whole point: one dropdown, no retyping, no second page. """
+        """ One dropdown, no retyping, no second page. """
         response = self.reconcile(self.credit_txn, refund_of=self.purchase.pk)
         self.assertEqual(response.status_code, 302)
         entry = self.credit_txn.slices.get()
@@ -1084,7 +1084,7 @@ class EncumbranceMatchingTests(FinanceViewTestCase):
         # $203.55 spent plus $296.45 still committed: the award has not moved.
         self.assertEqual(self.line.spent, Decimal('500.00'))
 
-    def test_an_under_estimate_simply_grows(self):
+    def test_an_under_estimate_grows(self):
         """ Nothing is left over, so no remainder row is written. """
         txn = self.make_txn(op='OT-ENC8', amount='-260.00')
         entry = self.encumber('-200.00')

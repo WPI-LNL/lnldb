@@ -1,5 +1,5 @@
 """
-What the export tells us outright, and what we merely infer from it.
+What the export tells us outright, and what we only infer from it.
 
 The distinction is the whole design of :mod:`finance.suggestions` and is worth
 restating here, because every test below turns on it:

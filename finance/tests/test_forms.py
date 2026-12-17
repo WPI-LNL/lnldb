@@ -46,7 +46,7 @@ class FundSourceChoiceTests(TestCase):
                           'SGA Mandatory Transfer'])
 
     def test_retiring_a_row_removes_it_from_the_form(self):
-        """ The whole point of the table: no deploy needed to change the list. """
+        """ Why it is a table: changing the list needs no deploy. """
         FundSource.objects.filter(slug='legacy').update(is_active=False)
         form = ReconcileForm(parent_transaction=bank(op='OT-RETIRE'), prefix='t')
         labels = [str(label) for value, label in form.fields['fund_source'].choices if value]
@@ -992,7 +992,7 @@ class HouseFormatMemoTests(TestCase):
         payload = self._payload('Crew pizza, food, (A.27.16)', op='OT-HF4')
         self.assertEqual(payload['fr_line_target'].value, line.pk)
 
-    def test_a_line_named_for_the_hint_beats_one_merely_awarded_for_it(self):
+    def test_a_line_named_for_the_hint_beats_one_only_awarded_for_it(self):
         """
         Two lines could answer "consumables": the one called that, and one
         called something else that was awarded the Consumables category. The
@@ -1565,7 +1565,7 @@ class WorkdayFundCodeTests(TestCase):
 class AutofillFromExportTests(TestCase):
     """
     Reconciling should be confirming, not typing. Everything the export already
-    states is selected when the form is built; everything we merely inferred is
+    states is selected when the form is built; everything we only inferred is
     left as a chip.
     """
 
@@ -1784,7 +1784,7 @@ class UnmappedCategoryReportTests(TestCase):
         txn = self._txn('OT-FALLBACK', 'Newly Invented Category')
         self.assertEqual(unmapped_spend_categories([txn]), [])
 
-    def test_a_genuinely_unknown_line_is_reported_with_a_count(self):
+    def test_an_unknown_line_is_reported_with_a_count(self):
         rows = [self._txn('OT-N%s' % i, 'Drone Insurance', ledger='88888:New Account')
                 for i in range(3)]
         self.assertEqual(unmapped_spend_categories(rows), [('Drone Insurance', 3)])

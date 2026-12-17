@@ -413,7 +413,7 @@ class EntryDetailTests(FinanceViewTestCase):
         self.assertTrue(trail)
         self.assertIn('Edited from the line item detail page', trail[0]['comment'])
 
-    def test_the_trail_names_what_actually_changed(self):
+    def test_the_trail_names_what_changed(self):
         """
         Reversion stores a whole snapshot per revision, so the trail is built
         by diffing consecutive versions; otherwise every entry would read

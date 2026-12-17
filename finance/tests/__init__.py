@@ -37,7 +37,7 @@ what they cover rather than alphabetically.
 **Deciding what a line means**
 
 ``test_suggestions``
-    What the export tells us outright versus what we merely infer, and the
+    What the export tells us outright versus what we only infer, and the
     rule ordering that keeps those apart.
 ``test_calculators``
     The dashboard's numbers.

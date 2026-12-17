@@ -139,7 +139,7 @@ class MeetingsViewTest(ViewTestCase):
             reverse("meetings:detail", args=[self.meeting.pk]) + "#minutes"
         )
 
-    def test_viewattendace(self):
+    def test_viewattendance(self):
         # By default, should not have permission to view attendance
         self.assertOk(self.client.get(reverse("meetings:detail", args=[self.meeting.pk])), 403)
 
@@ -316,7 +316,7 @@ class MeetingsViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("meetings:delete", args=[self.meeting.pk])),
                              reverse("meetings:list"))
 
-        # Check that the meeting was actually deleted
+        # Check that the meeting was deleted
         self.assertFalse(models.Meeting.objects.filter(pk=pk).exists())
 
 
