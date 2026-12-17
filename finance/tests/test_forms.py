@@ -1509,6 +1509,17 @@ class SeededChartOfAccountsTests(TestCase):
                                  "%s would fill the form in from a name or a memo" % rule)
 
 
+class WholeWordRuleTests(TestCase):
+    """ A rule that "Contains the whole word" matches the word and its plural, and no longer word that starts with it. """
+
+    def test_the_word_and_its_plural(self):
+        for pattern, memo, found in (('cab', 'Cab to the venue', True), ('cab', 'Two cabs', True), ('cab', 'XLR cable', False),
+                                     ('gel', 'Angela', False), ('lens', 'New lenses', True), ('box', 'Boxes', True),
+                                     ('1/4"', 'Stereo 1/4" cable', True), ('gaff tape', 'black gaff tape, 2 rolls', True)):
+            rule = SuggestionRule(match_field='memo', match_mode=SuggestionRule.WORD, pattern=pattern)
+            self.assertEqual(rule.matches(WorkdayTransaction(memo=memo)), found, (pattern, memo))
+
+
 class WorkdayFundCodeTests(TestCase):
     """
     Which Workday Fund code means which LNL bucket used to be an ``if '810' in

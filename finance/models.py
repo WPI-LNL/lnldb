@@ -1375,8 +1375,9 @@ class SuggestionRule(models.Model):
         if self.match_mode == self.STARTS:
             return subject.startswith(pattern)
         if self.match_mode == self.WORD:
-            # Whole-word so "gel" doesn't fire on "Angela".
-            return re.search(r'\b%s' % re.escape(pattern), subject) is not None
+            # The word or its plural, so "gel" doesn't fire on "Angela" or "gelatin". Not \b, which needs a letter or a
+            # digit at the pattern's end.
+            return re.search(r'(?<!\w)%s(?:s|es)?(?!\w)' % re.escape(pattern), subject) is not None
         return pattern in subject
 
 
