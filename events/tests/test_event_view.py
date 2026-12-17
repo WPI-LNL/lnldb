@@ -1,4 +1,6 @@
 import logging
+from unittest import mock
+
 from django.urls import reverse
 from django.contrib.auth.models import Permission
 from django.core import mail
@@ -13,7 +15,7 @@ from data.tests.util import ViewTestCase
 from finance.models import Billing
 from django.utils import timezone
 
-from .generators import mark, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory, \
+from .generators import mark, UserFactory, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory, \
     ServiceFactory, ServiceInstanceFactory
 from .. import models, lookups, cal
 from ..templatetags import append_get, gpa_scale_emoji
@@ -1543,6 +1545,15 @@ class EventTemplateTags(TestCase):
 
 
 class LookupTests(ViewTestCase):
+    def test_a_persons_own_clients_are_listed_once_and_not_once_archived(self):
+        drama, old = OrgFactory.create(name='Drama', user_in_charge=self.user), OrgFactory.create(
+            name='Drama of old', user_in_charge=self.user, archived=True)
+        for org in (drama, old):
+            org.associated_users.add(self.user, UserFactory.create())
+        drama.associated_orgs.add(*(OrgFactory.create(name=name, user_in_charge=self.user) for name in ('One', 'Two')))
+        self.assertEqual([org.name for org in lookups.UserLimitedOrgLookup().get_query('drama', mock.Mock(user=self.user))],
+                         ['Drama'])
+
     def test_org_lookup(self):
         org = OrgFactory.create(name="Lens & Lights", shortname="LNL")
 
