@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
 from data.tests.util import ViewTestCase
+from django.db import connection
 from django.test.client import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls.base import reverse
 from django.contrib.auth.models import Group
 from django.contrib.sites.shortcuts import get_current_site
@@ -283,6 +285,23 @@ class APIViewTest(ViewTestCase):
         # Custom pages moved to the static website: asking for pages, or for a category, finds nothing
         self.assertOk(self.client.get('/api/v1/sitemap', {'type': 'page'}), 204)
         self.assertOk(self.client.get('/api/v1/sitemap', {'category': 'Events'}), 204)
+
+
+class AskingWronglyTests(ViewTestCase):
+    def test_a_value_that_makes_no_sense_is_a_bad_request(self):
+        for address in ('/api/v1/events?id=abc', '/api/v1/events?start=abc', '/api/v1/events?start=abc&end=2027-01-01',
+                        '/api/v1/office-hours?day=x', '/api/v1/office-hours?start=x'):
+            self.assertEqual(self.client.get(address, follow=True).status_code, 400, address)
+
+    def test_more_events_take_no_more_queries(self):
+        def count():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get('/api/v1/events', {'name': 'Show'}, follow=True))
+            return len(queries)
+        Event2019Factory.create(event_name='Show', state='confirmed')
+        one = count()
+        Event2019Factory.create_batch(3, event_name='Show', state='confirmed')
+        self.assertEqual(count(), one)
 
 
 class MeetingsAPITests(ViewTestCase):
