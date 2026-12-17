@@ -1,0 +1,53 @@
+=============
+Film showings
+=============
+
+A film is the movie itself, kept once however many times it is shown: its title, poster, a few words about it and who
+presents it. The nights it is shown are its *showings*, which are the events you already know. Films ticked to
+*Advertise* (the default) will be on the public movies page, with their public showings.
+
+.. caution::
+    **Permission Required:** Films
+
+    You need the Film permissions to add or change films. Every officer has them. If you don't see a `Film showings` tab under
+    `Projection`, ask an officer.
+
+
+Add a film
+----------
+
+The quickest way is from one of its showings. Open the event and click *Make a film from this showing* under its name.
+The form is filled in from the event's name: *LNL Presents: Jaws on DCP* gives the presents line *LNL Presents*, the
+title *Jaws* and the format *DCP*. Check it, add the rest, and save.
+
+You can also go to `Projection` > `Film showings` and click `New film showing`.
+
+- **Title** and **Year**: the year only matters to tell remakes apart.
+- **Format**: how it is shown, such as *35mm* or *DCP*.
+- **Presents line**: what goes above the title. It starts as *LNL Presents*. For a showing with a client, say who, for
+  example *SocComm and LNL present*.
+- **Rating**, **Runtime** (in minutes) and **Blurb**: for the public page.
+- **Poster**: an image file under 5 MB.
+- **Advertise**: starts ticked, which puts the film on the public movies page with its Public showings. A
+  members-only screening stays off the page anyway. Untick it for a film whose licence doesn't allow advertising.
+
+
+Attach its showings
+-------------------
+
+After saving a film started from an event, you see that event and the others with the same name within two weeks
+already ticked. Click *Attach the ticked events*.
+
+To find others, open the film and click `Attach showings`, then search by name or dates. **Any event can be a
+showing**, not only Movies: a movie on the quad with sound and an inflatable screen stays an Event for its crew and its
+bill, and can still be a showing of the film. Attaching an event changes nothing about it.
+
+On the film's page, each showing has its **MyWPI** link, where people check in: click *Add* beside it to paste the
+link. The red × takes a showing off the film; the event itself stays as it is.
+
+
+Filling in past films
+---------------------
+
+To add history, make a film from an old showing and attach the rest. The list on `Attach showings` is newest first, so
+work backwards through the terms.

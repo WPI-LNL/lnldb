@@ -12,13 +12,13 @@ from django.forms.models import inlineformset_factory
 from django.db import transaction
 from django.utils import timezone
 
-from data.forms import LinesInlineFormSet
+from data.forms import LinesInlineFormSet, form_footer
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events.models import Event2019, EventGroup, EventKind, Location, Service
 from events.states import State
 from events.workflow import move
-from projection.models import PitInstance, PITLevel, Projectionist, PitRequest
+from projection.models import Film, PitInstance, PITLevel, Projectionist, PitRequest, Showing
 
 
 class ProjectionistUpdateForm(forms.ModelForm):
@@ -324,3 +324,30 @@ class PITRequestAdminForm(PITRequestForm):
     scheduled_for = forms.SplitDateTimeField(label="Date / time", required=True)
     approved = forms.BooleanField(label="Approve", required=False, help_text="Select this to approve the request "
                                                                              "and schedule this PIT")
+
+
+class FilmForm(forms.ModelForm):
+    """A film's details, poster and whether it is advertised (``docs/plans/films.md``)."""
+
+    class Meta:
+        model = Film
+        fields = ('title', 'year', 'format', 'presents', 'rating', 'runtime', 'blurb', 'poster', 'advertised')
+        widgets = {'blurb': forms.Textarea(attrs={'rows': 4})}
+
+    def __init__(self, *args, **kwargs):
+        super(FilmForm, self).__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout(*self.Meta.fields, form_footer("Save film"))
+
+
+class ShowingForm(forms.ModelForm):
+    """A showing's MyWPI link."""
+
+    class Meta:
+        model = Showing
+        fields = ('mywpi_url',)
+
+    def __init__(self, *args, **kwargs):
+        super(ShowingForm, self).__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('mywpi_url', form_footer("Save changes"))

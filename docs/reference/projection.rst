@@ -2,7 +2,8 @@ Projection
 ==========
 
 This module tracks LNL's projectionists: their licence, the Projectionist in Training (PIT) levels they have passed,
-and their requests for the next level. It also lists the film showings and adds a term's worth of them at once.
+and their requests for the next level. It also lists the film showings, adds a term's worth of them at once, and keeps
+a record of each film shown with its poster (``docs/plans/films.md``).
 
 How it works
 ------------
@@ -22,6 +23,24 @@ How it works
   are billed to it in bulk at the default price list, with the showing rights, if LNL gets them, as a rental without LNL's
   fee on each film's first showing. The place and service start as the last bulk showing's. The choices are the event
   locations and the Projection services in the admin.
+- **Films** (``Film``, ``films.py``, ``film_views.py``): a film the club shows, with what the public movies page says
+  about it: title, year, format, presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating
+  and *Advertise*. Its showings are ``Showing`` rows: an event (one each) and its MyWPI link. **Any kind of event can be
+  a showing.** A movie on the quad stays an Event: attaching it changes nothing about the event, its kind, its colour,
+  its lists or the counts of movies shown, and the purple bar on a film's page is only on its Movie showings. The
+  events app never imports this one, so a copied event (``events/copying.py``) is not a showing until it is attached.
+- **The Film showings tab** (``projection.view_film``) lists every film, those still to show first. New, Edit and attaching take
+  ``add_film`` and ``change_film``, and Delete ``delete_film``; deleting a film or taking a showing off it leaves the
+  events alone. The Officer group has all four (migration 0009 and ``fixtures/groups.json``); give them to another
+  group, such as AHP, in the admin.
+- **Attach showings** finds events the person may see (``events.visibility.visible_to``) by words in the name and a
+  range of days, newest first, and makes the ticked ones showings, moving any from another film. **A film can be
+  started from a movie's page** (*Make a film from this showing*): ``films.read_name`` fills in the form from the event's
+  name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2`` is
+  dropped), and saving lists the events within two weeks with the same name but for the number, ticked.
+- **Posters** are public files in ``MEDIA_ROOT/films/``, because the movies page is public. They must be images (Pillow
+  checks) under 5 MB (``POSTER_MAX_BYTES``). The development server doesn't serve ``/media/``, so a poster shows as a
+  broken picture there; production's web server does.
 
 Models
 ------
@@ -44,3 +63,18 @@ Forms
 .. automodule:: projection.forms
     :members:
     :undoc-members:
+
+-----
+
+Film pages
+----------
+.. automodule:: projection.film_views
+    :members:
+    :undoc-members:
+
+-----
+
+Films
+-----
+.. automodule:: projection.films
+    :members:

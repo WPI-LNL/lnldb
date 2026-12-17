@@ -1,14 +1,23 @@
 """Projection URLs, under ``/db/projection/``."""
-from django.urls import re_path
+from django.urls import path, re_path
 
 from pdfs import views as pdf_views
 
-from . import views
+from . import film_views, views
 
 app_name = 'projection'
 
 urlpatterns = [
     re_path(r'^movies/$', views.movies, name="movies"),
+
+    path('films/', film_views.film_list, name="films"),
+    path('films/new/', film_views.film_new, name="film-new"),
+    path('films/<int:pk>/', film_views.film_detail, name="film"),
+    path('films/<int:pk>/edit/', film_views.film_edit, name="film-edit"),
+    path('films/<int:pk>/delete/', film_views.film_delete, name="film-delete"),
+    path('films/<int:pk>/attach/', film_views.film_attach, name="film-attach"),
+    path('films/showing/<int:pk>/', film_views.showing_edit, name="showing-edit"),
+    path('films/showing/<int:pk>/remove/', film_views.showing_remove, name="showing-remove"),
 
     re_path(r'^list/$', views.plist_detail, name="grid"),
     re_path(r'^list/other/$', views.plist, name="list"),

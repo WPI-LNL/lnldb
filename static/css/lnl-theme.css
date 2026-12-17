@@ -811,6 +811,13 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     border-radius: 0;
     background: var(--bs-body-bg);
 }
+/* ---- Films (site_tmpl/films/) ------
+   A film's poster beside its blurb, and a small one in the list. Posters are tall; they keep their shape. */
+.lnl-film { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 1.5rem; }
+.lnl-film > div { flex: 1 1 18rem; }
+.lnl-film-poster { width: 100%; max-width: 220px; height: auto; border-radius: var(--bs-border-radius); border: 1px solid var(--bs-border-color); }
+.lnl-film-thumb-cell { width: 56px; }
+.lnl-film-thumb { display: block; width: 40px; height: auto; border-radius: 2px; }
 /* ---- Email preview (site_tmpl/emails/preview.html) ------
    The email in a frame as wide as a mail client's reading pane, and its plain-text part. The email draws its own
    colours, always light, so the frame is not themed. */

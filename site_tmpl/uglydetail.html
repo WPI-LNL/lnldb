@@ -20,6 +20,7 @@
     · {{ event.location }}
     {% if event.group %}· <a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
     · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
+    {% if perms.projection.view_film and event.showing %}<div>Showing of <a href="{{ event.showing.film.get_absolute_url }}">{{ event.showing.film }}</a></div>{% elif perms.projection.add_film and event.has_projection %}<div><a href="{% url 'projection:film-new' %}?from={{ event.pk }}">Make a film from this showing</a></div>{% endif %}
     {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
     {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
     {% if revised_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>Revised quote not yet accepted. The client said yes to an earlier one.</span></p>{% endif %}
