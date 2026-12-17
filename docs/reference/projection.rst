@@ -17,9 +17,12 @@ How it works
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it.
 - **Bulk showings** (``views.bulk_projection``): say who is showing the movies, the requester, the place and a date range;
-  then, for each week (by its Saturday), a film name and the showings (Friday, Saturday matinee, Saturday, Sunday). Each
-  ticked showing becomes a 2019 event of the Movie kind at that place, each film's showings go in a group under the term's
-  program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
+  then, for each week (by its Saturday), a film and the showings (Friday, Saturday matinee, Saturday, Sunday). The film
+  is typed: ``films.film_for`` reads it as an event name is read and finds the one film with that title (and year, if
+  typed), or makes one; two films with the title is an error on the week, asking for the year. ``TBD`` makes the
+  showings with no film, named ``Movie TBD #1`` and so on. Each ticked showing becomes a 2019 event of the Movie kind
+  at that place, named from its film (``films.showing_name``: ``LNL Presents: Jaws (35mm) #3``, numbered across all of
+  the film's showings) and attached to it; each film's showings go in a group under the term's program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
   are billed to it in bulk at the default price list, with the showing rights, if LNL gets them, as a rental without LNL's
   fee on each film's first showing. The place and service start as the last bulk showing's. The choices are the event
   locations and the Projection services in the admin.
@@ -33,6 +36,9 @@ How it works
   ``add_film`` and ``change_film``, and Delete ``delete_film``; deleting a film or taking a showing off it leaves the
   events alone. The Officer group has all four (migration 0009 and ``fixtures/groups.json``); give them to another
   group, such as AHP, in the admin.
+- **An event's page** has *Attach to a film* (``film_views.event_film``, ``change_film``), a list of every film, for an
+  event of any kind, such as a quad movie, attached where it is booked; a showing has *Change* beside its film.
+  ``films.attach`` renames an event still named ``Movie TBD`` from its film; no other name is ever rewritten.
 - **Attach showings** finds events the person may see (``events.visibility.visible_to``) by words in the name and a
   range of days, newest first, and makes the ticked ones showings, moving any from another film. **A film can be
   started from a movie's page** (*Make a film from this showing*): ``films.read_name`` fills in the form from the event's

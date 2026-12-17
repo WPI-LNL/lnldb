@@ -1,7 +1,10 @@
 """Films and their showings (``docs/plans/films.md``): reading what an old event's name says about its film, the
-events that look like the same film's other showings, and the events that can be attached to a film."""
+events that look like the same film's other showings, the events that can be attached to a film, and the film and
+event names the bulk movie form uses."""
 import datetime
 import re
+
+from django.core.exceptions import ValidationError
 
 from events.models import BaseEvent
 from events.visibility import visible_to
@@ -14,8 +17,15 @@ _PRESENTS = re.compile(r'^(?P<who>[^:]*present[^:]*):\s*(?P<rest>.+)$', re.I)
 # "Live on Broadway" keeps its words.
 _ON_FORMAT = re.compile(r'\s+(?:on|in)\s+(?P<format>\d{2}\s?mm|DCP|Blu-?ray|digital)(?:\s+film)?\s*$', re.I)
 
+# The bulk form's placeholder for a film not chosen yet, and the events it names: "TBD", "Movie TBD #2".
+_TBD = re.compile(r'^\s*(movie\s+)?TBD(\s*#\s*\d+)?\s*$', re.I)
+#: What the bulk form names a showing whose film isn't chosen yet.
+TBD_NAME = 'Movie TBD'
+
 #: How far either side of an event its film's other showings are looked for.
 SIBLING_DAYS = 14
+#: The longest an event's name can be.
+EVENT_NAME_MAX = BaseEvent._meta.get_field('event_name').max_length
 
 
 def read_name(name):
@@ -46,6 +56,37 @@ def read_name(name):
         rest = rest[:bracket.start()].strip()
     found['title'] = rest
     return found
+
+
+def is_tbd(name):
+    """Whether a name is the bulk form's placeholder for a film not chosen yet (``TBD``), or an event named from it."""
+    return bool(_TBD.match(name or ''))
+
+
+def film_for(name):
+    """The film a name typed in the bulk movie form means, read as ``read_name`` reads an event's name: the one film
+    with that title (and year, if typed), or a new, unsaved one made from the name. Raises ``ValidationError`` when
+    more than one film has the title, so the year has to be typed."""
+    from projection.models import Film
+    read = read_name(name)
+    if not read['title']:
+        raise ValidationError("Type the film's title.")
+    found = Film.objects.filter(title__iexact=read['title'])
+    if 'year' in read:
+        found = found.filter(year=read['year'])
+    found = list(found[:2])
+    if len(found) > 1:
+        raise ValidationError("More than one film is called %s. Add its year, as in %s (%s)." % (
+            read['title'], read['title'], found[0].year or 'year'))
+    return found[0] if found else Film(**read)
+
+
+def showing_name(film, n):
+    """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard (35mm) #1``. The title is shortened if
+    the whole would be too long for an event name."""
+    tail = '%s #%d' % (' (%s)' % film.format if film.format else '', n)
+    head = '%s: ' % film.presents if film.presents else ''
+    return head + film.title[:max(0, EVENT_NAME_MAX - len(head) - len(tail))] + tail
 
 
 def base_name(name):
@@ -83,13 +124,17 @@ def candidates(user, film, name='', start=None, end=None, limit=100):
 
 def attach(film, events):
     """Make each event a showing of ``film``, moving it from another film if it showed one. Keeps a showing's MyWPI
-    link when it was already this film's. Returns how many were attached."""
+    link when it was already this film's. An event still named for a film not chosen yet (``Movie TBD #1``) is renamed
+    from the film; no other name is changed. Returns how many were attached."""
     from projection.models import Showing
     n = 0
     for event in events:
         showing = Showing.objects.filter(event=event).first()
         if showing is None:
             Showing.objects.create(event=event, film=film)
+            if is_tbd(event.event_name):
+                event.event_name = showing_name(film, film.showings.count())
+                event.save(update_fields=['event_name'])
         elif showing.film_id != film.pk:
             showing.film, showing.mywpi_url = film, ''
             showing.save()

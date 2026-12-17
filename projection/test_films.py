@@ -1,11 +1,13 @@
 """Films and their showings (docs/plans/films.md): reading old names, the pages and who may use them, attaching any
-kind of event without changing it, the poster upload, and the public movies page."""
+kind of event without changing it, the poster upload, the public movies page, and the bulk movie form's films."""
 import io
 import shutil
+import datetime
 import tempfile
 from datetime import timedelta
 
 from django.contrib.auth.models import Permission
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -212,3 +214,92 @@ class MoviesPageTests(TestCase):
             self.showing(Film.objects.create(title='Film %02d' % i), i + 1)
         self.assertNotContains(self.client.get(reverse('movies')), 'Film %02d' % movies.PER_PAGE)
         self.assertContains(self.client.get(reverse('movies') + '?page=2'), 'Film %02d' % movies.PER_PAGE)
+
+
+class BulkFilmTests(ViewTestCase):
+    """The bulk movie form and the event page's film picker (Phase 3): films found or made from the typed name, the
+    events named and attached from them, and TBD for a film not chosen yet."""
+
+    def week(self, name, day=datetime.date(2030, 1, 5), **ticks):
+        from events.tests.generators import LocationFactory
+        from projection.forms import DateEntryFormSetBase
+        form = DateEntryFormSetBase(data=dict({'date': day, 'name': name, 'saturday': True, 'sunday': True}, **ticks))
+        self.assertTrue(form.is_valid(), form.errors)
+        return form.save_objects(self.user, {'showing': 'lnl', 'contact': self.user,
+                                             'location': LocationFactory(name='Test Auditorium')}, ip='127.0.0.1')
+
+    def test_film_for_reads_the_name_and_finds_the_film(self):
+        jaws = Film.objects.create(title='Jaws', format='35mm')
+        self.assertEqual(films.film_for('jaws'), jaws)
+        new = films.film_for('SocComm Films presents: Alien (1979) (35mm)')
+        self.assertIsNone(new.pk)
+        self.assertEqual((new.presents, new.title, new.year, new.format), ('SocComm Films presents', 'Alien', 1979, '35mm'))
+        Film.objects.create(title='Dune', year=1984)
+        Film.objects.create(title='Dune', year=2021)
+        with self.assertRaisesMessage(ValidationError, 'More than one film is called Dune'):
+            films.film_for('Dune')
+        self.assertEqual(films.film_for('Dune (2021)').year, 2021)
+
+    def test_showing_names(self):
+        self.assertEqual(films.showing_name(Film(title='Jaws', format='35mm'), 3), 'LNL Presents: Jaws (35mm) #3')
+        self.assertEqual(films.showing_name(Film(title='Jaws'), 1), 'LNL Presents: Jaws #1')
+        self.assertEqual(len(films.showing_name(Film(title='x' * 200, format='35mm'), 12)), films.EVENT_NAME_MAX)
+
+    def test_the_bulk_form_makes_the_film_once_and_numbers_its_showings(self):
+        first = self.week('Jaws (35mm)')
+        later = self.week('Jaws', day=datetime.date(2030, 1, 12), friday=True)
+        film = Film.objects.get(title='Jaws')
+        self.assertEqual(film.format, '35mm')
+        self.assertEqual([e.event_name for e in first + later],
+                         ['LNL Presents: Jaws (35mm) #%d' % n for n in range(1, 6)])
+        self.assertEqual(Showing.objects.filter(film=film).count(), 5)
+
+    def test_an_ambiguous_title_is_an_error_on_the_week(self):
+        from projection.forms import DateEntryFormSetBase
+        Film.objects.create(title='Dune', year=1984)
+        Film.objects.create(title='Dune', year=2021)
+        form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True})
+        self.assertIn('name', form.errors)
+
+    def test_tbd_makes_events_without_a_film_and_attaching_renames_them(self):
+        made = self.week('tbd')
+        self.assertEqual([e.event_name for e in made], ['Movie TBD #1', 'Movie TBD #2'])
+        self.assertFalse(Showing.objects.exists())
+        self.assertFalse(Film.objects.exists())
+        film = Film.objects.create(title='Jaws', format='35mm')
+        kept = Event2019Factory(event_name='Jaws on the Quad')
+        films.attach(film, [made[0], kept])
+        made[0].refresh_from_db()
+        kept.refresh_from_db()
+        self.assertEqual(made[0].event_name, 'LNL Presents: Jaws (35mm) #1')
+        self.assertEqual(kept.event_name, 'Jaws on the Quad')
+
+    def test_the_event_page_attaches_any_event(self):
+        film = Film.objects.create(title='Jaws')
+        quad = Event2019Factory(event_name='Movie on the Quad', visibility=Visibility.PUBLIC)
+        url = reverse('projection:event-film', args=[quad.pk])
+        self.assertOk(self.client.get(url), 403)
+        for codename in ('change_film', 'view_film'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='projection'))
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        self.assertOk(self.client.get(url))
+        self.assertRedirects(self.client.post(url, {'film': film.pk}), reverse('events:detail', args=[quad.pk]))
+        self.assertEqual(Showing.objects.get(event=quad).film, film)
+        self.assertContains(self.client.get(reverse('events:detail', args=[quad.pk])), 'Showing of')
+        hidden = Event2019Factory(event_name='Secret', visibility=Visibility.OFFICERS)
+        self.assertOk(self.client.get(reverse('projection:event-film', args=[hidden.pk])), 404)
+
+    def test_the_bulk_page_shows_a_weeks_film_error(self):
+        from events.tests.generators import LocationFactory
+        Film.objects.create(title='Dune', year=1984)
+        Film.objects.create(title='Dune', year=2021)
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        room = LocationFactory(name='Test Auditorium', show_in_wo_form=True)
+        url = '%s?showing=lnl&contact=%d&location=%d&date_first=2030-01-01&date_second=2030-01-07&save=Continue' % (
+            reverse('projection:add-movies'), self.user.pk, room.pk)
+        response = self.client.post(url, {
+            'form-TOTAL_FORMS': 1, 'form-INITIAL_FORMS': 1, 'form-MIN_NUM_FORMS': 0, 'form-MAX_NUM_FORMS': 1000,
+            'form-0-date': '2030-01-05', 'form-0-name': 'Dune', 'form-0-saturday': 'on'})
+        self.assertContains(response, 'More than one film is called Dune')
+        self.assertContains(response, 'Add the movies')
+        self.assertFalse(BaseEvent.objects.filter(event_name__contains='Dune').exists())

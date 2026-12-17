@@ -43,6 +43,12 @@ To find others, open the film and click `Attach showings`, then search by name o
 showing**, not only Movies: a movie on the quad with sound and an inflatable screen stays an Event for its crew and its
 bill, and can still be a showing of the film. Attaching an event changes nothing about it.
 
+You can also attach an event from its own page: click *Attach to a film* under its name and pick the film. This is the
+quickest way for a quad movie. An event named *Movie TBD* by the bulk movie form is renamed from the film when it is
+attached; no other event's name is changed.
+
+The bulk movie form (:doc:`bulk-projection`) makes the films and attaches the showings for you.
+
 On the film's page, each showing has its **MyWPI** link, where people check in: click *Add* beside it to paste the
 link. The red × takes a showing off the film; the event itself stays as it is.
 

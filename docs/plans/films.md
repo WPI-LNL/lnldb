@@ -34,6 +34,8 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 | F14 | **Real showing names mostly don't carry a number**: they read *LNL Presents: Jaws on DCP* or *Interstellar (35mm)*, and many recent ones are the Event kind until the projection-by-kind cleanup. The name reader understands "on 35mm Film" and "in 35mm" as well as brackets and `#n`, and the attach list is newest first for working back through history. | 2026-12-17 |
 | F15 | **Advertise starts ticked** (maintainer's choice). The page shows only Public showings (F7), so a members-only screening stays off either way; the box is for a public film the club mustn't promote, such as one whose licence forbids advertising off campus. | 2026-12-17 |
 | F16 | **An upcoming film lists only its showings still to come**, and a past film all of its showings, under the term of its last; a film shown again years later moves back to Coming up without its old run. Only a coming showing gets *Check in on MyWPI*. A film with no poster gets a title card, left out on a phone where it would repeat the title. (Found while building Phase 2.) | 2026-12-17 |
+| F17 | **The bulk form's film is a free-text box** (maintainer's choice): an existing film's title uses it, a new one makes it, read as an event name is (`SocComm Films presents: Jaws (35mm)` gives its presents line and format), and two films with one title ask for the year. Events are named `<presents line>: <title> (<format>) #n` (maintainer's choice), numbered across all of the film's showings, the format left out when there is none. | 2026-12-17 |
+| F18 | **TBD for a film not chosen yet** (maintainer's request): typing TBD makes the showings as `Movie TBD #n` with no film. Attaching one to a film, from either side, renames it from the film; that is the only name ever rewritten (F10). A blank week still makes nothing, since Saturday and Sunday start ticked. | 2026-12-17 |
 
 ## Phases
 
@@ -66,8 +68,13 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 - Give the AHP group `add_film`, `change_film` and `delete_film` in the admin (F11). Goes in `deploy.md`.
 - Back-fill past films as far as the club wants (F9), with *Attach showings*.
 
+## Follow-ups
+
+- **To do:** review the whole bulk movie process with the maintainer, step one to the summary page, for refinement and clarity: the steps' wording and order, the Film box and TBD, the names it writes, and what it says it made.
+
 ## Progress
 
 - 2026-12-17: plan written with the maintainer's choices (F1, F5, F6, F8, F9, F11). Nothing built.
 - 2026-12-17: Phase 1 built, waiting for review. `Film` and `Showing` (migrations 0008 and 0009, Officer given the four Film permissions there and in `fixtures/groups.json`), the Film showings tab under Projection (the maintainer's name for it, since a film gathers its showings over the years; list, a film's page, New and Edit with the poster, Delete), *Attach showings* with any kind of event, a showing's MyWPI link, *Make a film from this showing* on a movie's page and *Showing of* on a showing's, and the film in the admin. Tests in `projection/test_films.py`. Migrations checked on an empty SQLite database, a copy of the dev database and MariaDB 10.5 (forward, back, forward). Pages checked light and dark, desktop and phone. The development server doesn't serve `/media/`, so posters only show in production; see the reference page. Help: `docs/help/events/films.rst`.
 - 2026-12-17: Phase 2 built, waiting for review. `/movies/` (`projection/movies.py`, `site_tmpl/films/movies.html`), no login, on the members' layout as `/list` is. Tests in `projection/test_films.py` (`MoviesPageTests`). Checked signed out, light and dark, desktop and phone, on a copy with invented films. The static site's Projection page and site map link to it, on its `claudes-plan` branch (not committed).
+- 2026-12-17: Phase 3 built, waiting for review. The bulk movie form finds or makes each week's film, names and attaches its showings (F17), and takes TBD (F18); its week step shows its errors with its layout. *Attach to a film* on any event's page (`film_views.event_film`). Tests in `projection/test_films.py` (`BulkFilmTests`); the old bulk test now looks events up by their new names. Help: the bulk form's and the films page.

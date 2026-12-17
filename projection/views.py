@@ -244,16 +244,15 @@ def bulk_projection(request):
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)
 
-        else:
-            context['form'] = filled
-            return render(request, "form_crispy.html", context)
+        context['form'] = filled  # again, with its errors
     else:
-        context['msg'] = "Bulk movie addition: choose each film"
         context['form'] = formset(initial=weeks)
-        context['helper'] = DateEntryFormSetBase().helper
-        context['helper'].add_input(Submit('submit', 'Add the movies'))
-
-        return render(request, "form_crispy.html", context)
+    context['msg'] = "Bulk movie addition: choose each film"
+    context['sub'] = ("Type a film already in Film showings to use it, or a new title, such as Jaws (35mm), to make one. "
+                      "Type TBD when the film isn't chosen yet. A week left empty makes nothing.")
+    context['helper'] = DateEntryFormSetBase().helper
+    context['helper'].add_input(Submit('submit', 'Add the movies'))
+    return render(request, "form_crispy.html", context)
 
 
 def send_request_notification(form, update=False):

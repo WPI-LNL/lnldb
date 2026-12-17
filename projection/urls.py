@@ -16,6 +16,7 @@ urlpatterns = [
     path('films/<int:pk>/edit/', film_views.film_edit, name="film-edit"),
     path('films/<int:pk>/delete/', film_views.film_delete, name="film-delete"),
     path('films/<int:pk>/attach/', film_views.film_attach, name="film-attach"),
+    path('films/event/<int:pk>/', film_views.event_film, name="event-film"),
     path('films/showing/<int:pk>/', film_views.showing_edit, name="showing-edit"),
     path('films/showing/<int:pk>/remove/', film_views.showing_remove, name="showing-remove"),
 

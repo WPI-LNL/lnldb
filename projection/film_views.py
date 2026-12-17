@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from events.models import BaseEvent
 from events.visibility import visible_to
 from projection import films
-from projection.forms import FilmForm, ShowingForm
+from projection.forms import EventFilmForm, FilmForm, ShowingForm
 from projection.models import Film, Showing
 
 
@@ -108,6 +108,24 @@ def film_attach(request, pk):
     return render(request, 'films/attach.html', {
         'film': film, 'found': found, 'ticked': ticked, 'searched': bool(name.strip() or start or end or suggested),
         'name': name})
+
+
+@login_required
+@permission_required('projection.change_film', raise_exception=True)
+def event_film(request, pk):
+    """Attach one event, of any kind, to a film, from the event's page: a movie on the quad is attached where it is
+    booked. An event that already shows a film moves to the one chosen."""
+    event = get_object_or_404(visible_to(request.user, BaseEvent.objects.all()), pk=pk)
+    current = Showing.objects.filter(event=event).select_related('film').first()
+    form = EventFilmForm(request.POST or None, initial={'film': current.film_id if current else None})
+    if request.method == 'POST' and form.is_valid():
+        film = form.cleaned_data['film']
+        films.attach(film, [event])
+        messages.success(request, "%s is a showing of %s." % (BaseEvent.objects.get(pk=event.pk).event_name, film))
+        return HttpResponseRedirect(reverse('events:detail', args=[event.pk]))
+    # shortcut: a plain list of every film; swap for a search box if the list grows past a few hundred.
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Attach %s to a film" % event.event_name,
+                                                'back_url': reverse('events:detail', args=[event.pk])})
 
 
 @login_required
