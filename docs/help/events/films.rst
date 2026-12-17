@@ -28,7 +28,8 @@ You can also go to `Projection` > `Film showings` and click `New film showing`.
 - **Presents line**: what goes above the title. It starts as *LNL Presents*. For a showing with a client, say who, for
   example *SocComm and LNL present*.
 - **Rating**, **Runtime** (in minutes) and **Blurb**: for the public page.
-- **Poster**: an image file under 5 MB.
+- **Poster**: an image file under 25 MB, made at 11x17 portrait, at least 660×1020 pixels. A poster of another shape
+  is trimmed to 11x17 where it is shown. There's no need to compress it first: the site shrinks it on upload.
 - **Advertise**: starts ticked, which puts the film on the public movies page with its Public showings. A
   members-only screening stays off the page anyway. Untick it for a film whose licence doesn't allow advertising.
 

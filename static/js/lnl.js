@@ -629,6 +629,22 @@
         e.detail.row.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
     });
 
+    // A last date that can't come before a first one, and whose calendar opens on the first one's month while it is
+    // empty: data-not-before="<the first box's id>" on the last box.
+    function notBefore(box) {
+        var first = document.getElementById(box.getAttribute('data-not-before'));
+        if (!first) { return; }
+        var follow = function () {
+            box.min = first.value;
+            var picker = box._flatpickr;
+            if (!picker) { return; }
+            picker.set('minDate', first.value || null);
+            if (!box.value && first.value) { picker.jumpToDate(first.value); }
+        };
+        first.addEventListener('change', follow);
+        follow();
+    }
+
     /* ---- One confirmation dialog -------------------------------------------------
        A button, a link or a form with data-confirm="The question?" asks first, in
        a dialog in the site's look, in place of the browser's confirm(). Its button
@@ -768,6 +784,7 @@
         document.querySelectorAll('.lnl-picker .results_on_deck').forEach(dressPicker);
         pickerWatch.observe(document.body, {childList: true, subtree: true});
         document.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
+        document.querySelectorAll('[data-not-before]').forEach(notBefore);
         document.querySelectorAll('.lnl-form-nav').forEach(markSections);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);

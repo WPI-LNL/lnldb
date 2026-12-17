@@ -18,9 +18,8 @@ Schedule Movies in Bulk
 -----------------------
 
 .. hint::
-    This process is optimized for scheduling movies on recurring weekends (Fridays, Saturdays and Sundays). For
-    individual projection events, or events taking place on weekdays, we recommend creating a new event as defined
-    :doc:`here <event-details>`.
+    This process is made for a term of weekly movies. Each week starts with Friday, Saturday and Sunday ticked, and any
+    other day can be ticked too. For a single showing, create a new event as described :doc:`here <event-details>`.
 
 To get started, go to `Projection` > `Movies` and click `Bulk add movies`. Then follow the steps below.
 
@@ -43,11 +42,12 @@ add.
 - **Program:** The term these movies belong to, such as *C27 Films*. Each week's showings are grouped under it.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
 - **Service:** The projection service each movie will be billed for, at today's price list, when another organization is
-  showing them. It also starts as the one used last time.
+  showing them. It also starts as the one used last time. Leave it empty if it isn't known yet, and add services on each
+  event later.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
-- **Date of last movie:** Enter the planned date for the final movie in the series. You may either use the included
-  calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
+- **Date of last movie:** Enter the planned date for the final movie in the series. Its calendar opens on the month of
+  the first movie, and it can't be before it.
 - **Confirm them now:** If you can confirm events, the movies are made Confirmed and go straight on the calendar.
 
 .. hint::
@@ -63,8 +63,9 @@ Step 2
 .. image:: ../../_static/img/bulk-movies.png
     :align: center
 
-You should now be presented with a form containing several rows - one for each weekend in the date range you specified
-in Step 1. In each row, type the film that will be showing that weekend and select the desired showing times.
+You should now be presented with a form containing several rows, one for each week in the date range you specified in
+Step 1, shown by its Saturday. In each row, type the film that will be showing that week and tick the days it is shown,
+Monday to the Sunday after the Saturday. Friday, Saturday and Sunday start ticked.
 
 - **A film already in** `Projection` > `Film showings`: type its title and that film is used. If two films share a title,
   add the year, as in *Dune (2021)*.
@@ -73,15 +74,13 @@ in Step 1. In each row, type the film that will be showing that weekend and sele
   and blurb on its page afterwards.
 - **Not chosen yet:** type *TBD*. The showings are made as *Movie TBD #1*, *#2* and so on. When you know the film,
   attach them to it (see :doc:`films`) and they are renamed.
-- **No movie that week:** leave the row empty.
+- **No movie that week:** remove the week with the × at the end of its row. Leaving the film empty, or unticking all
+  its days, does the same.
 
 Each showing is named from its film and numbered across all of the film's showings, as in
-*LNL Presents: Jaws (35mm) #3*, and is attached to the film. The possible showing times are:
-
-- **Friday:** Friday from 8 - 11 PM
-- **Matinee:** Saturday from 2 - 5 PM
-- **Saturday:** Saturday from 8 - 11 PM
-- **Sunday:** Sunday from 8 - 11 PM
+*LNL Presents: Jaws (35mm) #3*, and is attached to the film. Every showing is at the Movie kind's usual times (8 to
+11 PM unless changed in the admin, under `Events` > `Event kinds`). For a showing at another time, such as a matinee,
+change the time on its event page afterwards.
 
 .. note::
     There is no need to adjust the dates in the first column. Leave these fields as they are.

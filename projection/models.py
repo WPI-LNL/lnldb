@@ -7,6 +7,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+from data.images import CompressedImageField
+
 # A licence this many days from expiring is shown as expiring.
 EXPIRY_WARNING_DAYS = 30
 
@@ -121,8 +123,8 @@ class PitRequest(models.Model):
         return self.projectionist.user.get_full_name() + " - " + self.level.name_short
 
 
-#: The largest poster that may be uploaded. A poster is shown at most a few hundred pixels wide.
-POSTER_MAX_BYTES = 5 * 1024 * 1024
+#: The largest poster that may be uploaded. Generous, since every upload is shrunk to WebP before it is stored.
+POSTER_MAX_BYTES = 25 * 1024 * 1024
 
 
 def poster_size(upload):
@@ -143,8 +145,9 @@ class Film(models.Model):
     presents = models.CharField(max_length=128, default="LNL Presents", verbose_name="Presents line",
                                 help_text="Above the title on the movies page. For a showing with a client, say who: "
                                           "SocComm and LNL present.")
-    poster = models.ImageField(upload_to='films/', blank=True, validators=[poster_size],
-                               help_text="An image file, under 5 MB. It is shown on the public movies page.")
+    poster = CompressedImageField(upload_to='films/', blank=True, max_size=(1100, 1700), validators=[poster_size],
+                                  help_text="Portrait, 11x17, at least 660×1020 px, under 25 MB. It is shown on the "
+                                            "public movies page.")
     blurb = models.TextField(blank=True, help_text="A few sentences about the film, for the public.")
     runtime = models.PositiveSmallIntegerField(null=True, blank=True, help_text="In minutes.")
     rating = models.CharField(max_length=16, blank=True, help_text="Such as PG-13.")

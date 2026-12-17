@@ -137,6 +137,7 @@ class BulkCreateForm(forms.Form):
         super(BulkCreateForm, self).__init__(*args, **kwargs)
         if not (user and user.has_perm('events.approve_event')):
             del self.fields['auto_approve']
+        self.fields['date_second'].widget.attrs['data-not-before'] = 'id_date_first'
         self.helper = FormHelper()
         self.helper.form_method = "GET"
         dates = ('date_first', 'date_second')
@@ -159,10 +160,12 @@ class BulkCreateForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        first, last = cleaned.get('date_first'), cleaned.get('date_second')
+        if first and last and last < first:
+            self.add_error('date_second', "The last movie can't come before the first.")
         if cleaned.get('showing') == self.CLIENT:
-            for name in ('billing', 'service'):
-                if not cleaned.get(name) and name not in self.errors:
-                    self.add_error(name, "Needed when another organization is showing the movies.")
+            if not cleaned.get('billing') and 'billing' not in self.errors:
+                self.add_error('billing', "Needed when another organization is showing the movies.")
             if cleaned.get('gets_rights') and not cleaned.get('rights_cost') and 'rights_cost' not in self.errors:
                 self.add_error('rights_cost', "Put the estimate for one film. It can be changed on each one later.")
         return cleaned
@@ -192,24 +195,19 @@ class BulkCreateForm(forms.Form):
     )
     service = forms.ModelChoiceField(
         queryset=Service.objects.filter(category__is_projection=True, enabled_event2019=True).order_by('longname'),
-        required=False, help_text="Booked on each showing for another organization, at today's price list. LNL doesn't "
-                                  "charge itself.")
+        required=False, help_text="Booked on each showing for another organization, at today's price list. Leave it empty "
+                                  "to add services on each event later. LNL doesn't charge itself.")
     date_first = forms.DateField(label="Date of first movie")
     date_second = forms.DateField(label="Date of last movie")
     auto_approve = forms.BooleanField(label="Confirm them now", initial=True, required=False)
 
 
 class DateEntryFormSetBase(forms.Form):
-    """Step two: one week, by its Saturday. A film, typed as ``projection.films.film_for`` reads it (or ``TBD`` when it
-    isn't chosen yet), and a tick for each showing."""
+    """Step two: one week, Monday to Sunday, by its Saturday. A film, typed as ``projection.films.film_for`` reads it
+    (or ``TBD`` when it isn't chosen yet), and a tick for each day it is shown, Friday to Sunday to start."""
 
-    # Each showing's time relative to Saturday evening's. The names match the tick boxes below.
-    time_offsets = {
-        'matinee': datetime.timedelta(hours=-6),
-        'friday': datetime.timedelta(days=-1),
-        'saturday': datetime.timedelta(days=0),
-        'sunday': datetime.timedelta(days=1)
-    }
+    # Each day's distance in days from the week's Saturday. The names match the tick boxes below.
+    days = {'monday': -5, 'tuesday': -4, 'wednesday': -3, 'thursday': -2, 'friday': -1, 'saturday': 0, 'sunday': 1}
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
@@ -217,20 +215,23 @@ class DateEntryFormSetBase(forms.Form):
         self.helper.layout = Layout(
             Field('date'),
             Field('name'),
-            *self.time_offsets
+            *self.days
         )
 
         super(DateEntryFormSetBase, self).__init__(*args, **kwargs)
 
         self.fields['date'].widget.attrs['readonly'] = True
 
-    date = forms.DateField()
+    date = forms.DateField(label="Saturday")
     name = forms.CharField(required=False, label="Film")
 
-    friday = forms.BooleanField(required=False)
-    matinee = forms.BooleanField(required=False)
-    saturday = forms.BooleanField(required=False, initial=True)
-    sunday = forms.BooleanField(required=False, initial=True)
+    monday = forms.BooleanField(required=False, label="Mon")
+    tuesday = forms.BooleanField(required=False, label="Tue")
+    wednesday = forms.BooleanField(required=False, label="Wed")
+    thursday = forms.BooleanField(required=False, label="Thu")
+    friday = forms.BooleanField(required=False, initial=True, label="Fri")
+    saturday = forms.BooleanField(required=False, initial=True, label="Sat")
+    sunday = forms.BooleanField(required=False, initial=True, label="Sun")
 
     def clean_name(self):
         name = self.cleaned_data['name'].strip()
@@ -240,7 +241,7 @@ class DateEntryFormSetBase(forms.Form):
     def save_objects(self, user, basics, ip=None, program=None):
         """Make an event for each ticked showing, from what step one was told (``basics``, its ``cleaned_data``). The week's
         showings go in a group named for the film, under ``program`` if there is one. LNL's own bill nobody and book no
-        service. Otherwise they are billed together to the payer, with the service on each and the rights, if LNL gets them,
+        service. Otherwise they are billed together to the payer, with the service, if one was chosen, on each and the rights, if LNL gets them,
         on the first. They are confirmed if that was asked and allowed. A week with no film name makes nothing.
 
         Each event is a showing of the week's film, made first if it is new, and named from it with the number of the
@@ -251,12 +252,12 @@ class DateEntryFormSetBase(forms.Form):
         # Looked up again, so a new film typed in two weeks of one batch is made once.
         film = films.film_for(self.cleaned_data['name']) if self.film is not None else None
         saturday = self.cleaned_data['date']
-        showings = [offset for name, offset in self.time_offsets.items() if self.cleaned_data[name]]
+        showings = [datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name]]
         if not showings:
             return []
         lnl_own, payer = basics.get('showing') == BulkCreateForm.LNL, basics.get('billing')
         movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
-        # Saturday's showing, at the Movie kind's usual times (set in the admin). Other showings are offsets from it.
+        # Every showing is at the Movie kind's usual times (set in the admin); one at another time is changed on its event.
         start = datetime.datetime.combine(saturday, movie and movie.default_start or datetime.time(20))
         end = datetime.datetime.combine(saturday, movie and movie.default_end or datetime.time(23))
         if end <= start:
@@ -281,7 +282,8 @@ class DateEntryFormSetBase(forms.Form):
                 if payer is not None:
                     event.org.add(payer)
                 if not lnl_own:
-                    event.serviceinstance_set.create(service=basics['service'])
+                    if basics.get('service'):
+                        event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
                         event.rentals.create(name=('Showing rights: %s' % (film or films.TBD_NAME))[:64], cost=basics['rights_cost'],

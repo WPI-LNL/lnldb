@@ -17,7 +17,9 @@ How it works
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it.
 - **Bulk showings** (``views.bulk_projection``): say who is showing the movies, the requester, the place and a date range;
-  then, for each week (by its Saturday), a film and the showings (Friday, Saturday matinee, Saturday, Sunday). The film
+  then, for each week (by its Saturday), a film and a tick for each day from Monday to Sunday (Friday to Sunday ticked to
+  start), every showing at the Movie kind's usual times. A week removed with its × (the formset's ``DELETE``), or with
+  no film or no day ticked, makes nothing. The service is optional, and none is booked when it is left empty. The film
   is typed: ``films.film_for`` reads it as an event name is read and finds the one film with that title (and year, if
   typed), or makes one; two films with the title is an error on the week, asking for the year. ``TBD`` makes the
   showings with no film, named ``Movie TBD #1`` and so on. Each ticked showing becomes a 2019 event of the Movie kind
@@ -45,8 +47,11 @@ How it works
   name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2`` is
   dropped), and saving lists the events within two weeks with the same name but for the number, ticked.
 - **Posters** are public files in ``MEDIA_ROOT/films/``, because the movies page is public. They must be images (Pillow
-  checks) under 5 MB (``POSTER_MAX_BYTES``). The development server doesn't serve ``/media/``, so a poster shows as a
-  broken picture there; production's web server does.
+  checks) under 25 MB (``POSTER_MAX_BYTES``). They are drawn at 11x17 (``aspect-ratio`` with ``object-fit: cover`` on
+  ``.lnl-film-poster`` and ``.lnl-film-thumb``), so another shape is trimmed, not stretched. Each upload is shrunk to
+  fit 1100x1700 and saved as WebP (``data.images.CompressedImageField``, which officer photos use too, at 1000x1000);
+  a file Pillow can't read is kept as it came. Production's web server serves them; with ``DEBUG`` on,
+  ``lnldb/urls.py`` serves ``films/`` and ``officers/`` only, so private files left in ``MEDIA_ROOT`` stay unserved.
 - **The public movies page** (``/movies/``, ``movies.py``, no login): the advertised films and, of their showings, only
   those that are Public and not called off (``events.visibility.public``), so a members-only screening never appears
   and a film with none of those is left out. Films with a showing still to come are first, soonest first, listing only

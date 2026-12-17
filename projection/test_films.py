@@ -143,6 +143,20 @@ class FilmPageTests(ViewTestCase):
         self.client.post(reverse('projection:film-attach', args=[self.film.pk]), {'event': [hidden.pk]})
         self.assertFalse(Showing.objects.exists())
 
+    def test_a_poster_is_shrunk_to_webp(self):
+        # A large picture comes back as WebP inside the 1100x1700 box, its shape kept; unreadable bytes are kept as
+        # they came.
+        from data.images import compress
+        data = compress(self.poster(size=(2200, 3400)).read(), (1100, 1700))
+        self.assertEqual(Image.open(io.BytesIO(data)).format, 'WEBP')
+        self.assertEqual(Image.open(io.BytesIO(data)).size, (1100, 1700))
+        self.assertIsNone(compress(b'not an image', (1100, 1700)))
+        self.film.poster = self.poster(size=(2200, 3400))
+        self.film.save()
+        self.assertTrue(self.film.poster.name.endswith('.webp'))
+        self.assertEqual(Image.open(self.film.poster.path).size, (1100, 1700))
+        self.film.poster.delete(save=False)
+
     def poster(self, size=(20, 30)):
         out = io.BytesIO()
         Image.new('RGB', size, 'black').save(out, 'PNG')
@@ -227,6 +241,18 @@ class BulkFilmTests(ViewTestCase):
         self.assertTrue(form.is_valid(), form.errors)
         return form.save_objects(self.user, {'showing': 'lnl', 'contact': self.user,
                                              'location': LocationFactory(name='Test Auditorium')}, ip='127.0.0.1')
+
+    def test_any_day_of_the_week_can_be_ticked(self):
+        # The week runs Monday to Sunday around its Saturday, every showing at the same time of day.
+        monday, wednesday, saturday, sunday = self.week('Jaws', monday=True, wednesday=True)
+        self.assertEqual([timezone.localtime(e.datetime_start).date() for e in (monday, wednesday, saturday, sunday)],
+                         [datetime.date(2029, 12, 31), datetime.date(2030, 1, 2), datetime.date(2030, 1, 5),
+                          datetime.date(2030, 1, 6)])
+        self.assertEqual({timezone.localtime(e.datetime_start).time() for e in (monday, wednesday, saturday, sunday)},
+                         {timezone.localtime(saturday.datetime_start).time()})
+        from projection.forms import DateEntryFormSetBase
+        self.assertTrue(all(DateEntryFormSetBase().fields[day].initial for day in ('friday', 'saturday', 'sunday')))
+        self.assertFalse(DateEntryFormSetBase().fields['monday'].initial)
 
     def test_film_for_reads_the_name_and_finds_the_film(self):
         jaws = Film.objects.create(title='Jaws', format='35mm')

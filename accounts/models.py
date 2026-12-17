@@ -8,7 +8,7 @@ client or an unaffiliated account. Permissions come from the groups in the admin
 # noinspection PyProtectedMember
 from django.contrib.auth.models import AbstractUser, _user_has_perm
 from django.db.models import (Model, BooleanField, CharField, IntegerField, BigIntegerField, PositiveIntegerField, Q,
-                              TextField, DateField, DateTimeField, OneToOneField, ForeignKey, ManyToManyField, ImageField,
+                              TextField, DateField, DateTimeField, OneToOneField, ForeignKey, ManyToManyField,
                               PositiveSmallIntegerField, CASCADE, SET_NULL, signals)
 from multiselectfield import MultiSelectField
 from django.core.validators import MinValueValidator,MaxValueValidator
@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.conf import settings
 from django.dispatch import receiver
 
+from data.images import CompressedImageField
 from data.storage import OverwriteStorage
 from events.models import Organization
 from meetings.models import MeetingType
@@ -202,7 +203,8 @@ def path_and_rename(instance, filename):
 class ProfilePhoto(Model):
     """An officer's headshot, stored as ``officers/<username>.<ext>``; a new upload replaces the old file."""
     officer = OneToOneField(User, on_delete=CASCADE, related_name="img")
-    img = ImageField(upload_to=path_and_rename, storage=OverwriteStorage(), verbose_name="Image")
+    img = CompressedImageField(upload_to=path_and_rename, storage=OverwriteStorage(), max_size=(1000, 1000),
+                             verbose_name="Image")
 
     def __str__(self):
         return self.officer.name

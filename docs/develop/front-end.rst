@@ -155,7 +155,9 @@ something that isn't a date keeps the one there was. A calendar's header is a pl
 chevrons (the year can be typed over), and it has *Clear* and *Today* at its foot. Phones (a coarse
 pointer) and pages without JavaScript keep the browser's own boxes. Rows a table adds after the page loads get it from
 ``formset:row-added``. A script that sets a date or time box's value must send ``change`` after it, or the shown box
-keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself.
+keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself. A pair of dates
+(first and last) puts ``data-not-before="<the first box's id>"`` on the last box: it can't be set before the first, and
+while empty its calendar opens on the first one's month.
 
 **Pickers** (django-ajax-selects' ``AutoCompleteSelectField`` and ``AutoCompleteSelectMultipleField``) look different
 for one value and for several, so a person can tell which a field takes. A one-value picker (Requester, Payer) shows

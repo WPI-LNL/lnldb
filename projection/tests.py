@@ -333,7 +333,6 @@ class ProjViewTest(ViewTestCase):
             'form-0-date': datetime.date(2020, 1, 4),
             'form-0-name': 'Test Movie',
             'form-0-friday': False,
-            'form-0-matinee': False,
             'form-0-saturday': True,
             'form-0-sunday': True,
             'submit': 'Submit'
@@ -347,7 +346,6 @@ class ProjViewTest(ViewTestCase):
             'form-0-date': '',
             'form-0-name': 'Test Movie',
             'form-0-friday': False,
-            'form-0-matinee': False,
             'form-0-saturday': True,
             'form-0-sunday': True,
             'submit': 'Submit'
@@ -367,7 +365,6 @@ class ProjViewTest(ViewTestCase):
             'form-0-date': datetime.date(2020, 1, 4),
             'form-0-name': '',
             'form-0-friday': False,
-            'form-0-matinee': False,
             'form-0-saturday': True,
             'form-0-sunday': True,
             'submit': 'Submit'
@@ -452,7 +449,7 @@ class ProjViewTest(ViewTestCase):
                    'date_second': '2030-01-14'}
         self.assertTrue(forms.BulkCreateForm(data=dict(details, showing='lnl')).is_valid())
         missing = forms.BulkCreateForm(data=dict(details, showing='client'))
-        self.assertEqual(set(missing.errors), {'billing', 'service'})
+        self.assertEqual(set(missing.errors), {'billing'})  # the service can be added on each event later
 
         week = {'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True}
 
@@ -472,6 +469,22 @@ class ProjViewTest(ViewTestCase):
         self.assertEqual([category.name for category in categories_on(own)], ['Projection'])
         theirs = make(showing='client', billing=org, service=service, sga_funded=True)
         self.assertEqual((theirs.billing_org, theirs.is_sga_funded, theirs.billed_in_bulk), (org, True, True))
+        self.assertEqual(make(showing='client', billing=org).serviceinstance_set.count(), 0)
+
+    def test_a_removed_week_makes_nothing(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        room = LocationFactory(name="Test Auditorium")
+        query = '?showing=lnl&contact=%s&location=%s&date_first=2030-01-01&date_second=2030-01-14' % (self.user.pk, room.pk)
+        week = {'name': 'Dune', 'friday': 'on', 'saturday': 'on', 'sunday': 'on'}
+        data = {'form-TOTAL_FORMS': 2, 'form-INITIAL_FORMS': 2, 'form-MIN_NUM_FORMS': 0, 'form-MAX_NUM_FORMS': 1000}
+        data.update({'form-0-%s' % k: v for k, v in dict(week, date='2030-01-05').items()})
+        data.update({'form-1-%s' % k: v for k, v in dict(week, name='Jaws', DELETE='on').items()})  # its date is off
+        page = self.client.get(reverse('projection:add-movies') + query)
+        self.assertContains(page, 'lnl-row-drop', count=2)
+        self.assertNotContains(page, '>Delete<')
+        self.client.post(reverse('projection:add-movies') + query, data)
+        self.assertEqual(sorted(Event2019.objects.values_list('event_name', flat=True)),
+                         ['LNL Presents: Dune #1', 'LNL Presents: Dune #2', 'LNL Presents: Dune #3'])
 
     def test_movies_for_a_client_follow_the_price_list_and_carry_the_rights(self):
         service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True), base_cost=50)
