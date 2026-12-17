@@ -493,15 +493,15 @@ class MeetingFormTest(ViewTestCase):
         self.assertContains(response, "2 of 3 active members")
 
     def test_attendance_search_matches_real_names_only(self):
-        """ #1007: typing Toby put Josh (nicknamed Toby) first. """
+        """ #1007: typing Rory put Ezra (nicknamed Rory) first. """
         from accounts.lookups import AttendeeLookup
-        toby = UserFactory(password='x', first_name='Toby', last_name='Ng')
-        josh = UserFactory(password='x', first_name='Josh', last_name='Park', nickname='Toby')
-        found = list(AttendeeLookup().get_query('toby', None, search_ldap=False))
-        self.assertEqual(found, [toby])
+        rory = UserFactory(password='x', first_name='Rory', last_name='Ng')
+        ezra = UserFactory(password='x', first_name='Ezra', last_name='Park', nickname='Rory')
+        found = list(AttendeeLookup().get_query('rory', None, search_ldap=False))
+        self.assertEqual(found, [rory])
         # Nobody's real name matches: the wider search still finds by nickname.
-        found = list(AttendeeLookup().get_query('tob park', None, search_ldap=False))
-        self.assertEqual(found, [josh])
+        found = list(AttendeeLookup().get_query('ror park', None, search_ldap=False))
+        self.assertEqual(found, [ezra])
 
     def test_attendee_display_is_escaped(self):
         from accounts.lookups import AttendeeLookup

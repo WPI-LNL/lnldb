@@ -80,7 +80,7 @@ class GatherTests(BudgetFormMixin, TestCase):
     def test_sga_money_group_funds_and_the_last_day(self):
         early = workday('Supplier Invoice: 26100010-SIN', '-120.00', 2)
         self.spend(self.gaff, '120.00', early)
-        shared = workday('Expense Report: 26100900-EXP', '-260.00', 18, employee='Alex Coyle')
+        shared = workday('Expense Report: 26100900-EXP', '-260.00', 18, employee='Jordan Reyes')
         self.spend(self.gaff, '200.00', shared)
         # The club's own money on the same Workday line is the group's funds.
         self.spend(None, '60.00', shared, fund_slug='legacy')
