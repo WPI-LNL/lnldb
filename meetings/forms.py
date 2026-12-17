@@ -80,7 +80,7 @@ class MeetingAdditionForm(FieldAccessForm):
     until = forms.DateField(required=False, label="Until", widget=forms.DateInput(attrs={'type': 'date'}))
 
     attendance = AutoCompleteSelectMultipleField('Attendees', required=False,
-                                                 help_text="Type a first or last name.")
+                                                 help_text="Type a first or last name.", show_help_text=False)
     location = forms.ModelChoiceField(queryset=Location.objects.filter(available_for_meetings=True), label="Location",
                                       required=False)
     meeting_type = forms.ModelChoiceField(queryset=MeetingType.objects.filter(archived=False), required=True,

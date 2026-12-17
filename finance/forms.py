@@ -572,7 +572,7 @@ class BaseAllocationForm(forms.ModelForm):
     out).
     """
     linked_event = AutoCompleteSelectField('Events', required=False, label="Linked event",
-                                           help_text="Search by event name or client")
+                                           help_text="Search by event name or client", show_help_text=False)
     project_tag = ProjectTagChoiceField()
     # Not saved: the line says which request it is on. It narrows the line
     # picker to that request's lines, and in the queue it is filled in from the

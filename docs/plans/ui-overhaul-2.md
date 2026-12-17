@@ -79,9 +79,9 @@ No new visual look; no stored-data changes except none planned (duration kept); 
 - Full suite with `--parallel 16` after phase 4: 2544 tests, and only the 7 failures known on Windows (Slack, PDF and path-separator tests; see CLAUDE.md). The pages were checked in headless Chrome on a copy of the database, in light and dark mode, at desktop and phone widths.
 
 ## Follow-ups
-- To close when this branch merges: #818, #971 (duplicate of #818), #744, #873, #978, #1033, #329, #582, #804, #398, #724, #426, #732, #994, #1006, #1007, #1034, #598, #1001, #1010, #602, #995, #605, #904, #555. Before closing #1033, confirm on production that the oldest events can be reached.
-- #1046 (sending email over OAuth2) is the biggest risk to this work. If Microsoft turns off basic authentication, every meeting invite and notice fixed here stops sending.
-- Still open: #968 (the user has not decided how the projection filter should relate to services), #808, and #805. #805 would change the rule `notice_events` applies.
+- To close when this branch merges: #818, #971 (duplicate of #818), #744, #873, #978, #1033, #329, #582, #804, #398, #724, #426, #732, #994, #1006, #1007, #1034, #598, #1001, #1010, #602, #995, #605, #904, #555; and, decided 2026-12-16, #968 (fixed by `projection-by-kind.md`: the filter goes by the Movie kind, not the services) and #805 (settled by the overhaul's visibility levels and the `event_view_sensitive` permission for internal notes). Before closing #1033, confirm on production that the oldest events can be reached.
+- #1046 (sending email over OAuth2) is the biggest risk to this work. If Microsoft turns off basic authentication, every meeting invite and notice fixed here stops sending. Decided 2026-12-16: a WPI Exchange SMTP relay, set through `EMAIL_URL`, after the deploy (`deploy.md`).
+- Still open: #808 (a member's LNL contact events on their profile), left open with no plan to build it (maintainer, 2026-12-16). #968 and #805 are settled and close at the deploy (above).
 - The design checker's findings (email greys, link blue and footer spacing; finance side-bar banners and Projection row stripes; Arial on the log-in-as button) were fixed in ed0863e.
 - e90389b is large (the pager, Cancel, the event table and the consistency pass together). It can be split for review if a reviewer asks.
 - Another agent works in this repository at the same time. Commit only files you changed, staged by name.

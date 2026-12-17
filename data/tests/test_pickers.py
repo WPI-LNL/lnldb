@@ -3,6 +3,9 @@ The name pickers (django-ajax-selects): the site's own templates in ``site_tmpl/
 one value differently from one that takes several, and keep the ids ``ajax_select.js`` looks for. The × on each name
 and the focus are ``static/js/lnl.js``, "Pickers".
 """
+import ast
+import pathlib
+
 from ajax_select.fields import AutoCompleteSelectField, AutoCompleteSelectMultipleField
 from django import forms
 from django.contrib.auth import get_user_model
@@ -45,6 +48,24 @@ class PickerTests(TestCase):
     def test_a_fields_own_help_still_shows(self):
         html = Template('{{ form.payer }}').render(Context({'form': PickerForm()}))
         self.assertIn('Who is billed.', html)
+
+    def test_a_picker_with_help_of_its_own_leaves_it_to_the_form(self):
+        """crispy prints a field's help under it, so a picker that prints it too shows it twice: every picker with a
+        help_text in the code says ``show_help_text=False``."""
+        missing = []
+        root = pathlib.Path(__file__).resolve().parents[2]
+        for path in root.rglob('*.py'):
+            if {'venv', '.venv', 'migrations', 'node_modules', 'tests'} & set(path.relative_to(root).parts):
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                name = getattr(getattr(node, 'func', None), 'id', None) or getattr(getattr(node, 'func', None), 'attr', None)
+                if not isinstance(node, ast.Call) or name not in ('AutoCompleteSelectField', 'AutoCompleteSelectMultipleField'):
+                    continue
+                given = {k.arg: k.value for k in node.keywords}
+                quiet = given.get('show_help_text')
+                if 'help_text' in given and not (isinstance(quiet, ast.Constant) and quiet.value is False):
+                    missing.append('%s:%s' % (path.relative_to(root), node.lineno))
+        self.assertEqual(missing, [])
 
     def test_chosen_names_come_before_the_box_to_add_another(self):
         pat = get_user_model().objects.create_user('pat', first_name='Pat', last_name='Example')

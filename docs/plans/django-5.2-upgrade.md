@@ -1,6 +1,6 @@
 # Django 5.2 LTS and dependency upgrade
 
-Status: Phases 1 and 2 built on branch `django-5.2`; Phase 2 waiting for review. Phases 3 to 5 not started.
+Status: Phases 1 to 4 and 5a built, reviewed by the maintainer 2026-12-16. Phase 4 is checked by the first CI run and the deploy; 5b (the server on RHEL 9) waits until after the deploy.
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Dead code cleanup
 
-Status: Phases 1 and 2 built, waiting for review. Phase 3 waits for production to apply Phase 2's migrations. Phases 5 and 6 (the `pages` app, and LNLDB's own look for the login, error and maintenance pages) built 2026-12-16, waiting for review; Phase 7 waits for production to apply `pages.0009`.
+Status: Phases 1 and 2 built and reviewed by the maintainer 2026-12-16. Phase 3 waits for production to apply Phase 2's migrations. Phases 5 and 6 (the `pages` app, and LNLDB's own look for the login, error and maintenance pages) built 2026-12-16 and reviewed the same day; Phase 7 waits for production to apply `pages.0009`. Phase 4 (watson and `authtoken`) runs after the deploy (maintainer, 2026-12-16; `deploy.md`).
 
 ## Goal
 
