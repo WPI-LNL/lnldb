@@ -22,6 +22,7 @@ from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBa
 from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
 from emails.generators import GenericEmailGenerator
 from events.models import BaseEvent, HAS_PROJECTION, Program
+from events.tell import later
 from events.views.list import paginate_helper
 from events.visibility import visible_to
 
@@ -269,7 +270,7 @@ def send_request_notification(form, update=False):
         name, pit, requested_date, reverse("projection:pit-schedule"))
     email = GenericEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
                                   to_emails=settings.EMAIL_TARGET_HP, body=message)
-    email.send()
+    later(email.send)
 
 
 class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
@@ -408,7 +409,7 @@ def manage_pit_request(request, id):
             email = GenericEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
                                           reply_to=[settings.EMAIL_TARGET_HP])
             if form.instance.approved is True:
-                email.send()
+                later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))
         else:
             context['form'] = form
