@@ -1,10 +1,10 @@
 {% load tz %}
-Meeting Notice for {{ object.meeting.datetime.date }}
+Meeting Notice for {{ object.meeting.datetime|localtime|date:"F d, Y" }}
 
 Events
 
 {% for e in object.reverse_ordered_events %}
-    {{ e.datetime_start|localtime|date:"m-d D" }}\t {{ e.event_name }}\t {{ e.service_categories }}\t {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|localtime|time:"TIME_FORMAT" }}- {{ e.datetime_end|localtime|time:"TIME_FORMAT" }}{% endif %}\t {{ e.location }}\t {% for lead in e.chiefs %} {{ lead.person }}{% endfor %}\t
+    {{ e.datetime_start|localtime|date:"m-d D" }} | {{ e.event_name }} | {{ e.service_categories }} | {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|localtime|time:"TIME_FORMAT" }}- {{ e.datetime_end|localtime|time:"TIME_FORMAT" }}{% endif %} | {{ e.location }} | {% for lead in e.chiefs %} {{ lead.person }}{% endfor %}
 {% endfor %}
 
-{{ addtl_message }}
+{{ object.addtl_message|default_if_none:'' }}

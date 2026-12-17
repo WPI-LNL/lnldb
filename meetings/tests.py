@@ -7,6 +7,7 @@ from django.contrib.auth.models import Permission
 from django.utils import timezone
 from . import models
 from meetings.models import get_default_email, mtg_attachment_file_name
+from events.models import get_host
 from events import models as eventmodels
 from events.tests.generators import Event2019Factory, LocationFactory, UserFactory
 from accounts.models import UserPreferences
@@ -579,6 +580,24 @@ class MeetingEmailTest(ViewTestCase):
         self.assertFalse(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
         self.assertEqual([m.subject.split(':')[0] for m in self.mail.outbox], ['Canceled'])
         self.assertFalse([w for w in caught if 'DeleteView' in str(w.message)])
+
+    def test_the_crew_list_email(self):
+        from emails.generators import generate_notice_cc_email
+        # 9 PM here is already the next day in UTC, which is what is stored
+        self.meeting.datetime = timezone.make_aware(datetime.datetime(2027, 1, 14, 21))
+        self.meeting.save()
+        notice = models.CCNoticeSend.objects.create(
+            meeting=self.meeting, addtl_message='Bring gloves',
+            email_to=models.TargetEmailList.objects.create(name='All', email='crew@example.test'))
+        notice.events.add(Event2019Factory.create(event_name='Spring Fling', approved=True))
+        self.assertTrue(notice.subject.endswith('2027-01-14'))
+        email = generate_notice_cc_email(notice)
+        self.assertIn('href="%s"' % (get_host() + reverse('emails:post-meeting', args=[notice.uuid])),
+                      email.alternatives[0][0])
+        self.assertIn('January 14, 2027', email.body)
+        self.assertIn('Spring Fling', email.body)
+        self.assertIn('Bring gloves', email.body)
+        self.assertNotIn(r'\t', email.body)
 
     def test_notice_email_renders(self):
         """ #555: render the notice as it is sent, and check the parts people complained about. """
