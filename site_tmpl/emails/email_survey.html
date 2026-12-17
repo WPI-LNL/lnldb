@@ -1,44 +1,9 @@
 {% extends "emails/email_base.html" %}
-{% load tz %}
 {% load lnldb_tags %}
-{% block perma %}
-{% endblock %}
-
-{% block unsub %}
-{% endblock %}
-
+{# The post-event survey, sent to the event's contact. #}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">{{ subject }}</p>
-                <div align="left" class="article-content">
-                    <p>
-                        Thank you for choosing WPI Lens and Lights! We recently provided services for
-                        {{ event.event_name }} and would love to hear about your experience working with
-                        us. If you have a moment, please consider taking a short survey to let us know how we did. The
-                        survey should take no more than 5 minutes and your response will help us understand how we can
-                        improve our services in the future.<br><br>
-                        Take the survey here:<br>
-                        {% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
-                    </p>
-                    <a id="big-button" href="{% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}">Take Survey</a>
-                    <br><br>
-                    <hr>
-                    <p><b>{{ event.event_name }}</b><br>
-                    <i>{{ event.location }}</i><br>
-                    {% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}<br>
-                    End: {{ event.datetime_end }}{% endif %}<br>
-                    Services: {{ event.service_categories }}<br>
-                    Organization to be billed: {{ event.org_to_be_billed }}</p>
-                    <p>You can find the full details for this event <a href="{% get_base_url %}{% url 'events:detail' event.id %}">here</a>.</p>
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
-</table>
+<p style="margin:0 0 16px;">Thank you for choosing WPI Lens and Lights! We recently provided services for {{ event.event_name }} and would love to hear how it went. The survey takes about five minutes, and your answers help us do better next time.</p>
+{% get_base_url as base %}{% url 'my:post-event-survey' event.pk as survey %}
+{% include "emails/parts/button.html" with href=base|add:survey|add:"?key="|add:survey_key label="Take the survey" %}
+{% include "emails/parts/event.html" with client=True %}
 {% endblock %}

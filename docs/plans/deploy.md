@@ -19,7 +19,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - An audit for permission problems and bugs across the site. Permissions, first pass done 2026-12-16 (3da99f58): every non-admin URL opened by GET and an empty POST as five kinds of people; the four gaps it found are fixed. Kept open on purpose (maintainer): the client picker for anyone signed in, and the authorization list. Not covered yet: forms sent with real data. **To do, for Dillan:** the bug sweep, run overnight with the prompt in `bug-sweep-prompt.md`: every page opened as an officer, a member and a client, in light and dark mode at desktop and phone width (`tools/checks/check_page.py`), with what breaks reported or fixed.
 - Small leftovers: none left from the 2026-12-16 review (the help texts, the flaky import test and the autocomplete's dropdown were fixed).
 - The meeting types menu and meetings on the public calendar (`calendars.md`, Phase 10, built 2026-12-16).
-- Possibly the email revamp (`emails.md`).
+- The email refresh, Phase 1 only: the new look (`emails.md`). The editable letters come after the deploy.
 
 ## Stage 2: on the development server
 - Set the server up like production: SSO, email, cron, the static website, private files.
@@ -45,6 +45,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.
 - Dead code, third-party leftovers (`dead-code-cleanup.md`, Phase 4, decided 2026-12-16 for after the deploy): django-watson and `rest_framework.authtoken`, with `migrate watson zero` and `migrate authtoken zero` on production before the apps leave `INSTALLED_APPS`.
 - **Sort the clients** (decided 2026-12-16: on production, by hand, only archiving and recategorising; no merging). In the admin's client list (*Events* > *Clients*), filter by category or archived, set each row's category from its drop-down and press *Save* once for the page, and archive with the *Archive* action on the ticked rows.
+- **Review and update the words of every email** with the officers they belong to, using the preview under People, *Emails* (`emails.md`, Follow-ups). Phase 1 changed the look, not the words.
 - Remove the books transfer (`finance-books-transfer.md`, "a one-time move, then removed"): its code, pages, command, tests, docs, and `BooksTransfer` by a new migration.
 - Delete the files left in the media folders that no row points at, left behind by older code: `private_files orphans` lists them; look through the list, then delete.
 - Move the events that book a projection service to the Movie kind, only the ones a person marks as movies: some, such as a movie on the quad, are Events on purpose and stay Events (`projection-by-kind.md`, After the deploy). Until then they show as Event Production.

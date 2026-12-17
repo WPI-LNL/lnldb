@@ -811,6 +811,11 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     border-radius: 0;
     background: var(--bs-body-bg);
 }
+/* ---- Email preview (site_tmpl/emails/preview.html) ------
+   The email in a frame as wide as a mail client's reading pane, and its plain-text part. The email draws its own
+   colours, always light, so the frame is not themed. */
+.lnl-email-frame { display: block; width: 100%; max-width: 760px; height: 80vh; margin-bottom: 1.5rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.lnl-email-text { max-width: 760px; padding: 1rem; white-space: pre-wrap; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 /* A list with nothing in it. On the page it is a dashed box; inside a panel or a table, which has edges of
    its own, it is only the words. */
 .lnl-empty-state { color: var(--bs-secondary-color); text-align: center; }

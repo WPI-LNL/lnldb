@@ -1,28 +1,9 @@
 {% extends "emails/email_base.html" %}
 {% load lnldb_tags %}
-{% block perma %}
-{% endblock %}
-
-{% block unsub %}
-{% endblock %}
-
+{# A request to hand a client over to someone else, to its old contact and the client's email. #}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">Organization Transfer Email</p>
-                <div align="left" class="article-content">
-                    <p>{{ object.initiator.get_full_name }} has requested to transfer control of {{ object.org.name }} from {{ object.old_user_in_charge }} to {{ object.new_user_in_charge }}.
-                    Please follow the link below in order to complete the transfer.</p>
-                    <a href="{% get_base_url %}{% url "my:org-accept" object.uuid.hex %}">{% get_base_url %}{% url "my:org-accept" object.uuid.hex %}</a>
-                    <p>If this transfer is not authorized, contact our webmaster at <a href="mailto:lnl-w@wpi.edu">lnl-w@wpi.edu</a>.</p>
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
-</table>
+{% get_base_url as base %}{% url "my:org-accept" object.uuid.hex as accept %}
+<p style="margin:0 0 16px;">{{ object.initiator }} has asked to hand {{ object.org.name }} over from {{ object.old_user_in_charge }} to {{ object.new_user_in_charge }}. Follow the link to finish the transfer.</p>
+{% include "emails/parts/button.html" with href=base|add:accept label="Accept the transfer" %}
+<p style="margin:0 0 16px;">If you didn't expect this, write to our webmaster at <a href="mailto:lnl-w@wpi.edu">lnl-w@wpi.edu</a>.</p>
 {% endblock %}

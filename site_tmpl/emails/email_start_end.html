@@ -1,29 +1,9 @@
 {% extends "emails/email_base.html" %}
-{% block perma %}
-{% endblock %}
-
-{% block unsub %}
-{% endblock %}
-
+{# Events starting or ending this minute, to a list (manage.py send_start_end; off unless SEND_START_END_EMAILS). #}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">{{ string }}</p>
-                <div align="left" class="article-content">
-                    
-                    {% for event in events %}
-                        <strong>{{ event.event_name }}</strong> : {{ event.location }} <br />
-                    {% endfor %}
-                    <br />
-                    {{ stringtwo }}
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
-</table>
+<ul style="margin:0 0 16px; padding-left:22px;">
+    {% for event in events %}<li><strong>{{ event.event_name }}</strong>{% if event.location %}, {{ event.location }}{% endif %}</li>
+    {% endfor %}
+</ul>
+{% if stringtwo %}<p style="margin:0 0 16px;">{{ stringtwo }}</p>{% endif %}
 {% endblock %}

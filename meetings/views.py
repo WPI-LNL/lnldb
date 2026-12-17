@@ -436,7 +436,7 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
     body = ("You're receiving this message because you signed up to receive calendar invites for certain LNL "
             "meetings. To opt out, visit https://lnl.wpi.edu" + reverse("accounts:preferences"))
     if meeting.agenda:
-        body = "# Agenda\n" + meeting.agenda + "\n\n" + body
+        body = "Agenda\n" + meeting.agenda + "\n\n" + body
 
     subject = meeting.name
     if is_update:
@@ -455,6 +455,6 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
         invite.add_header('Filename', 'meeting.ics')
         invite.add_header('Path', 'meeting.ics')
         email = DefaultLNLEmailGenerator(subject, to_emails=[user.email], from_email=settings.EMAIL_FROM_NOREPLY,
-                                         template_basename="emails/email_basic", body=body, attachments=[invite])
+                                         body=body, attachments=[invite])
         messages_out.append(email.email)
     return (connection or get_connection()).send_messages(messages_out) or 0

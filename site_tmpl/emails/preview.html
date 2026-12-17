@@ -1,0 +1,19 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    One email with invented data (emails.views.preview): the HTML in a frame as a mail client shows it, and the
+    plain-text part that clients without HTML show.
+{% endcomment %}
+{% block title %}{{ label }} | Emails | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'emails:preview-list' %}">&larr; Emails</a>{% endblock %}
+{% block page_title %}{{ label }}{% endblock %}
+{% block page_sub %}Subject: {{ subject }}{% endblock %}
+{% block page_actions %}
+    <a class="btn btn-outline-secondary" href="{% url 'emails:preview-html' key %}?nostyle=1" target="_blank" rel="noopener">Without its style block</a>
+    <a class="btn btn-outline-secondary" href="{% url 'emails:preview-html' key %}" target="_blank" rel="noopener">Open on its own</a>
+{% endblock %}
+{% block page %}
+<h2 class="lnl-section-title">As it is sent</h2>
+<iframe class="lnl-email-frame" src="{% url 'emails:preview-html' key %}" title="{{ label }}"></iframe>
+<h2 class="lnl-section-title">Plain text</h2>
+<pre class="lnl-email-text">{{ text }}</pre>
+{% endblock %}

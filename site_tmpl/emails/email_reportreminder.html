@@ -1,41 +1,18 @@
 {% extends "emails/email_base.html" %}
-{% load tz %}
 {% load lnldb_tags %}
-{% block perma %}
-{% endblock %}
-
-{% block unsub %}
-{% endblock %}
-
+{# A reminder to write a crew chief report or enter hours, for an event or a group (`about`). #}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">{{ subject }}</p>
-                <div align="left" class="article-content">
-                {% if report %}
-                <p>You still owe a crew chief report for <b>{{ about }}</b>.
-                <a href="{% get_base_url %}{{ write_url }}">Write it here</a>. It saves itself as you type, and a paragraph or two is plenty.</p>
-                <p>Reports tell next year's crew chiefs what worked, what didn't and what to look out for, and they tell whoever bills the event
-                what was really used. It is much easier while you still remember it.</p>
-                {% endif %}
-                {% if hours %}
-                <p>{% if report %}Nobody's hours are in yet either.{% else %}Nobody's hours are in yet for <b>{{ about }}</b>.{% endif %}
-                <a href="{% get_base_url %}{% url 'my:hours-list' event.id %}">Enter your crew's hours</a>. They count towards being an active member.</p>
-                {% endif %}
-                {% if event %}
-                <p><b>{{ event.event_name }}</b><br>
-                <i>{{ event.location }}</i><br>
-                {{ event.datetime_nice }}<br>
-                <a href="{% get_base_url %}{% url 'events:detail' event.id %}">See the event</a>. Its workorder is attached.</p>
-                {% endif %}
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
-</table>
+{% get_base_url as base %}
+{% if report %}
+<p style="margin:0 0 16px;">You still owe a crew chief report for <strong>{{ about }}</strong>. It saves itself as you type, and a paragraph or two is plenty.</p>
+{% include "emails/parts/button.html" with href=base|add:write_url label="Write the report" %}
+<p style="margin:0 0 16px;">Reports tell next year's crew chiefs what worked, what didn't and what to look out for, and they tell whoever bills the event what was really used. It is much easier while you still remember it.</p>
+{% endif %}
+{% if hours %}
+<p style="margin:0 0 16px;">{% if report %}Nobody's hours are in yet either.{% else %}Nobody's hours are in yet for <strong>{{ about }}</strong>.{% endif %} <a href="{{ base }}{% url 'my:hours-list' event.id %}">Enter your crew's hours</a>. They count towards being an active member.</p>
+{% endif %}
+{% if event %}
+<p style="margin:0 0 16px;">The event's workorder is attached.</p>
+{% include "emails/parts/event.html" %}
+{% endif %}
 {% endblock %}

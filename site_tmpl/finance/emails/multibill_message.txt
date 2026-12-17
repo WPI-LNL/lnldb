@@ -1,4 +1,4 @@
-{% load finance_extras %}Dear {{ bill.org|default:"client" }},
+{% load finance_extras %}{% autoescape off %}Dear {{ bill.org|default:"client" }},
 
 Lens and Lights recently provided services for {% if breakdown.events|length == 1 %}your event{% else %}these {{ breakdown.events|length }} events{% endif %}:
 {% for row in breakdown.events %}- {{ row.event.event_name }} ({{ row.event.datetime_start|date:"M j, Y" }})
@@ -12,4 +12,4 @@ If you have any questions, please just reply to this email.
 Thank you for the opportunity to support your events! We look forward to working with you again in the near future.
 
 {{ request.user.get_full_name }}
-WPI Lens & Lights Treasurer
+WPI Lens & Lights Treasurer{% endautoescape %}

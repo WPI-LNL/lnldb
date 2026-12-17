@@ -1,6 +1,7 @@
 """Building and sending the site's emails: one generator class per kind of email, templates in
 ``site_tmpl/emails/``. Meeting notices, transfers, self-service requests and texts have functions of their own."""
 import datetime
+import re
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -12,6 +13,11 @@ from events.visibility import public
 from events.states import AGREED
 
 DEFAULT_TO_ADDR = settings.DEFAULT_TO_ADDR
+
+
+def render_text(template, context):
+    """An email's plain-text part: the template rendered, with the blank lines its tags leave cut to one."""
+    return re.sub(r'\n[ \t]*(\n[ \t]*)+\n', '\n\n', render_to_string(template, context)).strip() + '\n'
 
 
 def generate_sms_email(data):
@@ -48,7 +54,7 @@ def generate_notice_email(notice):
     context = {'object': notice}
 
     cont_html = render_to_string('emails/email_notice.html', context)
-    cont_text = render_to_string('emails/email_notice.txt', context)
+    cont_text = render_text('emails/email_notice.txt', context)
 
     email = EmailMultiAlternatives(subject, cont_text, from_email, [to_email], reply_to=[reply_to_email])
     email.attach_alternative(cont_html, "text/html")
@@ -70,7 +76,7 @@ def generate_notice_cc_email(notice):
     context = {'object': notice}
 
     cont_html = render_to_string('emails/email_notice_cc.html', context)
-    cont_text = render_to_string('emails/email_notice_cc.txt', context)
+    cont_text = render_text('emails/email_notice_cc.txt', context)
 
     email = EmailMultiAlternatives(subject, cont_text, from_email, [to_email])
     email.attach_alternative(cont_html, "text/html")
@@ -91,10 +97,10 @@ def generate_transfer_email(orgtransfer):
     to_emails = [e for e in to_emails if e is not None]
     bcc = [settings.EMAIL_TARGET_W]
 
-    context = {'object': orgtransfer}
+    context = {'object': orgtransfer, 'subject': subject}
 
     cont_html = render_to_string('emails/email_transfer.html', context)
-    cont_text = render_to_string('emails/email_transfer.txt', context)
+    cont_text = render_text('emails/email_transfer.txt', context)
 
     email = EmailMultiAlternatives(subject, cont_text, from_email, to_emails, bcc=bcc)
     email.attach_alternative(cont_html, "text/html")
@@ -129,8 +135,8 @@ def generate_event_start_end_emails():
                                  ("Events Ending Now", ending, "Please help Strike!")):
         if not found:
             continue
-        context = {'events': found, 'string': subject, 'stringtwo': note}
-        email = EmailMultiAlternatives(subject, render_to_string('emails/email_start_end.txt', context),
+        context = {'events': found, 'subject': subject, 'stringtwo': note}
+        email = EmailMultiAlternatives(subject, render_text('emails/email_start_end.txt', context),
                                        settings.DEFAULT_FROM_ADDR, [settings.EMAIL_TARGET_START_END],
                                        headers=headers)
         email.attach_alternative(render_to_string('emails/email_start_end.html', context), "text/html")
@@ -151,29 +157,15 @@ def generate_selfservice_notice_email(context):
     subject = "Self Service Form Submission"
     from_email = settings.DEFAULT_FROM_ADDR
     to_email = [settings.EMAIL_TARGET_W, settings.EMAIL_TARGET_VP]
+    context = dict(context, subject=subject)
 
     cont_html = render_to_string('emails/email_selfservice.html', context)
-    cont_text = render_to_string('emails/email_selfservice.txt', context)
+    cont_text = render_text('emails/email_selfservice.txt', context)
 
     email = EmailMultiAlternatives(subject, cont_text, from_email, to_email)
     email.attach_alternative(cont_html, "text/html")
 
     return email
-
-
-# A self-service request for a member account, no longer offered:
-# def generate_selfmember_notice_email(context):
-#     subject = "Self Service Member Request Submission"
-#     from_email = settings.DEFAULT_FROM_ADDR
-#     to_email = settings.EMAIL_TARGET_S
-#
-#     cont_html = render_to_string('emails/email_selfmember.html', context)
-#     cont_text = render_to_string('emails/email_selfmember.txt', context)
-#
-#     email = EmailMultiAlternatives(subject, cont_text, from_email, [to_email])
-#     email.attach_alternative(cont_html, "text/html")
-#
-#     return email
 
 
 class DefaultLNLEmailGenerator(object):
@@ -205,7 +197,7 @@ class DefaultLNLEmailGenerator(object):
             context['body'] = body
 
         template_txt = "%s.txt" % template_basename
-        content_txt = render_to_string(template_txt, context)
+        content_txt = render_text(template_txt, context)
         self.email = EmailMultiAlternatives(subject, content_txt, from_email, to_emails, bcc=bcc, cc=cc,
                                             reply_to=reply_to)
         for a in attachments:
@@ -437,7 +429,7 @@ class BasicEmailGenerator(object):
             context['body'] = body
 
         template_txt = "%s.txt" % template_basename
-        content_txt = render_to_string(template_txt, context)
+        content_txt = render_text(template_txt, context)
         subject = ""
         self.email = EmailMultiAlternatives(subject, content_txt, from_email, to_emails, bcc=bcc, reply_to=reply_to)
 

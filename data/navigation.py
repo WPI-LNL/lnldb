@@ -23,6 +23,8 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
 from django.utils.functional import SimpleLazyObject
 
+from helpers.challenges import is_officer_or_superuser
+
 
 def _allowed(user, perm):
     """
@@ -225,6 +227,8 @@ AREAS = [
                             'accounts:secretary-add-year', 'accounts:secretary-term-move',
                             'accounts:secretary-make-meetings')),
             ]),
+        # Every email with invented data, for any officer or admin (emails.views.preview_list).
+        Tab('Emails', 'emails:preview-list', is_officer_or_superuser, names=('emails:preview*',)),
     ]),
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[
         Tab('Meetings', 'meetings:list', 'meetings.list_mtgs', names=('meetings:*',)),

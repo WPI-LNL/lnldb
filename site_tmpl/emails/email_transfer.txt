@@ -1,9 +1,8 @@
-{% load lnldb_tags %}
-Organization Transfer Email
+{% load lnldb_tags %}{% autoescape off %}{{ subject }}
 
-{{ object.initiator.get_full_name }} has requested to transfer control of {{ object.org.name }} from {{ object.old_user_in_charge }} to {{ object.new_user_in_charge }}.
-Please follow the link below in order to complete the transfer.
+{{ object.initiator }} has asked to hand {{ object.org.name }} over from {{ object.old_user_in_charge }} to {{ object.new_user_in_charge }}. Follow the link to finish the transfer:
 
 {% get_base_url %}{% url "my:org-accept" object.uuid.hex %}
 
-If this transfer is not authorized, contact our webmaster at lnl-w@wpi.edu.
+If you didn't expect this, write to our webmaster at lnl-w@wpi.edu.
+{% endautoescape %}

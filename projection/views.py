@@ -265,16 +265,10 @@ def send_request_notification(form, update=False):
         requested_date = "None"
     else:
         requested_date = requested_date.strftime('%b %d, %Y, %I:%M %p')
-    message_context = {'CUSTOM_URL': True}
-    message = "<strong>Projectionist:</strong> " + name + "<br><strong>PIT Level:</strong> " + \
-              pit + "<br><strong>Requested Date:</strong> " + requested_date + \
-              "<br><br><a href='https://lnl.wpi.edu" + reverse("projection:pit-schedule") + "'>Review</a>"
-    if update:
-        email = GenericEmailGenerator(subject="PIT Request Updated", to_emails=settings.EMAIL_TARGET_HP, body=message,
-                                      context=message_context)
-    else:
-        email = GenericEmailGenerator(subject="New PIT Request", to_emails=settings.EMAIL_TARGET_HP, body=message,
-                                      context=message_context)
+    message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at https://lnl.wpi.edu%s" % (
+        name, pit, requested_date, reverse("projection:pit-schedule"))
+    email = GenericEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
+                                  to_emails=settings.EMAIL_TARGET_HP, body=message)
     email.send()
 
 
@@ -396,15 +390,13 @@ def manage_pit_request(request, id):
             user = form.instance.projectionist.user.email
             pit = form.instance.level.name_long
             requested_date = form.instance.scheduled_for.strftime('%b %d, %Y at %I:%M %p')
-            message_context = {'CUSTOM_URL': True}
-            message = "Your PIT request has been approved! You're now scheduled to get " + pit + " on <strong>" + \
-                      requested_date + "</strong>. In the event that you need to reschedule or cancel this " \
-                                       "appointment, please use the links below.<br><br><a href='https://lnl.wpi.edu"\
-                      + reverse("projection:edit-request", args=[id]) + \
-                      "'>Reschedule</a><br><a href='https://lnl.wpi.edu" + \
-                      reverse("projection:cancel-request", args=[id]) + "'>Cancel</a>"
+            message = ("Your PIT request has been approved! You're now scheduled to get %s on %s. If you need to "
+                       "reschedule or cancel, use these links.\n\nReschedule: https://lnl.wpi.edu%s\n"
+                       "Cancel: https://lnl.wpi.edu%s" % (pit, requested_date,
+                                                          reverse("projection:edit-request", args=[id]),
+                                                          reverse("projection:cancel-request", args=[id])))
             email = GenericEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
-                                          context=message_context, reply_to=[settings.EMAIL_TARGET_HP])
+                                          reply_to=[settings.EMAIL_TARGET_HP])
             if form.instance.approved is True:
                 email.send()
             return HttpResponseRedirect(reverse("projection:pit-schedule"))

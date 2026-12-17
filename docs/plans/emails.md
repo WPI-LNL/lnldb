@@ -43,6 +43,10 @@ Every HTML email extends `email_base.html`. `emails.generators.DefaultLNLEmailGe
 | E8 | **Each letter is edited with its owner** (maintainer's choice), on a page under that officer's tab with that area's permission: the welcome email on the Secretary tab (`accounts.change_membership`, as the tab is); the crew chief, survey, report reminder and client notices with events (the VP's); the bill's message with finance (the Treasurer's). The exact tab and permission for each are settled in the phase that moves it. One shared editor does it all: the subject, the body, the placeholders it offers, a live preview in the real layout with invented data, "Send me a test" to the editor's own address, and the history with "put this one back". | 2026-12-16 |
 | E9 | **Greeting by first name.** Letters greet `{first_name}` (the nickname if one is set, else the first name), never `str(user)`. Today that prints the full name with the nickname in quotes. | 2026-12-16 |
 | E10 | **Email addresses are `mailto:` links** in emails, not Outlook-on-the-web links, which only work for someone signed in to WPI's Outlook in a browser. | 2026-12-16 |
+| E11 | **Phase 1 goes out with the deploy; the editable letters (Phases 2 and 3) come after it**, so they don't hold it up. (Maintainer's choice.) | 2026-12-17 |
+| E12 | **The social icons are dropped**, not made text links. The footer has *Contact us*, the club's name and, on the meeting notice, *Unsubscribe*. (Maintainer's choice.) | 2026-12-17 |
+| E13 | **The preview is for any officer** (the Officer group) or superuser, as a tab under People. It shows invented data only and sends nothing. (Maintainer's choice.) | 2026-12-17 |
+| E14 | **A message passed in code is plain text.** The HTML part escapes it, so a name typed by a client can't put markup in an email. The two PIT emails, the only ones that wrote HTML into their message, now write plain text with the links spelled out, and meeting invites moved from the bare `email_basic` onto the shared layout. | 2026-12-17 |
 
 ## Phases
 
@@ -71,6 +75,11 @@ Every HTML email extends `email_base.html`. `emails.generators.DefaultLNLEmailGe
 - Move the first-time crew chief resources, the survey, the report reminder, the client's declined and cancelled notices, and the bill's default message onto `Letter`, each on its owner's page (E8).
 - The client notices still go through `events/notices.py`, whose rows take their subject and body from the letter instead.
 
+## Follow-ups
+
+- **To do: review and update the words of every email** (maintainer, 2026-12-17). Phase 1 only tidied them lightly. Go through each email in the preview (People, *Emails*) with the officer it belongs to: whether it is still right (rooms, addresses, links, who to write to), still needed, and says it plainly. The letters (E5) are then edited on the site once Phase 2 and 3 move them; the short notices keep their words in their templates and in code (`events/notices.py` and the senders listed under "What is there now"), so their changes are a code change.
+
 ## Progress
 
 - 2026-12-16: plan written with the maintainer's choices (E1, E5, E8). Nothing built.
+- 2026-12-17: Phase 1 built, waiting for review. A new `email_base.html` with inline styles and the shared pieces in `site_tmpl/emails/parts/` (title, heading, button, event details); every HTML email and the billing digest moved onto them; every text part unescaped and tidied (`generators.render_text`); `email_selfmember` and the unused placeholder blocks removed; the welcome email greets by nickname or first name with `mailto:` links. Fixed on the way: the bill's text part now has the payment link's verification code, the crew list's text part showed no additional message, and the drafts of the bill's message no longer turn `&` into `&amp;`. The preview is at People, *Emails* (`emails/previews.py`). Tests in `emails.tests`. The wording is lightly tidied only; the letters' words become editable in Phase 2.

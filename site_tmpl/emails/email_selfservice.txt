@@ -1,10 +1,10 @@
-Self Service Client Request Form Filled
+{% autoescape off %}{{ subject }}
 
-Requesting User: {{ user }}
-Requesting User's Email: {{ user.email }}
-Requesting IP: {{ submitted_ip }}
+Requested by {{ user }} ({{ user.email }}), from {{ submitted_ip }}.
 
-Client Name: {{ client_name }}
-Client Email: {{ email }}
-Client Address: {{ address }}
-Client Phone: {{ phone }}
+The client
+{{ client_name }}
+{{ email }}
+{{ address }}
+{{ phone }}
+{% endautoescape %}
