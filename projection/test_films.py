@@ -270,6 +270,8 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(films.showing_name(Film(title='Jaws', format='35mm'), 3), 'LNL Presents: Jaws (35mm) #3')
         self.assertEqual(films.showing_name(Film(title='Jaws'), 1), 'LNL Presents: Jaws #1')
         self.assertEqual(len(films.showing_name(Film(title='x' * 200, format='35mm'), 12)), films.EVENT_NAME_MAX)
+        self.assertEqual(len(films.showing_name(Film(title='Jaws', presents='x' * 128, format='35mm'), 12)),
+                         films.EVENT_NAME_MAX)
 
     def test_the_bulk_form_makes_the_film_once_and_numbers_its_showings(self):
         first = self.week('Jaws (35mm)')
@@ -299,6 +301,14 @@ class BulkFilmTests(ViewTestCase):
         kept.refresh_from_db()
         self.assertEqual(made[0].event_name, 'LNL Presents: Jaws (35mm) #1')
         self.assertEqual(kept.event_name, 'Jaws on the Quad')
+
+    def test_a_film_too_long_to_save_is_an_error_on_the_week(self):
+        """ SQLite saves it anyway. MySQL refuses, which was an error page. """
+        from projection.forms import DateEntryFormSetBase
+        for name, said in (('Jaws (a members and alumni night with the student government)', 'Format: '),
+                           ('x' * 200, 'Title: '), ('x' * 130 + ' presents: Jaws', 'Presents line: ')):
+            form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': name, 'saturday': True})
+            self.assertIn(said, str(form.errors.get('name')))
 
     def test_the_event_page_attaches_any_event(self):
         film = Film.objects.create(title='Jaws')

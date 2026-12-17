@@ -67,7 +67,7 @@ def is_tbd(name):
 def film_for(name):
     """The film a name typed in the bulk movie form means, read as ``read_name`` reads an event's name: the one film
     with that title (and year, if typed), or a new, unsaved one made from the name. Raises ``ValidationError`` when
-    more than one film has the title, so the year has to be typed."""
+    more than one film has the title, so the year has to be typed, and when a part is too long to save."""
     from projection.models import Film
     read = read_name(name)
     if not read['title']:
@@ -79,15 +79,23 @@ def film_for(name):
     if len(found) > 1:
         raise ValidationError("More than one film is called %s. Add its year, as in %s (%s)." % (
             read['title'], read['title'], found[0].year or 'year'))
-    return found[0] if found else Film(**read)
+    if found:
+        return found[0]
+    film = Film(**read)
+    try:
+        film.clean_fields()
+    except ValidationError as error:  # too long to save, such as a sentence in the brackets
+        raise ValidationError(['%s: %s' % (Film._meta.get_field(field).verbose_name.capitalize(), message)
+                               for field, said in error.message_dict.items() for message in said])
+    return film
 
 
 def showing_name(film, n):
-    """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard (35mm) #1``. The title is shortened if
-    the whole would be too long for an event name."""
+    """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard (35mm) #1``. The words before the
+    format are shortened if the whole would be too long for an event name."""
     tail = '%s #%d' % (' (%s)' % film.format if film.format else '', n)
     head = '%s: ' % film.presents if film.presents else ''
-    return head + film.title[:max(0, EVENT_NAME_MAX - len(head) - len(tail))] + tail
+    return (head + film.title)[:EVENT_NAME_MAX - len(tail)] + tail
 
 
 def base_name(name):
