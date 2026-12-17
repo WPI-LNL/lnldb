@@ -13,6 +13,8 @@ import tempfile
 import zipfile
 from decimal import Decimal
 
+import reversion
+
 from django.apps import apps
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
@@ -129,6 +131,11 @@ class BooksFixture(object):
             parent_transaction=spend, amount=Decimal('-40.00'), effective_date=datetime.date(2026, 10, 2),
             status=TransactionStatus.SETTLED, fund_source=fund('legacy'), lnl_spend_category=category())
         self.cost.receipt_file.save('tape.pdf', ContentFile(b'%PDF receipt'))
+        with reversion.create_revision():
+            reversion.set_user(self.treasurer)
+            reversion.set_comment('Tape settled')
+            self.cost.description = 'Gaffer tape'
+            self.cost.save()
         credit = WorkdayTransaction.objects.create(
             operational_transaction='Supplier Invoice: 3', accounting_date=datetime.date(2026, 10, 9),
             net_amount=Decimal('10.00'), memo='Gaffer tape returned')
@@ -185,7 +192,7 @@ class ExportTests(BooksFixture, TestCase):
             'id': str(self.event.pk), 'name': 'Spring Gala', 'start': fmt.encode(None, self.event.datetime_start),
             'payer': str(self.client_org.pk), 'target_id': ''}])
         self.assertEqual([r['name'] for r in rows(books, 'clients.csv')], ['Invented Society'])
-        self.assertIn({'username': 'ttreasurer'}, rows(books, 'people.csv'))
+        self.assertIn({'username': 'ttreasurer', 'id': str(self.treasurer.pk)}, rows(books, 'people.csv'))
         self.assertEqual(rows(books, 'multibill_events.csv'),
                          [{'multibill': str(self.multibill.pk), 'event': str(self.event.pk)}])
         self.assertEqual(rows(books, 'bill_email_people.csv')[0]['person'], 'ttreasurer')
@@ -228,6 +235,18 @@ class ExportTests(BooksFixture, TestCase):
         self.assertEqual(totals[('entries by fiscal year', '2027')], '90.00')
         self.assertTrue(any(figure.startswith('balances FY') for figure, _ in totals))
 
+    def test_the_history_comes_with_it_unless_left_out(self):
+        books, log = self.export()
+        history = rows(books, 'history.csv')
+        self.assertEqual([(h['record_file'], h['record_id']) for h in history], [('entries.csv', str(self.cost.pk))])
+        self.assertIn('"description": "Gaffer tape"', history[0]['data'])
+        revision = rows(books, 'revisions.csv')[0]
+        self.assertEqual((revision['id'], revision['by'], revision['comment']),
+                         (history[0]['revision'], 'ttreasurer', 'Tape settled'))
+        books, log = self.export(with_history=False)
+        self.assertEqual(rows(books, 'history.csv'), [])
+        self.assertFalse(log.report['with_history'])
+
     def test_exporting_changes_nothing_but_the_log(self):
         before = (ParsedTransaction.objects.count(), Billing.objects.count(), WorkdayTransaction.objects.count())
         self.export()
@@ -256,13 +275,13 @@ class AdminExportTests(BooksFixture, TestCase):
         page = self.client.get(reverse('admin:finance_bookstransfer_changelist'))
         self.assertContains(page, self.url)
         self.assertContains(self.client.get(self.url), 'Export the books')
-        response = self.client.post(self.url, {'with_files': '1'})
+        response = self.client.post(self.url, {'with_files': '1', 'with_history': '1'})
         self.assertEqual(response['Content-Type'], 'application/zip')
         self.assertIn('lnl-books-', response['Content-Disposition'])
         books = zipfile.ZipFile(io.BytesIO(b''.join(response.streaming_content)))
         self.assertIn('entries.csv', books.namelist())
         log = BooksTransfer.objects.get()
-        self.assertEqual((log.by, log.with_files), (self.officer, True))
+        self.assertEqual((log.by, log.with_files, log.report['with_history']), (self.officer, True, True))
 
     def test_officers_hold_the_permission(self):
         call_command('loaddata', 'fixtures/groups.json', verbosity=0)

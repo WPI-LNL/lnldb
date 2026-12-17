@@ -1,6 +1,6 @@
 # Plan: export and import the finance books
 
-Asked 2026-12-11. Status: **Phases 1 (format and export) and 2 (import the ledger) built 2026-12-16, waiting for review.**
+Asked 2026-12-11. Status: **Phases 1 (format and export), 2 (import the ledger) and 3 (history) built 2026-12-16, waiting for review.**
 
 ## What was asked
 
@@ -256,3 +256,10 @@ What this changes:
   - **The upload page cannot state the web server's size limit**: Django sets none and the server's own is not recorded in the repository. It says what to do when an upload is refused (the command). Record the limit in `docs/develop/deploy.rst` when the development server is set up (`deploy.md`, Stage 2).
   - **A receipt the file left out** leaves its row with none, listed, unless the target already has that file and is not being replaced.
   - **Replacing deletes refunds before what they refund**: blanking `refund_of` first breaks the database's own check that a positive entry with a spend category is a refund.
+- 2026-12-16: **Phase 3 built.** The export writes `revisions.csv` and `history.csv` (every stored version of a finance record and the revisions they belong to, the stored row as it is), unless left out (*Put in each record's history* on the page, `--without-history`); the import attaches each loaded record's versions to its id here, points the row numbers inside each stored row at the rows here, and saves everything it wrote as one revision, "Imported from <file>", by whoever ran it. Rehearsed on the real books into a copy of the development database: every past version of the entries, purchase orders and encumbrances came across readable, with the import's revision on top, as the entry page's audit trail shows; the 2,835 versions of bills wait for Phase 4. Tests: history out and in, left out, the import's revision, and a stored row's links pointed here when the numbers differ. Decided while building, for review:
+  - **Two files, not one**: `revisions.csv` holds each revision once (when, who, comment) and `history.csv` a row per version pointing at it, so a change that touched several records stays one change.
+  - **Old numbers travel for the history's sake**: reference data and `people.csv` gain an `id` column, their number in the lnldb that exported them, since a stored row links by number and links in the file go by slug and username. A file without them loads; its history keeps those links as they were.
+  - **The export log records whether the history was in** (in its report), rather than a new field and a migration.
+  - **Replacing the books deletes their history** along with them: the imported rows take the same ids and would otherwise show the old rows' history as their own.
+  - **History is counted, not checked against totals**: a version kept as it was is a note, not a stop, as the plan says.
+  - With the admin's request-wide revision (`RevisionMiddleware`), the import's revision merges into the request's, with the import's comment; from the command line it is its own. Either way it is one revision.

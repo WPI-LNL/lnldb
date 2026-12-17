@@ -40,8 +40,9 @@ def file_name(day=None):
 class Writer(object):
     """One export under way: the links it has met, and the figures it is adding up as it writes."""
 
-    def __init__(self, with_files):
+    def __init__(self, with_files, with_history=True):
         self.with_files = with_files
+        self.with_history = with_history
         self.events, self.clients, self.users, self.files = set(), set(), set(), []
         self.usernames = dict(User.objects.values_list('pk', 'username'))
         self.categories = dict(Category.objects.values_list('pk', 'name'))
@@ -162,7 +163,27 @@ class Writer(object):
         self.write(fmt.BY_NAME['clients.csv'], (
             [str(pk), name, ''] for pk, name in
             Organization.objects.filter(pk__in=self.clients).order_by('pk').values_list('pk', 'name')))
-        self.write(fmt.BY_NAME['people.csv'], ([name] for name in sorted(self.usernames[u] for u in self.users)))
+        self.write(fmt.BY_NAME['people.csv'], ([self.usernames[u], str(u)] for u in
+                                               sorted(self.users, key=lambda u: self.usernames[u])))
+
+    def history(self):
+        """Every stored version of a finance record, and the revisions they belong to, unless left out."""
+        revisions, rows = {}, []
+        if self.with_history:
+            from reversion.models import Version
+            versions = (Version.objects.filter(content_type__app_label='finance').select_related('revision', 'content_type')
+                        .order_by('revision__date_created', 'revision_id', 'pk'))
+            for version in versions.iterator():
+                model = version.content_type.model_class()
+                record = fmt.BY_MODEL[model].name if model in fmt.BY_MODEL else 'finance.%s' % version.content_type.model
+                revisions[version.revision_id] = version.revision
+                rows.append([str(version.revision_id), record, version.object_id, version.object_repr, version.format,
+                             version.serialized_data])
+        self.users.update(r.user_id for r in revisions.values() if r.user_id)
+        self.write(fmt.BY_NAME['revisions.csv'], (
+            [str(r.pk), fmt.encode(None, r.date_created), self.usernames.get(r.user_id, ''), r.comment]
+            for r in sorted(revisions.values(), key=lambda r: (r.date_created, r.pk))))
+        self.write(fmt.BY_NAME['history.csv'], rows)
 
     def figures(self):
         """The control figures the import checks against: by fund, by funding request line, by year, and Balances."""
@@ -192,6 +213,7 @@ class Writer(object):
             if sheet.model is not None:
                 self.model_sheet(sheet)
         self.event_billing()
+        self.history()
         self.mentioned()
         self.figures()
 
@@ -219,7 +241,7 @@ def frozen_lines(event):
     return rows
 
 
-def readme(with_files, missing):
+def readme(with_files, missing, with_history=True):
     """README.txt: what each file is and how its columns link, from the format itself."""
     lines = [
         "PRIVATE. This file holds LNL's books: every client's billing, every entry and, unless left out, every "
@@ -246,6 +268,8 @@ def readme(with_files, missing):
             lines.append("These were named but not found in storage when the file was made: %s." % ', '.join(missing))
     else:
         lines.append("Receipts and kept invoices were left out of this file.")
+    if not with_history:
+        lines.append("The history (revisions.csv, history.csv) was left out of this file.")
     for sheet in fmt.SHEETS:
         lines += ['', sheet.name, '  ' + sheet.about]
         for col in sheet.cols:
@@ -266,11 +290,11 @@ def describe(sheet, col):
     return '%s (%s)' % (about, link) if link else about
 
 
-def write_books(out, by=None, with_files=True, name=None):
+def write_books(out, by=None, with_files=True, name=None, with_history=True):
     """
     Write the books file to ``out`` (a binary file open for writing and reading), log it, and return the log row.
     """
-    writer = Writer(with_files)
+    writer = Writer(with_files, with_history)
     writer.run()
     name = name or file_name()
     missing = []
@@ -288,12 +312,12 @@ def write_books(out, by=None, with_files=True, name=None):
                 missing.append(path)
     totals = io.StringIO()
     csv.writer(totals, lineterminator='\r\n').writerows([fmt.TOTALS_COLUMNS] + [list(t) for t in writer.totals])
-    contents = [(fmt.README, readme(with_files, missing)), (fmt.TOTALS, totals.getvalue().encode('utf-8'))]
+    contents = [(fmt.README, readme(with_files, missing, with_history)), (fmt.TOTALS, totals.getvalue().encode('utf-8'))]
     contents += [(sheet.name, writer.csvs[sheet.name]) for sheet in fmt.SHEETS]
     manifest = {
         'format': 'lnl-books', 'format_version': fmt.VERSION, 'lnldb_release': settings.GIT_RELEASE,
         'exported_at': fmt.encode(None, timezone.now()), 'exported_by': by.username if by else '',
-        'with_files': with_files, 'missing_files': missing,
+        'with_files': with_files, 'with_history': with_history, 'missing_files': missing,
         'files': {path: {'columns': fmt.BY_NAME[path].columns if path in fmt.BY_NAME else fmt.TOTALS_COLUMNS
                          if path == fmt.TOTALS else None,
                          'rows': writer.counts.get(path, len(writer.totals) if path == fmt.TOTALS else None),
@@ -315,5 +339,5 @@ def write_books(out, by=None, with_files=True, name=None):
     return BooksTransfer.objects.create(
         direction=BooksTransfer.EXPORT, by=by, file_name=name, sha256=digest.hexdigest(), format_version=fmt.VERSION,
         release=settings.GIT_RELEASE[:64], with_files=with_files, counts=counts,
-        report={'missing_files': missing} if missing else {})
+        report=dict({'with_history': with_history}, **({'missing_files': missing} if missing else {})))
 

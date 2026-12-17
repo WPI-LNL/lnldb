@@ -3457,13 +3457,13 @@ The books can leave lnldb as a *books file*: a zip of CSV files, one per kind of
 record, that any spreadsheet can open and another lnldb can import. It is how
 the books move off the Treasurer's laptop into production, and a copy that does
 not depend on lnldb. The plan is ``docs/plans/finance-books-transfer.md``; bills,
-history and what billing wrote on events are not imported yet (its Phases 3 and
+their history and what billing wrote on events are not imported yet (its Phase
 4).
 
 **Taking one.** In the admin, *Financial Subledger* > *Books transfers* >
 *Export the books*, with ``transfer_books``; or ``python manage.py finance_books
-export`` (``--output``, ``--without-files``, ``--as <username>`` to log it under
-someone). Each export is a row in that log, with who, when, the file's SHA-256
+export`` (``--output``, ``--without-files``, ``--without-history``, ``--as
+<username>`` to log it under someone; ``--settings`` goes before ``export``). Each export is a row in that log, with who, when, the file's SHA-256
 and its row counts. The file itself is not kept on the server. Exporting
 changes nothing else. A copy of another database is exported the same way:
 migrate the copy to this release, then run the command against it.
@@ -3478,8 +3478,13 @@ migrate the copy to this release, then run the command against it.
   form, *entered into Workday*, *LNL's own event*, SGA-funded, when its prices
   froze). ``event_frozen_prices.csv`` has each such event's frozen prices.
 * ``events.csv``, ``clients.csv`` and ``people.csv``: every event, client and
-  username the books mention, with names, so an import can check a link points
-  at the same event. Nothing else about a person is in the file.
+  username the books or their history mention, with names, so an import can
+  check a link points at the same event. Nothing else about a person is in the
+  file but their number in the lnldb that exported it, which only the history
+  uses; reference data carries its old number for the same reason.
+* ``revisions.csv`` and ``history.csv``: every stored version of a finance
+  record (django-reversion's), with when, who and the comment of the change it
+  was part of, and the row exactly as stored. Left out with the option.
 * ``files/``: receipts and kept invoices, unless left out. A file named but not
   found is listed in the README and the manifest, and does not stop the export.
 * ``totals.csv``: rows and sums per file, entries by fund, by funding request
@@ -3501,8 +3506,7 @@ file's name, its columns, and the field each comes from. A renamed field
 changes one line there and nothing in the file. A new field must become a column
 or go in ``LEFT_OUT`` with its reason, and ``tests/test_books_export.py`` fails
 until it does; a change of meaning raises ``VERSION``, with a step in
-``finance/books/upgrades.py`` that turns the older rows into the new ones. History
-is not in the file yet.
+``finance/books/upgrades.py`` that turns the older rows into the new ones.
 
 **Importing one.** *Books transfers* > *Import a books file*, for a superuser
 with ``transfer_books``; or ``python manage.py finance_books check <file>``, then
@@ -3554,6 +3558,18 @@ Nothing is guessed:
 * **Receipts** come from ``files/`` in the zip, checked against the manifest, and
   are saved into private storage. A receipt the file left out leaves its row with
   none, and the report lists them.
+* **History** comes with each record: its past versions are attached to its id
+  here, in revisions of their own with their dates, people and comments. The row
+  numbers inside a stored row (its own, and its links to Workday lines, funds,
+  events, people and the rest) are pointed at the rows here, using the old
+  numbers the file carries; a field that no longer exists is left as it is, and a
+  version that cannot be pointed here is kept as it was and counted in the
+  report. History pages already cope with versions that no longer fit
+  (``RevertError``). Bills' history waits for bills.
+* **The import is a revision of its own**: everything it wrote is saved in one
+  revision, "Imported from <file>", by whoever ran it, so each record's history
+  shows the day it arrived. *Replace the books* deletes the history of the rows
+  it deletes, since the imported rows take the same ids.
 
 **The figures are checked** before anything is kept: the rows and sums of each
 file loaded, and the entries by fund, by funding request line and by fiscal year,

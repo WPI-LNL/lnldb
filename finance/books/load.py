@@ -51,6 +51,9 @@ BILLING = ['bills.csv', 'multibills.csv', 'multibill_events.csv', 'multibill_cha
            'bill_email_people.csv', 'bill_email_clients.csv', 'multibill_emails.csv', 'multibill_email_people.csv',
            'multibill_email_clients.csv', 'no_bill_needed.csv', 'event_billing.csv', 'event_frozen_prices.csv']
 
+#: History of these is kept for when bills are imported (Phase 4).
+BILLING_HISTORY = ['bills.csv', 'multibills.csv', 'multibill_charges.csv', 'no_bill_needed.csv']
+
 #: The words that must be typed to replace books that are not empty.
 REPLACE_WORDS = 'replace the books'
 
@@ -187,6 +190,7 @@ class Loader(object):
         self.users, self.events, self.clients, self.multibills = {}, {}, {}, {}
         self.saved_files = []
         self.write_files = False
+        self.keep = None
 
     # -- before anything is written -----------------------------------------------------------------------------------
     def check_empty(self):
@@ -204,6 +208,9 @@ class Loader(object):
         self.report.notes.append("The books that were here are replaced: %s." % listed)
         ledger_types = [ContentType.objects.get_for_model(m, for_concrete_model=False) for m in LEDGER]
         finance.RuleOverride.objects.filter(content_type__in=ledger_types).delete()
+        # Their history goes with them: the imported rows take the same ids, and would show it as their own.
+        from reversion.models import Version
+        Version.objects.filter(content_type__in=ledger_types).delete()
         entries = finance.ParsedTransaction._base_manager
         while entries.filter(refund_of__isnull=False).exists():
             # A refund cannot be left without what it refunds, so refunds go first, the last in a chain before the rest.
@@ -323,10 +330,10 @@ class Loader(object):
                                                     "left out." % key)
                         continue
                     obj = sheet.model._base_manager.filter(category=category).first() or sheet.model(category=category)
-                    self.fill(obj, sheet, row, skip=('category',))
+                    self.fill(obj, sheet, row, skip=('category', 'id'))
                 else:
                     obj = sheet.model._base_manager.filter(**{sheet.key: key}).first() or sheet.model()
-                    self.fill(obj, sheet, row)
+                    self.fill(obj, sheet, row, skip=('id',))
                 made += obj.pk is None
                 taken += obj.pk is not None
                 try:
@@ -336,6 +343,8 @@ class Loader(object):
                     self.report.problems.append("%s: %r could not be saved here (%s)." % (name, key, error))
                     continue
                 self.keys[name][key] = obj.pk
+                if _int(row.get('id')):
+                    self.ids[name][_int(row['id'])] = obj.pk
             self.report.counts[name] = made + taken
             if made:
                 self.report.notes.append("%s: %s made here, %s matched." % (name, made, taken))
@@ -508,6 +517,124 @@ class Loader(object):
             finance.ProjectTag.objects.rebuild()
         self.report.counts[sheet.name] = len(rows)
 
+    # -- history --------------------------------------------------------------------------------------------------------
+    def load_history(self):
+        """
+        Each loaded record's past versions, attached to its id here, in revisions of their own with their dates, people
+        and comments. The row numbers inside a stored row are pointed at the rows here where the field still exists;
+        a version that cannot be is kept as it was.
+        """
+        from reversion.models import Revision, Version
+        rows = self.books.sheets['revisions.csv']
+        history = self.books.sheets['history.csv']
+        if not history:
+            return
+        people = {_int(r.get('id')): self.users.get(r['username']) for r in self.books.sheets['people.csv']
+                  if _int(r.get('id'))}
+        waiting = sum(1 for v in history if v['record_file'] in BILLING_HISTORY)
+        if waiting:
+            self.report.notes.append("%s past versions of bills and multi-bills are not imported yet." % waiting)
+        wanted = [v for v in history if v['record_file'] in LOADED and
+                  self.ids[v['record_file']].get(_int(v['record_id'])) is not None]
+        used = {_int(v['revision']) for v in wanted}
+        following = (Revision.objects.order_by('-pk').values_list('pk', flat=True).first() or 0) + 1
+        made = {}
+        revisions = []
+        for row in rows:
+            old = _int(row['id'])
+            if old not in used:
+                continue
+            made[old] = following
+            revisions.append(Revision(pk=following, date_created=fmt.decode(Revision._meta.get_field('date_created'), row['at']),
+                                      user_id=self.users.get(row.get('by')) if row.get('by') else None,
+                                      comment=row.get('comment', '')))
+            following += 1
+        Revision.objects.bulk_create(revisions, batch_size=500)
+        versions, kept_as_it_was = [], 0
+        types = {}
+        for v in wanted:
+            sheet = fmt.BY_NAME[v['record_file']]
+            if sheet.name not in types:
+                types[sheet.name] = ContentType.objects.get_for_model(sheet.model, for_concrete_model=False)
+            new_id = self.ids[sheet.name][_int(v['record_id'])]
+            data, rewritten = self.rewrite(v['data'], v['format'], people)
+            kept_as_it_was += not rewritten
+            if _int(v['revision']) not in made:
+                continue
+            versions.append(Version(revision_id=made[_int(v['revision'])], object_id=str(new_id),
+                                    content_type=types[sheet.name], db='default', format=v['format'],
+                                    serialized_data=data, object_repr=v.get('read_as', '')))
+        Version.objects.bulk_create(versions, batch_size=500)
+        self.report.counts['history.csv'] = len(versions)
+        self.report.counts['revisions.csv'] = len(revisions)
+        if kept_as_it_was:
+            self.report.notes.append("%s past versions could not have their row numbers pointed here, and are kept as "
+                                     "they were." % kept_as_it_was)
+
+    def rewrite(self, text, form, people):
+        """A stored row with its own id and its links pointed at the rows here. Returns the text and whether it could
+        be rewritten."""
+        if form != 'json':
+            return text, False
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return text, False
+        from django.apps import apps
+        from django.db.models import ForeignKey
+        whole = True
+        for obj in data:
+            try:
+                model = apps.get_model(obj['model'])
+            except (LookupError, KeyError, ValueError):
+                return text, False
+            sheet = fmt.BY_MODEL.get(model)
+            if sheet is None or sheet.name not in self.ids:
+                return text, False
+            obj['pk'] = self.ids[sheet.name].get(obj.get('pk'), obj.get('pk'))
+            for name, value in list(obj.get('fields', {}).items()):
+                try:
+                    field = model._meta.get_field(name)
+                except Exception:
+                    continue
+                if not isinstance(field, ForeignKey) or value is None:
+                    continue
+                found = self.link(field.related_model, value, people)
+                if found is None:
+                    whole = False
+                else:
+                    obj['fields'][name] = found
+        return json.dumps(data), whole
+
+    def link(self, model, old, people):
+        """Where a stored row's link to ``model`` row ``old`` points here, or None if that is not known."""
+        if model is User:
+            return people.get(old)
+        if issubclass(model, BaseEvent):
+            return self.events.get(old)
+        if model is Organization:
+            return self.clients.get(old)
+        if model is finance.MultiBilling:
+            return self.multibills.get(old)
+        sheet = fmt.BY_MODEL.get(model)
+        if sheet is not None and sheet.name in self.ids:
+            return self.ids[sheet.name].get(old)
+        return None
+
+    def import_revision(self):
+        """Everything the import wrote, saved as one revision, so each record's history says the day it arrived."""
+        import reversion
+        with reversion.create_revision():
+            reversion.set_comment("Imported from %s" % self.keep['file_name'])
+            if self.keep.get('by') is not None:
+                reversion.set_user(self.keep['by'])
+            for name in LOADED:
+                model = fmt.BY_NAME[name].model
+                if not reversion.is_registered(model):
+                    continue
+                for obj in model._base_manager.filter(pk__in=list(self.ids[name].values())).iterator():
+                    reversion.add_to_revision(obj)
+
     # -- after ----------------------------------------------------------------------------------------------------------
     def check_figures(self):
         """The figures in totals.csv against what was loaded. Counts and sums must match; Balances are reported."""
@@ -587,7 +714,10 @@ class Loader(object):
         self.load_rows()
         if not self.report.ok:
             return
+        self.load_history()
         self.check_figures()
+        if self.keep is not None and self.report.ok:
+            self.import_revision()
         if any(self.books.sheets[name] for name in BILLING):
             self.report.notes.append("Bills, multi-bills and what billing wrote on events are not imported yet; the "
                                      "ones here are kept as they are.")
@@ -651,6 +781,7 @@ def _run(fileobj, options, keep=None):
         return report, None
     loader = Loader(books, options, report)
     loader.write_files = keep is not None
+    loader.keep = keep
     log = None
     try:
         with transaction.atomic():

@@ -68,6 +68,13 @@ def _id():
     return Col('id', about="This row's number, which other files use to point at it.")
 
 
+def _old_id():
+    """For reference data, linked to by its slug or code: its number where it was exported, only so the history's
+    stored rows can be pointed at the right row here."""
+    return Col('id', about="Its number in the lnldb that exported it. Only the history uses it; links use the "
+                           "slug or code.")
+
+
 MultiBillEvents = finance.MultiBilling.events.through
 BillEmailPeople = finance.BillingEmail.email_to_users.through
 BillEmailClients = finance.BillingEmail.email_to_orgs.through
@@ -81,26 +88,27 @@ SHEETS = [
         Col('fiscal_years_forward'), Col('digest_client_days'), Col('digest_approval_days'),
     ], "Finance's settings (one row)."),
     Sheet('accounts.csv', finance.PartitionCode, [
-        Col('code'), Col('is_projection'), Col('crossing_requires_reason'), Col('worktag'), Col('notes'),
+        Col('code'), Col('is_projection'), Col('crossing_requires_reason'), Col('worktag'), Col('notes'), _old_id(),
     ], "Workday accounts (partition codes), such as 226-AG.", key='code', order=('code',)),
     Sheet('spend_categories.csv', finance.SpendCategory, [
-        Col('slug'), Col('name'), Col('sort_order'), Col('is_active'), Col('color'), Col('description'),
+        Col('slug'), Col('name'), Col('sort_order'), Col('is_active'), Col('color'), Col('description'), _old_id(),
         Col('is_event_passthrough'),
     ], "Spend categories.", key='slug', order=('slug',)),
     Sheet('funds.csv', finance.FundSource, [
         Col('slug'), Col('name'), Col('sort_order'), Col('is_active'), Col('description'), Col('workday_fund_codes'),
+        _old_id(),
         Col('draws_on'), Col('is_default'), Col('behaviour'), Col('account', how='key', to='accounts.csv'),
         Col('workday_tracking_values'),
     ], "Funds: where money is charged to.", key='slug', order=('slug',)),
     Sheet('revenue_sources.csv', finance.RevenueSource, [
         Col('slug'), Col('name'), Col('sort_order'), Col('is_active'), Col('description'),
-        Col('credits_fund', how='key', to='funds.csv'),
+        Col('credits_fund', how='key', to='funds.csv'), _old_id(),
     ], "Kinds of income that is not for an event.", key='slug', order=('slug',)),
     Sheet('service_colours.csv', finance.ServiceColor, [
-        Col('category', how='category', about="The events app's service category, by name."), Col('color'),
+        Col('category', how='category', about="The events app's service category, by name."), Col('color'), _old_id(),
     ], "The colour each service category has on finance's charts.", key='category', order=('category__name',)),
     Sheet('column_aliases.csv', finance.ColumnAlias, [
-        Col('alias'), Col('canonical'), Col('notes'),
+        Col('alias'), Col('canonical'), Col('notes'), _old_id(),
     ], "Other names a Workday export's columns go by.", key='alias', order=('alias',)),
     Sheet('suggestion_rules.csv', finance.SuggestionRule, [
         _id(), Col('match_field'), Col('match_mode'), Col('pattern'),
@@ -272,7 +280,25 @@ SHEETS = [
     ], "Every client the books mention."),
     Sheet('people.csv', None, [
         Col('username'),
-    ], "Every person the books mention, by username only."),
+        Col('id', about="Their number in the lnldb that exported it. Only the history uses it."),
+    ], "Every person the books or their history mention, by username."),
+
+    # The history: each finance record's past versions, as django-reversion stored them.
+    Sheet('revisions.csv', None, [
+        Col('id', about="The revision's number, which history.csv uses."),
+        Col('at', about="When the change was saved, in UTC."),
+        Col('by', how='user', about="Who saved it."),
+        Col('comment', about="What the change said about itself."),
+    ], "Each saved change to the books: one or more records at once. Empty if the history was left out."),
+    Sheet('history.csv', None, [
+        Col('revision', how='row', to='revisions.csv'),
+        Col('record_file', about="Which file the record is in."),
+        Col('record_id', about="The record's id in that file."),
+        Col('read_as', about="How the record read then."),
+        Col('format', about="How the stored row is written (json)."),
+        Col('data', about="The record as it was then, exactly as stored: row numbers in it are this lnldb's own, "
+                          "and the import points them at the rows it made."),
+    ], "Each record's past versions, oldest first, one row per record per revision."),
 ]
 
 BY_NAME = {sheet.name: sheet for sheet in SHEETS}
@@ -284,12 +310,6 @@ LEFT_OUT = {
     ('ProjectTag', 'rght'): "the project tree's own bookkeeping, rebuilt on import",
     ('ProjectTag', 'tree_id'): "the project tree's own bookkeeping, rebuilt on import",
     ('ProjectTag', 'level'): "the project tree's own bookkeeping, rebuilt on import",
-    ('PartitionCode', 'id'): "matched by its code",
-    ('SpendCategory', 'id'): "matched by its slug",
-    ('FundSource', 'id'): "matched by its slug",
-    ('RevenueSource', 'id'): "matched by its slug",
-    ('ServiceColor', 'id'): "matched by its category",
-    ('ColumnAlias', 'id'): "matched by its alias",
     ('BooksTransfer', '*'): "the log of exports and imports belongs to each database",
 }
 

@@ -63,8 +63,11 @@ def edited(books, changes):
 
 
 def emptied():
-    """Clear the ledger and the overrides on it, as a new production database has it."""
-    RuleOverride.objects.filter(content_type__in=[ContentType.objects.get_for_model(m) for m in load.LEDGER]).delete()
+    """Clear the ledger, with the overrides on it and its history, as a new production database has it."""
+    from reversion.models import Version
+    ledger = [ContentType.objects.get_for_model(m) for m in load.LEDGER]
+    RuleOverride.objects.filter(content_type__in=ledger).delete()
+    Version.objects.filter(content_type__in=ledger).delete()
     ParsedTransaction.objects.filter(refund_of__isnull=False).delete()
     for model in load.LEDGER:
         model._base_manager.all().delete()
@@ -95,9 +98,21 @@ class RoundTripTests(ImportFixture, TestCase):
         self.assertEqual(log.direction, BooksTransfer.IMPORT)
         again = zipfile.ZipFile(exported())
         first = zipfile.ZipFile(self.books)
+        history = ('revisions.csv', 'history.csv')
         for name in first.namelist():
-            if name != fmt.MANIFEST:
+            if name not in (fmt.MANIFEST, fmt.TOTALS) + history:
                 self.assertEqual(first.read(name), again.read(name), name)
+
+        def totals(books):
+            return [r for r in csv.reader(io.StringIO(books.read(fmt.TOTALS).decode())) if r[1] not in history]
+        self.assertEqual(totals(first), totals(again))
+        # The history comes back as it was, and the import adds one revision of its own.
+        before = csv.DictReader(io.StringIO(first.read('history.csv').decode()))
+        after = list(csv.DictReader(io.StringIO(again.read('history.csv').decode())))
+        self.assertEqual([(r['record_file'], r['record_id'], r['data']) for r in before],
+                         [(r['record_file'], r['record_id'], r['data']) for r in after][:1])
+        comments = [r['comment'] for r in csv.DictReader(io.StringIO(again.read('revisions.csv').decode()))]
+        self.assertEqual(comments, ['Tape settled', 'Imported from lnl-books.zip'])
 
     def test_ids_timestamps_links_and_receipts_are_kept(self):
         created = self.entry.created_on
@@ -121,6 +136,54 @@ class RoundTripTests(ImportFixture, TestCase):
         self.assertEqual(report.counts['entries.csv'], 3)
         self.assertFalse(ParsedTransaction.objects.exists())
         self.assertFalse(BooksTransfer.objects.filter(direction=BooksTransfer.IMPORT).exists())
+
+
+class HistoryTests(ImportFixture, TestCase):
+
+    def setUp(self):
+        self.build()
+
+    def test_each_record_has_its_history_and_the_day_it_arrived(self):
+        from reversion.models import Version
+        old_user = self.treasurer.pk
+        books = exported()
+        emptied()
+        Version.objects.all().delete()
+        self.new_store()
+        report, _ = load.load(books, load.Options(), by=self.treasurer, file_name='lnl-books.zip')
+        self.assertTrue(report.ok, report.as_json())
+        versions = list(Version.objects.get_for_object_reference(ParsedTransaction, self.cost.pk).order_by('pk'))
+        self.assertEqual([v.revision.comment for v in versions], ['Tape settled', 'Imported from lnl-books.zip'])
+        self.assertEqual(versions[0].revision.user_id, old_user)
+        self.assertEqual(versions[1].revision.user, self.treasurer)
+        self.assertEqual(versions[0].field_dict['description'], 'Gaffer tape')
+
+    def test_row_numbers_inside_a_stored_row_are_pointed_here(self):
+        """Exported where the category was number 999: the stored row says 999, and comes back saying its number here."""
+        from reversion.models import Version
+        here = self.cost.lnl_spend_category_id
+
+        def elsewhere(rows):
+            return [dict(r, id='999') if r['slug'] == 'consumables' else r for r in rows]
+
+        def stored_as_999(rows):
+            return [dict(r, data=r['data'].replace('"lnl_spend_category": %s' % here, '"lnl_spend_category": 999'))
+                    for r in rows]
+        books = edited(exported(), {'spend_categories.csv': elsewhere, 'history.csv': stored_as_999})
+        stored = list(csv.DictReader(io.StringIO(zipfile.ZipFile(books).read('history.csv').decode())))
+        self.assertIn('"lnl_spend_category": 999', stored[0]['data'])
+        emptied()
+        self.new_store()
+        report, _ = load.load(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        old = Version.objects.get_for_object_reference(ParsedTransaction, self.cost.pk).get(revision__comment='Tape settled')
+        self.assertEqual(old.field_dict['lnl_spend_category_id'], here)
+
+    def test_history_left_out_is_fine(self):
+        books = exported(with_history=False)
+        emptied()
+        self.new_store()
+        self.assertTrue(load.load(books, load.Options())[0].ok)
 
 
 class EmptyBooksTests(ImportFixture, TestCase):

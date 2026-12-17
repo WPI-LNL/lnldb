@@ -512,14 +512,15 @@ class BooksTransferAdmin(admin.ModelAdmin):
             + super().get_urls()
 
     def export_view(self, request):
-        """ Ask whether to put the receipts in, then send the books file. """
+        """ Ask whether to put the receipts and the history in, then send the books file. """
         if not request.user.has_perm('finance.transfer_books'):
             raise PermissionDenied
         if request.method == 'POST':
             from finance.books.export import file_name, write_books
             out = tempfile.TemporaryFile()
             name = file_name()
-            write_books(out, by=request.user, with_files=bool(request.POST.get('with_files')), name=name)
+            write_books(out, by=request.user, with_files=bool(request.POST.get('with_files')), name=name,
+                        with_history=bool(request.POST.get('with_history')))
             return FileResponse(out, as_attachment=True, filename=name, content_type='application/zip')
         return TemplateResponse(request, 'finance/books/export.html', {
             **self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Export the books"})

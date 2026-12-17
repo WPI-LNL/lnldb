@@ -5,6 +5,7 @@ The books file from the command line: the same export, check and import as the a
     python manage.py finance_books export                          # lnl-books-<today>.zip here
     python manage.py finance_books export --output /safe/place.zip
     python manage.py finance_books export --without-files          # leave the receipts out
+    python manage.py finance_books export --without-history        # leave each record's history out
 
     python manage.py finance_books check lnl-books-2026-12-11.zip  # what an import would do; changes nothing
     python manage.py finance_books import lnl-books-2026-12-11.zip --as webmaster
@@ -31,6 +32,7 @@ class Command(BaseCommand):
         export = actions.add_parser('export', help="Write the books file.")
         export.add_argument('--output', help="Where to write it. Default: lnl-books-<today>.zip in this folder.")
         export.add_argument('--without-files', action='store_true', help="Leave the receipts and kept invoices out.")
+        export.add_argument('--without-history', action='store_true', help="Leave each record's history out.")
         export.add_argument('--as', dest='username', help="The username to log it under.")
         for name, about in (('check', "Say what importing a books file would do, and change nothing."),
                             ('import', "Import a books file into empty books.")):
@@ -74,7 +76,8 @@ class Command(BaseCommand):
         if os.path.exists(output):
             raise CommandError("%s is already there. Move it, or name another file with --output." % output)
         with open(output, 'w+b') as out:
-            done = write_books(out, by=by, with_files=not options['without_files'], name=os.path.basename(output))
+            done = write_books(out, by=by, with_files=not options['without_files'], name=os.path.basename(output),
+                               with_history=not options['without_history'])
         self.stdout.write("Wrote %s: %s rows in %s files. SHA-256 %s." % (
             output, sum(done.counts.values()), len(done.counts), done.sha256))
         missing = done.report.get('missing_files')
@@ -102,7 +105,7 @@ class Command(BaseCommand):
         for note in report.notes:
             out(note)
         for row in report.balances:
-            out("Balances, would differ: %(what)s, %(file)s in the file, %(here)s here" % row)
+            out("Balances differ: %(what)s, %(file)s in the file, %(here)s here" % row)
         if report.counts:
             out("Rows: " + ', '.join('%s %s' % (n, c) for n, c in report.counts.items()))
         if report.renumbered:
