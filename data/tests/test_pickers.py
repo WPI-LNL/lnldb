@@ -55,7 +55,7 @@ class PickerTests(TestCase):
         missing = []
         root = pathlib.Path(__file__).resolve().parents[2]
         for path in root.rglob('*.py'):
-            if {'venv', '.venv', 'migrations', 'node_modules', 'tests'} & set(path.relative_to(root).parts):
+            if {'venv', '.venv', '.claude', 'migrations', 'node_modules', 'tests'} & set(path.relative_to(root).parts):
                 continue
             for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
                 name = getattr(getattr(node, 'func', None), 'id', None) or getattr(getattr(node, 'func', None), 'attr', None)
