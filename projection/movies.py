@@ -1,0 +1,52 @@
+"""The public movies page, ``/movies/`` (``docs/plans/films.md``, Phase 2): the advertised films and their Public
+showings, the ones still to come first, then the past ones by term, newest first. No login needed. It never shows an
+event's name or client: only the film's own words and each showing's day, time, place and MyWPI link."""
+from dataclasses import dataclass
+
+from django.core.paginator import Paginator
+from django.shortcuts import render
+from django.utils import timezone
+
+from events import terms
+from events.visibility import public
+from projection.models import Showing
+
+PER_PAGE = 20
+
+
+@dataclass
+class OnShow:
+    """One film on the page: its showings to list, and the heading it goes under."""
+    film: object
+    showings: list
+    heading: str
+
+
+def films_on_show(now=None):
+    """The films the page lists, in order. An upcoming film lists only its showings still to come; a past one lists
+    all of them and goes under the term of its last. A film with no Public showing that isn't called off is left out."""
+    now = now or timezone.now()
+    rows = public(Showing.objects.filter(film__advertised=True), 'event__') \
+        .select_related('film', 'event__location__building').order_by('event__datetime_start', 'pk')
+    by_film = {}
+    for showing in rows:
+        by_film.setdefault(showing.film, []).append(showing)
+    upcoming, past = [], []
+    for film, showings in by_film.items():
+        coming = [s for s in showings if s.event.datetime_end >= now]
+        if coming:
+            upcoming.append(OnShow(film, coming, "Coming up"))
+        else:
+            last = showings[-1].event.datetime_start
+            period = terms.term_for(last)
+            past.append(OnShow(film, showings, "%s %d" % (period.label, period.year) if period else str(last.year)))
+    upcoming.sort(key=lambda entry: entry.showings[0].event.datetime_start)
+    past.sort(key=lambda entry: entry.showings[-1].event.datetime_start, reverse=True)
+    # shortcut: builds every film in Python before paging; fine for hundreds of films, move to SQL if it reaches thousands.
+    return upcoming + past
+
+
+def movies(request):
+    """The public movies page."""
+    page = Paginator(films_on_show(), PER_PAGE).get_page(request.GET.get('page'))
+    return render(request, 'films/movies.html', {'page': page})

@@ -1,10 +1,10 @@
-{% load tz %}
-Meeting Notice for {{ object.meeting.datetime|localtime|date:"F d, Y" }}
-
+{% load lnldb_tags %}{% autoescape off %}{{ object.subject }}
+{% if object.addtl_message %}
+{{ object.addtl_message }}
+{% endif %}
 Events
-
 {% for e in object.reverse_ordered_events %}
-    {{ e.datetime_start|localtime|date:"m-d D" }} | {{ e.event_name }} | {{ e.service_categories }} | {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|localtime|time:"TIME_FORMAT" }}- {{ e.datetime_end|localtime|time:"TIME_FORMAT" }}{% endif %} | {{ e.location }} | {% for lead in e.chiefs %} {{ lead.person }}{% endfor %}
-{% endfor %}
+- {{ e.event_name }}, {{ e.datetime_nice }}{% if e.location %}, {{ e.location }}{% endif %}{% if e.datetime_setup_complete %}. Set up by {{ e.datetime_setup_complete|when }}{% endif %}{% for part in e.occurrences.all %}. {{ part.name }}: {{ part.start|when }}{% endfor %}. Crew chiefs: {% for lead in e.chiefs %}{{ lead.person }}{% if not forloop.last %}, {% endif %}{% empty %}none yet{% endfor %}{% endfor %}
 
-{{ object.addtl_message|default_if_none:'' }}
+View online: {% get_base_url %}{% url "emails:post-meeting" object.uuid %}
+{% endautoescape %}

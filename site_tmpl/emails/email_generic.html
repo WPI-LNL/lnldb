@@ -1,33 +1,5 @@
 {% extends "emails/email_base.html" %}
-{% load tz %}
-{% load markdown_deux_tags %}
-{% block perma %}
-{% endblock %}
-
-{% block unsub %}
-    {% if UNSUB %}
-    <a href="https://lnl.wpi.edu/legal/opt-out" class="cm-preferences" lang="en">Unsubscribe</a>&nbsp;&nbsp;|&nbsp;&nbsp;
-    {% endif %}
-{% endblock %}
-
+{# Any message written in code or typed by an officer: `body`, as plain text. #}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">{{ subject }}</p>
-                <div align="left" class="article-content">
-                    {% if CUSTOM_URL %}
-                    <p> {% if mrkdwn %}{{ body|markdown }}{% else %}{{ body|linebreaksbr }}{% endif %} </p>
-                    {% else %}
-                    <p> {% if mrkdwn %}{{ body|markdown }}{% else %}{{ body|linebreaksbr|urlize }}{% endif %} </p>
-                    {% endif %}
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
-</table>
+<p style="margin:0 0 16px;">{{ body|linebreaksbr|urlize }}</p>
 {% endblock %}

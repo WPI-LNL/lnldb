@@ -12,13 +12,14 @@ from django.forms.models import inlineformset_factory
 from django.db import transaction
 from django.utils import timezone
 
-from data.forms import LinesInlineFormSet
+from data.forms import LinesInlineFormSet, form_footer
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
 from events.models import Event2019, EventGroup, EventKind, Location, Service
 from events.states import State
 from events.workflow import move
-from projection.models import PitInstance, PITLevel, Projectionist, PitRequest
+from projection import films
+from projection.models import Film, PitInstance, PITLevel, Projectionist, PitRequest, Showing
 
 
 class ProjectionistUpdateForm(forms.ModelForm):
@@ -199,7 +200,8 @@ class BulkCreateForm(forms.Form):
 
 
 class DateEntryFormSetBase(forms.Form):
-    """Step two: one week, by its Saturday. A film name, and a tick for each showing."""
+    """Step two: one week, by its Saturday. A film, typed as ``projection.films.film_for`` reads it (or ``TBD`` when it
+    isn't chosen yet), and a tick for each showing."""
 
     # Each showing's time relative to Saturday evening's. The names match the tick boxes below.
     time_offsets = {
@@ -223,21 +225,32 @@ class DateEntryFormSetBase(forms.Form):
         self.fields['date'].widget.attrs['readonly'] = True
 
     date = forms.DateField()
-    name = forms.CharField(required=False)
+    name = forms.CharField(required=False, label="Film")
 
     friday = forms.BooleanField(required=False)
     matinee = forms.BooleanField(required=False)
     saturday = forms.BooleanField(required=False, initial=True)
     sunday = forms.BooleanField(required=False, initial=True)
 
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        self.film = None if not name or films.is_tbd(name) else films.film_for(name)
+        return name
+
     def save_objects(self, user, basics, ip=None, program=None):
         """Make an event for each ticked showing, from what step one was told (``basics``, its ``cleaned_data``). The week's
         showings go in a group named for the film, under ``program`` if there is one. LNL's own bill nobody and book no
         service. Otherwise they are billed together to the payer, with the service on each and the rights, if LNL gets them,
-        on the first. They are confirmed if that was asked and allowed. A week with no film name makes nothing."""
+        on the first. They are confirmed if that was asked and allowed. A week with no film name makes nothing.
+
+        Each event is a showing of the week's film, made first if it is new, and named from it with the number of the
+        film's showing (``LNL Presents: Die Hard (35mm) #3``). A film typed as TBD makes events named ``Movie TBD #1``
+        with no film; attaching one to a film later renames it."""
         if not self.is_valid() or not self.cleaned_data['name']:
             return []
-        film, saturday = self.cleaned_data['name'], self.cleaned_data['date']
+        # Looked up again, so a new film typed in two weeks of one batch is made once.
+        film = films.film_for(self.cleaned_data['name']) if self.film is not None else None
+        saturday = self.cleaned_data['date']
         showings = [offset for name, offset in self.time_offsets.items() if self.cleaned_data[name]]
         if not showings:
             return []
@@ -251,22 +264,27 @@ class DateEntryFormSetBase(forms.Form):
 
         out = []
         with transaction.atomic():
-            group = EventGroup.objects.create(name=film, program=program, payer=None if lnl_own else payer,
+            if film is not None and film.pk is None:
+                film.save()
+            shown = film.showings.count() if film is not None else 0
+            group = EventGroup.objects.create(name=film.title if film else films.TBD_NAME, program=program, payer=None if lnl_own else payer,
                                               lnl_own=lnl_own, location=basics['location'])
-            for offset in sorted(showings):
+            for n, offset in enumerate(sorted(showings), start=shown + 1):
                 event = prepare(Event2019(
-                    kind=movie, event_name=film, contact=basics['contact'], location=basics['location'], program=program,
+                    kind=movie, event_name=films.showing_name(film, n) if film else '%s #%d' % (films.TBD_NAME, n), contact=basics['contact'], location=basics['location'], program=program,
                     lnl_own=lnl_own, is_sga_funded=bool(basics.get('sga_funded')) and not lnl_own, send_survey=False,
                     datetime_start=timezone.make_aware(start + offset), datetime_end=timezone.make_aware(end + offset)),
                     user, ip)
                 event.save()
+                if film is not None:
+                    Showing.objects.create(event=event, film=film)
                 if payer is not None:
                     event.org.add(payer)
                 if not lnl_own:
                     event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=('Showing rights: %s' % film)[:64], cost=basics['rights_cost'],
+                        event.rentals.create(name=('Showing rights: %s' % (film or films.TBD_NAME))[:64], cost=basics['rights_cost'],
                                              rental_fee_applied=False)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.
@@ -326,3 +344,40 @@ class PITRequestAdminForm(PITRequestForm):
 
     class Meta(PITRequestForm.Meta):
         fields = ('level', 'scheduled_for', 'approved')
+
+
+class FilmForm(forms.ModelForm):
+    """A film's details, poster and whether it is advertised (``docs/plans/films.md``)."""
+
+    class Meta:
+        model = Film
+        fields = ('title', 'year', 'format', 'presents', 'rating', 'runtime', 'blurb', 'poster', 'advertised')
+        widgets = {'blurb': forms.Textarea(attrs={'rows': 4})}
+
+    def __init__(self, *args, **kwargs):
+        super(FilmForm, self).__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout(*self.Meta.fields, form_footer("Save film"))
+
+
+class EventFilmForm(forms.Form):
+    """The film an event shows, chosen on the event's page."""
+    film = forms.ModelChoiceField(queryset=Film.objects.all())
+
+    def __init__(self, *args, **kwargs):
+        super(EventFilmForm, self).__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('film', form_footer("Attach"))
+
+
+class ShowingForm(forms.ModelForm):
+    """A showing's MyWPI link."""
+
+    class Meta:
+        model = Showing
+        fields = ('mywpi_url',)
+
+    def __init__(self, *args, **kwargs):
+        super(ShowingForm, self).__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('mywpi_url', form_footer("Save changes"))

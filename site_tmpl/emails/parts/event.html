@@ -1,0 +1,15 @@
+{% load lnldb_tags %}{# An event's details under a message: `event`, and `client` to name who is billed. The text part is event.txt. #}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0; border-top:1px solid #d9d9d9;">
+    <tr>
+        <td style="padding:16px 0 0; font-size:14px; line-height:1.6; color:#1a1a1a;">
+            <strong style="font-size:15px;">{{ event.event_name }}</strong><br>
+            {% if event.location %}{{ event.location }}<br>{% endif %}
+            {{ event.datetime_nice }}<br>
+            {% if event.datetime_setup_complete %}Set up by {{ event.datetime_setup_complete|when }}<br>{% endif %}
+            {% for part in event.occurrences.all %}{{ part.name }}: {{ part.start|when }}<br>{% endfor %}
+            {% if event.service_categories %}Services: {{ event.service_categories }}<br>{% endif %}
+            {% if client and event.org_to_be_billed %}Billed to: {{ event.org_to_be_billed }}<br>{% endif %}
+            <a href="{% get_base_url %}{% url 'events:detail' event.id %}">See the event</a>
+        </td>
+    </tr>
+</table>

@@ -395,7 +395,7 @@ class ProjViewTest(ViewTestCase):
 
         # Check that event was automatically approved
         movie = Event2019.objects.get(
-            event_name="Test Movie",
+            event_name="LNL Presents: Test Movie #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertTrue(movie.approved)
@@ -412,7 +412,7 @@ class ProjViewTest(ViewTestCase):
 
         # Check for both saturday and sunday events in output
         self.assertTrue(Event2019.objects.filter(
-            event_name="Test Movie",
+            event_name="LNL Presents: Test Movie #2",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 5),
                                                                          datetime.time(20)))).exists())
 
@@ -423,7 +423,7 @@ class ProjViewTest(ViewTestCase):
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         movie = Event2019.objects.get(
-            event_name="Test Movie 3",
+            event_name="LNL Presents: Test Movie 3 #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertFalse(movie.approved)
@@ -437,7 +437,7 @@ class ProjViewTest(ViewTestCase):
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         movie = Event2019.objects.get(
-            event_name="Test Movie 2",
+            event_name="LNL Presents: Test Movie 2 #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertFalse(movie.approved)

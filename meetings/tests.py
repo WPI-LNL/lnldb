@@ -610,7 +610,7 @@ class MeetingEmailTest(ViewTestCase):
         email = generate_notice_cc_email(notice)
         self.assertIn('href="%s"' % (get_host() + reverse('emails:post-meeting', args=[notice.uuid])),
                       email.alternatives[0][0])
-        self.assertIn('January 14, 2027', email.body)
+        self.assertIn('2027-01-14', email.body)
         self.assertIn('Spring Fling', email.body)
         self.assertIn('Bring gloves', email.body)
         self.assertNotIn(r'\t', email.body)

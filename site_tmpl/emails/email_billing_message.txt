@@ -1,4 +1,4 @@
-{% load lnldb_tags %}Dear {{ billing.event.org_to_be_billed }},
+{% load lnldb_tags %}{% autoescape off %}Dear {{ billing.event.org_to_be_billed }},
 
 Lens and Lights recently provided services for {{ billing.event.event_name }}. Attached is an invoice for this event. Please click the button below or visit {% get_base_url %}{% url 'events:worktag-form' billing.event.pk %}{% if billing.event.workday_form_hash %}?verification={{ billing.event.workday_form_hash }}{% endif %} to submit a payment through Workday. Unfortunately we can not accept cash, check, or credit cards.
 
@@ -7,4 +7,4 @@ If you have any questions, please just reply to this email.
 Thank you for the opportunity to support your event! We look forward to working with you again in the near future.
 
 {{ request.user.get_full_name }}
-WPI Lens & Lights Treasurer
+WPI Lens & Lights Treasurer{% endautoescape %}

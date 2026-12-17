@@ -15,7 +15,6 @@ from django.shortcuts import get_object_or_404, render
 from django.views.generic.edit import CreateView, DeleteView, FormView
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.html import format_html
 
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
@@ -246,16 +245,15 @@ def bulk_projection(request):
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)
 
-        else:
-            context['form'] = filled
-            return render(request, "form_crispy.html", context)
+        context['form'] = filled  # again, with its errors
     else:
-        context['msg'] = "Bulk movie addition: choose each film"
         context['form'] = formset(initial=weeks)
-        context['helper'] = DateEntryFormSetBase().helper
-        context['helper'].add_input(Submit('submit', 'Add the movies'))
-
-        return render(request, "form_crispy.html", context)
+    context['msg'] = "Bulk movie addition: choose each film"
+    context['sub'] = ("Type a film already in Film showings to use it, or a new title, such as Jaws (35mm), to make one. "
+                      "Type TBD when the film isn't chosen yet. A week left empty makes nothing.")
+    context['helper'] = DateEntryFormSetBase().helper
+    context['helper'].add_input(Submit('submit', 'Add the movies'))
+    return render(request, "form_crispy.html", context)
 
 
 def send_request_notification(form, update=False):
@@ -267,17 +265,10 @@ def send_request_notification(form, update=False):
         requested_date = "None"
     else:
         requested_date = requested_date.strftime('%b %d, %Y, %I:%M %p')
-    message_context = {'CUSTOM_URL': True}
-    message = format_html(
-        "<strong>Projectionist:</strong> {}<br><strong>PIT Level:</strong> {}<br><strong>Requested Date:</strong> {}"
-        "<br><br><a href='https://lnl.wpi.edu{}'>Review</a>", name, pit, requested_date,
-        reverse("projection:pit-schedule"))
-    if update:
-        email = GenericEmailGenerator(subject="PIT Request Updated", to_emails=settings.EMAIL_TARGET_HP, body=message,
-                                      context=message_context)
-    else:
-        email = GenericEmailGenerator(subject="New PIT Request", to_emails=settings.EMAIL_TARGET_HP, body=message,
-                                      context=message_context)
+    message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at https://lnl.wpi.edu%s" % (
+        name, pit, requested_date, reverse("projection:pit-schedule"))
+    email = GenericEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
+                                  to_emails=settings.EMAIL_TARGET_HP, body=message)
     email.send()
 
 
@@ -409,15 +400,13 @@ def manage_pit_request(request, id):
             user = form.instance.projectionist.user.email
             pit = form.instance.level.name_long
             requested_date = form.instance.scheduled_for.strftime('%b %d, %Y at %I:%M %p')
-            message_context = {'CUSTOM_URL': True}
-            message = format_html(
-                "Your PIT request has been approved! You're now scheduled to get {} on <strong>{}</strong>. In the event "
-                "that you need to reschedule or cancel this appointment, please use the links below.<br><br>"
-                "<a href='https://lnl.wpi.edu{}'>Reschedule</a><br><a href='https://lnl.wpi.edu{}'>Cancel</a>",
-                pit, requested_date, reverse("projection:edit-request", args=[id]),
-                reverse("projection:cancel-request", args=[id]))
+            message = ("Your PIT request has been approved! You're now scheduled to get %s on %s. If you need to "
+                       "reschedule or cancel, use these links.\n\nReschedule: https://lnl.wpi.edu%s\n"
+                       "Cancel: https://lnl.wpi.edu%s" % (pit, requested_date,
+                                                          reverse("projection:edit-request", args=[id]),
+                                                          reverse("projection:cancel-request", args=[id])))
             email = GenericEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
-                                          context=message_context, reply_to=[settings.EMAIL_TARGET_HP])
+                                          reply_to=[settings.EMAIL_TARGET_HP])
             if form.instance.approved is True:
                 email.send()
             return HttpResponseRedirect(reverse("projection:pit-schedule"))

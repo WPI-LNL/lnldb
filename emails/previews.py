@@ -1,0 +1,120 @@
+"""Every email the site sends, drawn with invented data for the preview page (``/email/preview/``) and the tests.
+
+Nothing here touches the database: the events, people and meetings are stand-ins with just what the templates read.
+A new email template gets a sample here, or ``emails.tests`` fails."""
+import datetime
+import uuid
+from decimal import Decimal
+from types import SimpleNamespace as NS
+
+from django.template.loader import render_to_string
+from django.utils import timezone
+
+from data.templatetags.lnldb_tags import format_range
+from emails.generators import render_text
+
+
+class Person(NS):
+    """A stand-in person, printed as the site prints one."""
+
+    def __str__(self):
+        return '%s %s' % (self.first_name, self.last_name)
+
+    def get_full_name(self):
+        return str(self)
+
+
+def _event():
+    # An ampersand and apostrophes on purpose: the text parts must not escape them.
+    start = timezone.localtime().replace(hour=19, minute=0, second=0, microsecond=0) + datetime.timedelta(days=3)
+    end = start + datetime.timedelta(hours=3)
+    return NS(id=1234, pk=1234, event_name="Spring Fling & Battle of the Bands", location="Harrington Auditorium",
+              datetime_start=start, datetime_end=end, time_unknown=False, datetime_nice=format_range(start, end),
+              datetime_setup_complete=start - datetime.timedelta(hours=2),
+              occurrences=NS(all=lambda: [NS(name='Doors', start=start - datetime.timedelta(minutes=30))]),
+              service_categories="Lighting, Sound", org_to_be_billed="Students' Activities Board",
+              workday_form_hash="preview", chiefs=[NS(person=Person(first_name='Riley', last_name='Moss'))])
+
+
+def _member():
+    return Person(first_name='Jordan', last_name='Lee', nickname=None, email='jlee@example.com')
+
+
+def _meetings():
+    room = 'Campus Center 219'
+    return [NS(meeting_type=NS(public_name='General Body Meetings (GBMs)'), when='Wednesdays, 5 to 6 PM', where=room),
+            NS(meeting_type=NS(public_name='Exec meetings'), when='Mondays, 6 to 7 PM', where=None)]
+
+
+def _notice():
+    event = _event()
+    return NS(uuid=uuid.UUID(int=1), meeting=NS(pk=1, datetime=event.datetime_start - datetime.timedelta(days=2),
+                                                location='Campus Center 219'),
+              message="Hi all,\n\nThis week we're voting on the **new truck**. See you there!",
+              reverse_ordered_events=[event], addtl_message="Bring a flashlight to the walkthrough.",
+              subject="Lens and Lights Crew List for %s" % event.datetime_start.date())
+
+
+def _digest():
+    today = timezone.localdate()
+    bill = NS(isd_number='ISD-0001', date_paid=today - datetime.timedelta(days=2))
+    client = NS(retname="Students' Activities Board")
+    return {
+        'today': today, 'client_days': 30, 'approval_days': 14,
+        'waiting_on_client': [NS(name='Spring Fling', url='/db/events/view/1234/', client=client,
+                                 amount=Decimal('450.00'), received=None, days=41,
+                                 last_sent=today - datetime.timedelta(days=41))],
+        'waiting_on_approval': [NS(name='Movie night', url='/db/events/view/1235/', client=client, bill=bill,
+                                   amount=Decimal('120.00'), received=Decimal('60.00'), covered=False, days=16)],
+        'to_close': [NS(name='Career fair', url='/db/events/view/1236/', stage='paid', bill=bill, close_refusal='')],
+    }
+
+
+#: (key, what it is, template without its extension, subject, context). ``build`` fills each context fresh.
+SAMPLES = [
+    ('welcome', 'Welcome to a new member', 'emails/email_welcome', 'Welcome to LNL!',
+     lambda: {'new_member': _member(), 'meetings': _meetings()}),
+    ('crew-chief', 'Crew chief added, first time', 'emails/email_ccadd', "You're a crew chief",
+     lambda: {'event': _event(), 'is_new_cc': True,
+              'position': NS(is_chief=True, departments='Lighting', job='Crew chief', call_time='5:00 PM')}),
+    ('crew', 'Crew member added', 'emails/email_ccadd', "You're on the crew: Stagehand",
+     lambda: {'event': _event(), 'is_new_cc': False,
+              'position': NS(is_chief=False, departments='Sound', job='Stagehand', call_time=None)}),
+    ('report-reminder', 'Crew chief report reminder', 'emails/email_reportreminder', 'Crew chief report reminder',
+     lambda: {'event': _event(), 'about': _event().event_name, 'report': True, 'hours': True,
+              'write_url': '/my/events/1234/report/'}),
+    ('survey', 'Post-event survey', 'emails/email_survey', 'Post-event survey for your recent event',
+     lambda: {'event': _event(), 'survey_key': 'preview'}),
+    ('bill', 'Bill', 'emails/email_billing', "Invoice for LNL Services for Spring Fling & Battle of the Bands",
+     lambda: {'event': _event(), 'body': "Dear Students' Activities Board,\n\nLens and Lights recently provided "
+                                         "services for your event. The invoice is attached.\n\nTreasurer"}),
+    ('event-notice', 'A notice about an event (edited, attachments, Workday)', 'emails/email_event',
+     'Event edited: Spring Fling & Battle of the Bands',
+     lambda: {'event': _event(), 'body': 'The following event was edited by Riley Moss.'}),
+    ('generic', 'Any other message (status notices, crew and exec, PITs, invites)', 'emails/email_generic',
+     "We can't do your event",
+     lambda: {'body': "Hi,\n\nWe're sorry, but we can't do Spring Fling & Battle of the Bands.\n\n"
+                      "See it at https://lnl.wpi.edu/db/events/view/1234/"}),
+    ('meeting-notice', 'Meeting notice', 'emails/email_notice', 'Meeting notice',
+     lambda: {'object': _notice()}),
+    ('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Crew list',
+     lambda: {'object': _notice()}),
+    ('transfer', 'Client handed over', 'emails/email_transfer', 'LNL Organization Control Transfer for SAB',
+     lambda: {'object': NS(initiator=_member(), org=NS(name="Students' Activities Board"),
+                           old_user_in_charge=_member(), new_user_in_charge=Person(first_name='Sam', last_name='Diaz'),
+                           uuid=uuid.UUID(int=2))}),
+    ('self-service', 'Self-service client request', 'emails/email_selfservice', 'Self Service Form Submission',
+     lambda: {'user': _member(), 'submitted_ip': '192.0.2.1', 'client_name': 'Chess & Go Club',
+              'email': 'chess@example.com', 'address': '100 Example Road', 'phone': '555-0100'}),
+    ('start-end', 'Events starting now', 'emails/email_start_end', 'Events Ending Now',
+     lambda: {'events': [_event()], 'stringtwo': 'Please help Strike!'}),
+    ('billing-digest', "The Treasurer's billing digest", 'finance/emails/billing_digest', 'Billing digest: 3 to look at',
+     _digest),
+]
+
+
+def build(key):
+    """One sample's subject, HTML and text, as ``(subject, html, text)``. KeyError if there is no such sample."""
+    _, _, template, subject, context = next(sample for sample in SAMPLES if sample[0] == key)
+    context = dict(context(), subject=subject)
+    return subject, render_to_string(template + '.html', context), render_text(template + '.txt', context)

@@ -1,34 +1,9 @@
 {% extends "emails/email_base.html" %}
-{% load tz %}
 {% load lnldb_tags %}
-{% block perma %}
-{% endblock %}
-
-{% block unsub %}
-{% endblock %}
-
+{# A bill: the Treasurer's message, the Workday button and the event. The PDF invoice is attached. #}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">{{ subject }}</p>
-                <div align="left" class="article-content">
-                    <p> {{ body|linebreaksbr|urlize }} </p>
-                    <a id="big-button" href="{% get_base_url %}{% url 'events:worktag-form' event.pk %}?verification={{ event.workday_form_hash }}">Pay now with Workday</a>
-                    <p><b>{{ event.event_name }}</b><br>
-                    <i>{{ event.location }}</i><br>
-                    {% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}<br>
-                    End: {{ event.datetime_end }}{% endif %}<br>
-                    Services: {{ event.service_categories }}<br>
-                    Organization to be billed: {{ event.org_to_be_billed }}</p>
-                    <p>See full details of this event <a href="{% get_base_url %}{% url 'events:detail' event.id %}">here</a>.</p>
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
-</table>
+<p style="margin:0 0 16px;">{{ body|linebreaksbr|urlize }}</p>
+{% get_base_url as base %}{% url 'events:worktag-form' event.pk as pay %}
+{% with hash=event.workday_form_hash|default:"" %}{% include "emails/parts/button.html" with href=base|add:pay|add:"?verification="|add:hash label="Pay with Workday" %}{% endwith %}
+{% include "emails/parts/event.html" with client=True %}
 {% endblock %}

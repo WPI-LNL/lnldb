@@ -1,4 +1,4 @@
-{% load tz %}
-{{ subject }}
+{% autoescape off %}{{ subject }}
 
-{{ body|safe }}
+{{ body }}
+{% endautoescape %}

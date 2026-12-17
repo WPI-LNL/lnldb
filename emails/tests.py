@@ -5,7 +5,7 @@ from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.management import call_command
 from django.template.loader import render_to_string
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from . import generators
@@ -13,7 +13,11 @@ from events.models import Category, Service, ServiceInstance
 from events.tests.generators import mark, Event2019Factory
 from finance.models import Billing
 import logging
+import pathlib
+import re
 from unittest import mock
+
+from . import previews
 
 
 logging.disable(logging.WARNING)
@@ -46,8 +50,8 @@ class BodyTests(ViewTestCase):
         level = PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=1)
         self.client.post(reverse('projection:pit-request'), {'level': level.pk})
         html = mail.outbox[0].alternatives[0][0]
-        self.assertIn('<strong>Projectionist:</strong> &lt;i&gt;Pat&lt;/i&gt;', html)
-        self.assertIn("'>Review</a>", html)
+        self.assertIn('Projectionist: &lt;i&gt;Pat&lt;/i&gt;', html)
+        self.assertIn('<a href="https://lnl.wpi.edu%s"' % reverse('projection:pit-schedule'), html)
 
 
 class EmailTestCase(ViewTestCase):
@@ -119,3 +123,90 @@ class EmailTestCase(ViewTestCase):
         self.start_one_end_one()
         generators.generate_event_start_end_emails()
         self.assertEqual(mail.outbox, [])
+
+
+class EmailLookTests(SimpleTestCase):
+    """Every email renders on the shared base, its text part is real text, and nothing is loaded from elsewhere."""
+
+    def test_every_email_template_has_a_sample(self):
+        root = pathlib.Path(__file__).resolve().parents[1] / 'site_tmpl'
+        found = {p.relative_to(root).with_suffix('').as_posix() for p in root.glob('emails/email_*.html')}
+        found |= {'finance/emails/billing_digest'}
+        found -= {'emails/email_base'}
+        self.assertEqual(found - {s[2] for s in previews.SAMPLES}, set())
+
+    def test_every_email_renders(self):
+        for key, *_ in previews.SAMPLES:
+            with self.subTest(key):
+                subject, html, text = previews.build(key)
+                self.assertIn('WPI Lens and Lights', html)
+                self.assertIn('mailto:lnl@wpi.edu', html)
+                self.assertTrue(text.strip())
+
+    def test_the_text_part_is_text(self):
+        for key, *_ in previews.SAMPLES:
+            with self.subTest(key):
+                _, _, text = previews.build(key)
+                self.assertNotRegex(text, r'&(amp|#\d+|#x[0-9a-f]+|quot|lt|gt);')
+                self.assertNotRegex(text, r'</?[a-z][^>]*>')
+                self.assertNotIn('\n\n\n', text)
+        self.assertIn('Spring Fling & Battle of the Bands', previews.build('crew')[2])
+
+    def test_nothing_is_loaded_from_elsewhere(self):
+        for key, *_ in previews.SAMPLES:
+            with self.subTest(key):
+                _, html, _ = previews.build(key)
+                self.assertNotIn('<img', html)
+                self.assertNotIn('<link', html)
+                self.assertNotIn('url(', html)
+                self.assertNotRegex(html, r'src="https?:')
+
+    def test_nothing_is_wider_than_a_phone(self):
+        """#605: only Outlook's own table, inside its conditional comment, has a fixed width."""
+        for key, *_ in previews.SAMPLES:
+            with self.subTest(key):
+                _, html, _ = previews.build(key)
+                html = re.sub(r'<!--\[if mso\]>.*?<!\[endif\]-->', '', html, flags=re.S)
+                widths = [int(w) for w in re.findall(r'width="(\d+)"', html)]
+                widths += [int(w) for w in re.findall(r'(?<![-\w])width:\s*(\d+)px', html)]
+                self.assertEqual([w for w in widths if w > 320], [])
+
+    def test_the_opt_out_link_has_no_slash(self):
+        """#995: the address with a trailing slash is a broken page."""
+        _, html, text = previews.build('meeting-notice')
+        self.assertIn('href="https://lnl.wpi.edu/legal/opt-out"', html)
+        self.assertIn('https://lnl.wpi.edu/legal/opt-out\n', text)
+        for key, *_ in previews.SAMPLES:
+            self.assertNotIn('opt-out/', ''.join(previews.build(key)[1:]))
+
+    def test_a_message_cannot_write_html(self):
+        html = render_to_string('emails/email_generic.html', {'subject': 'Hi', 'body': '<b>bold</b> & co'})
+        self.assertIn('&lt;b&gt;bold&lt;/b&gt; &amp; co', html)
+
+    def test_the_welcome_greets_by_nickname_or_first_name(self):
+        _, html, text = previews.build('welcome')
+        self.assertIn('Hi Jordan,', text)
+        context = {'new_member': previews.Person(first_name='Jordan', last_name='Lee', nickname='Jo'), 'meetings': []}
+        self.assertIn('Hi Jo,', render_to_string('emails/email_welcome.txt', context))
+        self.assertNotIn('outlook.office.com', html)
+
+
+class EmailPreviewPageTests(ViewTestCase):
+    """The preview is for officers, and sends nothing."""
+
+    def test_officers_see_every_email(self):
+        from django.contrib.auth.models import Group
+        self.user.groups.add(Group.objects.get_or_create(name='Officer')[0])
+        response = self.client.get(reverse('emails:preview-list'))
+        self.assertEqual(response.status_code, 200)
+        for key, *_ in previews.SAMPLES:
+            self.assertOk(self.client.get(reverse('emails:preview', args=[key])))
+            response = self.client.get(reverse('emails:preview-html', args=[key]) + '?nostyle=1')
+            self.assertOk(response)
+            self.assertNotIn(b'<style>', response.content)
+        self.assertEqual(self.client.get(reverse('emails:preview', args=['nothing'])).status_code, 404)
+        self.assertEqual(mail.outbox, [])
+
+    def test_others_are_refused(self):
+        self.assertEqual(self.client.get(reverse('emails:preview-list')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('emails:preview-html', args=['welcome'])).status_code, 403)

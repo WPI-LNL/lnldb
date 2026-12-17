@@ -1,16 +1,8 @@
-{% load tz %}
-{% load lnldb_tags %}
-{{ subject }}
+{% load lnldb_tags %}{% autoescape off %}{{ subject }}
 
-{{ body|safe }}
+{{ body }}
 
-PAY HERE --> {% get_base_url %}{% url 'events:worktag-form' event.pk %}?verification={{ event.workday_form_hash }}
+Pay with Workday: {% get_base_url %}{% url 'events:worktag-form' event.pk %}?verification={{ event.workday_form_hash }}
 
-{{ event.event_name }}
-Location: {{ event.location }}
-{% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}
-End: {{ event.datetime_end }}{% endif %}
-Services: {{ event.service_categories }}
-Organization to be billed: {{ event.org_to_be_billed }}
-
-See full details of this event at {% get_base_url %}{% url 'events:detail' event.id %}.
+{% include "emails/parts/event.txt" with client=True %}
+{% endautoescape %}

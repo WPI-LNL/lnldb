@@ -1,34 +1,19 @@
-{% load tz %}
-{% load lnldb_tags %}
-{{ subject }}
+{% load lnldb_tags %}{% autoescape off %}{% get_base_url as base %}{{ subject }}
 
-{% if position.is_chief %}You've been added as a crew chief to the event {{ event.event_name }}.
-You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of the event {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}
+{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}
 
-Please note that the attached Workorder PDF contains all services relating to the event, not just yours.
+The workorder attached lists every service for the event, not just yours.
 
-{{ event.event_name }}
-Location: {{ event.location }}
-{% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}
-End: {{ event.datetime_end }}{% endif %}
-{% if event.datetime_setup_complete %}Setup complete by: {{ event.datetime_setup_complete }}
-{% endif %}{% for part in event.occurrences.all %}{{ part.name }}: {{ part.start }}
-{% endfor %}
-See full details of this event at {% get_base_url %}{% url 'events:detail' event.id %}.
+{% if position.is_chief %}After the event, write your crew chief report at {{ base }}{% url 'my:report' event.id %}
+and enter your crew's hours at {{ base }}{% url 'my:hours-list' event.id %}{% else %}Check in when you arrive at {{ base }}{% url 'events:crew-tracker' %}{% endif %}
 
-{% if position.is_chief %}Submit your crew chief report at {% get_base_url %}{% url 'my:report' event.id %}.
+{% if is_new_cc %}Congratulations on your first event as a crew chief! Some help for your first time:
+- Tech Bible: https://lnl.wpi.edu/bible
+- Technical Director: lnl-td@wpi.edu
+- Vice President: lnl-vp@wpi.edu
+- Head Projectionist, for a movie: lnl-hp@wpi.edu
+- Events Office: 2nd floor of the Campus Center, next to the bookstore
+- 25Live: https://scheduling.wpi.edu (ask an officer if you need to book something in 25Live){% else %}Questions about any of this? Write to the Vice President at lnl-vp@wpi.edu.{% endif %}
 
-Submit crew hours at {% get_base_url %}{% url 'my:hours-list' event.id %}.
-{% else %}Check in when you arrive at {% get_base_url %}{% url 'events:crew-tracker' %}.
-{% endif %}
-{% if is_new_cc %}
-By the way, congratulations on taking your first event as Crew Chief! Since this is your first time as a CC, here are some helpful resources. 
-• Tech Bible - https://lnl.wpi.edu/bible
-• Technical Director - mailto:lnl-td@wpi.edu
-• Vice President - mailto:lnl-vp@wpi.edu
-• Head Projectionist - mailto:lnl-hp@wpi.edu for a projection event
-• Events Office - 2nd floor of the Campus Center, next to the bookstore
-• 25live - https://scheduling.wpi.edu (Please reach out to an officer if you need to schedule an event with 25Live).
-{% else %}
-If you have any questions or concerns about the above information, contact the Vice President at mailto:lnl-vp@wpi.edu.
-{% endif %}
+{% include "emails/parts/event.txt" %}
+{% endautoescape %}
