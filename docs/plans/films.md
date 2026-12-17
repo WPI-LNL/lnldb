@@ -65,7 +65,7 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 
 ## After the deploy
 
-- Give the AHP group `add_film`, `change_film` and `delete_film` in the admin (F11). Goes in `deploy.md`.
+- Give the AHP group `view_film`, `add_film`, `change_film` and `delete_film` in the admin (F11). Goes in `deploy.md`.
 - Back-fill past films as far as the club wants (F9), with *Attach showings*.
 
 ## Follow-ups
