@@ -825,7 +825,7 @@ class Event(BaseEvent):
             foo.append({"i": "bi bi-volume-up", "title": "sound"})
         if self.projection:
             foo.append({"i": "bi bi-film", "title": "projection"})
-        if self.otherservices:
+        if self.otherservices.all():
             foo.append({"i": "bi bi-list-task", "title": "other services"})
         return foo
 
