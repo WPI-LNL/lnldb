@@ -16,6 +16,7 @@ exercises is a guess.
 import datetime
 from decimal import Decimal
 
+from django.db import OperationalError
 from django.test import TestCase
 
 from events.tests.generators import CategoryFactory, Event2019Factory, OrgFactory
@@ -124,7 +125,7 @@ class SettingsCacheTests(TestCase):
         sentinel = object()
 
         def explode():
-            raise RuntimeError('no such table')
+            raise OperationalError('no such table')
 
         self.assertIs(_cached('never-built', explode, sentinel), sentinel)
 

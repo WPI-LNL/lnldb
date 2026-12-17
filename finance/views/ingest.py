@@ -1978,7 +1978,7 @@ def bulk_match_purchase_orders(request):
 
     lines = WorkdayTransaction.objects.unreconciled().filter(pk__in=ids)
     ready = _ready_for_their_orders(lines, POLineIndex())
-    gone = len(ids) - len(ready)
+    gone = len(set(ids)) - len(ready)
     can_settle = request.user.has_perm('finance.settle_subledger')
     matched, settled, warnings, refused = 0, 0, [], []
     total = ZERO

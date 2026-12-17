@@ -12,6 +12,7 @@ tab read the same functions, so a figure means the same thing wherever it
 appears.
 """
 import datetime
+import logging
 from collections import OrderedDict
 from decimal import Decimal
 
@@ -24,6 +25,8 @@ from finance.models import (ZERO, ClientType, FundBehaviour, FundingRequest, Mul
                             fiscal_year_bounds, local_day, money, no_bill_needed_for, service_colors,
                             started_between)
 from events.states import NOT_OFF, OFF
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Palette
@@ -512,6 +515,8 @@ def event_prices(event_ids, prices=None):
         try:
             prices[event.pk] = money(event_price(event, book))
         except Exception:
+            # Not a crash on a page about other events too, but $0 is also its share of a multi-bill's payment
+            logger.exception("Event %s could not be priced, so it counts as $0", event.pk)
             prices[event.pk] = ZERO
     for pk in wanted - set(prices):
         prices[pk] = ZERO

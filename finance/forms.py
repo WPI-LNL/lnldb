@@ -1010,7 +1010,7 @@ class BaseAllocationForm(forms.ModelForm):
             raw = self.data.get(self.add_prefix('amount'))
             try:
                 amount = Decimal(raw) if raw not in (None, '') else None
-            except Exception:
+            except (InvalidOperation, TypeError, ValueError):
                 amount = None
         if amount is None and self.instance.pk:
             amount = self.instance.amount

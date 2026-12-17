@@ -38,7 +38,7 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
-from django.db import models, transaction
+from django.db import DatabaseError, models, transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Round
 from django.urls.base import reverse
@@ -370,7 +370,7 @@ def _cached(key, build, default):
     if held is None or now - held[0] >= CACHE_SECONDS:
         try:
             held = (now, build())
-        except Exception:
+        except DatabaseError:
             return default
         _CACHE[key] = held
     return held[1]

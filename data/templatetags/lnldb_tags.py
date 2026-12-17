@@ -288,7 +288,7 @@ def record_url(obj):
     """ The page of a saved record, when it has one. Events and people have pages but no get_absolute_url. """
     if obj is None or not getattr(obj, 'pk', None):
         return None
-    from django.urls import reverse
+    from django.urls import NoReverseMatch, reverse
     from django.contrib.auth import get_user_model
     from events.models import BaseEvent
     if isinstance(obj, BaseEvent):
@@ -298,7 +298,7 @@ def record_url(obj):
     if hasattr(obj, 'get_absolute_url'):
         try:
             return obj.get_absolute_url()
-        except Exception:
+        except NoReverseMatch:
             return None
     return None
 

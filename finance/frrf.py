@@ -19,6 +19,7 @@ labelled with its number so a reviewer can match the two.
 The PDF is drawn with xhtml2pdf and ReportLab rather than WeasyPrint, which the
 invoices use, so that it can be made on any machine the app runs on.
 """
+import logging
 import os
 from io import BytesIO
 
@@ -38,6 +39,8 @@ from xhtml2pdf import pisa
 from finance.models import ZERO, ParsedTransaction, WorkdayTransaction, money, reference_key
 from finance.suggestions import funding_request_references
 from pdfs.views import link_callback
+
+logger = logging.getLogger(__name__)
 
 #: Receipts the PDF can take, by the file's extension. Anything else (an
 #: iPhone's HEIC photo, a Word document) is listed for the Treasurer to
@@ -403,6 +406,7 @@ def receipt_pages(receipt, count):
     try:
         data = _read(receipt.file)
     except Exception:
+        logger.exception("Receipt %s could not be read", receipt.name)
         return _stand_in_pages(receipt, count, "the file could not be read")
     try:
         if b'%PDF' in data[:1024]:
@@ -411,6 +415,7 @@ def receipt_pages(receipt, count):
     except Unreadable as error:
         return _stand_in_pages(receipt, count, str(error))
     except Exception:
+        logger.exception("Receipt %s could not be put in the PDF", receipt.name)
         return _stand_in_pages(receipt, count, "its file type cannot be shown in a PDF")
 
 

@@ -131,7 +131,7 @@ def _clean_header(raw):
     was headed that way was rejected as missing a required column: a file
     that looks fine in Excel, refused for a reason nobody could see.
     """
-    cleaned = raw.replace('﻿', '').replace('\xa0', ' ').strip().lower()
+    cleaned = raw.replace('\ufeff', '').replace('\xa0', ' ').strip().lower()
     return re.sub(r'[^a-z0-9]+', ' ', cleaned).strip()
 
 
