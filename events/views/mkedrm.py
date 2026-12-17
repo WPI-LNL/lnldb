@@ -201,7 +201,7 @@ def tell_of_edit(event, editor, changed, had_projection, labels):
         bcc.append(settings.EMAIL_TARGET_T)
     elif event.approved:
         subject, when = "Confirmed event edited", " after the event was confirmed"
-    body = "The following event was edited by %s%s." % (editor.get_full_name(), when)
+    body = "%s edited this event%s." % (editor.get_full_name(), when)
     if labels:
         body += "\nFields changed: " + ", ".join(labels)
     to = [editor.email] if editor.email and 'email' in clear_to_send(editor, editor, changed) else []

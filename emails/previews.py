@@ -86,11 +86,12 @@ SAMPLES = [
     ('survey', 'Post-event survey', 'emails/email_survey', 'Post-event survey for your recent event',
      lambda: {'event': _event(), 'survey_key': 'preview'}),
     ('bill', 'Bill', 'emails/email_billing', "Invoice for LNL Services for Spring Fling & Battle of the Bands",
-     lambda: {'event': _event(), 'body': "Dear Students' Activities Board,\n\nLens and Lights recently provided "
-                                         "services for your event. The invoice is attached.\n\nTreasurer"}),
+     lambda: {'event': _event(), 'body': "Dear Students' Activities Board,\n\nAttached is the invoice for Spring "
+                                         "Fling & Battle of the Bands. Pay through Workday with the button below.\n\n"
+                                         "Questions? Reply to this email.\n\nTreasurer"}),
     ('event-notice', 'A notice about an event (edited, attachments, Workday)', 'emails/email_event',
      'Event edited: Spring Fling & Battle of the Bands',
-     lambda: {'event': _event(), 'body': 'The following event was edited by Riley Moss.'}),
+     lambda: {'event': _event(), 'body': 'Riley Moss edited this event.'}),
     ('generic', 'Any other message (status notices, crew and exec, PITs, invites)', 'emails/email_generic',
      "We can't do your event",
      lambda: {'body': "Hi,\n\nWe're sorry, but we can't do Spring Fling & Battle of the Bands.\n\n"
@@ -99,11 +100,11 @@ SAMPLES = [
      lambda: {'object': _notice()}),
     ('crew-list', 'Crew chief meeting crew list', 'emails/email_notice_cc', 'Crew list',
      lambda: {'object': _notice()}),
-    ('transfer', 'Client handed over', 'emails/email_transfer', 'LNL Organization Control Transfer for SAB',
+    ('transfer', 'Client handed over', 'emails/email_transfer', 'Client handover: SAB',
      lambda: {'object': NS(initiator=_member(), org=NS(name="Students' Activities Board"),
                            old_user_in_charge=_member(), new_user_in_charge=Person(first_name='Sam', last_name='Diaz'),
                            uuid=uuid.UUID(int=2))}),
-    ('self-service', 'Self-service client request', 'emails/email_selfservice', 'Self Service Form Submission',
+    ('self-service', 'Self-service client request', 'emails/email_selfservice', 'Client request',
      lambda: {'user': _member(), 'submitted_ip': '192.0.2.1', 'client_name': 'Chess & Go Club',
               'email': 'chess@example.com', 'address': '100 Example Road', 'phone': '555-0100'}),
     ('start-end', 'Events starting now', 'emails/email_start_end', 'Events Ending Now',

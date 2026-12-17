@@ -72,7 +72,7 @@ def generate_transfer_email(orgtransfer):
     :param orgtransfer: An OrganizationTransfer object
     :returns: An email object
     """
-    subject = "LNL Organization Control Transfer for %s" % orgtransfer.org.name
+    subject = "Client handover: %s" % orgtransfer.org.name
     from_email = settings.DEFAULT_FROM_ADDR
     to_emails = [orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email]
     to_emails = [e for e in to_emails if e is not None]
@@ -135,7 +135,7 @@ def generate_selfservice_notice_email(context):
     :param context: Self-service form data
     :returns: An email object
     """
-    subject = "Self Service Form Submission"
+    subject = "Client request"
     from_email = settings.DEFAULT_FROM_ADDR
     to_email = [settings.EMAIL_TARGET_W, settings.EMAIL_TARGET_VP]
     context = dict(context, subject=subject)

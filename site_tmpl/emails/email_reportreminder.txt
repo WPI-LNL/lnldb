@@ -3,7 +3,7 @@
 {% if report %}You still owe a crew chief report for {{ about }}. Write it at {{ base }}{{ write_url }}
 It saves itself as you type, and a paragraph or two is plenty.
 
-Reports tell next year's crew chiefs what worked, what didn't and what to look out for, and they tell whoever bills the event what was really used. It is much easier while you still remember it.
+Reports tell next year's crew chiefs what worked and what to watch for, and tell billing what was used. Write it while you still remember.
 
 {% endif %}{% if hours %}{% if report %}Nobody's hours are in yet either.{% else %}Nobody's hours are in yet for {{ about }}.{% endif %} Enter your crew's hours at {{ base }}{% url 'my:hours-list' event.id %}
 They count towards being an active member.

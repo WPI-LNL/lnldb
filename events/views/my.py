@@ -75,10 +75,8 @@ def myorgs(request):
 def myorgform(request):
     """Ask for a new client to be set up. The request is emailed to LNL; nothing is saved."""
     context = {'msg': "Client request",
-               'extra_text': 'Note: The information being requested here is not your personal information.'
-                             ' This information should relate to the client account that is being requested '
-                             'and should only mirror your personal information if you are requesting that a '
-                             'personal account be made.'}
+               'extra_text': "This is the client's information, not yours, unless you're asking for a personal "
+                             "account."}
     if request.method == "POST":
         form = SelfServiceOrgRequestForm(request.POST)
         if form.is_valid():
@@ -155,7 +153,7 @@ def hours_mk(request, eventid):
     user = request.user
     event = chief_event(user, eventid)
     if event is None:
-        return HttpResponse("This event must not have been yours, or is closed")
+        return HttpResponse("You aren't a crew chief of this event, or it's closed.")
 
     if not isinstance(event, Event):
         return HttpResponseRedirect(reverse("my:hours-bulk", args=(event.id,)))
@@ -246,14 +244,12 @@ def survey(request, eventid):
     event = get_object_or_404(BaseEvent, pk=eventid, state__in=OVER)
     if not surveys.may_answer(request.user, event, request.GET.get('key', '')):
         raise PermissionDenied
-    already = ("You have already taken this survey", "If you believe that you are receiving this message in error, please "
-               "contact us at ", "lnl-vp@wpi.edu")
+    already = ("You have already taken this survey", "If that's wrong, email ", "lnl-vp@wpi.edu")
     if surveys.has_answered(request.user, event):
         return _survey_notice(request, *already)
     if not surveys.is_open(event):
         return _survey_notice(request, "Sorry, this link has expired",
-                              "Unfortunately the survey for this event is no longer available. If you would still like "
-                              "to share your feedback with us, email ", "lnl@wpi.edu")
+                              'This survey is closed. To tell us how it went, email ', "lnl@wpi.edu")
     form = SurveyForm(surveys.questions_for(event), request.POST or None)
     if request.method == 'POST' and form.is_valid():
         try:
@@ -270,7 +266,7 @@ def survey_success(request):
     template = loader.get_template('default.html')
     return HttpResponse(template.render({
         'title': "Thank you!",
-        'message': "Your response has been recorded. If you have any further comments, feel free to email us at ",
+        'message': 'Your answers are saved. For anything else, email ',
         'link': "mailto:lnl@wpi.edu",
         'link_desc': "lnl@wpi.edu",
         'NO_FOOT': True,

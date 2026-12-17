@@ -177,8 +177,8 @@ def assignattach(request, id):
                         prefs, created = UserPreferences.objects.get_or_create(user=lead)
                         if not prefs.ignore_user_action or lead != request.user:
                             to.append(lead.email)
-                subject = "Event Attachments"
-                email_body = "Attachments for the following event were modified by %s." % request.user.get_full_name()
+                subject = "Event files changed"
+                email_body = "%s changed this event's files." % request.user.get_full_name()
                 later(EventEmailGenerator(event=event, subject=subject, to_emails=to, body=email_body).send)
             return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     else:
@@ -690,7 +690,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
                                             shown(name, getattr(self.object, name)))
                        for name in WorkdayForm.Meta.fields
                        if (self.previous[name] or None) != (getattr(self.object, name) or None)]
-            subject = 'Event Workday Info Updated'
+            subject = 'Workday info changed'
             body = '{} updated the workday billing info for this event. It had been entered by {}.\n\n'.format(
                 self.request.user, self.previous_entered_by or 'nobody on record')
             body += 'Changed:\n' + '\n'.join(changes) if changes else 'Nothing was changed.'

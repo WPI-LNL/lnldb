@@ -283,8 +283,7 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
     def get_context_data(self, **kwargs):
         context = super(PITRequest, self).get_context_data(**kwargs)
         context['title'] = "Request PIT"
-        context['desc'] = "Select the level of training you would like to receive. Then, if you\'d like, you may " \
-                          "also request a specific date and time."
+        context['desc'] = 'Pick a level, and a date and time if you want one.'
         context['NO_FOOT'] = True
         return context
 
@@ -401,11 +400,10 @@ def manage_pit_request(request, id):
             user = form.instance.projectionist.user.email
             pit = form.instance.level.name_long
             requested_date = form.instance.scheduled_for.strftime('%b %d, %Y at %I:%M %p')
-            message = ("Your PIT request has been approved! You're now scheduled to get %s on %s. If you need to "
-                       "reschedule or cancel, use these links.\n\nReschedule: https://lnl.wpi.edu%s\n"
-                       "Cancel: https://lnl.wpi.edu%s" % (pit, requested_date,
-                                                          reverse("projection:edit-request", args=[id]),
-                                                          reverse("projection:cancel-request", args=[id])))
+            message = ("Your PIT request is approved: %s on %s. To reschedule or cancel, use these links.\n\n"
+                       "Reschedule: https://lnl.wpi.edu%s\nCancel: https://lnl.wpi.edu%s" % (
+                           pit, requested_date, reverse("projection:edit-request", args=[id]),
+                           reverse("projection:cancel-request", args=[id])))
             email = GenericEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
                                           reply_to=[settings.EMAIL_TARGET_HP])
             if form.instance.approved is True:

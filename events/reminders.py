@@ -37,8 +37,8 @@ def _send(reminder, ways, report, hours):
             'write_url': write_url(event, group)}).send()
     if ways in ('slack', 'all'):
         if event is not None and report:
-            slack(person, 'This is a reminder that you have a pending crew chief report for %s.' % about,
+            slack(person, 'You still owe a CC report for %s.' % about,
                   content=cc_report_reminder(reminder))
         else:
-            slack(person, 'This is a reminder to finish the %s for %s: %s%s' % (
+            slack(person, 'Finish the %s for %s: %s%s' % (
                 'crew chief report' if report else 'crew hours', about, get_host(), write_url(event, group)))

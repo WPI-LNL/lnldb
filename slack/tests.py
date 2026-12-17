@@ -188,11 +188,9 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "This is a reminder that you have a pending crew chief report for *Test Event*.\n\n\n"
-                            "Submitting a crew chief report and recording crew hours are required parts of being a "
-                            "crew chief. These tasks are expected to be completed shortly after an event while you "
-                            "still have all the details of the event fresh in your mind. Delaying submitting your "
-                            "crew chief report directly delays the billing of this event."
+                    "text": "You still owe a CC report for *Test Event*.\n\nWrite it and enter your crew's hours "
+                            "soon after the event, while you still remember it. Billing the event waits for the "
+                            "report."
                 }
             },
             {
@@ -205,7 +203,7 @@ class SlackViews(ViewTestCase):
                         "type": "button",
                         "text": {
                             "type": "plain_text",
-                            "text": ":page_facing_up:  Submit Report",
+                            "text": ':page_facing_up:  Write report',
                             "emoji": True
                         },
                         "style": "primary",
@@ -224,7 +222,7 @@ class SlackViews(ViewTestCase):
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": "The following event was just edited by Test User"
+                    "text": "Test User just edited this event"
                 }
             },
             {

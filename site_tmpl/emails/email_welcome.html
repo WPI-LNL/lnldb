@@ -2,24 +2,24 @@
 {# To someone who has just become an associate member. `meetings` is the term's public meetings (meetings/terms.py). #}
 {% block content %}
 <p style="margin:0 0 16px;">Hi {% firstof new_member.nickname new_member.first_name %},</p>
-<p style="margin:0 0 16px;">I hope you had a good time at your first LNL event or meeting! Here is what will help you find your way around LNL.</p>
-<p style="margin:0 0 16px;"><strong>Slack</strong>: join our Slack at <a href="https://lnl.wpi.edu/join-slack">lnl.wpi.edu/join-slack</a>. That's where we announce events, share funny things and have a good time together.</p>
+<p style="margin:0 0 16px;">Thanks for coming to your first LNL event or meeting. Here's how to find your way around.</p>
+<p style="margin:0 0 16px;"><strong>Slack</strong>: join our Slack at <a href="https://lnl.wpi.edu/join-slack">lnl.wpi.edu/join-slack</a>. It's where we announce events and chat.</p>
 <p style="margin:0 0 {% if meetings %}8px{% else %}16px{% endif %};"><strong>Meetings</strong>:{% if meetings %}</p>
 <ul style="margin:0 0 16px; padding-left:22px;">
     {% for meeting in meetings %}<li><strong>{{ meeting.meeting_type.public_name }}</strong>: {{ meeting.when }}{% if meeting.where %} in {{ meeting.where }}{% else %}, room to be announced{% endif %}</li>
     {% endfor %}
 </ul>{% else %} the days, times and rooms are on our website at <a href="https://lnl.wpi.edu/contact">lnl.wpi.edu/contact</a>.</p>{% endif %}
 <p style="margin:0 0 16px;"><strong>Events calendar</strong>: our calendar, with setup times and places, is at <a href="https://lnl.wpi.edu/list">lnl.wpi.edu/list</a>. Add it to Outlook with the Subscribe button at the top of the page.</p>
-<p style="margin:0 0 16px;"><strong>Work announcements</strong>: before each event, the person in charge of setup (the crew chief, or CC) sends an email or a Slack message in <a href="https://lnl.wpi.edu/work-announcements/">#work-announcements</a> with the details. Feel free to show up to any event to help.</p>
-<p style="margin:0 0 16px;"><strong>LNLDB</strong>: our member website and database, <a href="https://lnl.wpi.edu/db">lnl.wpi.edu/db</a>, is home base for everything LNL. It has every event's details and the meetings.</p>
+<p style="margin:0 0 16px;"><strong>Work announcements</strong>: before each event, the person in charge of setup (the crew chief, or CC) sends an email or a Slack message in <a href="https://lnl.wpi.edu/work-announcements/">#work-announcements</a> with the details. Come help at any event.</p>
+<p style="margin:0 0 16px;"><strong>LNLDB</strong>: our member website and database, <a href="https://lnl.wpi.edu/db">lnl.wpi.edu/db</a>, has every event's details and the meetings.</p>
 <p style="margin:0 0 16px;"><strong>Active membership</strong>: active members can be crew chiefs and vote at meetings. To become one, attend 3 meetings and work 5 events, with at least one sound, one lighting and one projection event among them. Before your first projection event, write to our Head Projectionist at <a href="mailto:lnl-hp@wpi.edu">lnl-hp@wpi.edu</a> to book a projection booth training (PIT1).</p>
 <p style="margin:0 0 16px;"><strong>Event sign-in</strong>: sign in and out of events at <a href="https://lnl.wpi.edu/crew">lnl.wpi.edu/crew</a> so they count towards becoming active.</p>
 <p style="margin:0 0 8px;"><strong>Where we are</strong>:</p>
 <ul style="margin:0 0 16px; padding-left:22px;">
-    <li><strong>CC Office</strong>: third floor of the Campus Center. Walk all the way past the Odeum and turn right at the elevator. Our sound equipment is there, and you'll probably find us hanging out!</li>
+    <li><strong>CC Office</strong>: third floor of the Campus Center. Walk all the way past the Odeum and turn right at the elevator. Our sound equipment is kept there, and it's where we hang out.</li>
     <li><strong>Alden Sub(basement)</strong>: take the elevator in Alden down to the SB floor. Our lighting equipment is stored there.</li>
-    <li><strong>Fuller Projection Booth</strong>: in Fuller Labs, right next to the Upper Perreault Hall door. This is where we run our film projectors.</li>
+    <li><strong>Fuller Projection Booth</strong>: in Fuller Labs, right next to the Upper Perreault Hall door. We run the film projectors here.</li>
 </ul>
-<p style="margin:0 0 16px;">Any other questions? Write to our Secretary at <a href="mailto:lnl-s@wpi.edu">lnl-s@wpi.edu</a>. Look out for more on Slack, and we hope to see you again soon!</p>
+<p style="margin:0 0 16px;">Questions? Write to our Secretary at <a href="mailto:lnl-s@wpi.edu">lnl-s@wpi.edu</a>. See you soon!</p>
 <p style="margin:24px 0 0;">Secretary<br>WPI Lens and Lights</p>
 {% endblock %}

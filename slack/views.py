@@ -26,8 +26,7 @@ def welcome_message():
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "We use Slack pretty heavily to communicate with one another (typically for more informal "
-                        "communications). Here are some helpful tips and reminders to help you get started:"
+                "text": 'We use Slack for most day-to-day talk. A few things to get you started:'
             }
         },
         {
@@ -37,10 +36,8 @@ def welcome_message():
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "*Default Channels*\n\n• #general - Used to announce general *LNL-related* information to the "
-                        "entire club.\n\n• #random - If you would like to share anything that is not directly relevant "
-                        "to our normal business, post it here.\n\n• #work-announcements - This is, as you may have "
-                        "guessed, where we post work announcements for setups and strikes."
+                "text": "*Default channels*\n\n• #general: LNL news for the whole club.\n\n• #random: anything "
+                        "off-topic.\n\n• #work-announcements: setups and strikes."
             }
         },
         {
@@ -50,11 +47,9 @@ def welcome_message():
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "*Tips and Tricks*\n\n>*Please use threads when replying to messages!* This helps us keep the "
-                        "number of notifications we all receive to a respectable level.\n\n>You can mention particular "
-                        "users in your messages to get their attention. For instance, you could mention @lnl to notify "
-                        "the LNL Laptop.\n\n>If your message is really important, you can get the attention of "
-                        "everyone in a channel using @channel; however when possible, we recommend using @here instead."
+                "text": "*Tips*\n\n>*Reply in threads.* It keeps everyone's notifications down.\n\n>Mention "
+                        "someone to get their attention, such as @lnl for the LNL Laptop.\n\n>To reach everyone in a "
+                        "channel, use @here; save @channel for what can't wait."
             }
         },
         {
@@ -67,7 +62,7 @@ def welcome_message():
                     "type": "button",
                     "text": {
                         "type": "plain_text",
-                        "text": "Need Help?",
+                        "text": 'Need help?',
                         "emoji": False
                     },
                     "style": "primary",
@@ -166,11 +161,9 @@ def cc_report_reminder(reminder):
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "This is a reminder that you have a pending crew chief report for *%s*.\n\n\n"
-                        "Submitting a crew chief report and recording crew hours are required parts of being a crew "
-                        "chief. These tasks are expected to be completed shortly after an event while you still have "
-                        "all the details of the event fresh in your mind. Delaying submitting your crew chief report "
-                        "directly delays the billing of this event." % reminder.event.event_name
+                "text": "You still owe a CC report for *%s*.\n\nWrite it and enter your crew's hours soon after the "
+                        "event, while you still remember it. Billing the event waits for the report."
+                        % reminder.event.event_name
             }
         },
         {
@@ -183,7 +176,7 @@ def cc_report_reminder(reminder):
                     "type": "button",
                     "text": {
                         "type": "plain_text",
-                        "text": ":page_facing_up:  Submit Report",
+                        "text": ':page_facing_up:  Write report',
                         "emoji": True
                     },
                     "style": "primary",
@@ -217,7 +210,7 @@ def event_edited_notification(event, triggered_by, fields_changed):
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "The following event was just edited by %s" % user
+                "text": "%s just edited this event" % user
             }
         },
         {

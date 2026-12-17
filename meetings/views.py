@@ -436,8 +436,8 @@ def send_invite(meeting, is_update=False, is_cancellation=False, connection=None
         return 0
     attending = set(meeting.attendance.values_list('pk', flat=True))
 
-    body = ("You're receiving this message because you signed up to receive calendar invites for certain LNL "
-            "meetings. To opt out, visit https://lnl.wpi.edu" + reverse("accounts:preferences"))
+    body = ("You get this because you asked for invites to these LNL meetings. To stop them, change your "
+            "preferences at https://lnl.wpi.edu" + reverse("accounts:preferences"))
     if meeting.agenda:
         body = "Agenda\n" + meeting.agenda + "\n\n" + body
 

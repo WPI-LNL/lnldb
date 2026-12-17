@@ -1,6 +1,6 @@
 {% load lnldb_tags %}{% autoescape off %}{{ subject }}
 
-Thank you for choosing WPI Lens and Lights! We recently provided services for {{ event.event_name }} and would love to hear how it went. The survey takes about five minutes, and your answers help us do better next time.
+Thanks for working with WPI Lens and Lights on {{ event.event_name }}. How did it go? The survey takes about five minutes.
 
 Take the survey: {% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
 

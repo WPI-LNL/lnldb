@@ -1109,7 +1109,7 @@ class EventBasicViewTest(ViewTestCase):
 
         # The Treasurer is told exactly what changed, with the client's text as they typed it and never as HTML
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].subject, "Event Workday Info Updated")
+        self.assertEqual(mail.outbox[0].subject, "Workday info changed")
         self.assertIn("Worktag: 1234-AB → 5678-CC", mail.outbox[0].body)
         self.assertIn("Comments: (blank) → I made a few <b>adjustments</b>", mail.outbox[0].body)
         self.assertIn("I made a few &lt;b&gt;adjustments&lt;/b&gt;", mail.outbox[0].alternatives[0][0])
