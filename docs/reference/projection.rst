@@ -74,8 +74,10 @@ How it works
   and a film with none of those is left out. Films with a showing still to come are first, soonest first, listing only
   those showings, each with *Check in on MyWPI* if it has a link. The rest follow under the term of their last showing
   (``events.terms.term_for``), newest first, listing all their showings, 20 films to a page. It shows the film's own
-  words and each showing's day, time and place, never an event's name or client. A film with no poster gets a plain
-  title card, left out on a phone. The static site's Projection page and site map link to it.
+  words and each showing's day, time and place, never an event's name or client. Posters lead: on the first page the
+  next film is the feature (a 320px poster beside its blurb and showings), the rest still to come are a grid of 200px
+  posters with their showings and no blurb, and each past term a wall of 140px posters with the title and year. A film
+  with no poster gets a plain title card the poster's shape. The static site's Projection page and site map link to it.
 
 Models
 ------

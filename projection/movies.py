@@ -12,6 +12,8 @@ from events.visibility import public
 from projection.models import Showing
 
 PER_PAGE = 20
+#: The heading of the films still to come.
+COMING_UP = "Coming up"
 
 
 @dataclass
@@ -35,7 +37,7 @@ def films_on_show(now=None):
     for film, showings in by_film.items():
         coming = [s for s in showings if s.event.datetime_end >= now]
         if coming:
-            upcoming.append(OnShow(film, coming, "Coming up"))
+            upcoming.append(OnShow(film, coming, COMING_UP))
         else:
             last = showings[-1].event.datetime_start
             period = terms.term_for(last)
@@ -47,6 +49,15 @@ def films_on_show(now=None):
 
 
 def movies(request):
-    """The public movies page."""
+    """The public movies page. On the first page the next film is the feature, large with its blurb; the rest of
+    those coming up are a grid of posters with their showings, and each past term a wall of smaller posters."""
     page = Paginator(films_on_show(), PER_PAGE).get_page(request.GET.get('page'))
-    return render(request, 'films/movies.html', {'page': page})
+    entries = list(page)
+    feature = entries.pop(0) if page.number == 1 and entries and entries[0].heading == COMING_UP else None
+    sections = []
+    for entry in entries:
+        if not sections or sections[-1]['heading'] != entry.heading:
+            sections.append({'heading': entry.heading, 'coming': entry.heading == COMING_UP, 'entries': []})
+        sections[-1]['entries'].append(entry)
+    return render(request, 'films/movies.html', {'page': page, 'feature': feature, 'sections': sections,
+                                                 'coming_up': COMING_UP})

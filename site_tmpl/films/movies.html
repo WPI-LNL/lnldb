@@ -1,33 +1,55 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    The public movies page (projection.movies): advertised films with their Public showings, upcoming first, then past
-    films by term. It shows the film's own words, never an event's name or client.
+    The public movies page (projection.movies): advertised films with their Public showings. The next film is the
+    feature, its poster large beside its blurb and showings; the rest still to come are a grid of posters with their
+    showings; past films are a wall of smaller posters under each term. It shows the film's own words, never an event's
+    name or client.
 {% endcomment %}
 {% block title %}Movies | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Movies{% endblock %}
 {% block page_sub %}The films Lens and Lights is showing, and the ones it has shown.{% endblock %}
 
 {% block page %}
-{% for entry in page %}{% with film=entry.film %}
-    {% ifchanged entry.heading %}<h2 class="lnl-section-title">{{ entry.heading }}</h2>{% endifchanged %}
-    <article class="lnl-film">
-        {% if film.poster %}<img class="lnl-film-poster" src="{{ film.poster.url }}" alt="Poster for {{ film.title }}" loading="lazy">
-        {% else %}<div class="lnl-film-titlecard" aria-hidden="true">{{ film.title }}</div>{% endif %}
-        <div>
-            <div class="text-body-secondary">{{ film.presents }}</div>
-            <h3 class="lnl-film-title">{{ film.title }}{% if film.year %} <span class="text-body-secondary">({{ film.year }})</span>{% endif %}</h3>
-            <p>{% if film.format %}<span class="lnl-tag">{{ film.format }}</span> {% endif %}{% if film.rating %}<span class="lnl-tag">{{ film.rating }}</span> {% endif %}{% if film.runtime %}<span class="lnl-tag">{{ film.runtime }} min</span>{% endif %}</p>
-            {% if film.blurb %}<p>{{ film.blurb|linebreaksbr }}</p>{% endif %}
-            <ul class="list-unstyled">
+{% if feature or sections.0.coming %}<h2 class="lnl-section-title">{{ coming_up }}</h2>{% endif %}
+
+{% if feature %}{% with film=feature.film %}
+<article class="lnl-film-feature">
+    {% include 'films/_poster.html' %}
+    <div>
+        <div class="text-body-secondary">{{ film.presents }}</div>
+        <h3 class="lnl-film-title">{{ film.title }}{% if film.year %} <span class="text-body-secondary">({{ film.year }})</span>{% endif %}</h3>
+        <p>{% if film.format %}<span class="lnl-tag">{{ film.format }}</span> {% endif %}{% if film.rating %}<span class="lnl-tag">{{ film.rating }}</span> {% endif %}{% if film.runtime %}<span class="lnl-tag">{{ film.runtime }} min</span>{% endif %}</p>
+        {% if film.blurb %}<p>{{ film.blurb|linebreaksbr }}</p>{% endif %}
+        <ul class="list-unstyled lnl-film-showings">
+        {% for showing in feature.showings %}{% with event=showing.event %}
+            <li>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|daterange:event.datetime_end }}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}{% if showing.mywpi_url %} · <a href="{{ showing.mywpi_url }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
+        {% endwith %}{% endfor %}
+        </ul>
+    </div>
+</article>
+{% endwith %}{% endif %}
+
+{% for section in sections %}
+    {% if not section.coming %}<h2 class="lnl-section-title">{{ section.heading }}</h2>{% endif %}
+    <ul class="lnl-film-grid{% if not section.coming %} lnl-film-grid-past{% endif %}">
+    {% for entry in section.entries %}{% with film=entry.film first=entry.showings.0.event %}
+        <li class="lnl-film-card">
+            {% include 'films/_poster.html' %}
+            <h3 class="lnl-film-card-title">{{ film.title }}</h3>
+            {% if section.coming %}
+            <ul class="list-unstyled lnl-film-card-showings">
             {% for showing in entry.showings %}{% with event=showing.event %}
-                <li>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|daterange:event.datetime_end }}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}{% if showing.mywpi_url and entry.heading == "Coming up" %} · <a href="{{ showing.mywpi_url }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
+                <li>{% if event.time_unknown %}{{ event.datetime_start|day }}{% else %}{{ event.datetime_start|when }}{% endif %}{% if event.location_id != first.location_id %} · {{ event.location }}{% endif %}{% if showing.mywpi_url %}<a class="d-block" href="{{ showing.mywpi_url }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
             {% endwith %}{% endfor %}
             </ul>
-        </div>
-    </article>
-{% endwith %}{% empty %}
-    <p class="lnl-empty-state">No movies to show yet. Check back soon.</p>
+            {% if first.location %}<div class="text-body-secondary">{{ first.location }}</div>{% endif %}
+            {% elif film.year %}<div class="text-body-secondary">{{ film.year }}</div>{% endif %}
+        </li>
+    {% endwith %}{% endfor %}
+    </ul>
 {% endfor %}
+
+{% if not feature and not sections %}<p class="lnl-empty-state">No movies to show yet. Check back soon.</p>{% endif %}
 {% pager page %}
 {% endblock %}

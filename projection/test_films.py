@@ -203,6 +203,14 @@ class MoviesPageTests(TestCase):
         for title in ('Unadvertised Film', 'Members Film', 'Called Off Film', 'Empty Film', 'Internal name'):
             self.assertNotContains(response, title)
 
+    def test_next_film_is_the_feature_and_the_rest_are_grids(self):
+        for title, days in (('Next', 2), ('After', 9), ('Gone', -30)):
+            self.showing(Film.objects.create(title=title), days)
+        page = self.client.get(reverse('movies')).context
+        self.assertEqual(page['feature'].film.title, 'Next')
+        self.assertEqual([[e.film.title for e in s['entries']] for s in page['sections']], [['After'], ['Gone']])
+        self.assertEqual([s['coming'] for s in page['sections']], [True, False])
+
     def test_upcoming_soonest_first_then_past_by_term_newest_first(self):
         later, sooner = Film.objects.create(title='Later'), Film.objects.create(title='Sooner')
         old, older = Film.objects.create(title='Old'), Film.objects.create(title='Older')
