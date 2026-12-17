@@ -496,6 +496,14 @@ class EventBasicViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk]) + '?next=' + reverse("home")),
                              reverse("home"))
 
+    def test_an_address_that_isnt_an_events_number_is_not_found(self):
+        self.user.is_superuser = True
+        self.user.save()
+        for page in ('view/abc/', 'edit/abc/', 'view/abc/pdf/', 'abc/download/ics/', 'attachments/abc/'):
+            self.assertOk(self.client.get(reverse('events:list') + page), 404)
+        event = Event2019Factory.create(event_name='Show')
+        self.assertOk(self.client.post(reverse('events:pull-list-copy', args=[event.pk]), {'source': 'abc'}), 404)
+
     def test_following_a_link_reminds_and_removes_nobody(self):
         self.setup()
         self.e.crew.add(self.user)

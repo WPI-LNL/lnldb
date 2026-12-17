@@ -18,7 +18,7 @@ urlpatterns = [
     re_path(r'^orgs/', include([
         re_path(r'^$', views.my.myorgs, name="orgs"),
         re_path(r'^form/$', views.my.myorgform, name="org-request"),
-        re_path(r'^(?P<id>[0-9a-f]+)/$', views.orgs.orgedit, name="org-edit"),
+        re_path(r'^(?P<id>[0-9]+)/$', views.orgs.orgedit, name="org-edit"),
         re_path(r'^transfer/(?P<id>[0-9]+)/$', views.orgs.org_mkxfer, name="org-transfer"),
         re_path(r'^transfer/(?P<idstr>[0-9a-f]+)/accept/$', views.orgs.org_acceptxfer,
             name="org-accept"),
