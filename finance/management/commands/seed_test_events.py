@@ -297,7 +297,7 @@ class Command(BaseCommand):
             % (created, existing)))
         if created:
             self.stdout.write(
-                'Open the queue on a revenue line -- the event should already be filled in.')
+                'Open the queue on a revenue line: the event should already be filled in.')
 
     def _pick_user(self):
         """

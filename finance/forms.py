@@ -1250,7 +1250,7 @@ class BaseAllocationForm(forms.ModelForm):
                 note_override(self.instance, 'cross-year', said, fingerprint=line.pk,
                               reason="Ticked “Charge a different fiscal year”")
             else:
-                self.add_error('fr_line_target', "%s If that is genuinely intended, tick “Charge "
+                self.add_error('fr_line_target', "%s If that is right, tick “Charge "
                                                  "a different fiscal year”." % said)
 
     def _update_errors(self, errors):
@@ -1293,8 +1293,8 @@ class AllocationForm(BaseAllocationForm):
         Say out loud that the paperwork fields are optional.
 
         Without the help text a blank box reads as an oversight rather than
-        as a choice, and the whole point of this form is that fixing a
-        mis-filed category should not require somebody else's receipt.
+        as a choice. This form is for fixing a wrongly settled category, which
+        should not need somebody else's receipt.
         """
         super(AllocationForm, self).__init__(*args, **kwargs)
         receipt = self.fields.get('receipt_file')
@@ -1837,7 +1837,7 @@ class BaseSplitFormSet(BaseInlineFormSet):
 
         Returns early when individual forms already have errors: a slice that
         failed its own validation has no amount to add up, and complaining
-        about the total on top of that only buries the real problem.
+        about the total on top of that hides the error that matters.
         """
         super(BaseSplitFormSet, self).clean()
         if any(self.errors):

@@ -508,7 +508,7 @@ class BillISDForm(BillWorktagForm):
     always has once the ISD exists.
     """
     amount = forms.DecimalField(max_digits=8, decimal_places=2, label="Amount charged")
-    isd_number = forms.CharField(max_length=20, label="ISD number", help_text="Such as 25090179-ISD.")
+    isd_number = forms.CharField(max_length=20, label="ISD number", help_text="Such as 25000001-ISD.")
     entered_on = forms.DateField(label="Created in Workday on", widget=forms.DateInput(attrs={'type': 'date'}))
 
     RULES = ('worktag-format', 'isd-format', 'isd-twice', 'isd-after-today')
@@ -538,7 +538,7 @@ class BillISDForm(BillWorktagForm):
         number = normalise_isd_number(self.cleaned_data['isd_number'])
         if not ISD_NUMBER_FORMAT.match(number):
             _raise_check('isd-format', "%s doesn't look like an ISD number. Workday's are normally digits, "
-                                       "then -ISD, such as 25090179-ISD." % number, self.bill, number)
+                                       "then -ISD, such as 25000001-ISD." % number, self.bill, number)
         others = bills_with_isd(number, besides=self.bill)
         if others:
             _raise_check('isd-twice', "%s is already recorded on %s. One ISD normally pays one bill. If it "

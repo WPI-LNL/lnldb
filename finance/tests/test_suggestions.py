@@ -241,7 +241,7 @@ class EventNameFromTransactionTests(TestCase):
 
     def _isd(self, memo):
         return WorkdayTransaction(
-            operational_transaction='Internal Service Delivery: 25090179-ISD',
+            operational_transaction='Internal Service Delivery: 25000001-ISD',
             accounting_date=SEP, net_amount=Decimal('500.00'), memo=memo)
 
     def test_a_bare_name_on_an_isd_is_read(self):
@@ -316,7 +316,7 @@ class SuggestLinkedEventTests(TestCase):
 
     def _suggest(self, memo, amount='500.00', date=SEP):
         txn = WorkdayTransaction(
-            operational_transaction='Internal Service Delivery: 25090179-ISD',
+            operational_transaction='Internal Service Delivery: 25000001-ISD',
             accounting_date=date, net_amount=Decimal(amount), memo=memo)
         return suggest_linked_event(txn)
 

@@ -174,8 +174,8 @@ def transfer_new(request):
         override, fixes_needed = stopped_page(posted, form)
     return _render_form(
         request, form, "Move money between funds",
-        "For money changing funds without leaving the account, which Workday never sees "
-        "-- paying for something out of Legacy that was charged to the budget, say. The "
+        "For money changing funds without leaving the account, which Workday never sees, "
+        "such as paying out of Legacy for something charged to the budget. The "
         "account's total does not change; one fund goes down by exactly what the other "
         "goes up.",
         current_fiscal_year(), override=override, fixes_needed=fixes_needed)

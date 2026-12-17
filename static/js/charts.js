@@ -103,8 +103,8 @@
             node.appendChild(el);
         });
 
-        // Measured after the content is in, because the whole point is that the
-        // browser decides how wide this needs to be.
+        // Measured after the content is in, so the browser decides how wide this
+        // needs to be.
         node.style.opacity = '1';
         var box = this._chart.canvas.getBoundingClientRect();
         var width = node.offsetWidth;

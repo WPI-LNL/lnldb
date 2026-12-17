@@ -12,7 +12,7 @@
                     <p>
                         {{ plan.name }} is {% if plan.now %}Projection{% else %}Event Production{% endif %}. Every entry
                         charged to it, or paid for it by SGA, took that side when it was saved, so the side can't
-                        simply be changed. This moves {% if plan.entries %}it and all {{ plan.entries|length }}
+                        be changed on its own. This moves {% if plan.entries %}it and all {{ plan.entries|length }}
                         entr{{ plan.entries|length|pluralize:"y,ies" }}, {{ plan.total|money }} in all,{% else %}it{% endif %}
                         to {% if plan.to %}Projection{% else %}Event Production{% endif %} together.
                     </p>

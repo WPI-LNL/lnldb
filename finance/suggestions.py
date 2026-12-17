@@ -307,7 +307,7 @@ def suggest_description(txn):
     """
     What LNL said this line was for, in their own words, or ``''``.
 
-    The first field of the memo, which is the whole point of the house format:
+    The first field of the memo, which is what the house format puts first:
     "Velcro restock", not "Velcro restock, consumables, (A.27.16)". The routing
     that follows it is about to be recorded in its own columns, and repeating
     it in prose is how a description column stops being read.
@@ -1462,7 +1462,7 @@ def suggest_linked_event(txn):
 #
 # When the Treasurer creates an ISD they record the number Workday gives it on
 # the bill. The payment that arrives later names the same ISD in its
-# Operational Transaction ("Internal Service Delivery: 25090179-ISD") so
+# Operational Transaction ("Internal Service Delivery: 25000001-ISD") so
 # finding the bill it pays is a lookup of the Treasurer's own record, exact in
 # a way no reading of the memo can be. It is tried first. The memo's event name
 # stays as the fallback, for bills whose ISD number was never recorded.
@@ -2248,8 +2248,8 @@ def lookups_for_form(suggestions):
 # ---------------------------------------------------------------------------
 
 #: How far either side of the accounting date an encumbrance may sit and still
-#: be offered. Wide on the earlier side because that is the whole point of an
-#: encumbrance (gear ordered in June can clear in September) and narrow on
+#: be offered. Wide on the earlier side, since an encumbrance is made before
+#: the charge (gear ordered in June can clear in September) and narrow on
 #: the later side, where the only honest case is someone logging the purchase a
 #: few days after it already went through.
 ENCUMBRANCE_LOOKBACK_DAYS = 365

@@ -1,8 +1,7 @@
 """
 The subledger's data model.
 
-The whole app rests on one split, and it is worth stating plainly before
-reading any further:
+The whole app rests on one split:
 
 * :class:`WorkdayTransaction` is **the bank's record**. One row per line of
   a Workday journal export. It is written by the importer and by nothing
@@ -632,7 +631,7 @@ def spend_categories_by_name():
     ``{normalised name: <SpendCategory>}`` for every category still offered.
 
     LNL writes the category into the Workday memo by hand: "Velcro restock,
-    consumables, (A.27.16)" -- so the queue has to be able to turn the word
+    consumables, (A.27.16)", so the queue has to be able to turn the word
     somebody typed back into the row it names. Keyed on a normalised form so
     "Equipment - Non Capital", "equipment non capital" and "EquipmentNonCapital"
     all arrive at the same place, and on the slug as well, because that is what
@@ -861,7 +860,7 @@ class FundSource(Vocabulary):
         max_length=192, blank=True, verbose_name="Workday fund codes",
         help_text="Comma-separated Fund codes from the export that mean this bucket and "
                   "only this bucket. A line whose Fund matches is filled in automatically, "
-                  "so only list a code when it genuinely identifies this fund. 810-FD is "
+                  "so only list a code that names this fund alone. 810-FD is "
                   "on all of LNL's spending and says nothing about whose money it was. "
                   "Leave blank and this fund is never chosen for you.")
     draws_on = models.CharField(
@@ -2713,8 +2712,8 @@ class WorkdayTransaction(AccountLine, models.Model):
         help_text="Content hash of the exported line: date, amount, payee, memo and worktags")
     fingerprint_ordinal = models.PositiveIntegerField(
         default=1, editable=False, verbose_name="Occurrence",
-        help_text="Which occurrence of an otherwise identical line this is. Two genuinely "
-                  "separate charges that Workday exports identically are occurrence 1 and 2.")
+        help_text="Which occurrence of an otherwise identical line this is. Two separate "
+                  "charges that Workday exports identically are occurrence 1 and 2.")
 
     # Import provenance
     imported_on = models.DateTimeField(auto_now_add=True)
@@ -2819,7 +2818,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         What kind of Workday document this line came off.
 
         The Operational Transaction reads "Internal Service Delivery:
-        25090179-ISD" or "Expense Report: 25085678-EXP", so the part before the
+        25000001-ISD" or "Expense Report: 25085678-EXP", so the part before the
         colon names the document. Journal entry lines have no Operational
         Transaction at all and are identified by having a journal instead.
         """
@@ -2866,7 +2865,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         The journal's own number, e.g. ``25099012-JE``.
 
         Workday exports the journal as a sentence: "25099012-JE - Worcester
-        Polytechnic Institute - WPI - 08/31/2025" -- and only the first field
+        Polytechnic Institute - WPI - 08/31/2025", and only the first field
         identifies anything.
         """
         journal = self.worktag('journal')
@@ -3097,7 +3096,7 @@ class PurchaseOrderLine(AccountLine, models.Model):
 
     @property
     def invoice_numbers(self):
-        """ The supplier invoice numbers Workday lists on the line, e.g. ``26100367-SINV``. """
+        """ The supplier invoice numbers Workday lists on the line, e.g. ``26000004-SINV``. """
         return [invoice.get('number') for invoice in self.invoices or [] if invoice.get('number')]
 
     # -- what a Workday journal line shows the suggestion engine ------------
@@ -3430,7 +3429,7 @@ class ParsedTransaction(models.Model):
     #
     # linked_event belongs to neither side. On revenue it means "this is what
     # the event earned"; on an expense it means "this cost was incurred for
-    # that event" -- a sub-rental billed straight through, where LNL hires a
+    # that event", such as a sub-rental billed straight through, where LNL hires a
     # console for one show and the cost is that show's, not the club's. The
     # sign of the amount already distinguishes the two readings.
     #
@@ -4323,14 +4322,14 @@ SENT_NOTE_HELP = "How the bill reached the client, such as handed over at a meet
 
 #: Workday's number for an Internal Service Delivery: digits, then "-ISD", as
 #: it appears when the ISD is created and again in the export's Operational
-#: Transaction column ("Internal Service Delivery: 25090179-ISD").
+#: Transaction column ("Internal Service Delivery: 25000001-ISD").
 ISD_NUMBER_FORMAT = re.compile(r'^\d+-ISD$')
 
 
 def normalise_isd_number(value):
     """
-    An ISD number as Workday writes it: "25090179-isd" and "25090179" both
-    become "25090179-ISD". Spaces are dropped. Empty for nothing.
+    An ISD number as Workday writes it: "25000001-isd" and "25000001" both
+    become "25000001-ISD". Spaces are dropped. Empty for nothing.
     """
     text = re.sub(r'\s+', '', value or '').upper()
     if text.isdigit():
@@ -4365,7 +4364,7 @@ class ISDRecord(models.Model):
                                          "by email rather than through the bill's form.")
     isd_number = models.CharField(
         max_length=20, null=True, blank=True, db_index=True, verbose_name="ISD number",
-        help_text="The number Workday gave the Internal Service Delivery, such as 25090179-ISD.")
+        help_text="The number Workday gave the Internal Service Delivery, such as 25000001-ISD.")
     isd_amount = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True,
                                      verbose_name="ISD amount", help_text="What the ISD charges.")
     isd_entered_on = models.DateField(null=True, blank=True, verbose_name="ISD entered on")

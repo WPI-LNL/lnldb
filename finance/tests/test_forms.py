@@ -698,7 +698,7 @@ class EventLinkedExpenseTests(TestCase):
 
     def setUp(self):
         self.event = Event2019Factory.create(event_name='Pan Asian Semi Formal')
-        self.txn = bank(op='Supplier Invoice: 26050479-SINV', amount='-2105.00',
+        self.txn = bank(op='Supplier Invoice: 26000006-SINV', amount='-2105.00',
                         line_memo='Equipment rental for Pan Asian')
 
     def _form(self, **overrides):
@@ -1368,7 +1368,7 @@ class InternalServiceDeliveryPayeeTests(TestCase):
 
     def _isd(self, memo='Lens and Lights services for MOTQ: The Lorax FW25'):
         return WorkdayTransaction.objects.create(
-            operational_transaction='Internal Service Delivery: 25090179-ISD',
+            operational_transaction='Internal Service Delivery: 25000001-ISD',
             accounting_date=datetime.date(2025, 9, 15), net_amount=Decimal('886.45'),
             memo=memo, worktags_json={'journal_line_memo': memo})
 

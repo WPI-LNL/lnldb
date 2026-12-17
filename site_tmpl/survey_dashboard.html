@@ -19,7 +19,7 @@
         </div>
         {% if num_events %}
             <div class="col-md-6">
-                <h2 class="lnl-section-title">At a glance <span class="text-body-secondary fw-normal">(out of 4)</span></h2>
+                <h2 class="lnl-section-title">Average scores <span class="text-body-secondary fw-normal">(out of 4)</span></h2>
                 <div class="lnl-stats">
                     {% for area in areas %}
                         <div class="lnl-stat"><div class="lnl-stat-label">{{ area.label }}</div><div class="lnl-stat-value {{ area.average|gpa_scale_class }}">{{ area.average|gpa_scale_clean }}</div></div>

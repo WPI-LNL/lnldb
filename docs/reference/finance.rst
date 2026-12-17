@@ -405,6 +405,8 @@ Migration                                   What it does
                                             database that already has the group
 ``0018_help_text_wording``                  Help texts and rule choices reworded; no change to
                                             the tables
+``0019_help_text_wording_2``                More help texts reworded, and an invented example ISD
+                                            number; no change to the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on

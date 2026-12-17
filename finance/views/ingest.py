@@ -1116,8 +1116,8 @@ def _slice_from_encumbrance(entry, txn, amount, user):
     One bank line's share of a reservation, as its own ledger entry.
 
     Written when the reservation is bigger than the line and so survives it.
-    The routing is copied because that is the whole point (somebody already
-    decided what this money was for) but the receipt is not: it is evidence of
+    The routing is copied, since somebody already decided what this money
+    was for, but the receipt is not: it is evidence of
     a purchase that has cleared, and what is left reserved has not. Nor is the
     description: the entry reads as the Workday line does.
 
@@ -1759,7 +1759,7 @@ def bulk_reconcile(request):
             entry_year = fiscal_year_for(txn.accounting_date)
             if line_year is not None and line_year != entry_year and not cross_year_allowed:
                 refused.append((txn, ValidationError({'fr_line_target': [
-                    "This is FY%s spending but %s is an FY%s %s. If that is genuinely "
+                    "This is FY%s spending but %s is an FY%s %s. If that is right, "
                     "intended, tick “Other year”."
                     % (str(entry_year)[-2:], line.funding_request.name, str(line_year)[-2:],
                        "budget" if line.funding_request.is_budget else "request")]})))

@@ -182,7 +182,7 @@ class RevenueExportTests(FinanceViewTestCase):
              'Operational Journal: WPI - 08/05/2026,DB Studio Rental,DB Studio Rental,'
              '810-FD Agency,1125-CC Student Clubs,59500:Other Income,,Other Income - General,,'
              '226-AG Lens & Light Club,920 Agencies,')
-    GIFT = ('10/02/2026,0,25,25,,,,26100124-JE - WPI - 10/02/2026,CV_JRN_10_02_2026,,'
+    GIFT = ('10/02/2026,0,25,25,,,,26000007-JE - WPI - 10/02/2026,CV_JRN_10_02_2026,,'
             '810-FD Agency,1125-CC Student Clubs,56000:Contributions - Operating,,'
             'Contributions - Operating,,226-AG Lens & Light Club,920 Agencies,')
 
@@ -203,7 +203,7 @@ class RevenueExportTests(FinanceViewTestCase):
         self.assertEqual(check.net_amount, Decimal('400.00'))
         self.assertTrue(check.is_revenue)
         self.assertEqual(check.ledger_account, '59500:Other Income')
-        self.assertEqual(gift.reference, '26100124-JE')
+        self.assertEqual(gift.reference, '26000007-JE')
 
     def test_it_lands_in_the_queue_to_be_settled(self):
         response = self._import()
