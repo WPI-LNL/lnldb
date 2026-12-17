@@ -453,12 +453,18 @@ def upload_confirm(request):
         return HttpResponseRedirect(redirect_to)
 
     try:
-        result = import_workday_export(handle, user=request.user,
-                                       filename=staged.get('filename', ''))
+        with transaction.atomic():
+            result = import_workday_export(handle, user=request.user,
+                                           filename=staged.get('filename', ''))
     except ImportError_ as exc:
         _clear_staged(request)
         _clear_staged_orders(request)
         messages.error(request, str(exc))
+        return HttpResponseRedirect(redirect_to)
+    except IntegrityError:
+        # Both clicks numbered the same lines and this one lost. The other one's lines are in.
+        messages.error(request, "This file was being imported in another window or by a second click, so "
+                                "nothing was added twice.")
         return HttpResponseRedirect(redirect_to)
 
     _clear_staged(request)
@@ -1437,8 +1443,8 @@ def settle(request, pk):
     redirect_to = back_to(request, reverse('finance:queue'))
     try:
         txn.settle()
-    except Exception as exc:
-        messages.error(request, str(exc))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
         return HttpResponseRedirect(redirect_to)
     messages.success(request, "%s settled." % txn.reference)
     return HttpResponseRedirect(redirect_to)
@@ -1760,7 +1766,7 @@ def bulk_reconcile(request):
             if line_year is not None and line_year != entry_year and not cross_year_allowed:
                 refused.append((txn, ValidationError({'fr_line_target': [
                     "This is FY%s spending but %s is an FY%s %s. If that is right, "
-                    "intended, tick “Other year”."
+                    "tick “Other year”."
                     % (str(entry_year)[-2:], line.funding_request.name, str(line_year)[-2:],
                        "budget" if line.funding_request.is_budget else "request")]})))
                 continue
@@ -1972,7 +1978,7 @@ def bulk_match_purchase_orders(request):
 
     lines = WorkdayTransaction.objects.unreconciled().filter(pk__in=ids)
     ready = _ready_for_their_orders(lines, POLineIndex())
-    gone = len(ids) - len(ready)
+    gone = len(set(ids)) - len(ready)
     can_settle = request.user.has_perm('finance.settle_subledger')
     matched, settled, warnings, refused = 0, 0, [], []
     total = ZERO

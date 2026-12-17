@@ -4,6 +4,14 @@ from decimal import Decimal
 from .generators import Event2019Factory, EventFactory, ServiceFactory, ServiceInstanceFactory
 from .. import models
 
+class ServiceIconTests(TestCase):
+    def test_a_2012_event_shows_other_services_only_when_it_has_some(self):
+        event = EventFactory.create(event_name='Old show')
+        self.assertEqual(event.allservices, [])
+        event.otherservices.add(ServiceFactory.create())
+        self.assertEqual([icon['title'] for icon in event.allservices], ['other services'])
+
+
 class Event2019PropertyTests(TestCase):
     def setup(self):
         self.event = Event2019Factory.create(event_name="2019 Test Event")

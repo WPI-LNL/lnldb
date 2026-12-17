@@ -20,5 +20,5 @@ urlpatterns = [
         re_path(r'^person/(?P<pk>[0-9]+)/revoke/$', views.revoke_training, name="revoke"),
         re_path(r'^person/(?P<pk>[0-9]+)/restore/$', views.restore_training, name="restore"),
     ], 'members'), namespace="training")),
-    re_path(r'db/members/authorization/', views.authorization, name="authorization"),
+    re_path(r'^db/members/authorization/$', views.authorization, name="authorization"),
 ]

@@ -1,12 +1,8 @@
 from django.contrib.auth.models import Group, Permission
 import logging
-import json
 from django.shortcuts import reverse
-from django.utils import timezone
 from .util import ViewTestCase
-from events.tests.generators import UserFactory, LocationFactory, OrgFactory, ServiceFactory, CategoryFactory, \
-    Event2019Factory
-from events.models import Extra, ServiceInstance
+from events.tests.generators import UserFactory
 
 
 logging.disable(logging.WARNING)

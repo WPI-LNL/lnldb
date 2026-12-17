@@ -1,52 +1,33 @@
 {% extends "emails/email_base.html" %}
-{% load tz %}
-{% load markdown_deux_tags %}
-{% load lnldb_tags %}
-
-{% block perma %}
-<a href="{% get_base_url %}{% url "emails:pre-meeting" object.uuid %}" class="cm-webversion">View Online</a>&nbsp;&nbsp;|&nbsp;&nbsp;
-<a href="{% get_base_url %}{% url "meetings:invite" object.meeting.pk %}" class="cm-webversion">Add to Calendar</a>
-{% endblock %}
-
+{% load markdown_deux_tags lnldb_tags %}
+{# A meeting notice to a mailing list, and its web version (emails.views, no subject there). Events go through #}
+{# meetings.models.notice_events, so only Public ones are listed. #}
+{% block title %}{% get_base_url as base %}
+<p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:pre-meeting" object.uuid %}">View online</a> &middot; <a href="{{ base }}{% url "meetings:invite" object.meeting.pk %}">Add to calendar</a></p>
+{% with on=object.meeting.datetime|day where=object.meeting.location|default_if_none:""|stringformat:"s" %}
+{% if where %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on|add:" in "|add:where %}{% else %}{% include "emails/parts/title.html" with text="Meeting notice for "|add:on %}{% endif %}
+{% endwith %}{% endblock %}
+{% block unsub %}<a href="https://lnl.wpi.edu/legal/opt-out" style="color:#ffffff; text-decoration:underline;">Unsubscribe</a> &middot; {% endblock %}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">Meeting Notice for {{ object.meeting.datetime|localtime|date:"F d, Y" }}{% if object.meeting.location %} at {{ object.meeting.location }} {% endif %}</p>
-                <div align="left" class="article-content">
-                    
-                    <p>{{ object.message|markdown }}</p>
-                    {% with events=object.reverse_ordered_events %}{% if events %}
-                    {# #904: a real table, a heading row and a line between events, styled inline because mail clients drop style sheets. #}
-                    <p align="left" class="article-title" style="margin-top:24px;">Events this week</p>
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
-                        <thead>
-                            <tr>
-                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333; white-space:nowrap;">When</th>
-                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333;">Event</th>
-                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333;">Where</th>
-                                <th align="left" style="padding:6px 8px; border-bottom:2px solid #333333;">Services</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        {% for e in events %}
-                            <tr>
-                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;"><strong>{{ e.datetime_start|localtime|date:"D M j" }}</strong><br>{% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|localtime|time:"g:i A" }} – {{ e.datetime_end|localtime|time:"g:i A" }}{% endif %}</td>
-                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;"><a href="{% get_base_url %}{% url 'events:detail' e.pk %}">{{ e.event_name }}</a></td>
-                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;">{{ e.location }}</td>
-                                <td valign="top" style="padding:8px; border-bottom:1px solid #dddddd;">{{ e.service_categories }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                    {% endif %}{% endwith %}
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
+{{ object.message|markdown }}
+{% with events=object.reverse_ordered_events %}{% if events %}
+{% include "emails/parts/heading.html" with text="Events this week" %}
+{# #904: a real table, a heading row and a line between events. #}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
+    <tr>
+        <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">When</th>
+        <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Event</th>
+        <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Where</th>
+        <th align="left" style="padding:6px 0 6px 8px; border-bottom:2px solid #1a1a1a;">Services</th>
+    </tr>
+    {% for e in events %}
+    <tr>
+        <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;"><strong>{{ e.datetime_start|day }}</strong><br>{% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|timerange:e.datetime_end }}{% endif %}</td>
+        <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;"><a href="{% get_base_url %}{% url 'events:detail' e.pk %}">{{ e.event_name }}</a></td>
+        <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;">{{ e.location }}</td>
+        <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{{ e.service_categories }}</td>
+    </tr>
+    {% endfor %}
 </table>
+{% endif %}{% endwith %}
 {% endblock %}

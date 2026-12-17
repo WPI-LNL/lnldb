@@ -19,7 +19,7 @@
             <td>{{ hour.user }}</td>
             <td>{{ hour.hours }}</td>
             <td>{{ hour.category|default:"General" }}</td>
-            <td><a href="{% url "my:hours-edit" event.id hour.user.id %}?row={{ hour.id }}">Update</a>
+            <td><a href="{% url "my:hours-edit" event.id hour.user.id %}?row={{ hour.id }}">Update</a></td>
         </tr>
     {% endfor %}
     </table>

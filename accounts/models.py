@@ -7,11 +7,11 @@ client or an unaffiliated account. Permissions come from the groups in the admin
 """
 # noinspection PyProtectedMember
 from django.contrib.auth.models import AbstractUser, _user_has_perm
-from django.db.models import (Model, BooleanField, CharField, IntegerField, BigIntegerField, PositiveIntegerField, Q,
-                              TextField, DateField, DateTimeField, OneToOneField, ForeignKey, ManyToManyField, ImageField,
+from django.db.models import (Model, BooleanField, CharField, IntegerField, PositiveIntegerField, Q,
+                              TextField, DateField, OneToOneField, ForeignKey, ManyToManyField, ImageField,
                               PositiveSmallIntegerField, CASCADE, SET_NULL, signals)
 from multiselectfield import MultiSelectField
-from django.core.validators import MinValueValidator,MaxValueValidator
+from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
@@ -25,8 +25,7 @@ import os
 
 import reversion
 
-# Mobile carriers' email-to-text gateways (User.carrier). Onboarding still asks for one and texts a code to check
-# the number, but since the Messages page was removed nothing else sends texts.
+# Mobile carriers' email-to-text gateways (User.carrier). Unused: nothing sends texts any more.
 carrier_choices = (
     ('', 'Opt-out'),
     ('txt.att.net', 'AT&T'),
@@ -273,13 +272,6 @@ class Officer(Model):
         """Who does this job now: the first person standing in for it, or whoever holds it. None if nobody does."""
         stand_in = self.stand_ins.filter(user__isnull=False).order_by('order', 'pk').first()
         return stand_in.user if stand_in else self.user
-
-
-class PhoneVerificationCode(Model):
-    """The last code texted to a person during onboarding to check their phone number. Codes last 30 minutes."""
-    user = OneToOneField(settings.AUTH_USER_MODEL, on_delete=CASCADE, related_name="verification_codes")
-    code = BigIntegerField()
-    timestamp = DateTimeField(auto_now_add=True)
 
 
 event_fields = [

@@ -2,6 +2,7 @@
 {% load tz %}
 {% load humanize %}
 {% load subtract %}
+{% load finance_extras %}
 <html>
 
 <head>
@@ -257,7 +258,7 @@
         {% if event.oneoffs.exists %}
         <div class="category-header">
             <span class="left category-header">Additional Fees</span>
-            <span class="right category-header">${{ event.oneoff_total|floatformat:2|intcomma }}</span>
+            <span class="right category-header">{{ event.oneoff_total|invoice_money }}</span>
         </div>
         <hr class="double">
         <table class="category">
@@ -274,8 +275,8 @@
             <tr>
                 <td>{{ oo.key_quantity|intcomma }}</td>
                 <td>{{ oo.key_name }}</td>
-                <td>${{ oo.key_value|floatformat:2|intcomma }}</td>
-                <td>${{ oo.totalcost|floatformat:2|intcomma }}</td>
+                <td>{{ oo.key_value|invoice_money }}</td>
+                <td>{{ oo.totalcost|invoice_money }}</td>
             </tr>
             {% endfor %}
         </table>
@@ -291,7 +292,7 @@
 
         <div class="grand-total">
             <span class="left grand-total">Grand Total</span>
-            <span class="right grand-total">${{ event.cost_total|floatformat:2|intcomma }}</span>
+            <span class="right grand-total">{{ event.cost_total|invoice_money }}</span>
         </div>
 
 

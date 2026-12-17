@@ -1,67 +1,24 @@
 {% extends "emails/email_base.html" %}
-{% load tz %}
-{% load markdown_deux_tags %}
-{% load lnldb_tags %}
-
-{% block perma %}
-<a href="{% get_base_url %}{% url "emails:post-meeting" object.uuid %}/" class="cm-webversion">View Online</a>
-{% endblock %}
-
-{% block unsub %}
-{% endblock %}
-
+{% load markdown_deux_tags lnldb_tags %}
+{# The crew chief meeting's crew list, and its web version (emails.views). #}
+{% block title %}{% get_base_url as base %}
+<p style="margin:0 0 16px; font-size:13px; color:#555555;"><a href="{{ base }}{% url "emails:post-meeting" object.uuid %}">View online</a></p>
+{% include "emails/parts/title.html" with text=object.subject %}{% endblock %}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <div align="left" class="article-content">
-                    
-                    
-                    <table class="w960" width="100%" >
-                    {% if object.addtl_message %}
-                    <tr>
-                        <td colspan="5">
-                        <p align="left" class="article-title">Additional Information</p>
-                        {{ object.addtl_message|markdown }}
-                        
-                        </td>
-                    </tr>
-                    {% endif %}
-                    
-                    <tr>
-                        <td colspan="5">
-                            <p align="left" class="article-title">Events</p>
-                        </td>
-                    </tr>
-                    {% for e in object.reverse_ordered_events %}
-                    <tr>
-                        <td><strong>{{ e.event_name }}</strong></td>
-                        <td>{% if e.time_unknown %}{{ e.datetime_nice }}{% else %}Starting : {{ e.datetime_start|localtime }}{% endif %}</td>
-                        <td colspan="2">{% if e.datetime_setup_complete %}Setup By: {{ e.datetime_setup_complete|localtime|time:"TIME_FORMAT" }}{% endif %}</td>
-                        <td>{{ e.location }}</td>
-                    </tr>
-                    <tr>
-                        <td colspan="2">
-                            {% for part in e.occurrences.all %}{{ part.name }}: {{ part.start }}<br />{% endfor %}
-                        </td>
-                        <td colspan="4">
-                            {% for lead in e.chiefs %}CC: {{ lead.person.first_name }} {{ lead.person.last_name }}<br />{% endfor %}
-                        </td>
-                    </tr>
-                    <tr>
-                        <td colspan="5">{% if not forloop.last %}<hr>{% endif %}</td>
-                    </tr>
-                    {% endfor %}
-                    <br />
-                    
-                    </table>
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
+{% if object.addtl_message %}{{ object.addtl_message|markdown }}{% endif %}
+{% include "emails/parts/heading.html" with text="Events" %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; font-size:14px; line-height:1.4;">
+    <tr>
+        <th align="left" style="padding:6px 8px 6px 0; border-bottom:2px solid #1a1a1a;">When</th>
+        <th align="left" style="padding:6px 8px; border-bottom:2px solid #1a1a1a;">Event</th>
+        <th align="left" style="padding:6px 0 6px 8px; border-bottom:2px solid #1a1a1a;">Crew chiefs</th>
+    </tr>
+    {% for e in object.reverse_ordered_events %}
+    <tr>
+        <td valign="top" style="padding:8px 8px 8px 0; border-bottom:1px solid #d9d9d9;">{{ e.datetime_nice }}{% if e.datetime_setup_complete %}<br>Set up by {{ e.datetime_setup_complete|when }}{% endif %}{% for part in e.occurrences.all %}<br>{{ part.name }}: {{ part.start|when }}{% endfor %}</td>
+        <td valign="top" style="padding:8px; border-bottom:1px solid #d9d9d9;"><strong>{{ e.event_name }}</strong>{% if e.location %}<br>{{ e.location }}{% endif %}</td>
+        <td valign="top" style="padding:8px 0 8px 8px; border-bottom:1px solid #d9d9d9;">{% for lead in e.chiefs %}{{ lead.person }}{% if not forloop.last %}<br>{% endif %}{% empty %}None yet{% endfor %}</td>
+    </tr>
+    {% endfor %}
 </table>
 {% endblock %}

@@ -1,0 +1,80 @@
+# Films: a record for each film, and a public /movies page
+
+## Goal
+
+The club advertises its films by hand today. The database knows every showing, but only as events named like `LNL Presents: Die Hard (35mm) #1`, with nothing a public page could use: no poster, no blurb, no clean title.
+
+This plan adds a **Film**: the film itself (title, year, format, poster, blurb, runtime, rating, who presents it), with its showings attached. A public page at `/movies` shows the films the club chooses to advertise, with their showings, and scrolls back through past terms as far as history has been entered.
+
+## What is there now
+
+- The bulk movie form (`projection/forms.py`, `save_objects`) makes one `EventGroup` per film, named for it, and one event of the Movie kind per showing, all named alike. A term's films usually share a `Program`.
+- A movie on the quad, with sound and an inflatable screen, is an Event on purpose, not a Movie (`projection-by-kind.md`). It is Event Production's: blue, its crew and its services.
+- `/list` is LNLDB's public calendar (`events.views.list.public_facing`), drawn from the database with no login. It shows only Public events and names no clients.
+- Officer photos are already an `ImageField`, and Pillow is installed, so posters need no new package.
+- The dev database has an `AHP` group (made in the admin, not by the code).
+
+## Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| F1 | **A new Film record** (maintainer's choice), not fields on the group or on each showing. A film can run in more than one week, and the poster and words belong to the film, not to a week's billing group or a single night. | 2026-12-17 |
+| F2 | **A Film is what is shown, not who runs it.** Any event can be a showing of a Film, whatever its kind. A movie on the quad stays an Event (blue, Event Production's crew, services and bill) and can still be a showing. Attaching a Film never changes an event's kind, colour, lists or counts: "movies shown" and Projection's figures still count the Movie kind only. On members' pages each showing keeps its own mark (the purple bar on Movie showings only). | 2026-12-17 |
+| F3 | **The link is a `Showing` row in `projection`**: the event (one-to-one), its Film, and the showing's MyWPI link. The events models are not changed (`events-overhaul-dependencies.md`), and `events` still never imports `projection`. | 2026-12-17 |
+| F4 | **The Film's fields:** title; year (optional, to tell remakes apart); format (optional free text, such as *35mm*, the same for every showing of the film); presents line (free text, *LNL Presents* by default, typed for a collaboration such as *SocComm and LNL present*); poster (an optional uploaded image); blurb; runtime in minutes; rating (free text, such as *PG-13*); and **Advertise**. Format and rating are free text, not lists in code, per the project rule on vocabularies. | 2026-12-17 |
+| F5 | **The MyWPI check-in link is per showing** (maintainer's choice), since MyWPI has one event per showing. Shown beside that showing's time. | 2026-12-17 |
+| F6 | **The presents line is typed, not worked out** from the showings' client or "LNL's own" (maintainer's choice). It handles any partnership, and nothing from billing (clients' formal names) goes public. | 2026-12-17 |
+| F7 | **Only advertised Films appear on `/movies`**, and of their showings only those that are Public and not called off, as on `/list`. | 2026-12-17 |
+| F8 | **`/movies` is an LNLDB page, beside `/list`** (maintainer's choice). The showings and posters live here, so it is always current and needs no API or script on the static site; the static site's Projection page links to it. It is not one of the removed hand-written pages (`pages`): it is drawn from the club's data, as `/list` is. | 2026-12-17 |
+| F9 | **History:** the page shows upcoming films first, soonest first, then past films grouped by term, newest first, with the shared pager, as far back as Films have been entered. A film is upcoming while any of its showings is still to come. A film with no poster gets a plain title card. | 2026-12-17 |
+| F10 | **Event names stay the internal label.** `LNL Presents: Die Hard (35mm) #1` still names each showing on crew lists, the calendar, bills, hours and emails, and the public page never shows it; it shows the Film's title and each showing's day, time, place and MyWPI link. The bulk form writes the names from the Film in today's pattern (`<presents line without "Presents">: <title> (<format>) #n`, exact pattern settled in Phase 3). Names are never rewritten when a Film is edited; a stale internal name is fixed on the event. No "rename showings" button. | 2026-12-17 |
+| F11 | **Permissions: Django's own `add_film`, `change_film` and `delete_film`** (maintainer's choice: one permission, granular). A data migration gives them to the Officer group; the AHP group gets them by hand in the admin after the deploy, since the code doesn't make that group. `change_film` covers the poster, Advertise and attaching showings. Check with Dillan that granting to AHP sits right with "no role-specific permissions" (`deploy.md`, Decisions); it is a permission for a thing, given to a group that already exists. | 2026-12-17 |
+| F12 | **Posters are public files** (default storage, not `private_files`), since `/movies` is public. Uploads are checked to be images (Pillow) and kept under a size limit; the page shows them at a fixed width with the film's title as their alt text. | 2026-12-17 |
+| F13 | **A copied event is not a showing** until it is attached from the film's page: `events/copying.py` would have to import `projection` to keep it, which F3 rules out. (Found while building Phase 1.) | 2026-12-17 |
+| F14 | **Real showing names mostly don't carry a number**: they read *LNL Presents: Jaws on DCP* or *Interstellar (35mm)*, and many recent ones are the Event kind until the projection-by-kind cleanup. The name reader understands "on 35mm Film" and "in 35mm" as well as brackets and `#n`, and the attach list is newest first for working back through history. | 2026-12-17 |
+| F15 | **Advertise starts ticked** (maintainer's choice). The page shows only Public showings (F7), so a members-only screening stays off either way; the box is for a public film the club mustn't promote, such as one whose licence forbids advertising off campus. | 2026-12-17 |
+| F16 | **An upcoming film lists only its showings still to come**, and a past film all of its showings, under the term of its last; a film shown again years later moves back to Coming up without its old run. Only a coming showing gets *Check in on MyWPI*. A film with no poster gets a title card, left out on a phone where it would repeat the title. (Found while building Phase 2.) | 2026-12-17 |
+| F17 | **The bulk form's film is a free-text box** (maintainer's choice): an existing film's title uses it, a new one makes it, read as an event name is (`SocComm Films presents: Jaws (35mm)` gives its presents line and format), and several films with one title ask for the year, unless one was saved without (then the title alone means it). Events are named `<presents line>: <title> (<format>) #n` (maintainer's choice), numbered one past the highest the film's showings have, the format left out when there is none. | 2026-12-17 |
+| F18 | **TBD for a film not chosen yet** (maintainer's request): typing TBD makes the showings as `Movie TBD #n` with no film. Attaching one to a film, from either side, renames it from the film; that is the only name ever rewritten (F10), with its group's and the showing rights' on the bill while they say *Movie TBD* too (maintainer, 2026-12-17). A blank week still makes nothing, since Saturday and Sunday start ticked. | 2026-12-17 |
+
+## Phases
+
+### Phase 1: Films and showings, for members
+
+- `projection.Film` and `projection.Showing` (F3, F4, F5), registered with django-reversion, with the migration and the data migration giving the Film permissions to Officer (F11). Check both with `check-migration`, on MySQL and back.
+- Under Projection, a **Films** tab (`data/navigation.py`, `projection.view_film`): the list (title, year, Advertise, next showing, poster thumbnail), a Film's page (its details, poster and showings, each with its kind's mark and MyWPI link), and New and Edit (`change_film`), with the poster upload (F12).
+- **Attach showings** on a Film's page: find events by date and name, any kind (F2), tick them, and set each one's MyWPI link. To back-fill history quickly, the new-Film form can be started from an event: it suggests the title, format and presents line by reading the event name (`LNL Presents: Die Hard (35mm) #1` gives *Die Hard*, *35mm*, *LNL Presents*), and offers that event's same-named siblings to attach.
+- An event that is a showing says so on its page (a "Showing of *Die Hard*" line linking to the Film) for those who may view films.
+- Tests: the models and permissions, the name parsing, attaching any kind, kind and counts unchanged by attaching (F2), the upload refusing a non-image and an oversize file.
+- Docs: `docs/reference/projection.rst` (Films and showings), a help page for the Head Projectionist in `docs/help/`.
+
+### Phase 2: the public `/movies` page
+
+- `/movies/` (no login), on the public layout `/list` uses: advertised Films (F7), upcoming then past by term with the pager (F9). Each film: poster or title card, presents line, title and year, format tag, rating, runtime, blurb, then its showings (day, time range, place, *Check in on MyWPI* when set).
+- Nothing on it names a client or shows an internal event name (F6, F10). Only Public, not-called-off showings (F7); a Film with none left to show doesn't appear.
+- Tests: what shows and what doesn't (not advertised, members-only showing, called off, no showings), the order and the term grouping, the pager, and no login needed.
+- Check it with `check-page` signed out, light and dark, desktop and phone.
+- The static site's `projection.html` links to it (on its `claudes-plan` branch).
+- Docs: the reference page, and `docs/develop/architecture.rst`'s URL list.
+
+### Phase 3: the bulk movie form and the event form
+
+- The bulk movie form takes a Film (pick one, or make one from the form's film name), makes a `Showing` for each showing, and names the events from the Film (F10).
+- A Film picker on an event's page for those with `change_film`, so a quad event can be attached where it is booked (F2), as well as from the Film's page.
+- Tests for both, and the projection reference and help updated.
+
+## After the deploy
+
+- Give the AHP group `view_film`, `add_film`, `change_film` and `delete_film` in the admin (F11). Goes in `deploy.md`.
+- Back-fill past films as far as the club wants (F9), with *Attach showings*.
+
+## Follow-ups
+
+- **To do:** review the whole bulk movie process with the maintainer, step one to the summary page, for refinement and clarity: the steps' wording and order, the Film box and TBD, the names it writes, and what it says it made.
+
+## Progress
+
+- 2026-12-17: plan written with the maintainer's choices (F1, F5, F6, F8, F9, F11). Nothing built.
+- 2026-12-17: Phase 1 built, waiting for review. `Film` and `Showing` (migrations 0008 and 0009, Officer given the four Film permissions there and in `fixtures/groups.json`), the Film showings tab under Projection (the maintainer's name for it, since a film gathers its showings over the years; list, a film's page, New and Edit with the poster, Delete), *Attach showings* with any kind of event, a showing's MyWPI link, *Make a film from this showing* on a movie's page and *Showing of* on a showing's, and the film in the admin. Tests in `projection/test_films.py`. Migrations checked on an empty SQLite database, a copy of the dev database and MariaDB 10.5 (forward, back, forward). Pages checked light and dark, desktop and phone. The development server doesn't serve `/media/`, so posters only show in production; see the reference page. Help: `docs/help/events/films.rst`.
+- 2026-12-17: Phase 2 built, waiting for review. `/movies/` (`projection/movies.py`, `site_tmpl/films/movies.html`), no login, on the members' layout as `/list` is. Tests in `projection/test_films.py` (`MoviesPageTests`). Checked signed out, light and dark, desktop and phone, on a copy with invented films. The static site's Projection page and site map link to it, on its `claudes-plan` branch (not committed).
+- 2026-12-17: Phase 3 built, waiting for review. The bulk movie form finds or makes each week's film, names and attaches its showings (F17), and takes TBD (F18); its week step shows its errors with its layout. *Attach to a film* on any event's page (`film_views.event_film`). Tests in `projection/test_films.py` (`BulkFilmTests`); the old bulk test now looks events up by their new names. Help: the bulk form's and the films page.

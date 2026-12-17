@@ -279,22 +279,31 @@ class TermWindowTests(TestCase):
 
     def test_a_typed_in_term_gives_its_own_days(self):
         """ Migration 0079 seeds A26: classes from Aug 20, and B26 from Oct 19. """
-        self.assertEqual(term_window('Fall Concert A26'),
+        self.assertEqual(term_window('Fall Concert A26', datetime.date(2026, 10, 1)),
                          (datetime.date(2026, 7, 30), datetime.date(2026, 11, 8)))
 
     def test_e_is_both_e_terms(self):
         """ E1-27 from May 20; E2-27 to its last day of classes, Aug 9, with no A27 after it. """
-        self.assertEqual(term_window('RRC E27 Rental'),
+        self.assertEqual(term_window('RRC E27 Rental', datetime.date(2027, 7, 1)),
                          (datetime.date(2027, 4, 29), datetime.date(2027, 8, 30)))
 
     def test_a_term_not_typed_in_goes_by_month(self):
-        self.assertEqual(term_window('Fall Concert A25'),
+        self.assertEqual(term_window('Fall Concert A25', datetime.date(2025, 10, 1)),
                          (datetime.date(2025, 7, 11), datetime.date(2025, 11, 21)))
-        self.assertEqual(term_window('Convocation CM27'),
+        self.assertEqual(term_window('Convocation CM27', datetime.date(2027, 6, 1)),
                          (datetime.date(2027, 4, 10), datetime.date(2027, 7, 21)))
 
     def test_no_code_no_window(self):
-        self.assertIsNone(term_window('Fall Concert'))
+        self.assertIsNone(term_window('Fall Concert', datetime.date(2026, 10, 1)))
+
+    def test_a_product_that_looks_like_a_code_is_not_a_term(self):
+        """ Only a term within a year of the line's own date is meant: A24 makes films, and E26 is a lamp base. """
+        day = datetime.date(2027, 10, 1)
+        self.assertIsNone(term_window('A24 rights', day))
+        self.assertIsNone(term_window('E26 lamps', datetime.date(2028, 2, 1)))
+        self.assertEqual(term_window('A24 rights, Fall Concert A26', day), term_window('Fall Concert A26', day))
+        # Billed long after the show, but within the year
+        self.assertIsNotNone(term_window('Drag Show A26', datetime.date(2027, 9, 1)))
 
 
 class SuggestLinkedEventTests(TestCase):

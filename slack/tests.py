@@ -4,6 +4,8 @@ import json
 import time
 import zoneinfo
 import logging
+from unittest import mock
+
 from django.test import TestCase, override_settings
 from data.tests.util import ViewTestCase
 from django.utils import timezone
@@ -11,7 +13,7 @@ from django.shortcuts import reverse
 
 from events.tests.generators import LeadFactory, Event2019Factory, LocationFactory, CategoryFactory, ServiceFactory
 from events.models import ServiceInstance
-from . import views
+from . import api, views
 from .templatetags import slack
 
 
@@ -80,6 +82,18 @@ class SlackAPITests(ViewTestCase):
         self.assertOk(signed_post(self.client, validation_info, secret='anything'), 403)
 
 
+class UnreachableTests(ViewTestCase):
+    @override_settings(SLACK_TOKEN='token')
+    def test_pages_do_without_slack(self):
+        with mock.patch('slack_sdk.WebClient.api_call', side_effect=TimeoutError('timed out')):
+            self.assertIsNone(api.lookup_user('pat@example.test'))
+            self.assertIsNone(api.check_presence('U1'))
+            for answer in (api.user_profile('U1'), api.user_add('C1', ['U1']), api.user_kick('C1', 'U1'),
+                           api.slack_post('U1', text='Hello')):
+                self.assertFalse(answer['ok'])
+            self.assertOk(self.client.get(reverse('accounts:detail', args=[self.user.pk])))
+
+
 class SlackTemplateTags(TestCase):
     def test_slack_channel_tag(self):
         test_with_channel = "You should totally go join #webdev on Slack!"
@@ -89,6 +103,8 @@ class SlackTemplateTags(TestCase):
             "You should totally go join [#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev) on Slack!"
         )
         self.assertEqual(slack.slack(test_without_channel), test_without_channel)
+        link = "[#webdev](https://wpilnl.slack.com/app_redirect?channel=webdev)"
+        self.assertEqual(slack.slack("#webdev, yes #webdev"), "%s, yes %s" % (link, link))
 
 
 class SlackViews(ViewTestCase):
@@ -238,4 +254,5 @@ class SlackViews(ViewTestCase):
             }
         ]
 
+        self.event.refresh_from_db()  # as stored, in UTC
         self.assertEqual(expected, views.event_edited_notification(self.event, self.user, ['location', 'description']))

@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .models import Laptop, LaptopPasswordRetrieval
@@ -31,6 +32,7 @@ def laptop_history(request, id):
     return render(request, 'laptops/laptop_history.html', {'laptop': laptop, 'retrievals': retrievals})
 
 
+@never_cache
 @login_required
 @require_GET
 def laptop_user_password(request, id):
@@ -51,6 +53,7 @@ def laptop_user_password(request, id):
     return render(request, 'laptops/password.html', context)
 
 
+@never_cache
 @login_required
 @require_GET
 def laptop_admin_password(request, id):

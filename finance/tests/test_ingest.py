@@ -13,12 +13,14 @@ and this module is the only thing that notices the difference.
 import datetime
 import io
 from decimal import Decimal
+from unittest import mock
 
 import reversion
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.messages import constants as message_levels
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -47,6 +49,12 @@ class ImportReportingTests(FinanceViewTestCase):
         data = {'csv_file': upload}
         data.update(extra)
         return self.client.post(reverse('finance:upload'), data, follow=True)
+
+    def test_confirming_twice_at_once_is_not_an_error_page(self):
+        self._upload(CSV_HEADER + '\n' + CSV_ROW + '\n')
+        with mock.patch('finance.views.ingest.import_workday_export', side_effect=IntegrityError('line twice')):
+            response = self.client.post(reverse('finance:upload-confirm'), {}, follow=True)
+        self.assertContains(response, 'nothing was added twice')
 
     def _rows(self, count, start=9100, spend_category=None):
         """
@@ -603,7 +611,7 @@ class SettleViewTests(FinanceViewTestCase):
             lnl_spend_category=category('consumables'))
         response = self._settle()
         self.assertContains(response, 'Cannot settle')
-        self.assertContains(response, '300.00')
+        self.assertContains(response, '($300.00) left to settle')
         self.assertEqual(self.txn.slices.get().status, TransactionStatus.PENDING)
 
     def test_settling_needs_its_own_permission(self):

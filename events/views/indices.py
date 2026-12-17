@@ -1,13 +1,12 @@
-"""The front pages: the public landing page, Home (``admin``, after login), and the survey dashboard.
+"""Home (``admin``, the first page after login) and the survey dashboard.
 
 Home is built from sections in ``events/home.py``; this view only sends a new member to the welcome page first.
 """
 import datetime
-import os
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Q
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import render, reverse
 from django.utils import timezone
 
@@ -17,16 +16,6 @@ from data.models import QuickLink
 from events import home
 from events.models import BaseEvent, SurveyQuestion
 from events.states import OVER
-from helpers.challenges import is_officer
-
-
-def index(request):
-    """The public landing page."""
-    context = {}
-
-    is_off = is_officer(request.user)
-    context['is_officer'] = is_off
-    return render(request, 'index.html', context)
 
 
 @login_required
@@ -55,16 +44,6 @@ def admin(request, msg=None):
     context['quick_links'] = QuickLink.objects.visible_to(request.user)
 
     return render(request, 'admin.html', context)
-
-
-@login_required
-@permission_required('events.event_view_granular', raise_exception=True)
-def dbg_land(request):
-    """Debug page: the request's headers, for people with ``events.event_view_granular``."""
-    context = {}
-    context['env'] = os.environ
-    context['meta'] = request.META
-    return HttpResponse("<pre>-%s</pre>" % request.META.items())
 
 
 @login_required

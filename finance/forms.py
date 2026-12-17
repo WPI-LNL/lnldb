@@ -438,48 +438,6 @@ class FundSourceSelect(forms.Select):
 # Global filter bar
 # ---------------------------------------------------------------------------
 
-PARTITION_CHOICES = (
-    ('all', 'All'),
-    ('event', 'Event Production'),
-    ('projection', 'Projection'),
-)
-
-
-class FilterBarForm(forms.Form):
-    """ The persistent top bar: fiscal year + Event | Projection partition. """
-    fiscal_year = forms.ChoiceField(required=False, label="Fiscal year")
-    partition = forms.ChoiceField(choices=PARTITION_CHOICES, required=False, initial='all')
-
-    def __init__(self, *args, **kwargs):
-        """
-        Build the year list at instantiation, not at import.
-
-        The choices depend on what is in the ledger and on the fiscal year
-        start month, both of which change while the process is running.
-        """
-        super(FilterBarForm, self).__init__(*args, **kwargs)
-        choices = [('', 'All years')] + [(str(fy), label) for fy, label in fiscal_year_choices()]
-        self.fields['fiscal_year'].choices = choices
-
-    @property
-    def partition_flag(self):
-        """ ``True`` = projection only, ``False`` = event only, ``None`` = both. """
-        value = self.cleaned_data.get('partition') if self.is_valid() else None
-        if value == 'projection':
-            return True
-        if value == 'event':
-            return False
-        return None
-
-    @property
-    def selected_fiscal_year(self):
-        """ The chosen year as an int, or ``None`` for "all years". """
-        if not self.is_valid():
-            return None
-        raw = self.cleaned_data.get('fiscal_year')
-        return int(raw) if raw else None
-
-
 # ---------------------------------------------------------------------------
 # Uploading a Workday export (CSV or .xlsx)
 # ---------------------------------------------------------------------------
@@ -1010,7 +968,7 @@ class BaseAllocationForm(forms.ModelForm):
             raw = self.data.get(self.add_prefix('amount'))
             try:
                 amount = Decimal(raw) if raw not in (None, '') else None
-            except Exception:
+            except (InvalidOperation, TypeError, ValueError):
                 amount = None
         if amount is None and self.instance.pk:
             amount = self.instance.amount

@@ -460,7 +460,7 @@ class LedgerTests(FinanceViewTestCase):
         for column in SORTABLE:
             for direction in ('asc', 'desc'):
                 self.assertOk(self.client.get(
-                    reverse('finance:ledger') + '?sort=%s&dir=%s' % (column, direction)))
+                    reverse('finance:ledger') + '?fy=2026&sort=%s&dir=%s' % (column, direction)))
 
     def test_bulk_assign_project(self):
         tag = ProjectTag.objects.create(name='NEL26')
@@ -855,8 +855,7 @@ class SplitViewTests(FinanceViewTestCase):
 
     def test_save_button_disabled_until_balanced(self):
         response = self.client.get(reverse('finance:txn-detail', args=[self.txn.pk]))
-        self.assertContains(response, 'id="fin-split-save"')
-        self.assertContains(response, 'disabled')
+        self.assertRegex(response.content.decode(), r'<button[^>]*id="fin-split-save"[^>]*disabled')
 
 
 class EntryDetailTests(FinanceViewTestCase):

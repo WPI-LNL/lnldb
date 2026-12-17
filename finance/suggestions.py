@@ -175,10 +175,6 @@ def requests_numbered(reference, include_closed=False, queryset=None):
     return [request for request in queryset if reference_key(request.reference) == wanted]
 
 
-#: Kept under its old name: the queue compares memo references with it.
-normalise_reference = normalise_sga_reference
-
-
 def _collapse(text):
     """ One space between words, nothing at either end. """
     return re.sub(r'\s+', ' ', text or '').strip()
@@ -517,7 +513,7 @@ def near_miss_funding_request(reference, include_closed=False):
     from finance.models import (SGA_REFERENCE, FRLineItem, FundingRequest, reference_key,
                                 reference_number)
 
-    match = SGA_REFERENCE.match(normalise_reference(reference))
+    match = SGA_REFERENCE.match(normalise_sga_reference(reference))
     number = reference_number(reference)
     if match is None or number is None:
         return None
@@ -533,7 +529,7 @@ def near_miss_funding_request(reference, include_closed=False):
         Prefetch('line_items',
                  queryset=FRLineItem.objects.select_related('lnl_spend_category')))
     for funding_request in candidates:
-        theirs = SGA_REFERENCE.match(normalise_reference(funding_request.reference))
+        theirs = SGA_REFERENCE.match(normalise_sga_reference(funding_request.reference))
         their_number = reference_number(funding_request.reference)
         if theirs is None or their_number is None:
             continue
@@ -984,10 +980,10 @@ def unknown_request(fields):
     """
     from finance.models import SGA_REFERENCE
 
-    match = SGA_REFERENCE.match(normalise_reference(fields.reference))
+    match = SGA_REFERENCE.match(normalise_sga_reference(fields.reference))
     if match is None:
         return None
-    return {'reference': normalise_reference(fields.reference),
+    return {'reference': normalise_sga_reference(fields.reference),
             'name': fields.description,
             'fiscal_year': 2000 + int(match.group(2))}
 
@@ -1438,7 +1434,7 @@ def suggest_linked_event(txn):
     # A term code in the memo says when the show was. Without this, "Convocation
     # CM27" with the code taken off matched a show called plain "Convocation"
     # six years earlier, and filled the box in with it.
-    term = term_window(_event_text_of_transaction(txn))
+    term = term_window(_event_text_of_transaction(txn), txn.accounting_date)
     if term:
         events = events.filter(started_between(*term))
     matches = list(events.select_related('billing_org')[:10])
@@ -1561,22 +1557,24 @@ def _event_label(event):
     return '%s · %s' % (event.event_name, _event_day(event))
 
 
-def term_window(text):
+def term_window(text, day):
     """
     ``(first day, last day)`` of the WPI term a piece of text names, or ``None``.
 
-    The first term code found wins, widened by :data:`WPI_TERM_SLACK_DAYS` on
-    each side. See :data:`WPI_TERM_MONTHS` for why the code is read rather than
+    The first code for a term within a year of ``day``, the line's own date,
+    wins, widened by :data:`WPI_TERM_SLACK_DAYS` on each side. Any further off
+    is a product that looks like a code: ``A24`` is a film company and ``E26``
+    a lamp. See :data:`WPI_TERM_MONTHS` for why the code is read rather than
     thrown away.
     """
-    match = WPI_TERM_CODE.search(text or '')
-    if not match:
-        return None
-    code = match.group(0).upper()
-    letter, year = (code[:2], code[2:]) if code.startswith('CM') else (code[:1], code[1:])
-    first, last = _term_days(letter, 2000 + int(year))
-    slack = datetime.timedelta(days=WPI_TERM_SLACK_DAYS)
-    return first - slack, last + slack
+    slack, near = datetime.timedelta(days=WPI_TERM_SLACK_DAYS), datetime.timedelta(days=365)
+    for match in WPI_TERM_CODE.finditer(text or ''):
+        code = match.group(0).upper()
+        letter, year = (code[:2], code[2:]) if code.startswith('CM') else (code[:1], code[1:])
+        first, last = _term_days(letter, 2000 + int(year))
+        if first - near <= day <= last + near:
+            return first - slack, last + slack
+    return None
 
 
 def _term_days(letter, year):
@@ -1671,7 +1669,7 @@ def suggest_expense_event(txn, spend_category=None):
     memo = txn.journal_line_memo or txn.memo or ''
     # A term code in the memo says when the show was, which beats any window
     # drawn round the date the money moved. See WPI_TERM_MONTHS.
-    term = term_window(memo)
+    term = term_window(memo, txn.accounting_date)
 
     names = event_names_in_expense_memo(txn)
     if names:
@@ -2347,16 +2345,6 @@ def suggest_encumbrance_matches(txn, limit=8):
                                   'fr_line_target__funding_request'))
 
     return sorted(candidates, key=lambda entry: encumbrance_match_score(entry, txn))[:limit]
-
-
-def encumbrance_match_is_close(entry, txn):
-    """
-    Whether this candidate is near enough to flag the bank line on sight.
-
-    The picker offers everything in the window; this decides what the row says
-    before anyone opens it. See :data:`ENCUMBRANCE_CLOSE_ENOUGH`.
-    """
-    return _close_enough(entry.amount, txn)
 
 
 def _close_enough(amount, txn):

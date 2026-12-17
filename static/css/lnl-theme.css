@@ -811,6 +811,24 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     border-radius: 0;
     background: var(--bs-body-bg);
 }
+/* ---- Films (site_tmpl/films/) ------
+   A film's poster beside its blurb, and a small one in the list. Posters are tall; they keep their shape. */
+.lnl-film { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 1.5rem; }
+.lnl-film > div { flex: 1 1 18rem; }
+.lnl-film-poster { width: 100%; max-width: 220px; height: auto; border-radius: var(--bs-border-radius); border: 1px solid var(--bs-border-color); }
+.lnl-film-thumb-cell { width: 56px; }
+.lnl-film-thumb { display: block; width: 40px; height: auto; border-radius: 2px; }
+@media screen and (max-width: 767.98px) { .lnl-stack-table .lnl-film-thumb-cell:empty { display: none; } }  /* a label with no poster beside it */
+.lnl-film-title { font-size: var(--lnl-fs-section); margin-bottom: 0.5rem; }
+/* A film with no poster on the movies page: its title on a plain card the poster's shape. Not on a phone, where it
+   would fill the screen above the same title. */
+.lnl-film-titlecard { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 220px; aspect-ratio: 2 / 3; padding: 1rem; text-align: center; font-size: var(--lnl-fs-section); font-weight: 600; color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+@media (max-width: 575.98px) { .lnl-film-titlecard { display: none; } }
+/* ---- Email preview (site_tmpl/emails/preview.html) ------
+   The email in a frame as wide as a mail client's reading pane, and its plain-text part. The email draws its own
+   colours, always light, so the frame is not themed. */
+.lnl-email-frame { display: block; width: 100%; max-width: 760px; height: 80vh; margin-bottom: 1.5rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.lnl-email-text { max-width: 760px; padding: 1rem; white-space: pre-wrap; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
 /* A list with nothing in it. On the page it is a dashed box; inside a panel or a table, which has edges of
    its own, it is only the words. */
 .lnl-empty-state { color: var(--bs-secondary-color); text-align: center; }

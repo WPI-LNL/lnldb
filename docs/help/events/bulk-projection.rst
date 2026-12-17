@@ -62,8 +62,19 @@ Step 2
     :align: center
 
 You should now be presented with a form containing a row for each weekend in the date range you specified
-in Step 1. In each row, enter the name of the movie that will be showing that weekend and select the desired showing
-times. The possible showing times correspond to the following time frames:
+in Step 1. In each row, type the film that will be showing that weekend and select the desired showing times.
+
+- **A film already in** `Projection` > `Film showings`: type its title and that film is used. If several films share a
+  title, add the year, as in *Dune (2021)*; the title alone means the one saved without a year.
+- **A new film:** type its title, with the format in brackets if you know it, as in *Jaws (35mm)*. Type
+  *SocComm Films presents: Jaws (35mm)* for another organization's. The film is made with just that; add its poster
+  and blurb on its page afterwards.
+- **Not chosen yet:** type *TBD*. The showings are made as *Movie TBD #1*, *#2* and so on. When you know the film,
+  attach them to it (see :doc:`films`) and they are renamed.
+- **No movie that week:** leave the row empty.
+
+Each showing is named from its film and numbered across all of the film's showings, as in
+*LNL Presents: Jaws (35mm) #3*, and is attached to the film. The possible showing times are:
 
 - **Friday:** Friday from 8 to 11 PM
 - **Matinee:** Saturday from 2 to 5 PM
@@ -83,4 +94,4 @@ for billing.
 
 The movies then appear under `Projection` > `Movies`, along with every other movie, and on the event list.
 
-`Last Modified: December 11, 2026`
+`Last Modified: December 17, 2026`

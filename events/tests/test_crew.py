@@ -733,6 +733,12 @@ class CheckOutStepsTests(Categories, ViewTestCase):
         self.assertRedirects(self.client.post(self.url, {'hours_general': '2'}), reverse('events:crew-tracker'))
         self.assertEqual(Hours.objects.get().hours, 2)
 
+    def test_checking_out_twice_at_once_files_the_hours_once(self):
+        both = [crew.current_check_in(self.user), crew.current_check_in(self.user)]
+        for record in both:
+            crew.finish(record, timezone.now(), {None: 2})
+        self.assertEqual([row.hours for row in Hours.objects.all()], [2])
+
     def test_a_check_out_someone_walked_away_from_starts_again(self):
         self.step_one(1)
         self.assertContains(self.client.get(self.url), '<strong>1 hour</strong>')

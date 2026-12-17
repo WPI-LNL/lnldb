@@ -280,6 +280,21 @@ class StepPageTests(ViewTestCase):
             'datetime_end_0': end.date(), 'datetime_end_1': end.time(),
             'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0}, **extra)
 
+    def test_the_status_logs_notes_are_for_who_sees_internal_notes(self):
+        event = event_at(S.DECLINED, contact=self.user)
+        StatusChange.objects.create(event=event, from_state=S.REQUESTED, to_state=S.DECLINED, note='Between ourselves')
+        page = self.client.get(self.page('detail', event))
+        self.assertContains(page, 'Status log')
+        self.assertNotContains(page, 'Between ourselves')
+        self.allow('event_view_sensitive')
+        self.assertContains(self.client.get(self.page('detail', event)), 'Between ourselves')
+
+    def test_declining_asks_for_a_reason_by_that_name(self):
+        self.allow('decline_event')
+        page = self.client.get(self.page('deny', event_at(S.REQUESTED)))
+        self.assertContains(page, 'Reason (optional)')
+        self.assertNotContains(page, 'Cancelled reason')
+
     def test_each_page_needs_its_permission(self):
         for state, name, args, codename in (
                 (S.REQUESTED, 'approve', (), 'approve_event'), (S.REQUESTED, 'deny', (), 'decline_event'),

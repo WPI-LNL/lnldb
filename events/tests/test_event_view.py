@@ -1,9 +1,10 @@
 import logging
+from unittest import mock
+
 from django.urls import reverse
 from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.exceptions import ValidationError
 from django.core.cache import cache
 from django.conf import settings
 from django.http import QueryDict
@@ -12,11 +13,12 @@ from django.test.client import RequestFactory
 from data.tests.util import ViewTestCase
 from finance.models import Billing
 from django.utils import timezone
+from reversion.models import Version
 
-from .generators import mark, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory, \
-    ServiceFactory, ServiceInstanceFactory
+from .generators import (mark, UserFactory, CCReportFactory, EventFactory, Event2019Factory, OrgFactory, LeadFactory,
+                         ServiceFactory)
 from .. import models, lookups, cal
-from ..templatetags import append_get, at_event_linking, gpa_scale_emoji
+from ..templatetags import append_get, gpa_scale_emoji
 
 
 logging.disable(logging.WARNING)
@@ -338,6 +340,11 @@ class EventBasicViewTest(ViewTestCase):
         self.e3.refresh_from_db()
         self.assertEqual((self.e3.event_name, self.e3.pricelist), ("Edited Event", pricelist2))
 
+        # Its history names the fields as the form does
+        comment = Version.objects.get_for_object(self.e3).first().revision.comment
+        self.assertTrue(comment.startswith('Edited - Fields changed: Name, '), comment)
+        self.assertNotIn('_', comment)
+
     def test_the_edit_page_leaves_services_alone(self):
         """ Services have their own page: the edit page neither shows nor changes them. """
         self.setup()
@@ -431,7 +438,7 @@ class EventBasicViewTest(ViewTestCase):
         self.setup()
 
         # By default, user should not have this power
-        self.assertOk(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])), 403)
+        self.assertOk(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])), 403)
 
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
@@ -441,7 +448,7 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Should now redirect as event has not yet been approved
-        self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
         mark(self.e, approved=True)
@@ -449,20 +456,20 @@ class EventBasicViewTest(ViewTestCase):
         self.e.save()
 
         # Someone who isn't a crew chief of it isn't reminded
-        self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk]))
+        self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk]))
         self.assertFalse(models.ReportReminder.objects.exists())
 
         # Add CC
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
-        self.assertRedirects(self.client.get(reverse("events:remind", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remind", args=[self.e.pk, self.user.pk])),
                              reverse("events:review", args=[self.e.pk]))
 
     def test_remindall(self):
         self.setup()
 
         # By default, user should not have this power
-        self.assertOk(self.client.get(reverse("events:remindall", args=[self.e.pk])), 403)
+        self.assertOk(self.client.post(reverse("events:remindall", args=[self.e.pk])), 403)
 
         permission = Permission.objects.get(codename="review_event")
         self.user.user_permissions.add(permission)
@@ -472,7 +479,7 @@ class EventBasicViewTest(ViewTestCase):
         self.user.user_permissions.add(permission)
 
         # Should now redirect as event has not yet been approved
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
         mark(self.e, reviewed=False)
@@ -480,21 +487,38 @@ class EventBasicViewTest(ViewTestCase):
         self.e.save()
 
         # All crew chiefs have already submitted reports
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
 
         # Add CC
         building = models.Building.objects.create(name="New Academic Building Next to the Library", shortname="NABNTTL")
-        location = models.Location.objects.create(name="NABNTTL", building=building)
+        models.Location.objects.create(name="NABNTTL", building=building)
 
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk])),
                              reverse("events:detail", args=[self.e.pk]) + "#reports")
 
         # Supply next URL
-        self.assertRedirects(self.client.get(reverse("events:remindall", args=[self.e.pk]), {'next': reverse("home")}),
+        self.assertRedirects(self.client.post(reverse("events:remindall", args=[self.e.pk]) + '?next=' + reverse("home")),
                              reverse("home"))
+
+    def test_an_address_that_isnt_an_events_number_is_not_found(self):
+        self.user.is_superuser = True
+        self.user.save()
+        for page in ('view/abc/', 'edit/abc/', 'view/abc/pdf/', 'abc/download/ics/', 'attachments/abc/'):
+            self.assertOk(self.client.get(reverse('events:list') + page), 404)
+        event = Event2019Factory.create(event_name='Show')
+        self.assertOk(self.client.post(reverse('events:pull-list-copy', args=[event.pk]), {'source': 'abc'}), 404)
+
+    def test_following_a_link_reminds_and_removes_nobody(self):
+        self.setup()
+        self.e.crew.add(self.user)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=("review_event", "view_events", "edit_event_hours")))
+        for name, args in (("remind", [self.user.pk]), ("remindall", []), ("remove-crew", [self.user.pk])):
+            self.assertOk(self.client.get(reverse("events:" + name, args=[self.e.pk, *args])), 405)
+        self.assertTrue(self.e.crew.exists())
 
     def test_rmcrew(self):
         self.setup()
@@ -502,12 +526,12 @@ class EventBasicViewTest(ViewTestCase):
         self.e.crew.add(self.user)
 
         # By default user should not have permission to do this
-        self.assertOk(self.client.get(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])), 403)
+        self.assertOk(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])), 403)
 
         permission = Permission.objects.get(codename="edit_event_hours")
         self.user.user_permissions.add(permission)
 
-        self.assertRedirects(self.client.get(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:add-crew", args=[self.e.pk]))
 
         # Check that crew member has been removed
@@ -519,7 +543,7 @@ class EventBasicViewTest(ViewTestCase):
 
         mark(self.e, closed=True)
         self.e.save()
-        self.assertRedirects(self.client.get(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
+        self.assertRedirects(self.client.post(reverse("events:remove-crew", args=[self.e.pk, self.user.pk])),
                              reverse("events:detail", args=[self.e.pk]))
 
     def test_assigncrew(self):
@@ -570,7 +594,7 @@ class EventBasicViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() + timezone.timedelta(days=-15)
         self.e.save()
         building = models.Building.objects.create(name="Waste of Space", shortname="Foisie")
-        location = models.Location.objects.create(name="Propaganda Wall", building=building)
+        models.Location.objects.create(name="Propaganda Wall", building=building)
         # Adding a user as a crew chief should give them the permissions they need
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
@@ -1051,8 +1075,9 @@ class EventBasicViewTest(ViewTestCase):
             "workday_form_comments": "",
             "submit": "Pay"
         }
-        self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), valid_data),
-                             reverse("events:detail", args=[self.e3.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), valid_data),
+                                 reverse("events:detail", args=[self.e3.pk]))
 
         # Check that organization details were updated with worktag info (were initially blank)
         self.org.refresh_from_db()
@@ -1078,14 +1103,16 @@ class EventBasicViewTest(ViewTestCase):
         }
 
         # Check that we can reload and submit the form again to edit details
-        self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), revised_data),
-                             reverse("events:detail", args=[self.e3.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), revised_data),
+                                 reverse("events:detail", args=[self.e3.pk]))
 
-        # The Treasurer is told exactly what changed, with the client's text escaped
+        # The Treasurer is told exactly what changed, with the client's text as they typed it and never as HTML
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, "Event Workday Info Updated")
         self.assertIn("Worktag: 1234-AB → 5678-CC", mail.outbox[0].body)
-        self.assertIn("Comments: (blank) → I made a few &lt;b&gt;adjustments&lt;/b&gt;", mail.outbox[0].body)
+        self.assertIn("Comments: (blank) → I made a few <b>adjustments</b>", mail.outbox[0].body)
+        self.assertIn("I made a few &lt;b&gt;adjustments&lt;/b&gt;", mail.outbox[0].alternatives[0][0])
         self.assertNotIn("Funding source", mail.outbox[0].body)
         self.assertNotIn("<b>adjustments", mail.outbox[0].alternatives[0][0])
 
@@ -1400,7 +1427,8 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:all-cal")))
 
-    def test_ical_generation(self):
+    @mock.patch('django.utils.timezone.now', return_value=timezone.now())
+    def test_ical_generation(self, now):  # the clock held, as each file carries the second it was made
         # Check timezone
         if settings.TIME_ZONE == "UTC":
             tz = b''
@@ -1418,7 +1446,7 @@ class EventListBasicViewTest(ViewTestCase):
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
                    b'METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART;' + tz + b':' + \
                    start + b'\r\nDTEND;' + tz + b':' + end + b'\r\nDTSTAMP:' + now + \
-                   b'\r\nUID:event1@lnldb\r\nDESCRIPTION:Requested by\\n\\nhttp://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
+                   b'\r\nUID:event1@lnldb\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
                    b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], None)
         self.assertEqual(output, expected)
@@ -1428,7 +1456,7 @@ class EventListBasicViewTest(ViewTestCase):
         expected = b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WPI Lens and Lights//LNLDB//EN\r\n' \
                    b'METHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Test Event\r\nDTSTART;' + tz + b':' + \
                    start + b'\r\nDTEND;' + tz + b':' + end + b'\r\nDTSTAMP:' + now + \
-                   b'\r\nUID:event1@lnldb\r\nDESCRIPTION:Requested by\\n\\nhttp://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
+                   b'\r\nUID:event1@lnldb\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
                    b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], None, True)
         self.assertEqual(output, expected)
@@ -1446,15 +1474,15 @@ class EventListBasicViewTest(ViewTestCase):
                    start + b'\r\nDTEND;' + tz + b':' + end + b'\r\nDTSTAMP:' + now + \
                    b'\r\nUID:event1@lnldb\r\nATTENDEE;CN="Test User";ROLE=REQ-PARTICIPANT;' \
                    b'RSVP=FALSE:MAILTO:abc@foo.com\r\nATTENDEE;CN="Test User";ROLE=OPT-PARTICIPANT;' \
-                   b'RSVP=FALSE:MAILTO:abc@foo.com\r\nDESCRIPTION:Requested by\\n\\nhttp://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
+                   b'RSVP=FALSE:MAILTO:abc@foo.com\r\nDESCRIPTION:http://lnl.wpi.edu/db/events/view/1/\r\nLOCATION:\r\n' \
                    b'URL:http://lnl.wpi.edu/db/events/view/1/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
         output = cal.generate_ics([self.e], [attendee1, attendee2, attendee3])
         self.assertEqual(output, expected)
 
 
 class EventIndices(ViewTestCase):
-    def test_index(self):
-        self.assertOk(self.client.get(reverse("index")))
+    def test_the_old_landing_page_goes_home(self):
+        self.assertRedirects(self.client.get("/welcome/"), reverse("home"))
 
     def test_admin(self):
         self.assertOk(self.client.get(reverse("home")))
@@ -1506,60 +1534,6 @@ class EventTemplateTags(TestCase):
         self.assertEqual(append_get.append_to_get(context, False, test='something-else'),
                          "?test=test-content&test=something-else")
 
-    def test_eventlink(self):
-        event = EventFactory.create(event_name="Test Event")
-        test_with_link = "If you would like more information about @1 then you should read my report"
-        test_without_link = "You should read some of those reports from previous events"
-
-        self.assertEqual(
-            at_event_linking.eventlink(test_with_link),
-            "If you would like more information about <a href=\"" + reverse("events:detail", args=[event.pk]) +
-            "\">@Test Event</a> then you should read my report"
-        )
-
-        self.assertEqual(
-            at_event_linking.eventlink(test_with_link, "events:add-crew"),
-            "If you would like more information about <a href=\"" + reverse("events:add-crew", args=[event.pk]) +
-            "\">@Test Event</a> then you should read my report"
-        )
-
-        self.assertEqual(at_event_linking.eventlink(test_without_link), test_without_link)
-
-    def test_event_links_find_2019_events(self):
-        event = Event2019Factory.create(event_name="Rock & Roll")
-        url = reverse("events:detail", args=[event.pk])
-        text = "See @%d" % event.pk
-        self.assertEqual(at_event_linking.eventlink(text), 'See <a href="%s">@Rock &amp; Roll</a>' % url)
-        self.assertEqual(at_event_linking.mdeventlink(text), 'See [@Rock & Roll](%s)' % url)
-
-        # An ID that starts with this one's is a different event.
-        longer = "See @%d99999" % event.pk
-        self.assertEqual(at_event_linking.eventlink(longer), longer)
-
-        # A hidden event isn't named.
-        event.set_visibility('involved')
-        event.save()
-        self.assertEqual(at_event_linking.eventlink(text), text)
-
-    def test_mdeventlink(self):
-        event = EventFactory.create(event_name="Test Event")
-        test_with_link = "If you would like more information about @1 then you should read my report"
-        test_without_link = "You should read some of those reports from previous events"
-
-        self.assertEqual(
-            at_event_linking.mdeventlink(test_with_link),
-            "If you would like more information about [@Test Event](" + reverse("events:detail", args=[event.pk]) +
-            ") then you should read my report"
-        )
-
-        self.assertEqual(
-            at_event_linking.mdeventlink(test_with_link, "events:add-crew"),
-            "If you would like more information about [@Test Event](" + reverse("events:add-crew", args=[event.pk]) +
-            ") then you should read my report"
-        )
-
-        self.assertEqual(at_event_linking.mdeventlink(test_without_link), test_without_link)
-
     def test_gpa_scale_clean(self):
         dash = '<span class="lnl-na" title="None">&mdash;</span>'
         self.assertEqual(gpa_scale_emoji.gpa_scale_clean(None), dash)
@@ -1577,6 +1551,15 @@ class EventTemplateTags(TestCase):
 
 
 class LookupTests(ViewTestCase):
+    def test_a_persons_own_clients_are_listed_once_and_not_once_archived(self):
+        drama, old = OrgFactory.create(name='Drama', user_in_charge=self.user), OrgFactory.create(
+            name='Drama of old', user_in_charge=self.user, archived=True)
+        for org in (drama, old):
+            org.associated_users.add(self.user, UserFactory.create())
+        drama.associated_orgs.add(*(OrgFactory.create(name=name, user_in_charge=self.user) for name in ('One', 'Two')))
+        self.assertEqual([org.name for org in lookups.UserLimitedOrgLookup().get_query('drama', mock.Mock(user=self.user))],
+                         ['Drama'])
+
     def test_org_lookup(self):
         org = OrgFactory.create(name="Lens & Lights", shortname="LNL")
 

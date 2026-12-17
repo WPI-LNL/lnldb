@@ -7,6 +7,7 @@ from django.contrib.auth.models import Permission
 from django.utils import timezone
 from . import models
 from meetings.models import get_default_email, mtg_attachment_file_name
+from events.models import get_host
 from events import models as eventmodels
 from events.tests.generators import Event2019Factory, LocationFactory, UserFactory
 from accounts.models import UserPreferences
@@ -204,7 +205,7 @@ class MeetingsViewTest(ViewTestCase):
 
     def test_new_attendance(self):
         office = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)
-        user2 = UserFactory()
+        UserFactory()
 
         # Create calendar invite subscription
         prefs, created = UserPreferences.objects.get_or_create(user=self.user, meeting_invites=True)
@@ -567,6 +568,22 @@ class MeetingEmailTest(ViewTestCase):
             # #602: the link to the meeting is in the description, which calendars show.
             self.assertIn(reverse('meetings:detail', args=[self.meeting.pk]), ics.split('DESCRIPTION')[1])
 
+    def test_a_mail_server_that_is_down_stops_no_change(self):
+        from unittest import mock
+        self.subscribe(self.ann)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('edit_mtg', 'list_mtgs', 'view_mtg', 'view_mtg_attendance')))
+        start = timezone.localtime(self.meeting.datetime) + datetime.timedelta(days=1)
+        data = {'meeting_type': self.gbm.pk, 'date': start.date(), 'start': '17:00', 'end': '18:00', 'attendance': '',
+                'agenda': 'Vote'}
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('refused')), \
+                self.assertLogs('meetings.views', 'ERROR'):
+            page = self.client.post(reverse('meetings:edit', args=[self.meeting.pk]), data, follow=True)
+            self.assertContains(page, 'updated calendar invites could not be sent')
+            page = self.client.post(reverse('meetings:delete', args=[self.meeting.pk]), follow=True)
+            self.assertContains(page, 'cancellations could not be sent')
+        self.assertFalse(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
+
     def test_deleting_sends_the_cancellation(self):
         """ #1010: the cancellation moved from delete() to form_valid(). """
         import warnings
@@ -579,6 +596,24 @@ class MeetingEmailTest(ViewTestCase):
         self.assertFalse(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
         self.assertEqual([m.subject.split(':')[0] for m in self.mail.outbox], ['Canceled'])
         self.assertFalse([w for w in caught if 'DeleteView' in str(w.message)])
+
+    def test_the_crew_list_email(self):
+        from emails.generators import generate_notice_cc_email
+        # 9 PM here is already the next day in UTC, which is what is stored
+        self.meeting.datetime = timezone.make_aware(datetime.datetime(2027, 1, 14, 21))
+        self.meeting.save()
+        notice = models.CCNoticeSend.objects.create(
+            meeting=self.meeting, addtl_message='Bring gloves',
+            email_to=models.TargetEmailList.objects.create(name='All', email='crew@example.test'))
+        notice.events.add(Event2019Factory.create(event_name='Spring Fling', approved=True))
+        self.assertTrue(notice.subject.endswith('2027-01-14'))
+        email = generate_notice_cc_email(notice)
+        self.assertIn('href="%s"' % (get_host() + reverse('emails:post-meeting', args=[notice.uuid])),
+                      email.alternatives[0][0])
+        self.assertIn('2027-01-14', email.body)
+        self.assertIn('Spring Fling', email.body)
+        self.assertIn('Bring gloves', email.body)
+        self.assertNotIn(r'\t', email.body)
 
     def test_notice_email_renders(self):
         """ #555: render the notice as it is sent, and check the parts people complained about. """

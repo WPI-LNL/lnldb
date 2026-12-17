@@ -221,7 +221,8 @@ class EventKindAdmin(admin.ModelAdmin):
     list_display = ('name', 'order', 'active', 'billable', 'needs_crew', 'default_visibility')
     inlines = [EventSubtypeInline]
     fieldsets = (
-        (None, {'fields': ('name', 'order', 'active', 'purpose')}),
+        (None, {'fields': ('name', 'order', 'active', 'purpose'),
+                'description': "Each purpose belongs to one kind. Choosing one here takes it from the kind that had it."}),
         ('What events of this kind can do', {'fields': (
             'billable', 'client_facing', 'needs_crew', 'checkin_allowed', 'needs_cc_report', 'times_required',
             'counts_for_activity', 'counts_in_stats', 'priced_by_gear')}),
@@ -370,19 +371,26 @@ class ExtraAdmin(admin.ModelAdmin):
     list_filter = ('category', 'disappear', 'checkbox')
 
 
-admin.site.register(models.Hours)
+
+def by_number(*names):
+    """Admin options that ask for these by number, with a look-up beside the box: a menu of every event there is takes
+    the page minutes."""
+    return type('ByNumberAdmin', (admin.ModelAdmin,), {'raw_id_fields': names})
+
+
+admin.site.register(models.Hours, by_number('event', 'user'))
 admin.site.register(models.Building)
 admin.site.register(models.Location, LocAdmin)
 admin.site.register(models.Event, EventAdmin)
 admin.site.register(models.Event2019, Event2019Admin)
 admin.site.register(models.BaseEvent, BaseEventAdmin)
-admin.site.register(models.CCReport)
+admin.site.register(models.CCReport, by_number('event', 'group', 'crew_chief'))
 admin.site.register(models.ReportPrompt, ReportPromptAdmin)
 admin.site.register(models.ClientCategory, ClientCategoryAdmin)
 admin.site.register(models.Organization, OrgAdmin)
 admin.site.register(models.OrganizationTransfer, OTAdmin)
 admin.site.register(models.Extra, ExtraAdmin)
-admin.site.register(models.ExtraInstance)
+admin.site.register(models.ExtraInstance, by_number('event'))
 admin.site.register(models.Lighting)
 admin.site.register(models.Sound)
 admin.site.register(models.Projection)
@@ -401,4 +409,4 @@ admin.site.register(models.EventGroup, GroupAdmin)
 admin.site.register(models.LocationRole, LocationRoleAdmin)
 admin.site.register(models.CalendarNote, CalendarNoteAdmin)
 admin.site.register(models.Term, TermAdmin)
-admin.site.register(models.Quote)
+admin.site.register(models.Quote, by_number('event'))

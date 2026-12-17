@@ -17,7 +17,7 @@ import hashlib
 import io
 import json
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 
 from django.contrib.contenttypes.models import ContentType
@@ -473,11 +473,15 @@ class Loader(object):
                     if record is None or record.name not in self.ids:
                         self.report.warnings.append("An override on %s %s was left out: that record is not "
                                                     "imported yet." % (row.get('record_file'), row.get('record_id')))
+                        self.leave_out(sheet, row)
                         continue
                     target = self.ids[record.name].get(_int(row['record_id']))
                     if target is None:
+                        # As a removed Workday line leaves one: the line is gone, and this says what it was and why.
                         self.report.warnings.append("An override on %s %s was left out: that row is not in the "
-                                                    "file." % (record.name, row.get('record_id')))
+                                                    "file. It said: %s (%s)." % (record.name, row.get('record_id'),
+                                                                                 row.get('message'), row.get('reason')))
+                        self.leave_out(sheet, row)
                         continue
                     row = dict(row, record_id=str(target))
                 self.fill(obj, sheet, row)
@@ -501,6 +505,11 @@ class Loader(object):
         if self.missing_files:
             self.report.warnings.append("%s receipts or kept invoices are not in the file, so their rows have none: "
                                         "%s." % (len(self.missing_files), ', '.join(self.missing_files)))
+
+    def leave_out(self, sheet, row):
+        """Note a row left out on purpose, with a warning: ``check_figures`` doesn't miss it, and its history isn't kept."""
+        self.left_out[sheet.name] += 1
+        del self.ids[sheet.name][_int(row['id'])]
 
     def load_projects(self, sheet):
         """Projects, parents first: one here with the same name under the same parent is used, the rest are made
@@ -856,7 +865,7 @@ class Loader(object):
             # Only the rows this import wrote: the target may have rows of its own, such as overrides on its bills.
             sheet = fmt.BY_NAME[name]
             rows = sheet.model._base_manager.filter(pk__in=list(self.ids[name].values()))
-            now[('rows', name)] = str(rows.count())
+            now[('rows', name)] = str(rows.count() + self.left_out[name])
             for column in sheet.sums:
                 field = sheet.model._meta.get_field(next(c.field for c in sheet.cols if c.name == column))
                 total = rows.aggregate(total=Sum(field.attname))['total'] or Decimal(0)
@@ -909,7 +918,7 @@ class Loader(object):
                                                  'here': here.get(of, '')})
 
     def run(self):
-        self.fingerprints = 0
+        self.fingerprints, self.left_out = 0, Counter()
         self.check_empty()
         self.match_people()
         self.match_events()

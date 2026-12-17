@@ -29,7 +29,6 @@ QuerySet.__repr__ = lambda self: f'<QuerySet of {self.model.__name__}>'
 
 
 # -- General configuration ------------------------------------------------
-import sphinx_rtd_theme
 
 # If your documentation needs a minimal Sphinx version, state it here.
 #
@@ -294,7 +293,6 @@ def process_modelfield(app, what, name, obj, options, lines):
     from django.db.models.fields.related_descriptors import ForwardManyToOneDescriptor, ReverseManyToOneDescriptor
     from importlib import import_module
     from django.db import models
-    import pdb
 
     # Only look at objects that inherit from Django's base model class
     if what == "attribute" and isinstance(obj, (DeferredAttribute, ForwardManyToOneDescriptor)):

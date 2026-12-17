@@ -1,57 +1,27 @@
 {% extends "emails/email_base.html" %}
-{% load tz %}
 {% load lnldb_tags %}
-{% block perma %}
-{% endblock %}
-
-{% block unsub %}
-{% endblock %}
-
+{# "You're on the crew": to a new crew chief or crew member, with the workorder and a calendar invite attached. #}
 {% block content %}
-<table class="w960" width="100%" cellpadding="10" cellspacing="0" border="0">
-    <tbody>
-        <tr>
-            <td class="w960" width="100%">
-                <p align="left" class="article-title">{{ subject }}</p>
-                <div align="left" class="article-content">
-                <p>{% if position.is_chief %}You've been added as a crew chief to the event {{ event.event_name }}.<br>
-You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of the event {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}</p>
-
-                <p>Please note that the attached Workorder PDF contains all services relating to the event, not just yours.</p>
-
-                <p><b>{{ event.event_name }}</b><br>
-                <i>{{ event.location }}</i><br>
-                {% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}<br>
-                End: {{ event.datetime_end }}{% endif %}<br>
-                {% if event.datetime_setup_complete %}Setup complete by: {{ event.datetime_setup_complete }}<br>{% endif %}
-                {% for part in event.occurrences.all %}{{ part.name }}: {{ part.start }}<br>{% endfor %}</p>
-
-                <p>See full details of this event <a href="{% get_base_url %}{% url 'events:detail' event.id %}">here</a>.</p>
-
-                {% if position.is_chief %}<p>Submit your crew chief report <a href="{% get_base_url %}{% url 'my:report' event.id %}">here</a>.</p>
-
-                <p>Submit crew hours <a href="{% get_base_url %}{% url 'my:hours-list' event.id %}">here</a>.</p>{% else %}
-                <p>Check in when you arrive <a href="{% get_base_url %}{% url 'events:crew-tracker' %}">here</a>.</p>{% endif %}
-                {% if is_new_cc %}
-                    <p>By the way, congratulations on taking your first event as Crew Chief! Since this is your first
-                        time as a CC, here are some helpful resources.
-                    <ul>
-                        <li>Tech Bible - <a href="https://lnl.wpi.edu/bible">lnl.wpi.edu/bible</a></li>
-                        <li>Technical Director - <a href="mailto:lnl-td@wpi.edu">lnl-td@wpi.edu</a></li>
-                        <li>Vice President - <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a></li>
-                        <li>Head Projectionist - <a href="mailto:lnl-hp@wpi.edu">lnl-hp@wpi.edu</a> (for a projection event)</li>
-                        <li>Events Office - 2nd floor of the Campus Center, next to the bookstore</li>
-                        <li>25Live - <a href="https://scheduling.wpi.edu">scheduling.wpi.edu</a> (Please reach out to an officer if you need to schedule an event with 25Live).</li>
-                    </ul>
-                {% else %}
-                    <p>If you have any questions or concerns about the above information, contact the Vice President at <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
-                {% endif %}
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="w960" width="100%" height="10"></td>
-        </tr>
-        </tbody>
-</table>
+{% get_base_url as base %}
+<p style="margin:0 0 16px;">{% if position.is_chief %}You've been added as a crew chief to {{ event.event_name }}. You're in charge{% if position.departments %} of {{ position.departments }}{% endif %}.{% else %}You've been added to the crew of {{ event.event_name }}: {{ position.job }}{% if position.departments %}, {{ position.departments }}{% endif %}.{% endif %}{% if position.call_time %} Be there at {{ position.call_time }}.{% endif %}</p>
+<p style="margin:0 0 16px;">The workorder attached lists every service for the event, not just yours.</p>
+{% if position.is_chief %}
+<p style="margin:0 0 16px;"><a href="{{ base }}{% url 'my:report' event.id %}">Write your crew chief report</a> and <a href="{{ base }}{% url 'my:hours-list' event.id %}">enter your crew's hours</a> after the event.</p>
+{% else %}
+<p style="margin:0 0 16px;"><a href="{{ base }}{% url 'events:crew-tracker' %}">Check in</a> when you arrive.</p>
+{% endif %}
+{% if is_new_cc %}
+<p style="margin:0 0 8px;">Congratulations on your first event as a crew chief! Some help for your first time:</p>
+<ul style="margin:0 0 16px; padding-left:22px;">
+    <li>Tech Bible: <a href="https://lnl.wpi.edu/bible">lnl.wpi.edu/bible</a></li>
+    <li>Technical Director: <a href="mailto:lnl-td@wpi.edu">lnl-td@wpi.edu</a></li>
+    <li>Vice President: <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a></li>
+    <li>Head Projectionist, for a movie: <a href="mailto:lnl-hp@wpi.edu">lnl-hp@wpi.edu</a></li>
+    <li>Events Office: 2nd floor of the Campus Center, next to the bookstore</li>
+    <li>25Live: <a href="https://scheduling.wpi.edu">scheduling.wpi.edu</a> (ask an officer if you need to book something in 25Live)</li>
+</ul>
+{% else %}
+<p style="margin:0 0 16px;">Questions about any of this? Write to the Vice President at <a href="mailto:lnl-vp@wpi.edu">lnl-vp@wpi.edu</a>.</p>
+{% endif %}
+{% include "emails/parts/event.html" %}
 {% endblock %}

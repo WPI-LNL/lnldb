@@ -16,10 +16,10 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 
 ## Stage 1: stable and polished (now)
 - Review what is built and waiting (`docs/plans/README.md`): done 2026-12-16 for projection-by-kind Phase 1, term meetings, terms, calendars, events-overhaul Phases 1 and 2, crew, shared pieces and documentation. Left: the books transfer's open billing question.
-- An audit for permission problems and bugs across the site. Permissions, first pass done 2026-12-16 (3da99f58): every non-admin URL opened by GET and an empty POST as five kinds of people; the four gaps it found are fixed. Kept open on purpose (maintainer): the client picker for anyone signed in, and the authorization list. Not covered yet: forms sent with real data. **To do, for Dillan:** the bug sweep, run overnight with the prompt in `bug-sweep-prompt.md`: every page opened as an officer, a member and a client, in light and dark mode at desktop and phone width (`tools/checks/check_page.py`), with what breaks reported or fixed.
+- An audit for permission problems and bugs across the site. Permissions, first pass done 2026-12-16 (3da99f58): every non-admin URL opened by GET and an empty POST as five kinds of people; the four gaps it found are fixed. Kept open on purpose (maintainer): the client picker for anyone signed in, and the authorization list. Not covered yet: forms sent with real data. The bug sweep ran on 2026-12-16 and 17 with the prompt in `bug-sweep-prompt.md`; its fixes, and the answers to its questions, are in `bug-sweep.md` and wait for review.
 - Small leftovers: none left from the 2026-12-16 review (the help texts, the flaky import test and the autocomplete's dropdown were fixed).
 - The meeting types menu and meetings on the public calendar (`calendars.md`, Phase 10, built 2026-12-16).
-- Possibly the email revamp (`emails.md`).
+- The email refresh, Phase 1 only: the new look (`emails.md`). The editable letters come after the deploy.
 
 ## Stage 2: on the development server
 - Set the server up like production: SSO, email, cron, the static website, private files.
@@ -34,7 +34,9 @@ These need working out; each may become a plan of its own.
 - **Event files move to the private folder**: `private_files copy`, `check` and `delete-public` (`docs/develop/deploy.rst`).
 - **The cron job for the scheduled jobs** (`docs/develop/deploy.rst`).
 - **The static website**: its `claudes-plan` branch merged.
+- **Review and update the words of every email** with the officers they belong to, using the preview under People, *Emails* (`emails.md`, Follow-ups; decided 2026-12-17 to settle before the deploy). Phase 1 changed the look, not the words. The new words go into the templates and code, so they ship with the release.
 - **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: billing is frozen in production, the Treasurer sends the database file, a copy is migrated to the release and exported, and the file is imported into production with the laptop's billing taking precedence. The laptop needs no new code (it is at `079f7100`, and a copy migrates cleanly). **Still to settle before the move:** which side's billing is right. The maintainer thinks production's bills may be accurate and only the laptop's ledger; to decide with the Treasurer and Dillan (`finance-books-transfer.md`, "Open"). Leaving out `--take-billing` keeps production's bills.
+- **CI on MariaDB 10.5** (decided 2026-12-17): run the test suite on what production runs, beside SQLite. `.github/workflows/django-ci.yml` has the other checks.
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)
@@ -45,6 +47,10 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.
 - Dead code, third-party leftovers (`dead-code-cleanup.md`, Phase 4, decided 2026-12-16 for after the deploy): django-watson and `rest_framework.authtoken`, with `migrate watson zero` and `migrate authtoken zero` on production before the apps leave `INSTALLED_APPS`.
 - **Sort the clients** (decided 2026-12-16: on production, by hand, only archiving and recategorising; no merging). In the admin's client list (*Events* > *Clients*), filter by category or archived, set each row's category from its drop-down and press *Save* once for the page, and archive with the *Archive* action on the ticked rows.
+- **Empty the clients' phone numbers that are only "("** (61 on the local copy, left by an old input mask; decided 2026-12-17), while sorting them.
+- **Run `close_finished_events --dry-run`, then without it** (`events-overhaul.md`, M12), and then delete the command and its test.
+- Take `CCC_PASS` out of the server's `.env`: nothing reads it any more.
+- Give the AHP group the Film permissions (`view_film`, `add_film`, `change_film`, `delete_film`) in the admin (`films.md`, F11), once Films are built. `view_film` is the one that opens the tab and a film's page; without it every save ends on a refusal.
 - Remove the books transfer (`finance-books-transfer.md`, "a one-time move, then removed"): its code, pages, command, tests, docs, and `BooksTransfer` by a new migration.
 - Delete the files left in the media folders that no row points at, left behind by older code: `private_files orphans` lists them; look through the list, then delete.
 - Move the events that book a projection service to the Movie kind, only the ones a person marks as movies: some, such as a movie on the quad, are Events on purpose and stay Events (`projection-by-kind.md`, After the deploy). Until then they show as Event Production.

@@ -26,7 +26,7 @@ from events.models import BaseEvent, Discount, Event2019, EventGroup, EventKind,
 from events.tell import later, slack
 from events.views.flow import check_can_view
 from finance.billing import sync_lnl_own
-from helpers.revision import set_revision_comment
+from helpers.revision import changed_labels, set_revision_comment
 from slack.views import event_edited_notification
 
 
@@ -69,6 +69,8 @@ def _edit(request, event):
     # Who is emailed goes by the event as it was: one that stops being a test, or loses its projection, still tells who it did.
     was_test, had_projection = event.is_test, event.has_projection
     form = form_class(data=request.POST, request_user=request.user, instance=event)
+    if all(field.disabled for field in form.fields.values()):
+        raise PermissionDenied  # they may only read it, so there is nothing to save and nobody to tell
     if not form.is_valid():
         return _page(request, form, event)
     set_revision_comment('Edited', form)
@@ -80,7 +82,7 @@ def _edit(request, event):
         join(event, event.group, request.user, keep_place='location' in form.changed_data)
     sync_lnl_own(event, request.user)
     if not was_test:
-        tell_of_edit(event, request.user, form.changed_data, had_projection)
+        tell_of_edit(event, request.user, form.changed_data, had_projection, changed_labels(form))
     return _done(request, form, event)
 
 
@@ -179,9 +181,10 @@ def _onward(request, event, then):
     return event.get_absolute_url()
 
 
-def tell_of_edit(event, editor, changed, had_projection):
+def tell_of_edit(event, editor, changed, had_projection, labels):
     """After an edit (here, or the services page with ``changed`` of ``['services']``): email the VP, the Head Projectionist if it is or was a movie, the Treasurer once it is reviewed, and tell each
-    crew chief who asked to hear about one of the fields that changed, by email, Slack or both."""
+    crew chief who asked to hear about one of the fields that changed, by email, Slack or both. ``labels`` is what the
+    message calls those fields."""
     bcc = [settings.EMAIL_TARGET_VP_DB]
     if had_projection or event.has_projection:
         bcc.append(settings.EMAIL_TARGET_HP)
@@ -191,7 +194,7 @@ def tell_of_edit(event, editor, changed, had_projection):
             bcc.append(lead.email)
         if 'slack' in methods:
             later(lambda lead=lead: slack(lead, "%s was just edited" % event.event_name,
-                                          content=event_edited_notification(event, editor, changed)))
+                                          content=event_edited_notification(event, editor, labels)))
     subject, when = "Event edited", ""
     if event.reviewed:
         subject, when = "Reviewed event edited", " after the event was reviewed for billing"
@@ -199,8 +202,8 @@ def tell_of_edit(event, editor, changed, had_projection):
     elif event.approved:
         subject, when = "Confirmed event edited", " after the event was confirmed"
     body = "The following event was edited by %s%s." % (editor.get_full_name(), when)
-    if changed:
-        body += "\nFields changed: " + ", ".join(changed)
+    if labels:
+        body += "\nFields changed: " + ", ".join(labels)
     to = [editor.email] if editor.email and 'email' in clear_to_send(editor, editor, changed) else []
     later(lambda: EventEmailGenerator(event=event, subject=subject, to_emails=to, body=body, bcc=bcc).send())
 

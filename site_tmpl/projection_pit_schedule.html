@@ -24,18 +24,18 @@
 							<td colspan="4">There are currently no PITs scheduled</td>
 						</tr>
 						{% endif %}
-						{% for request in approved %}
+						{% for pit in approved %}
 						<tr>
-							<td>{{ request.projectionist }}</td>
-							<td>{{ request.level }}</td>
-                            <td>{{ request.scheduled_for }}</td>
+							<td>{{ pit.projectionist }}</td>
+							<td>{{ pit.level }}</td>
+                            <td>{{ pit.scheduled_for }}</td>
 							<td>
-                                <form class="d-inline" action="{% url 'projection:pit-complete' request.id %}" method="post">
+                                <form class="d-inline" action="{% url 'projection:pit-complete' pit.id %}" method="post">
                                     {% csrf_token %}
                                     <button class="btn btn-primary" type="submit">Complete</button>
                                 </form>
-                                <a href="{% url "projection:manage-request" request.id %}" class="btn btn-outline-secondary">Modify</a>
-                                <a href="{% url "projection:cancel-request" request.id %}" class="btn btn-outline-secondary">Cancel</a>
+                                <a href="{% url "projection:manage-request" pit.id %}" class="btn btn-outline-secondary">Modify</a>
+                                <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a>
                             </td>
 						</tr>
 						{% endfor %}
@@ -58,14 +58,14 @@
 							<td colspan="5">There are currently no new PIT requests to review</td>
 						</tr>
 						{% endif %}
-						{% for request in pending %}
+						{% for pit in pending %}
 						<tr>
-							<td>{{ request.projectionist }}</td>
-							<td>{{ request.level }}</td>
-                            <td>{{ request.scheduled_for|or_dash }}</td>
-                            <td>{{ request.requested_on }}</td>
-							<td><a href="{% url "projection:manage-request" request.id %}" class="btn btn-primary">Review</a>
-                            <a href="{% url "projection:cancel-request" request.id %}" class="btn btn-outline-secondary">Cancel</a></td>
+							<td>{{ pit.projectionist }}</td>
+							<td>{{ pit.level }}</td>
+                            <td>{{ pit.scheduled_for|or_dash }}</td>
+                            <td>{{ pit.requested_on }}</td>
+							<td><a href="{% url "projection:manage-request" pit.id %}" class="btn btn-primary">Review</a>
+                            <a href="{% url "projection:cancel-request" pit.id %}" class="btn btn-outline-secondary">Cancel</a></td>
 						</tr>
 						{% endfor %}
 					</table>

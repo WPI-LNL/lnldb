@@ -139,8 +139,17 @@ class EventKind(models.Model):
         return self.name
 
     def clean(self):
-        if self.purpose and EventKind.objects.filter(purpose=self.purpose).exclude(pk=self.pk).exists():
-            raise ValidationError({'purpose': 'Another kind is already used for this.'})
+        had = EventKind.objects.filter(pk=self.pk).values_list('purpose', flat=True).first()
+        if had and had != self.purpose:
+            raise ValidationError({'purpose': 'One kind has to have "%s". Choose it on the kind that should have it, '
+                                              'and it moves there from this one.' % self.Purpose(had).label})
+
+    def save(self, *args, **kwargs):
+        """One kind for each purpose: giving it to this one takes it from whichever had it."""
+        with transaction.atomic():
+            if self.purpose:
+                EventKind.objects.filter(purpose=self.purpose).exclude(pk=self.pk).update(purpose='')
+            super().save(*args, **kwargs)
 
     @classmethod
     def for_purpose(cls, purpose):
@@ -524,12 +533,9 @@ class BaseEvent(PolymorphicModel):
         """Calendar description: the clients, the crew chiefs and their services, and the first 50 characters of
         the description."""
         desc = ""
-        desc += "Requested by "
         orgs = self.org.all()
-        if len(orgs) > 0:
-            for org in orgs:
-                desc += org.name + ", "
-            desc = desc[:-2] + ".\n"  # replaces the last ", " with a full stop
+        if orgs:
+            desc += "Requested by %s.\n" % ", ".join(org.name for org in orgs)
         if self.chiefs:
             desc += "Crew Chiefs: %s.\n" % ", ".join(
                 chief.person.get_full_name() + (" [%s]" % chief.departments if chief.areas.all() else "")
@@ -640,32 +646,9 @@ class BaseEvent(PolymorphicModel):
             return self.billing_org
 
     @property
-    def last_billed(self):
-        """Date of the newest bill, or of the newest multi-bill if the event has no bill of its own."""
-        if self.billings.exists():
-            return self.billings.order_by('-date_billed').first().date_billed
-        elif self.multibillings.exists():
-            return self.multibillings.order_by('-date_billed').first().date_billed
-
-    @property
     def last_bill(self):
         """The newest bill of the event's own (multi-bills not included)."""
         return self.billings.order_by('-date_billed').first()
-
-    @property
-    def times_billed(self):
-        """Bills plus multi-bills that include this event."""
-        return self.billings.count() + self.multibillings.count()
-
-    @property
-    def last_paid(self):
-        """Date the newest paid bill was paid, falling back to multi-bills."""
-        paid_bills = self.billings.filter(date_paid__isnull=False)
-        if paid_bills.exists():
-            return paid_bills.order_by('-date_paid').first().date_paid
-        paid_multibills = self.multibillings.filter(date_paid__isnull=False)
-        if paid_multibills.exists():
-            return paid_multibills.order_by('-date_paid').first().date_paid
 
     @property
     def term(self):
@@ -851,7 +834,7 @@ class Event(BaseEvent):
             foo.append({"i": "bi bi-volume-up", "title": "sound"})
         if self.projection:
             foo.append({"i": "bi bi-film", "title": "projection"})
-        if self.otherservices:
+        if self.otherservices.all():
             foo.append({"i": "bi bi-list-task", "title": "other services"})
         return foo
 
@@ -1839,12 +1822,6 @@ class CCReport(models.Model):
     def about(self):
         """The event or group it is for."""
         return self.event or self.group
-
-    @property
-    def pretty_cat_list(self):
-        """The report's service categories, comma-separated."""
-        return ", ".join([x.name for x in self.for_service_cat.all()])
-
 
 class CrewNote(models.Model):
     """Something a crew member wants remembered about an event: what broke, what to bring next time. Never required."""

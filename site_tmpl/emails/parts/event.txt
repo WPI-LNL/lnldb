@@ -1,0 +1,8 @@
+{% load lnldb_tags %}{% autoescape off %}{{ event.event_name }}
+{% if event.location %}{{ event.location }}
+{% endif %}{{ event.datetime_nice }}
+{% if event.datetime_setup_complete %}Set up by {{ event.datetime_setup_complete|when }}
+{% endif %}{% for part in event.occurrences.all %}{{ part.name }}: {{ part.start|when }}
+{% endfor %}{% if event.service_categories %}Services: {{ event.service_categories }}
+{% endif %}{% if client and event.org_to_be_billed %}Billed to: {{ event.org_to_be_billed }}
+{% endif %}See the event: {% get_base_url %}{% url 'events:detail' event.id %}{% endautoescape %}

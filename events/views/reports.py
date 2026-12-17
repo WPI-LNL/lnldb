@@ -7,6 +7,7 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.views.generic import DeleteView
 
@@ -169,6 +170,7 @@ def _reminding(request, id):
 
 
 @login_required
+@require_POST
 def reviewremind(request, id, uid):
     """ Remind one crew chief of their report and their crew's hours """
     event, away = _reminding(request, id)
@@ -187,6 +189,7 @@ def reviewremind(request, id, uid):
 
 
 @login_required
+@require_POST
 def remindall(request, id):
     """ Remind every crew chief who still owes this event a report """
     event, away = _reminding(request, id)

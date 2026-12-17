@@ -94,7 +94,7 @@ def _audit_trail(instance, limit=50):
     Reversion stores a full field snapshot per revision, so the trail is built
     by diffing consecutive versions and reporting only what actually moved.
     """
-    versions = list(Version.objects.get_for_object(instance)[:limit])
+    versions = list(Version.objects.get_for_object(instance).select_related('revision__user')[:limit])
     entries = []
     # Keyed by *attname* as well as name: reversion snapshots a foreign key as
     # ``lnl_spend_category_id``, so a map keyed only by ``lnl_spend_category``

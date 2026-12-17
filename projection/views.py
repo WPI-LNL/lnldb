@@ -6,6 +6,7 @@ from crispy_forms.layout import Submit
 from django.contrib import messages
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.conf import settings
 from django.forms.formsets import formset_factory
@@ -21,6 +22,7 @@ from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBa
 from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
 from emails.generators import GenericEmailGenerator
 from events.models import BaseEvent, HAS_PROJECTION, Program
+from events.tell import later
 from events.views.list import paginate_helper
 from events.visibility import visible_to
 
@@ -244,16 +246,15 @@ def bulk_projection(request):
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)
 
-        else:
-            context['form'] = filled
-            return render(request, "form_crispy.html", context)
+        context['form'] = filled  # again, with its errors
     else:
-        context['msg'] = "Bulk movie addition: choose each film"
         context['form'] = formset(initial=weeks)
-        context['helper'] = DateEntryFormSetBase().helper
-        context['helper'].add_input(Submit('submit', 'Add the movies'))
-
-        return render(request, "form_crispy.html", context)
+    context['msg'] = "Bulk movie addition: choose each film"
+    context['sub'] = ("Type a film already in Film showings to use it, or a new title, such as Jaws (35mm), to make one. "
+                      "Type TBD when the film isn't chosen yet. A week left empty makes nothing.")
+    context['helper'] = DateEntryFormSetBase().helper
+    context['helper'].add_input(Submit('submit', 'Add the movies'))
+    return render(request, "form_crispy.html", context)
 
 
 def send_request_notification(form, update=False):
@@ -265,17 +266,11 @@ def send_request_notification(form, update=False):
         requested_date = "None"
     else:
         requested_date = requested_date.strftime('%b %d, %Y, %I:%M %p')
-    message_context = {'CUSTOM_URL': True}
-    message = "<strong>Projectionist:</strong> " + name + "<br><strong>PIT Level:</strong> " + \
-              pit + "<br><strong>Requested Date:</strong> " + requested_date + \
-              "<br><br><a href='https://lnl.wpi.edu" + reverse("projection:pit-schedule") + "'>Review</a>"
-    if update:
-        email = GenericEmailGenerator(subject="PIT Request Updated", to_emails=settings.EMAIL_TARGET_HP, body=message,
-                                      context=message_context)
-    else:
-        email = GenericEmailGenerator(subject="New PIT Request", to_emails=settings.EMAIL_TARGET_HP, body=message,
-                                      context=message_context)
-    email.send()
+    message = "Projectionist: %s\nPIT level: %s\nRequested date: %s\n\nReview it at https://lnl.wpi.edu%s" % (
+        name, pit, requested_date, reverse("projection:pit-schedule"))
+    email = GenericEmailGenerator(subject="PIT Request Updated" if update else "New PIT Request",
+                                  to_emails=settings.EMAIL_TARGET_HP, body=message)
+    later(email.send)
 
 
 class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
@@ -329,10 +324,8 @@ def pit_complete(request, id):
     """ Mark a PIT as complete """
     pit = get_object_or_404(PitRequest, pk=id)
 
-    # Add the PIT to the user's record automatically
-    try:
-        PitInstance.objects.get(projectionist=pit.projectionist, pit_level=pit.level)
-    except PitInstance.DoesNotExist:
+    # Add the PIT to the user's record automatically. One taken away before counts again, and bulk entry can have made two
+    if not PitInstance.objects.filter(projectionist=pit.projectionist, pit_level=pit.level).update(valid=True):
         PitInstance.objects.create(projectionist=pit.projectionist, pit_level=pit.level, created_on=pit.scheduled_for)
 
     pit.delete()
@@ -340,12 +333,23 @@ def pit_complete(request, id):
     return HttpResponseRedirect(reverse('projection:pit-schedule'))
 
 
+def check_can_change_request(user, pit_request):
+    """Refuse (403) anyone but the person who asked and whoever manages PITs."""
+    if pit_request.projectionist.user != user and not user.has_perm('projection.edit_pits'):
+        raise PermissionDenied
+
+
 class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
-    """ Cancel a PIT request """
+    """ Cancel a PIT request: your own, or anyone's for whoever manages PITs """
     model = PitRequest
     template_name = "form_cancel_request.html"
     msg = "Cancelled PIT Request"
     perms = 'projection.view_pits'
+
+    def get_object(self, *args, **kwargs):
+        pit_request = super(CancelPITRequest, self).get_object(*args, **kwargs)
+        check_can_change_request(self.request.user, pit_request)
+        return pit_request
 
     def get_success_url(self):
         if self.request.user.has_perm('projection.edit_pits', self):
@@ -357,8 +361,9 @@ class CancelPITRequest(LoginRequiredMixin, HasPermMixin, DeleteView):
 @login_required
 @permission_required('projection.view_pits', raise_exception=True)
 def pit_request_update(request, id):
-    """ Edit a PIT request (accessible by trainee) """
+    """ Edit a PIT request (accessible by the trainee who asked) """
     pit_request = get_object_or_404(PitRequest, pk=id)
+    check_can_change_request(request.user, pit_request)
 
     context = {'title': "Update PIT request"}
 
@@ -396,17 +401,15 @@ def manage_pit_request(request, id):
             user = form.instance.projectionist.user.email
             pit = form.instance.level.name_long
             requested_date = form.instance.scheduled_for.strftime('%b %d, %Y at %I:%M %p')
-            message_context = {'CUSTOM_URL': True}
-            message = "Your PIT request has been approved! You're now scheduled to get " + pit + " on <strong>" + \
-                      requested_date + "</strong>. In the event that you need to reschedule or cancel this " \
-                                       "appointment, please use the links below.<br><br><a href='https://lnl.wpi.edu"\
-                      + reverse("projection:edit-request", args=[id]) + \
-                      "'>Reschedule</a><br><a href='https://lnl.wpi.edu" + \
-                      reverse("projection:cancel-request", args=[id]) + "'>Cancel</a>"
+            message = ("Your PIT request has been approved! You're now scheduled to get %s on %s. If you need to "
+                       "reschedule or cancel, use these links.\n\nReschedule: https://lnl.wpi.edu%s\n"
+                       "Cancel: https://lnl.wpi.edu%s" % (pit, requested_date,
+                                                          reverse("projection:edit-request", args=[id]),
+                                                          reverse("projection:cancel-request", args=[id])))
             email = GenericEmailGenerator(to_emails=user, subject="PIT Scheduled", body=message,
-                                          context=message_context, reply_to=[settings.EMAIL_TARGET_HP])
+                                          reply_to=[settings.EMAIL_TARGET_HP])
             if form.instance.approved is True:
-                email.send()
+                later(email.send)
             return HttpResponseRedirect(reverse("projection:pit-schedule"))
         else:
             context['form'] = form

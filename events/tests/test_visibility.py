@@ -129,9 +129,20 @@ class NewEventTests(TestCase):
 class KindBoxTests(TestCase):
     """ The boxes on a kind, where each one is read. """
 
-    def test_only_one_kind_per_purpose(self):
-        with self.assertRaises(ValidationError):
-            EventKind(name='Show', purpose='default').full_clean()
+    def test_giving_a_kind_a_purpose_takes_it_from_the_one_that_had_it(self):
+        show = EventKind(name='Show', purpose='default')
+        show.full_clean()
+        show.save()
+        self.assertEqual(list(EventKind.objects.filter(purpose='default')), [show])
+        self.assertEqual(EventKind.for_purpose('default'), show)
+
+    def test_a_purpose_cannot_be_left_with_no_kind(self):
+        """ New event is an error page with no kind to start as. """
+        for purpose in ('', 'test'):
+            default = EventKind.for_purpose('default')
+            default.purpose = purpose
+            with self.assertRaisesMessage(ValidationError, 'it moves there from this one'):
+                default.full_clean()
 
     def test_a_kind_with_no_crew_never_needs_a_chief(self):
         for name, wanted in (('Event', True), ('Rental', False)):

@@ -52,6 +52,7 @@ Events
     events/checkin
     events/event-details
     events/bulk-projection
+    events/films
     events/cc-report
     events/event-attachments
     events/statuses

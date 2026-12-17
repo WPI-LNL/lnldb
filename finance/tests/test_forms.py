@@ -1509,6 +1509,17 @@ class SeededChartOfAccountsTests(TestCase):
                                  "%s would fill the form in from a name or a memo" % rule)
 
 
+class WholeWordRuleTests(TestCase):
+    """ A rule that "Contains the whole word" matches the word and its plural, and no longer word that starts with it. """
+
+    def test_the_word_and_its_plural(self):
+        for pattern, memo, found in (('cab', 'Cab to the venue', True), ('cab', 'Two cabs', True), ('cab', 'XLR cable', False),
+                                     ('gel', 'Angela', False), ('lens', 'New lenses', True), ('box', 'Boxes', True),
+                                     ('1/4"', 'Stereo 1/4" cable', True), ('gaff tape', 'black gaff tape, 2 rolls', True)):
+            rule = SuggestionRule(match_field='memo', match_mode=SuggestionRule.WORD, pattern=pattern)
+            self.assertEqual(rule.matches(WorkdayTransaction(memo=memo)), found, (pattern, memo))
+
+
 class WorkdayFundCodeTests(TestCase):
     """
     Which Workday Fund code means which LNL bucket used to be an ``if '810' in
@@ -1534,6 +1545,11 @@ class WorkdayFundCodeTests(TestCase):
     def test_an_unconfigured_code_finds_nothing(self):
         self.assertIsNone(fund_source_for_workday_fund('999-FD Something'))
         self.assertIsNone(fund_source_for_workday_fund(''))
+
+    def test_a_code_inside_a_longer_number_is_another_fund(self):
+        self.assertIsNone(fund_source_for_workday_fund('9220 Other'))
+        self.assertIsNone(fund_source_for_workday_fund('2201-FD Gift'))
+        self.assertEqual(fund_source_for_workday_fund('220'), fund('legacy'))
 
     def test_a_treasurer_can_repoint_a_code_without_a_deploy(self):
         FundSource.objects.filter(slug='legacy').update(workday_fund_codes='')

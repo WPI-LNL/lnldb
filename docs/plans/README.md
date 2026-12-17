@@ -4,14 +4,13 @@ One file per large change: what was asked, the decisions made and why, the phase
 
 A finished plan stays here as the record of why things are the way they are. Mark it done in its status line, with the commits, and move its row to Done below.
 
-Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-16). It reaches production in one deploy, which `deploy.md` plans.
+Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-16), apart from the bug sweep's fixes on `bug-sweep`. It reaches production in one deploy, which `deploy.md` plans.
 
 ## Under way
 
 | Plan | What it is | Where it stands |
 |---|---|---|
-| [deploy.md](deploy.md) | The road map from `claudes-plan` to production: polish, a test server like production, the work before the deploy (collapsed migrations, reference data out of migrations, fixtures, clients, files, cron, the static website, the finance books), the checks on the day, and the cleanup after | Stage 1 under way: review and the first permission pass done, past terms loaded; the bug sweep still to run |
-| [bug-sweep-prompt.md](bug-sweep-prompt.md) | The prompt for an overnight agent run that hunts bugs and security problems before the deploy, fixes only what is straightforward on a `bug-sweep` branch, and saves anything ambiguous as a question | Written 2026-12-16; for Dillan to run |
+| [deploy.md](deploy.md) | The road map from `claudes-plan` to production: polish, a test server like production, the work before the deploy (collapsed migrations, reference data out of migrations, fixtures, clients, files, cron, the static website, the finance books), the checks on the day, and the cleanup after | Stage 1 under way: review and the first permission pass done, past terms loaded, the bug sweep run (its fixes wait for review) |
 | [finance-books-transfer.md](finance-books-transfer.md) | Export the finance books as a zip of CSV files and import them into empty books from the Django admin, with a format kept apart from the models so old files keep loading | Phases 1 to 4 built (4 is the cut-over where the laptop's billing wins). To settle with the Treasurer and Dillan: whether production's bills are the right ones. Then a rehearsal on a MariaDB copy of production; the feature is removed after the deploy |
 | [projection-by-kind.md](projection-by-kind.md) | Every movie is projection and only movies, so the purple bar, the partition, the Projection tab and the Head Projectionist's emails follow the kind, not the services | Phase 1 done and reviewed 2026-12-16; moving events that book projection to Movie runs after the deploy |
 | [dead-code-cleanup.md](dead-code-cleanup.md) | Remove Spotify, the API token flow, `acct`, the workorder wizard back end, the old event search, the Heroku files and the `pages` app; later watson | Phases 1, 2, 5 and 6 done and reviewed 2026-12-16. Phases 3 and 7 (deleting the empty `spotify` and `pages` apps) wait for production's migrations; 4 (watson and `authtoken`) runs after the deploy |
@@ -22,7 +21,9 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 
 | Plan | What it is | Where it stands |
 |---|---|---|
-| [emails.md](emails.md) | Every email on one refreshed base (the same black and yellow, inline styles, no outside images, real text parts), and the letters edited on the site by their officers with a preview, a test send and history | Plan only |
+| [bug-sweep.md](bug-sweep.md) | The results of the overnight bug and security sweep before the deploy (its prompt is [bug-sweep-prompt.md](bug-sweep-prompt.md)): what was fixed and how each fix was proved, the maintainer's answers to its 20 questions, and what was left alone. Security findings are in a private file kept out of git | Run 2026-12-16 and 17, again over `claudes-plan` once that was merged in, and the answers built. On `bug-sweep` |
+| [films.md](films.md) | A Film record for each film (title, year, format, poster, blurb, runtime, rating, presents line, Advertise), any event attached as a showing with its MyWPI link, and a public `/movies` page of the advertised films and their showings, back through past terms | Phases 1 to 3 built 2026-12-17 |
+| [emails.md](emails.md) | Every email on one refreshed base (the same black and yellow, inline styles, no outside images, real text parts), and the letters edited on the site by their officers with a preview, a test send and history | Phase 1 (the new look) built 2026-12-17; it goes out with the deploy, and Phases 2 and 3 come after it |
 | [event-analytics.md](event-analytics.md) | A new `analytics` app that shows how LNL is doing in charts: one page and four charts first (events by term, this term against last year, services, clients), then one chart at a time from a backlog. A larger earlier version on `origin/event-analytics` was never merged and is kept as a source of parts | Rewritten 2026-12-16 for `claudes-plan`; plan only |
 | [dev-data.md](dev-data.md) | Retire the fixture files: groups and permissions in migrations, the club's lists exported from production through an allow-list script and a repo skill, and one `devdata` command, kept current by tests | Plan only |
 

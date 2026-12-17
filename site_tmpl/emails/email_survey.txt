@@ -1,17 +1,8 @@
-{% load tz %}
-{% load lnldb_tags %}
-{{ subject }}
+{% load lnldb_tags %}{% autoescape off %}{{ subject }}
 
-Thank you for choosing WPI Lens and Lights! We recently provided services for {{ event.event_name }} and would love to hear about your experience working with us. If you have a moment, please consider taking a short survey to let us know how we did. The survey should take no more than 5 minutes and your response will help us understand how we can improve our services in the future.
+Thank you for choosing WPI Lens and Lights! We recently provided services for {{ event.event_name }} and would love to hear how it went. The survey takes about five minutes, and your answers help us do better next time.
 
-Take the survey here:
-{% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
+Take the survey: {% get_base_url %}{% url 'my:post-event-survey' event.pk %}?key={{ survey_key }}
 
-{{ event.event_name }}
-Location: {{ event.location }}
-{% if event.time_unknown %}When: {{ event.datetime_nice }}{% else %}Start: {{ event.datetime_start }}
-End: {{ event.datetime_end }}{% endif %}
-Services: {{ event.service_categories }}
-Organization to be billed: {{ event.org_to_be_billed }}
-
-You can find the full details for this event at {% get_base_url %}{% url 'events:detail' event.id %}.
+{% include "emails/parts/event.txt" with client=True %}
+{% endautoescape %}

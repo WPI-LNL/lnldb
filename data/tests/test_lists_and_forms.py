@@ -11,9 +11,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import Category
-from events.tests.generators import (LeadFactory, Event2019Factory, EventFactory, LocationFactory,
-                                     ServiceFactory, UserFactory)
+from events.tests.generators import LeadFactory, Event2019Factory, UserFactory
 from meetings.models import Meeting, MeetingType
 
 from .util import ViewTestCase

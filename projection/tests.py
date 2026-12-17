@@ -395,7 +395,7 @@ class ProjViewTest(ViewTestCase):
 
         # Check that event was automatically approved
         movie = Event2019.objects.get(
-            event_name="Test Movie",
+            event_name="LNL Presents: Test Movie #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertTrue(movie.approved)
@@ -412,7 +412,7 @@ class ProjViewTest(ViewTestCase):
 
         # Check for both saturday and sunday events in output
         self.assertTrue(Event2019.objects.filter(
-            event_name="Test Movie",
+            event_name="LNL Presents: Test Movie #2",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 5),
                                                                          datetime.time(20)))).exists())
 
@@ -423,7 +423,7 @@ class ProjViewTest(ViewTestCase):
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         movie = Event2019.objects.get(
-            event_name="Test Movie 3",
+            event_name="LNL Presents: Test Movie 3 #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertFalse(movie.approved)
@@ -437,7 +437,7 @@ class ProjViewTest(ViewTestCase):
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
         movie = Event2019.objects.get(
-            event_name="Test Movie 2",
+            event_name="LNL Presents: Test Movie 2 #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
         self.assertFalse(movie.approved)
@@ -613,6 +613,24 @@ class ProjViewTest(ViewTestCase):
         self.assertRedirects(self.client.post(reverse("projection:manage-request", args=[request.pk]), valid_data),
                              reverse("projection:pit-schedule"))
 
+    def test_a_pit_request_is_its_own_persons_and_only_the_hp_approves(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        level = models.PITLevel.objects.create(name_short="P1", name_long="PIT1", ordering=1)
+        other = models.Projectionist.objects.create(user=UserFactory.create(password="123"))
+        theirs = models.PitRequest.objects.create(projectionist=other, level=level)
+        data = {'main-level': level.pk, 'main-approved': 'on'}
+        for name in ('edit-request', 'cancel-request'):
+            self.assertOk(self.client.get(reverse('projection:' + name, args=[theirs.pk])), 403)
+            self.assertOk(self.client.post(reverse('projection:' + name, args=[theirs.pk]), data), 403)
+        self.client.post(reverse('projection:pit-request'), {'level': level.pk, 'approved': 'on'})
+        mine = models.PitRequest.objects.get(projectionist__user=self.user)
+        self.assertFalse(mine.approved)
+        self.client.post(reverse('projection:edit-request', args=[mine.pk]), data)
+        mine.refresh_from_db()
+        self.assertFalse(mine.approved)
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        self.assertOk(self.client.get(reverse('projection:edit-request', args=[theirs.pk])))
+
     def test_cancel_pit_request(self):
         projectionist = models.Projectionist(user=self.user)
         projectionist.save()
@@ -640,6 +658,18 @@ class ProjViewTest(ViewTestCase):
 
         self.assertRedirects(self.client.post(reverse("projection:cancel-request", args=[2])),
                              reverse("projection:pit-schedule"))
+
+    def test_completing_a_pit_they_have_rows_for_already(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='edit_pits'))
+        person = models.Projectionist.objects.create(user=self.user)
+        level = models.PITLevel.objects.create(name_short="P2", name_long="PIT2", ordering=1)
+        for rows in (1, 2):  # taken away once, then passed twice over
+            models.PitInstance.objects.create(projectionist=person, pit_level=level, valid=False,
+                                              created_on=timezone.now())
+            request = models.PitRequest.objects.create(projectionist=person, level=level)
+            self.assertRedirects(self.client.post(reverse('projection:pit-complete', args=[request.pk])),
+                                 reverse('projection:pit-schedule'))
+            self.assertEqual(list(models.PitInstance.objects.values_list('valid', flat=True)), [True] * rows)
 
     def test_mark_pit_complete(self):
         projectionist = models.Projectionist(user=self.user)

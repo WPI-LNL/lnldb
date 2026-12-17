@@ -15,7 +15,7 @@ import json
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from events.models import BaseEvent, Location, Organization
@@ -37,6 +37,7 @@ def api_row(source_id=1, name='BRASA Carnival C26', location='Odeum'):
     }
 
 
+@override_settings(DEBUG=True)  # it refuses to run on a server
 class ImportFromApiShapeTests(TestCase):
     """ The default path: public API records, written through ``--file``. """
 
@@ -106,6 +107,7 @@ class ImportFromApiShapeTests(TestCase):
             call_command('import_real_events', file=path, user='nobody', verbosity=0)
 
 
+@override_settings(DEBUG=True)  # it refuses to run on a server
 class ImportFromDumpdataTests(TestCase):
     """ The richer path, and the privacy rules that come with it. """
 
@@ -188,6 +190,7 @@ class ImportFromDumpdataTests(TestCase):
             self._run(child_only)
 
 
+@override_settings(DEBUG=True)  # it refuses to run on a server
 class ClearTests(TestCase):
     """ ``--clear``, and the one thing it must refuse to delete. """
 
@@ -238,3 +241,11 @@ class ClearTests(TestCase):
             internal_notes__contains=IMPORT_MARKER).count(), 2)
         self.assertEqual(Organization.objects.filter(
             notes__contains=IMPORT_MARKER).count(), 0)
+
+
+class OnAServerTests(TestCase):
+    """ Run on production it would copy its own public events back into it. """
+
+    def test_it_refuses_with_debug_off(self):
+        with self.assertRaisesMessage(CommandError, 'DEBUG is off'):
+            call_command('import_real_events', clear=True, verbosity=0)

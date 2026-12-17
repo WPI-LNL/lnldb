@@ -53,6 +53,7 @@ class LaptopTestCase(ViewTestCase):
         resp = self.client.get(url)
         self.assertOk(resp)
         self.assertContains(resp, "User")
+        self.assertIn('no-store', resp.headers['Cache-Control'])  # the Back button must not show it again, unlogged
         # Every lookup is logged
         retrieval = models.LaptopPasswordRetrieval.objects.get()
         self.assertEqual((retrieval.laptop, retrieval.user, retrieval.admin), (self.laptop, self.user, False))
@@ -67,4 +68,5 @@ class LaptopTestCase(ViewTestCase):
         resp = self.client.get(url)
         self.assertOk(resp)
         self.assertContains(resp, "Admin")
+        self.assertIn('no-store', resp.headers['Cache-Control'])
         self.assertTrue(models.LaptopPasswordRetrieval.objects.get().admin)

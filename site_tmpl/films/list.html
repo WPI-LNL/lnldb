@@ -1,0 +1,41 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    Every film (projection.film_views.film_list): those still to show and the newest first. A film is what is shown;
+    its showings can be events of any kind, so this list carries no Projection bar.
+{% endcomment %}
+{% block title %}Film showings | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Film showings{% endblock %}
+{% block page_sub %}{% if films %}{{ films.paginator.count }} film{{ films.paginator.count|pluralize }}. Those ticked to advertise are on the public movies page.{% endif %}{% endblock %}
+{% block page %}
+{% if not films %}
+    <p class="lnl-empty-state">No films yet.{% if perms.projection.add_film %} <a href="{% url 'projection:film-new' %}">Add one</a>, or start one from a movie's page.{% endif %}</p>
+{% else %}
+<div class="lnl-table-wrap">
+    <table class="table lnl-table lnl-stack-table align-middle">
+        <thead>
+            <tr>
+                <th scope="col"><span class="visually-hidden">Poster</span></th>
+                <th scope="col">Film</th>
+                <th scope="col">Presents</th>
+                <th scope="col">Showings</th>
+                <th scope="col">Shown</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for film in films %}
+            <tr>
+                <td class="lnl-film-thumb-cell" data-label="Poster">{% if film.poster %}<img class="lnl-film-thumb" src="{{ film.poster.url }}" alt="">{% endif %}</td>
+                <td data-label="Film"><a href="{{ film.get_absolute_url }}">{{ film }}</a>
+                    {% if film.advertised %}<span class="lnl-tag lnl-tag-info">Advertised</span>{% endif %}</td>
+                <td data-label="Presents">{{ film.presents|or_dash }}</td>
+                <td data-label="Showings">{{ film.count }}</td>
+                <td data-label="Shown">{% if film.first %}{{ film.first|day }}{% if film.last|day != film.first|day %} – {{ film.last|day }}{% endif %}{% if film.last >= now %} <span class="lnl-tag">Coming up</span>{% endif %}{% else %}{{ None|or_dash }}{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% pager films %}
+{% endif %}
+{% endblock %}

@@ -87,7 +87,7 @@ class FormInPartsPageTests(ViewTestCase):
             self.assertContains(page, 'data-section="%s"' % key)
         self.assertRegex(page.content.decode(), r'<input type="checkbox"[^>]*name="groups"')
         self.assertContains(page, 'value="Save changes"')
-        self.assertContains(page, 'Only used to text you a code that checks this number.')
+        self.assertNotContains(page, 'carrier')
         self.assertNotContains(page, 'col-lg-2')
 
 

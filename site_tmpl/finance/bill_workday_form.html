@@ -64,7 +64,7 @@
                             <dd>{% with person=item.requester %}{% if person %}{{ person.get_full_name|default:person.username }}{% if person.email %} ({{ person.email }}){% endif %}{% else %}<span class="lnl-na">—</span>{% endif %}{% endwith %}</dd>
                         {% endif %}
                     </dl>
-                    <p class="m-0 mt-2"><a href="{{ item.pdf_url }}" target="_blank">Bill PDF</a></p>
+                    <p class="m-0 mt-2"><a href="{{ item.pdf_url }}" target="_blank" rel="noopener">Bill PDF</a></p>
                 </div>
             </div>
             <div class="card">

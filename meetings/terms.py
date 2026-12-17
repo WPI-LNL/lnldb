@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from django.db.models import Count
 from django.utils import timezone
 
+from data.dates import midnight
 from events import terms
 
 #: How far ahead a term's rooms should be booked: far enough to cover A and B-Term from the start of summer, and C and
@@ -171,8 +172,8 @@ def weeks(row, today=None):
         return []
     notes = list(CalendarNote.objects.filter(start__lte=days[-1], end__gte=days[0]))
     existing = {}
-    for meeting in Meeting.objects.filter(meeting_type=row.meeting_type, datetime__date__gte=days[0],
-                                          datetime__date__lte=days[-1] + datetime.timedelta(days=1)):
+    for meeting in Meeting.objects.filter(meeting_type=row.meeting_type, datetime__gte=midnight(days[0]),
+                                          datetime__lt=midnight(days[-1] + datetime.timedelta(days=1))):
         existing.setdefault(timezone.localtime(meeting.datetime).date(), meeting)
     return [Week(day, [note for note in notes if note.start <= day <= note.end], existing.get(day), day < today)
             for day in days]
@@ -192,10 +193,11 @@ def make(row, days):
     has a meeting of that type is skipped, so sending the page twice makes nothing twice."""
     from django.db import transaction
 
-    from meetings.models import Meeting
-    taken = {week.day for week in weeks(row, today=datetime.date.min) if week.already is not None}
+    from meetings.models import Meeting, TermMeeting
     made = []
     with transaction.atomic():
+        TermMeeting.objects.select_for_update().get(pk=row.pk)  # a second click waits here, then finds them made
+        taken = {week.day for week in weeks(row, today=datetime.date.min) if week.already is not None}
         for day in sorted(set(days) - taken):
             made.append(Meeting.objects.create(
                 meeting_type=row.meeting_type, location=row.location, datetime=start_of(row, day),

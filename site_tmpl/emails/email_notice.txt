@@ -1,8 +1,11 @@
-{% load tz %}Meeting Notice for {{ object.meeting.datetime|localtime|date:"F d, Y" }}{% if object.meeting.location %} at {{ object.meeting.location }}{% endif %}
+{% load lnldb_tags %}{% autoescape off %}Meeting notice for {{ object.meeting.datetime|day }}{% if object.meeting.location %} in {{ object.meeting.location }}{% endif %}
 
 {{ object.message }}
 {% with events=object.reverse_ordered_events %}{% if events %}
 Events this week
 {% for e in events %}
-- {{ e.datetime_start|localtime|date:"D M j" }}, {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|localtime|time:"g:i A" }} to {{ e.datetime_end|localtime|time:"g:i A" }}{% endif %}: {{ e.event_name }} at {{ e.location }}{% if e.service_categories %} ({{ e.service_categories }}){% endif %}{% endfor %}
+- {{ e.datetime_start|day }}, {% if e.time_unknown %}time TBD{% else %}{{ e.datetime_start|timerange:e.datetime_end }}{% endif %}: {{ e.event_name }}{% if e.location %} in {{ e.location }}{% endif %}{% if e.service_categories %} ({{ e.service_categories }}){% endif %}{% endfor %}
 {% endif %}{% endwith %}
+View online: {% get_base_url %}{% url "emails:pre-meeting" object.uuid %}
+Unsubscribe: https://lnl.wpi.edu/legal/opt-out
+{% endautoescape %}

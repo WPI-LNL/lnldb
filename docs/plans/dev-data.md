@@ -113,7 +113,7 @@ A skill in the repo, `refresh-dev-data`, walks an agent through refreshing the l
 - **Hard to run on the wrong database.** The developer's `runtime/lnldb.db` may be a production copy holding the Treasurer's working books. `devdata` refuses when `DEBUG` is off, and refuses a database that holds people or events it did not make unless told `--into-existing`. It prints the database it is about to change. It never deletes. To start over, make a new database file: `migrate` takes about half a minute.
 - **Safe to run again.** Every row is found by a natural key (username, client name, event name) before it is made, so a second run adds only what is missing.
 - **`devdata --public-events` calls `import_real_events`,** which stays where it is and keeps its marker, because `tools/devdata/move_finance_work.py` relinks events by it. Its `--file` mode, which filters a full dump while loading, gives way to the events file, which is filtered before it leaves the server.
-- **`seed_test_events` is folded into `devdata` and removed.** The finance screenshot seed moves into the repo as `finance/devdata.py`.
+- **`seed_test_events` is folded into `devdata` and removed** (removed 2026-12-17, so `devdata` starts without it). The finance screenshot seed moves into the repo as `finance/devdata.py`.
 
 ### Groups
 - **Categories, the General meeting type and PIT level P1 stay out of migrations**, though code looks them up by name. Tests make categories by name in about 80 places, the name is not unique, and `events/models.py` fetches them with `.get(name=...)`, so a seeded row beside a test's own would fail with two of one name. They come from the committed lists instead. Groups are different: their names are unique, and moving them removes the two-change rule.
@@ -133,7 +133,7 @@ In `data/tests/test_devdata.py`:
 2. **The lists, from production.** `tools/devdata/export.py` in base mode with its allow-list, row rules and leak check, run on the local production copy. The file it writes, reviewed by the maintainer before it is committed. The `devdata` command with its guards, loading that file and making the sample accounts and officer titles. The `refresh-dev-data` skill with its first routine. Delete the other five fixture files and `test_fixtures.py`. Rewrite the README's setup and the first section of `dev-data.rst`.
 3. **Invented events.** `events/devdata.py`: clients of each kind, and events of both generations in every state (requested, approved, on today, awaiting review, closed, cancelled, billed, paid, multi-day, sensitive, test, projection), with crew chiefs, reports, hours and attachments.
 4. **The rest of the site, and the tests.** `meetings` (past and coming meetings with attendance, a notice, invented email lists), `members` (sessions, valid, expired and revoked records), `projection` (projectionists, requests), `devices` (`pages` was removed on 2026-12-16 and needs none). The tests above. A rule in `contribute.rst` and `CLAUDE.md`: a new model comes with its sample rows.
-5. **Finance books.** Bring the screenshot seed in as `finance/devdata.py`: funding requests and budget lines, Workday lines both settled and waiting in the queue, encumbrances and purchase orders, bills and a multi-bill, balance checkpoints, generated sample receipts. Remove `seed_test_events`. Update the finance docs that name it.
+5. **Finance books.** Bring the screenshot seed in as `finance/devdata.py`: funding requests and budget lines, Workday lines both settled and waiting in the queue, encumbrances and purchase orders, bills and a multi-bill, balance checkpoints, generated sample receipts. `seed_test_events` was removed in the bug sweep.
 6. **Real events, two tiers.** `devdata --public-events`. The export's events mode, writing to `runtime/`, and `devdata --events-file` to load it. The skill's second routine. `dev-data.rst` gains the hand-on rules: the file is passed on privately, kept in `runtime/`, and never used for screenshots, tests or anything posted.
 
 ## Boundaries
@@ -145,7 +145,6 @@ In `data/tests/test_devdata.py`:
 - The events overhaul will change the events models. `events/devdata.py` and the export's events mode are rewritten with it, and the tests say so the day they break. The overhaul itself needs data to develop on, so phases 2 and 3 are not worth holding back for it.
 
 ## Open questions
-- `seed_test_events` also makes one event per Workday memo already imported, so the queue's event suggestion can be watched working on a real export. Is that still used? If so it stays as an option of `devdata` for finance; if not it goes with the command.
 - The row rules for the lists (which rooms and services count as in use). Settled by reading the first export in phase 2.
 - Whether the webmaster will run the export on the server. Until then it runs on a production copy, which only the maintainer has.
 

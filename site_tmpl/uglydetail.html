@@ -20,6 +20,7 @@
     · {{ event.location }}
     {% if event.group %}· <a href="{{ event.group.get_absolute_url }}">{{ event.group }}</a>{% elif event.program %}· <a href="{{ event.program.get_absolute_url }}">{{ event.program }}</a>{% endif %}
     · {% for org in event.org.all %}<a href="{% url "orgs:detail" org.id %}"{% if org.delinquent %} class="text-danger-emphasis" title="Delinquent client"{% endif %}>{{ org.retname }}{% if org.delinquent %} <span class="bi bi-exclamation-circle" aria-label="(delinquent client)"></span>{% endif %}</a>{% if not forloop.last %}, {% endif %}{% empty %}No client listed{% endfor %}
+    {% if perms.projection.view_film and event.showing %}<div>Showing of <a href="{{ event.showing.film.get_absolute_url }}">{{ event.showing.film }}</a>{% if perms.projection.change_film %} · <a href="{% url 'projection:event-film' event.pk %}">Change</a>{% endif %}</div>{% elif perms.projection.change_film %}<div><a href="{% url 'projection:event-film' event.pk %}">Attach to a film</a>{% if perms.projection.add_film and event.has_projection %} · <a href="{% url 'projection:film-new' %}?from={{ event.pk }}">Make a film from this showing</a>{% endif %}</div>{% elif perms.projection.add_film and event.has_projection %}<div><a href="{% url 'projection:film-new' %}?from={{ event.pk }}">Make a film from this showing</a></div>{% endif %}
     {% if replaces %}<div>Rescheduled from <a href="{% url 'events:detail' replaces.pk %}">{{ replaces }}</a>, {{ replaces.datetime_nice }}</div>{% endif %}
     {% for copy in replaced_by %}<div>Rescheduled to <a href="{% url 'events:detail' copy.pk %}">{{ copy }}</a>, {{ copy.datetime_nice }}</div>{% endfor %}
     {% if revised_quote %}<p class="lnl-next-step lnl-status-attention"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>Revised quote not yet accepted. The client said yes to an earlier one.</span></p>{% endif %}
@@ -50,7 +51,7 @@
             {% permission request.user has 'events.view_event_reports' of event %}
                 <li><a class="dropdown-item" href="{% url "events:pdf" event.id %}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
             {% endpermission %}
-            {% if event.reference_code %}
+            {% if event.event_id %}
                 <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
             {% endif %}
             {% permission request.user has 'events.add_raw_event' %}
@@ -528,7 +529,7 @@
                         <div class="lnl-section-head">
                             <h2 class="lnl-section-title">Crew chiefs needing reports</h2>
                             {% permission request.user has 'events.review_event' %}
-                                <a class="btn btn-outline-secondary" href="{% url 'events:remindall' id=event.id %}">Remind all</a>
+                                <form class="lnl-form-inline" action="{% url 'events:remindall' id=event.id %}" method="post">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">Remind all</button></form>
                             {% endpermission %}
                         </div>
                         <ul>
@@ -551,7 +552,7 @@
                             <th>Category</th>
                         </tr>
                         </thead>
-                        {% for hour in event.hours.all %}
+                        {% for hour in hours %}
                             <tr>
                                 <td><a href="{% url "accounts:detail" hour.user.id %}">{{ hour.user }}</a>
                                 </td>
@@ -954,14 +955,15 @@
                             <th>Date</th>
                             <th>User</th>
                             <th>Status</th>
-                            <th>Note</th>
+                            {# Officers write these for each other: why it was declined, and what they were warned about #}
+                            {% permission request.user has 'events.event_view_sensitive' of event %}<th>Note</th>{% endpermission %}
                         </tr></thead>
                         {% for change in event.status_changes.all %}
                             <tr>
                                 <td>{{ change.at|when }}</td>
                                 <td>{% if change.by %}{{ change.by }}{% else %}<span class="text-body-secondary">The site</span>{% endif %}</td>
                                 <td>{% if change.from_state and change.from_state != change.to_state %}{{ change.get_from_state_display }} to {% endif %}{{ change.get_to_state_display }}{% if change.called_off_by %} by {{ change.get_called_off_by_display|lnl_caps }}{% endif %}</td>
-                                <td>{{ change.note|or_dash }}</td>
+                                {% permission request.user has 'events.event_view_sensitive' of event %}<td>{{ change.note|or_dash }}</td>{% endpermission %}
                             </tr>
                         {% empty %}
                             <tr><td colspan="4" class="text-body-secondary">No changes yet. It is {{ event.get_state_display|lower }}.</td></tr>

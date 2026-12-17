@@ -161,7 +161,7 @@ class HourViewSet(viewsets.ReadOnlyModelViewSet):
     def list(self, request):
         try:
             queryset = self.get_queryset()
-        except ValidationError:
+        except (ValidationError, ValueError):
             content = {
                 '400': 'Bad request. Please ensure that you have supplied valid start and end times, if applicable.'
             }
@@ -258,7 +258,7 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
         if dirs not in [None, '']:
             directories = dirs.split('/')
             queryset |= Notification.objects.filter(target__in=directories)
-        return queryset
+        return queryset.filter(expires__gt=timezone.now())
 
 
 class EventViewSet(viewsets.ReadOnlyModelViewSet):
@@ -278,7 +278,8 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
         ],
         responses={
             200: EventSerializer,
-            204: None
+            204: None,
+            400: OpenApiResponse(description="Bad request")
         },
         examples=[
             OpenApiExample(
@@ -293,7 +294,11 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
         ]
     )
     def list(self, request):
-        queryset = self.get_queryset()
+        try:
+            queryset = self.get_queryset()
+        except (ValidationError, ValueError):
+            content = {'400': 'Bad request. Please ensure that the id is a number and that start and end are valid times.'}
+            return Response(content, status=status.HTTP_400_BAD_REQUEST)
         if queryset.count() == 0:
             content = {'204': 'No events could be found with the specified parameters'}
             return Response(content, status=status.HTTP_204_NO_CONTENT)
@@ -301,7 +306,7 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
     def get_queryset(self):
-        queryset = public(Event2019.objects.all()).order_by('id')
+        queryset = public(Event2019.objects.select_related('location')).order_by('id')
         event_id = self.request.query_params.get('id', None)
         name = self.request.query_params.get('name', None)
         location_slug = self.request.query_params.get('location', None)

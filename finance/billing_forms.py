@@ -483,7 +483,7 @@ class BillWorktagForm(forms.Form):
 
     def clean_worktag(self):
         worktag = re.sub(r'\s+', '', self.cleaned_data['worktag']).upper()
-        if not WORKTAG_FORMAT.match(worktag):
+        if not WORKTAG_FORMAT.fullmatch(worktag):
             _raise_check('worktag-format', "%s doesn't look like a worktag. Worktags normally look like "
                                            "1234-CC or 123-AG." % worktag, self.bill, worktag)
         return worktag

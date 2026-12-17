@@ -1,5 +1,4 @@
-{% load tz %}
-{% load markdown_deux_tags %}
-{{ subject }}
+{% autoescape off %}{{ subject }}
 
-{{ body|safe|markdown }}
+{{ body }}
+{% endautoescape %}

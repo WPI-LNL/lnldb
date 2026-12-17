@@ -1,5 +1,6 @@
 """Files on an event: links and the pull list."""
 import io
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -44,6 +45,13 @@ class FileTests(ViewTestCase):
         self.assertContains(self.client.get(self.page), saved.link)
         self.assertRedirects(self.client.get(reverse('events:attachment', args=[self.event.pk, saved.pk])), saved.link,
                              fetch_redirect_response=False)
+
+    def test_a_mail_server_that_is_down_loses_no_file(self):
+        self.allow('event_attachments', 'view_events')
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('refused')), \
+                self.assertLogs('django.test', 'ERROR'), self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.post_files(link='https://example.test/rider.pdf').status_code, 302)
+        self.assertTrue(EventAttachment.objects.exists())
 
     def test_one_or_the_other(self):
         self.allow('event_attachments', 'view_events')

@@ -23,6 +23,8 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
 from django.utils.functional import SimpleLazyObject
 
+from helpers.challenges import is_officer_or_superuser
+
 
 def _allowed(user, perm):
     """
@@ -225,6 +227,8 @@ AREAS = [
                             'accounts:secretary-add-year', 'accounts:secretary-term-move',
                             'accounts:secretary-make-meetings')),
             ]),
+        # Every email with invented data, for any officer or admin (emails.views.preview_list).
+        Tab('Emails', 'emails:preview-list', is_officer_or_superuser, names=('emails:preview*',)),
     ]),
     Area('meetings', 'Meetings', paths=('/db/meetings/',), tabs=[
         Tab('Meetings', 'meetings:list', 'meetings.list_mtgs', names=('meetings:*',)),
@@ -242,6 +246,9 @@ AREAS = [
             Link('Past', 'projection:movies', 'events.view_events', query={'when': 'past'}),
         ], actions=[
             Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', icon='plus-lg')]),
+        # The films the club shows, with their posters and showings (docs/plans/films.md).
+        Tab('Film showings', 'projection:films', 'projection.view_film', names=('projection:film*', 'projection:showing-*', 'projection:event-film'),
+            actions=[Link('New film showing', 'projection:film-new', 'projection.add_film', icon='plus-lg')]),
         Tab('Projectionists', views=[
             Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),
             Link('Simple list', 'projection:list', 'projection.view_pits', group='list'),

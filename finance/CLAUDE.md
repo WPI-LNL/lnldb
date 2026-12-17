@@ -39,7 +39,7 @@ Each of these was built or proposed, then rejected by the Treasurer. The reasons
 - Linking expenses to multi-bills. Only revenue links to a multi-bill.
 - Hand-logged expected income. "Billed, not paid" comes only from bills, and nothing counts before a bill exists. Don't flag events whose costs are waiting but which have no bill yet.
 - A second, extra bill for added charges. A second bill is always a correction.
-- Placeholder words in empty inputs (except a picker's search box, which the whole site words the same way: "Type to search", "Type to add one or more", "Add another"), descriptions of what a page is for under its title, and green or amber buttons.
+- Descriptions of what a page is for under its title, and green or amber buttons. (Hint words in an empty box used to be on this list. They are fine, as on the rest of the site, since 2026-12-17; a picker's are worded the same everywhere: "Type to search", "Type to add one or more", "Add another".)
 
 ## The books file
 

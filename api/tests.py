@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
 from data.tests.util import ViewTestCase
+from django.db import connection
 from django.test.client import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls.base import reverse
 from django.contrib.auth.models import Group
 from django.contrib.sites.shortcuts import get_current_site
@@ -31,7 +33,7 @@ class APIViewTest(ViewTestCase):
         self.assertOk(self.client.get("/api/v1/officers"), 404)
 
         # Test that we see all officers and not normal user (will require user to have title)
-        officer_info = Officer.objects.create(user=self.user, title="President")
+        Officer.objects.create(user=self.user, title="President")
         self.user.first_name = "Test"
         self.user.last_name = "User"
         self.user.save()
@@ -175,17 +177,13 @@ class APIViewTest(ViewTestCase):
         # Test that failing to include Page ID results in an error
         self.assertOk(self.client.get("/api/v1/notifications?project_id=LNL"), 400)
 
-        # Test that default configuration returns notifications with a target of "all" (includes expired alerts)
-        default_response = [{"id": "LNLWN-1", "class": 1, "format": "notification", "type": "advisory",
-                             "expires": expired, "title": "Test Notification", "message": "Some test text"},
-                            {"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
+        # Test that default configuration returns notifications with a target of "all" (and leaves out expired ones)
+        default_response = [{"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
                              "title": "Another Test Notification", "message": "Some test text"}]
         self.assertEqual(self.client.get("/api/v1/notifications?project_id=LNL&page_id=/").data, default_response)
 
         # Test directory matching
-        dir_response = [{"id": "LNLWN-1", "class": 1, "format": "notification", "type": "advisory", "expires": expired,
-                         "title": "Test Notification", "message": "Some test text"},
-                        {"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
+        dir_response = [{"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
                          "title": "Another Test Notification", "message": "Some test text"},
                         {"id": "LNLWN-3", "class": 3, "format": "notification", "type": "warning",
                          "expires": not_expired, "title": "Third Notification", "message": "Some test text"}]
@@ -272,7 +270,7 @@ class APIViewTest(ViewTestCase):
         main_site = get_current_site(request)
         ResizedRedirect.objects.create(site=main_site, old_path='/test/', new_path=reverse('home'))
         ResizedRedirect.objects.create(name='Welcome Page', site=main_site, old_path='/test2/',
-                                       new_path=reverse('index'), sitemap=True)
+                                       new_path=reverse('home'), sitemap=True)
 
         # Only the redirects marked for the sitemap; the static website reads these for its "Redirects" links
         redirects_only = '[{"title":"Welcome Page","path":"test2/","category":"Redirects"}]'
@@ -283,6 +281,23 @@ class APIViewTest(ViewTestCase):
         # Custom pages moved to the static website: asking for pages, or for a category, finds nothing
         self.assertOk(self.client.get('/api/v1/sitemap', {'type': 'page'}), 204)
         self.assertOk(self.client.get('/api/v1/sitemap', {'category': 'Events'}), 204)
+
+
+class AskingWronglyTests(ViewTestCase):
+    def test_a_value_that_makes_no_sense_is_a_bad_request(self):
+        for address in ('/api/v1/events?id=abc', '/api/v1/events?start=abc', '/api/v1/events?start=abc&end=2027-01-01',
+                        '/api/v1/office-hours?day=x', '/api/v1/office-hours?start=x'):
+            self.assertEqual(self.client.get(address, follow=True).status_code, 400, address)
+
+    def test_more_events_take_no_more_queries(self):
+        def count():
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOk(self.client.get('/api/v1/events', {'name': 'Show'}, follow=True))
+            return len(queries)
+        Event2019Factory.create(event_name='Show', state='confirmed')
+        one = count()
+        Event2019Factory.create_batch(3, event_name='Show', state='confirmed')
+        self.assertEqual(count(), one)
 
 
 class MeetingsAPITests(ViewTestCase):

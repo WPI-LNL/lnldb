@@ -151,7 +151,7 @@ class IOrgForm(FieldAccessForm):
     def clean_worktag(self):
         """A worktag is digits, a hyphen and two capital letters (``1234-CC``), or blank."""
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.match(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
+        if pattern.fullmatch(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
                                   'looks like: 1234-CC, 123-AG')
         return self.cleaned_data['worktag']
@@ -592,7 +592,7 @@ class EventDenialForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
-            Field('cancelled_reason', label="Reason (optional)", css_class="col-md-6"),
+            Field('cancelled_reason', css_class="col-md-6"),
             Field('send_email', css_class=""),
             HTML('Please note that the reason will be included in the email to the event contact. <p />'),
             FormActions(
@@ -606,6 +606,7 @@ class EventDenialForm(forms.ModelForm):
     class Meta:
         model = BaseEvent
         fields = ['cancelled_reason', 'send_email']
+        labels = {'cancelled_reason': "Reason (optional)"}
         widgets = {
             'cancelled_reason': EasyMDEEditor()
         }
@@ -1041,7 +1042,7 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
     cancelled_reason = forms.CharField(label="Reason for cancellation", required=False)
     # A 25Live reservation code: the year, a hyphen and six capital letters, for example 2022-ABNXQQ.
     reference_code = forms.CharField(
-        validators=[RegexValidator(regex=r"[0-9]{4}-[A-Z]{6}", message="A 25Live code looks like 2026-ABCDEF.")],
+        validators=[RegexValidator(regex=r"^[0-9]{4}-[A-Z]{6}$", message="A 25Live code looks like 2026-ABCDEF.")],
         required=False, label="25Live reference code", help_text="On the event's 25Live page, like 2026-ABCDEF.")
     applied_fees = ModelMultipleChoiceField(
         queryset=Fee.objects.all(), label="Fees",
@@ -1190,7 +1191,7 @@ class ExternalOrgUpdateForm(forms.ModelForm):
     def clean_worktag(self):
         """Same rule as ``IOrgForm.clean_worktag``."""
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.match(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
+        if pattern.fullmatch(self.cleaned_data['worktag']) is None and self.cleaned_data['worktag'] not in [None, '']:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
                                   'looks like: 1234-CC, 123-AG')
         return self.cleaned_data['worktag']
@@ -1287,7 +1288,7 @@ class WorkdayForm(forms.ModelForm):
 
     def clean_worktag(self):
         pattern = re.compile('[0-9]+-[A-Z][A-Z]')
-        if pattern.match(self.cleaned_data['worktag']) is None:
+        if pattern.fullmatch(self.cleaned_data['worktag']) is None:
             raise ValidationError('What you entered is not a valid worktag. Here are some examples of what a worktag '
                                   'looks like: 1234-CC, 123-AG')
         return self.cleaned_data['worktag']

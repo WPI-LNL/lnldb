@@ -476,6 +476,26 @@
         "bookstransfer"
       ],
       [
+        "add_film",
+        "projection",
+        "film"
+      ],
+      [
+        "change_film",
+        "projection",
+        "film"
+      ],
+      [
+        "delete_film",
+        "projection",
+        "film"
+      ],
+      [
+        "view_film",
+        "projection",
+        "film"
+      ],
+      [
         "add_meeting",
         "meetings",
         "meeting"

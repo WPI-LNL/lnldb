@@ -1,31 +1,30 @@
-Hey {{ new_member }},
+{% autoescape off %}Hi {% firstof new_member.nickname new_member.first_name %},
 
-I hope you had a good time at your first LNL event or meeting! I want to let you know about some helpful resources to introduce you to LNL:
+I hope you had a good time at your first LNL event or meeting! Here is what will help you find your way around LNL.
 
-Slack: Please join our Slack at https://lnl.wpi.edu/join-slack! On Slack, we announce events, share funny things, and have a good time together.
+Slack: join our Slack at https://lnl.wpi.edu/join-slack. That's where we announce events, share funny things and have a good time together.
 
 Meetings:{% if meetings %}
 {% for meeting in meetings %}- {{ meeting.meeting_type.public_name }}: {{ meeting.when }}{% if meeting.where %} in {{ meeting.where }}{% else %}, room to be announced{% endif %}
 {% endfor %}{% else %} the days, times and rooms are on our website at https://lnl.wpi.edu/contact
 {% endif %}
-Events Calendar: Our calendar (with setup times and locations) can be found at https://lnl.wpi.edu/list. You can add this calendar to your Outlook from the "Subscribe" button at the top of the page. 
+Events calendar: our calendar, with setup times and places, is at https://lnl.wpi.edu/list. Add it to Outlook with the Subscribe button at the top of the page.
 
-Work Announcements: Before each event, the person in charge of setup (the crew chief, AKA CC) will send out an email and/or a Slack message in #work-announcements with more details. Feel free to show up to any event to help.
+Work announcements: before each event, the person in charge of setup (the crew chief, or CC) sends an email or a Slack message in #work-announcements with the details. Feel free to show up to any event to help.
 
-LNLDB: Our member website and database https://lnl.wpi.edu/db serves as the home base for everything LNL related. This is where you can find event details and meeting information.
+LNLDB: our member website and database, https://lnl.wpi.edu/db, is home base for everything LNL. It has every event's details and the meetings.
 
-Active Membership: Active members can be crew chiefs for events and vote at meetings. To become an active member, attend 3 meetings and participate in 5 events (including at least one sound, lighting and projection event). Before your first projection event, reach out to our head projectionist at lnl-hp@wpi.edu to schedule a projection booth training (PIT1).
+Active membership: active members can be crew chiefs and vote at meetings. To become one, attend 3 meetings and work 5 events, with at least one sound, one lighting and one projection event among them. Before your first projection event, write to our Head Projectionist at lnl-hp@wpi.edu to book a projection booth training (PIT1).
 
-Event Sign-in: Make sure to sign in and out of events at https://lnl.wpi.edu/crew to count them towards activation. If you have any questions, feel free to email lnl-s@wpi.edu.
+Event sign-in: sign in and out of events at https://lnl.wpi.edu/crew so they count towards becoming active.
 
-Common Locations:
-- CC Office: On the third floor of the Campus Center, walk all the way past the Odeum and turn right at the elevator. Our sound equipment is in there, and you’ll probably find us hanging out!
-- Alden Sub(basement): Take the elevator in Alden down to the "SB" floor. We store our lighting equipment down here.
-- Fuller Projection Booth: In Fuller Labs directly next to the Upper Perreault Hall door. This is where we operate our film projectors.
+Where we are:
+- CC Office: third floor of the Campus Center. Walk all the way past the Odeum and turn right at the elevator. Our sound equipment is there, and you'll probably find us hanging out!
+- Alden Sub(basement): take the elevator in Alden down to the SB floor. Our lighting equipment is stored there.
+- Fuller Projection Booth: in Fuller Labs, right next to the Upper Perreault Hall door. This is where we run our film projectors.
 
-If you have any other questions about anything, please email the Secretary at lnl-s@wpi.edu!
-
-Look out for more on Slack, and we hope to see you again soon!
+Any other questions? Write to our Secretary at lnl-s@wpi.edu. Look out for more on Slack, and we hope to see you again soon!
 
 Secretary
 WPI Lens and Lights
+{% endautoescape %}

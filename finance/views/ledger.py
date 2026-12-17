@@ -210,8 +210,8 @@ def ledger(request):
     base = (ParsedTransaction.objects.select_related(
                 'parent_transaction', 'project_tag', 'fr_line_target__funding_request',
                 'funding_request', 'linked_event', 'linked_multibill__org',
-                'po_line__purchase_order')
-            .prefetch_related('linked_event__serviceinstance_set__service__category',
+                'po_line__purchase_order', 'fund_source', 'lnl_spend_category', 'non_event_revenue_type')
+            .prefetch_related('linked_event__serviceinstance_set__service__category', 'linked_event__org',
                               'linked_multibill__events'))
 
     # One event's entries, from the event P&L or the event's own page. Every
@@ -338,6 +338,7 @@ def ledger(request):
         'multibill_clear_querystring': _without(params, 'multibill'),
         'bulk_form': bulk_form,
         'can_edit': request.user.has_perm('finance.edit_subledger'),
+        'sees_receipts': request.user.has_perm('finance.view_subledger_receipts'),
     }
     context.update(filter_context(request))
     return render(request, 'finance/ledger.html', context)

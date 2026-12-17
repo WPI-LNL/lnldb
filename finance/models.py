@@ -37,7 +37,7 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
-from django.db import models, transaction
+from django.db import DatabaseError, models, transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Round
 from django.urls.base import reverse
@@ -46,6 +46,7 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
+from data.dates import midnight
 from data.storage import PrivateFieldFile, PrivateFileField, delete_files_with_rows, random_file_name
 from finance.checks import check, note_override, trip
 
@@ -128,28 +129,17 @@ def summed_money(column):
 # it starts in is a FinanceSettings field, not a constant; see below.
 # ---------------------------------------------------------------------------
 
-# Not read by anything. The live values are the FinanceSettings row, edited from
-# the admin; migration 0002 seeds that row with its own copy of these figures.
-DEFAULT_FISCAL_YEAR_START_MONTH = getattr(settings, 'LNL_FISCAL_YEAR_START_MONTH', 7)
-DEFAULT_STUDENT_ORG_WORKDAY_FUND = getattr(settings, 'LNL_STUDENT_ORG_WORKDAY_FUND', 810)
-
 # The account codes that say which side of the partition a line starts on are
 # rows in the PartitionCode table, editable from the admin: the codes and the
 # worktag they live in have both already changed once, which is exactly why
 # they are no longer constants. Migration 0002 seeds 226-AG and 315-AG from its
-# own list; DEFAULT_PARTITION_CODES below is not read by anything.
-# DEFAULT_PARTITION_WORKTAG is where to look for the code while the table is
+# own list. DEFAULT_PARTITION_WORKTAG is where to look for the code while the table is
 # empty.
 #
 # A code is a starting position, not a lock: see PartitionCode. A 315-AG line
 # filed as Event Production needs a written reason; any other crossing only
 # shows a warning. Lines carrying neither code start on Event Production.
 DEFAULT_PARTITION_WORKTAG = 'student_organization'
-DEFAULT_PARTITION_CODES = (
-    # (code, is_projection, note)
-    ('226-AG', False, 'Lens & Light Club — Event Production'),
-    ('315-AG', True, 'Projection'),
-)
 
 # Joins Journal Line Memo and Header Memo into WorkdayTransaction.memo, and
 # splits them back apart for rows imported before the two were kept separately.
@@ -368,7 +358,7 @@ def _cached(key, build, default):
     if held is None or now - held[0] >= CACHE_SECONDS:
         try:
             held = (now, build())
-        except Exception:
+        except DatabaseError:
             return default
         _CACHE[key] = held
     return held[1]
@@ -418,11 +408,6 @@ def local_day(value):
     return value
 
 
-def _local_midnight(day):
-    """ The moment a local day begins. """
-    return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
-
-
 def started_between(first=None, last=None, field='datetime_start'):
     """
     The filter for what started from local day ``first`` to ``last`` inclusive.
@@ -435,9 +420,9 @@ def started_between(first=None, last=None, field='datetime_start'):
     """
     limits = Q()
     if first is not None:
-        limits &= Q(**{'%s__gte' % field: _local_midnight(first)})
+        limits &= Q(**{'%s__gte' % field: midnight(first)})
     if last is not None:
-        limits &= Q(**{'%s__lt' % field: _local_midnight(last + datetime.timedelta(days=1))})
+        limits &= Q(**{'%s__lt' % field: midnight(last + datetime.timedelta(days=1))})
     return limits
 
 
@@ -910,21 +895,6 @@ class FundSource(Vocabulary):
         return self.draws_on == DrawsOn.BUDGET
 
     @property
-    def draws_on_lines(self):
-        """ Whether spending from this fund has to name a request's or a budget's line. """
-        return bool(self.draws_on)
-
-    @property
-    def line_word(self):
-        """ What one of the lines this fund draws on is called: "budget line", "funding request line". """
-        return LINE_WORDS.get(self.draws_on, '')
-
-    @property
-    def carries_forward(self):
-        """ Whether what is left on June 30 is next year's opening balance. """
-        return self.behaviour == FundBehaviour.CARRIES
-
-    @property
     def returns_to_sga(self):
         """ Whether an unspent balance at year end is owed back to SGA. """
         return self.behaviour == FundBehaviour.RETURNS
@@ -964,14 +934,11 @@ def fund_source_for_workday_fund(value):
     The fund bucket a Workday Fund worktag names, or ``None``.
 
     Workday writes the code with its description attached ("810-FD Agency"), so
-    a configured code matches when it is the leading token or is contained in
-    the value: the code itself is what identifies it.
+    a configured code matches at the start of the value, as a partition's does
+    (:func:`org_code_matches`): 220 is not the fund in "9220 Other".
     """
-    haystack = (value or '').strip().upper()
-    if not haystack:
-        return None
     for code, source in workday_fund_map().items():
-        if haystack == code or haystack.startswith(code + ' ') or code in haystack:
+        if org_code_matches(value, code):
             return source
     return None
 
@@ -1403,8 +1370,9 @@ class SuggestionRule(models.Model):
         if self.match_mode == self.STARTS:
             return subject.startswith(pattern)
         if self.match_mode == self.WORD:
-            # Whole-word so "gel" doesn't fire on "Angela".
-            return re.search(r'\b%s' % re.escape(pattern), subject) is not None
+            # The word or its plural, so "gel" doesn't fire on "Angela" or "gelatin". Not \b, which needs a letter or a
+            # digit at the pattern's end.
+            return re.search(r'(?<!\w)%s(?:s|es)?(?!\w)' % re.escape(pattern), subject) is not None
         return pattern in subject
 
 
@@ -2964,7 +2932,7 @@ class WorkdayTransaction(AccountLine, models.Model):
             raise ValidationError(
                 "Cannot settle: the entries add up to %s but the line is %s (%s left to settle). "
                 "Put the difference on an entry of its own, such as Adjustments."
-                % (self.allocated_amount, self.net_amount, self.unallocated_amount))
+                % (dollars(self.allocated_amount), dollars(self.net_amount), dollars(self.unallocated_amount)))
         self.slices.update(status=TransactionStatus.SETTLED)
         # update() skips save(), so django-reversion never saw a line settled:
         # each entry's history stayed Pending, and whoever edited it next was
@@ -3996,7 +3964,7 @@ class ParsedTransaction(models.Model):
                     errors['status'] = (
                         "The entries add up to %s but the line is %s. Settle only once they "
                         "add up to the line exactly: put any difference on an entry of its own."
-                        % (allocated, money(parent.net_amount)))
+                        % (dollars(allocated), dollars(parent.net_amount)))
 
         if errors:
             raise ValidationError(errors)
