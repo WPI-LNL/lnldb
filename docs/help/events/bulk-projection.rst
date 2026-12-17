@@ -44,10 +44,8 @@ add.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
 - **Service:** The projection service each movie will be billed for, at today's price list, when another organization is
   showing them. It also starts as the one used last time.
-- **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
-  calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
-- **Date of last movie:** Enter the planned date for the final movie in the series. You may either use the included
-  calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
+- **Date of first movie** and **Date of last movie:** The first and last dates of the series. Type a date (such as
+  8/13/2026) or pick it from the calendar.
 - **Confirm them now:** If you can confirm events, the movies are made Confirmed and go straight on the calendar.
 
 .. hint::
@@ -63,14 +61,14 @@ Step 2
 .. image:: ../../_static/img/bulk-movies.png
     :align: center
 
-You should now be presented with a form containing several rows - one for each weekend in the date range you specified
+You should now be presented with a form containing a row for each weekend in the date range you specified
 in Step 1. In each row, enter the name of the movie that will be showing that weekend and select the desired showing
 times. The possible showing times correspond to the following time frames:
 
-- **Friday:** Friday from 8 - 11 PM
-- **Matinee:** Saturday from 2 - 5 PM
-- **Saturday:** Saturday from 8 - 11 PM
-- **Sunday:** Sunday from 8 - 11 PM
+- **Friday:** Friday from 8 to 11 PM
+- **Matinee:** Saturday from 2 to 5 PM
+- **Saturday:** Saturday from 8 to 11 PM
+- **Sunday:** Sunday from 8 to 11 PM
 
 .. note::
     There is no need to adjust the dates in the first column. Leave these fields as they are.

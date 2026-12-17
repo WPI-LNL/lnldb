@@ -19,7 +19,7 @@ can't be changed here: crew chief requests, LNL News (managed in Outlook, or thr
 about your account. Slack messages go to the Slack account that uses the same email address as your LNLDB profile.
 Turn on *Don't notify me about changes I make myself* to skip messages about your own edits.
 
-**Event changes you hear about** chooses which details of an event you chief send you a message when they change.
+**Event changes you hear about** chooses which details of an event you are crew chief on send you a message when they change.
 Location, setup time, start time and end time always do.
 
 **Calendar invites** lists the kinds of meeting. Tick the ones you want a calendar invite for, as well as the meeting

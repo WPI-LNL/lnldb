@@ -12,7 +12,7 @@ Creating a New Organization
 To request that your organization be added to the LNLDB, follow these steps:
 
 - Log in with Microsoft SSO (using your WPI Microsoft account)
-- Click `Clients` > `Request Organization`
+- Go to `Home` > `My organizations` and click `Create one?` at the top
 
 Fill out each of the fields as defined below:
 

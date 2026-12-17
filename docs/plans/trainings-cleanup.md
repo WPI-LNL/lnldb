@@ -1,6 +1,6 @@
 # Trainings cleanup
 
-Branch: `trainings-cleanup` (worktree `.claude/worktrees/trainings-cleanup`, from `claudes-plan` at 0e4ef4e). Started 2026-12-09. Status: **done**, commits f252d43, 72d0e73 and the phase 3 commit.
+Branch: `trainings-cleanup` (worktree `.claude/worktrees/trainings-cleanup`, from `claudes-plan` at 0e4ef4e). Started 2026-12-09. Status: **done**, commits f252d43, 72d0e73 and 6f03cb87, merged into `claudes-plan`.
 
 ## What was asked
 Trainings are "scuffed": clean them up. Two examples given: expiring one person's training must not expire everyone else trained in the same session, and records must be editable in the site itself instead of in the Django admin.

@@ -23,6 +23,10 @@ sys.path.insert(0, os.path.abspath('..'))
 os.environ['DJANGO_SETTINGS_MODULE'] = 'lnldb.settings'
 django.setup()
 
+# Autodoc prints every class attribute, and a view's queryset prints by querying a database the docs build does not have.
+from django.db.models.query import QuerySet
+QuerySet.__repr__ = lambda self: f'<QuerySet of {self.model.__name__}>'
+
 
 # -- General configuration ------------------------------------------------
 import sphinx_rtd_theme

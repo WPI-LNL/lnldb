@@ -8,9 +8,8 @@ Your profile on the LNL Database (LNLDB) contains a variety of information about
 Accessing your profile
 ----------------------
 
-To access your profile, log into the LNLDB at `lnl.wpi.edu/db <https://lnl.wpi.edu>`_. Once logged in, you will see
-`Logged in as <Your Name>` in the top right corner of the page. Clicking on ``<Your Name>`` will take you to your
-profile. Your profile has information like what events you have participated in, how many meetings you have attended,
+To access your profile, log into the LNLDB at `lnl.wpi.edu/db <https://lnl.wpi.edu/db/>`_, click your name in the top
+right corner of the page and choose your profile. Your profile has information like what events you have participated in, how many meetings you have attended,
 and how many hours you have spent on events, as well as your contact information and your training certificates.
 
 

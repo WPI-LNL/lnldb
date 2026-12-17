@@ -1,6 +1,6 @@
 # Deploy: from `claudes-plan` to production
 
-Branch: `claudes-plan`. Status: **the road map, written 2026-12-16; nothing here is built yet.** Each item that grows into real work gets its own plan and is linked from here.
+Branch: `claudes-plan`. Status: **the road map, written 2026-12-16. Stage 1 is under way: the review of built work and the first permission pass are done, and the past terms are loaded; the bug sweep is still to run.** Each item that grows into real work gets its own plan and is linked from here.
 
 ## The goal
 Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term meetings, finance and the rest) reaches production in one deploy, tested first on a server like production's, with a written list of what has to be done by hand on the day.

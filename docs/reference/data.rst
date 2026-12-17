@@ -1,7 +1,8 @@
 Data
 ====
 
-This module handles various external or otherwise miscellaneous data sources.
+This module holds what the whole site shares: navigation, search, Home's quick links and sections, template tags,
+form tools, the permission shim, redirects and website notices.
 
 Quick links
 -----------

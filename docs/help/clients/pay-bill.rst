@@ -13,7 +13,7 @@ approach, however you may also pay via cash or check. LNL does not accept credit
 Pay via Workday
 ---------------
 
-You should have received an email from us with your most recent invoice. Look for the big yellow `Pay Now` button and
+You should have received an email from us with your most recent invoice. Look for the yellow `Pay now with Workday` button and
 click it to submit your Workday account information.
 
 You'll need to sign in if you haven't already. Then, on the page that appears, review the event details and the cost

@@ -19,7 +19,7 @@ Customer Resources
     clients/workorder-wizard
     clients/new-organization
     clients/organization-transfer
-    Upload Media Files / Documents for Your Event <events/event-attachments>
+    Add Files to Your Event <events/event-attachments>
     clients/accept-quote
     clients/pay-bill
 

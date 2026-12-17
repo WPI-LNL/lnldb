@@ -52,7 +52,7 @@ Update Attendance
 ^^^^^^^^^^^^^^^^^
 
 To add someone to the meeting attendance list, type the start of their first or last name into the box. It matches
-real names only, not nicknames, so typing "Toby" finds Toby rather than someone nicknamed Toby. If no name matches, it
+real names only, not nicknames, so typing "Sam" finds Sam rather than someone nicknamed Sam. If no name matches, it
 looks wider (nicknames and usernames), and then in WPI's directory for someone not yet in the LNLDB. Once you see the listing for the user you would like to add in the search results,
 select the listing to add their name to the list.
 

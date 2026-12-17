@@ -12,7 +12,7 @@ Working on it: branch off `claudes-plan` (see "Scope and order"), build one stag
 
 Make the events system describe how LNL actually works: different kinds of calendar items, multi-part programs, crew positions finer than a service category, one status that means one thing, money records that don't move after they are sent, and side effects that run on a schedule instead of when someone opens a page.
 
-The work is phased so that each stage ships on its own, keeps finance's money records correct, and keeps the outside contracts working (the public `api/v1/` event list, the office-hours list (`HourViewSet`), the iCal feeds, Slack and email notifications. The crew attendance API the old check-in kiosk used was removed with the API's token flow, so check-in has no outside contract: it is the site's own check-in pages, including the kiosk-style `crew_tracker` page).
+The work is phased so that each stage ships on its own, keeps finance's money records correct, and keeps the outside contracts working: the public `api/v1/` event list, the office-hours list (`HourViewSet`), the iCal feeds, and Slack and email notifications. The crew attendance API the old check-in kiosk used was removed with the API's token flow, so check-in has no outside contract: it is the site's own check-in pages, including the kiosk-style `crew_tracker` page.
 
 Read first: `docs/plans/events-overhaul-dependencies.md` (what finance needs from events) and `finance/CLAUDE.md`.
 
@@ -295,7 +295,7 @@ Migration:
   - Visibility as set in 1.1.
   - Clean-up lists for officers, never automatic: requests (Expected, Requested, Accepted, or Confirmed without approval) whose dates have passed, to be cancelled or closed by hand.
   - Old events never closed (decided 2026-12-10):
-    - **M11** (in the migration): every 2012 event not yet closed or cancelled becomes Closed (cancelled and declined 2012 events keep that status), logged "closed by migration". Anything from 2012–2019 is long gone. This also removes those events from "Billed, not paid" on finance's Balances page (`finance/balances.py`), so the rehearsal measures that total first, and the Treasurer is told the figure before it ships.
+    - **M11** (in the migration): every 2012 event not yet closed or cancelled becomes Closed (cancelled and declined 2012 events keep that status), logged "closed by migration". Anything from 2012 to 2019 is long gone. This also removes those events from "Billed, not paid" on finance's Balances page (`finance/balances.py`), so the rehearsal measures that total first, and the Treasurer is told the figure before it ships.
     - **M12** (a one-off command, not the migration): a current event that is Reviewed but not closed becomes Closed when finance's billing stage shows it paid or No bill needed (`finance/billing.py`, the `CLOSABLE` stages) **and** `close_refusal` has no objection (an item marked paid whose money hasn't arrived is refused, as on the Billing page). It needs finance's live code, which a migration's historical models can't run, so it is a management command with `--dry-run`, run after the migration. The rest stay Reviewed for the Billing page.
     - These are the only places that also set the old `closed` flag (with `closed_on` set to the time it ran and `closed_by` empty), because finance still reads it. Rolling back clears it again for exactly the rows the log marks "closed by migration".
 
@@ -604,7 +604,7 @@ Added 2026-12-09.
 | M14 | Decided: internal showings owe a CC report, like any Movie. | 1.1 |
 | M7 | Decided: LNL's own movies have no rights line; the cost stays in finance (encumbrance from the rights company's emailed invoice, then the entry) linked to one of the weekend's showings and shown read-only on the Group's page. Client movies where LNL gets the rights have a rights item, entered at the estimate and updated to the real cost before billing. See 1.6. | 1.6 |
 | M6 | Decided: finance's side of 1.6 ships in the same change as the events side. | 1.6 |
-| M11 | Decided: every 2012 event not yet closed is closed by the migration (logged "closed by migration"); anything from 2012–2019 is long gone. | 1.2 |
+| M11 | Decided: every 2012 event not yet closed is closed by the migration (logged "closed by migration"); anything from 2012 to 2019 is long gone. | 1.2 |
 | M12 | Decided: current events Reviewed but never closed are closed by a one-off command (with `--dry-run`, run after the migration) when finance shows them paid or No bill needed and `close_refusal` has no objection; the rest stay Reviewed for the Billing page. | 1.2 |
 | **Survey and CC reports** | | |
 | S1 | Decided: the survey goes to the requester. | 1.7 |

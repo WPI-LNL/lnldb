@@ -16,7 +16,7 @@ In the first part of the form, `Name and login`, you will see a field called
 `Pronouns`. Add your pronouns in this field, then click the blue `Save changes`
 button at the foot of the screen.
 
-.. hint:
-   The pronouns field has a maximum of 32 characters
+.. hint::
+   The pronouns field takes at most 32 characters.
 
 `Last modified: December 10, 2021`

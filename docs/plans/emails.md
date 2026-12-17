@@ -1,5 +1,7 @@
 # Emails: one new look, and the letters edited by their officers
 
+Status: **plan only, nothing built**, written 2026-12-16 on `claudes-plan`. Waiting for the maintainer's review.
+
 ## Goal
 
 Every email the site sends shares `site_tmpl/emails/email_base.html`, an old mail-builder template: fixed-width spacer tables, social icons loaded from icons8.com that show as broken boxes when images are blocked (Outlook's default), placeholder image blocks nobody uses, 13px grey text, and styles in a `<style>` block that some mail clients drop. Templates fill it in differently. The welcome email doesn't use the padded content wrapper at all, so its text runs to the edge of the card in browser-blue links.

@@ -16,7 +16,7 @@ Changing a User's Role(s)
     permission to change this setting.
 
 To update a member’s roles, go to their profile in the LNLDB. The easiest way to do this is by going to
-`Members` > `All Members` and selecting the user you would like to edit. Click `Edit profile` and choose `Membership`
+`People` > `Members` > `All` and selecting the user you would like to edit. Click `Edit profile` and choose `Membership`
 in the list at the left. Under `Groups`, tick each group you wish to make the user a member of and untick any they have
 left, then click `Save changes` at the foot of the screen.
 

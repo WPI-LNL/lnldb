@@ -18,7 +18,7 @@ reports one term for every day, so names can stop carrying it.
 | T4 | An event's term comes from its start date, never stored, so it can't go stale. A day no row covers has no term: nothing is guessed (the maintainer turned down fixed fallback dates, which could be wrong). A term whose next term isn't typed in yet ends on its last day of classes, and A with no E-Term 2 before it counts from its first day of classes unless `counts_from` is set. | 2026-12-15 |
 | T5 | The calendars draw each term's begin and end and the breaks between them from the rows; nothing is typed twice. The days that change classes (holidays, wellness days, alternate schedules, advising, showcase, commencement) are calendar notes. | 2026-12-15 |
 | T6 | Codes are LNL's: letter and the year of the classes (A26, B26, C27), with E-Terms as E1-27 and E2-27. | 2026-12-15 |
-| T7 | Finance's term over term report moves onto the database's terms, decided by Dillan, and finance's memo matching reads a term code's days from them where the term is typed in. Built 2026-12-16 with [event-analytics.md](event-analytics.md); the terms back to fall 2019 are still to type in. | 2026-12-16 |
+| T7 | Finance's term over term report moves onto the database's terms, decided by Dillan, and finance's memo matching reads a term code's days from them where the term is typed in. Built 2026-12-16 with [event-analytics.md](event-analytics.md); the past terms, from A16, were loaded the same day (see Progress). | 2026-12-16 |
 
 ## Progress
 

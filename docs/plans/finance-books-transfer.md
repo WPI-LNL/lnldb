@@ -108,7 +108,7 @@ How links are written:
 
 ## Staying readable as the code changes
 
-This is the part that makes the format worth having over `dumpdata`.
+A `dumpdata` file stops loading once the models change. The books format keeps loading:
 
 1. **Columns are found by header name.** Order does not matter.
 2. **A new field needs no format change to stay compatible.** It gets a column. An older file without that column loads with the field's default.
@@ -157,7 +157,9 @@ The counts and sums must match exactly, or the import rolls back. The Balances f
 
 ## Bills and billing work
 
-This is the hard part, and it is hard because of the situation, not the format: production has real bills, the laptop has a copy of them from the day the database was copied, and both sides may have changed since.
+Superseded on 2026-12-16 by the one-time cut-over (see "Decided 2026-12-16" below); kept as the record of what was first planned.
+
+Billing is the difficult part of the move, because of where the data is: production has real bills, the laptop has a copy of them from the day the database was copied, and both sides may have changed since.
 
 - **Matching.** A bill in the file is the target's bill when the event, the bill date and the amount are the same. Multi-bills match on client, date, amount and the same set of events.
 - **Matched, and the same:** nothing to do.
@@ -199,7 +201,7 @@ Only the one move off the laptop is needed, not a lasting way in and out, so the
 - **Phase 4 shrinks to a cut-over**: an option on `finance_books import` (`--take-billing`, say) that writes the laptop's bills, multi-bills and their charges, emails and kept invoices, No bill needed, what billing wrote on events (status through `events.workflow.move`, worktag, fund, Workday form, *entered into Workday*) and frozen prices over production's, with the bills' history. The ids match, since the laptop is a copy of production. No matching engine and no decisions page: billing is frozen in production on the day (nobody uses it over break), so the laptop is right.
 - **Phase 5 stays**: rehearse on a MariaDB copy of production, then the move as written below.
 - **After the deploy, all of it is removed**: `finance/books/`, the admin pages, the command, the tests and kept file, the `.gitattributes` line, the doc sections and the `finance/CLAUDE.md` rule, and `BooksTransfer` with its permission by a new migration (0016 and 0017 are pushed, so they stay). Listed in `deploy.md`, After the deploy.
-- What this replaces in the plan below (the decisions page, matching bills, portability, kept files forever) no longer applies.
+- What this replaces elsewhere in this plan ("Bills and billing work" above, the decisions page in Phase 4 and step 4 of the move below, portability, kept files forever) no longer applies.
 
 ## Phases
 
@@ -208,7 +210,7 @@ One at a time, each stopping for review.
 1. **Format and export.** `finance/books/` (`format.py`, `export.py`), every CSV, files, `totals.csv`, manifest and README. `BooksTransfer` and the permission (one migration). The admin Export page and the command. The nothing-forgotten test. Reference and help docs.
 2. **Import the ledger.** Upload, check and import for reference data, funding requests and budgets, the ledger, overrides and files, into empty books. Events, clients and users matched as above. Totals check, Replace the books, round-trip tests, the first kept test file, MySQL.
 3. **History.** `history.csv` out and in, the import revision, and the log on the admin page.
-4. **Bills and billing work.** Bill and multi-bill matching, the decisions on the check page, No bill needed, emails and kept invoices, event billing fields, frozen prices. Read `events-overhaul-dependencies.md` first.
+4. **Bills and billing work.** Cut down on 2026-12-16 to the cut-over (`--take-billing`): the file's bills, multi-bills, No bill needed, emails and kept invoices, event billing fields and frozen prices written over production's, with no matching or decisions page. Read `events-overhaul-dependencies.md` first.
 5. **Rehearse, then move.** Import the Treasurer's real file into a copy of production on MariaDB. Fix what it finds. Write the cut-over steps into `docs/develop/deploy.rst`. Remove `tools/devdata/move_finance_work.py` and `clear_finance.py`, which this replaces.
 
 ### The move, as it will be written up in Phase 5
@@ -216,7 +218,7 @@ One at a time, each stopping for review.
 1. Bring the laptop's database up to the release being deployed (`migrate`), so the export is made by the same code production will run.
 2. Deploy to production and migrate.
 3. Stop billing work on both sides.
-4. Export on the laptop. Upload in production's admin. Read the check page and make the decisions.
+4. Export from a migrated copy of the laptop's database. Upload in production's admin, read the check page, and tick *Take the file's billing*.
 5. Import. Compare Balances on both screens.
 6. Keep the books file and the laptop's database somewhere safe. From here the books live in production.
 

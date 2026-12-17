@@ -28,7 +28,7 @@ If you are an active or alumni LNL member, accessing the laptop passwords is pre
 
 1. Log into the `LNLDB <https://lnl.wpi.edu/db>`_
 2. In the menu at the top of the page, select `Equipment` > `Laptops`
-3. Select `View Password` for the device you wish to view the password for
+3. Select `Password` for the device you are using, or `Admin password` if you need that one
 
 .. tip::
     All the laptops LNL owns are labeled both on the laptop itself and on the associated road case. Make sure you select

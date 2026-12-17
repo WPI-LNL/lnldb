@@ -82,20 +82,19 @@ Model Factories
 ^^^^^^^^^^^^^^^
 Now you might notice that we also created a dummy user here using ``UserFactory``. UserFactory is one of several model
 factory classes which allow you to create objects from certain models quickly. These model factories will
-fill in dummy data for each required field unless otherwise specified when you create the object. A list of available
-model factories is included below:
+fill in dummy data for each required field unless otherwise specified when you create the object. The factories are
+in ``events/tests/generators.py``:
 
 - UserFactory
 - BuildingFactory
 - LocationFactory
 - CategoryFactory
 - ServiceFactory
-- EventFactory
-- Event2019Factory
-- CCInstanceFactory
+- EventFactory (a 2012 event) and Event2019Factory (a current one)
+- ServiceInstanceFactory
+- LeadFactory (a crew chief on an event)
 - CCReportFactory
 - OrgFactory
-- FundFactory
 
 
 Views
@@ -272,8 +271,9 @@ Production is MySQL, so run it there as well before a migration is merged. Start
 With Claude Code
 ----------------
 
-The repository has three skills in ``.claude/skills/``: ``check-page`` and ``check-migration`` run these scripts and
-work through the results, and ``next-phase`` builds one phase of a plan in ``docs/plans/`` and stops for review. Type
+The repository has four skills in ``.claude/skills/``: ``check-page`` and ``check-migration`` run these scripts and
+work through the results, ``ui-pass`` brings new or merged pages in line with the UI rules, and ``next-phase`` builds
+one phase of a plan in ``docs/plans/`` and stops for review. Type
 ``/check-page``, for example, or ask for the job in your own words. They are plain files, so other agents can follow
 them too.
 
@@ -331,13 +331,14 @@ accordingly. If you're adding new models or views, you can do this simply by inc
 .. code-block:: python
 
     class NewClass(models.Model):
-        """A new class I just created as an example"""
+        """A cable LNL owns, and the case it is kept in."""
         some_field = models.CharField(max_length=100)
         ...
 
-These comments will be added to the documentation automatically the next time it's compiled. You should also make sure
-that any related help guides are also updated. Everything you need to edit the documentation can be found in the
-``docs`` module.
+These comments will be added to the documentation automatically the next time it's compiled. A docstring says what
+something is for and any rule it keeps, not its name again. When you change how something works, update the app's page
+in ``docs/reference/`` and any help guide in ``docs/help/`` in the same change. A large change gets a plan in
+``docs/plans/`` first (see the README there).
 
 To compile the docs, go to the docs directory via the command line and run:
 
@@ -353,7 +354,8 @@ Submitting your Code
 ====================
 
 Once you've managed to write some code, verified that all the tests pass, and updated the documentation (if applicable),
-it's time to open a pull request. Once you've opened up your pull request, our Webmaster will begin reviewing your
+it's time to open a pull request. Branch from ``dev`` and open the pull request into ``dev``: ``master`` is production
+and only receives ``dev``. Once you've opened up your pull request, our Webmaster will begin reviewing your
 changes. If everything is in order, it will be merged and deployed with the next release.
 
 Every contribution matters and we want to thank you all for your support. If at any time you get stuck or have questions

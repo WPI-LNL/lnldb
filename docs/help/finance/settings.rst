@@ -99,10 +99,8 @@ money **goes into**; the queue then fills that fund in and refuses any other.
 
 A Workday code renamed or renumbered by WPI is fixed here, not in the code: change the code on the matching row.
 
-`Last Modified: October 27, 2026`
-
-Taking a copy of the books
---------------------------
+Take a Copy of the Books
+------------------------
 
 **Books transfers** > **Export the books** downloads the whole of the books as one zip of spreadsheets (CSV files):
 every Workday line and entry, funding request, encumbrance, bill and multi-bill, with each one's history, and the
@@ -111,3 +109,5 @@ private as the books: it has every client's billing in it. Each copy taken is li
 
 Bringing a copy back in (**Import a books file**) is for the webmaster, who checks it first: it only goes into empty
 books, or replaces them.
+
+`Last Modified: December 16, 2026`

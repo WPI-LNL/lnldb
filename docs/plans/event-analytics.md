@@ -1,6 +1,6 @@
 # Event analytics
 
-Status: **plan only for this branch, nothing built here, waiting for the maintainer's review.** Rewritten 2026-12-16 for `claudes-plan` as it is now (WPI's terms in the database, the new crew, gear priced item by item) and to start small, with charts first. An earlier version of this plan was built in full on `origin/event-analytics` and never merged. That branch is now where finished parts are taken from, one at a time.
+Status: **waiting for the maintainer's review. Two pieces of Phase 1 are built (finance's *Event activity* report on the database's terms, and the past terms, loaded by `load_terms`); the `analytics` app itself is not.** Rewritten 2026-12-16 for `claudes-plan` as it is now (WPI's terms in the database, the new crew, gear priced item by item) and to start small, with charts first. An earlier version of this plan was built in full on `origin/event-analytics` and never merged. That branch is now where finished parts are taken from, one at a time.
 
 The real figures, events and clients behind this are in a private addendum, `docs/plans/event-analytics-private.md`, kept out of git through `.git/info/exclude`. The repository is public: nothing from the addendum goes into this file, a migration, a fixture, a test, a commit message or a pull request. A worktree doesn't contain it, so read the main clone's copy. Its phase numbers and decision numbers are those of the earlier version (see "Reading the old branch").
 
@@ -25,7 +25,7 @@ It starts with one page and four charts. After that it grows a chart at a time, 
 | D7 | **One answer for each figure.** Prices come from `finance/activity.py`, client types from `finance.models.client_type_for`, fiscal years from finance's helpers, projection from `events.models`. Analytics may import events and finance. Nothing imports analytics. | Decided 2026-12-11 (was A3) |
 | D8 | **Finance keeps its two reports about events** (*Student organizations and departments*, *Event activity*), and *Event activity* moves onto the database's terms in Phase 1, so it and the charts put every event in the same term. The earlier plan moved both reports into analytics first (A2), which is a large change that shows nobody anything new. Whether the charts replace *Event activity* one day is asked once they cover it. | Decided 2026-12-16, changes A2 |
 | D9 | **The Event Production and Projection switch is on the page.** The earlier plan left it off. Movies are a large share of all events, so without the switch they hide what the event side is doing. | Proposed |
-| D10 | **Real term dates back to fall 2019,** from WPI's published calendars. Events before that have no term, and are still counted by year. | Decided 2026-12-16 |
+| D10 | **Real term dates back to fall 2019,** from WPI's published calendars. Events before that have no term, and are still counted by year. | Decided 2026-12-16; the terms loaded go back further, to fall 2016 (`terms.md`) |
 | D11 | **The first four charts:** events by term, this term against last year, what people book, who we work for. | Decided 2026-12-16 |
 
 ## What changed since the earlier version
@@ -50,7 +50,7 @@ The old branch could only cut a year at fixed days. With real dates for each ter
 
 ### Two things to settle first
 
-**Past terms aren't typed in.** Migration 0079 seeds 2026 to 2027 only, so today every event before A26 has no term and no comparison with last year can be drawn. `docs/plans/terms.md` lists this as still to do. Phase 1 starts with it.
+**Past terms are typed in (done 2026-12-16).** Migration 0079 seeded 2026 to 2027 only. `events/data/wpi_terms.csv` now holds every term from A16 on, loaded by `manage.py load_terms` (see `docs/plans/terms.md`).
 
 **Terms and fiscal years don't line up exactly.** A fiscal year starts on July 1, and E-Term 1 counts until the day before E-Term 2 begins, a few days into July. Proposed: a chart cut by term takes whole terms, each in the fiscal year its classes start in, so a fiscal year reads E2, A, B, C, D, E1 and no term is split. A chart cut by year goes by July 1 as finance does. The two can differ by the few events in those days, and the note under the chart says so.
 
@@ -130,8 +130,7 @@ An event can use several services, so counting events by service counts some of 
 
 ### The terms
 
-- A data migration in `events` adds the terms from E-Term 2 of 2019 to E-Term 2 of 2026, from WPI's published academic calendars: 43 rows if every year had all six terms. It starts at an E-Term 2 because A-Term takes in orientation only when the term before it is there. It skips a term somebody has already typed in, and rolls back as 0079 does. **The dates come from WPI's calendars, with the source named in the migration, and the maintainer checks them before it is committed.** None is worked out or guessed. 2020 and 2021 need the most care, because COVID changed the calendar after it was first published. A term whose dates can't be found is left out and reported, and its events show as *No term*.
-- This also gives those years their terms on the calendar, on event pages and in the event list's filter, so look at those pages too.
+- Done 2026-12-16, as a data file rather than a migration: `events/data/wpi_terms.csv` (A16 on, from WPI's published calendars, the revised ones where COVID changed a year) and `manage.py load_terms`. This also gave those years their terms on the calendar, on event pages and in the event list's filter.
 - `events/terms.py` gains the few things the charts need, with tests: the terms of a fiscal year and the week of the term a day is in. The same term a year earlier (`year_before`) and the same point in another term (`same_point`) were added with finance's report. Weeks run Monday to Sunday, and the week classes start in is week 1.
 
 ### Finance's Event activity report
@@ -140,7 +139,7 @@ Built ahead of the rest of the phase on 2026-12-16 (see Progress). What follows 
 
 - Its *by term* view (`_trend_periods` and `_comparison` in `finance/reports.py`) asks `events/terms.py`. The fixed dates in `finance/activity.py` (`TERM_STARTS`, `term_for`, `terms_between`) are removed with their tests. E-Term 1 and 2 become two columns.
 - The change column compares the latest term with the same term a year earlier, up to the same point in the term, as the second chart does. It used to compare the same calendar dates.
-- Events with no term get a *No term* column, so the columns still add up. Years before fall 2019 have no terms, so the report says so there and points to the view by year.
+- Events with no term get a *No term* column, so the columns still add up. Years before fall 2016 have no terms, so the report says so there and points to the view by year.
 - **Some past figures by term will change,** because an event near a break can move to the term beside it. Totals by year must not. List what moved on a copy of real rows and report it to the maintainer.
 - Update the report's note about fixed days, `docs/reference/finance.rst` and `docs/help/finance/reports.rst`. Memo matching in `finance/suggestions.py` reads a term code's days from `events/terms.py` too where that term is typed in, and keeps its months (`WPI_TERM_MONTHS`) for years that aren't, since it only narrows where a suggestion looks.
 
@@ -170,8 +169,8 @@ It isn't as cheap as its docstring says. It also works out what each event was b
 ### Done when
 
 - Tests: 403 without the permission, the navigation tests, an empty database, each choice changing the figures, the grey *No term* and *Not classified*, a hidden event, a term compared with one that started on another day, and the query count. For finance's report: the view by year unchanged, and the view by term agreeing with the first chart.
-- `check-page` on the page in light and dark mode at desktop and phone width. `check-migration` on the terms and the permission, forward and back, on MySQL too.
-- Docs: `docs/reference/analytics.rst` (short, with "how to add a chart"), a help page, `docs/develop/architecture.rst`, the app list in the root `CLAUDE.md`, and `docs/plans/terms.md`'s "Still to do".
+- `check-page` on the page in light and dark mode at desktop and phone width. `check-migration` on the permission's migration, forward and back, on MySQL too.
+- Docs: `docs/reference/analytics.rst` (short, with "how to add a chart"), a help page, `docs/develop/architecture.rst` and the app list in the root `CLAUDE.md`.
 
 Then stop for review. Use it for a while before choosing what comes next.
 

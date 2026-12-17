@@ -84,7 +84,7 @@ fills them in.
      encumbrance changes by the same amount, so a change you made to it yourself is kept. A line split between funds
      changes in proportion. A line is also listed here when lnldb holds less for it than is still to be charged, for
      example after a credit was settled without going back on the encumbrance; untick it if you lowered it on purpose.
-   - **Finished (release what's left**) money still encumbered on lines that won't be charged again: Workday has
+   - **Finished (release what's left)**: money still encumbered on lines that won't be charged again: Workday has
      closed the purchase order, or the ledger has charged the line in full. Applying it removes what is still
      encumbered; what was charged stays. A line Workday still expects a charge on isn't ticked.
 
@@ -140,7 +140,7 @@ newer than the report. It also gives what is encumbered by hand for things not o
 **If you click** `Cancel`, nothing is saved at all, and the next upload of the report shows everything again. **If you
 leave a line unticked** and save the rest, that line isn't remembered either: the next upload offers it again. **If a
 line changes somewhere else** (matched in the queue, or edited in another tab) after the page was drawn, it is left
-alone and named in a warning, as the page showed it (for example *26100578-PO · line 2*), so upload the report again
+alone and named in a warning, as the page showed it (for example *26000002-PO · line 2*), so upload the report again
 to see it.
 
 Each encumbrance is dated the day its purchase order was raised, which is when Workday committed the money, so it
@@ -203,7 +203,7 @@ Charges on a Purchase Order
 When a charge's invoice is listed on a purchase order line in the last report you uploaded, and its memo is that line's
 memo, lnldb knows exactly which encumbrance it is:
 
-- The row is tagged with the order line, for example `On 26100578-PO · line 2`, and under `Already encumbered?` that
+- The row is tagged with the order line, for example `On 26000002-PO · line 2`, and under `Already encumbered?` that
   line's encumbrance is already chosen. Click `Match & settle`.
 - At the top of the queue, `Match & settle all` lists every such charge, and matches them all with one click, oldest
   first. Each can still be undone on its own row.

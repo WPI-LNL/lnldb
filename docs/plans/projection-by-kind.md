@@ -5,7 +5,7 @@ Branch: `claudes-plan`. Status: **Phase 1 built 2026-12-16 and reviewed by the m
 ## What was asked
 Everything the Head Projectionist cares about should be a Movie, not an event of any kind that happens to book a projection service. Today "projection" is a mix of the kind and the services, and the filters that follow from it are hard to reason about.
 
-## How it works today
+## How it worked before Phase 1
 An event has projection (`events.models.HAS_PROJECTION`, `BaseEvent.has_projection`) when its kind's purpose is Movie **or** it books a service in a category with `is_projection` (on a 2012 event, its `projection` level). The partition switch then has two overlapping sides (`projection_filter`): *Projection* keeps every event with projection, and *Event Production* leaves out only the events with nothing but projection (`HAS_OTHER_SERVICE`, `projection_only_events`), so an event with both is on both sides.
 
 That rule decides:
@@ -49,3 +49,4 @@ It changes only `kind`, never what a kind sets on a new event: not *LNL's own ev
 
 ## Progress
 - 2026-12-16: plan written from the maintainer's answers, including that some events with a projection service are Events on purpose (a movie on the quad) and must not become movies.
+- 2026-12-16: Phase 1 built and reviewed by the maintainer: projection is the Movie kind alone, the partition's two sides no longer overlap, and the calendar's `projection` mark is one value. The cleanup waits for the deploy.

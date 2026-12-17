@@ -48,8 +48,8 @@ kind is for.
 **Several shows for one client are a group.** They share a payer, and are quoted, reviewed and billed together. See
 :doc:`programs-and-groups`.
 
-**Quotes are kept as they were sent**, and fix the event's prices. The client can accept on the quote's own page. See
-:doc:`quotes`.
+**Quotes are kept as they were sent**, and fix the event's prices. You email the PDF yourself, and click `Record their
+yes` when the client agrees. See :doc:`quotes`.
 
 **Last year's event is the start of this year's.** Open it and choose `More` > `Duplicate`. See :doc:`duplicating`.
 

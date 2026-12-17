@@ -42,6 +42,8 @@ files or survey: the pull list is on its `Gear` tab.
 - Once the return date has passed, anything not ticked back shows on the `Gear` tab as *not back*. `Gear still out`,
   in the event list, lists every rental with something still out.
 
+Pricing a rental:
+
 - After saving a new rental you go straight to `Gear and prices`. You can also get there from `Edit gear and prices` on
   the event's `Gear` tab.
 - Give each line a `Price each` and say whether that's per week, per day or for the whole rental. `How many` weeks or

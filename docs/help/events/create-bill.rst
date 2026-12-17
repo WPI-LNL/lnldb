@@ -26,7 +26,7 @@ Billing a Client
     **Permission Required:** Bill event
 
     To create or update bills for an event, you must have been assigned a role that gives you permission to do
-    so. If you do not see the `Create Bill` button, your current role(s) may not grant you adequate permission.
+    so. If you do not see the `Create bill` button, your current role(s) may not grant you adequate permission.
 
 
 Create and Send a Bill
@@ -36,17 +36,17 @@ Create and Send a Bill
     The event must have already been reviewed before it can be billed. If the event status is `Happened`, please
     contact the officer responsible for reviewing the event before continuing.
 
-#. Click `Create Bill` on the event page. This button will only appear once the event has been reviewed, and not for
+#. Click `Create bill` on the event page. This button will only appear once the event has been reviewed, and not for
    an event on a multi-bill, which is billed there.
 #. Enter the date billed and the total amount due. These fields will be pre-filled with the current date and the total
    amount from the `Price Breakdown` in the billing tab. Be sure to double check these values and update them if
    necessary.
 #. Next you will have the option to generate and send an email to the client to request their Workday worktag. If you
-   do not wish to send an email at this time, click `Save and Return`. Otherwise click `Save and Make Email`.
+   do not wish to send an email at this time, click `Save and return`. Otherwise click `Save and make email`.
 #. If you chose to send the email, the next page will automatically generate an email for you and give you the
    opportunity to edit the message and subject line. The `User recipients` field allows you to define specific users to
    send the email to, while the `Client recipients` field lists any applicable exec board email aliases. Once you're
-   satisfied with the setup, click `Send Email`. The bill will be added to the email automatically as an attachment.
+   satisfied with the setup, click `Send email`. The bill will be added to the email automatically as an attachment.
 
 
 When the Client Sends Their Worktag
@@ -69,7 +69,7 @@ Updating a Bill
 ^^^^^^^^^^^^^^^
 
 To update the details of a bill, click the `Update` button next to the bill you wish to edit. Update the amount, then
-hit `Save Changes`. Clicking `Reset Form` will reset the `Amount` field. Whether the bill is paid is not changed here;
+hit `Save changes`. Clicking `Reset form` will reset the `Amount` field. Whether the bill is paid is not changed here;
 see below.
 
 
@@ -80,7 +80,7 @@ Most bills are marked paid in the finance queue, as the payment from Workday tha
 :doc:`/help/finance/billing`.
 
 Otherwise, under the `Billing` tab, locate the bill and click `Mark Paid...`. The button also appears on event lists
-such as the `All Events` page (`Events` > `All Events`). It opens a form asking the day the bill was paid. If no
+such as `Events` > `All`. It opens a form asking the day the bill was paid. If no
 payment received in Workday covers the bill, it also asks how it was paid, such as a check or cash.
 
 `Last Modified: November 1, 2026`
