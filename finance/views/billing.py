@@ -156,6 +156,9 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
             return HttpResponseRedirect(reverse('events:detail', args=(self.kwargs['event'],)))
         return super(BillingUpdate, self).dispatch(request, *args, **kwargs)
 
+    def get_queryset(self):
+        return Billing.objects.filter(event=self.event)
+
     def get_object(self, *args, **kwargs):
         """ Validate preconditions for editing a bill """
         obj = super(BillingUpdate, self).get_object(*args, **kwargs)
@@ -255,6 +258,9 @@ class BillingDelete(ReleaseISDMixin, BillingPageMixin, SetFormMsgMixin, HasPermM
             return _refuse_paid(request, bill, "deleted")
         return super(BillingDelete, self).post(request, *args, **kwargs)
 
+    def get_queryset(self):
+        return Billing.objects.filter(event=self.event)
+
     def get_object(self, *args, **kwargs):
         """ Validate preconditions for deleting a bill """
         obj = super(BillingDelete, self).get_object(*args, **kwargs)
@@ -328,7 +334,7 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
     def dispatch(self, request, *args, **kwargs):
         if not request.user.has_perm(self.perms):
             return super(BillingEmailCreate, self).dispatch(request, *args, **kwargs)    # refuses, saying nothing
-        self.billing = get_object_or_404(Billing, pk=self.kwargs['billing'])
+        self.billing = get_object_or_404(Billing, pk=self.kwargs['billing'], event=self.kwargs['event'])
         return super(BillingEmailCreate, self).dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
