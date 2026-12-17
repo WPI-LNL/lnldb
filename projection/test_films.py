@@ -1,20 +1,23 @@
-"""Films and their showings (docs/plans/films.md, Phase 1): reading old names, the pages and who may use them,
-attaching any kind of event without changing it, and the poster upload."""
+"""Films and their showings (docs/plans/films.md): reading old names, the pages and who may use them, attaching any
+kind of event without changing it, the poster upload, and the public movies page."""
 import io
 import shutil
 import tempfile
+from datetime import timedelta
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
 from data.tests.util import ViewTestCase
 from events.models import BaseEvent, EventKind
+from events.states import State
 from events.tests.generators import Event2019Factory
 from events.visibility import Visibility
-from projection import films
+from projection import films, movies
 from projection.models import POSTER_MAX_BYTES, Film, Showing
 
 
@@ -155,3 +158,57 @@ class FilmPageTests(ViewTestCase):
         self.assertRedirects(self.client.post(url, dict(data, poster=self.poster())), self.film.get_absolute_url())
         self.assertTrue(Film.objects.get(pk=self.film.pk).poster.name.startswith('films/'))
         self.assertContains(self.client.get(self.film.get_absolute_url()), 'Poster for Die Hard')
+
+
+class MoviesPageTests(TestCase):
+    """The public /movies/ page (Phase 2): what shows, in what order, and that it never names an event."""
+
+    def showing(self, film, days, name='LNL Presents: Internal name #1', **fields):
+        start = timezone.now() + timedelta(days=days)
+        fields.setdefault('visibility', Visibility.PUBLIC)
+        event = Event2019Factory(event_name=name, datetime_start=start, datetime_end=start + timedelta(hours=2),
+                                 **fields)
+        return Showing.objects.create(event=event, film=film, mywpi_url='https://mywpi.example/%d' % event.pk)
+
+    def test_only_advertised_films_with_public_showings_still_on(self):
+        shown = Film.objects.create(title='Shown Film')
+        self.showing(shown, 3)
+        quiet = Film.objects.create(title='Unadvertised Film', advertised=False)
+        self.showing(quiet, 3)
+        members = Film.objects.create(title='Members Film')
+        self.showing(members, 3, visibility=Visibility.MEMBERS)
+        off = Film.objects.create(title='Called Off Film')
+        self.showing(off, 3, state=State.CANCELLED)
+        Film.objects.create(title='Empty Film')
+        response = self.client.get(reverse('movies'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Shown Film')
+        self.assertContains(response, 'Check in on MyWPI')
+        for title in ('Unadvertised Film', 'Members Film', 'Called Off Film', 'Empty Film', 'Internal name'):
+            self.assertNotContains(response, title)
+
+    def test_upcoming_soonest_first_then_past_by_term_newest_first(self):
+        later, sooner = Film.objects.create(title='Later'), Film.objects.create(title='Sooner')
+        old, older = Film.objects.create(title='Old'), Film.objects.create(title='Older')
+        self.showing(later, 10)
+        self.showing(sooner, 2)
+        self.showing(sooner, -400)  # an old run of an upcoming film isn't listed with it
+        self.showing(old, -20)
+        self.showing(older, -60)
+        entries = movies.films_on_show()
+        self.assertEqual([e.film.title for e in entries], ['Sooner', 'Later', 'Old', 'Older'])
+        self.assertEqual(len(entries[0].showings), 1)
+        self.assertEqual(entries[0].heading, 'Coming up')
+        self.assertNotEqual(entries[2].heading, 'Coming up')
+
+    def test_past_showings_have_no_check_in_link(self):
+        self.showing(Film.objects.create(title='Past Film'), -5)
+        response = self.client.get(reverse('movies'))
+        self.assertContains(response, 'Past Film')
+        self.assertNotContains(response, 'Check in on MyWPI')
+
+    def test_the_pager(self):
+        for i in range(movies.PER_PAGE + 1):
+            self.showing(Film.objects.create(title='Film %02d' % i), i + 1)
+        self.assertNotContains(self.client.get(reverse('movies')), 'Film %02d' % movies.PER_PAGE)
+        self.assertContains(self.client.get(reverse('movies') + '?page=2'), 'Film %02d' % movies.PER_PAGE)

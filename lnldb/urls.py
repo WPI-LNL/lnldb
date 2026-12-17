@@ -1,8 +1,9 @@
 """The site's URL map.
 
 ``/db/...`` is the members' side (events, clients, meetings, finance, members), ``/my/...`` a person's own pages,
-``/api/`` the public API, and ``/list/`` the calendars. The public pages are the static website's, served beside this
-site in production. Each app keeps its own ``urls.py``; this file only mounts them.
+``/api/`` the public API, ``/list/`` the calendars, and ``/movies/`` the public movies page. The other public pages are
+the static website's, served beside this site in production. Each app keeps its own ``urls.py``; this file only mounts
+them.
 """
 import permission
 from ajax_select import urls as ajax_select_urls
@@ -14,6 +15,7 @@ from django.views.generic.base import RedirectView
 
 import hijack.urls
 import data.views
+import projection.movies
 from events.views.indices import admin as db_home, index
 from events.views.indices import survey_dashboard
 
@@ -59,6 +61,7 @@ urlpatterns += [
     re_path(r'^db/events/', include(('events.urls.events', 'lnldb'), namespace='events')),
     re_path(r'^my/', include(('events.urls.my', 'lnldb'), namespace='my')),
     re_path(r'^list/', include(('events.urls.cal', 'lnldb'), namespace='cal')),
+    re_path(r'^movies/$', projection.movies.movies, name='movies'),
     re_path(r'^email/', include(('emails.urls', 'emails'), namespace='emails')),
     re_path(r'', include(('accounts.urls', 'accounts'), namespace='accounts')),
     re_path(r'', include(('members.urls', 'members'), namespace='members')),

@@ -41,6 +41,13 @@ How it works
 - **Posters** are public files in ``MEDIA_ROOT/films/``, because the movies page is public. They must be images (Pillow
   checks) under 5 MB (``POSTER_MAX_BYTES``). The development server doesn't serve ``/media/``, so a poster shows as a
   broken picture there; production's web server does.
+- **The public movies page** (``/movies/``, ``movies.py``, no login): the advertised films and, of their showings, only
+  those that are Public and not called off (``events.visibility.public``), so a members-only screening never appears
+  and a film with none of those is left out. Films with a showing still to come are first, soonest first, listing only
+  those showings, each with *Check in on MyWPI* if it has a link. The rest follow under the term of their last showing
+  (``events.terms.term_for``), newest first, listing all their showings, 20 films to a page. It shows the film's own
+  words and each showing's day, time and place, never an event's name or client. A film with no poster gets a plain
+  title card, left out on a phone. The static site's Projection page and site map link to it.
 
 Models
 ------
@@ -77,4 +84,9 @@ Film pages
 Films
 -----
 .. automodule:: projection.films
+    :members:
+
+The movies page
+---------------
+.. automodule:: projection.movies
     :members:

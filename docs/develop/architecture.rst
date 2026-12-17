@@ -61,7 +61,7 @@ From address to page
 - ``/db/...`` is the members' side: ``/db/events/``, ``/db/clients/``, ``/db/meetings/``, ``/db/finance/``,
   ``/db/members/`` and so on. ``/db/`` itself is Home.
 - ``/my/...`` is a person's own pages (their events, workorders, Preferences).
-- ``/list/`` is the calendars, ``/api/`` the public API, ``/admin/`` Django's admin.
+- ``/list/`` is the calendars, ``/movies/`` the public movies page, ``/api/`` the public API, ``/admin/`` Django's admin.
 - The public website (the club's pages, its pictures and styles under ``/assets/``) is a separate static site in its
   own repository, served beside this one in production. LNLDB never loads anything from it.
 

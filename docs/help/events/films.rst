@@ -4,7 +4,8 @@ Film showings
 
 A film is the movie itself, kept once however many times it is shown: its title, poster, a few words about it and who
 presents it. The nights it is shown are its *showings*, which are the events you already know. Films ticked to
-*Advertise* (the default) will be on the public movies page, with their public showings.
+*Advertise* (the default) are on the public movies page, `/movies/ <https://lnl.wpi.edu/movies/>`_, with their public
+showings.
 
 .. caution::
     **Permission Required:** Films
@@ -51,3 +52,14 @@ Filling in past films
 
 To add history, make a film from an old showing and attach the rest. The list on `Attach showings` is newest first, so
 work backwards through the terms.
+
+The public movies page
+----------------------
+
+Anyone can open `/movies/ <https://lnl.wpi.edu/movies/>`_ without signing in. It lists the advertised films with a
+showing still to come first, soonest first, with *Check in on MyWPI* beside each showing that has a link. Past films
+follow by term, newest first.
+
+Only showings set to Public, and not cancelled or declined, appear. A film with none of those isn't listed. The page
+shows the film's title, poster and words, and each showing's day, time and place. It never shows the event's own name
+or who it was for, so those can stay as the crew knows them.
