@@ -1,35 +1,36 @@
 # Bug sweep, December 2026
 
-Run 2026-12-16 and 17 with `bug-sweep-prompt.md`, on branch `bug-sweep` from `claudes-plan` at 33028323. Status: **waiting for Dillan's review.** The sweep itself pushed nothing, but the branch was pushed to GitHub from Dillan's computer while it ran; the last commits are only there.
+Run 2026-12-16 and 17 with `bug-sweep-prompt.md`, on branch `bug-sweep` from `claudes-plan` at 33028323. `claudes-plan` was merged in on 2026-12-17 (bdf5467e, up to 14f8835c: the emails on one base, and Films), and everything it brought was swept the same way. Status: **waiting for Dillan's review.** The sweep itself pushes nothing; the branch is on GitHub because it is pushed from Dillan's computer.
 
 ## Summary
 
-- **54 commits.** Each fix that changes what the site does has a test that failed without it, except the few marked *(no test)*, which were checked in a browser or change nothing a test can see.
-- **The whole suite:** 3,342 tests, 3 failures, all known and only on Windows (two need WeasyPrint, one a path's slashes). It started at 3,306 with 5: one only ever failed on Windows and now passes, and one read other checkouts.
-- **No migrations, no new dependencies.** `makemigrations --check` is clean.
+- **54 commits, then the merge and 13 more.** Each fix that changes what the site does has a test that failed without it, except the few marked *(no test)*, which were checked in a browser or change nothing a test can see.
+- **The whole suite, after the merge:** 3,384 tests, 3 failures, all known and only on Windows (two need WeasyPrint, one a path's slashes). It started at 3,306 with 5: one only ever failed on Windows and now passes, and one read other checkouts.
+- **No migrations of its own, no new dependencies.** The merge brings two (`projection` 0008 and 0009); they went forward, back and forward on a copy of real rows. `makemigrations --check` is clean.
 - **Security findings aren't here.** They are in `bug-sweep-private.md`, on Dillan's machine and in no commit. Read that file first.
-- **17 questions** wait for an answer below. The books import one should be settled before the deploy.
+- **20 questions** wait for an answer below. The books import one should be settled before the deploy.
 
 | Severity | Fixed here | Questions | Left alone |
 |---|---|---|---|
 | High | 4 | 1 | 0 |
-| Medium | 15 | 8 | 7 |
-| Low | 18 | 8 | 10 |
+| Medium | 21 | 9 | 7 |
+| Low | 24 | 10 | 12 |
 
 A row below can hold several findings. Severity: **high** loses or corrupts data, or stops a page people rely on; **medium** gives a wrong result or an error page; **low** is a rough edge.
 
-### Merging it
-`claudes-plan` gained five commits during the sweep (the emails on one base, and the start of Films), and merging conflicts in ten files:
-- **The seven email templates: take `claudes-plan`'s.** It rebuilt them, and already escapes what people typed, fixes the crew list's link and message, and puts the key in the pay link. The tests here for those still apply.
-- **`projection/forms.py` and `projection/views.py`: keep both.** Films is new there; from here, keep `check_can_change_request`, `approved` only on the Head Projectionist's form, and `pit_complete`.
-- **`docs/plans/README.md`:** keep both rows.
+### The merge
+Ten files conflicted:
+- **The seven email templates are `claudes-plan`'s.** It rebuilt them, and they already escape what people typed, fix the crew list's link and message, and put the key in the pay link.
+- **`projection/forms.py` and `projection/views.py` keep both sides:** Films, and the sweep's `check_can_change_request`, `approved` only on the Head Projectionist's form, and `pit_complete`. The training request emails are plain text, as the new base asks for.
+- **`docs/plans/README.md`** has both rows.
 
-The crew list's subject (the day of an evening meeting) is fixed only here. Run the whole suite after the merge.
+Four tests failed on the merged code and passed on each side alone. Three were the sweep's own, written for the old email templates. The fourth was a real fault in the new film search (the first row of "After the merge", below).
 
 ### Covered
 - Read through: the views, forms and permission rules of events, accounts, meetings, projection, trainings and laptops; the API, calendar feeds, search, PDFs and email. In finance, billing, the import, the ledger and what the findings named.
 - All 21 files of the December review in `runtime/code-review/`: each finding is accounted for at the end.
 - 85 pages as an officer, 19 as a member and 13 as a client, in light and dark mode at desktop and phone width. No page crashed, and no script failed.
+- After the merge: every file it changed, read in full; the film, movies and email preview pages (21 as an officer, 2 signed out) in light and dark mode at both widths; and attaching, removing, deleting and uploading a poster clicked through in a browser.
 - Menus, the column chooser, pickers, the date picker, the calendar's views and tooltips, search as you type, rows added and removed, and the confirmation dialog, in a headless browser.
 
 ### Not covered
@@ -92,6 +93,24 @@ The crew list's subject (the day of an evening meeting) is fixed only here. Run 
 | Tests that failed for no reason: one read other checkouts, one raced the clock (85) | 731d6d93, b32c7ebe |
 | Code and imports nothing uses (19, 67); the deploy page names the settings a server must have (59, 76); a tool left real rows in the temp folder (86) *(no tests)* | 158b880f, e5811926, 0637fe8d |
 
+### After the merge
+In the Films pages, the bulk movie form and the emails.
+
+| Severity | What went wrong | Proof | Commit |
+|---|---|---|---|
+| Medium | On a MySQL without its time-zone tables, searching for showings by date would find nothing (the same fault as 1) | The test that keeps the look-ups out | bdf5467e |
+| Medium | In the bulk form, a sentence in brackets after a title, or a very long title, would stop the whole batch on MySQL: it is read as the format, which holds 32 characters | 59 characters saved on SQLite; not run on MySQL | 69997b22 |
+| Medium | "Make a film from this showing" on a *Movie TBD* ticked the next weeks' *Movie TBD*s too, and attaching renamed them all for the wrong film | Test | 51feb688 |
+| Medium | A film whose poster file is gone from the disk couldn't be edited at all | 500 | 53aea951 |
+| Medium | A training request, or its approval, was an error page when the mail server was down. The first pass missed it (43) | `OSError` from the page | 3414a25c |
+| Medium | The steps after the deploy gave the AHP group three Film permissions and not `view_film`, without which they see no tab, and every save ends on a refusal | 403 after saving | b9be84a5 |
+| Low | Searching by a day that doesn't exist was an error page | 500 | d7d4d326 |
+| Low | *Movie TBD* showings attached together could be numbered backwards | Saturday became #2 | b008b93d |
+| Low | The search stopped at 100 events and didn't say so | Test | 7c6f5bc8 |
+| Low | "LNL Presents: TBD" in the bulk form made a film called TBD, which goes on the public page | Test | cbc52f21 |
+| Low | On a phone the bulk form's Film box was about 25 pixels wide *(no test)* | Screenshot | 18f664aa |
+| Low | Words: an advertised film's page said it was on the public page when it might not be, and a meeting notice opened on the web had no tab title *(no test)* | Read on the page | a81115ff |
+
 ---
 
 ## Questions for the maintainers
@@ -112,7 +131,7 @@ Each has the choice I'd make first.
 6. **Website notices never expire in the API** (proved: one that ended three days ago is still sent, with its end date). If the static website checks the date itself, nothing is wrong. Otherwise **I'd** leave expired ones out.
 7. **Two ways to ask for an event may go nowhere.** A client's Home says "Request an event" and opens My workorders, which has no form. `/welcome/` links to `/workorder`, which LNLDB doesn't answer. **I'd** point both at the static website's page, if it has one.
 8. **61 clients have "(" as their phone number,** left by an old input mask. The box is required, so "(" passes. **I'd** empty them when the clients are sorted after the deploy.
-9. **The client request form loses what was typed when the mail server is down** (43), because the email is all it makes. **I'd** show the form again with a message.
+9. **The client request form loses what was typed when the mail server is down** (43), because the email is all it makes. Starting a client's transfer and making someone an associate member (the welcome email) send the same way (read in the code, not run). **I'd** show the form again with a message for the first two, and save the membership with a warning that the welcome wasn't sent.
 
 ### Low
 10. **The directory password is never used** (65): an import that always fails hides it, so `scrape_ldap` searches without signing in. Fixing it starts using whatever `CCC_PASS` holds on the server. Is `scrape_ldap` still run? If not, **I'd** remove it.
@@ -123,6 +142,11 @@ Each has the choice I'd make first.
 15. **CI checks neither flake8 nor missing migrations, nor runs on MySQL** (21, 75). The apps are now clean of unused imports. **I'd** add the first two now and a MariaDB job before the deploy.
 16. **The date picker's week starts on Sunday, the calendars' on Monday.** On purpose?
 17. **An event's history names fields as the code does** ("Fields changed: datetime_end"), and so do the emails. **I'd** use the form's labels.
+
+### From the merge (18 medium, 19 and 20 low)
+18. **"Movie TBD" stays behind after the film is chosen** (new; proved): the showings are renamed, but their group keeps the name, and so does the client's line "Showing rights: Movie TBD", which is on the bill. F18 says the event's is the only name ever rewritten. **I'd** rename both while they still say "Movie TBD".
+19. **Two showings of a film can get the same number** (new; proved): take #1 off a film with two, attach another, and it is #2 again. Numbers come from how many there are. **I'd** go one past the highest number in use.
+20. **A film without a year can't be picked in the bulk form once another has its title** (new; proved): "Dune" asks for a year, and any year finds the other one or makes a third. Typing "Up (1984)", "Up (2021)" and "Up" in one batch is an error page. **I'd** take the yearless film when no year is typed.
 
 ---
 
@@ -151,6 +175,8 @@ Each has the choice I'd make first.
 | The queue's Projection filter and tag could disagree (16) | Only for a code such as `315-AGX`. None of the lines here has one |
 | A show's name used more than ten times (42) | **Couldn't reproduce:** the right year was picked out of 16 |
 | The ledger's bulk bar says "updated" when a side didn't change (17) | **Not a bug:** the bar has no such action |
+| Deleting a film, or changing its poster, leaves the old picture in the public media folder | As other uploads do. `private_files orphans` lists them |
+| A hand-typed address with `²` for a number, or a date in the year 9999, is an error page on the film pages | The whole site reads numbers and dates this way, and no page links to one |
 | S3, `slack` channels, `suggestions_json`, the Snipe client (19, 67) | Kept on purpose, or for a planned project |
 
 ---
