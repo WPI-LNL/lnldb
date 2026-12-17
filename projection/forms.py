@@ -225,7 +225,8 @@ class DateEntryFormSetBase(forms.Form):
         self.fields['date'].widget.attrs['readonly'] = True
 
     date = forms.DateField()
-    name = forms.CharField(required=False, label="Film")
+    # Wide enough to read a title on a phone, where the table scrolls sideways
+    name = forms.CharField(required=False, label="Film", widget=forms.TextInput(attrs={'style': 'min-width: 12rem'}))
 
     friday = forms.BooleanField(required=False)
     matinee = forms.BooleanField(required=False)
