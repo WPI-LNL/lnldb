@@ -4,11 +4,11 @@ Run 2026-12-16 and 17 with `bug-sweep-prompt.md`, on branch `bug-sweep` from `cl
 
 ## Summary
 
-- **54 commits, then the merge and 13 more.** Each fix that changes what the site does has a test that failed without it, except the few marked *(no test)*, which were checked in a browser or change nothing a test can see.
-- **The whole suite, after the merge:** 3,384 tests, 3 failures, all known and only on Windows (two need WeasyPrint, one a path's slashes). It started at 3,306 with 5: one only ever failed on Windows and now passes, and one read other checkouts.
-- **No migrations of its own, no new dependencies.** The merge brings two (`projection` 0008 and 0009); they went forward, back and forward on a copy of real rows. `makemigrations --check` is clean.
+- **54 commits, then the merge, 13 more, and the answers to the questions.** Each fix that changes what the site does has a test that failed without it, except the few marked *(no test)*, which were checked in a browser or change nothing a test can see.
+- **The whole suite, after the merge:** 3,399 tests, 3 failures, all known and only on Windows (two need WeasyPrint, one a path's slashes). It started at 3,306 with 5: one only ever failed on Windows and now passes, and one read other checkouts.
+- **One migration of its own** (`accounts.0021`, from answer 13), and two the merge brings (`projection` 0008 and 0009). All three went forward, back and forward on SQLite and MariaDB 10.5, empty and on copies of real rows. No new dependencies, and `ldap3` is gone. `makemigrations --check` is clean.
 - **Security findings aren't here.** They are in `bug-sweep-private.md`, on Dillan's machine and in no commit. Read that file first.
-- **20 questions** wait for an answer below. The books import one should be settled before the deploy.
+- **All 20 questions are answered** (below). What is left of them is in `deploy.md`.
 
 | Severity | Fixed here | Questions | Left alone |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Four tests failed on the merged code and passed on each side alone. Three were t
 
 ### Not covered
 - **The rest of finance, line by line:** reports, balances, funding, purchase orders, projects and most of the books transfer were opened in a browser or read only where a finding led.
-- **MySQL.** Everything ran on SQLite. Two requests at the same moment were imitated, not run.
+- **MySQL.** Everything but the migrations ran on SQLite. Two requests at the same moment were imitated, not run.
 - **WeasyPrint.** It isn't on this machine, so invoices were checked as HTML.
 - **Outside services:** Microsoft, Slack, 25Live and real email were stood in for.
 - The admin was opened only where a finding led there, and long pages were looked at down to their first screens.
@@ -115,30 +115,30 @@ In the Films pages, the bulk movie form and the emails.
 
 ## Answers
 
-Dillan answered all 20 questions on 2026-12-17. They are kept below as they were asked.
+Dillan answered all 20 questions on 2026-12-17, and all that could be built then were, each with a test that failed without it, except 12 (words) and 13 and 15, which take things away or are CI's own. The questions are kept below as they were asked.
 
 | # | Answer | Where it stands |
 |---|---|---|
-| 1 | Leave those overrides out, off the expected count, and list them in the report | To build |
-| 2 | Saving a kind with a purpose takes it from whichever had it | To build |
-| 3 | A code counts only within a year of the line's date | To build |
-| 4 | Whole words and their plurals | To build |
-| 5 | Only at the start | To build |
-| 6 | The API leaves expired notices out | To build |
-| 7 | Delete the `/welcome/` page, which nothing links to, and send its address to Home; the link on a client's Home says what it opens, My workorders | To build |
+| 1 | Leave those overrides out, off the expected count, and list them in the report | Built: 1f863d78 |
+| 2 | Saving a kind with a purpose takes it from whichever had it | Built: 808c73f6 |
+| 3 | A code counts only within a year of the line's date | Built: 01a28e62 |
+| 4 | Whole words and their plurals | Built: 76cb8f6c |
+| 5 | Only at the start | Built: dbbb56b9 |
+| 6 | The API leaves expired notices out | Built: 143fd190 |
+| 7 | Delete the `/welcome/` page, which nothing links to, and send its address to Home; the link on a client's Home says what it opens, My workorders | Built: 0592bfbb |
 | 8 | Empty them on production, when the clients are sorted | After the deploy (`deploy.md`) |
-| 9 | The two forms come back filled in with a message; the membership is saved with a warning | To build |
-| 10 | Nobody runs `scrape_ldap`: remove it | To build |
+| 9 | The two forms come back filled in with a message; the membership is saved with a warning | Built: 07f516b4 |
+| 10 | Nobody runs `scrape_ldap`: remove it | Built: 026f8ace |
 | 11 | Leave it as an error, so every $0.00 line is looked at | Nothing to do |
-| 12 | Make finance's rule the same as the rest of the site's, which has no rule against hint words. The seven boxes stay | To build |
-| 13 | Remove the texted code | To build |
-| 14 | Delete the finished commands; `import_real_events` needs `DEBUG` | To build |
-| 15 | flake8 and missing migrations in CI now, MariaDB before the deploy | To build; MariaDB in `deploy.md` |
-| 16 | Monday everywhere | To build |
-| 17 | The form's labels | To build |
-| 18 | Rename the group and the bill's line while they still say "Movie TBD" | To build |
-| 19 | One past the highest number in use | To build |
-| 20 | The title alone means the film without a year | To build |
+| 12 | Make finance's rule the same as the rest of the site's, which has no rule against hint words. The seven boxes stay | Built: 0066c62b |
+| 13 | Remove the texted code | Built: a4433f39, with migration `accounts.0021`. `User.carrier` keeps its column, unused |
+| 14 | Delete the finished commands; `import_real_events` needs `DEBUG` | Built: 0650e79b. `close_finished_events` stays: production still has to run it (`deploy.md`) |
+| 15 | flake8 and missing migrations in CI now, MariaDB before the deploy | Built: ec92dc6a. MariaDB is in `deploy.md` |
+| 16 | Monday everywhere | Built: e9a85053 |
+| 17 | The form's labels | Built: b06953ba |
+| 18 | Rename the group and the bill's line while they still say "Movie TBD" | Built: ba7afb77 |
+| 19 | One past the highest number in use | Built: 84b479b9 |
+| 20 | The title alone means the film without a year | Built: 6ad0b089 |
 
 ## Questions for the maintainers
 
