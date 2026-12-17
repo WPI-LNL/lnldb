@@ -1,5 +1,0 @@
-{% comment %}
-    A film's poster on the movies page, or, with none, its title on a plain card the poster's shape.
-{% endcomment %}
-{% if film.poster %}<img class="lnl-film-poster" src="{{ film.poster.url }}" alt="Poster for {{ film.title }}" loading="lazy">
-{% else %}<div class="lnl-film-titlecard" aria-hidden="true">{{ film.title }}</div>{% endif %}

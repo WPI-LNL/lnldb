@@ -1,5 +1,5 @@
-"""Projection: projectionists, their licences, Projectionist in Training (PIT) levels, PIT requests, and films with
-their showings (``docs/plans/films.md``)."""
+"""Projection: projectionists, their licences, Projectionist in Training (PIT) levels, PIT requests, and film showings
+with their nights (``docs/plans/films.md``)."""
 import reversion
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -135,18 +135,19 @@ def poster_size(upload):
 
 
 @reversion.register()
-class Film(models.Model):
-    """A film the club shows: what the public page says about it. Its showings are events of any kind, attached
-    through ``Showing``; a movie on the quad stays an Event and can still be one. Only films with ``advertised`` set
-    are on the public ``/movies`` page."""
+class FilmShowing(models.Model):
+    """One run of a film the club shows, such as Interstellar in 35mm this spring: what the public page says about it.
+    Showing the same film again later is a new film showing (F22). Its nights are events of any kind, attached through
+    ``Night``; a movie on the quad stays an Event and can still be one. Only film showings with ``advertised`` set are
+    on the public ``/movies`` page."""
     title = models.CharField(max_length=128)
     year = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Tells remakes apart, as in Dune (2021).")
     format = models.ForeignKey('events.Service', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
                                limit_choices_to={'category__is_projection': True, 'enabled_event2019': True},
-                               help_text="How it is shown: one of the Projection services. Booked on each showing, "
-                                         "and a film gauge (35mm) is in the showings' names.")
+                               help_text="How it is shown: one of the Projection services. Booked on each night, "
+                                         "and a film gauge (35mm) is in the nights' names.")
     presents = models.CharField(max_length=128, default="LNL Presents", verbose_name="Presents line",
-                                help_text="Above the title on the movies page. For a showing with a client, say who: "
+                                help_text="Above the title on the movies page. For one with a client, say who: "
                                           "SocComm and LNL present.")
     poster = CompressedImageField(upload_to='films/', blank=True, max_size=(1100, 1700), validators=[poster_size],
                                   help_text="Portrait, 11x17, at least 660×1020 px, under 25 MB. It is shown on the "
@@ -155,7 +156,7 @@ class Film(models.Model):
     runtime = models.PositiveSmallIntegerField(null=True, blank=True, help_text="In minutes.")
     rating = models.CharField(max_length=16, blank=True, help_text="Such as PG-13.")
     advertised = models.BooleanField(default=True, verbose_name="Advertise",
-                                     help_text="Show it on the public movies page. Only its Public showings are listed, "
+                                     help_text="Show it on the public movies page. Only its Public nights are listed, "
                                                "so a members-only screening stays off either way. Untick it for a film "
                                                "whose licence doesn't allow advertising.")
 
@@ -167,17 +168,18 @@ class Film(models.Model):
 
     def get_absolute_url(self):
         from django.urls import reverse
-        return reverse('projection:film', args=[self.pk])
+        return reverse('projection:film-showing', args=[self.pk])
 
 
 @reversion.register()
-class Showing(models.Model):
-    """An event that shows a film, and its MyWPI event for check-in. An event shows at most one film. Attaching one
-    changes nothing about the event itself: its kind, colour, crew and bill stay as they are."""
-    event = models.OneToOneField('events.BaseEvent', on_delete=models.CASCADE, related_name='showing')
-    film = models.ForeignKey(Film, on_delete=models.CASCADE, related_name='showings')
+class Night(models.Model):
+    """One event of a film showing, and its MyWPI event for check-in. An event is a night of at most one film showing.
+    Attaching one adds the film showing's format as a service and changes nothing else about the event: its kind,
+    colour, crew and bill stay as they are."""
+    event = models.OneToOneField('events.BaseEvent', on_delete=models.CASCADE, related_name='night')
+    film_showing = models.ForeignKey(FilmShowing, on_delete=models.CASCADE, related_name='nights')
     mywpi_url = models.URLField(blank=True, verbose_name="MyWPI link",
-                                help_text="The showing's MyWPI event, where people check in.")
+                                help_text="The night's MyWPI event, where people check in.")
 
     def __str__(self):
-        return '%s: %s' % (self.film, self.event)
+        return '%s: %s' % (self.film_showing, self.event)

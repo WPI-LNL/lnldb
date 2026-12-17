@@ -1,6 +1,6 @@
-"""Films and their showings (``docs/plans/films.md``): reading what an old event's name says about its film, the
-events that look like the same film's other showings, the events that can be attached to a film, the film and event
-names the bulk movie form uses, and the placeholders it leaves for the titles to be filled in later."""
+"""Film showings and their nights (``docs/plans/films.md``): reading what an old event's name says about its film, the
+events that look like the same run's other nights, the events that can be attached, the formats and the services they
+book, the names the bulk movie form gives, and the placeholders it leaves for the titles to be filled in later."""
 import datetime
 import re
 
@@ -92,17 +92,17 @@ def format_for(text):
     return None
 
 
-def book_format(film, events, old=None):
+def book_format(film_showing, events, old=None):
     """Book ``film``'s format on each event that can still change (not closed or billed), unless it already has it, so
     the crew and the bill show it. ``old``, a format the film or event had before, is taken off first. Other
     projection services booked by hand, such as 16mm for one night, are left alone."""
     for event in events:
         if event.closed or event.costs_billed:
             continue
-        if old is not None and old != film.format:
+        if old is not None and old != film_showing.format:
             event.serviceinstance_set.filter(service=old).delete()
-        if film.format is not None and not event.serviceinstance_set.filter(service=film.format).exists():
-            event.serviceinstance_set.create(service=film.format)
+        if film_showing.format is not None and not event.serviceinstance_set.filter(service=film_showing.format).exists():
+            event.serviceinstance_set.create(service=film_showing.format)
 
 
 def is_tbd(name):
@@ -114,19 +114,19 @@ def new_run(name):
     """A new, unsaved film for one run of the title typed in ``name``, read as ``read_name`` reads an event's name. A
     title shown before starts with its last run's year, blurb, rating and runtime; the poster, format and presents line
     are the run's own (F22). Raises ``ValidationError`` when the name has no title."""
-    from projection.models import Film
+    from projection.models import FilmShowing
     read = read_name(name)
     if not read['title']:
         raise ValidationError("Type the film's title.")
-    film = Film(**dict(read, format=format_for(read.get('format'))))
-    last = Film.objects.filter(title__iexact=read['title'])
+    film_showing = FilmShowing(**dict(read, format=format_for(read.get('format'))))
+    last = FilmShowing.objects.filter(title__iexact=read['title'])
     if 'year' in read:
         last = last.filter(year=read['year'])
     last = last.order_by('-pk').first()
     if last is not None:
-        film.year = film.year or last.year
-        film.blurb, film.rating, film.runtime = last.blurb, last.rating, last.runtime
-    return film
+        film_showing.year = film_showing.year or last.year
+        film_showing.blurb, film_showing.rating, film_showing.runtime = last.blurb, last.rating, last.runtime
+    return film_showing
 
 
 def series_placeholder(name):
@@ -150,7 +150,7 @@ def placeholders(user, now=None):
     from events.states import SETTLED
     since = (now or timezone.now()) - datetime.timedelta(days=PLACEHOLDER_DAYS)
     events = visible_to(user, BaseEvent.objects.filter(
-        datetime_start__gte=since, event_name__icontains='TBD', showing__isnull=True, costs_billed=False)
+        datetime_start__gte=since, event_name__icontains='TBD', night__isnull=True, costs_billed=False)
         .exclude(state__in=SETTLED)).select_related('location').order_by('datetime_start', 'pk')
     weeks = {}
     for event in events:
@@ -163,7 +163,7 @@ def fill_in(events, title):
     """Give a week's placeholders their title. A name-only week's events are renamed (``CS Social Movie: Jaws``); a
     week of ``Movie TBD`` showings gets a new film for the run, attached and named from it. The week's group, still
     named as a placeholder, takes the new name too. Returns the film, or None."""
-    film = None
+    film_showing = None
     for event in events:
         series = series_placeholder(event.event_name)
         if series is not None:
@@ -174,33 +174,33 @@ def fill_in(events, title):
                 event.group.save(update_fields=['name'])
     tbd = [event for event in events if is_tbd(event.event_name)]
     if tbd:
-        film = new_run(title)
-        film.save()
-        attach(film, tbd)
+        film_showing = new_run(title)
+        film_showing.save()
+        attach(film_showing, tbd)
         if tbd[0].group_id and tbd[0].group.name == TBD_NAME:
-            tbd[0].group.name = film.title
+            tbd[0].group.name = film_showing.title
             tbd[0].group.save(update_fields=['name'])
-    return film
+    return film_showing
 
 
-def showing_name(film, n):
+def night_name(film_showing, n):
     """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard in 35mm #1``, with the format only for a
     film gauge (``LNL Presents: Die Hard #1`` in digital). The title is shortened if the whole would be too long for an
     event name."""
-    tail = '%s #%d' % (' in %s' % film.format.longname if is_gauge(film.format) else '', n)
-    head = '%s: ' % film.presents if film.presents else ''
-    return head + film.title[:max(0, EVENT_NAME_MAX - len(head) - len(tail))] + tail
+    tail = '%s #%d' % (' in %s' % film_showing.format.longname if is_gauge(film_showing.format) else '', n)
+    head = '%s: ' % film_showing.presents if film_showing.presents else ''
+    return head + film_showing.title[:max(0, EVENT_NAME_MAX - len(head) - len(tail))] + tail
 
 
-def rename_showings(film, before):
+def rename_nights(film_showing, before):
     """Name each of ``film``'s showings from it, numbered soonest first (``LNL Presents: Jaws in 35mm #2``), and its
     week's group with the title when the group was named for the film's old title (``before``) or the event's. Called
     when the film is saved with *Rename its nights to match* ticked. An event closed or billed keeps its name.
     Returns how many were renamed."""
     n = 0
-    for number, showing in enumerate(showings_of(film).select_related('event__group'), start=1):
-        event = showing.event
-        name = showing_name(film, number)
+    for number, night in enumerate(nights_of(film_showing).select_related('event__group'), start=1):
+        event = night.event
+        name = night_name(film_showing, number)
         if event.closed or event.costs_billed or event.event_name == name:
             continue
         old_title = read_name(event.event_name)['title']
@@ -208,8 +208,8 @@ def rename_showings(film, before):
         event.save(update_fields=['event_name'])
         n += 1
         if event.group_id and event.group.name in (before.title[:128], old_title[:128]) \
-                and event.group.name != film.title[:128]:
-            event.group.name = film.title[:128]
+                and event.group.name != film_showing.title[:128]:
+            event.group.name = film_showing.title[:128]
             event.group.save(update_fields=['name'])
     return n
 
@@ -226,15 +226,15 @@ def siblings(user, event):
             event.datetime_start + datetime.timedelta(days=SIBLING_DAYS))
     base = base_name(event.event_name)
     found = visible_to(user, BaseEvent.objects.filter(datetime_start__range=near, event_name__startswith=base,
-                                                       showing__isnull=True))
+                                                       night__isnull=True))
     return [e for e in found.order_by('datetime_start') if base_name(e.event_name) == base]
 
 
-def candidates(user, film, name='', start=None, end=None, limit=100):
+def candidates(user, film_showing, name='', start=None, end=None, limit=100):
     """Events ``user`` may see that could be showings of ``film``: any kind (a movie on the quad is an Event), not
     already one of its showings, filtered by words in the name and a range of days. Events showing another film are
     included, so the page can say which. At most ``limit``, newest first: history is filled in backwards."""
-    events = BaseEvent.objects.exclude(showing__film=film)
+    events = BaseEvent.objects.exclude(night__film_showing=film_showing)
     for word in name.split():
         events = events.filter(event_name__icontains=word)
     if start:
@@ -243,36 +243,36 @@ def candidates(user, film, name='', start=None, end=None, limit=100):
         events = events.filter(datetime_start__date__lte=end)
     if not (name.strip() or start or end):
         return BaseEvent.objects.none()
-    return visible_to(user, events).select_related('location', 'kind', 'showing__film') \
+    return visible_to(user, events).select_related('location', 'kind', 'night__film_showing') \
         .order_by('-datetime_start')[:limit]
 
 
-def attach(film, events):
+def attach(film_showing, events):
     """Make each event a showing of ``film``, moving it from another film if it showed one. Keeps a showing's MyWPI
     link when it was already this film's. An event still named for a film not chosen yet (``Movie TBD #1``) is renamed
     from the film; no other name is changed. Returns how many were attached."""
-    from projection.models import Showing
+    from projection.models import Night
     n = 0
     for event in events:
-        showing = Showing.objects.filter(event=event).first()
-        if showing is None:
-            Showing.objects.create(event=event, film=film)
+        night = Night.objects.filter(event=event).first()
+        if night is None:
+            Night.objects.create(event=event, film_showing=film_showing)
             if is_tbd(event.event_name):
-                event.event_name = showing_name(film, film.showings.count())
+                event.event_name = night_name(film_showing, film_showing.nights.count())
                 event.save(update_fields=['event_name'])
-            book_format(film, [event])
-        elif showing.film_id != film.pk:
-            old = showing.film.format
-            showing.film, showing.mywpi_url = film, ''
-            showing.save()
-            book_format(film, [event], old=old)
+            book_format(film_showing, [event])
+        elif night.film_showing_id != film_showing.pk:
+            old = night.film_showing.format
+            night.film_showing, night.mywpi_url = film_showing, ''
+            night.save()
+            book_format(film_showing, [event], old=old)
         else:
             continue
         n += 1
     return n
 
 
-def showings_of(film):
+def nights_of(film_showing):
     """A film's showings with their events, soonest first."""
-    return film.showings.select_related('event__location__building', 'event__kind').order_by('event__datetime_start')
+    return film_showing.nights.select_related('event__location__building', 'event__kind').order_by('event__datetime_start')
 

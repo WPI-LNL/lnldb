@@ -30,9 +30,9 @@ How it works
   day ticked, makes nothing. The service is optional, and none is booked when it is left empty.
 
   Each week is a run (``docs/plans/films.md``, F22). A typed title makes a new film for the run
-  (``films.new_run``: read as an event name is read; a title shown before starts with its last run's year, blurb,
+  (``film_showings.new_run``: read as an event name is read; a title shown before starts with its last run's year, blurb,
   rating and runtime, never its poster), its showings attached and named from it, numbered from 1
-  (``films.showing_name``: ``LNL Presents: Jaws in 35mm #1``). A week left empty, or typed ``TBD``, makes placeholders,
+  (``film_showings.night_name``: ``LNL Presents: Jaws in 35mm #1``). A week left empty, or typed ``TBD``, makes placeholders,
   ``Movie TBD #1`` and so on, with no film. With a name for the showings (*CS Social Movie*) the batch makes no films
   at all: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known (F20, F25).
   Each week's showings go in a group under the program, if one is given, and are confirmed if asked and allowed. LNL's
@@ -41,45 +41,48 @@ How it works
   the showing rights, if LNL gets them, as a rental without LNL's fee on each week's first showing. The place starts
   as the last bulk showing's, and the service empty. The choices are the event locations and the Projection services in the
   admin.
-- **Waiting for a title**, the top of the Film showings list for those with the bulk form's permission (``film_list``,
-  saved by ``film_views.fill_in``, with ``films.placeholders`` and ``films.fill_in``; shown only when a week is
-  waiting): the weeks still named as placeholders, from ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or
-  billed, one row per group. The placeholder name says what to do (F25): a ``Movie TBD`` week gets a new film for the
-  run (``new_run``), attached and renamed from it, and its group takes the film's title; a ``<name>: TBD`` week is
-  renamed ``<name>: <title>`` and tagged *Not on the movies page*. A placeholder renamed by hand into something else is no longer offered. Rows left empty
-  stay as they are, and a title with nothing to read leaves its week and says so.
-- **Films** (``Film``, ``films.py``, ``film_views.py``; called *film showings* on the pages, and their showings *nights*, since each ``Film`` is one run, F22, F29): a film the club shows, with what the public movies page says
-  about it: title, year, format (one of the Projection services still offered: 16mm, 35mm, 70mm, Digital Projection),
-  presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating
-  and *Advertise*. Its showings are ``Showing`` rows: an event (one each) and its MyWPI link. **Any kind of event can be
-  a showing.** A movie on the quad stays an Event: attaching it changes nothing about the event, its kind, its colour,
-  its lists or the counts of movies shown, and the purple bar on a film's page is only on its Movie showings. The
-  events app never imports this one, so a copied event (``events/copying.py``) is not a showing until it is attached.
-- **A film's format is booked on its showings** (``films.book_format``): when an event is attached, made by the bulk
-  form or filled in, and, when the format is changed, swapped on the showings, taking the old one off. An event that is
+- **Waiting for a title**, the top of the Film showings list for those with the bulk form's permission
+  (``film_showing_list``, saved by ``film_showing_views.fill_in``, with ``film_showings.placeholders`` and
+  ``film_showings.fill_in``; shown only when a week is waiting): the weeks still named as placeholders, from
+  ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or billed, one row per group. The placeholder name says what
+  to do (F25): a ``Movie TBD`` week gets a new film showing (``new_run``), its events attached as nights and renamed
+  from it, and its group takes the film's title; a ``<name>: TBD`` week is renamed ``<name>: <title>`` and tagged *Not
+  on the movies page*. A placeholder renamed by hand into something else is no longer offered. Rows left empty stay as
+  they are, and a title with nothing to read leaves its week and says so.
+- **Film showings** (``FilmShowing``, ``film_showings.py``, ``film_showing_views.py``): one run of a film (F22, F30),
+  such as Interstellar in 35mm this spring; showing it again later is a new film showing. It holds what the public
+  movies page says: title, year, format (one of the Projection services still offered: 16mm, 35mm, 70mm, Digital
+  Projection), presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating and *Advertise*.
+  Its **nights** are ``Night`` rows: an event (one each, ``event.night``) and its MyWPI link. **Any kind of event can
+  be a night.** A movie on the quad stays an Event: attaching it changes nothing about the event, its kind, its colour,
+  its lists or the counts of movies shown, and the purple bar on a film showing's page is only on its Movie nights. The
+  events app never imports this one, so a copied event (``events/copying.py``) is not a night until it is attached.
+- **The format is booked on the nights** (``film_showings.book_format``): when an event is attached, made by the bulk
+  form or filled in, and, when the format is changed, swapped on the nights, taking the old one off. An event that is
   closed or billed is left as it is. Other projection services booked by hand stay, so one night can also be on 16mm.
-  A showing's name has the format only for a film gauge: ``LNL Presents: Jaws in 35mm #1``, but ``LNL Presents: Jaws
-  #1`` in digital (``showing_name``, ``is_gauge``). A typed format (*Jaws in 35mm*, *Jaws (35mm)*, *on DCP*) is read to a service by
-  ``format_for``: a gauge to that gauge, anything else to digital. Migrations ``0011`` to ``0013`` read the old typed
-  formats the same way.
-- **Editing a film renames its showings** while *Rename its nights to match* is ticked (the default, on Edit only;
-  ``films.rename_showings``): each showing not closed or billed is named from the film, numbered soonest first, and a
-  group named for the old title, or the event's, takes the new one. Unticked, names changed by hand stay.
-- **The Film showings tab** (``projection.view_film``) lists every film, those still to show first. New, Edit and attaching take
-  ``add_film`` and ``change_film``, and Delete ``delete_film``; deleting a film or taking a showing off it leaves the
-  events alone. The Officer group has all four (migration 0009 and ``fixtures/groups.json``); give them to another
-  group, such as AHP, in the admin.
-- **An event's page** has *Attach to a film* (``film_views.event_film``, ``change_film``), a list of every film, for an
-  event of any kind, such as a quad movie, attached where it is booked; a showing has *Change* beside its film.
-  ``films.attach`` renames an event still named ``Movie TBD`` from its film; no other name is ever rewritten.
-- **Attach nights** (the pages say *nights* for showings) finds events the person may see (``events.visibility.visible_to``) by words in the name and a
-  range of days, newest first, and makes the ticked ones showings, moving any from another film. **A film can be
-  started from a movie's page** (*Make a film showing from this event*): ``films.read_name`` fills in the form from the event's
-  name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2`` is
-  dropped), and saving lists the events within two weeks with the same name but for the number, ticked.
+  A night's name has the format only for a film gauge: ``LNL Presents: Jaws in 35mm #1``, but ``LNL Presents: Jaws
+  #1`` in digital (``night_name``, ``is_gauge``). A typed format (*Jaws in 35mm*, *Jaws (35mm)*, *on DCP*) is read to a
+  service by ``format_for``: a gauge to that gauge, anything else to digital. Migrations ``0011`` to ``0013`` read the
+  old typed formats the same way.
+- **Editing a film showing renames its nights** while *Rename its nights to match* is ticked (the default, on Edit
+  only; ``film_showings.rename_nights``): each night not closed or billed is named from it, numbered soonest first, and
+  a group named for the old title, or the event's, takes the new one. Unticked, names changed by hand stay.
+- **The Film showings tab** (``projection.view_filmshowing``) lists every film showing, those still to show first. New,
+  Edit and attaching take ``add_filmshowing`` and ``change_filmshowing``, and Delete ``delete_filmshowing``; deleting
+  one or taking a night off it leaves the events alone. The Officer group has all four (migration 0009, renamed by
+  0015, and ``fixtures/groups.json``); give them to another group, such as AHP, in the admin.
+- **An event's page** has *Attach to a film showing* (``film_showing_views.event_film_showing``,
+  ``change_filmshowing``), a list of every film showing, for an event of any kind, such as a quad movie, attached where
+  it is booked; a night has *Change* beside its film showing. ``film_showings.attach`` renames an event still named
+  ``Movie TBD``; the Rename box on Edit is the only other way a name is rewritten.
+- **Attach nights** finds events the person may see (``events.visibility.visible_to``) by words in the name and a range
+  of days, newest first, and makes the ticked ones nights, moving any from another film showing. **One can be started
+  from a movie's page** (*Make a film showing from this event*): ``film_showings.read_name`` fills in the form from the
+  event's name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2``
+  is dropped), and saving lists the events within two weeks with the same name but for the number, ticked.
 - **Posters** are public files in ``MEDIA_ROOT/films/``, because the movies page is public. They must be images (Pillow
   checks) under 25 MB (``POSTER_MAX_BYTES``). They are drawn at 11x17 (``aspect-ratio`` with ``object-fit: cover`` on
-  ``.lnl-film-poster`` and ``.lnl-film-thumb``), so another shape is trimmed, not stretched. Each upload is shrunk to
+  ``.lnl-film-showing-poster`` and ``.lnl-film-showing-thumb``), so another shape is trimmed, not stretched. Each upload is shrunk to
   fit 1100x1700 and saved as WebP (``data.images.CompressedImageField``, which officer photos use too, at 1000x1000);
   a file Pillow can't read is kept as it came. Production's web server serves them; with ``DEBUG`` on,
   ``lnldb/urls.py`` serves ``films/`` and ``officers/`` only, so private files left in ``MEDIA_ROOT`` stay unserved.
@@ -117,17 +120,17 @@ Forms
 
 -----
 
-Film pages
-----------
-.. automodule:: projection.film_views
+Film showing pages
+------------------
+.. automodule:: projection.film_showing_views
     :members:
     :undoc-members:
 
 -----
 
-Films
------
-.. automodule:: projection.films
+Film showings
+-------------
+.. automodule:: projection.film_showings
     :members:
 
 The movies page

@@ -20,8 +20,8 @@ from events import terms
 from events.models import Event2019, EventGroup, EventKind, Location, Service, Term
 from events.states import State
 from events.workflow import move
-from projection import films
-from projection.models import Film, PitInstance, PITLevel, Projectionist, PitRequest, Showing
+from projection import film_showings
+from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
 
 
 class ProjectionistUpdateForm(forms.ModelForm):
@@ -279,7 +279,7 @@ class BulkCreateForm(forms.Form):
 
 
 class DateEntryFormSetBase(forms.Form):
-    """Step two: one week, Monday to Sunday, by its Saturday. A film, read as ``projection.films.new_run`` reads it, or
+    """Step two: one week, Monday to Sunday, by its Saturday. A film, read as ``projection.film_showings.new_run`` reads it, or
     nothing (or ``TBD``) for a title not known yet, and a tick for each day it is shown, the days chosen in step one to
     start."""
 
@@ -312,10 +312,10 @@ class DateEntryFormSetBase(forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data['name'].strip()
-        if films.is_tbd(name):
+        if film_showings.is_tbd(name):
             return ''
         if name:
-            films.new_run(name)  # only to check there is a title
+            film_showings.new_run(name)  # only to check there is a title
         return name
 
     def save_objects(self, user, basics, ip=None, program=None):
@@ -325,7 +325,7 @@ class DateEntryFormSetBase(forms.Form):
         LNL gets them, on the first. They are confirmed if that was asked and allowed. A week with no day ticked makes
         nothing.
 
-        With a title, the week is a run: a new film (``films.new_run``), its showings attached and named from it,
+        With a title, the week is a run: a new film (``film_showings.new_run``), its showings attached and named from it,
         numbered from 1 (``LNL Presents: Die Hard in 35mm #1``). With none, they are placeholders named ``Movie TBD #1``
         and so on, for the film list's Waiting for a title section. A batch not on the movies page (step one's name for the showings) makes
         no film: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
@@ -333,37 +333,37 @@ class DateEntryFormSetBase(forms.Form):
             return []
         title, series = self.cleaned_data['name'], (basics.get('series') or '').strip()
         saturday = self.cleaned_data['date']
-        showings = [datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name]]
-        if not showings:
+        nights = [datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name]]
+        if not nights:
             return []
         lnl_own, payer = basics.get('showing') == BulkCreateForm.LNL, basics.get('billing')
         movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
         start = datetime.datetime.combine(saturday, basics.get('time') or showing_time(movie))
         end = start + showing_length(movie)
-        film = films.new_run(title) if title and not series else None
+        film_showing = film_showings.new_run(title) if title and not series else None
 
         def name(n):
             if series:
-                return films.series_name(series, title)
-            return films.showing_name(film, n) if film else '%s #%d' % (films.TBD_NAME, n)
+                return film_showings.series_name(series, title)
+            return film_showings.night_name(film_showing, n) if film_showing else '%s #%d' % (film_showings.TBD_NAME, n)
 
         out = []
         with transaction.atomic():
-            if film is not None:
-                film.save()
+            if film_showing is not None:
+                film_showing.save()
             group = EventGroup.objects.create(
-                name=(films.series_name(series, title) if series else film.title if film else films.TBD_NAME)[:128],
+                name=(film_showings.series_name(series, title) if series else film_showing.title if film_showing else film_showings.TBD_NAME)[:128],
                 program=program, payer=None if lnl_own else payer, lnl_own=lnl_own, location=basics['location'])
-            for n, offset in enumerate(sorted(showings), start=1):
+            for n, offset in enumerate(sorted(nights), start=1):
                 event = prepare(Event2019(
                     kind=movie, event_name=name(n), contact=basics['contact'], location=basics['location'], program=program,
                     lnl_own=lnl_own, is_sga_funded=bool(basics.get('sga_funded')) and not lnl_own, send_survey=False,
                     datetime_start=timezone.make_aware(start + offset), datetime_end=timezone.make_aware(end + offset)),
                     user, ip)
                 event.save()
-                if film is not None:
-                    Showing.objects.create(event=event, film=film)
-                    films.book_format(film, [event])
+                if film_showing is not None:
+                    Night.objects.create(event=event, film_showing=film_showing)
+                    film_showings.book_format(film_showing, [event])
                 if payer is not None:
                     event.org.add(payer)
                 if not lnl_own:
@@ -371,7 +371,7 @@ class DateEntryFormSetBase(forms.Form):
                         event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=('Showing rights: %s' % (film or title or films.TBD_NAME))[:64],
+                        event.rentals.create(name=('Showing rights: %s' % (film_showing or title or film_showings.TBD_NAME))[:64],
                                              cost=basics['rights_cost'], rental_fee_applied=False)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.
@@ -431,11 +431,11 @@ class PITRequestAdminForm(PITRequestForm):
                                                                              "and schedule this PIT")
 
 
-class FilmForm(forms.ModelForm):
+class FilmShowingForm(forms.ModelForm):
     """A film's details, poster and whether it is advertised (``docs/plans/films.md``)."""
 
     class Meta:
-        model = Film
+        model = FilmShowing
         fields = ('title', 'year', 'format', 'presents', 'rating', 'runtime', 'blurb', 'poster', 'advertised')
         widgets = {'blurb': forms.Textarea(attrs={'rows': 4})}
 
@@ -445,11 +445,11 @@ class FilmForm(forms.ModelForm):
                   "Jaws in 35mm #1. Untick to keep names changed by hand.")
 
     def __init__(self, *args, **kwargs):
-        super(FilmForm, self).__init__(*args, **kwargs)
-        self.fields['format'].queryset = films.formats().order_by('longname')
+        super(FilmShowingForm, self).__init__(*args, **kwargs)
+        self.fields['format'].queryset = film_showings.formats().order_by('longname')
         self.fields['format'].empty_label = "Not chosen yet"
         shown = list(self.Meta.fields)
-        if self.instance.pk and self.instance.showings.exists():
+        if self.instance.pk and self.instance.nights.exists():
             shown.append('rename')  # a new film has no showings to rename yet
         else:
             del self.fields['rename']
@@ -457,24 +457,24 @@ class FilmForm(forms.ModelForm):
         self.helper.layout = Layout(*shown, form_footer("Save film"))
 
 
-class EventFilmForm(forms.Form):
+class EventFilmShowingForm(forms.Form):
     """The film an event shows, chosen on the event's page."""
-    film = forms.ModelChoiceField(queryset=Film.objects.all())
+    film_showing = forms.ModelChoiceField(queryset=FilmShowing.objects.all())
 
     def __init__(self, *args, **kwargs):
-        super(EventFilmForm, self).__init__(*args, **kwargs)
+        super(EventFilmShowingForm, self).__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.layout = Layout('film', form_footer("Attach"))
+        self.helper.layout = Layout('film_showing', form_footer("Attach"))
 
 
-class ShowingForm(forms.ModelForm):
+class NightForm(forms.ModelForm):
     """A showing's MyWPI link."""
 
     class Meta:
-        model = Showing
+        model = Night
         fields = ('mywpi_url',)
 
     def __init__(self, *args, **kwargs):
-        super(ShowingForm, self).__init__(*args, **kwargs)
+        super(NightForm, self).__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('mywpi_url', form_footer("Save changes"))

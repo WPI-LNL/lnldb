@@ -3,22 +3,22 @@ from django.urls import path, re_path
 
 from pdfs import views as pdf_views
 
-from . import film_views, views
+from . import film_showing_views, views
 
 app_name = 'projection'
 
 urlpatterns = [
     re_path(r'^movies/$', views.movies, name="movies"),
 
-    path('films/', film_views.film_list, name="films"),
-    path('films/new/', film_views.film_new, name="film-new"),
-    path('films/<int:pk>/', film_views.film_detail, name="film"),
-    path('films/<int:pk>/edit/', film_views.film_edit, name="film-edit"),
-    path('films/<int:pk>/delete/', film_views.film_delete, name="film-delete"),
-    path('films/<int:pk>/attach/', film_views.film_attach, name="film-attach"),
-    path('films/event/<int:pk>/', film_views.event_film, name="event-film"),
-    path('films/showing/<int:pk>/', film_views.showing_edit, name="showing-edit"),
-    path('films/showing/<int:pk>/remove/', film_views.showing_remove, name="showing-remove"),
+    path('film-showings/', film_showing_views.film_showing_list, name="film-showings"),
+    path('film-showings/new/', film_showing_views.film_showing_new, name="film-showing-new"),
+    path('film-showings/<int:pk>/', film_showing_views.film_showing_detail, name="film-showing"),
+    path('film-showings/<int:pk>/edit/', film_showing_views.film_showing_edit, name="film-showing-edit"),
+    path('film-showings/<int:pk>/delete/', film_showing_views.film_showing_delete, name="film-showing-delete"),
+    path('film-showings/<int:pk>/attach/', film_showing_views.film_showing_attach, name="film-showing-attach"),
+    path('film-showings/event/<int:pk>/', film_showing_views.event_film_showing, name="event-film-showing"),
+    path('film-showings/night/<int:pk>/', film_showing_views.night_edit, name="night-edit"),
+    path('film-showings/night/<int:pk>/remove/', film_showing_views.night_remove, name="night-remove"),
 
     re_path(r'^list/$', views.plist_detail, name="grid"),
     re_path(r'^list/other/$', views.plist, name="list"),
@@ -31,7 +31,7 @@ urlpatterns = [
     re_path(r'^rm/(?P<pk>[0-9a-f]+)/$', views.ProjectionistDelete.as_view(), name="remove"),
 
     re_path(r'^bulkevents/$', views.bulk_projection, name="add-movies"),
-    path('films/fill-in/', film_views.fill_in, name="fill-in"),
+    path('film-showings/fill-in/', film_showing_views.fill_in, name="fill-in"),
 
     re_path(r'^training/request/$', views.PITRequest.as_view(), name="pit-request"),
     re_path(r'^training/schedule/$', views.pit_schedule, name="pit-schedule"),
