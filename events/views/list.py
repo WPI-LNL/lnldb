@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db.models import Min
 from django.http.response import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls.base import reverse
@@ -54,10 +55,15 @@ def between(events, first=None, last=None):
 
 def paginate_helper(events, page, sort=None, count=DEFAULT_ENTRY_COUNT):
     """One page of events, sorted by ``sort``: a field, or a property, which is sorted in Python. ``-`` in front is
-    descending. A sort that fails is ignored, and a bad page number gives the first or last page."""
+    descending. An event with several clients sorts by the first of their names. A sort that fails is ignored, and a bad
+    page number gives the first or last page."""
     if sort:
         name, down = sort.lstrip('-'), sort.startswith('-')
-        if name in {field.name for field in events.model._meta.get_fields()}:
+        if name == 'org':
+            # Sorting on the clients themselves gives an event a row for each one, pushing others off the last page
+            events = events.annotate(first_client=Min('org__name')).order_by(
+                '-first_client' if down else 'first_client', 'datetime_start', 'pk')
+        elif name in {field.name for field in events.model._meta.get_fields()}:
             events = events.order_by(sort)
         else:
             try:
@@ -112,10 +118,14 @@ def event_list(request):
     events = with_bills(projection_filter(events, request.GET.get('projection'))) \
         .select_related('location__building', 'lnl_contact') \
         .prefetch_related('org', 'positions__areas__category', 'positions__person', 'serviceinstance_set__service__category')
+    # Only by a column that offers it: any other name would be worked out for every event there is
+    sort = request.GET.get('sort')
+    if sort not in {way + column.name for column in which.columns if column.sortable for way in ('', '-')}:
+        sort = which.order
     return _remember_projection(request, render(request, 'events.html', {
         'h2': which.title, 'cols': which.columns, 'hidden_cols': which.hidden, 'list_key': key,
         'terms': terms.all_terms(), 'term': request.GET.get('term', '').strip().upper() if term else '',
-        'events': paginate_helper(events, request.GET.get('page'), request.GET.get('sort') or which.order),
+        'events': paginate_helper(events, request.GET.get('page'), sort),
         'pdfurl_workorders': reverse('events:pdf-multi'), 'pdfurl_bills': reverse('events:bill-pdf-multi')}))
 
 
