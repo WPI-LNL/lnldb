@@ -141,7 +141,7 @@ class EventKind(models.Model):
     def clean(self):
         had = EventKind.objects.filter(pk=self.pk).values_list('purpose', flat=True).first()
         if had and had != self.purpose:
-            raise ValidationError({'purpose': 'The site needs a kind for "%s". Choose that on the kind that should have it, '
+            raise ValidationError({'purpose': 'One kind has to have "%s". Choose it on the kind that should have it, '
                                               'and it moves there from this one.' % self.Purpose(had).label})
 
     def save(self, *args, **kwargs):
