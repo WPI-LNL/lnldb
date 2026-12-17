@@ -90,7 +90,7 @@ class GroupTests(InAGroup, TestCase):
         self.assertEqual(groups.summary([]), 'no events')
 
 
-class ReviewTests(GroupTests):
+class ReviewTests(InAGroup, TestCase):
     def bill(self, *events):
         bill = MultiBilling.objects.create(date_billed=timezone.localdate(), amount=100)
         bill.events.set(events)

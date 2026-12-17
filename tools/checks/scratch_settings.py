@@ -18,6 +18,7 @@ if not is_scratch(_database['ENGINE'], _database['NAME'], _folder):
 
 DEBUG = True
 MEDIA_ROOT = os.path.join(_folder, 'media')
+PRIVATE_MEDIA_ROOT = os.path.join(_folder, 'private')
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 SLACK_TOKEN = None

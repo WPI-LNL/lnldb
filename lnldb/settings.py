@@ -6,11 +6,14 @@ this module; to point a command elsewhere, pass ``--settings=<module>``.
 """
 from __future__ import print_function
 
+import atexit
 import importlib.util
 import logging
 import os
 import re
+import shutil
 import sys
+import tempfile
 import environ
 from django.urls import reverse, NoReverseMatch
 
@@ -234,6 +237,11 @@ else:
     # be a folder the web server doesn't serve. Left empty, they go in MEDIA_ROOT; `check --deploy` warns about that.
     PRIVATE_MEDIA_ROOT = env.str("PRIVATE_MEDIA_ROOT", "")
     STORAGES['private'] = {'BACKEND': 'data.storage.PrivateStorage'}
+
+if TESTING:
+    # Tests upload files, and some delete them: never in the folders a developer's own are in.
+    MEDIA_ROOT, PRIVATE_MEDIA_ROOT = tempfile.mkdtemp(prefix='lnldb-test-media-'), ''
+    atexit.register(shutil.rmtree, MEDIA_ROOT, ignore_errors=True)
 
 # Absolute path to the directory static files should be collected to.
 # Don't put anything in this directory yourself; store your static files

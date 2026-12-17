@@ -15,7 +15,7 @@ outside LNL never see quick links. ``QuickLink.objects.visible_to(user)`` applie
 A full address (``https://...``) opens in a new tab; a page on the LNLDB (``/db/...``) opens in place. The colour
 tints the chip behind the icon and is mixed toward the text colour for the icon, so any colour stays readable in
 light and dark mode. People with ``data.change_quicklink`` get an *Edit links* link beside the row. Migration
-``data/0011_quicklink.py`` seeded the links Home used to have written into its template.
+``data/migrations/0011_quicklink.py`` seeded the links Home used to have written into its template.
 
 Home sections
 -------------
@@ -26,13 +26,13 @@ events, next meeting, needs a chief, waiting for approval, and a client's upcomi
 (billing and money, this term); and the foot (what is on in the next few days, ``LANDING_TIMEDELTA`` hours rounded
 to days).
 
-``HomeSection`` (admin: *Data > Home sections*) has one row per section, seeded by ``data/0012_homesection.py``. A
+``HomeSection`` (admin: *Data > Home sections*) has one row per section, seeded by ``data/migrations/0012_homesection.py``. A
 row can take its section off Home (*Shown*), move it within its place (*Order*), and keep it to some groups. Groups
 only narrow a section: it still needs the permission its own page checks. A section with no row shows in its
 default order, so a section added in code appears without a migration. The sections themselves are code
 (``HOME_SECTIONS`` in ``data/models.py``), so the admin cannot add or delete rows.
 
-- **Check in** shows while ``events.views.flow.checkin_events`` (the check-in page's own rule) has an event, or
+- **Check in** shows while ``events.crew.events_for`` (the check-in page's own rule) has an event, or
   *Check out* while the person is checked in to one.
 - **Next meeting** lists up to two meetings in the next two weeks, of the types the person attended in the last six
   months, or General meetings for someone who has attended none. It links to the meeting for people with
