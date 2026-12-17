@@ -98,6 +98,12 @@ class EventFormTests(ViewTestCase):
         self.assertEqual(response.status_code, 302, response.context and response.context['form'].errors)
         return Event2019.objects.get(), response
 
+    def test_the_25live_link_waits_for_the_events_number_there(self):
+        event, _ = self.make(reference_code='2030-ABCDEF')
+        self.assertNotContains(self.client.get(event.get_absolute_url()), 'Open in 25Live')
+        Event2019.objects.filter(pk=event.pk).update(event_id=77)
+        self.assertContains(self.client.get(event.get_absolute_url()), '/home/event/77/details')
+
     def test_setup_deadline_is_optional(self):
         event, _ = self.make()
         self.assertIsNone(event.datetime_setup_complete)

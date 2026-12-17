@@ -50,7 +50,7 @@
             {% permission request.user has 'events.view_event_reports' of event %}
                 <li><a class="dropdown-item" href="{% url "events:pdf" event.id %}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Workorder PDF</a></li>
             {% endpermission %}
-            {% if event.reference_code %}
+            {% if event.event_id %}
                 <li><a class="dropdown-item" target="_blank" rel="noopener" href="https://25live.collegenet.com/pro/wpi#!/home/event/{{ event.event_id }}/details"><i class="bi bi-box-arrow-up-right me-2" aria-hidden="true"></i>Open in 25Live</a></li>
             {% endif %}
             {% permission request.user has 'events.add_raw_event' %}
