@@ -492,7 +492,7 @@ class EventBasicViewTest(ViewTestCase):
 
         # Add CC
         building = models.Building.objects.create(name="New Academic Building Next to the Library", shortname="NABNTTL")
-        location = models.Location.objects.create(name="NABNTTL", building=building)
+        models.Location.objects.create(name="NABNTTL", building=building)
 
         LeadFactory.create(crew_chief=self.user, event=self.e)
 
@@ -594,7 +594,7 @@ class EventBasicViewTest(ViewTestCase):
         self.e.datetime_end = timezone.now() + timezone.timedelta(days=-15)
         self.e.save()
         building = models.Building.objects.create(name="Waste of Space", shortname="Foisie")
-        location = models.Location.objects.create(name="Propaganda Wall", building=building)
+        models.Location.objects.create(name="Propaganda Wall", building=building)
         # Adding a user as a crew chief should give them the permissions they need
         LeadFactory.create(crew_chief=self.user, event=self.e)
 

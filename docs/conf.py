@@ -25,7 +25,6 @@ django.setup()
 
 
 # -- General configuration ------------------------------------------------
-import sphinx_rtd_theme
 
 # If your documentation needs a minimal Sphinx version, state it here.
 #

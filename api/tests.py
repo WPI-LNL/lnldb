@@ -33,7 +33,7 @@ class APIViewTest(ViewTestCase):
         self.assertOk(self.client.get("/api/v1/officers"), 404)
 
         # Test that we see all officers and not normal user (will require user to have title)
-        officer_info = Officer.objects.create(user=self.user, title="President")
+        Officer.objects.create(user=self.user, title="President")
         self.user.first_name = "Test"
         self.user.last_name = "User"
         self.user.save()

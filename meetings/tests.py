@@ -205,7 +205,7 @@ class MeetingsViewTest(ViewTestCase):
 
     def test_new_attendance(self):
         office = LocationFactory(name="Office", setup_only=False, available_for_meetings=True)
-        user2 = UserFactory()
+        UserFactory()
 
         # Create calendar invite subscription
         prefs, created = UserPreferences.objects.get_or_create(user=self.user, meeting_invites=True)
