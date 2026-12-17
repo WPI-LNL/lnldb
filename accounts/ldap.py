@@ -1,7 +1,6 @@
 """Looking people up in WPI's LDAP directory. The people pickers use the Microsoft directory (``graph.py``) now;
 this is still used by the ``scrape_ldap`` command and for student IDs."""
-import sys
-import os
+import subprocess
 
 import ldap3
 
@@ -27,50 +26,6 @@ def get_ldap_settings():
         conn_args['user'] = 'wpieduPersonUUID=a7188b7da454ce4e2396e0e09abd3333,ou=People,dc=WPI,dc=EDU'  # LNL's directory account
         conn_args['password'] = CCC_PASS
     return conn_args
-
-
-def search_users(q):
-    """Search WPI's LDAP for people whose username, first or last name starts with every word typed."""
-    ldap_q = "(& " + "".join(map(lambda tok: "(|(uid=%s*)(givenName=%s*)(sn=%s*))" % (tok, tok, tok), q.split(" "))) + ")"
-    conn_args = get_ldap_settings()
-
-    with ldap3.Connection(server_pool, **conn_args) as conn:
-        conn.search(search_base='ou=People,dc=wpi,dc=edu', search_filter=ldap_q, search_scope=ldap3.LEVEL, attributes=('givenName', 'sn', 'mail', 'uid', 'wpieduPersonClass'), paged_size=15)
-        resp = conn.response
-    return resp
-
-
-def search_or_create_users(q):
-    """Search LDAP and make an account for each person found who doesn't have one."""
-    ldap_resp = search_users(q)
-    objs = []
-    for ldap_u in ldap_resp:
-        ldap_u = ldap_u['attributes']
-        if 'uid' not in ldap_u:
-            continue
-        try:
-            class_year = ldap_u.get('wpieduPersonClass', [None])[0]
-        except IndexError:
-            class_year = None
-        try:
-            class_year = int(class_year)
-        except (ValueError, TypeError):
-            class_year = None
-        given_name = ldap_u.get('givenName', [''])
-        given_name.append('')
-        last_name = ldap_u.get('sn', [''])
-        last_name.append('')
-        u, created = get_user_model().objects.get_or_create(
-            username=ldap_u['uid'][0],
-            defaults={
-                'email': ldap_u.get('mail', [False])[0] or ldap_u['uid'][0] + "@wpi.edu",
-                'first_name': given_name[0][0:NAME_LENGTH - 1],
-                'last_name': last_name[0][0:NAME_LENGTH - 1],
-                'class_year': class_year,
-            }
-        )
-        objs.append(u)
-    return objs
 
 
 def fill_in_user(user):
@@ -112,32 +67,10 @@ def get_student_id(username):
     :return: Student ID number
     """
     try:
-        uid = os.popen('id -u ' + username).read().replace('\n', '')
+        # A list, never a command line: a username is only text
+        uid = subprocess.run(['id', '-u', '--', username], capture_output=True, text=True).stdout.strip()
         if uid not in ['', None]:
             return uid
     except:
         print('Unable to obtain id for ' + username)
     return None
-
-
-def search_with_id(student_id):
-    """
-    Obtain the username for a user with a given Student ID number (if server is tied into WPI network).
-
-    :param student_id: Student ID number to use in the search
-    :return: The user's network username
-    """
-    try:
-        username = os.popen('id +' + str(student_id) + ' -un').read().replace('\n', '')
-        if username not in ['', None]:
-            return username
-    except:
-        pass
-    return None
-
-
-if __name__ == "__main__":
-    if len(sys.argv) == 1:
-        print("No argument")
-        exit()
-    print(search_or_create_users(" ".join(sys.argv[1:])))
