@@ -571,6 +571,10 @@ class BooksImportForm(forms.Form):
                  ('credit', "Credit those rows to the username below")))
     credit_to = forms.CharField(label="Username to credit", required=False)
     replace = forms.BooleanField(label="Replace the books that are here", required=False)
+    take_billing = forms.BooleanField(
+        label="Take the file's billing", required=False,
+        help_text="Write its bills, multi-bills, No bill needed and what billing wrote on events over the ones here. "
+                  "For the move off the Treasurer's laptop, with billing stopped here.")
     confirm = forms.CharField(label="To replace them, type the words shown", required=False)
 
     def __init__(self, *args, importing=False, **kwargs):
@@ -589,4 +593,5 @@ class BooksImportForm(forms.Form):
     def options(self):
         from finance.books.load import Options
         data = self.cleaned_data
-        return Options(people=data['people'], credit_to=data.get('credit_to', ''), replace=bool(data.get('replace')))
+        return Options(people=data['people'], credit_to=data.get('credit_to', ''), replace=bool(data.get('replace')),
+                       take_billing=bool(data.get('take_billing')))

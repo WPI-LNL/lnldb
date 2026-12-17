@@ -3456,9 +3456,8 @@ The books file
 The books can leave lnldb as a *books file*: a zip of CSV files, one per kind of
 record, that any spreadsheet can open and another lnldb can import. It is how
 the books move off the Treasurer's laptop into production, and a copy that does
-not depend on lnldb. The plan is ``docs/plans/finance-books-transfer.md``; bills,
-their history and what billing wrote on events are not imported yet (its Phase
-4).
+not depend on lnldb. The plan is ``docs/plans/finance-books-transfer.md``. It is
+built for one move and is removed after the deploy.
 
 **Taking one.** In the admin, *Financial Subledger* > *Books transfers* >
 *Export the books*, with ``transfer_books``; or ``python manage.py finance_books
@@ -3544,7 +3543,8 @@ Nothing is guessed:
   import, unless the check page says to leave those rows with no one, or to
   credit them to one named account.
 * **A multi-bill** an entry is linked to must already be the target's, with the
-  same id, name, date and amount, until bills are imported too.
+  same id, name, date and amount, unless the import takes the file's billing
+  (below).
 * **Reference data** is matched by its slug or code (a service colour by its
   category's name, a suggestion rule by what it matches and suggests). A matched
   row takes the file's values, a missing one is made, and the target's other
@@ -3565,7 +3565,7 @@ Nothing is guessed:
   numbers the file carries; a field that no longer exists is left as it is, and a
   version that cannot be pointed here is kept as it was and counted in the
   report. History pages already cope with versions that no longer fit
-  (``RevertError``). Bills' history waits for bills.
+  (``RevertError``). Bills' history comes only with their billing (below).
 * **The import is a revision of its own**: everything it wrote is saved in one
   revision, "Imported from <file>", by whoever ran it, so each record's history
   shows the day it arrived. *Replace the books* deletes the history of the rows
@@ -3575,9 +3575,38 @@ Nothing is guessed:
 file loaded, and the entries by fund, by funding request line and by fiscal year,
 counted over the rows the import wrote, must equal ``totals.csv``, or the import
 rolls back. Balances are compared and listed but never stop it: they depend on
-which events are paid, and the bills are the target's own until Phase 4. Workday
+which events are paid, and without the file's billing the bills are the
+target's own. Workday
 lines whose fingerprint differs under this lnldb's rules are counted in a
 warning, because uploading a Workday export with them again would not skip them.
+
+**Taking the file's billing** (*Take the file's billing* on the check page,
+``--take-billing`` on the command line) is the cut-over of the move off the
+Treasurer's laptop. That database is a copy of production, so a bill or a
+multi-bill has the same id on both, and billing is stopped in production for the
+day, so the file is right. ``Loader.take_billing`` writes, before the ledger
+(entries link to multi-bills):
+
+* bills, multi-bills, their charges and the emails that sent them, with who and
+  which clients each went to and the kept invoices, over the rows with the same
+  id here, and made where there are none. A charge on one of those multi-bills
+  that the file does not have is removed. A bill here for another event than the
+  file's stops the import, since then this is not a copy. Bills and multi-bills
+  only here (made since the copy) are kept, and listed as a warning;
+* *No bill needed*, matched by event;
+* what billing wrote on each event (worktag, fund, Workday form, who filled it
+  in, *entered into Workday*, *LNL's own event*, SGA-funded, when its prices
+  froze), and its status: an event closed in the file and reviewed here is
+  closed, and one reopened in the file is reopened, through
+  ``events.workflow.move`` with nobody told, the close dated as in the file.
+  Any other difference of status is the events app's, and only listed;
+* each frozen price, on the same line of the same event;
+* the history of those records, replacing what this database has of them, since
+  the laptop's history started as production's.
+
+Rows go in by ``update`` and ``bulk_create``, so no signal freezes prices again
+or sends anything. Their counts and sums are checked against ``totals.csv`` with
+the rest.
 
 ``finance/tests/books/v1/`` is a books file kept from format version 1, made of
 invented data. ``test_books_import.py`` imports it on every run: that test is the

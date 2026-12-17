@@ -11,6 +11,7 @@ The books file from the command line: the same export, check and import as the a
     python manage.py finance_books import lnl-books-2026-12-11.zip --as webmaster
     python manage.py finance_books import FILE --people blank      # or --people credit --credit-to USERNAME
     python manage.py finance_books import FILE --replace           # clear the books here first
+    python manage.py finance_books import FILE --take-billing      # the move: the file's billing wins
 
 An import runs the check first and stops on anything it finds. ``--replace`` is the deliberate way past books that are
 not empty; the admin asks for typed words instead.
@@ -42,6 +43,9 @@ class Command(BaseCommand):
                                 help="What to do with usernames this database does not have.")
             action.add_argument('--credit-to', default='', help="The username to credit them to, with --people credit.")
             action.add_argument('--replace', action='store_true', help="Clear the books here first.")
+            action.add_argument('--take-billing', action='store_true',
+                                help="Write the file's bills, No bill needed and event billing over the ones here "
+                                     "(the move off the laptop).")
             action.add_argument('--as', dest='username', help="The username to log it under.")
 
     def handle(self, *args, **options):
@@ -52,7 +56,8 @@ class Command(BaseCommand):
                 raise CommandError("No one has the username %s." % options['username'])
         if options['action'] == 'export':
             return self.export(by, options)
-        choices = Options(people=options['people'], credit_to=options['credit_to'], replace=options['replace'])
+        choices = Options(people=options['people'], credit_to=options['credit_to'], replace=options['replace'],
+                          take_billing=options['take_billing'])
         try:
             books = open(options['file'], 'rb')
         except OSError as error:

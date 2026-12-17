@@ -1,6 +1,8 @@
 # Plan: export and import the finance books
 
-Asked 2026-12-11. Status: **Phases 1 (format and export), 2 (import the ledger) and 3 (history) built 2026-12-16, waiting for review.**
+Asked 2026-12-11. Status: **Phases 1 (format and export), 2 (import the ledger) and 3 (history) built 2026-12-16; Phase 4 (the cut-over) built 2026-12-16. Still needs to happen: settle which side's billing is right (below), then Phase 5 and the move.**
+
+**Open, still needs to happen (2026-12-16):** the maintainer says production's bills may be the accurate ones while the laptop's ledger is, which would turn Phase 4 around. To be settled with the Treasurer and Dillan before the move. Importing without `--take-billing` already takes the ledger and leaves production's bills as they are; a comparison of bills between the laptop and a copy of production would show what differs.
 
 ## What was asked
 
@@ -273,3 +275,8 @@ What this changes:
   - **Replacing the books deletes their history** along with them: the imported rows take the same ids and would otherwise show the old rows' history as their own.
   - **History is counted, not checked against totals**: a version kept as it was is a note, not a stop, as the plan says.
   - With the admin's request-wide revision (`RevisionMiddleware`), the import's revision merges into the request's, with the import's comment; from the command line it is its own. Either way it is one revision.
+- 2026-12-16: **Phase 4 built: the cut-over.** `Options.take_billing`, *Take the file's billing* on the check page and `--take-billing` on `finance_books import` write the file's bills, multi-bills, their charges and emails (with their people, clients and kept invoices), No bill needed, what billing wrote on events, status by `events.workflow.move` (quiet) and frozen prices over the target's, with their history, before the ledger. Tests (`TakeBillingTests`): billing written over (a bill paid, an event closed with the file's date and person, Workday fields, a frozen fee, No bill needed, a dropped charge removed), production's own bill kept and warned of, history not doubled, a bill for another event stopping it, nothing taken without the option, the command; also run on MariaDB 10.5. Rehearsed on the real books: the Treasurer's export imported into a copy of the development database with `--replace --take-billing` in about four seconds; the one bill the laptop paid came across, and no Balances difference was left. Exported again, every file came back the same except two columns filled by migrations rather than by people: `closed_on` (the status record a migration gave events closed before status records existed) and `prices_frozen_on` (frozen by a migration), each dated when that copy was migrated. Decided while building, for review:
+  - **A row only in production is kept** and listed (a bill or multi-bill made since the copy), not deleted: with billing stopped there should be none, and deleting a bill is not something to do quietly. A charge on a multi-bill the file has is the exception: the file's set of charges is the multi-bill's.
+  - **Status moves only between reviewed and closed**, the two moves billing makes; any other difference is listed, since the events app owns it.
+  - **History of a taken record is the file's**: what production had of it is deleted first, since the laptop's history began as a copy of production's and would otherwise show twice. 2,778 old versions of bills were saved when bills were the events app's; they are kept as they were, as the history page reads them now.
+  - Not tested by a test: reopening (the same code path as closing, one line of the map), and a kept multi-bill invoice (the same file code as receipts).

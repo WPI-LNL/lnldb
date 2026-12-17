@@ -35,7 +35,7 @@ These need working out; each may become a plan of its own.
 - **Event files move to the private folder**: `private_files copy`, `check` and `delete-public` (`docs/develop/deploy.rst`).
 - **The cron job for the scheduled jobs** (`docs/develop/deploy.rst`).
 - **The static website**: its `claudes-plan` branch merged.
-- **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: billing is frozen in production, the Treasurer sends the database file, a copy is migrated to the release and exported, and the file is imported into production with the laptop's billing taking precedence. The laptop needs no new code (it is at `079f7100`, and a copy migrates cleanly).
+- **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: billing is frozen in production, the Treasurer sends the database file, a copy is migrated to the release and exported, and the file is imported into production with the laptop's billing taking precedence. The laptop needs no new code (it is at `079f7100`, and a copy migrates cleanly). **Still to settle before the move:** which side's billing is right. The maintainer thinks production's bills may be accurate and only the laptop's ledger; to decide with the Treasurer and Dillan (`finance-books-transfer.md`, "Open"). Leaving out `--take-billing` keeps production's bills.
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)

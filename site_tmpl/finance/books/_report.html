@@ -25,8 +25,8 @@
 {% endif %}
 {% if report.multibills %}
   <h2>Multi-bills not found here ({{ report.multibills|length }})</h2>
-  <p>Entries link to these multi-bills, which must already be here, with the same id, name, date and amount, until
-    bills are imported too.</p>
+  <p>Entries link to these multi-bills, which must already be here, with the same id, name, date and amount, unless
+    the file's billing is taken.</p>
   <ul>{% for bill in report.multibills %}<li>{{ bill.id }}: {{ bill.name }}</li>{% endfor %}</ul>
 {% endif %}
 {% if report.figures %}
@@ -44,8 +44,8 @@
 {% endif %}
 {% if report.balances %}
   <h2>Balances that {% if log %}came{% else %}would come{% endif %} out differently</h2>
-  <p>Balances depend on which events are paid, and bills are not imported yet, so a difference here does not stop the
-    import. Compare them with the books' own Balances page.</p>
+  <p>Balances depend on which events are paid, and without the file's billing the bills are this database's own, so a
+    difference here does not stop the import. Compare them with the books' own Balances page.</p>
   <table><thead><tr><th>Figure</th><th>In the file</th><th>Here{% if not log %} after the import{% endif %}</th></tr></thead><tbody>
     {% for row in report.balances %}<tr><td>{{ row.what }}</td><td>{{ row.file }}</td><td>{{ row.here }}</td></tr>{% endfor %}
   </tbody></table>
