@@ -79,6 +79,15 @@ class ListTests(ViewTestCase):
         self.assertEqual(list(between(type(event).objects.all(), '2020-05-01', '2020-05-01')), [event])
 
 
+class EmptyCellTests(ViewTestCase):
+    def test_no_lnl_contact_is_a_dash(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        Event2019Factory.create(event_name='Show', state='confirmed', lnl_contact=None)
+        page = self.client.get(reverse('events:list'), {'status': 'upcoming'})
+        self.assertContains(page, 'Show')
+        self.assertNotRegex(page.content.decode(), r'>\s*None\s*<')
+
+
 class SortTests(ViewTestCase):
     def setUp(self):
         super().setUp()

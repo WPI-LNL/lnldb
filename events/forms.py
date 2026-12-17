@@ -592,7 +592,7 @@ class EventDenialForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_class = "form-horizontal"
         self.helper.layout = Layout(
-            Field('cancelled_reason', label="Reason (optional)", css_class="col-md-6"),
+            Field('cancelled_reason', css_class="col-md-6"),
             Field('send_email', css_class=""),
             HTML('Please note that the reason will be included in the email to the event contact. <p />'),
             FormActions(
@@ -606,6 +606,7 @@ class EventDenialForm(forms.ModelForm):
     class Meta:
         model = BaseEvent
         fields = ['cancelled_reason', 'send_email']
+        labels = {'cancelled_reason': "Reason (optional)"}
         widgets = {
             'cancelled_reason': EasyMDEEditor()
         }

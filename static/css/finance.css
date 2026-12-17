@@ -862,6 +862,11 @@ input.hidden-file-input { display: none; }
 .fin-tree-node.is-ancestor { font-weight: 600; }
 .fin-tree-cost { color: var(--lnl-muted); font-variant-numeric: tabular-nums; font-size: var(--lnl-fs-caption); }
 .fin-explorer-main { flex: 1 1 auto; min-width: 0; }
+@media screen and (max-width: 767.98px) {
+    /* No room for two columns: the project under the tree it was picked from */
+    .fin-explorer { flex-direction: column; align-items: stretch; }
+    .fin-tree { flex: none; width: auto; }
+}
 
 /* ---- Doughnut + legend ---------------------------------------------------- */
 .fin-chart-wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }

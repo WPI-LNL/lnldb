@@ -289,6 +289,12 @@ class StepPageTests(ViewTestCase):
         self.allow('event_view_sensitive')
         self.assertContains(self.client.get(self.page('detail', event)), 'Between ourselves')
 
+    def test_declining_asks_for_a_reason_by_that_name(self):
+        self.allow('decline_event')
+        page = self.client.get(self.page('deny', event_at(S.REQUESTED)))
+        self.assertContains(page, 'Reason (optional)')
+        self.assertNotContains(page, 'Cancelled reason')
+
     def test_each_page_needs_its_permission(self):
         for state, name, args, codename in (
                 (S.REQUESTED, 'approve', (), 'approve_event'), (S.REQUESTED, 'deny', (), 'decline_event'),
