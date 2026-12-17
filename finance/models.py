@@ -47,6 +47,7 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from mptt.models import MPTTModel, TreeForeignKey
 
+from data.dates import midnight
 from data.storage import PrivateFieldFile, PrivateFileField, delete_files_with_rows, random_file_name
 from finance.checks import check, note_override, trip
 
@@ -419,11 +420,6 @@ def local_day(value):
     return value
 
 
-def _local_midnight(day):
-    """ The moment a local day begins. """
-    return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
-
-
 def started_between(first=None, last=None, field='datetime_start'):
     """
     The filter for what started from local day ``first`` to ``last`` inclusive.
@@ -436,9 +432,9 @@ def started_between(first=None, last=None, field='datetime_start'):
     """
     limits = Q()
     if first is not None:
-        limits &= Q(**{'%s__gte' % field: _local_midnight(first)})
+        limits &= Q(**{'%s__gte' % field: midnight(first)})
     if last is not None:
-        limits &= Q(**{'%s__lt' % field: _local_midnight(last + datetime.timedelta(days=1))})
+        limits &= Q(**{'%s__lt' % field: midnight(last + datetime.timedelta(days=1))})
     return limits
 
 

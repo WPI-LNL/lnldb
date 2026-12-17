@@ -19,9 +19,9 @@ from django.shortcuts import render
 from django.urls.base import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
-from django.utils.timezone import make_aware
 
 from accounts.models import UserPreferences
+from data.dates import midnight
 from events import cal, terms
 from events.lists import LISTS, RENAMED
 from events.models import BaseEvent, projection_filter, with_bills
@@ -43,13 +43,10 @@ def _day(value):
 
 def between(events, first=None, last=None):
     """The events that start on or after one day and end by another, both ``YYYY-MM-DD`` and both counted."""
-    def midnight(day, later=0):
-        return make_aware(datetime.datetime.combine(datetime.date.fromisoformat(day) + datetime.timedelta(days=later),
-                                                    datetime.time.min))
     if first:
-        events = events.filter(datetime_start__gte=midnight(first))
+        events = events.filter(datetime_start__gte=midnight(datetime.date.fromisoformat(first)))
     if last:
-        events = events.filter(datetime_end__lt=midnight(last, later=1))
+        events = events.filter(datetime_end__lt=midnight(datetime.date.fromisoformat(last) + datetime.timedelta(days=1)))
     return events
 
 
