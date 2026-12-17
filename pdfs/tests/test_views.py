@@ -14,6 +14,19 @@ from events.models import ExtraInstance, Extra, Category, Organization, Lighting
 from .. import views
 
 
+class LinkTests(TestCase):
+    """ The pictures a PDF may hold: the site's own files, and nothing someone typed a link to. """
+
+    def test_a_picture_from_elsewhere_is_left_out_of_the_workorder(self):
+        event = Event2019Factory.create(event_name='Show', description='![plot](http://example.invalid/plot.png)')
+        self.assertTrue(views.generate_pdfs_standalone([event.pk]).startswith(b'%PDF'))
+
+    def test_only_files_of_the_site_are_found(self):
+        self.assertTrue(views.link_callback('/static/img/pdf-lnl-logo.png', ''))
+        for address in ('http://example.invalid/a.png', '/media/../../manage.py', '/static/../manage.py', '/media/none.png'):
+            self.assertEqual(views.link_callback(address, ''), '', address)
+
+
 class PdfViewTest(TestCase):
     def setUp(self):
         self.e = EventFactory.create(event_name="First Test Event")
