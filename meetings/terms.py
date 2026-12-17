@@ -192,10 +192,11 @@ def make(row, days):
     has a meeting of that type is skipped, so sending the page twice makes nothing twice."""
     from django.db import transaction
 
-    from meetings.models import Meeting
-    taken = {week.day for week in weeks(row, today=datetime.date.min) if week.already is not None}
+    from meetings.models import Meeting, TermMeeting
     made = []
     with transaction.atomic():
+        TermMeeting.objects.select_for_update().get(pk=row.pk)  # a second click waits here, then finds them made
+        taken = {week.day for week in weeks(row, today=datetime.date.min) if week.already is not None}
         for day in sorted(set(days) - taken):
             made.append(Meeting.objects.create(
                 meeting_type=row.meeting_type, location=row.location, datetime=start_of(row, day),
