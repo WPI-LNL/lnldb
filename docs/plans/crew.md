@@ -1,6 +1,6 @@
 # Crew, revisited
 
-Status: **all four phases built on `crew-redesign` (off `events-overhaul`), waiting for the maintainer's review.** See Progress for what differs. Written 2026-12-11 from a proposal by the club's officers and the maintainer's answers. It reopens stage 1.5 (crew and check-in) and part of 2.1 (CC interest) of `events-overhaul.md`. Where the two disagree, this plan wins. It is built on `events-overhaul` before that branch merges (CR15), in a worktree of its own.
+Status: **done: all four phases built on `crew-redesign` (off `events-overhaul`), reviewed by the maintainer 2026-12-16.** See Progress for what differs. Written 2026-12-11 from a proposal by the club's officers and the maintainer's answers. It reopens stage 1.5 (crew and check-in) and part of 2.1 (CC interest) of `events-overhaul.md`. Where the two disagree, this plan wins. It is built on `events-overhaul` before that branch merges (CR15), in a worktree of its own.
 
 ## Goal
 

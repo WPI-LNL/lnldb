@@ -1,6 +1,6 @@
 # WPI terms
 
-Status: built on `events-overhaul`, waiting for review. Finance's side was built on 2026-12-16 (T7).
+Status: **done**, built on `events-overhaul`, reviewed by the maintainer 2026-12-16. Finance's side was built on 2026-12-16 (T7).
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Documentation
 
-Status: All five phases built 2026-12-10 on `claudes-plan` and committed as 5b7f9c9. The bugs found on the way were fixed the same day, in their own change.
+Status: **done**, reviewed by the maintainer 2026-12-16. All five phases built 2026-12-10 on `claudes-plan` and committed as 5b7f9c9. The bugs found on the way were fixed the same day, in their own change.
 
 ## What was asked
 

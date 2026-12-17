@@ -15,7 +15,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 - **No role-specific permissions.** Permissions go on the Officer group; there are no per-officer groups such as Treasurer.
 
 ## Stage 1: stable and polished (now)
-- Review what is built and waiting (`docs/plans/README.md`).
+- Review what is built and waiting (`docs/plans/README.md`): done 2026-12-16 for projection-by-kind Phase 1, term meetings, terms, calendars, events-overhaul Phases 1 and 2, crew, shared pieces and documentation. Left: the books transfer's open billing question.
 - An audit for permission problems and bugs across the site.
 - Small leftovers: none left from the 2026-12-16 review (the help texts, the flaky import test and the autocomplete's dropdown were fixed).
 - The meeting types menu and meetings on the public calendar (`calendars.md`, Phase 10, built 2026-12-16).

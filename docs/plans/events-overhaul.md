@@ -1,6 +1,6 @@
 # Events overhaul
 
-Status: **built and gone over against this plan, waiting for the maintainer's review** on `events-overhaul` (from `claudes-plan`), one commit per item or stage; see Progress for what differs and "Going over it" for what was corrected. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
+Status: **Phases 1 and 2 built and gone over against this plan, reviewed by the maintainer 2026-12-16** on `events-overhaul` (from `claudes-plan`), one commit per item or stage; see Progress for what differs and "Going over it" for what was corrected. Still open: Phase 3 and Slack (deferred); the intake form (its own later project).
 
 ## The private addendum
 

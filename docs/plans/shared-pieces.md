@@ -1,6 +1,6 @@
 # One copy of each shared piece
 
-Status: all four steps built, waiting for review, on `claudes-plan`.
+Status: **done**: all four steps built on `claudes-plan`, reviewed by the maintainer 2026-12-16.
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Projection by kind: every movie is projection, and only movies
 
-Branch: `claudes-plan`. Status: **Phase 1 built 2026-12-16, waiting for review**; the cleanup runs after the deploy.
+Branch: `claudes-plan`. Status: **Phase 1 built 2026-12-16 and reviewed by the maintainer the same day.** The cleanup runs after the deploy (`deploy.md`, After the deploy).
 
 ## What was asked
 Everything the Head Projectionist cares about should be a Movie, not an event of any kind that happens to book a projection service. Today "projection" is a mix of the kind and the services, and the filters that follow from it are hard to reason about.

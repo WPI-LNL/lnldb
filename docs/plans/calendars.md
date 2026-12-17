@@ -1,6 +1,6 @@
 # Calendars: one calendar everywhere, with what it shows chosen in its header
 
-Branch: `events-ui`. Mode: Operate. Brief agreed 2026-12-16. Status: **Phases 1 to 5 committed (d3d9a614, 59411038, 27be15cb, b890f4b1, 579fce0b); Phase 6, every change drawn at once, committed (44eed258); Phase 7, keeping your place, built 2026-12-16; Phase 8, one flat Events menu of stages and breaks as shades, and Phase 9, the issues found after it, built 2026-12-16, waiting for review.**
+Branch: `events-ui`. Mode: Operate. Brief agreed 2026-12-16. Status: **Phases 1 to 5 committed (d3d9a614, 59411038, 27be15cb, b890f4b1, 579fce0b); Phase 6, every change drawn at once, committed (44eed258); Phase 7, keeping your place, built 2026-12-16; Phase 8, one flat Events menu of stages and breaks as shades, and Phase 9, the issues found after it, built 2026-12-16; Phase 10, the Meetings menu and meetings on the public calendar, built the same day. Done: all ten phases reviewed by the maintainer 2026-12-16.**
 
 ## What was asked
 More control on the Calendar page (`/db/events/calendar/`), and the same on every calendar in LNLDB:

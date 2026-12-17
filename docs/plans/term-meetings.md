@@ -1,5 +1,7 @@
 # Each term's meeting times and rooms
 
+Status: **done**: Phase 1 committed as acdad79d, Phases 2 to 4 built and reviewed by the maintainer 2026-12-16. The website's side is on its repository's `claudes-plan` branch, merged with the deploy (`deploy.md`).
+
 ## Goal
 
 The day, start and end time, and room of the General Body Meeting and the open Exec meeting are written by hand in five places: the welcome email (text and HTML) and three pages of the club's website (`join.html`, `about.html`, `contact.html`). When a room changes, some of them get missed. Rooms are booked a term or two ahead: A and B-Term's over the summer, C and D-Term's during B-Term. So the Secretary should be able to set a term's meeting day, time and room on the Secretary tab as soon as the room is booked, and everything else should read them from LNLDB: the welcome email directly and the website through the API. From those, LNLDB makes the term's weekly meetings in one go, and any one week can still be moved to another room or time by editing that meeting.
