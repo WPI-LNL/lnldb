@@ -347,6 +347,8 @@ class ClientCategoryAdmin(admin.ModelAdmin):
 class OrgAdmin(VersionAdmin):
     list_display = ('name', 'shortname', 'category', 'exec_email', 'user_in_charge', 'archived')
     list_filter = ('category', 'archived')
+    # Sorting clients after the deploy: a page of categories set at once, then Save, and Archive as an action.
+    list_editable = ('category',)
     filter_horizontal = ('associated_users', 'associated_orgs')
     search_fields = ['name', 'shortname', 'email', 'exec_email', 'worktag']
     actions = [client_archive, client_unarchive]

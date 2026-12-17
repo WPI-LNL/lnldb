@@ -88,3 +88,32 @@ class BilledPricelistTests(ViewTestCase):
         self.assertEqual(self.save(cost=120, name="FY28", _saveasnew='Save as new').status_code, 302)
         self.assertEqual(self.price.cost, 100)
         self.assertEqual(Pricelist.objects.get(name="FY28").serviceprice_set.get().cost, 120)
+
+
+class ClientSortingTests(ViewTestCase):
+    """The admin's client list sets a page of categories at once, for sorting the clients after the deploy."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.is_superuser = True
+        self.user.is_staff = True
+        self.user.save()
+
+    def test_categories_are_set_from_the_list(self):
+        from events.models import ClientCategory, Organization
+        from events.tests.generators import OrgFactory
+        first, second = OrgFactory.create(name='Invented Club'), OrgFactory.create(name='Invented Office')
+        category = ClientCategory.objects.first()
+        url = reverse('admin:events_organization_changelist')
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'name="form-0-category"')
+        rows = page.context['cl'].result_list
+        data = {'form-TOTAL_FORMS': str(len(rows)), 'form-INITIAL_FORMS': str(len(rows)), '_save': 'Save'}
+        for i, org in enumerate(rows):
+            data['form-%d-id' % i] = str(org.pk)
+            data['form-%d-category' % i] = str(category.pk)
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(set(Organization.objects.filter(pk__in=[first.pk, second.pk])
+                             .values_list('category', flat=True)), {category.pk})

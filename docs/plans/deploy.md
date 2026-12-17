@@ -16,7 +16,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 
 ## Stage 1: stable and polished (now)
 - Review what is built and waiting (`docs/plans/README.md`): done 2026-12-16 for projection-by-kind Phase 1, term meetings, terms, calendars, events-overhaul Phases 1 and 2, crew, shared pieces and documentation. Left: the books transfer's open billing question.
-- An audit for permission problems and bugs across the site.
+- An audit for permission problems and bugs across the site. Permissions, first pass done 2026-12-16 (3da99f58): every non-admin URL opened by GET and an empty POST as five kinds of people; the four gaps it found are fixed. Kept open on purpose (maintainer): the client picker for anyone signed in, and the authorization list. Not covered yet: forms sent with real data. **To do, for Dillan:** the bug sweep, every page opened as an officer, a member and a client, in light and dark mode at desktop and phone width (`tools/checks/check_page.py`), with what breaks reported or fixed.
 - Small leftovers: none left from the 2026-12-16 review (the help texts, the flaky import test and the autocomplete's dropdown were fixed).
 - The meeting types menu and meetings on the public calendar (`calendars.md`, Phase 10, built 2026-12-16).
 - Possibly the email revamp (`emails.md`).
@@ -31,7 +31,6 @@ These need working out; each may become a plan of its own.
 - **Collapse the migrations** (see Decisions).
 - **Reference data out of migrations, and the fixtures**: the sanitized and exec sets (see Decisions).
 - **The past terms**: in `events/data/` since 2026-12-16 (A16 to E2-28, and 2027 to 2028's academic days), loaded by `manage.py load_terms`; run it on the dev server and on production. The first piece of reference data outside the migrations.
-- **Clients need an audit and a sort.**
 - **Event files move to the private folder**: `private_files copy`, `check` and `delete-public` (`docs/develop/deploy.rst`).
 - **The cron job for the scheduled jobs** (`docs/develop/deploy.rst`).
 - **The static website**: its `claudes-plan` branch merged.
@@ -45,6 +44,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - Close the GitHub issues the work fixed (the list is in `ui-overhaul-2.md`, with #968 and #805 added 2026-12-16; check #1033 on production first). #808 stays open.
 - **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.
 - Dead code, third-party leftovers (`dead-code-cleanup.md`, Phase 4, decided 2026-12-16 for after the deploy): django-watson and `rest_framework.authtoken`, with `migrate watson zero` and `migrate authtoken zero` on production before the apps leave `INSTALLED_APPS`.
+- **Sort the clients** (decided 2026-12-16: on production, by hand, only archiving and recategorising; no merging). In the admin's client list (*Events* > *Clients*), filter by category or archived, set each row's category from its drop-down and press *Save* once for the page, and archive with the *Archive* action on the ticked rows.
 - Remove the books transfer (`finance-books-transfer.md`, "a one-time move, then removed"): its code, pages, command, tests, docs, and `BooksTransfer` by a new migration.
 - Delete the files left in the media folders that no row points at, left behind by older code: `private_files orphans` lists them; look through the list, then delete.
 - Move the events that book a projection service to the Movie kind, only the ones a person marks as movies: some, such as a movie on the quad, are Events on purpose and stay Events (`projection-by-kind.md`, After the deploy). Until then they show as Event Production.
