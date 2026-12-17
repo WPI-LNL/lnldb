@@ -113,6 +113,33 @@ In the Films pages, the bulk movie form and the emails.
 
 ---
 
+## Answers
+
+Dillan answered all 20 questions on 2026-12-17. They are kept below as they were asked.
+
+| # | Answer | Where it stands |
+|---|---|---|
+| 1 | Leave those overrides out, off the expected count, and list them in the report | To build |
+| 2 | Saving a kind with a purpose takes it from whichever had it | To build |
+| 3 | A code counts only within a year of the line's date | To build |
+| 4 | Whole words and their plurals | To build |
+| 5 | Only at the start | To build |
+| 6 | The API leaves expired notices out | To build |
+| 7 | Delete the `/welcome/` page, which nothing links to, and send its address to Home; the link on a client's Home says what it opens, My workorders | To build |
+| 8 | Empty them on production, when the clients are sorted | After the deploy (`deploy.md`) |
+| 9 | The two forms come back filled in with a message; the membership is saved with a warning | To build |
+| 10 | Nobody runs `scrape_ldap`: remove it | To build |
+| 11 | Leave it as an error, so every $0.00 line is looked at | Nothing to do |
+| 12 | Make finance's rule the same as the rest of the site's, which has no rule against hint words. The seven boxes stay | To build |
+| 13 | Remove the texted code | To build |
+| 14 | Delete the finished commands; `import_real_events` needs `DEBUG` | To build |
+| 15 | flake8 and missing migrations in CI now, MariaDB before the deploy | To build; MariaDB in `deploy.md` |
+| 16 | Monday everywhere | To build |
+| 17 | The form's labels | To build |
+| 18 | Rename the group and the bill's line while they still say "Movie TBD" | To build |
+| 19 | One past the highest number in use | To build |
+| 20 | The title alone means the film without a year | To build |
+
 ## Questions for the maintainers
 
 Each has the choice I'd make first.
