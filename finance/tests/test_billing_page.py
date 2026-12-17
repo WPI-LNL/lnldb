@@ -841,7 +841,7 @@ class NextStepBoxTests(ViewTestCase):
     def test_offers_no_bill_needed_and_its_undo(self):
         gala = show('Gala', is_sga_funded=True)
         resp = self.page(gala)
-        self.assertContains(resp, 'It is marked SGA-funded and comes to $0, so it may need no bill.')
+        self.assertContains(resp, 'SGA-funded and $0, so it may need no bill.')
         self.assertContains(resp, reverse('finance:no-bill-needed', args=[gala.pk]))
         NoBillNeeded.objects.create(event=gala, reason=NoBillNeeded.SGA_FUNDED)
         resp = self.page(gala)
