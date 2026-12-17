@@ -833,6 +833,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-film-card .lnl-film-poster, .lnl-film-card .lnl-film-titlecard { max-width: none; }
 .lnl-film-grid-past .lnl-film-titlecard { font-size: var(--lnl-fs-body); padding: 0.5rem; }
 .lnl-film-card-title { font-size: var(--lnl-fs-body); font-weight: 600; line-height: 1.3; margin: 0.5rem 0 0.25rem; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lnl-film-card-tags { margin-bottom: 0.25rem; }
 .lnl-film-card-showings { font-size: var(--lnl-fs-caption); margin-bottom: 0.25rem; }
 .lnl-film-card > .text-body-secondary { font-size: var(--lnl-fs-caption); }
 @media (max-width: 575.98px) {

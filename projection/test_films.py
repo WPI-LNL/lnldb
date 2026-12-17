@@ -211,6 +211,14 @@ class MoviesPageTests(TestCase):
         self.assertEqual([[e.film.title for e in s['entries']] for s in page['sections']], [['After'], ['Gone']])
         self.assertEqual([s['coming'] for s in page['sections']], [True, False])
 
+    def test_check_in_only_in_the_week_before_a_showing(self):
+        soon = self.showing(Film.objects.create(title='Soon', runtime=101, rating='PG'), 3)
+        later = self.showing(Film.objects.create(title='Later', runtime=102), 12)
+        response = self.client.get(reverse('movies'))
+        self.assertContains(response, soon.mywpi_url)
+        self.assertNotContains(response, later.mywpi_url)
+        self.assertContains(response, '102 min')  # the grid's films carry their tags too
+
     def test_upcoming_soonest_first_then_past_by_term_newest_first(self):
         later, sooner = Film.objects.create(title='Later'), Film.objects.create(title='Sooner')
         old, older = Film.objects.create(title='Old'), Film.objects.create(title='Older')

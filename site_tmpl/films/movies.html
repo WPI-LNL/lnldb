@@ -23,7 +23,7 @@
         {% if film.blurb %}<p>{{ film.blurb|linebreaksbr }}</p>{% endif %}
         <ul class="list-unstyled lnl-film-showings">
         {% for showing in feature.showings %}{% with event=showing.event %}
-            <li>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|daterange:event.datetime_end }}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}{% if showing.mywpi_url %} · <a href="{{ showing.mywpi_url }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
+            <li>{% if event.time_unknown %}{{ event.datetime_nice }}{% else %}{{ event.datetime_start|daterange:event.datetime_end }}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}{% if showing.check_in %} · <a href="{{ showing.check_in }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
         {% endwith %}{% endfor %}
         </ul>
     </div>
@@ -38,9 +38,10 @@
             {% include 'films/_poster.html' %}
             <h3 class="lnl-film-card-title">{{ film.title }}</h3>
             {% if section.coming %}
+            {% if film.format or film.rating or film.runtime %}<p class="lnl-film-card-tags">{% if film.format %}<span class="lnl-tag">{{ film.format }}</span> {% endif %}{% if film.rating %}<span class="lnl-tag">{{ film.rating }}</span> {% endif %}{% if film.runtime %}<span class="lnl-tag">{{ film.runtime }} min</span>{% endif %}</p>{% endif %}
             <ul class="list-unstyled lnl-film-card-showings">
             {% for showing in entry.showings %}{% with event=showing.event %}
-                <li>{% if event.time_unknown %}{{ event.datetime_start|day }}{% else %}{{ event.datetime_start|when }}{% endif %}{% if event.location_id != first.location_id %} · {{ event.location }}{% endif %}{% if showing.mywpi_url %}<a class="d-block" href="{{ showing.mywpi_url }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
+                <li>{% if event.time_unknown %}{{ event.datetime_start|day }}{% else %}{{ event.datetime_start|when }}{% endif %}{% if event.location_id != first.location_id %} · {{ event.location }}{% endif %}{% if showing.check_in %}<a class="d-block" href="{{ showing.check_in }}" target="_blank" rel="noopener">Check in on MyWPI</a>{% endif %}</li>
             {% endwith %}{% endfor %}
             </ul>
             {% if first.location %}<div class="text-body-secondary">{{ first.location }}</div>{% endif %}

@@ -2,6 +2,7 @@
 showings, the ones still to come first, then the past ones by term, newest first. No login needed. It never shows an
 event's name or client: only the film's own words and each showing's day, time, place and MyWPI link."""
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.core.paginator import Paginator
 from django.shortcuts import render
@@ -12,6 +13,8 @@ from events.visibility import public
 from projection.models import Showing
 
 PER_PAGE = 20
+#: A showing's check-in link shows only from this many days before it: it is no use to anyone further ahead.
+CHECK_IN_DAYS = 7
 #: The heading of the films still to come.
 COMING_UP = "Coming up"
 
@@ -53,6 +56,10 @@ def movies(request):
     those coming up are a grid of posters with their showings, and each past term a wall of smaller posters."""
     page = Paginator(films_on_show(), PER_PAGE).get_page(request.GET.get('page'))
     entries = list(page)
+    soon = timezone.now() + timedelta(days=CHECK_IN_DAYS)
+    for entry in entries:
+        for showing in entry.showings:
+            showing.check_in = showing.mywpi_url if entry.heading == COMING_UP and showing.event.datetime_start <= soon else ''
     feature = entries.pop(0) if page.number == 1 and entries and entries[0].heading == COMING_UP else None
     sections = []
     for entry in entries:

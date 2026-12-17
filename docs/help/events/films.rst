@@ -65,8 +65,8 @@ The public movies page
 ----------------------
 
 Anyone can open `/movies/ <https://lnl.wpi.edu/movies/>`_ without signing in. It lists the advertised films with a
-showing still to come first, soonest first, with *Check in on MyWPI* under each showing that has a link. The next film
-is shown large with its description; the rest coming up are a row of posters with their showings. Past films follow
+showing still to come first, soonest first, with *Check in on MyWPI* under each showing that has a link, from a week before it. The next film
+is shown large with its description; the rest coming up are a row of posters with their format, rating, runtime and showings. Past films follow
 by term, newest first, as a wall of smaller posters. A film without a poster shows its title on a plain card.
 
 Only showings set to Public, and not cancelled or declined, appear. A film with none of those isn't listed. The page
