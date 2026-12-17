@@ -128,10 +128,9 @@ def warnings_for(event, to):
             found.append(Caution("This event hasn't happened yet.", True))
         missing = event.num_crew_needing_reports if event.state != State.CANCELLED else 0
         if missing:
-            found.append(Caution('%d crew chief report%s still missing.' % (missing, ' is' if missing == 1 else 's are'),
-                                 False))
+            found.append(Caution('%d CC report%s missing.' % (missing, '' if missing == 1 else 's'), False))
         if event.kind.needs_crew and event.state != State.CANCELLED and not event.hours.filter(hours__gt=0).exists():
-            found.append(Caution('No hours have been entered.', False))
+            found.append(Caution('No hours entered.', False))
         if hasattr(event, 'crew_attendance'):
             forgot = event.crew_attendance.filter(checkout__isnull=True).count()
             if forgot:

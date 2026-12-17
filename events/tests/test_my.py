@@ -431,7 +431,7 @@ class MyViewTest(ViewTestCase):
     def test_office_hours_with_no_term(self):
         self.user.user_permissions.add(Permission.objects.get(codename="manage_hours"))
         clear_academic_calendar(self)
-        self.assertContains(self.client.get(reverse("my:office-hours")), "No term is typed in")
+        self.assertContains(self.client.get(reverse("my:office-hours")), "No current or next term")
 
     def test_get_day(self):
         location = LocationFactory.create(setup_only=True)

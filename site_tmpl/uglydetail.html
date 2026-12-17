@@ -475,7 +475,7 @@
                     </div>
                     {% include 'partials/_crew_rows.html' with rows=chief_rows event=event perms=perms checkin_open=checkin_open empty="No crew chief yet." only %}
                     <div class="lnl-section-head"><h2 class="lnl-section-title">Assigned crew</h2></div>
-                    {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms checkin_open=checkin_open empty="Nobody assigned yet. Add an LD, A1 or anyone else who has to be there on the Edit crew page." only %}
+                    {% include 'partials/_crew_rows.html' with rows=assigned_rows event=event perms=perms checkin_open=checkin_open empty="Nobody assigned yet. Add an LD, A1 or anyone else needed on Edit crew." only %}
                     {% if stagehand_rows or can_sign_up %}
                         <div class="lnl-section-head">
                             <h2 class="lnl-section-title">Stagehands <span class="lnl-count">{{ stagehand_rows|length }}</span></h2>
@@ -866,7 +866,7 @@
                                 </table>
                             </div>
                         {% else %}
-                            <p class="text-muted">Nothing in the subledger is linked to this event yet.</p>
+                            <p class="text-muted">Nothing linked yet.</p>
                         {% endif %}
                     {% endif %}
 
@@ -943,7 +943,7 @@
                             {% for answer in answers %}<p>{{ answer }}</p>{% empty %}<p class="text-body-secondary">Nobody answered this question.</p>{% endfor %}
                         {% endfor %}
                     {% else %}
-                        <p class="lnl-empty">Nobody has taken the survey.</p>
+                        <p class="lnl-empty">No survey answers yet.</p>
                     {% endif %}
                 </div>
                 {% endif %}

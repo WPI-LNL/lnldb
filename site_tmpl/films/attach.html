@@ -26,7 +26,7 @@
 {% if not searched %}
     <p class="lnl-empty-state">Find events by their name or their dates.</p>
 {% elif not found %}
-    <p class="lnl-empty-state">No events found that aren't already showings of this film.</p>
+    <p class="lnl-empty-state">No new matches.</p>
 {% else %}
 <form method="post" action="">
     {% csrf_token %}

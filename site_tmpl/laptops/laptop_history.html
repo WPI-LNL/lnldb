@@ -14,7 +14,7 @@
                 {% if retrieval.admin %}Administrator{% else %}User{% endif %} password retrieved by {{ retrieval.user }}
             </li>
         {% empty %}
-            <li class="list-group-item">No one has looked up these passwords yet.</li>
+            <li class="list-group-item">No lookups yet.</li>
         {% endfor %}
     </ul>
 {% endblock %}

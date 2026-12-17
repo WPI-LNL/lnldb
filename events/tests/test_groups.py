@@ -322,7 +322,7 @@ class SettledEventsTests(InAGroup, TestCase):
         groups.review(self.group, self.user, 'Reports are lost')
         note = event.status_changes.first().note
         self.assertIn('Reviewed with the group', note)
-        self.assertIn('Warned: No hours have been entered.', note)
+        self.assertIn('Warned: No hours entered.', note)
 
 
 class AddingToAGroupTests(ViewTestCase):

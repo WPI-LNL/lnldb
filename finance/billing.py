@@ -80,13 +80,12 @@ STAGES = OrderedDict((
 
 #: What each stage is waiting for, as a sentence.
 STAGE_HELP = {
-    READY: "Reviewed for billing, and not yet sent a bill.",
-    NO_BILL_NEEDED: "You decided these are not billed. Close each event when nothing else is left to do on it.",
-    WAITING_ON_CLIENT: "The bill has been sent. The client has not yet sent the worktag to charge.",
-    CREATE_ISD: "The client sent a worktag. Create the Internal Service Delivery in Workday, then record its "
-                "number.",
-    WAITING_ON_APPROVAL: "The ISD is in Workday, waiting for the client to approve it and the money to arrive.",
-    PAID: "Paid. Close the event when nothing else is left to do on it.",
+    READY: "Reviewed. Not billed yet.",
+    NO_BILL_NEEDED: "Not billed. Close each event once it's done.",
+    WAITING_ON_CLIENT: "Bill sent. Waiting on the client's worktag.",
+    CREATE_ISD: "Worktag received. Create the ISD in Workday, then record its number.",
+    WAITING_ON_APPROVAL: "ISD in Workday. Waiting on the client's approval and the money.",
+    PAID: "Paid. Close the event once it's done.",
 }
 
 #: The memo an ISD is given in Workday: these words, then what is billed. The

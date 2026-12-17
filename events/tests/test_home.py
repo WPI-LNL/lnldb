@@ -326,12 +326,12 @@ class NeedsChiefTests(TestCase):
         second = self._position()
         tone, sentence = next_step(self.event, self.now)
         self.assertEqual(tone, 'attention')
-        self.assertIn('Missing a crew chief: no crew chief; 2 crew chiefs still wanted.', sentence)
+        self.assertIn('Needs a CC: no crew chief; 2 crew chiefs still wanted.', sentence)
         second.person = _member()
         second.save()
         for category in self.booked():
             second.areas.create(category=category)
-        self.assertIn('Missing a crew chief: a crew chief still wanted.', next_step(self.event, self.now)[1])
+        self.assertIn('Needs a CC: a crew chief still wanted.', next_step(self.event, self.now)[1])
         self.event.positions.filter(person=None).delete()
         self.assertEqual(next_step(self.event, self.now)[0], 'waiting')
 
