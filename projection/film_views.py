@@ -115,11 +115,12 @@ def film_attach(request, pk):
     name = request.GET.get('name', '')
     start, end = _day(request.GET.get('from')), _day(request.GET.get('to'))
     found = list(films.candidates(request.user, film, name, start, end))
+    cut_off = len(found) == films.MOST_FOUND
     ticked = {e.pk for e in suggested}
     found = suggested + [e for e in found if e.pk not in ticked]
     return render(request, 'films/attach.html', {
         'film': film, 'found': found, 'ticked': ticked, 'searched': bool(name.strip() or start or end or suggested),
-        'name': name})
+        'name': name, 'cut_off': cut_off})
 
 
 @login_required

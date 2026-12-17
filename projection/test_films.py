@@ -5,6 +5,7 @@ import shutil
 import datetime
 import tempfile
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
@@ -142,6 +143,15 @@ class FilmPageTests(ViewTestCase):
         self.assertEqual(response.context['found'], [])
         self.client.post(reverse('projection:film-attach', args=[self.film.pk]), {'event': [hidden.pk]})
         self.assertFalse(Showing.objects.exists())
+
+    def test_the_search_says_when_it_stopped_short(self):
+        self.grant('change_film', 'view_film')
+        for n in range(2):
+            Event2019Factory(event_name='Jaws', visibility=Visibility.PUBLIC)
+        url = reverse('projection:film-attach', args=[self.film.pk]) + '?name=Jaws'
+        self.assertNotContains(self.client.get(url), 'Only the newest')
+        with mock.patch('projection.films.MOST_FOUND', 2):
+            self.assertContains(self.client.get(url), 'Only the newest 2 are listed')
 
     def test_a_film_whose_poster_file_is_gone_can_still_be_edited(self):
         self.grant('change_film', 'view_film')

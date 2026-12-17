@@ -118,10 +118,14 @@ def siblings(user, event):
     return [e for e in found.order_by('datetime_start') if base_name(e.event_name) == base]
 
 
-def candidates(user, film, name='', start=None, end=None, limit=100):
+#: The most events *Attach showings* lists at once.
+MOST_FOUND = 100
+
+
+def candidates(user, film, name='', start=None, end=None):
     """Events ``user`` may see that could be showings of ``film``: any kind (a movie on the quad is an Event), not
     already one of its showings, filtered by words in the name and a range of days. Events showing another film are
-    included, so the page can say which. At most ``limit``, newest first: history is filled in backwards."""
+    included, so the page can say which. At most ``MOST_FOUND``, newest first: history is filled in backwards."""
     events = BaseEvent.objects.exclude(showing__film=film)
     for word in name.split():
         events = events.filter(event_name__icontains=word)
@@ -132,7 +136,7 @@ def candidates(user, film, name='', start=None, end=None, limit=100):
     if not (name.strip() or start or end):
         return BaseEvent.objects.none()
     return visible_to(user, events).select_related('location', 'kind', 'showing__film') \
-        .order_by('-datetime_start')[:limit]
+        .order_by('-datetime_start')[:MOST_FOUND]
 
 
 def attach(film, events):
