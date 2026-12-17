@@ -23,6 +23,19 @@ These come from the operating system, not from ``pip``:
 - ``xmlsec1`` and ``xmlsec1-openssl``, for Microsoft (SAML) log in.
 
 
+Settings a server must have
+---------------------------
+
+These go in ``.env``. Left out, the site still starts, with values meant for a developer's machine:
+
+- ``SECRET_KEY``: a long random value that is this server's alone. It signs sessions, password resets and the links in
+  bill and survey emails, so changing it signs everyone out and ends the links already sent.
+- ``DEBUG=False``: otherwise an error page shows the code and the settings to whoever caused it.
+- ``ALLOWED_HOSTS``, with ``lnl.wpi.edu`` first: full links are built from the first one.
+
+``python manage.py check --deploy`` lists what else a server should set.
+
+
 Private files
 -------------
 
