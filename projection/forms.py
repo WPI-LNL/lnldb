@@ -11,12 +11,13 @@ from django.contrib.auth import get_user_model
 from django.forms.models import inlineformset_factory
 from django.db import transaction
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 from data.forms import LinesInlineFormSet, Section, form_footer
 from events.fields import GroupedModelChoiceField
 from events.making import prepare, settle
-from events.models import Event2019, EventGroup, EventKind, Location, Service
+from events import terms
+from events.models import Event2019, EventGroup, EventKind, Location, Service, Term
 from events.states import State
 from events.workflow import move
 from projection import films
@@ -131,6 +132,21 @@ DAYS = (('monday', 'Mon', -5), ('tuesday', 'Tue', -4), ('wednesday', 'Wed', -3),
         ('friday', 'Fri', -1), ('saturday', 'Sat', 0), ('sunday', 'Sun', 1))
 
 
+def term_buttons(today=None):
+    """Buttons that fill the bulk form's first and last dates with a term's days of classes: the term on now and the
+    next two, A to D. Nothing when no term ahead is typed in."""
+    today = today or timezone.localdate()
+    ahead = Term.objects.filter(term__in=terms.TEACHING, classes_end__gte=today).order_by('classes_start')[:3]
+    if not ahead:
+        return ''
+    buttons = format_html_join(' ', '<button type="button" class="btn btn-sm btn-outline-secondary" data-fill-dates='
+                               '"id_date_first id_date_second {} {}">{}</button>',
+                               ((max(t.classes_start, today).isoformat(), t.classes_end.isoformat(),
+                                 terms.code_of(t.term, t.year)) for t in ahead))
+    return format_html('<div class="mb-3"><span class="form-label d-block">Fill the dates with a term</span>{}'
+                       '<div class="form-text">Its days of classes, from today for the term on now.</div></div>', buttons)
+
+
 def showing_time(movie):
     """When a showing starts unless step one says otherwise: the Movie kind's usual start, or 8 pm."""
     return movie and movie.default_start or datetime.time(20)
@@ -173,7 +189,7 @@ class BulkCreateForm(forms.Form):
             Section('The showings', 'listing', 'series', 'program'),
             Section('Who and billing', 'showing', 'contact', 'billing', 'sga_funded', 'gets_rights', 'rights_cost',
                     'service'),
-            Section('When and where', 'location', Field('date_first', css_class="datepick"),
+            Section('When and where', 'location', HTML(term_buttons()), Field('date_first', css_class="datepick"),
                     Field('date_second', css_class="datepick"), InlineCheckboxes('days'), 'time',
                     *[name for name in ('auto_approve',) if name in self.fields],
                     HTML('<p class="form-text">The next page has a row for each week, Monday to Sunday, with a Saturday '
@@ -218,8 +234,7 @@ class BulkCreateForm(forms.Form):
         choices=((LISTED, format_html('On the movies page<span class="form-text d-block mt-0">A film record for each week, '
                                       'ready for its poster, advertised on the public movies page. LNL Films.</span>')),
                  (UNLISTED, format_html('Not on the movies page<span class="form-text d-block mt-0">Events with a name '
-                                        'only, no film record, such as the CS department&rsquo;s weekly movie, which '
-                                        'gets its own rights.</span>'))))
+                                        'only, no film record, such as the CS department&rsquo;s weekly movie.</span>'))))
     showing = forms.ChoiceField(label="Who is showing the movies?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
     contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={

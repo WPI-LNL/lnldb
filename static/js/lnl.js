@@ -664,6 +664,23 @@
         follow();
     }
 
+    // A button that fills two date boxes: data-fill-dates="<first box id> <last box id> <first date> <last date>".
+    function fillDates(button) {
+        var parts = button.getAttribute('data-fill-dates').split(' ');
+        button.addEventListener('click', function () {
+            [0, 1].forEach(function (i) {
+                var box = document.getElementById(parts[i]);
+                if (!box) { return; }
+                if (box._flatpickr) {
+                    box._flatpickr.setDate(parts[i + 2], true);
+                } else {
+                    box.value = parts[i + 2];
+                    box.dispatchEvent(new Event('change', {bubbles: true}));
+                }
+            });
+        });
+    }
+
     /* ---- One confirmation dialog -------------------------------------------------
        A button, a link or a form with data-confirm="The question?" asks first, in
        a dialog in the site's look, in place of the browser's confirm(). Its button
@@ -804,6 +821,7 @@
         pickerWatch.observe(document.body, {childList: true, subtree: true});
         document.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
         document.querySelectorAll('[data-not-before]').forEach(notBefore);
+        document.querySelectorAll('[data-fill-dates]').forEach(fillDates);
         document.querySelectorAll('[data-shown-for]').forEach(shownFor);
         document.querySelectorAll('.lnl-form-nav').forEach(markSections);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {

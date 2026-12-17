@@ -50,6 +50,9 @@ add, in three parts: the showings, who and billing, and when and where.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
 - **Service:** The projection service each movie will be billed for, at today's price list, when another organization is
   showing them. It starts empty: leave it empty if it isn't known yet, and add services on each event later.
+- **Fill the dates with a term:** A button for the term on now and the next two (such as *C27*) fills both dates
+  with that term's days of classes, from today for the term already under way. Change either date after if you need
+  to. The buttons come from the terms in the admin, so a term nobody has typed in yet has none.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
 - **Date of last movie:** Enter the planned date for the final movie in the series. Its calendar opens on the month of

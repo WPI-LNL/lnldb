@@ -389,6 +389,21 @@ class BulkFilmTests(ViewTestCase):
         self.assertTrue(client.is_valid(), client.errors)  # a rights estimate left behind the unticked box is dropped
         self.assertIsNone(client.cleaned_data['rights_cost'])
 
+    def test_term_buttons_fill_the_days_of_classes(self):
+        from events.models import Term
+        from projection.forms import term_buttons
+        today = datetime.date(2030, 11, 2)
+        for term, year, start, end in (('A', 2030, (8, 22), (10, 11)), ('B', 2030, (10, 23), (12, 13)),
+                                       ('C', 2031, (1, 14), (3, 4)), ('E1', 2031, (5, 20), (6, 26))):
+            Term.objects.create(term=term, year=year, classes_start=datetime.date(year, *start),
+                                classes_end=datetime.date(year, *end))
+        html = term_buttons(today)
+        self.assertIn('data-fill-dates="id_date_first id_date_second 2030-11-02 2030-12-13">B30<', html)  # from today
+        self.assertIn('2031-01-14 2031-03-04">C31<', html)
+        self.assertNotIn('A30', html)  # over
+        self.assertNotIn('E1-31', html)  # movies run in A to D
+        self.assertEqual(term_buttons(datetime.date(2040, 1, 1)), '')
+
     def test_page_one_and_two_say_which_kind_of_batch(self):
         from events.tests.generators import LocationFactory
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))

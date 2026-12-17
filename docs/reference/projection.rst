@@ -20,7 +20,8 @@ How it works
   showings are on the movies page (``listing``: films) or not (named events only, with their ``series`` name, which is
   then required and otherwise dropped; ``data-shown-for`` shows the box only for that choice), who is showing the
   movies, the requester, the place, a date range, the days of the week (Friday to Sunday to start) and the time (the
-  Movie kind's usual start to start). Step two's heading, words and column (*Film* or *Title*) follow the choice. The payer, SGA-funded, the
+  Movie kind's usual start to start). Step one's term buttons (``forms.term_buttons``) fill the first and last dates with a term's days of classes, for the
+  term on now (from today) and the next two, A to D, from the ``Term`` rows. Step two's heading, words and column (*Film* or *Title*) follow the choice. The payer, SGA-funded, the
   rights and the service show only for another organization's movies, the rights estimate only with *LNL gets the
   rights* ticked, and the form drops them (and any error in them) otherwise, so nothing typed before switching reaches
   the events. Step two has a row for each week (by its Saturday) with the film and a tick for

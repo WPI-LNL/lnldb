@@ -157,7 +157,8 @@ pointer) and pages without JavaScript keep the browser's own boxes. Rows a table
 ``formset:row-added``. A script that sets a date or time box's value must send ``change`` after it, or the shown box
 keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself. A pair of dates
 (first and last) puts ``data-not-before="<the first box's id>"`` on the last box: it can't be set before the first, and
-while empty its calendar opens on the first one's month.
+while empty its calendar opens on the first one's month. A button with ``data-fill-dates="<first id> <last id> <first
+date> <last date>"`` (ISO dates) fills both, as the bulk movie form's term buttons do.
 
 A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<value>"`` shows its field only while that
 radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and several, space-separated, only while
