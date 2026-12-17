@@ -77,7 +77,7 @@ Every HTML email extends `email_base.html`. `emails.generators.DefaultLNLEmailGe
 
 ## Follow-ups
 
-- **To do: review and update the words of every email** (maintainer, 2026-12-17). Phase 1 only tidied them lightly. Go through each email in the preview (People, *Emails*) with the officer it belongs to: whether it is still right (rooms, addresses, links, who to write to), still needed, and says it plainly. The letters (E5) are then edited on the site once Phase 2 and 3 move them; the short notices keep their words in their templates and in code (`events/notices.py` and the senders listed under "What is there now"), so their changes are a code change.
+- **To do before the deploy: review and update the words of every email** (maintainer, 2026-12-17). Phase 1 only tidied them lightly. Go through each email in the preview (People, *Emails*) with the officer it belongs to: whether it is still right (rooms, addresses, links, who to write to), still needed, and says it plainly. Since Phases 2 and 3 come after the deploy, every change is made in the templates and in code for now (`events/notices.py` and the senders listed under "What is there now"); Phase 2 then seeds the letters with the settled words.
 
 ## Progress
 
