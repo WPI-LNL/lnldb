@@ -241,14 +241,16 @@ AREAS = [
     # Projection has its own place in the top bar, as it always had: it is one of LNL's two sides, and its
     # members look for it there. It opens on the films, which are also on the event list like any event.
     Area('projection', 'Projection', paths=('/db/projection/',), tabs=[
-        Tab('Films', paths=('/db/projection/films/', '/db/projection/bulkevents/'), views=[
+        # Films seen two ways: each night as an event, and each run of a film as one film showing, with its poster and
+        # nights (docs/plans/films.md). A film showing's own pages are in the tab but on none of its lists.
+        Tab('Films', paths=('/db/projection/films/', '/db/projection/bulkevents/'),
+            names=('projection:film-showing*', 'projection:fill-in', 'projection:night-*', 'projection:event-film-showing'), views=[
             Link('Upcoming', 'projection:films', 'events.view_events', query={'when': 'upcoming'}),
             Link('Past', 'projection:films', 'events.view_events', query={'when': 'past'}),
+            Link('Showings', 'projection:film-showings', 'projection.view_filmshowing'),
         ], actions=[
-            Link('Bulk add films', 'projection:add-films', 'projection.add_bulk_events', icon='plus-lg')]),
-        # The films the club shows, with their posters and showings (docs/plans/films.md).
-        Tab('Film showings', 'projection:film-showings', 'projection.view_filmshowing', names=('projection:film-showing*', 'projection:fill-in', 'projection:night-*', 'projection:event-film-showing'),
-            actions=[Link('New film showing', 'projection:film-showing-new', 'projection.add_filmshowing', icon='plus-lg')]),
+            Link('Bulk add films', 'projection:add-films', 'projection.add_bulk_events', icon='plus-lg'),
+            Link('New film showing', 'projection:film-showing-new', 'projection.add_filmshowing', icon='plus-lg')]),
         Tab('Projectionists', views=[
             Link('By PIT', 'projection:grid', 'projection.view_pits', group='list'),
             Link('Simple list', 'projection:list', 'projection.view_pits', group='list'),

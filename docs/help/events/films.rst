@@ -10,8 +10,8 @@ the events you already know. Film showings ticked to *Advertise* (the default) a
 .. caution::
     **Permission Required:** Films
 
-    You need the Film permissions to add or change film showings. Every officer has them. If you don't see a
-    `Film showings` tab under `Projection`, ask an officer.
+    You need the Film permissions to add or change film showings. Every officer has them. If you don't see
+    `Showings` on the `Films` tab under `Projection`, ask an officer.
 
 
 Add a film showing

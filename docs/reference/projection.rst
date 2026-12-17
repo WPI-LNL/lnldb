@@ -67,7 +67,8 @@ How it works
 - **Editing a film showing renames its nights** while *Rename its nights to match* is ticked (the default, on Edit
   only; ``film_showings.rename_nights``): each night not closed or billed is named from it, numbered soonest first, and
   a group named for the old title, or the event's, takes the new one. Unticked, names changed by hand stay.
-- **The Film showings tab** (``projection.view_filmshowing``) lists every film showing, those still to show first. New,
+- **Showings, on the Films tab** (``projection.view_filmshowing``; the tab's other views, Upcoming and Past, list the
+  nights) lists every film showing, those still to show first. New,
   Edit and attaching take ``add_filmshowing`` and ``change_filmshowing``, and Delete ``delete_filmshowing``; deleting
   one or taking a night off it leaves the events alone. The Officer group has all four (migration 0009, renamed by
   0015, and ``fixtures/groups.json``); give them to another group, such as AHP, in the admin.
