@@ -1,0 +1,50 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags projection_marks %}
+{% comment %}
+    The weeks the bulk movie form left without a title (projection.film_views.fill_in), one row each. A Movie TBD week
+    gets a new film for the run, its showings attached and named from it; a name-only week (CS Social Movie: TBD) is
+    only renamed. Rows left empty stay as they are.
+{% endcomment %}
+{% block title %}Fill in films | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'projection:movies' %}">&larr; Movies</a>{% endblock %}
+{% block page_title %}Fill in films{% endblock %}
+{% block page_sub %}Type a week's film once you know it, such as Jaws (35mm), and save. A Movie TBD week gets a film record, ready for its poster; a named week, such as CS Social Movie, is only renamed. Leave the rest empty.{% endblock %}
+{% block page %}
+{% if not rows %}
+    <p class="lnl-empty-state">No weeks are waiting for a title. Weeks made by <a href="{% url 'projection:add-movies' %}">Bulk add movies</a> without one show up here.</p>
+{% else %}
+<form method="post" action="">
+    {% csrf_token %}
+    <div class="lnl-table-wrap">
+        <table class="table lnl-table lnl-stack-table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Showings</th>
+                    <th scope="col">Film</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% projection_rows firsts as movies %}
+            {% for row in rows %}
+                <tr class="{{ row.events.0|projection_class:movies }}">
+                    <td data-label="When">{% for event in row.events %}<div>{{ event.datetime_start|when }}</div>{% endfor %}</td>
+                    <td data-label="Showings">{% for event in row.events %}<div><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></div>{% endfor %}
+                        <div class="text-body-secondary">{{ row.events.0.location|or_dash }}</div></td>
+                    <td data-label="Film">
+                        <label class="visually-hidden" for="title-{{ row.key }}">Film for the week of {{ row.events.0.datetime_start|day }}</label>
+                        <input class="form-control{% if row.error %} is-invalid{% endif %}" type="text" name="title-{{ row.key }}" id="title-{{ row.key }}" value="{{ row.value }}" maxlength="128">
+                        {% if row.error %}<div class="invalid-feedback">{{ row.error }}</div>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="lnl-form-actions">
+        <button class="btn btn-primary" type="submit">Save the films</button>
+        <a class="btn btn-outline-secondary" href="{% url 'projection:movies' %}">Cancel</a>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

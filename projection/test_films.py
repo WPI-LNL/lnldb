@@ -231,16 +231,18 @@ class MoviesPageTests(TestCase):
 
 
 class BulkFilmTests(ViewTestCase):
-    """The bulk movie form and the event page's film picker (Phase 3): films found or made from the typed name, the
-    events named and attached from them, and TBD for a film not chosen yet."""
+    """The bulk movie form and the event page's film picker (Phases 3 and 4): a film for each week's run, made from the
+    typed name, the events named and attached from it, placeholders for a title not known yet, name-only batches, and
+    the Fill in films page."""
 
-    def week(self, name, day=datetime.date(2030, 1, 5), **ticks):
+    def week(self, name, day=datetime.date(2030, 1, 5), basics=None, **ticks):
         from events.tests.generators import LocationFactory
         from projection.forms import DateEntryFormSetBase
         form = DateEntryFormSetBase(data=dict({'date': day, 'name': name, 'saturday': True, 'sunday': True}, **ticks))
         self.assertTrue(form.is_valid(), form.errors)
-        return form.save_objects(self.user, {'showing': 'lnl', 'contact': self.user,
-                                             'location': LocationFactory(name='Test Auditorium')}, ip='127.0.0.1')
+        return form.save_objects(self.user, dict({'showing': 'lnl', 'contact': self.user,
+                                                  'location': LocationFactory(name='Test Auditorium')}, **(basics or {})),
+                                 ip='127.0.0.1')
 
     def test_any_day_of_the_week_can_be_ticked(self):
         # The week runs Monday to Sunday around its Saturday, every showing at the same time of day.
@@ -254,42 +256,45 @@ class BulkFilmTests(ViewTestCase):
         self.assertTrue(all(DateEntryFormSetBase().fields[day].initial for day in ('friday', 'saturday', 'sunday')))
         self.assertFalse(DateEntryFormSetBase().fields['monday'].initial)
 
-    def test_film_for_reads_the_name_and_finds_the_film(self):
-        jaws = Film.objects.create(title='Jaws', format='35mm')
-        self.assertEqual(films.film_for('jaws'), jaws)
-        new = films.film_for('SocComm Films presents: Alien (1979) (35mm)')
-        self.assertIsNone(new.pk)
+    def test_a_new_run_starts_from_the_last_run_of_its_title(self):
+        Film.objects.create(title='Jaws', year=1975, format='35mm', blurb='A shark.', rating='PG', runtime=124)
+        run = films.new_run('jaws (DCP)')
+        self.assertIsNone(run.pk)
+        self.assertEqual((run.title, run.format, run.year, run.blurb, run.rating, run.runtime, bool(run.poster)),
+                         ('jaws', 'DCP', 1975, 'A shark.', 'PG', 124, False))
+        new = films.new_run('SocComm Films presents: Alien (1979) (35mm)')
         self.assertEqual((new.presents, new.title, new.year, new.format), ('SocComm Films presents', 'Alien', 1979, '35mm'))
-        Film.objects.create(title='Dune', year=1984)
-        Film.objects.create(title='Dune', year=2021)
-        with self.assertRaisesMessage(ValidationError, 'More than one film is called Dune'):
-            films.film_for('Dune')
-        self.assertEqual(films.film_for('Dune (2021)').year, 2021)
+        with self.assertRaisesMessage(ValidationError, "Type the film's title."):
+            films.new_run('#2')
 
     def test_showing_names(self):
         self.assertEqual(films.showing_name(Film(title='Jaws', format='35mm'), 3), 'LNL Presents: Jaws (35mm) #3')
         self.assertEqual(films.showing_name(Film(title='Jaws'), 1), 'LNL Presents: Jaws #1')
         self.assertEqual(len(films.showing_name(Film(title='x' * 200, format='35mm'), 12)), films.EVENT_NAME_MAX)
 
-    def test_the_bulk_form_makes_the_film_once_and_numbers_its_showings(self):
+    def test_each_week_is_a_run_of_its_own(self):
         first = self.week('Jaws (35mm)')
         later = self.week('Jaws', day=datetime.date(2030, 1, 12), friday=True)
-        film = Film.objects.get(title='Jaws')
-        self.assertEqual(film.format, '35mm')
-        self.assertEqual([e.event_name for e in first + later],
-                         ['LNL Presents: Jaws (35mm) #%d' % n for n in range(1, 6)])
-        self.assertEqual(Showing.objects.filter(film=film).count(), 5)
+        self.assertEqual([e.event_name for e in first], ['LNL Presents: Jaws (35mm) #1', 'LNL Presents: Jaws (35mm) #2'])
+        self.assertEqual([e.event_name for e in later], ['LNL Presents: Jaws #%d' % n for n in (1, 2, 3)])
+        self.assertEqual(Film.objects.filter(title='Jaws').count(), 2)
+        self.assertEqual({e.showing.film for e in later}, {Film.objects.order_by('-pk').first()})
 
-    def test_an_ambiguous_title_is_an_error_on_the_week(self):
+    def test_a_week_without_a_title_is_an_error_only_when_typed(self):
         from projection.forms import DateEntryFormSetBase
-        Film.objects.create(title='Dune', year=1984)
-        Film.objects.create(title='Dune', year=2021)
-        form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': 'Dune', 'saturday': True})
-        self.assertIn('name', form.errors)
+        self.assertIn('name', DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': '#2'}).errors)
+        self.assertTrue(DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': ''}).is_valid())
+
+    def test_the_time_comes_from_step_one(self):
+        made = self.week('Jaws', basics={'time': datetime.time(19)}, sunday=False)
+        self.assertEqual(timezone.localtime(made[0].datetime_start).time(), datetime.time(19))
+        self.assertEqual(made[0].datetime_end - made[0].datetime_start, datetime.timedelta(hours=3))
 
     def test_tbd_makes_events_without_a_film_and_attaching_renames_them(self):
         made = self.week('tbd')
         self.assertEqual([e.event_name for e in made], ['Movie TBD #1', 'Movie TBD #2'])
+        self.assertEqual([e.event_name for e in self.week('', day=datetime.date(2030, 1, 12))],
+                         ['Movie TBD #1', 'Movie TBD #2'])  # an empty week is a placeholder too
         self.assertFalse(Showing.objects.exists())
         self.assertFalse(Film.objects.exists())
         film = Film.objects.create(title='Jaws', format='35mm')
@@ -317,15 +322,73 @@ class BulkFilmTests(ViewTestCase):
 
     def test_the_bulk_page_shows_a_weeks_film_error(self):
         from events.tests.generators import LocationFactory
-        Film.objects.create(title='Dune', year=1984)
-        Film.objects.create(title='Dune', year=2021)
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
         room = LocationFactory(name='Test Auditorium', show_in_wo_form=True)
-        url = '%s?showing=lnl&contact=%d&location=%d&date_first=2030-01-01&date_second=2030-01-07&save=Continue' % (
-            reverse('projection:add-movies'), self.user.pk, room.pk)
+        url = ('%s?showing=lnl&contact=%d&location=%d&date_first=2030-01-01&date_second=2030-01-07&days=saturday'
+               '&time=20:00&save=Continue') % (reverse('projection:add-movies'), self.user.pk, room.pk)
         response = self.client.post(url, {
             'form-TOTAL_FORMS': 1, 'form-INITIAL_FORMS': 1, 'form-MIN_NUM_FORMS': 0, 'form-MAX_NUM_FORMS': 1000,
-            'form-0-date': '2030-01-05', 'form-0-name': 'Dune', 'form-0-saturday': 'on'})
-        self.assertContains(response, 'More than one film is called Dune')
+            'form-0-date': '2030-01-05', 'form-0-name': '#2', 'form-0-saturday': 'on'})
+        self.assertContains(response, "Type the film&#x27;s title.")
         self.assertContains(response, 'Add the movies')
-        self.assertFalse(BaseEvent.objects.filter(event_name__contains='Dune').exists())
+        self.assertFalse(BaseEvent.objects.exists())
+
+    def test_page_two_starts_with_step_ones_days(self):
+        from events.tests.generators import LocationFactory
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
+        room = LocationFactory(name='Test Auditorium', show_in_wo_form=True)
+        url = ('%s?showing=lnl&contact=%d&location=%d&date_first=2030-01-01&date_second=2030-01-07&days=tuesday'
+               '&time=19:00&save=Continue') % (reverse('projection:add-movies'), self.user.pk, room.pk)
+        form = self.client.get(url).context['form'].forms[0]
+        self.assertEqual([name for name in form.fields if name in form.days and form.initial.get(name)], ['tuesday'])
+
+    def test_a_name_only_batch_makes_no_film(self):
+        cs = {'series': 'CS Social Movie'}
+        self.assertEqual([e.event_name for e in self.week('', basics=cs, sunday=False)], ['CS Social Movie: TBD'])
+        self.assertEqual([e.event_name for e in self.week('Jaws (35mm)', day=datetime.date(2030, 1, 12), basics=cs,
+                                                          sunday=False)], ['CS Social Movie: Jaws (35mm)'])
+        self.assertFalse(Film.objects.exists())
+        self.assertFalse(Showing.objects.exists())
+
+    def test_fill_in_gives_each_week_its_title(self):
+        jaws = Film.objects.create(title='Jaws', year=1975, blurb='A shark.')
+        lnl = self.week('')
+        cs = self.week('', day=datetime.date(2030, 1, 12), basics={'series': 'CS Social Movie'}, sunday=False)
+        named = self.week('Alien', day=datetime.date(2030, 1, 19))
+        url = reverse('projection:fill-in')
+        self.assertOk(self.client.get(url), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'),
+                                       Permission.objects.get(codename='view_events'),
+                                       Permission.objects.get(codename='view_hidden_event'))
+        page = self.client.get(url)
+        self.assertEqual([[e.pk for e in row['events']] for row in page.context['rows']],
+                         [[e.pk for e in lnl], [e.pk for e in cs]])  # not the week that has its film
+        self.assertRedirects(self.client.post(url, {'title-%d' % lnl[0].pk: 'Jaws (DCP)', 'title-%d' % cs[0].pk: 'Up'}), url)
+        run = Film.objects.exclude(pk=jaws.pk).get(title='Jaws')
+        self.assertEqual((run.format, run.year, run.blurb), ('DCP', 1975, 'A shark.'))
+        self.assertEqual([BaseEvent.objects.get(pk=e.pk).event_name for e in lnl + cs],
+                         ['LNL Presents: Jaws (DCP) #1', 'LNL Presents: Jaws (DCP) #2', 'CS Social Movie: Up'])
+        groups = lnl[0].group.__class__.objects
+        self.assertEqual((groups.get(pk=lnl[0].group_id).name, groups.get(pk=cs[0].group_id).name),
+                         ('Jaws', 'CS Social Movie: Up'))
+        self.assertEqual(Showing.objects.filter(event__in=named).count(), 2)
+        self.assertEqual(self.client.get(url).context['rows'], [])
+
+    def test_fill_in_keeps_a_bad_title_and_leaves_the_week(self):
+        lnl = self.week('')
+        self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'),
+                                       Permission.objects.get(codename='view_events'),
+                                       Permission.objects.get(codename='view_hidden_event'))
+        page = self.client.post(reverse('projection:fill-in'), {'title-%d' % lnl[0].pk: '#2'})
+        self.assertContains(page, "Type the film&#x27;s title.")
+        self.assertFalse(Film.objects.exists())
+        self.assertEqual(BaseEvent.objects.get(pk=lnl[0].pk).event_name, 'Movie TBD #1')
+
+    def test_placeholders_leave_out_old_and_called_off_weeks(self):
+        old = self.week('', day=datetime.date(2020, 1, 4))
+        gone = self.week('', day=datetime.date(2030, 1, 12))
+        BaseEvent.objects.filter(pk__in=[e.pk for e in gone]).update(state=State.CANCELLED)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'),
+                                       Permission.objects.get(codename='view_hidden_event'))
+        self.assertEqual(films.placeholders(self.user), [])
+        self.assertTrue(old)

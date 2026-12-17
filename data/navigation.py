@@ -245,7 +245,8 @@ AREAS = [
             Link('Upcoming', 'projection:movies', 'events.view_events', query={'when': 'upcoming'}),
             Link('Past', 'projection:movies', 'events.view_events', query={'when': 'past'}),
         ], actions=[
-            Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', icon='plus-lg')]),
+            Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', icon='plus-lg'),
+            Link('Fill in films', 'projection:fill-in', 'projection.add_bulk_events', icon='pencil')]),
         # The films the club shows, with their posters and showings (docs/plans/films.md).
         Tab('Film showings', 'projection:films', 'projection.view_film', names=('projection:film*', 'projection:showing-*', 'projection:event-film'),
             actions=[Link('New film showing', 'projection:film-new', 'projection.add_film', icon='plus-lg')]),

@@ -3,7 +3,7 @@ from __future__ import division
 import datetime
 
 from ajax_select.fields import (AutoCompleteSelectField, AutoCompleteSelectMultipleField)
-from crispy_forms.bootstrap import FormActions
+from crispy_forms.bootstrap import FormActions, InlineCheckboxes
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import HTML, Field, Layout, Submit, Hidden
 from django import forms
@@ -125,9 +125,29 @@ class BulkUpdateForm(forms.Form):
 PITFormset = inlineformset_factory(Projectionist, PitInstance, form=InstanceForm, formset=LinesInlineFormSet)
 
 
+#: The days a week's showings can be on: field name, label, and distance in days from the week's Saturday.
+DAYS = (('monday', 'Mon', -5), ('tuesday', 'Tue', -4), ('wednesday', 'Wed', -3), ('thursday', 'Thu', -2),
+        ('friday', 'Fri', -1), ('saturday', 'Sat', 0), ('sunday', 'Sun', 1))
+
+
+def showing_time(movie):
+    """When a showing starts unless step one says otherwise: the Movie kind's usual start, or 8 pm."""
+    return movie and movie.default_start or datetime.time(20)
+
+
+def showing_length(movie):
+    """How long a showing is booked for: the Movie kind's usual start to end, or three hours."""
+    if movie and movie.default_start and movie.default_end:
+        day = datetime.date(2000, 1, 1)
+        length = datetime.datetime.combine(day, movie.default_end) - datetime.datetime.combine(day, movie.default_start)
+        return length if length > datetime.timedelta(0) else length + datetime.timedelta(days=1)  # ends after midnight
+    return datetime.timedelta(hours=3)
+
+
 class BulkCreateForm(forms.Form):
     """Step one of adding a term's showings: who is showing them, requester, payer, place, service, rights, date range, and
-    (for people who confirm events) whether to confirm them. The place and service start as the last bulk showing's.
+    (for people who confirm events) whether to confirm them. The place starts as the last bulk showing's; the service
+    starts empty.
 
     LNL's own movies bill nobody: they need no payer and book no service. Another organization pays for the service
     chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
@@ -138,13 +158,15 @@ class BulkCreateForm(forms.Form):
         if not (user and user.has_perm('events.approve_event')):
             del self.fields['auto_approve']
         self.fields['date_second'].widget.attrs['data-not-before'] = 'id_date_first'
+        self.fields['time'].initial = showing_time(EventKind.for_purpose(EventKind.Purpose.MOVIE))
         self.helper = FormHelper()
         self.helper.form_method = "GET"
         dates = ('date_first', 'date_second')
         self.helper.layout = Layout(
-            HTML('<div class="alert alert-info">Create movies for all weekends containing Saturdays in the specified '
-                 'range.</div>'),
-            *[Field(name, css_class="datepick") if name in dates else Field(name) for name in self.fields],
+            HTML('<div class="alert alert-info">The next page has a row for each week, Monday to Sunday, with a Saturday '
+                 'in these dates. Titles can be filled in later.</div>'),
+            *[Field(name, css_class="datepick") if name in dates else InlineCheckboxes(name) if name == 'days'
+              else Field(name) for name in self.fields],
             FormActions(Submit('save', 'Continue')))
 
         last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
@@ -154,9 +176,6 @@ class BulkCreateForm(forms.Form):
             self.fields['location'].initial = movie.default_location_id
         elif last is not None:
             self.fields['location'].initial = last.location_id
-        if last is not None:
-            self.fields['service'].initial = last.serviceinstance_set.filter(
-                service__in=self.fields['service'].queryset).first().service_id
 
     def clean(self):
         cleaned = super().clean()
@@ -197,17 +216,27 @@ class BulkCreateForm(forms.Form):
         queryset=Service.objects.filter(category__is_projection=True, enabled_event2019=True).order_by('longname'),
         required=False, help_text="Booked on each showing for another organization, at today's price list. Leave it empty "
                                   "to add services on each event later. LNL doesn't charge itself.")
+    series = forms.CharField(
+        label="Name the showings", required=False, max_length=100,
+        help_text="For showings that get no film record and aren't advertised, such as another organization's that gets "
+                  "its own rights: CS Social Movie names them CS Social Movie: TBD until the title is filled in, then "
+                  "CS Social Movie: Jaws. Leave it empty to make a film for each title.")
     date_first = forms.DateField(label="Date of first movie")
     date_second = forms.DateField(label="Date of last movie")
+    days = forms.MultipleChoiceField(
+        choices=[(name, label) for name, label, offset in DAYS], initial=['friday', 'saturday', 'sunday'],
+        widget=forms.CheckboxSelectMultiple, help_text="Ticked on each week to start. A week can still be changed.")
+    time = forms.TimeField(help_text="For every showing. One at another time is changed on its event afterwards.")
     auto_approve = forms.BooleanField(label="Confirm them now", initial=True, required=False)
 
 
 class DateEntryFormSetBase(forms.Form):
-    """Step two: one week, Monday to Sunday, by its Saturday. A film, typed as ``projection.films.film_for`` reads it
-    (or ``TBD`` when it isn't chosen yet), and a tick for each day it is shown, Friday to Sunday to start."""
+    """Step two: one week, Monday to Sunday, by its Saturday. A film, read as ``projection.films.new_run`` reads it, or
+    nothing (or ``TBD``) for a title not known yet, and a tick for each day it is shown, the days chosen in step one to
+    start."""
 
     # Each day's distance in days from the week's Saturday. The names match the tick boxes below.
-    days = {'monday': -5, 'tuesday': -4, 'wednesday': -3, 'thursday': -2, 'friday': -1, 'saturday': 0, 'sunday': 1}
+    days = {name: offset for name, label, offset in DAYS}
 
     def __init__(self, *args, **kwargs):
         self.helper = FormHelper()
@@ -235,44 +264,51 @@ class DateEntryFormSetBase(forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data['name'].strip()
-        self.film = None if not name or films.is_tbd(name) else films.film_for(name)
+        if films.is_tbd(name):
+            return ''
+        if name:
+            films.new_run(name)  # only to check there is a title
         return name
 
     def save_objects(self, user, basics, ip=None, program=None):
-        """Make an event for each ticked showing, from what step one was told (``basics``, its ``cleaned_data``). The week's
-        showings go in a group named for the film, under ``program`` if there is one. LNL's own bill nobody and book no
-        service. Otherwise they are billed together to the payer, with the service, if one was chosen, on each and the rights, if LNL gets them,
-        on the first. They are confirmed if that was asked and allowed. A week with no film name makes nothing.
+        """Make an event for each ticked day, from what step one was told (``basics``, its ``cleaned_data``), at its time.
+        The week's showings go in a group, under ``program`` if there is one. LNL's own bill nobody and book no service.
+        Otherwise they are billed together to the payer, with the service, if one was chosen, on each and the rights, if
+        LNL gets them, on the first. They are confirmed if that was asked and allowed. A week with no day ticked makes
+        nothing.
 
-        Each event is a showing of the week's film, made first if it is new, and named from it with the number of the
-        film's showing (``LNL Presents: Die Hard (35mm) #3``). A film typed as TBD makes events named ``Movie TBD #1``
-        with no film; attaching one to a film later renames it."""
-        if not self.is_valid() or not self.cleaned_data['name']:
+        With a title, the week is a run: a new film (``films.new_run``), its showings attached and named from it,
+        numbered from 1 (``LNL Presents: Die Hard (35mm) #1``). With none, they are placeholders named ``Movie TBD #1``
+        and so on, for the Fill in films page. A name-only batch (step one's "Name the showings") makes no film: its
+        events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
+        if not self.is_valid():
             return []
-        # Looked up again, so a new film typed in two weeks of one batch is made once.
-        film = films.film_for(self.cleaned_data['name']) if self.film is not None else None
+        title, series = self.cleaned_data['name'], (basics.get('series') or '').strip()
         saturday = self.cleaned_data['date']
         showings = [datetime.timedelta(days=days) for name, days in self.days.items() if self.cleaned_data[name]]
         if not showings:
             return []
         lnl_own, payer = basics.get('showing') == BulkCreateForm.LNL, basics.get('billing')
         movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
-        # Every showing is at the Movie kind's usual times (set in the admin); one at another time is changed on its event.
-        start = datetime.datetime.combine(saturday, movie and movie.default_start or datetime.time(20))
-        end = datetime.datetime.combine(saturday, movie and movie.default_end or datetime.time(23))
-        if end <= start:
-            end += datetime.timedelta(days=1)  # a showing that ends after midnight
+        start = datetime.datetime.combine(saturday, basics.get('time') or showing_time(movie))
+        end = start + showing_length(movie)
+        film = films.new_run(title) if title and not series else None
+
+        def name(n):
+            if series:
+                return films.series_name(series, title)
+            return films.showing_name(film, n) if film else '%s #%d' % (films.TBD_NAME, n)
 
         out = []
         with transaction.atomic():
-            if film is not None and film.pk is None:
+            if film is not None:
                 film.save()
-            shown = film.showings.count() if film is not None else 0
-            group = EventGroup.objects.create(name=film.title if film else films.TBD_NAME, program=program, payer=None if lnl_own else payer,
-                                              lnl_own=lnl_own, location=basics['location'])
-            for n, offset in enumerate(sorted(showings), start=shown + 1):
+            group = EventGroup.objects.create(
+                name=(films.series_name(series, title) if series else film.title if film else films.TBD_NAME)[:128],
+                program=program, payer=None if lnl_own else payer, lnl_own=lnl_own, location=basics['location'])
+            for n, offset in enumerate(sorted(showings), start=1):
                 event = prepare(Event2019(
-                    kind=movie, event_name=films.showing_name(film, n) if film else '%s #%d' % (films.TBD_NAME, n), contact=basics['contact'], location=basics['location'], program=program,
+                    kind=movie, event_name=name(n), contact=basics['contact'], location=basics['location'], program=program,
                     lnl_own=lnl_own, is_sga_funded=bool(basics.get('sga_funded')) and not lnl_own, send_survey=False,
                     datetime_start=timezone.make_aware(start + offset), datetime_end=timezone.make_aware(end + offset)),
                     user, ip)
@@ -286,8 +322,8 @@ class DateEntryFormSetBase(forms.Form):
                         event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=('Showing rights: %s' % (film or films.TBD_NAME))[:64], cost=basics['rights_cost'],
-                                             rental_fee_applied=False)
+                        event.rentals.create(name=('Showing rights: %s' % (film or title or films.TBD_NAME))[:64],
+                                             cost=basics['rights_cost'], rental_fee_applied=False)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.
                 if basics.get('auto_approve') and user.has_perm('events.approve_event'):

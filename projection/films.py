@@ -1,10 +1,11 @@
 """Films and their showings (``docs/plans/films.md``): reading what an old event's name says about its film, the
-events that look like the same film's other showings, the events that can be attached to a film, and the film and
-event names the bulk movie form uses."""
+events that look like the same film's other showings, the events that can be attached to a film, the film and event
+names the bulk movie form uses, and the placeholders it leaves for the titles to be filled in later."""
 import datetime
 import re
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from events.models import BaseEvent
 from events.visibility import visible_to
@@ -19,11 +20,15 @@ _ON_FORMAT = re.compile(r'\s+(?:on|in)\s+(?P<format>\d{2}\s?mm|DCP|Blu-?ray|digi
 
 # The bulk form's placeholder for a film not chosen yet, and the events it names: "TBD", "Movie TBD #2".
 _TBD = re.compile(r'^\s*(movie\s+)?TBD(\s*#\s*\d+)?\s*$', re.I)
+# A name-only batch's showing still waiting for its title: "CS Social Movie: TBD".
+_SERIES_TBD = re.compile(r'^(?P<series>.+):\s*TBD\s*$', re.I)
 #: What the bulk form names a showing whose film isn't chosen yet.
 TBD_NAME = 'Movie TBD'
 
 #: How far either side of an event its film's other showings are looked for.
 SIBLING_DAYS = 14
+#: How far back the Fill in films page still offers a placeholder, for one forgotten on the day.
+PLACEHOLDER_DAYS = 14
 #: The longest an event's name can be.
 EVENT_NAME_MAX = BaseEvent._meta.get_field('event_name').max_length
 
@@ -63,22 +68,77 @@ def is_tbd(name):
     return bool(_TBD.match(name or ''))
 
 
-def film_for(name):
-    """The film a name typed in the bulk movie form means, read as ``read_name`` reads an event's name: the one film
-    with that title (and year, if typed), or a new, unsaved one made from the name. Raises ``ValidationError`` when
-    more than one film has the title, so the year has to be typed."""
+def new_run(name):
+    """A new, unsaved film for one run of the title typed in ``name``, read as ``read_name`` reads an event's name. A
+    title shown before starts with its last run's year, blurb, rating and runtime; the poster, format and presents line
+    are the run's own (F22). Raises ``ValidationError`` when the name has no title."""
     from projection.models import Film
     read = read_name(name)
     if not read['title']:
         raise ValidationError("Type the film's title.")
-    found = Film.objects.filter(title__iexact=read['title'])
+    film = Film(**read)
+    last = Film.objects.filter(title__iexact=read['title'])
     if 'year' in read:
-        found = found.filter(year=read['year'])
-    found = list(found[:2])
-    if len(found) > 1:
-        raise ValidationError("More than one film is called %s. Add its year, as in %s (%s)." % (
-            read['title'], read['title'], found[0].year or 'year'))
-    return found[0] if found else Film(**read)
+        last = last.filter(year=read['year'])
+    last = last.order_by('-pk').first()
+    if last is not None:
+        film.year = film.year or last.year
+        film.blurb, film.rating, film.runtime = last.blurb, last.rating, last.runtime
+    return film
+
+
+def series_placeholder(name):
+    """The series of a name-only showing still waiting for its title (``CS Social Movie: TBD`` gives *CS Social
+    Movie*), or None."""
+    match = _SERIES_TBD.match(name or '')
+    return match.group('series').strip() if match else None
+
+
+def series_name(series, title=None):
+    """A name-only showing's event name: ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` before the title is
+    known."""
+    return ('%s: %s' % (series, title or 'TBD'))[:EVENT_NAME_MAX]
+
+
+def placeholders(user, now=None):
+    """The weeks still waiting for a title, soonest first, for the Fill in films page: each a list of the events ``user``
+    may see that a bulk batch named as placeholders (``Movie TBD #1`` or ``CS Social Movie: TBD``) and that show no film,
+    grouped by their group (a week). From ``PLACEHOLDER_DAYS`` ago on, so one forgotten on the day is still there, and
+    none that is called off, closed or billed."""
+    from events.states import SETTLED
+    since = (now or timezone.now()) - datetime.timedelta(days=PLACEHOLDER_DAYS)
+    events = visible_to(user, BaseEvent.objects.filter(
+        datetime_start__gte=since, event_name__icontains='TBD', showing__isnull=True, costs_billed=False)
+        .exclude(state__in=SETTLED)).select_related('location').order_by('datetime_start', 'pk')
+    weeks = {}
+    for event in events:
+        if is_tbd(event.event_name) or series_placeholder(event.event_name):
+            weeks.setdefault(event.group_id or 'e%d' % event.pk, []).append(event)
+    return list(weeks.values())
+
+
+def fill_in(events, title):
+    """Give a week's placeholders their title. A name-only week's events are renamed (``CS Social Movie: Jaws``); a
+    week of ``Movie TBD`` showings gets a new film for the run, attached and named from it. The week's group, still
+    named as a placeholder, takes the new name too. Returns the film, or None."""
+    film = None
+    for event in events:
+        series = series_placeholder(event.event_name)
+        if series is not None:
+            event.event_name = series_name(series, title)
+            event.save(update_fields=['event_name'])
+            if event.group_id and series_placeholder(event.group.name) == series:
+                event.group.name = event.event_name[:128]
+                event.group.save(update_fields=['name'])
+    tbd = [event for event in events if is_tbd(event.event_name)]
+    if tbd:
+        film = new_run(title)
+        film.save()
+        attach(film, tbd)
+        if tbd[0].group_id and tbd[0].group.name == TBD_NAME:
+            tbd[0].group.name = film.title
+            tbd[0].group.save(update_fields=['name'])
+    return film
 
 
 def showing_name(film, n):

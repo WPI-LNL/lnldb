@@ -16,18 +16,30 @@ How it works
 - **PIT levels** (``PITLevel``) are edited in the admin, in order. Passing one is a ``PitInstance``; clearing ``valid``
   takes it away. The levels ``PP`` (past practical) and ``L`` (licensed) are looked up by short name for the PDF list.
 - **PIT requests** (``PitRequest``): a member asks for a level; the Head Projectionist approves and schedules it.
-- **Bulk showings** (``views.bulk_projection``): say who is showing the movies, the requester, the place and a date range;
-  then, for each week (by its Saturday), a film and a tick for each day from Monday to Sunday (Friday to Sunday ticked to
-  start), every showing at the Movie kind's usual times. A week removed with its × (the formset's ``DELETE``), or with
-  no film or no day ticked, makes nothing. The service is optional, and none is booked when it is left empty. The film
-  is typed: ``films.film_for`` reads it as an event name is read and finds the one film with that title (and year, if
-  typed), or makes one; two films with the title is an error on the week, asking for the year. ``TBD`` makes the
-  showings with no film, named ``Movie TBD #1`` and so on. Each ticked showing becomes a 2019 event of the Movie kind
-  at that place, named from its film (``films.showing_name``: ``LNL Presents: Jaws (35mm) #3``, numbered across all of
-  the film's showings) and attached to it; each film's showings go in a group under the term's program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
-  are billed to it in bulk at the default price list, with the showing rights, if LNL gets them, as a rental without LNL's
-  fee on each film's first showing. The place and service start as the last bulk showing's. The choices are the event
-  locations and the Projection services in the admin.
+- **Bulk showings** (``views.bulk_projection``): step one says who is showing the movies, the requester, the place, a
+  date range, the days of the week (Friday to Sunday to start), the time (the Movie kind's usual start to start) and,
+  optionally, a name for the showings. Step two has a row for each week (by its Saturday) with the film and a tick for
+  each day, Monday to Sunday, ticked as step one said. Every showing is at step one's time, as long as the Movie kind's
+  usual start to end (three hours if it has none). A week removed with its × (the formset's ``DELETE``), or with no
+  day ticked, makes nothing. The service is optional, and none is booked when it is left empty.
+
+  Each week is a run (``docs/plans/films.md``, F22). A typed title makes a new film for the run
+  (``films.new_run``: read as an event name is read; a title shown before starts with its last run's year, blurb,
+  rating and runtime, never its poster), its showings attached and named from it, numbered from 1
+  (``films.showing_name``: ``LNL Presents: Jaws (35mm) #1``). A week left empty, or typed ``TBD``, makes placeholders,
+  ``Movie TBD #1`` and so on, with no film. With a name for the showings (*CS Social Movie*) the batch makes no films
+  at all: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known (F20, F25).
+  Each week's showings go in a group under the program, if one is given, and are confirmed if asked and allowed. LNL's
+  own book no service and bill nobody. Another organization's are billed to it in bulk at the default price list, with
+  the showing rights, if LNL gets them, as a rental without LNL's fee on each week's first showing. The place starts
+  as the last bulk showing's, and the service empty. The choices are the event locations and the Projection services in the
+  admin.
+- **Fill in films** (``film_views.fill_in``, ``films.placeholders`` and ``films.fill_in``, the same permission as the
+  bulk form): the weeks still named as placeholders, from ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or
+  billed, one row per group. The placeholder name says what to do (F25): a ``Movie TBD`` week gets a new film for the
+  run (``new_run``), attached and renamed from it, and its group takes the film's title; a ``<name>: TBD`` week is
+  renamed ``<name>: <title>``. A placeholder renamed by hand into something else is no longer offered. Rows left empty
+  stay as they are, and a title with nothing to read leaves its week and says so.
 - **Films** (``Film``, ``films.py``, ``film_views.py``): a film the club shows, with what the public movies page says
   about it: title, year, format, presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating
   and *Advertise*. Its showings are ``Showing`` rows: an event (one each) and its MyWPI link. **Any kind of event can be

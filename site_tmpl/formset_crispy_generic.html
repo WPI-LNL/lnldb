@@ -14,6 +14,7 @@
         {{ formset.management_form|crispy }}
     </div>
 
+    <div class="lnl-table-wrap">
     <table{% if form_id %} id="{{ form_id }}_table"{% endif%} class="table table-sm">
         <thead>
             {% if formset.readonly and not formset.queryset.exists %}
@@ -47,6 +48,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 
     {% include "bootstrap5/inputs.html" %}
 

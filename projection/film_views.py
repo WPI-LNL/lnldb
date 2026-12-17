@@ -1,8 +1,11 @@
-"""The members' pages for films (``docs/plans/films.md``): the list, a film's page, New and Edit, attaching showings
-and a showing's MyWPI link. The public ``/movies`` page is separate."""
+"""The members' pages for films (``docs/plans/films.md``): the list, a film's page, New and Edit, attaching showings,
+a showing's MyWPI link, and filling in the titles the bulk movie form left as placeholders. The public ``/movies`` page
+is separate."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, F, Max, Min
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -163,3 +166,35 @@ def film_delete(request, pk):
     film.delete()
     messages.success(request, "Film deleted. Its events are unchanged.")
     return HttpResponseRedirect(reverse('projection:films'))
+
+
+@login_required
+@permission_required('projection.add_bulk_events', raise_exception=True)
+def fill_in(request):
+    """The weeks the bulk movie form left without a title, one row each: typing a title and saving makes the week's film
+    and attaches its showings, or renames a name-only week's events (``films.fill_in``). Rows left empty stay as they
+    are."""
+    weeks = films.placeholders(request.user)
+    errors = {}
+    if request.method == 'POST':
+        filled = 0
+        for events in weeks:
+            title = request.POST.get('title-%d' % events[0].pk, '').strip()
+            if not title or films.is_tbd(title):
+                continue
+            try:
+                with transaction.atomic():
+                    films.fill_in(events, title)
+            except ValidationError as error:
+                errors[events[0].pk] = error.messages[0]
+                continue
+            filled += 1
+        if filled:
+            messages.success(request, "%d week%s filled in." % (filled, '' if filled == 1 else 's'))
+        if not errors:
+            return HttpResponseRedirect(reverse('projection:fill-in'))
+        weeks = films.placeholders(request.user)
+    rows = [{'key': events[0].pk, 'events': events, 'error': errors.get(events[0].pk),
+             'value': request.POST.get('title-%d' % events[0].pk, '')} for events in weeks]
+    return render(request, 'films/fill_in.html', {'rows': rows, 'firsts': [row['events'][0] for row in rows]})
+

@@ -70,14 +70,13 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 - A Film picker on an event's page for those with `change_film`, so a quad event can be attached where it is booked (F2), as well as from the Film's page.
 - Tests for both, and the projection reference and help updated.
 
-### Phase 4: placeholders first, titles later
+### Phase 4: placeholders first, titles later (built 2026-12-17, waiting for review)
 
 - Page 1 takes the **days** (Mon to Sun, Fri/Sat/Sun to start) and the **time** (the Movie kind's to start), which fill every week's row; a row can still be changed.
 - **A week with no film makes placeholders**, not nothing; a week is skipped with its × (F23).
 - **Showings with or without Films:** page 1's optional "Name the showings" box; empty makes Films (LNL), filled only names the events (CS, F20). The placeholder name carries the choice to the fill-in page (F25).
 - **A *Fill in films* page** beside *Bulk add movies*: the weeks still named as placeholders, one row each, the same film box; saving makes the week's Film (or, for name-only batches, renames the events) and attaches and renames the showings.
 - **One Film per run** (F22): the bulk and fill-in forms make a new Film each week, prefilled from the last run of that title, instead of matching an old one.
-- Nothing left to settle; ready to build once the Phase 3 changes are reviewed.
 
 ## After the deploy
 
@@ -98,3 +97,12 @@ This plan adds a **Film**: the film itself (title, year, format, poster, blurb, 
 - 2026-12-17: the bulk movie form after the maintainer tried it: the matinee is gone (a showing at another time is changed on its event), each week has a box for every day from Monday to Sunday with Friday, Saturday and Sunday ticked to start, page two says how to skip a week and what time the showings get, and the last date's calendar opens on the first date's month and can't be before it (`data-not-before` in `lnl.js`, checked on the server too).
 - 2026-12-17: the bulk form's weeks each have an × to remove them, and the service is optional for another organization's movies (F23). Phase 4 discussed and written down (F19 to F22); not built.
 - 2026-12-17: Phase 4 settled with the maintainer (F24, F25). Not built.
+- 2026-12-17: **Phase 4 built, waiting for review.** Step one takes the days (`days`, Friday to Sunday ticked) and the time (`time`, the Movie kind's start), which tick every week's row and time every showing; a showing lasts the Movie kind's start to end. A week left empty makes `Movie TBD #n` placeholders. "Name the showings" (`series`) makes a name-only batch: `CS Social Movie: TBD`, or `CS Social Movie: Jaws` with a title, and no film. Each typed title makes a new film for the run (`films.new_run`, replacing `film_for`), numbered from #1. *Fill in films* (`film_views.fill_in`, under Movies beside *Bulk add movies*) lists the placeholder weeks and fills them (`films.placeholders`, `films.fill_in`). No migration. Tests in `projection/test_films.py` (`BulkFilmTests`) and `projection/tests.py`; the whole suite passes. Pages checked light and dark, desktop and phone, on a copy with invented placeholders. Decided while building, for review:
+  - **What a new run copies** from the last run of its title (and year, if typed): the year, blurb, rating and runtime. Not the poster, format or presents line, which are the run's own.
+  - **Fill in films lists placeholders from 14 days ago on** (`PLACEHOLDER_DAYS`), so one forgotten on the day is still there, and leaves out any called off, closed or billed. It is a row per group (a week); a placeholder with no group is a row of its own.
+  - **It uses the bulk form's permission** (`add_bulk_events`), since it finishes what that form started.
+  - **A week's group is renamed with it** when it is filled in: a Movie TBD week's group takes the film's title, as the bulk form names a group for its film, and a name-only week's group `CS Social Movie: Jaws`.
+  - **A typed TBD is the same as an empty film** on the bulk form.
+  - **A week with no day ticked makes nothing**, as before. F18's "a blank week still makes nothing" no longer holds: a blank week makes placeholders.
+  - **The service starts empty** (maintainer's request), rather than as the last bulk showing's; the place still does.
+  - **The days on step one sit side by side**, and the weeks' table scrolls inside its own box on a phone (it had ten columns since the day boxes; `formset_crispy_generic.html` now wraps it in `lnl-table-wrap`).

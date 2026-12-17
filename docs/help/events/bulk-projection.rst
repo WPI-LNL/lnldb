@@ -42,12 +42,19 @@ add.
 - **Program:** The term these movies belong to, such as *C27 Films*. Each week's showings are grouped under it.
 - **Location:** Where the movies will be shown. It starts as the location of the last movies added this way.
 - **Service:** The projection service each movie will be billed for, at today's price list, when another organization is
-  showing them. It also starts as the one used last time. Leave it empty if it isn't known yet, and add services on each
-  event later.
+  showing them. It starts empty: leave it empty if it isn't known yet, and add services on each event later.
+- **Name the showings:** For showings that get no film record and aren't advertised, such as the CS department's
+  weekly movie, which gets its own rights. Type *CS Social Movie* and the showings are named *CS Social Movie: TBD*
+  until the title is filled in, then *CS Social Movie: Jaws*. Leave it empty for LNL's own movies, which get a film
+  record each week, ready for a poster.
 - **Date of first movie:** Enter the planned date for the first movie in the series. You may either use the included
   calendar widget or enter the date manually in ``mm/dd/yyyy`` format.
 - **Date of last movie:** Enter the planned date for the final movie in the series. Its calendar opens on the month of
   the first movie, and it can't be before it.
+- **Days:** The days of the week the movies are shown, ticked on every week to start: Friday, Saturday and Sunday,
+  or Tuesday for the CS movie. You can still change a week on the next page.
+- **Time:** When every showing starts, such as 7:00 PM. A showing at another time is changed on its event page
+  afterwards.
 - **Confirm them now:** If you can confirm events, the movies are made Confirmed and go straight on the calendar.
 
 .. hint::
@@ -64,23 +71,19 @@ Step 2
     :align: center
 
 You should now be presented with a form containing several rows, one for each week in the date range you specified in
-Step 1, shown by its Saturday. In each row, type the film that will be showing that week and tick the days it is shown,
-Monday to the Sunday after the Saturday. Friday, Saturday and Sunday start ticked.
+Step 1, shown by its Saturday. Each row has the film and a tick for each day, Monday to the Sunday after the Saturday,
+ticked as you chose in Step 1.
 
-- **A film already in** `Projection` > `Film showings`: type its title and that film is used. If two films share a title,
-  add the year, as in *Dune (2021)*.
-- **A new film:** type its title, with the format in brackets if you know it, as in *Jaws (35mm)*. Type
-  *SocComm Films presents: Jaws (35mm)* for another organization's. The film is made with just that; add its poster
-  and blurb on its page afterwards.
-- **Not chosen yet:** type *TBD*. The showings are made as *Movie TBD #1*, *#2* and so on. When you know the film,
-  attach them to it (see :doc:`films`) and they are renamed.
-- **No movie that week:** remove the week with the × at the end of its row. Leaving the film empty, or unticking all
-  its days, does the same.
+- **You know the film:** type its title, with the format in brackets if you know it, as in *Jaws (35mm)*. Type
+  *SocComm Films presents: Jaws (35mm)* for another organization's. Each week gets a film record of its own, so a film
+  shown again next year has its own poster. A film shown before starts with the last showing's blurb, rating and
+  runtime; add the poster on its page afterwards.
+- **Not chosen yet:** leave it empty. The showings are made as *Movie TBD #1*, *#2* and so on (or
+  *CS Social Movie: TBD* with a name for the showings). Fill in the title later; see below.
+- **No movie that week:** remove the week with the × at the end of its row, or untick all its days.
 
-Each showing is named from its film and numbered across all of the film's showings, as in
-*LNL Presents: Jaws (35mm) #3*, and is attached to the film. Every showing is at the Movie kind's usual times (8 to
-11 PM unless changed in the admin, under `Events` > `Event kinds`). For a showing at another time, such as a matinee,
-change the time on its event page afterwards.
+Each showing is named from its film and numbered within the week, as in *LNL Presents: Jaws (35mm) #1*, and is
+attached to the film. Every showing is at the time you chose in Step 1.
 
 .. note::
     There is no need to adjust the dates in the first column. Leave these fields as they are.
@@ -89,10 +92,23 @@ Once you have listed all of the movies you wish to add for the given time period
 summary of all the movies that have been added to the database. Clicking on any of these links will take you directly to
 the corresponding event detail page.
 
-Each film's showings are a group, so they are reviewed and billed together. The estimate for the rights is a rental on the
-first showing. When the rights company sends its invoice, change it there to what they charged, before the movies are reviewed
+Each week's showings are a group, so they are reviewed and billed together. The estimate for the rights is a rental on the
+week's first showing. When the rights company sends its invoice, change it there to what they charged, before the movies are reviewed
 for billing.
 
 The movies then appear under `Projection` > `Movies`, along with every other movie, and on the event list.
+
+
+Fill in the films
+-----------------
+
+Go to `Projection` > `Movies` and click `Fill in films`. Every week still waiting for its title is listed, from two
+weeks ago on. Type each film you know, as in *Jaws (35mm)*, and click `Save the films`. Leave the others empty.
+
+- A *Movie TBD* week gets a film record, and its showings are attached and renamed, as in
+  *LNL Presents: Jaws (35mm) #1*. Add the poster and blurb on the film's page; it then shows on the public movies page.
+- A named week, such as *CS Social Movie: TBD*, is only renamed: *CS Social Movie: Jaws*.
+
+A showing renamed by hand is no longer listed here.
 
 `Last Modified: December 17, 2026`

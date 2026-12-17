@@ -296,7 +296,7 @@ class ProjViewTest(ViewTestCase):
         screen = ServiceFactory(longname="Film Projection", category=projection)
         sound = ServiceFactory(longname="Basic Sound", category=CategoryFactory(name="Sound"))
         room = LocationFactory(name="Test Auditorium")
-        picks = "showing=client&location=%s&service=%s&" % (room.pk, screen.pk)
+        picks = "showing=client&location=%s&service=%s&days=saturday&days=sunday&time=20:00&" % (room.pk, screen.pk)
 
         # Nothing to start from yet, and only projection services are offered.
         first_form = forms.BulkCreateForm()
@@ -311,6 +311,8 @@ class ProjViewTest(ViewTestCase):
             'service': str(screen.pk),
             'date_first': timezone.datetime.today().date(),
             'date_second': timezone.datetime.today().date() + timezone.timedelta(days=14),
+            'days': ['saturday', 'sunday'],
+            'time': '20:00',
             'submit': 'Save Changes'
         }
         # Should present errors on invalid data
@@ -356,17 +358,17 @@ class ProjViewTest(ViewTestCase):
         self.assertTrue(valid_form.is_valid())
         self.assertFalse(invalid_form.is_valid())
 
-        # Do not count week if not filled out
+        # A week with no day ticked makes nothing (an empty film makes placeholders)
         empty_data = {
             'form-TOTAL_FORMS': 1,
             'form-INITIAL_FORMS': 1,
             'form-MIN_NUM_FORMS': 0,
             'form-MAX_NUM_FORMS': 1000,
             'form-0-date': datetime.date(2020, 1, 4),
-            'form-0-name': '',
+            'form-0-name': 'Test Movie',
             'form-0-friday': False,
-            'form-0-saturday': True,
-            'form-0-sunday': True,
+            'form-0-saturday': False,
+            'form-0-sunday': False,
             'submit': 'Submit'
         }
         empty_formset = formset(data=empty_data)
@@ -401,10 +403,10 @@ class ProjViewTest(ViewTestCase):
         self.assertEqual((movie.kind.name, movie.billing_org, movie.lnl_own, movie.is_sga_funded, movie.billed_in_bulk),
                          ('Movie', org, False, False, True))
 
-        # The form now starts from that showing's place and service.
+        # The form now starts from that showing's place; the service starts empty.
         first_form = forms.BulkCreateForm()
         self.assertEqual(first_form.fields['location'].initial, room.pk)
-        self.assertEqual(first_form.fields['service'].initial, screen.pk)
+        self.assertIsNone(first_form.fields['service'].initial)
         self.assertEqual(movie.state, "confirmed")
 
         # Check for both saturday and sunday events in output
@@ -446,7 +448,7 @@ class ProjViewTest(ViewTestCase):
         service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True))
         org = Organization.objects.create(name="Film Club", phone="1", user_in_charge=self.user)
         details = {'contact': str(self.user.pk), 'location': str(room.pk), 'date_first': '2030-01-01',
-                   'date_second': '2030-01-14'}
+                   'date_second': '2030-01-14', 'days': ['saturday'], 'time': '20:00'}
         self.assertTrue(forms.BulkCreateForm(data=dict(details, showing='lnl')).is_valid())
         missing = forms.BulkCreateForm(data=dict(details, showing='client'))
         self.assertEqual(set(missing.errors), {'billing'})  # the service can be added on each event later
@@ -474,7 +476,8 @@ class ProjViewTest(ViewTestCase):
     def test_a_removed_week_makes_nothing(self):
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'))
         room = LocationFactory(name="Test Auditorium")
-        query = '?showing=lnl&contact=%s&location=%s&date_first=2030-01-01&date_second=2030-01-14' % (self.user.pk, room.pk)
+        query = '?showing=lnl&contact=%s&location=%s&date_first=2030-01-01&date_second=2030-01-14&days=saturday&time=20:00' % (
+            self.user.pk, room.pk)
         week = {'name': 'Dune', 'friday': 'on', 'saturday': 'on', 'sunday': 'on'}
         data = {'form-TOTAL_FORMS': 2, 'form-INITIAL_FORMS': 2, 'form-MIN_NUM_FORMS': 0, 'form-MAX_NUM_FORMS': 1000}
         data.update({'form-0-%s' % k: v for k, v in dict(week, date='2030-01-05').items()})
@@ -492,7 +495,8 @@ class ProjViewTest(ViewTestCase):
         ServicePrice.objects.create(pricelist=listed, service=service, cost=51)
         org = Organization.objects.create(name="Film Club", phone="1", user_in_charge=self.user)
         details = {'contact': str(self.user.pk), 'location': str(LocationFactory().pk), 'date_first': '2030-01-01',
-                   'date_second': '2030-01-14', 'showing': 'client', 'billing': str(org.pk), 'service': str(service.pk)}
+                   'date_second': '2030-01-14', 'showing': 'client', 'billing': str(org.pk), 'service': str(service.pk),
+                   'days': ['saturday'], 'time': '20:00'}
         self.assertIn('rights_cost', forms.BulkCreateForm(data=dict(details, gets_rights='on')).errors)
         form = forms.BulkCreateForm(data=dict(details, gets_rights='on', rights_cost='450'))
         self.assertTrue(form.is_valid(), form.errors)

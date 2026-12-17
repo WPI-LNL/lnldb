@@ -17,7 +17,7 @@
         <div>
             <div class="text-body-secondary">{{ film.presents }}</div>
             <h3 class="lnl-film-title">{{ film.title }}{% if film.year %} <span class="text-body-secondary">({{ film.year }})</span>{% endif %}</h3>
-            <p>{% if film.format %}<span class="lnl-tag">{{ film.format }}</span> {% endif %}{% if film.rating %}<span class="lnl-tag">{{ film.rating }}</span> {% endif %}{% if film.runtime %}<span class="text-body-secondary">{{ film.runtime }} min</span>{% endif %}</p>
+            <p>{% if film.format %}<span class="lnl-tag">{{ film.format }}</span> {% endif %}{% if film.rating %}<span class="lnl-tag">{{ film.rating }}</span> {% endif %}{% if film.runtime %}<span class="lnl-tag">{{ film.runtime }} min</span>{% endif %}</p>
             {% if film.blurb %}<p>{{ film.blurb|linebreaksbr }}</p>{% endif %}
             <ul class="list-unstyled">
             {% for showing in entry.showings %}{% with event=showing.event %}

@@ -18,7 +18,7 @@
         <label for="f-from">From</label>
         <input id="f-from" class="form-control" type="date" name="from" value="{{ request.GET.from }}">
         <label for="f-to">to</label>
-        <input id="f-to" class="form-control" type="date" name="to" value="{{ request.GET.to }}">
+        <input id="f-to" class="form-control" type="date" name="to" value="{{ request.GET.to }}" data-not-before="f-from">
     </div>
     <button class="btn btn-outline-secondary" type="submit">Find events</button>
 </form>

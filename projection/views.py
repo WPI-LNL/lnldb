@@ -21,7 +21,7 @@ from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBa
                               ProjectionistUpdateForm, PITRequestForm, PITRequestAdminForm, PITFormset)
 from projection.models import PITLevel, Projectionist, PitRequest, PitInstance
 from emails.generators import GenericEmailGenerator
-from events.models import BaseEvent, EventKind, HAS_PROJECTION, Program
+from events.models import BaseEvent, HAS_PROJECTION, Program
 from events.views.list import paginate_helper
 from events.visibility import visible_to
 
@@ -230,7 +230,9 @@ def bulk_projection(request):
     date_start = basicinfoform.cleaned_data.get('date_first')
     date_end = basicinfoform.cleaned_data.get('date_second')
 
-    weeks = [{"date": date} for date in get_saturdays_for_range(date_start, date_end)]
+    days = basicinfoform.cleaned_data['days']
+    weeks = [dict({"date": date}, **{name: name in days for name in DateEntryFormSetBase.days})
+             for date in get_saturdays_for_range(date_start, date_end)]
     formset = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)  # the X removes a week
 
     if request.POST:
@@ -250,12 +252,10 @@ def bulk_projection(request):
         context['form'] = filled  # again, with its errors
     else:
         context['form'] = formset(initial=weeks)
-    context['msg'] = "Bulk movie addition: choose each film"
-    movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
-    context['sub'] = ("Type a film already in Film showings to use it, or a new title, such as Jaws (35mm), to make one. "
-                      "Type TBD when the film isn't chosen yet. To skip a week, remove it with its ×. "
-                      "Each showing is at the Movie kind's usual time%s; change one on its event afterwards." % (
-                          ", %s" % date_format(movie.default_start, 'TIME_FORMAT') if movie and movie.default_start else ""))
+    context['msg'] = "Bulk movie addition: the weeks"
+    context['sub'] = ("Type each week's film if you know it, such as Jaws (35mm), and leave the rest empty to fill in later "
+                      "under Fill in films. To skip a week, remove it with its ×. Every showing is at %s." % (
+                          date_format(basicinfoform.cleaned_data['time'], 'TIME_FORMAT')))
     context['helper'] = DateEntryFormSetBase().helper
     context['helper'].add_input(Submit('submit', 'Add the movies'))
     return render(request, "form_crispy.html", context)

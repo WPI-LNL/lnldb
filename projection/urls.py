@@ -31,6 +31,7 @@ urlpatterns = [
     re_path(r'^rm/(?P<pk>[0-9a-f]+)/$', views.ProjectionistDelete.as_view(), name="remove"),
 
     re_path(r'^bulkevents/$', views.bulk_projection, name="add-movies"),
+    path('bulkevents/fill-in/', film_views.fill_in, name="fill-in"),
 
     re_path(r'^training/request/$', views.PITRequest.as_view(), name="pit-request"),
     re_path(r'^training/schedule/$', views.pit_schedule, name="pit-schedule"),
