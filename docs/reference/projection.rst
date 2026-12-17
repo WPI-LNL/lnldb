@@ -39,8 +39,9 @@ How it works
   the showing rights, if LNL gets them, as a rental without LNL's fee on each week's first showing. The place starts
   as the last bulk showing's, and the service empty. The choices are the event locations and the Projection services in the
   admin.
-- **Fill in films** (``film_views.fill_in``, ``films.placeholders`` and ``films.fill_in``, the same permission as the
-  bulk form): the weeks still named as placeholders, from ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or
+- **Waiting for a title**, the top of the Film showings list for those with the bulk form's permission (``film_list``,
+  saved by ``film_views.fill_in``, with ``films.placeholders`` and ``films.fill_in``; shown only when a week is
+  waiting): the weeks still named as placeholders, from ``PLACEHOLDER_DAYS`` (14) ago on, not called off, closed or
   billed, one row per group. The placeholder name says what to do (F25): a ``Movie TBD`` week gets a new film for the
   run (``new_run``), attached and renamed from it, and its group takes the film's title; a ``<name>: TBD`` week is
   renamed ``<name>: <title>`` and tagged *Not on the movies page*. A placeholder renamed by hand into something else is no longer offered. Rows left empty

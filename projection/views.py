@@ -259,12 +259,12 @@ def bulk_projection(request):
             form.fields['name'].label = "Title"
         context['msg'] = "%s: the weeks" % series
         context['sub'] = ("Not on the movies page. Type each week's title if you know it; the rest are named %s: TBD "
-                          "until you fill them in under Fill in films. To skip a week, remove it with its ×. Every "
+                          "until you fill them in under Film showings. To skip a week, remove it with its ×. Every "
                           "showing is at %s." % (series, at))
     else:
         context['msg'] = "Bulk movie addition: the weeks"
         context['sub'] = ("On the movies page. Type each week's film if you know it, such as Jaws (35mm), and leave the "
-                          "rest empty to fill in later under Fill in films. To skip a week, remove it with its ×. Every "
+                          "rest empty to fill in later under Film showings. To skip a week, remove it with its ×. Every "
                           "showing is at %s." % at)
     context['helper'] = DateEntryFormSetBase().helper
     context['helper'].add_input(Submit('submit', 'Add the movies'))

@@ -1,13 +1,55 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags %}
+{% load lnldb_tags projection_marks %}
 {% comment %}
     Every film (projection.film_views.film_list): those still to show and the newest first. A film is what is shown;
-    its showings can be events of any kind, so this list carries no Projection bar.
+    its showings can be events of any kind, so this list carries no Projection bar. Above it, for those who may bulk add
+    movies, the weeks the bulk movie form left waiting for a title, each with a box for it (film_views.fill_in); a
+    Movie TBD week gets a film, a name-only week (CS Social Movie: TBD) is only renamed.
 {% endcomment %}
 {% block title %}Film showings | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Film showings{% endblock %}
 {% block page_sub %}{% if films %}{{ films.paginator.count }} film{{ films.paginator.count|pluralize }}. Those ticked to advertise are on the public movies page.{% endif %}{% endblock %}
 {% block page %}
+{% if rows %}
+<section class="mb-4" aria-labelledby="waiting-title">
+<h2 class="lnl-section-title" id="waiting-title">Waiting for a title</h2>
+<p class="text-body-secondary">Weeks made by <a href="{% url 'projection:add-movies' %}">Bulk add movies</a> without their film. Type a week's film once you know it, such as Jaws (35mm), and save. A Movie TBD week gets a film record, ready for its poster and the movies page; a week marked Not on the movies page, such as CS Social Movie, is only renamed. Leave the rest empty.</p>
+<form method="post" action="{% url 'projection:fill-in' %}">
+    {% csrf_token %}
+    <div class="lnl-table-wrap">
+        <table class="table lnl-table lnl-stack-table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Showings</th>
+                    <th scope="col">Film</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% projection_rows firsts as movies %}
+            {% for row in rows %}
+                <tr class="{{ row.events.0|projection_class:movies }}">
+                    <td data-label="When">{% for event in row.events %}<div>{{ event.datetime_start|when }}</div>{% endfor %}</td>
+                    <td data-label="Showings">{% for event in row.events %}<div><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a></div>{% endfor %}
+                        <div class="text-body-secondary">{{ row.events.0.location|or_dash }}</div>
+                        {% if row.unlisted %}<span class="lnl-tag">Not on the movies page</span>{% endif %}</td>
+                    <td data-label="Film">
+                        <label class="visually-hidden" for="title-{{ row.key }}">Film for the week of {{ row.events.0.datetime_start|day }}</label>
+                        <input class="form-control{% if row.error %} is-invalid{% endif %}" type="text" name="title-{{ row.key }}" id="title-{{ row.key }}" value="{{ row.value }}" maxlength="128">
+                        {% if row.error %}<div class="invalid-feedback">{{ row.error }}</div>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="lnl-form-actions">
+        <button class="btn btn-primary" type="submit">Save the films</button>
+    </div>
+</form>
+</section>
+{% if films %}<h2 class="lnl-section-title">Films</h2>{% endif %}
+{% endif %}
 {% if not films %}
     <p class="lnl-empty-state">No films yet.{% if perms.projection.add_film %} <a href="{% url 'projection:film-new' %}">Add one</a>, or start one from a movie's page.{% endif %}</p>
 {% else %}

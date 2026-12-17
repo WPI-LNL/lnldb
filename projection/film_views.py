@@ -23,13 +23,20 @@ from projection.models import Film, Showing
 
 @login_required
 @permission_required('projection.view_film', raise_exception=True)
-def film_list(request):
-    """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top."""
+def film_list(request, errors=None):
+    """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top. Above
+    them, for those who may bulk add movies, the weeks the bulk movie form left waiting for a title (``fill_in``)."""
     found = Film.objects.annotate(first=Min('showings__event__datetime_start'),
                                   last=Max('showings__event__datetime_start'), count=Count('showings')) \
         .order_by(F('last').desc(nulls_first=True), 'title')
+    rows = []
+    if request.user.has_perm('projection.add_bulk_events'):
+        rows = [{'key': events[0].pk, 'events': events, 'error': (errors or {}).get(events[0].pk),
+                 'unlisted': films.series_placeholder(events[0].event_name) is not None,
+                 'value': request.POST.get('title-%d' % events[0].pk, '')} for events in films.placeholders(request.user)]
     return render(request, 'films/list.html', {
-        'films': Paginator(found, 50).get_page(request.GET.get('page')), 'now': timezone.now()})
+        'films': Paginator(found, 50).get_page(request.GET.get('page')), 'now': timezone.now(),
+        'rows': rows, 'firsts': [row['events'][0] for row in rows]})
 
 
 @login_required
@@ -171,9 +178,9 @@ def film_delete(request, pk):
 @login_required
 @permission_required('projection.add_bulk_events', raise_exception=True)
 def fill_in(request):
-    """The weeks the bulk movie form left without a title, one row each: typing a title and saving makes the week's film
-    and attaches its showings, or renames a name-only week's events (``films.fill_in``). Rows left empty stay as they
-    are."""
+    """Saves the Waiting for a title section of the film list: typing a week's title makes its film and attaches its
+    showings, or renames a name-only week's events (``films.fill_in``). Rows left empty stay as they are. A bad title
+    shows the list again with its error."""
     weeks = films.placeholders(request.user)
     errors = {}
     if request.method == 'POST':
@@ -191,11 +198,7 @@ def fill_in(request):
             filled += 1
         if filled:
             messages.success(request, "%d week%s filled in." % (filled, '' if filled == 1 else 's'))
-        if not errors:
-            return HttpResponseRedirect(reverse('projection:fill-in'))
-        weeks = films.placeholders(request.user)
-    rows = [{'key': events[0].pk, 'events': events, 'error': errors.get(events[0].pk),
-             'unlisted': films.series_placeholder(events[0].event_name) is not None,
-             'value': request.POST.get('title-%d' % events[0].pk, '')} for events in weeks]
-    return render(request, 'films/fill_in.html', {'rows': rows, 'firsts': [row['events'][0] for row in rows]})
+        if errors:
+            return film_list(request, errors)
+    return HttpResponseRedirect(reverse('projection:films'))
 

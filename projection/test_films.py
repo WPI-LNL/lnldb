@@ -249,7 +249,7 @@ class MoviesPageTests(TestCase):
 class BulkFilmTests(ViewTestCase):
     """The bulk movie form and the event page's film picker (Phases 3 and 4): a film for each week's run, made from the
     typed name, the events named and attached from it, placeholders for a title not known yet, name-only batches, and
-    the Fill in films page."""
+    the film list's Waiting for a title section."""
 
     def week(self, name, day=datetime.date(2030, 1, 5), basics=None, **ticks):
         from events.tests.generators import LocationFactory
@@ -416,17 +416,22 @@ class BulkFilmTests(ViewTestCase):
         lnl = self.week('')
         cs = self.week('', day=datetime.date(2030, 1, 12), basics={'series': 'CS Social Movie'}, sunday=False)
         named = self.week('Alien', day=datetime.date(2030, 1, 19))
-        url = reverse('projection:fill-in')
-        self.assertOk(self.client.get(url), 403)
+        url, films_url = reverse('projection:fill-in'), reverse('projection:films')
+        self.assertOk(self.client.post(url), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_film'))
+        self.assertEqual(self.client.get(films_url).context['rows'], [])  # only for those who may bulk add movies
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'),
                                        Permission.objects.get(codename='view_events'),
                                        Permission.objects.get(codename='view_hidden_event'))
-        page = self.client.get(url)
+        self.assertRedirects(self.client.get(url), films_url)
+        page = self.client.get(films_url)
+        self.assertContains(page, 'Waiting for a title')
         self.assertEqual([[e.pk for e in row['events']] for row in page.context['rows']],
                          [[e.pk for e in lnl], [e.pk for e in cs]])  # not the week that has its film
         self.assertEqual([row['unlisted'] for row in page.context['rows']], [False, True])
         self.assertContains(page, 'Not on the movies page', count=2)  # the CS week's tag, and the page's words
-        self.assertRedirects(self.client.post(url, {'title-%d' % lnl[0].pk: 'Jaws (DCP)', 'title-%d' % cs[0].pk: 'Up'}), url)
+        self.assertRedirects(self.client.post(url, {'title-%d' % lnl[0].pk: 'Jaws (DCP)', 'title-%d' % cs[0].pk: 'Up'}),
+                             films_url)
         run = Film.objects.exclude(pk=jaws.pk).get(title='Jaws')
         self.assertEqual((run.format, run.year, run.blurb), ('DCP', 1975, 'A shark.'))
         self.assertEqual([BaseEvent.objects.get(pk=e.pk).event_name for e in lnl + cs],
@@ -435,14 +440,16 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual((groups.get(pk=lnl[0].group_id).name, groups.get(pk=cs[0].group_id).name),
                          ('Jaws', 'CS Social Movie: Up'))
         self.assertEqual(Showing.objects.filter(event__in=named).count(), 2)
-        self.assertEqual(self.client.get(url).context['rows'], [])
+        self.assertNotContains(self.client.get(films_url), 'Waiting for a title')
 
     def test_fill_in_keeps_a_bad_title_and_leaves_the_week(self):
         lnl = self.week('')
         self.user.user_permissions.add(Permission.objects.get(codename='add_bulk_events'),
+                                       Permission.objects.get(codename='view_film'),
                                        Permission.objects.get(codename='view_events'),
                                        Permission.objects.get(codename='view_hidden_event'))
         page = self.client.post(reverse('projection:fill-in'), {'title-%d' % lnl[0].pk: '#2'})
+        self.assertTemplateUsed(page, 'films/list.html')
         self.assertContains(page, "Type the film&#x27;s title.")
         self.assertFalse(Film.objects.exists())
         self.assertEqual(BaseEvent.objects.get(pk=lnl[0].pk).event_name, 'Movie TBD #1')

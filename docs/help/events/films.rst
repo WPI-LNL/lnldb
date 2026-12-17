@@ -48,8 +48,8 @@ You can also attach an event from its own page: click *Attach to a film* under i
 quickest way for a quad movie. An event named *Movie TBD* by the bulk movie form is renamed from the film when it is
 attached; no other event's name is changed.
 
-The bulk movie form (:doc:`bulk-projection`) makes the films and attaches the showings for you, and its `Fill in films`
-page does it for weeks whose title wasn't known yet.
+The bulk movie form (:doc:`bulk-projection`) makes the films and attaches the showings for you. Weeks it made before
+their title was known are listed at the top of `Film showings`, under *Waiting for a title*, to fill in.
 
 On the film's page, each showing has its **MyWPI** link, where people check in: click *Add* beside it to paste the
 link. The red × takes a showing off the film; the event itself stays as it is.

@@ -309,7 +309,7 @@ class DateEntryFormSetBase(forms.Form):
 
         With a title, the week is a run: a new film (``films.new_run``), its showings attached and named from it,
         numbered from 1 (``LNL Presents: Die Hard (35mm) #1``). With none, they are placeholders named ``Movie TBD #1``
-        and so on, for the Fill in films page. A batch not on the movies page (step one's name for the showings) makes
+        and so on, for the film list's Waiting for a title section. A batch not on the movies page (step one's name for the showings) makes
         no film: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
         if not self.is_valid():
             return []

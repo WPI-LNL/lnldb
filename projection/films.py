@@ -27,7 +27,7 @@ TBD_NAME = 'Movie TBD'
 
 #: How far either side of an event its film's other showings are looked for.
 SIBLING_DAYS = 14
-#: How far back the Fill in films page still offers a placeholder, for one forgotten on the day.
+#: How far back the film list's Waiting for a title section still offers a placeholder, for one forgotten on the day.
 PLACEHOLDER_DAYS = 14
 #: The longest an event's name can be.
 EVENT_NAME_MAX = BaseEvent._meta.get_field('event_name').max_length
@@ -101,7 +101,7 @@ def series_name(series, title=None):
 
 
 def placeholders(user, now=None):
-    """The weeks still waiting for a title, soonest first, for the Fill in films page: each a list of the events ``user``
+    """The weeks still waiting for a title, soonest first, for the film list's Waiting for a title section: each a list of the events ``user``
     may see that a bulk batch named as placeholders (``Movie TBD #1`` or ``CS Social Movie: TBD``) and that show no film,
     grouped by their group (a week). From ``PLACEHOLDER_DAYS`` ago on, so one forgotten on the day is still there, and
     none that is called off, closed or billed."""
