@@ -268,7 +268,7 @@
                             {% if sees_receipts %}
                             <td data-col="receipt">
                                 {% if entry.receipt_file %}
-                                    <a href="{{ entry.receipt_file.url }}" target="_blank" title="View receipt">
+                                    <a href="{{ entry.receipt_file.url }}" target="_blank" rel="noopener" title="View receipt">
                                         <span class="bi bi-paperclip"></span></a>
                                 {% else %}<span class="lnl-na">—</span>{% endif %}
                             </td>

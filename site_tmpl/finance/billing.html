@@ -447,7 +447,7 @@
                                         <button type="submit" class="btn btn-primary">Record ISD</button>
                                     </form>
                                     <br>
-                                    <a href="{{ item.pdf_url }}" class="btn btn-link" target="_blank"><span class="bi bi-file-earmark"></span> Bill PDF</a>
+                                    <a href="{{ item.pdf_url }}" class="btn btn-link" target="_blank" rel="noopener"><span class="bi bi-file-earmark"></span> Bill PDF</a>
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">Change</a>
                                 {% elif stage == 'waiting-on-approval' %}
                                     <a href="{{ item.isd_url }}?next={{ here|urlencode }}" class="btn btn-link">{% if item.bill.isd_number %}Change ISD{% else %}Record ISD{% endif %}</a>

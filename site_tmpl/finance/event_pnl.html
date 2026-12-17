@@ -102,7 +102,7 @@
                                 {% elif row.payment_state == 'not_billable' %}
                                     <span class="text-body-secondary" title="A {{ row.event.kind }} event is never billed">not billable</span>
                                 {% elif row.payment_state == 'no_bill_needed' %}
-                                    <span class="text-body-secondary" title="You decided this event is not billed">no bill needed</span>
+                                    <span class="text-body-secondary" title="Marked no bill needed">no bill needed</span>
                                 {% else %}
                                     <span class="text-body-secondary">not billed</span>
                                 {% endif %}

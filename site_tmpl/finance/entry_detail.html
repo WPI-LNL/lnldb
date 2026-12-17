@@ -182,7 +182,7 @@
                 <div class="card-body">
                     {% if entry.receipt_file %}
                         {% if can_view_receipts %}
-                            <a href="{{ entry.receipt_file.url }}" target="_blank" class="btn btn-outline-secondary">
+                            <a href="{{ entry.receipt_file.url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
                                 <span class="bi bi-paperclip"></span>
                                 View receipt
                             </a>

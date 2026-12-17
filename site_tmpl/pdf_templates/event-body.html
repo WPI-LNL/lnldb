@@ -1,5 +1,6 @@
 {% load tz %}
 {% load markdown_deux_tags %}
+{% load lnldb_tags %}
 <div class="heading">
                 <center>WPI Lens and Lights Workorder</center>
             </div>
@@ -271,7 +272,7 @@
                         <hr>
                         &nbsp;
                         <hr>
-                        Submit Reports @  {{ request.get_host }}{% url 'my:workorders' %}
+                        Submit reports at {% get_base_url %}{% url 'home' %}
                     </td>
                     
                 </tr>
