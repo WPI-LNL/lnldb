@@ -1422,7 +1422,8 @@ class EventListBasicViewTest(ViewTestCase):
 
         self.assertOk(self.client.get(reverse("events:all-cal")))
 
-    def test_ical_generation(self):
+    @mock.patch('django.utils.timezone.now', return_value=timezone.now())
+    def test_ical_generation(self, now):  # the clock held, as each file carries the second it was made
         # Check timezone
         if settings.TIME_ZONE == "UTC":
             tz = b''
