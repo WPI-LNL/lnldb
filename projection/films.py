@@ -67,8 +67,9 @@ def is_tbd(name):
 
 def film_for(name):
     """The film a name typed in the bulk movie form means, read as ``read_name`` reads an event's name: the one film
-    with that title (and year, if typed), or a new, unsaved one made from the name. Raises ``ValidationError`` when
-    more than one film has the title, so the year has to be typed, and when a part is too long to save."""
+    with that title (and year, if typed), or a new, unsaved one made from the name. Of several with the title, no year
+    typed means the one without a year. Raises ``ValidationError`` when they all have one, so it has to be typed, and
+    when a part is too long to save."""
     from projection.models import Film
     read = read_name(name)
     if not read['title']:
@@ -76,6 +77,8 @@ def film_for(name):
     found = Film.objects.filter(title__iexact=read['title'])
     if 'year' in read:
         found = found.filter(year=read['year'])
+    elif found.filter(year=None).count() == 1:
+        found = found.filter(year=None)
     found = list(found[:2])
     if len(found) > 1:
         raise ValidationError("More than one film is called %s. Add its year, as in %s (%s)." % (

@@ -390,6 +390,24 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual((first.group.name, last.group.name), ('Jaws', 'Spring finale'))
         self.assertEqual([r.name for r in first.rentals.all()], ['Showing rights: Jaws (1975)'])
 
+    def test_a_title_alone_is_the_film_without_a_year(self):
+        plain, _ = Film.objects.create(title='Dune'), Film.objects.create(title='Dune', year=2021)
+        self.assertEqual(films.film_for('Dune'), plain)
+        Film.objects.create(title='Dune', year=1984)
+        self.assertEqual(films.film_for('dune'), plain)
+        self.assertEqual(films.film_for('Dune (1984)').year, 1984)
+
+    def test_three_films_with_one_title_can_be_made_in_one_batch(self):
+        from events.tests.generators import LocationFactory
+        from projection.forms import DateEntryFormSetBase
+        forms = [DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': name, 'saturday': True})
+                 for name in ('Up (1984)', 'Up (2021)', 'Up')]
+        self.assertTrue(all([form.is_valid() for form in forms]))
+        for form in forms:
+            form.save_objects(self.user, {'showing': 'lnl', 'contact': self.user, 'location': LocationFactory(name='Hall')},
+                              ip='127.0.0.1')
+        self.assertEqual(sorted(Film.objects.values_list('year', flat=True), key=str), [1984, 2021, None])
+
     def test_the_event_page_attaches_any_event(self):
         film = Film.objects.create(title='Jaws')
         quad = Event2019Factory(event_name='Movie on the Quad', visibility=Visibility.PUBLIC)

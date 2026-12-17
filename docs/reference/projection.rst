@@ -20,7 +20,8 @@ How it works
 - **Bulk showings** (``views.bulk_projection``): say who is showing the movies, the requester, the place and a date range;
   then, for each week (by its Saturday), a film and the showings (Friday, Saturday matinee, Saturday, Sunday). The film
   is typed: ``films.film_for`` reads it as an event name is read and finds the one film with that title (and year, if
-  typed), or makes one; two films with the title is an error on the week, asking for the year. ``TBD`` makes the
+  typed), or makes one. Of several films with the title, the title alone means the one without a year; if they all have one,
+  it is an error on the week, asking for it. ``TBD`` makes the
   showings with no film, named ``Movie TBD #1`` and so on. Each ticked showing becomes a 2019 event of the Movie kind
   at that place, named from its film (``films.showing_name``: ``LNL Presents: Jaws (35mm) #3``, numbered one past the
   highest the film's showings have) and attached to it; each film's showings go in a group under the term's program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's

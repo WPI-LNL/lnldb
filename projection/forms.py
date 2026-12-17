@@ -9,6 +9,7 @@ from crispy_forms.layout import HTML, Field, Layout, Submit
 from django import forms
 from django.contrib.auth import get_user_model
 from django.forms.models import inlineformset_factory
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -249,8 +250,12 @@ class DateEntryFormSetBase(forms.Form):
         with no film; attaching one to a film later renames it."""
         if not self.is_valid() or not self.cleaned_data['name']:
             return []
-        # Looked up again, so a new film typed in two weeks of one batch is made once.
-        film = films.film_for(self.cleaned_data['name']) if self.film is not None else None
+        film = self.film
+        if film is not None and film.pk is None:
+            try:  # Looked up again, so a new film typed in two weeks of one batch is made once
+                film = films.film_for(self.cleaned_data['name'])
+            except ValidationError:
+                pass  # the batch has made others with the title, each with its year, so this is the one without
         saturday = self.cleaned_data['date']
         showings = [offset for name, offset in self.time_offsets.items() if self.cleaned_data[name]]
         if not showings:

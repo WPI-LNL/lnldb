@@ -66,8 +66,8 @@ Step 2
 You should now be presented with a form containing several rows - one for each weekend in the date range you specified
 in Step 1. In each row, type the film that will be showing that weekend and select the desired showing times.
 
-- **A film already in** `Projection` > `Film showings`: type its title and that film is used. If two films share a title,
-  add the year, as in *Dune (2021)*.
+- **A film already in** `Projection` > `Film showings`: type its title and that film is used. If several films share a
+  title, add the year, as in *Dune (2021)*; the title alone means the one saved without a year.
 - **A new film:** type its title, with the format in brackets if you know it, as in *Jaws (35mm)*. Type
   *SocComm Films presents: Jaws (35mm)* for another organization's. The film is made with just that; add its poster
   and blurb on its page afterwards.
