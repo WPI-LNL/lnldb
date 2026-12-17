@@ -474,6 +474,20 @@ class AccountsTestCase(ViewTestCase):
         another_user = UserFactory.create(password="789")
         self.assertOk(self.client.get(reverse("accounts:password", args=[another_user.pk])), 403)
 
+    def test_changing_your_own_password_keeps_you_signed_in(self):
+        self.assertRedirects(self.client.post(reverse("accounts:password", args=[self.user.pk]), {
+            'old_password': '12345', 'new_password1': 'Quite-long-1', 'new_password2': 'Quite-long-1'}),
+            reverse("accounts:detail", args=[self.user.pk]))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('Quite-long-1'))
+
+    def test_someone_in_two_groups_is_listed_once_as_having_no_mdc(self):
+        self.setup()
+        self.user.user_permissions.add(Permission.objects.get(codename="view_member"))
+        self.user2.groups.add(self.active, self.officer)
+        page = self.client.get(reverse("accounts:mdc"))
+        self.assertEqual(list(page.context['members_without_mdc']), [self.user2])
+
     def test_user_preferences(self):
         self.setup()
 

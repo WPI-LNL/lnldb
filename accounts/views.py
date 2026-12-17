@@ -7,7 +7,7 @@ import math
 from crispy_forms.helper import FormHelper
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.models import Group
@@ -308,7 +308,7 @@ def mdc(request):
     context = {}
     users_with_mdc = _with_mdc().order_by('last_name', 'first_name', 'mdc')
     members_without_mdc = get_user_model().objects.exclude(mdc__isnull=False) \
-        .filter(groups__name__in=['Officer', 'Active', 'Away'])
+        .filter(groups__name__in=['Officer', 'Active', 'Away']).distinct()
 
     context['users'] = users_with_mdc
     context['radios'] = Radio.objects.all()
@@ -548,6 +548,8 @@ class PasswordSetView(mixins.SetFormMsgMixin, generic.FormView):
 
     def form_valid(self, form):
         form.save()
+        if self.user == self.request.user:
+            update_session_auth_hash(self.request, self.user)  # or their own new password would sign them out
         return super(PasswordSetView, self).form_valid(form)
 
     def get_success_url(self):
@@ -619,7 +621,7 @@ def officer_photos(request, pk=None):
 
     if request.method == "POST":
         form = forms.OfficerPhotoForm(request.POST, request.FILES, instance=img)
-        if request.POST['save'] == "Remove":
+        if request.POST.get('save') == "Remove":
             if img is not None:
                 img.delete()
                 messages.success(request, "Your profile photo was removed successfully!", extra_tags='success')
