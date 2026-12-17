@@ -630,6 +630,58 @@
         e.detail.row.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
     });
 
+    // A box needed only for some choices: data-shown-for="<name>:<value>" shows its field while that radio choice is
+    // picked, "<name>" while that tick box is ticked, and several, space-separated, while all of them hold. The server
+    // ignores or refuses it otherwise on its own.
+    function shownFor(box) {
+        var rules = box.getAttribute('data-shown-for').split(' ').map(function (rule) { return rule.split(':'); });
+        var field = box.closest('[id^="div_id_"]') || box.parentElement;
+        var inputs = function (rule) { return document.querySelectorAll('input[name="' + rule[0] + '"]'); };
+        var holds = function (rule) {
+            return Array.prototype.some.call(inputs(rule), function (input) {
+                return input.checked && (rule.length < 2 || input.value === rule[1]);
+            });
+        };
+        var follow = function () { field.hidden = !rules.every(holds); };
+        rules.forEach(function (rule) {
+            inputs(rule).forEach(function (input) { input.addEventListener('change', follow); });
+        });
+        follow();
+    }
+
+    // A last date that can't come before a first one, and whose calendar opens on the first one's month while it is
+    // empty: data-not-before="<the first box's id>" on the last box.
+    function notBefore(box) {
+        var first = document.getElementById(box.getAttribute('data-not-before'));
+        if (!first) { return; }
+        var follow = function () {
+            box.min = first.value;
+            var picker = box._flatpickr;
+            if (!picker) { return; }
+            picker.set('minDate', first.value || null);
+            if (!box.value && first.value) { picker.jumpToDate(first.value); }
+        };
+        first.addEventListener('change', follow);
+        follow();
+    }
+
+    // A button that fills two date boxes: data-fill-dates="<first box id> <last box id> <first date> <last date>".
+    function fillDates(button) {
+        var parts = button.getAttribute('data-fill-dates').split(' ');
+        button.addEventListener('click', function () {
+            [0, 1].forEach(function (i) {
+                var box = document.getElementById(parts[i]);
+                if (!box) { return; }
+                if (box._flatpickr) {
+                    box._flatpickr.setDate(parts[i + 2], true);
+                } else {
+                    box.value = parts[i + 2];
+                    box.dispatchEvent(new Event('change', {bubbles: true}));
+                }
+            });
+        });
+    }
+
     /* ---- One confirmation dialog -------------------------------------------------
        A button, a link or a form with data-confirm="The question?" asks first, in
        a dialog in the site's look, in place of the browser's confirm(). Its button
@@ -771,6 +823,9 @@
         document.querySelectorAll('.lnl-picker .results_on_deck').forEach(dressPicker);
         pickerWatch.observe(document.body, {childList: true, subtree: true});
         document.querySelectorAll('input[type=date], input[type=time]').forEach(pickWhen);
+        document.querySelectorAll('[data-not-before]').forEach(notBefore);
+        document.querySelectorAll('[data-fill-dates]').forEach(fillDates);
+        document.querySelectorAll('[data-shown-for]').forEach(shownFor);
         document.querySelectorAll('.lnl-form-nav').forEach(markSections);
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             bootstrap.Tooltip.getOrCreateInstance(el);

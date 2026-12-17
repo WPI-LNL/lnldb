@@ -155,7 +155,15 @@ something that isn't a date keeps the one there was. A calendar's header is a pl
 chevrons (the year can be typed over), its week starts on Monday as the Calendar tab's does, and it has *Clear* and *Today* at its foot. Phones (a coarse
 pointer) and pages without JavaScript keep the browser's own boxes. Rows a table adds after the page loads get it from
 ``formset:row-added``. A script that sets a date or time box's value must send ``change`` after it, or the shown box
-keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself.
+keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself. A pair of dates
+(first and last) puts ``data-not-before="<the first box's id>"`` on the last box: it can't be set before the first, and
+while empty its calendar opens on the first one's month. A button with ``data-fill-dates="<first id> <last id> <first
+date> <last date>"`` (ISO dates) fills both, as the bulk movie form's term buttons do.
+
+A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<value>"`` shows its field only while that
+radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and several, space-separated, only while
+all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices, as the
+bulk movie form's name for its showings does.
 
 **Pickers** (django-ajax-selects' ``AutoCompleteSelectField`` and ``AutoCompleteSelectMultipleField``) look different
 for one value and for several, so a person can tell which a field takes. A one-value picker (Requester, Payer) shows

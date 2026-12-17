@@ -12,6 +12,7 @@ from django.conf.urls import include
 from django.urls import re_path
 from django.contrib import admin
 from django.views.generic.base import RedirectView
+from django.views.static import serve
 
 import hijack.urls
 import data.views
@@ -38,6 +39,9 @@ if settings.DEBUG:
     # The error pages on purpose (/__errors__/404/ and so on): with DEBUG on, Django shows its own for 404 and 500.
     urlpatterns += [
         re_path(r'^__errors__/(?P<code>403|404|405|500)/$', data.views.error_preview, name='error-preview'),
+        # Posters and officer photos, which production's web server serves. Only those folders: private files share
+        # MEDIA_ROOT until PRIVATE_MEDIA_ROOT is set, and must go through their permission checks.
+        re_path(r'^media/(?P<path>(?:films|officers)/[^/]+)$', serve, {'document_root': settings.MEDIA_ROOT}),
     ]
 
 if settings.USE_DEBUG_TOOLBAR:

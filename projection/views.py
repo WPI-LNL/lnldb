@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.generic.edit import CreateView, DeleteView, FormView
 from django.urls.base import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from helpers.mixins import HasPermMixin, LoginRequiredMixin, SetFormMsgMixin
 from projection.forms import (BulkCreateForm, BulkUpdateForm, DateEntryFormSetBase, ProjectionistForm,
@@ -203,7 +204,7 @@ def bulk_projection(request):
     Add a term's film showings at once.
 
     Step one (GET, no query) asks who is showing them, the requester, payer, place, service, rights and dates. Step two shows
-    one row per week (by its Saturday) with a box for each showing time; saving makes an event for each ticked showing,
+    one row per week (by its Saturday) with a box for each day, Monday to Sunday; saving makes an event for each ticked day,
     confirmed if asked.
     """
     context = {}
@@ -225,8 +226,10 @@ def bulk_projection(request):
     date_start = basicinfoform.cleaned_data.get('date_first')
     date_end = basicinfoform.cleaned_data.get('date_second')
 
-    weeks = [{"date": date} for date in get_saturdays_for_range(date_start, date_end)]
-    formset = formset_factory(DateEntryFormSetBase, extra=0)
+    days = basicinfoform.cleaned_data['days']
+    weeks = [dict({"date": date}, **{name: name in days for name in DateEntryFormSetBase.days})
+             for date in get_saturdays_for_range(date_start, date_end)]
+    formset = formset_factory(DateEntryFormSetBase, extra=0, can_delete=True)  # the X removes a week
 
     if request.POST:
         filled = formset(request.POST, initial=weeks)
@@ -236,6 +239,8 @@ def bulk_projection(request):
                 program = Program.objects.filter(name=basics['program']).first() \
                     or Program.objects.create(name=basics['program'])
             for form in filled:
+                if form in filled.deleted_forms:
+                    continue
                 out.extend(form.save_objects(request.user, basics, ip=request.META['REMOTE_ADDR'], program=program))
             context['result'] = out
             return render(request, "form_crispy_bulk_projection_done.html", context)
@@ -243,9 +248,20 @@ def bulk_projection(request):
         context['form'] = filled  # again, with its errors
     else:
         context['form'] = formset(initial=weeks)
-    context['msg'] = "Bulk movie addition: choose each film"
-    context['sub'] = ("Type a film already in Film showings to use it, or a new title, such as Jaws (35mm), to make one. "
-                      "Type TBD when the film isn't chosen yet. A week left empty makes nothing.")
+    series = basicinfoform.cleaned_data['series']
+    at = date_format(basicinfoform.cleaned_data['time'], 'TIME_FORMAT')
+    if series:
+        for form in context['form'].forms:
+            form.fields['name'].label = "Title"
+        context['msg'] = "%s: the weeks" % series
+        context['sub'] = ("Not on the movies page. Type each week's title if you know it; the rest are named %s: TBD "
+                          "until you fill them in under Film showings. To skip a week, remove it with its ×. Every "
+                          "showing is at %s." % (series, at))
+    else:
+        context['msg'] = "Bulk movie addition: the weeks"
+        context['sub'] = ("On the movies page. Type each week's film if you know it, such as Jaws in 35mm, and leave the "
+                          "rest empty to fill in later under Film showings. To skip a week, remove it with its ×. Every "
+                          "showing is at %s." % at)
     context['helper'] = DateEntryFormSetBase().helper
     context['helper'].add_input(Submit('submit', 'Add the movies'))
     return render(request, "form_crispy.html", context)

@@ -476,24 +476,24 @@
         "bookstransfer"
       ],
       [
-        "add_film",
+        "add_filmshowing",
         "projection",
-        "film"
+        "filmshowing"
       ],
       [
-        "change_film",
+        "change_filmshowing",
         "projection",
-        "film"
+        "filmshowing"
       ],
       [
-        "delete_film",
+        "delete_filmshowing",
         "projection",
-        "film"
+        "filmshowing"
       ],
       [
-        "view_film",
+        "view_filmshowing",
         "projection",
-        "film"
+        "filmshowing"
       ],
       [
         "add_meeting",

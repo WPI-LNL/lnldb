@@ -196,6 +196,17 @@ def check_pages(address, cookie, options, out):
     return clean
 
 
+def copy_public_pictures(folder):
+    """Copy the posters and officer photos into the scratch folder's media, so pages that show them can be checked.
+    Only those two folders: the rest of the media folder can hold private files."""
+    import shutil
+    # shortcut: assumes the default MEDIA_ROOT (runtime/media); read the setting if someone moves it.
+    media = ROOT / 'runtime' / 'media'
+    for name in ('films', 'officers'):
+        if (media / name).is_dir():
+            shutil.copytree(media / name, folder / 'media' / name)
+
+
 def run(options):
     """Copy the database, serve the copy and check the pages. Returns the exit code."""
     source = options.db or default_database()
@@ -205,6 +216,7 @@ def run(options):
     with scratch_folder() as folder:
         database = folder / 'copy.db'
         copy_sqlite(source, database)
+        copy_public_pictures(folder)
         env = django_env(folder, sqlite_url(database))
         ready = run_django([HERE / 'page_session.py', options.user], env)
         if ready.returncode:

@@ -1,8 +1,8 @@
-"""Admin for PIT levels, projectionists and films. Films are managed on their own pages under Projection; the admin is
-for fixing one by hand."""
+"""Admin for PIT levels, projectionists and film showings. Film showings are managed on their own pages under
+Projection; the admin is for fixing one by hand."""
 from django.contrib import admin
 
-from projection.models import Film, PitInstance, PITLevel, Projectionist, PitRequest, Showing
+from projection.models import FilmShowing, PitInstance, PITLevel, Projectionist, PitRequest, Night
 
 
 class LevelAdmin(admin.ModelAdmin):
@@ -15,15 +15,15 @@ admin.site.register(PitInstance)
 admin.site.register(PitRequest)
 
 
-class ShowingInline(admin.TabularInline):
-    model = Showing
+class NightInline(admin.TabularInline):
+    model = Night
     raw_id_fields = ('event',)
     extra = 0
 
 
-@admin.register(Film)
-class FilmAdmin(admin.ModelAdmin):
+@admin.register(FilmShowing)
+class FilmShowingAdmin(admin.ModelAdmin):
     list_display = ('title', 'year', 'format', 'presents', 'advertised')
     list_filter = ('advertised',)
     search_fields = ('title',)
-    inlines = (ShowingInline,)
+    inlines = (NightInline,)

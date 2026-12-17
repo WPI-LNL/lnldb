@@ -50,7 +50,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - **Empty the clients' phone numbers that are only "("** (dozens on the local copy, left by an old input mask; decided 2026-12-17), while sorting them.
 - **Run `close_finished_events --dry-run`, then without it** (`events-overhaul.md`, M12), and then delete the command and its test.
 - Take `CCC_PASS` out of the server's `.env`: nothing reads it any more.
-- Give the AHP group the Film permissions (`view_film`, `add_film`, `change_film`, `delete_film`) in the admin (`films.md`, F11), once Films are built. `view_film` is the one that opens the tab and a film's page; without it every save ends on a refusal.
+- Give the AHP group the film showing permissions (`view_filmshowing`, `add_filmshowing`, `change_filmshowing`, `delete_filmshowing`) in the admin (`films.md`, F11 and F30). `view_filmshowing` is the one that opens the tab and a film showing's page; without it every save ends on a refusal.
 - Remove the books transfer (`finance-books-transfer.md`, "a one-time move, then removed"): its code, pages, command, tests, docs, and `BooksTransfer` by a new migration.
 - Delete the files left in the media folders that no row points at, left behind by older code: `private_files orphans` lists them; look through the list, then delete.
 - Move the events that book a projection service to the Movie kind, only the ones a person marks as movies: some, such as a movie on the quad, are Events on purpose and stay Events (`projection-by-kind.md`, After the deploy). Until then they show as Event Production.

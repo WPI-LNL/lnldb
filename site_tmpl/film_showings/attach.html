@@ -1,13 +1,14 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags projection_marks %}
 {% comment %}
-    Attaching events to a film as its showings (projection.film_views.film_attach). Any kind of event can be one: a
-    movie on the quad stays an Event. Started from an event, its film's other showings are listed first, ticked.
+    Attaching events to a film showing as its nights (projection.film_showing_views.film_showing_attach). Any kind of
+    event can be one: a movie on the quad stays an Event. Started from an event, the run's other nights are listed
+    first, ticked.
 {% endcomment %}
-{% block title %}Attach showings | {{ film }} | Lens and Lights at WPI{% endblock %}
-{% block page_back %}<a class="lnl-page-back" href="{{ film.get_absolute_url }}">&larr; {{ film }}</a>{% endblock %}
-{% block page_title %}Attach showings of {{ film }}{% endblock %}
-{% block page_sub %}Any event can be a showing. Attaching changes nothing on the event, except that a Movie TBD takes the film's name.{% endblock %}
+{% block title %}Attach nights | {{ film_showing }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ film_showing.get_absolute_url }}">&larr; {{ film_showing }}</a>{% endblock %}
+{% block page_title %}Attach nights to {{ film_showing }}{% endblock %}
+{% block page_sub %}Any event can be a night. Attaching changes nothing on the event, except that a Movie TBD takes the film's name.{% endblock %}
 {% block page %}
 <form class="lnl-filters d-print-none" method="get" action="">
     <div class="lnl-filter">
@@ -18,7 +19,7 @@
         <label for="f-from">From</label>
         <input id="f-from" class="form-control" type="date" name="from" value="{{ request.GET.from }}">
         <label for="f-to">to</label>
-        <input id="f-to" class="form-control" type="date" name="to" value="{{ request.GET.to }}">
+        <input id="f-to" class="form-control" type="date" name="to" value="{{ request.GET.to }}" data-not-before="f-from">
     </div>
     <button class="btn btn-outline-secondary" type="submit">Find events</button>
 </form>
@@ -48,7 +49,7 @@
                     <td data-label="When"><label for="e-{{ event.pk }}">{{ event.datetime_nice }}</label></td>
                     <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
                         <span class="lnl-tag">{{ event.kind }}</span>
-                        {% if event.showing %}<div class="text-body-secondary">Now a showing of <a href="{{ event.showing.film.get_absolute_url }}">{{ event.showing.film }}</a>; attaching moves it here.</div>{% endif %}</td>
+                        {% if event.night %}<div class="text-body-secondary">Now a night of <a href="{{ event.night.film_showing.get_absolute_url }}">{{ event.night.film_showing }}</a>; attaching moves it here.</div>{% endif %}</td>
                     <td data-label="Where">{{ event.location|or_dash }}</td>
                 </tr>
             {% endfor %}
@@ -58,7 +59,7 @@
     {% if cut_off %}<p class="text-body-secondary">Only the newest {{ found|length }} are listed. Add a word or a date to find older ones.</p>{% endif %}
     <div class="lnl-form-actions">
         <button class="btn btn-primary" type="submit">Attach ticked events</button>
-        <a class="btn btn-outline-secondary" href="{{ film.get_absolute_url }}">Cancel</a>
+        <a class="btn btn-outline-secondary" href="{{ film_showing.get_absolute_url }}">Cancel</a>
     </div>
 </form>
 {% endif %}

@@ -811,19 +811,37 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
     border-radius: 0;
     background: var(--bs-body-bg);
 }
-/* ---- Films (site_tmpl/films/) ------
+/* ---- Film showings (site_tmpl/film_showings/) ------
    A film's poster beside its blurb, and a small one in the list. Posters are tall; they keep their shape. */
-.lnl-film { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 1.5rem; }
-.lnl-film > div { flex: 1 1 18rem; }
-.lnl-film-poster { width: 100%; max-width: 220px; height: auto; border-radius: var(--bs-border-radius); border: 1px solid var(--bs-border-color); }
-.lnl-film-thumb-cell { width: 56px; }
-.lnl-film-thumb { display: block; width: 40px; height: auto; border-radius: 2px; }
-@media screen and (max-width: 767.98px) { .lnl-stack-table .lnl-film-thumb-cell:empty { display: none; } }  /* a label with no poster beside it */
-.lnl-film-title { font-size: var(--lnl-fs-section); margin-bottom: 0.5rem; }
-/* A film with no poster on the movies page: its title on a plain card the poster's shape. Not on a phone, where it
-   would fill the screen above the same title. */
-.lnl-film-titlecard { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 220px; aspect-ratio: 2 / 3; padding: 1rem; text-align: center; font-size: var(--lnl-fs-section); font-weight: 600; color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
-@media (max-width: 575.98px) { .lnl-film-titlecard { display: none; } }
+.lnl-film-showing { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 1.5rem; }
+.lnl-film-showing > div { flex: 1 1 18rem; }
+.lnl-film-showing-poster { width: 100%; max-width: 220px; height: auto; aspect-ratio: 11 / 17; object-fit: cover; border-radius: var(--bs-border-radius); border: 1px solid var(--bs-border-color); }
+.lnl-film-showing-thumb-cell { width: 56px; }
+.lnl-film-showing-thumb { display: block; width: 40px; height: auto; aspect-ratio: 11 / 17; object-fit: cover; border-radius: 2px; }
+@media screen and (max-width: 767.98px) { .lnl-stack-table .lnl-film-showing-thumb-cell:empty { display: none; } }  /* a label with no poster beside it */
+.lnl-film-showing-title { font-size: var(--lnl-fs-section); margin-bottom: 0.5rem; }
+/* A film with no poster on the movies page: its title on a plain card the poster's shape, so it lines up with them. */
+.lnl-film-showing-titlecard { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 220px; aspect-ratio: 11 / 17; padding: 1rem; text-align: center; font-size: var(--lnl-fs-section); font-weight: 600; color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); overflow: hidden; }
+/* The movies page puts the posters first. The next film is the feature: a 320px poster (sharp from the 660x1020
+   uploads ask for) beside its words, the whole poster on screen under the header. The rest still to come are a grid of
+   200px posters with their showings, and each past term a wall of 140px ones. A title keeps two lines, so a row's
+   showings line up. */
+.lnl-film-showing-feature { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 2rem; }
+.lnl-film-showing-feature > div { flex: 1 1 18rem; }
+.lnl-film-showing-feature .lnl-film-showing-poster, .lnl-film-showing-feature .lnl-film-showing-titlecard { width: 320px; max-width: 100%; }
+.lnl-film-showing-grid { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; grid-template-columns: repeat(auto-fill, 200px); gap: 1.5rem 1.25rem; }
+.lnl-film-showing-grid-past { grid-template-columns: repeat(auto-fill, 140px); gap: 1.25rem 1rem; }
+.lnl-film-showing-card .lnl-film-showing-poster, .lnl-film-showing-card .lnl-film-showing-titlecard { max-width: none; }
+.lnl-film-showing-grid-past .lnl-film-showing-titlecard { font-size: var(--lnl-fs-body); padding: 0.5rem; }
+.lnl-film-showing-card-title { font-size: var(--lnl-fs-body); font-weight: 600; line-height: 1.3; margin: 0.5rem 0 0.25rem; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lnl-film-showing-card-tags { margin-bottom: 0.25rem; }
+.lnl-film-showing-card-nights { font-size: var(--lnl-fs-caption); margin-bottom: 0.25rem; }
+.lnl-film-showing-card > .text-body-secondary { font-size: var(--lnl-fs-caption); }
+@media (max-width: 575.98px) {
+    .lnl-film-showing-feature .lnl-film-showing-poster, .lnl-film-showing-feature .lnl-film-showing-titlecard { width: 100%; max-width: 340px; margin: 0 auto; }
+    .lnl-film-showing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lnl-film-showing-grid-past { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 /* ---- Email preview (site_tmpl/emails/preview.html) ------
    The email in a frame as wide as a mail client's reading pane, and its plain-text part. The email draws its own
    colours, always light, so the frame is not themed. */
