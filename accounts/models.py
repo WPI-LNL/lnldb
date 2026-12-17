@@ -184,13 +184,7 @@ class User(AbstractUser):
 
 
 def path_and_rename(instance, filename):
-    """
-    Determine path for storing officer headshots. Will rename with officer's username.
-
-    :param instance: A ProfilePhoto instance
-    :param filename: The original name of the uploaded file
-    :returns: New path to save file to
-    """
+    """Where an officer's headshot is stored: a file named after their username."""
     upload_to = 'officers'
     ext = filename.split('.')[-1]
     if instance.officer.get_username():
@@ -209,11 +203,7 @@ class ProfilePhoto(Model):
 
 @receiver(signals.post_delete, sender=ProfilePhoto)
 def officer_img_cleanup(sender, instance, **kwargs):
-    """
-    When an instance of ProfilePhoto is deleted, delete the respective files as well.
-
-    :param instance: A ProfilePhoto instance
-    """
+    """Delete a profile photo's files when the photo is deleted."""
     instance.img.delete(False)
 
 

@@ -165,7 +165,7 @@ class SuggestionRuleAdmin(admin.ModelAdmin):
 
     @admin.display(description="Fills the form in", boolean=True)
     def fills_in(self, obj):
-        """ Whether a match is treated as evidence or merely offered as a chip. """
+        """ Whether a match is treated as evidence or only offered as a chip. """
         return obj.is_lookup
 
 

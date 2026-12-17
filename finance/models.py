@@ -211,7 +211,7 @@ def workday_fingerprint(accounting_date, net_amount, operational_transaction,
     Operational Transaction is *not* unique in a real export (a single
     supplier invoice routinely covers a dozen lines) so it cannot be the
     duplicate guard on its own. Two lines are the same line only if every
-    exported field agrees, and even then they may be two genuinely separate
+    exported field agrees, and even then they may be two separate
     charges (two identical Spotify subscriptions in one month). The importer
     resolves that ambiguity with :attr:`WorkdayTransaction.fingerprint_ordinal`;
     this function's only job is to say what "the same line" means.
@@ -491,7 +491,7 @@ def fiscal_year_choices(back=None, forward=None):
 
 class TransactionStatus(models.TextChoices):
     """
-    Whether an entry is money that has moved or money merely reserved.
+    Whether an entry is money that has moved or money only encumbered.
 
     Pending covers encumbrances and slices of a split that is not finished
     yet; Settled means the entry is final. A bank line counts as reconciled
@@ -602,7 +602,7 @@ def line_charge_problem(fund, line, paying_back=False):
 def event_passthrough_category():
     """
     The :class:`SpendCategory` for costs billed straight to an event, if one is
-    flagged. ``None`` simply means the Treasurer picks a category as usual.
+    flagged. ``None`` means the Treasurer picks a category as usual.
     """
     return _cached(
         'event_passthrough',
@@ -1186,7 +1186,7 @@ class ServiceColor(models.Model):
 
 # LNL's three long-standing service lines, so a fresh install draws them in
 # their familiar colours without anyone configuring anything. Any ServiceColor
-# row wins over this, and a category not named here simply takes the next
+# row wins over this, and a category not named here takes the next
 # colour off the qualitative ramp.
 DEFAULT_SERVICE_COLORS = {
     'Lighting': '#EDC948',
@@ -2525,7 +2525,7 @@ class WorkdayTransactionQuerySet(models.QuerySet):
     def hard_delete(self):
         """
         Deliberate escape hatch for backing out a bad import. Cascades to the
-        allocation slices, so it really does undo the whole thing.
+        allocation slices, so it does undo the whole thing.
         """
         return super(WorkdayTransactionQuerySet, self).delete()
 
@@ -2728,7 +2728,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         The importer works out ordinals for a whole file at once, because it
         alone can tell "this file lists the charge twice" from "this file is a
         re-upload". A one-off insert (the admin, a test, a shell) has no such
-        context, so it simply takes the next free occurrence.
+        context, so it takes the next free occurrence.
 
         "Next free" is one past the highest occurrence on file, not one past
         the count of them: after a ``hard_delete()`` of anything but the last
@@ -3219,7 +3219,7 @@ class ParsedTransactionQuerySet(models.QuerySet):
 
     def revenue(self):
         """
-        Money genuinely coming in.
+        Money coming in.
 
         Refunds are excluded despite being positive: a credit back on a
         purchase is a reduction in spending, not income, and counting it as

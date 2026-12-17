@@ -1492,7 +1492,7 @@ class EncumbranceLineForm(BaseAllocationForm):
     amount = forms.DecimalField(max_digits=12, decimal_places=2, label="Amount")
 
     class Meta(BaseAllocationForm.Meta):
-        # linked_event has to be listed here, not merely declared on the base
+        # linked_event has to be listed here, not only declared on the base
         # class: a ModelForm only saves the fields in Meta.fields. A sub-rental
         # is usually booked before its invoice exists, so encumbering it is
         # exactly when somebody knows which show it is for.
@@ -1609,7 +1609,7 @@ class BaseEncumbranceLineFormSet(BaseInlineFormSet):
             return
         if self.instance.pk and self.instance.lines.filter(parent_transaction__isnull=False).exists():
             # Every open line was taken off, but some were matched already:
-            # what is left is simply done.
+            # what is left is done.
             return
         raise ValidationError("An encumbrance needs at least one line with an amount. To "
                               "cancel it altogether, delete it instead.")

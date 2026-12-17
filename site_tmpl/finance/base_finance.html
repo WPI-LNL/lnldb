@@ -22,7 +22,7 @@
         enhancement that cannot be undone is a trap: a script that fails to
         load (or one a browser is still serving from cache) would leave
         those fields unreachable rather than merely tidy. Without JavaScript
-        everything is simply on screen, as it was before the fold existed.
+        everything is on screen, as it was before the fold existed.
     {% endcomment %}
     <noscript>
         <style>
@@ -37,7 +37,7 @@
 
 {% comment %}
     Loaded for the whole app rather than per page: every allocation form has
-    the same routing fields, and a page without them simply finds nothing to
+    the same routing fields, and a page without them finds nothing to
     do. Child templates that add their own scripts start their finalsay block
     with {{ block.super }}.
 {% endcomment %}

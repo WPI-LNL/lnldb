@@ -64,12 +64,7 @@ def check_can_view(user, event):
 @login_required
 @require_POST
 def rmcrew(request, id, user):
-    """
-    Remove a user from the list of crew members who attended an event (pre-2019 events only)
-
-    :param id: The primary key value of the event
-    :param user: The primary key value of the user
-    """
+    """Take someone off the list of crew who came to an event (2012 events only)."""
     event = get_object_or_404(Event, pk=id)
     if not (request.user.has_perm('events.edit_event_hours') or
             request.user.has_perm('events.edit_event_hours', event)):

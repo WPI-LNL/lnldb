@@ -21,12 +21,7 @@ def render_text(template, context):
 
 
 def generate_notice_email(notice):
-    """
-    Generate a meeting notice email
-
-    :param notice: A MeetingNoticeMail object
-    :returns: An email object
-    """
+    """The email for a meeting notice (a ``MeetingAnnounce``)."""
     subject = notice.subject
     from_email = settings.DEFAULT_FROM_ADDR
     reply_to_email = settings.EMAIL_TARGET_S
@@ -44,12 +39,7 @@ def generate_notice_email(notice):
 
 
 def generate_notice_cc_email(notice):
-    """
-    Generate a meeting notice email
-
-    :param notice: A MeetingNoticeMail object
-    :returns: An email object
-    """
+    """The email with a crew chief meeting's crew list (a ``CCNoticeSend``)."""
     subject = notice.subject
     from_email = settings.DEFAULT_FROM_ADDR
     to_email = notice.email_to.email
@@ -66,12 +56,7 @@ def generate_notice_cc_email(notice):
 
 
 def generate_transfer_email(orgtransfer):
-    """
-    Generate an organization transfer email notification
-
-    :param orgtransfer: An OrganizationTransfer object
-    :returns: An email object
-    """
+    """The email with the link that completes a client's handover (an ``OrganizationTransfer``)."""
     subject = "Client handover: %s" % orgtransfer.org.name
     from_email = settings.DEFAULT_FROM_ADDR
     to_emails = [orgtransfer.old_user_in_charge.email, orgtransfer.org.exec_email]
@@ -129,12 +114,7 @@ def generate_event_start_end_emails():
 
 
 def generate_selfservice_notice_email(context):
-    """
-    Generate an email notification when a new client submits a self-service request
-
-    :param context: Self-service form data
-    :returns: An email object
-    """
+    """The email telling LNL that someone asked for a new client, from the form's data."""
     subject = "Client request"
     from_email = settings.DEFAULT_FROM_ADDR
     to_email = [settings.EMAIL_TARGET_W, settings.EMAIL_TARGET_VP]

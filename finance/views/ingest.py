@@ -1310,7 +1310,7 @@ def match_encumbrance(request, pk):
     This is the other half of :func:`encumbrance`, and the app once lacked it:
     the UI told the Treasurer an encumbrance "stays Pending until it is
     matched to an imported transaction", and nothing could do the matching.
-    The consequence was not merely a missing convenience: reconciling the
+    The consequence was not only a missing convenience: reconciling the
     imported line the ordinary way writes a *second* entry, so the funding
     request line was charged both the estimate and the actual, and the only
     sign of it was a balance quietly $200 short.

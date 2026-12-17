@@ -708,7 +708,7 @@ def _read_rows(file_obj, filename=''):
     The only place that knows or cares which format arrived. Dispatch is on the
     file's own bytes first and its name second, because browsers and operating
     systems both get content types wrong, and a spreadsheet saved as ``.csv``
-    is a genuinely common mistake.
+    is a common mistake.
     """
     raw = file_obj.read()
     if isinstance(raw, str):

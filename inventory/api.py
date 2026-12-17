@@ -10,12 +10,8 @@ from django.conf import settings
 
 def api_request(method, endpoint, data=None):
     """
-    Send an API request to Snipe
-
-    :param method: `GET`, `POST`, `PUT`, `PATCH` or `DELETE`
-    :param endpoint: Snipe endpoint (Must start with `/` - i.e. `/users` or `/accessories/1`)
-    :param data: JSON data (if applicable)
-    :return: Response
+    Send a request to Snipe and return the response. ``method`` is GET, POST, PUT, PATCH or DELETE, ``endpoint`` starts
+    with ``/`` (such as ``/users`` or ``/accessories/1``), and ``data`` is the JSON to send, if any.
     """
 
     if not settings.SNIPE_URL:
@@ -40,11 +36,7 @@ def api_request(method, endpoint, data=None):
 
 
 def load_rental_clients():
-    """
-    Retrieves a list of users in the rental group (rental clients).
-
-    :return: List of rental clients
-    """
+    """The users in Snipe's rental group (rental clients)."""
 
     response = api_request('GET', '/users?group_id=3')  # 3 is the rental clients group in LNL's Snipe-IT
 
@@ -54,12 +46,7 @@ def load_rental_clients():
 
 
 def get_item_info(tag):
-    """
-    Retrieve information about an item in LNL's inventory (supports both assets and accessories)
-
-    :param tag: The item's asset tag number (String)
-    :return: Dictionary - Item details
-    """
+    """Details of an item in LNL's inventory, an asset or an accessory, by its asset tag (a string)."""
 
     match = re.match('LNLACC([0-9]+)', tag)
     if match:
@@ -87,12 +74,8 @@ def get_item_info(tag):
 
 def checkout(item_id, renter_id, accessory=False):
     """
-    Check an asset or accessory out to a user
-
-    :param item_id: The item's Snipe ID number
-    :param renter_id: The Snipe ID number for the user checking out the item
-    :param accessory: Must be True if the item is an accessory
-    :return: API Response
+    Check an asset or accessory out to a user, by their Snipe IDs, and return the response. ``accessory`` must be True
+    for an accessory.
     """
 
     if accessory:
@@ -103,12 +86,7 @@ def checkout(item_id, renter_id, accessory=False):
 
 
 def checkedout(tag):
-    """
-    Determine which users a specific accessory has been checked out to
-
-    :param tag: The item's asset tag number (String)
-    :return: List of active rentals for the specified item(s)
-    """
+    """Who an item is checked out to (its active rentals), by its asset tag (a string)."""
 
     match = re.match('LNLACC([0-9]+)', tag)
     if match:
@@ -125,11 +103,8 @@ def checkedout(tag):
 
 def checkin(identifier, accessory=False):
     """
-    Check in an asset or accessory from a user
-
-    :param identifier: For accessories, use the ID of the accessory+user relationship. For assets, use its Snipe ID.
-    :param accessory: Must be true if the item is an accessory
-    :return: API Response
+    Check an asset or accessory back in, and return the response. ``identifier`` is the asset's Snipe ID, or for an
+    accessory the ID of that checkout (the accessory and user together). ``accessory`` must be True for an accessory.
     """
 
     if accessory:

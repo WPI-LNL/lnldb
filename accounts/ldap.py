@@ -4,12 +4,7 @@ import subprocess
 
 
 def get_student_id(username):
-    """
-    Obtain a user's Student ID number from the server (if tied into the WPI network).
-
-    :param username: The user's username (WPI network username)
-    :return: Student ID number
-    """
+    """A user's student ID, from the server's own accounts when it is on the WPI network (``id -u``), or None."""
     try:
         # A list, never a command line: a username is only text
         uid = subprocess.run(['id', '-u', '--', username], capture_output=True, text=True).stdout.strip()

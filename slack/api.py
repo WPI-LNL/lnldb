@@ -28,12 +28,7 @@ def _unreachable():
 # Calls to Slack.
 
 def join_channel(channel):
-    """
-    If the app gets the 'not_in_channel' error when accessing a public channel, call this method
-
-    :param channel: The channel to join
-    :returns: Response object (Dictionary)
-    """
+    """Join a public channel, when the app gets ``not_in_channel`` there. Returns Slack's response, as a dict."""
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
 
@@ -51,14 +46,9 @@ def join_channel(channel):
 
 def upload(attachment, filename, title=None, message=None, channels=None):
     """
-    Upload a new file to Slack
-
-    :param attachment: File path to the file
-    :param filename: Filename with file extension (i.e. example.pdf)
-    :param title: Title of the file to display in Slack
-    :param message: The message text introducing the file in the specified ``channels``
-    :param channels: Comma-separated list of channel names or ids where the file should be posted (i.e. C1234567890)
-    :returns: Response object (Dictionary)
+    Upload a file to Slack. ``attachment`` is its path, ``filename`` its name with extension (such as example.pdf),
+    ``title`` what Slack shows, ``message`` the text introducing it, and ``channels`` a comma-separated list of channel
+    names or IDs (such as C1234567890). Returns Slack's response, as a dict.
     """
 
     if not settings.SLACK_TOKEN:
@@ -83,19 +73,11 @@ def upload(attachment, filename, title=None, message=None, channels=None):
 
 def slack_post(channel, thread=None, text=None, content=None, username=None, icon_url=None, attachment=None):
     """
-    Post a message on Slack
-
-    The `text` parameter is not required when the `content` parameter is provided, however including it is still
-    highly recommended.
-
-    :param channel: The identifier of the Slack conversation to post to
-    :param thread: The timestamp of another message to post this message as a reply to
-    :param text: Message text (Formatting: https://api.slack.com/reference/surfaces/formatting)
-    :param content: List of valid blocks data (https://api.slack.com/block-kit)
-    :param username: Name displayed by the bot
-    :param icon_url: The URL to an image / icon to display next to the message (profile picture)
-    :param attachment: Dictionary with file details - {'name': 'Example File', 'filepath': '/media/slack/example.pdf'}
-    :returns: Response object (Dictionary)
+    Post a message on Slack. ``channel`` is the conversation's ID, ``thread`` the timestamp of a message to reply to,
+    ``text`` the message (https://api.slack.com/reference/surfaces/formatting) and ``content`` a list of blocks
+    (https://api.slack.com/block-kit). Give ``text`` even with ``content``, as a fallback. ``username`` and ``icon_url``
+    set the name and picture the bot posts as. ``attachment`` is a file, such as ``{'name': 'Example File', 'filepath':
+    '/media/slack/example.pdf'}``. Returns Slack's response, as a dict.
     """
 
     if not settings.SLACK_TOKEN:
@@ -138,13 +120,7 @@ def slack_post(channel, thread=None, text=None, content=None, username=None, ico
 
 
 def user_add(channel, users):
-    """
-    Invite users to join a slack channel. The bot must be a member of the channel.
-
-    :param channel: The identifier of the Slack channel to invite the users to
-    :param users: The identifiers of the specified users (List of up to 1000)
-    :return: Response object (Dictionary)
-    """
+    """Invite users (up to 1000 IDs) to a Slack channel the bot is in. Returns Slack's response, as a dict."""
 
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
@@ -162,13 +138,7 @@ def user_add(channel, users):
 
 
 def user_kick(channel, user):
-    """
-    Remove a user from a slack channel. The bot must be a member of the channel.
-
-    :param channel: The identifier of the Slack channel to remove users from
-    :param user: The identifier of the specified user
-    :return: Response object (Dictionary)
-    """
+    """Remove a user from a Slack channel the bot is in. Returns Slack's response, as a dict."""
 
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
@@ -186,12 +156,7 @@ def user_kick(channel, user):
 
 
 def user_profile(user_id):
-    """
-    Get basic user profile information
-
-    :param user_id: The identifier for the user in Slack (i.e. U123456789)
-    :return: Slack user info (Dictionary)
-    """
+    """A Slack user's basic profile, by their ID (such as U123456789), as a dict."""
 
     if not settings.SLACK_TOKEN:
         return {'ok': False, 'error': 'config_error'}
@@ -209,12 +174,7 @@ def user_profile(user_id):
 
 
 def lookup_user(email):
-    """
-    Will search for a user in the Slack workspace using their email address
-
-    :param email: The email address for the user
-    :return: The identifier for the user in Slack (`None` if the search returns nothing)
-    """
+    """A Slack user's ID, found by their email address, or None."""
 
     if not settings.SLACK_TOKEN:
         return None
@@ -233,12 +193,7 @@ def lookup_user(email):
 
 
 def check_presence(user):
-    """
-    Gets user presence information from Slack ("active" or "away")
-
-    :param user: The identifier of the specified user
-    :return: True if user is currently active, False if user is away
-    """
+    """Whether a Slack user is active now (True) or away (False)."""
 
     if not settings.SLACK_TOKEN:
         return None

@@ -86,7 +86,7 @@ class Suggestion(object):
     One proposed value for one field, and why it is being proposed.
 
     ``source`` is the interesting part; see the module docstring. It decides
-    whether the form pre-fills this or merely offers it, and it decides what
+    whether the form pre-fills this or only offers it, and it decides what
     the caption under the box says, which is what keeps a filled box from
     claiming more certainty than it has.
     """
@@ -434,7 +434,7 @@ def match_fr_line(funding_request, hint, fields=None):
     if wanted:
         # Three separate passes rather than three tests per line, so that the
         # order above is the order that actually decides: a line *named*
-        # "Consumables" must beat one merely awarded for consumables, whichever
+        # "Consumables" must beat one only awarded for consumables, whichever
         # of the two the request happens to list first.
         for line in lines:
             if normalise_term(line.name) == wanted:
@@ -544,7 +544,7 @@ def suggest_near_miss_line(reference, funding_request, fields):
     A chip for the line of a request whose letter disagrees with the memo's.
 
     Never a fill: the memo names a request lnldb does not have, and the request
-    offered is a different one that merely shares its number. See
+    offered is a different one that only shares its number. See
     :func:`near_miss_funding_request`.
     """
     if funding_request is None:
@@ -2281,7 +2281,7 @@ def encumbrance_match_score(entry, txn):
     So the signals, in the order a person weighs them:
 
     1. **What it fails to cover**, ignoring a shortfall small enough that the
-       reservation will simply stretch over it; see
+       reservation will stretch over it; see
        :func:`finance.views.ingest.draw_from_encumbrance`, which does the
        stretching, and :data:`ENCUMBRANCE_CLOSE_ENOUGH`, which bounds it.
     2. **Whether the payee is named** in what somebody typed.

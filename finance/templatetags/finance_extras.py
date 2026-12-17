@@ -328,7 +328,7 @@ def entry_badge(entry):
     """
     Coloured label for revenue / expense / refund / encumbrance.
 
-    Encumbrances get their own colour as well as their own word: money merely
+    Encumbrances get their own colour as well as their own word: money only
     reserved should not sit in a column of settled spending looking exactly
     like it.
     """

@@ -186,13 +186,7 @@ class ProjectionistDelete(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, Del
 
 
 def get_saturdays_for_range(date_1, date_2):
-    """
-    Get a list of Saturdays in a given time frame
-
-    :param date_1: Datetime of the lower bound
-    :param date_2: Datetime of the upper bound
-    :returns: An array of datetime objects
-    """
+    """The Saturdays between two datetimes."""
     # Each week is represented by its Saturday. Start at the first Saturday on or after date_1.
     saturdays = []
     date_1 = date_1 + datetime.timedelta(days=(5 - date_1.weekday() + 7) % 7)

@@ -88,12 +88,7 @@ def generate_pdf(context, template, request):
 
 
 def get_category_data(event):
-    """
-    Parse event for service category information
-
-    :param event: The event to parse
-    :returns: A dictionary
-    """
+    """What an event's PDF draws: its services grouped by category, and whether it has a crew sheet and pull list."""
     is_event2019 = isinstance(event, Event2019)
     event_data = {
         'event': event,
@@ -342,21 +337,13 @@ def view_quote(request, id):
 
 
 def generate_event_bill_pdf_standalone(event, request=None, return_stream=False):
-    """
-    Generate event bill PDF without HttpResponse
-
-    :returns: PDF file
-    """
+    """An event's bill as PDF bytes, without a response."""
     pdf_file = _event_pdf(event, request=request)
     return pdf_file if return_stream else pdf_file.getvalue()
 
 
 def generate_pdfs_standalone(ids=None):
-    """
-    The workorder PDF of one or more events as bytes, to attach to an email.
-
-    :returns: PDF file
-    """
+    """The workorder PDF of one or more events as bytes, to attach to an email."""
     if ids is None:
         ids = []
     timezone.activate(timezone.get_current_timezone())

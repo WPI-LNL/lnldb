@@ -251,15 +251,10 @@ def load_pricelist(request):
 
 def clear_to_send(to, triggered_by, fields_edited):
     """
-    How a person should hear that an event was edited: by email, Slack, both, or not at all.
+    How a person should hear that an event was edited: ``['email']``, ``['slack']``, both, or ``[]`` for not at all.
 
-    Nobody hears about their own edit if they turned that off (``ignore_user_action``), and only edits to a field
-    they subscribe to count.
-
-    :param to: The user the message would be sent to
-    :param triggered_by: The user that edited the event
-    :param fields_edited: A list of edited fields
-    :returns: A list of approved communication methods
+    Nobody hears about their own edit if they turned that off (``ignore_user_action``), and only edits to a field they
+    subscribe to count. ``fields_edited`` are the fields' names.
     """
 
     prefs, created = UserPreferences.objects.get_or_create(user=to)

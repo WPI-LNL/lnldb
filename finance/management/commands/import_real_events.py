@@ -221,7 +221,7 @@ class Command(BaseCommand):
         One API record in the shape :meth:`_import` expects.
 
         The serializer exposes six fields and no more, so the billing org and
-        the Workday fund are simply absent here: not guessed at. An event
+        the Workday fund are absent here: not guessed at. An event
         with no org classifies as neither a student org nor a department, which
         is the honest answer for a row that never carried one.
         """

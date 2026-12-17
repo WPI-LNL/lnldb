@@ -77,10 +77,8 @@ def welcome_message():
 
 def cc_add_notification(position):
     """
-    Blocks for the notice that someone is on an event's crew, as a crew chief or assigned crew.
-    Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
-
-    :param position: their crew row, a ``Position``
+    Slack blocks telling someone they are on an event's crew, as a crew chief or assigned crew. ``position`` is their
+    crew row. Made with the Block Kit Builder (https://app.slack.com/block-kit-builder).
     """
     if position.is_chief:
         text = "You've been added as a crew chief to the event *%s*." % position.event.event_name
@@ -142,10 +140,8 @@ def cc_add_notification(position):
 
 def cc_report_reminder(reminder):
     """
-    Blocks for a missing crew chief report reminder
-    Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
-
-    :param reminder: a ``ReportReminder``, or anything with an ``event``
+    Slack blocks reminding a crew chief of a missing report. ``reminder`` is a ``ReportReminder``, or anything with an
+    ``event``. Made with the Block Kit Builder (https://app.slack.com/block-kit-builder).
     """
 
     blocks = [
@@ -192,12 +188,8 @@ def cc_report_reminder(reminder):
 
 def event_edited_notification(event, triggered_by, fields_changed):
     """
-    Blocks for an event edited Slack notification.
-    Generated using the Block Kit Builder (https://app.slack.com/block-kit-builder)
-
-    :param event: The event object
-    :param triggered_by: The user that edited the event
-    :param fields_changed: What the form calls each field that changed
+    Slack blocks saying who edited an event and which fields changed, named as the form names them. Made with the Block
+    Kit Builder (https://app.slack.com/block-kit-builder).
     """
 
     user = triggered_by.get_full_name()
