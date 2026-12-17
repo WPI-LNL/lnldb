@@ -275,8 +275,9 @@ Where                                        What it holds
                                              pages and ``billing`` for the bill and multi-bill pages
 :mod:`finance.lookups`                       The event and project autocompletes
 :mod:`finance.admin`, :mod:`finance.apps`    The admin, and the signals that drop cached settings
-``finance/books/``                           The books file: what is in it (``format``) and writing one
-                                             (``export``); see *The books file*
+``finance/books/``                           The books file: what is in it (``format``), writing one
+                                             (``export``) and reading one back (``load``); see *The books
+                                             file*
 ``finance/management/commands/``             Development tools; see *Management commands*
 ``finance/tests/``                           The test suite; its map is :mod:`finance.tests`
 ``site_tmpl/finance/``                       The templates, whose comments explain the layout choices
@@ -3378,8 +3379,8 @@ Permissions
     transfers between funds needs only ``edit_subledger``.
 ``transfer_books``
     Export the books file from the admin (*Books transfers*), and see the log
-    of exports and imports. Importing one will also need a superuser. See
-    *The books file*.
+    of exports and imports. Importing one also needs a superuser. See *The
+    books file*.
 
 Who holds them
 ~~~~~~~~~~~~~~
@@ -3455,8 +3456,9 @@ The books file
 The books can leave lnldb as a *books file*: a zip of CSV files, one per kind of
 record, that any spreadsheet can open and another lnldb can import. It is how
 the books move off the Treasurer's laptop into production, and a copy that does
-not depend on lnldb. The plan, with the import still to come, is
-``docs/plans/finance-books-transfer.md``.
+not depend on lnldb. The plan is ``docs/plans/finance-books-transfer.md``; bills,
+history and what billing wrote on events are not imported yet (its Phases 3 and
+4).
 
 **Taking one.** In the admin, *Financial Subledger* > *Books transfers* >
 *Export the books*, with ``transfer_books``; or ``python manage.py finance_books
@@ -3498,8 +3500,73 @@ fixed, so the same books make the same CSVs.
 file's name, its columns, and the field each comes from. A renamed field
 changes one line there and nothing in the file. A new field must become a column
 or go in ``LEFT_OUT`` with its reason, and ``tests/test_books_export.py`` fails
-until it does; a change of meaning raises ``VERSION``. History is not in the
-file yet.
+until it does; a change of meaning raises ``VERSION``, with a step in
+``finance/books/upgrades.py`` that turns the older rows into the new ones. History
+is not in the file yet.
+
+**Importing one.** *Books transfers* > *Import a books file*, for a superuser
+with ``transfer_books``; or ``python manage.py finance_books check <file>``, then
+``import <file>``, for a file too big for the web server to take. The upload
+waits in private storage (``finance/books_staged/``) for a day at most, and is
+deleted once imported.
+
+1. **The file is read and checked**: it must be a books file of a format this
+   lnldb reads (an older one is upgraded first, a newer one refused), and a CSV
+   whose SHA-256 differs from the manifest's is named, as a warning, since
+   editing one by hand is a fair way to fix an odd case. A column the code does
+   not know is reported and left out; a missing one leaves the field's default.
+2. **The check** runs the whole import inside a transaction and rolls it back,
+   so it changes nothing. It lists what stops the import first: books here that
+   are not empty, and every event, client, person or multi-bill it cannot find.
+3. **The import** runs the same code for real, only when the check finds nothing
+   that stops it, in one transaction: it all lands or none of it does. It is a
+   row in the *Books transfers* log, with the report and the choices made.
+
+*Empty books* means no Workday lines, entries, funding requests, encumbrances,
+purchase orders, transfers, Workday balances or year closes. *Replace the books
+that are here* (with the words typed, on the page; ``--replace`` on the command
+line) deletes those first, with the overrides on them, inside the same
+transaction.
+
+Nothing is guessed:
+
+* **An event** is the target's event with the same id and the same name and
+  start; else the one ``import_real_events`` marked with that id; else exactly
+  one event with that name and start. Anything else is listed. The way through
+  is the ``target_id`` column of ``events.csv``: write the right event's number
+  there and upload the file again. **A client** is found the same way
+  (``clients.csv``).
+* **A person** is found by username. One the target does not have stops the
+  import, unless the check page says to leave those rows with no one, or to
+  credit them to one named account.
+* **A multi-bill** an entry is linked to must already be the target's, with the
+  same id, name, date and amount, until bills are imported too.
+* **Reference data** is matched by its slug or code (a service colour by its
+  category's name, a suggestion rule by what it matches and suggests). A matched
+  row takes the file's values, a missing one is made, and the target's other
+  rows are left. Projects are matched by name under the same parent.
+* **Every other row keeps its id** where that is free here, and takes the next
+  free one where it is not; the check says how many. Rows are written without
+  the forms' checks or ``save()``, so a row saved past a check loads, with its
+  override, and ``created_on`` and the like keep their values. A refund is
+  written after what it refunds, since MySQL checks each row's links as it goes.
+  The project tree is rebuilt afterwards.
+* **Receipts** come from ``files/`` in the zip, checked against the manifest, and
+  are saved into private storage. A receipt the file left out leaves its row with
+  none, and the report lists them.
+
+**The figures are checked** before anything is kept: the rows and sums of each
+file loaded, and the entries by fund, by funding request line and by fiscal year,
+counted over the rows the import wrote, must equal ``totals.csv``, or the import
+rolls back. Balances are compared and listed but never stop it: they depend on
+which events are paid, and the bills are the target's own until Phase 4. Workday
+lines whose fingerprint differs under this lnldb's rules are counted in a
+warning, because uploading a Workday export with them again would not skip them.
+
+``finance/tests/books/v1/`` is a books file kept from format version 1, made of
+invented data. ``test_books_import.py`` imports it on every run: that test is the
+promise that old files keep loading. Never edit a kept file; add one for each new
+version.
 
 The bills moved here from the events app
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -3628,8 +3695,8 @@ books, development and repair.
     ready to close. ``--to`` sends it somewhere else; ``--dry-run`` prints it.
     See *The weekly billing digest*.
 
-``finance_books export``
-    Writes the books file; see *The books file*.
+``finance_books export``, ``check``, ``import``
+    Writes the books file, and checks or imports one; see *The books file*.
 ``seed_test_events``
     Creates searchable test events, including one named after each billing memo
     already imported, so the event picker can be tried on a fresh checkout.
@@ -3875,6 +3942,12 @@ Books file
     :members:
 
 .. automodule:: finance.books.export
+    :members:
+
+.. automodule:: finance.books.load
+    :members:
+
+.. automodule:: finance.books.upgrades
     :members:
 
 -----

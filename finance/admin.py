@@ -507,7 +507,8 @@ class BooksTransferAdmin(admin.ModelAdmin):
         return request.user.has_perm('finance.transfer_books') or super().has_module_permission(request)
 
     def get_urls(self):
-        return [path('export/', self.admin_site.admin_view(self.export_view), name='finance_bookstransfer_export')] \
+        return [path('export/', self.admin_site.admin_view(self.export_view), name='finance_bookstransfer_export'),
+                path('import/', self.admin_site.admin_view(self.import_view), name='finance_bookstransfer_import')] \
             + super().get_urls()
 
     def export_view(self, request):
@@ -522,3 +523,69 @@ class BooksTransferAdmin(admin.ModelAdmin):
             return FileResponse(out, as_attachment=True, filename=name, content_type='application/zip')
         return TemplateResponse(request, 'finance/books/export.html', {
             **self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Export the books"})
+
+    def import_view(self, request):
+        """
+        Upload a books file, read the check, choose what to do about anything it found, then import. The upload waits
+        in private storage between the steps (``finance/books/load.py``, ``stage``), and is deleted once imported.
+        """
+        if not (request.user.is_superuser and request.user.has_perm('finance.transfer_books')):
+            raise PermissionDenied
+        from finance.books import load
+        context = {**self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Import a books file",
+                   'replace_words': load.REPLACE_WORDS}
+        if request.method != 'POST':
+            return TemplateResponse(request, 'finance/books/import.html', context)
+        token, name = request.POST.get('token', ''), request.POST.get('name', '')[:200]
+        if request.FILES.get('books'):
+            upload = request.FILES['books']
+            token, name = load.stage(upload), upload.name[:200]
+        books = load.staged(token)
+        if books is None:
+            context['error'] = "Choose a books file to upload." if not token else \
+                "That upload is no longer waiting here. Upload the file again."
+            return TemplateResponse(request, 'finance/books/import.html', context)
+        importing = request.POST.get('action') == 'import'
+        form = BooksImportForm(request.POST if 'people' in request.POST else None, importing=importing)
+        as_check = BooksImportForm(request.POST if 'people' in request.POST else None)
+        options = as_check.options() if as_check.is_valid() else load.Options()
+        if importing and form.is_valid():
+            report, log = load.load(books, options, by=request.user, file_name=name)
+            if log is not None:
+                load.discard(token)
+                return TemplateResponse(request, 'finance/books/imported.html', {**context, 'report': report,
+                                                                                   'log': log, 'title': "Imported"})
+        else:
+            report = load.check(books, options)
+        context.update({'report': report, 'form': form if form.is_bound else BooksImportForm(),
+                        'token': token, 'name': name, 'title': "Check %s" % name})
+        return TemplateResponse(request, 'finance/books/check.html', context)
+
+
+class BooksImportForm(forms.Form):
+    """ The choices on the check page: what to do with people this database does not have, and replacing the books. """
+    people = forms.ChoiceField(
+        label="People this database does not have", initial='stop', widget=forms.RadioSelect,
+        choices=(('stop', "Stop, so I can add them first"), ('blank', "Leave those rows with no one"),
+                 ('credit', "Credit those rows to the username below")))
+    credit_to = forms.CharField(label="Username to credit", required=False)
+    replace = forms.BooleanField(label="Replace the books that are here", required=False)
+    confirm = forms.CharField(label="To replace them, type the words shown", required=False)
+
+    def __init__(self, *args, importing=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.importing = importing
+
+    def clean(self):
+        from finance.books.load import REPLACE_WORDS
+        data = super().clean()
+        if data.get('people') == 'credit' and not data.get('credit_to'):
+            self.add_error('credit_to', "Give the username to credit.")
+        if self.importing and data.get('replace') and (data.get('confirm') or '').strip().lower() != REPLACE_WORDS:
+            self.add_error('confirm', 'Type "%s" to replace the books.' % REPLACE_WORDS)
+        return data
+
+    def options(self):
+        from finance.books.load import Options
+        data = self.cleaned_data
+        return Options(people=data['people'], credit_to=data.get('credit_to', ''), replace=bool(data.get('replace')))

@@ -1,0 +1,74 @@
+id,match_field,match_mode,pattern,spend_category,confidence,priority,is_active,notes
+1,spend_category,exact,Supplies,consumables,high,5,true,"Workday spend category, matched exactly"
+2,spend_category,exact,Supplies - Office,club_operations,high,5,true,"Workday spend category, matched exactly"
+3,spend_category,exact,Supplies - Outreach and Events,club_operations,high,5,true,"Workday spend category, matched exactly"
+4,spend_category,exact,Supplies - Medical,safety,high,5,true,"Workday spend category, matched exactly"
+5,spend_category,exact,Supplies - Personal Protection Equipment (PPE),safety,high,5,true,"Workday spend category, matched exactly"
+6,spend_category,exact,Audio Visual Equipment,equipment_noncapital,high,5,true,"Workday spend category, matched exactly"
+7,spend_category,exact,Equipment - General,equipment_noncapital,high,5,true,"Workday spend category, matched exactly"
+8,spend_category,exact,Equipment - Laboratory,equipment_noncapital,high,5,true,"Workday spend category, matched exactly"
+9,spend_category,exact,Furniture & Fixtures,equipment_noncapital,high,5,true,"Workday spend category, matched exactly"
+10,spend_category,exact,Hardware - Computers & Workstations,equipment_noncapital,high,5,true,"Workday spend category, matched exactly"
+11,spend_category,exact,Hardware - Network & Security,equipment_noncapital,high,5,true,"Workday spend category, matched exactly"
+12,spend_category,exact,Capital Equipment,equipment_capital,high,5,true,"Workday spend category, matched exactly"
+13,spend_category,exact,Software,software,high,5,true,"Workday spend category, matched exactly"
+14,spend_category,exact,Subscriptions & Memberships,software,high,5,true,"Workday spend category, matched exactly"
+15,spend_category,exact,Maintenance - Equipment Repair,repairs,high,5,true,"Workday spend category, matched exactly"
+16,spend_category,exact,Maintenance - Preventative - Equipment,repairs,high,5,true,"Workday spend category, matched exactly"
+17,spend_category,exact,Hardware - Repairs & Maintenance,repairs,high,5,true,"Workday spend category, matched exactly"
+18,spend_category,exact,Rent - Equipment,event_subrental,high,5,true,"Workday spend category, matched exactly"
+19,spend_category,exact,Food,food,high,5,true,"Workday spend category, matched exactly"
+20,spend_category,exact,Internal Service Chartwells Catering IDT,food,high,5,true,"Workday spend category, matched exactly"
+21,spend_category,exact,Printing,club_operations,high,5,true,"Workday spend category, matched exactly"
+22,spend_category,exact,Printing IDT,club_operations,high,5,true,"Workday spend category, matched exactly"
+23,spend_category,exact,Postage & Shipping,film_rights,high,5,true,"Workday spend category, matched exactly"
+24,spend_category,exact,Postage IDT,film_rights,high,5,true,"Workday spend category, matched exactly"
+25,spend_category,exact,Uniform,merch,high,5,true,"Workday spend category, matched exactly"
+26,spend_category,exact,Gifts,club_operations,high,5,true,"Workday spend category, matched exactly"
+27,spend_category,exact,Prizes & Awards,club_operations,high,5,true,"Workday spend category, matched exactly"
+28,spend_category,exact,Event Sponsorship,club_operations,high,5,true,"Workday spend category, matched exactly"
+29,spend_category,exact,Hosted Events and Conferences by WPI,club_operations,high,5,true,"Workday spend category, matched exactly"
+30,ledger_account,starts,70000,club_operations,high,10,true,Interdepartmental Transfers - IDT
+31,ledger_account,starts,71050,merch,high,10,true,Uniform Expense
+32,ledger_account,starts,71100,consumables,high,10,true,Supplies
+33,ledger_account,starts,71200,film_rights,high,10,true,Postage & Shipping -- overwhelmingly film prints going back
+34,ledger_account,starts,71500,event_subrental,high,10,true,Rent - Equipment
+35,ledger_account,starts,72000,software,high,10,true,Subscriptions & Memberships
+36,ledger_account,starts,73100,club_operations,high,10,true,Travel
+37,ledger_account,starts,73200,food,high,10,true,Food
+38,ledger_account,starts,73400,club_operations,high,10,true,Entertainment and Gifts
+39,ledger_account,starts,74100,repairs,high,10,true,Repairs & Maintenance
+40,ledger_account,starts,74600,club_operations,high,10,true,Event Sponsorship
+41,ledger_account,starts,74800,club_operations,high,10,true,Other Expenses
+42,ledger_account,starts,74900,club_operations,high,10,true,Miscellaneous Fees
+43,ledger_account,starts,75000,safety,high,10,true,Professional Services -- LNL buys its inspections under this account
+44,ledger_account,starts,79600,software,high,10,true,IT Hardware & Software
+45,ledger_account,starts,79700,equipment_noncapital,high,10,true,Equipment Expense
+46,spend_category,contains,chain motor,safety,high,20,true,
+47,spend_category,contains,chain hoist,safety,high,20,true,
+48,spend_category,contains,inspection,safety,high,20,true,
+49,spend_category,contains,capital,equipment_capital,high,25,true,
+50,spend_category,contains,repair,repairs,high,30,true,
+51,spend_category,contains,maintenance,repairs,high,30,true,
+52,spend_category,contains,software,software,high,30,true,
+53,spend_category,contains,subscription,software,high,30,true,
+54,spend_category,contains,licen,software,high,30,true,
+55,spend_category,contains,shipping,film_rights,high,30,true,
+56,spend_category,contains,freight,film_rights,high,30,true,
+57,spend_category,contains,postage,film_rights,high,30,true,
+58,spend_category,contains,rental,event_subrental,high,30,true,
+59,spend_category,contains,food,food,high,30,true,
+60,spend_category,contains,catering,food,high,30,true,
+61,spend_category,contains,merch,merch,high,30,true,
+62,spend_category,contains,apparel,merch,high,30,true,
+63,spend_category,contains,safety,safety,high,30,true,
+64,spend_category,contains,printing,club_operations,high,35,true,
+65,spend_category,contains,marketing,club_operations,high,35,true,
+66,spend_category,contains,advertis,club_operations,high,35,true,
+67,spend_category,contains,gift,club_operations,high,35,true,
+68,spend_category,contains,travel,club_operations,high,35,true,
+69,spend_category,contains,hardware,equipment_noncapital,high,40,true,
+70,spend_category,contains,equipment,equipment_noncapital,high,45,true,
+71,spend_category,contains,supply,consumables,high,50,true,
+72,spend_category,contains,supplies,consumables,high,50,true,
+73,spend_category,contains,consumable,consumables,high,50,true,

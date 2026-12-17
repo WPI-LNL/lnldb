@@ -1,0 +1,58 @@
+{% comment %} What a check or an import of a books file found (finance/books/load.py, Report). {% endcomment %}
+{% if report.problems %}
+  <h2>What stops it</h2>
+  <ul class="errorlist">{% for problem in report.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.events %}
+  <h2>Events not found here ({{ report.events|length }})</h2>
+  <p>Each needs an event here with the same id, name and start, or exactly one with that name and start. Otherwise,
+    write the event's number here in the <code>target_id</code> column of <code>events.csv</code>, and upload the file
+    again.</p>
+  <table><thead><tr><th>Id in the file</th><th>Name</th><th>Start (UTC)</th></tr></thead><tbody>
+    {% for event in report.events %}<tr><td>{{ event.id }}</td><td>{{ event.name }}</td><td>{{ event.start }}</td></tr>{% endfor %}
+  </tbody></table>
+{% endif %}
+{% if report.clients %}
+  <h2>Clients not found here ({{ report.clients|length }})</h2>
+  <p>As with events: fill in <code>target_id</code> in <code>clients.csv</code>.</p>
+  <table><thead><tr><th>Id in the file</th><th>Name</th></tr></thead><tbody>
+    {% for client in report.clients %}<tr><td>{{ client.id }}</td><td>{{ client.name }}</td></tr>{% endfor %}
+  </tbody></table>
+{% endif %}
+{% if report.people %}
+  <h2>People not found here ({{ report.people|length }})</h2>
+  <p>{{ report.people|join:", " }}. Add them, or choose below what to do with their rows.</p>
+{% endif %}
+{% if report.multibills %}
+  <h2>Multi-bills not found here ({{ report.multibills|length }})</h2>
+  <p>Entries link to these multi-bills, which must already be here, with the same id, name, date and amount, until
+    bills are imported too.</p>
+  <ul>{% for bill in report.multibills %}<li>{{ bill.id }}: {{ bill.name }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.figures %}
+  <h2>Figures that would not match</h2>
+  <table><thead><tr><th>Figure</th><th>Of</th><th>In the file</th><th>Here after the import</th></tr></thead><tbody>
+    {% for figure in report.figures %}<tr><td>{{ figure.figure }}</td><td>{{ figure.of }}</td><td>{{ figure.file }}</td><td>{{ figure.here }}</td></tr>{% endfor %}
+  </tbody></table>
+{% endif %}
+{% if report.warnings %}
+  <h2>To know</h2>
+  <ul class="messagelist">{% for warning in report.warnings %}<li class="warning">{{ warning }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.notes %}
+  <ul class="messagelist">{% for note in report.notes %}<li class="info">{{ note }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.balances %}
+  <h2>Balances that {% if log %}came{% else %}would come{% endif %} out differently</h2>
+  <p>Balances depend on which events are paid, and bills are not imported yet, so a difference here does not stop the
+    import. Compare them with the books' own Balances page.</p>
+  <table><thead><tr><th>Figure</th><th>In the file</th><th>Here{% if not log %} after the import{% endif %}</th></tr></thead><tbody>
+    {% for row in report.balances %}<tr><td>{{ row.what }}</td><td>{{ row.file }}</td><td>{{ row.here }}</td></tr>{% endfor %}
+  </tbody></table>
+{% endif %}
+{% if report.counts %}
+  <h2>Rows</h2>
+  <table><thead><tr><th>File</th><th>Rows</th><th>Given a new id</th></tr></thead><tbody>
+    {% for name, count in report.counts.items %}<tr><td>{{ name }}</td><td>{{ count }}</td><td>{% for n, r in report.renumbered.items %}{% if n == name %}{{ r }}{% endif %}{% endfor %}</td></tr>{% endfor %}
+  </tbody></table>
+{% endif %}

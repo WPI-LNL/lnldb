@@ -1,0 +1,2 @@
+event,status,closed_on,closed_by,worktag,workday_fund,workday_form_comments,workday_entered_by,entered_into_workday,lnl_own,is_sga_funded,prices_frozen_on,frozen_rental_fee_percent
+1,closed,2026-12-17T01:40:45.060721Z,ttreasurer,1234-GF,810,,,false,false,false,2026-12-17T01:40:45.064277Z,15.00

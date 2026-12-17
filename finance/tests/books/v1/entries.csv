@@ -1,0 +1,4 @@
+id,workday_line,amount,status,is_projection,effective_date,description,audit_explanation,receipt_file,event,multibill,revenue_source,fund,spend_category,funding_request_line,funding_request,refund_of,project,encumbrance,purchase_order_line,held_before_match,returned_to_encumbrance,created_on,updated_on,created_by
+1,1,120.00,settled,false,2026-10-20,,,,1,,,legacy,,,,,,,,,,2026-12-17T01:40:45.064997Z,2026-12-17T01:40:45.065000Z,ttreasurer
+2,2,-40.00,settled,false,2026-10-02,,,finance/receipts/2026/12/tape.pdf,,,,legacy,consumables,,,,,,,,,2026-12-17T01:40:45.065519Z,2026-12-17T01:40:45.066187Z,
+3,3,10.00,settled,false,2026-10-09,,,,,,,legacy,consumables,,,2,,,,,,2026-12-17T01:40:45.067366Z,2026-12-17T01:40:45.067369Z,

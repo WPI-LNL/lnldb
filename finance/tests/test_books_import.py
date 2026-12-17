@@ -1,0 +1,426 @@
+"""
+Importing the books file (``finance/books/load.py``): what was exported comes back the same, into empty books only,
+nothing is guessed, the figures are checked, and a file kept from each format version still loads.
+"""
+import csv
+import datetime
+import io
+import json
+import os
+import shutil
+import tempfile
+import zipfile
+from decimal import Decimal
+
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from events.tests.generators import Event2019Factory, OrgFactory, UserFactory
+from finance.books import format as fmt
+from finance.books import load
+from finance.books.export import write_books
+from finance.models import (Billing, BooksTransfer, MultiBilling, ParsedTransaction, RuleOverride,
+                            SpendCategory, WorkdayTransaction)
+from finance.tests.test_books_export import BooksFixture
+
+KEPT = os.path.join(os.path.dirname(__file__), 'books')
+
+
+def exported(**options):
+    out = io.BytesIO()
+    write_books(out, **options)
+    out.seek(0)
+    return out
+
+
+def edited(books, changes):
+    """A copy of a books file with some of its files replaced: ``changes`` maps a name to new bytes, or to a function
+    from the old rows (dicts) to new rows."""
+    source, out = zipfile.ZipFile(books), io.BytesIO()
+    with zipfile.ZipFile(out, 'w') as copy:
+        for name in source.namelist():
+            data = source.read(name)
+            change = changes.get(name)
+            if callable(change):
+                reader = csv.DictReader(io.StringIO(data.decode('utf-8')))
+                rows = change(list(reader))
+                text = io.StringIO()
+                writer = csv.DictWriter(text, fieldnames=list(rows[0]) if rows else reader.fieldnames,
+                                        lineterminator='\r\n')
+                writer.writeheader()
+                writer.writerows(rows)
+                data = text.getvalue().encode('utf-8')
+            elif change is not None:
+                data = change
+            copy.writestr(name, data)
+    out.seek(0)
+    return out
+
+
+def emptied():
+    """Clear the ledger and the overrides on it, as a new production database has it."""
+    RuleOverride.objects.filter(content_type__in=[ContentType.objects.get_for_model(m) for m in load.LEDGER]).delete()
+    ParsedTransaction.objects.filter(refund_of__isnull=False).delete()
+    for model in load.LEDGER:
+        model._base_manager.all().delete()
+
+
+class ImportFixture(BooksFixture):
+
+    def new_store(self):
+        """A file store of its own, as another server has, so files saved there keep their names."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        moved = override_settings(MEDIA_ROOT=folder, PRIVATE_MEDIA_ROOT=folder)
+        moved.enable()
+        self.addCleanup(moved.disable)
+
+
+class RoundTripTests(ImportFixture, TestCase):
+
+    def setUp(self):
+        self.build()
+        self.books = exported()
+
+    def test_what_comes_back_exports_the_same_file(self):
+        emptied()
+        self.new_store()
+        report, log = load.load(self.books, load.Options(), file_name='lnl-books.zip')
+        self.assertTrue(report.ok, report.as_json())
+        self.assertEqual(log.direction, BooksTransfer.IMPORT)
+        again = zipfile.ZipFile(exported())
+        first = zipfile.ZipFile(self.books)
+        for name in first.namelist():
+            if name != fmt.MANIFEST:
+                self.assertEqual(first.read(name), again.read(name), name)
+
+    def test_ids_timestamps_links_and_receipts_are_kept(self):
+        created = self.entry.created_on
+        emptied()
+        self.new_store()
+        report, _ = load.load(self.books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        entry = ParsedTransaction.objects.get(pk=self.entry.pk)
+        self.assertEqual((entry.created_on, entry.linked_event_id, entry.created_by, entry.fund_source.slug),
+                         (created, self.event.pk, self.treasurer, 'legacy'))
+        self.assertEqual(ParsedTransaction.objects.get(pk=self.refund.pk).refund_of_id, self.cost.pk)
+        cost = ParsedTransaction.objects.get(pk=self.cost.pk)
+        with cost.receipt_file.open('rb') as receipt:
+            self.assertEqual(receipt.read(), b'%PDF receipt')
+        self.assertEqual(RuleOverride.objects.get(rule='partition-crossed').object_id, self.cost.pk)
+
+    def test_a_check_changes_nothing(self):
+        emptied()
+        report = load.check(self.books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertEqual(report.counts['entries.csv'], 3)
+        self.assertFalse(ParsedTransaction.objects.exists())
+        self.assertFalse(BooksTransfer.objects.filter(direction=BooksTransfer.IMPORT).exists())
+
+
+class EmptyBooksTests(ImportFixture, TestCase):
+
+    def setUp(self):
+        self.build()
+        self.books = exported()
+
+    def test_books_that_are_not_empty_stop_it(self):
+        report, log = load.load(self.books, load.Options())
+        self.assertIsNone(log)
+        self.assertIn('not empty', report.problems[0])
+        self.assertEqual(ParsedTransaction.objects.count(), 3)
+
+    def test_replacing_clears_them_first_and_a_check_of_it_changes_nothing(self):
+        WorkdayTransaction.objects.create(operational_transaction='Extra', accounting_date=datetime.date(2026, 11, 1),
+                                          net_amount=Decimal('-1.00'), memo='Only here')
+        self.assertTrue(load.check(self.books, load.Options(replace=True)).ok)
+        self.assertEqual(WorkdayTransaction.objects.count(), 4)
+        self.new_store()
+        report, log = load.load(self.books, load.Options(replace=True))
+        self.assertTrue(report.ok, report.as_json())
+        self.assertFalse(WorkdayTransaction.objects.filter(memo='Only here').exists())
+        self.assertEqual(ParsedTransaction.objects.count(), 3)
+        self.assertEqual(log.decisions['replace'], True)
+
+
+class MatchingTests(ImportFixture, TestCase):
+    """Nothing is guessed: what cannot be found stops the import, with a list, and the file says the way through."""
+
+    def setUp(self):
+        self.build()
+
+    def test_an_event_that_is_not_here_stops_it_until_its_target_is_written_in(self):
+        books = edited(exported(), {'events.csv': lambda rows: [dict(r, name='A Different Gala') for r in rows]})
+        emptied()
+        report, log = load.load(books, load.Options())
+        self.assertIsNone(log)
+        self.assertEqual([e['name'] for e in report.events], ['A Different Gala'])
+        elsewhere = Event2019Factory.create(event_name='Somewhere else')
+        books = edited(books, {'events.csv': lambda rows: [dict(r, target_id=str(elsewhere.pk)) for r in rows]})
+        self.new_store()
+        report, log = load.load(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertEqual(ParsedTransaction.objects.get(pk=self.entry.pk).linked_event_id, elsewhere.pk)
+
+    def test_an_event_with_another_number_is_found_by_its_name_and_start(self):
+        def renumber(rows):
+            return [dict(r, event='99999') if r.get('event') == str(self.event.pk) else r for r in rows]
+        books = edited(exported(), {'events.csv': lambda rows: [dict(r, id='99999') for r in rows],
+                                    'entries.csv': renumber})
+        emptied()
+        self.new_store()
+        report, _ = load.load(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertEqual(ParsedTransaction.objects.get(pk=self.entry.pk).linked_event_id, self.event.pk)
+
+    def test_people_not_here_stop_it_or_are_left_blank_or_credited(self):
+        books = edited(exported(), {'people.csv': lambda rows: rows + [{'username': 'nobodyhere'}],
+                                    'entries.csv': lambda rows: [dict(r, created_by='nobodyhere') for r in rows]})
+        emptied()
+        report = load.check(books, load.Options())
+        self.assertEqual(report.people, ['nobodyhere'])
+        self.assertTrue(load.check(books, load.Options(people='blank')).ok)
+        self.new_store()
+        report, _ = load.load(books, load.Options(people='credit', credit_to='ttreasurer'))
+        self.assertTrue(report.ok, report.as_json())
+        self.assertEqual(ParsedTransaction.objects.get(pk=self.entry.pk).created_by, self.treasurer)
+
+    def test_a_multibill_not_here_stops_it(self):
+        books = exported()
+        self.entry.linked_event = None
+        self.entry.linked_multibill = self.multibill
+        self.entry.save()
+        books = exported()
+        emptied()
+        MultiBilling.objects.filter(pk=self.multibill.pk).update(name='Another name')
+        report = load.check(books, load.Options())
+        self.assertEqual(report.multibills, [{'id': self.multibill.pk, 'name': 'Fall films'}])
+
+
+class FileTests(ImportFixture, TestCase):
+
+    def setUp(self):
+        self.build()
+        self.books = exported()
+        emptied()
+
+    def test_a_file_from_a_newer_lnldb_is_refused(self):
+        manifest = json.loads(zipfile.ZipFile(self.books).read(fmt.MANIFEST))
+        manifest['format_version'] = fmt.VERSION + 1
+        report = load.check(edited(self.books, {fmt.MANIFEST: json.dumps(manifest).encode()}), load.Options())
+        self.assertIn('newer lnldb', report.problems[0])
+
+    def test_something_else_is_refused(self):
+        self.assertIn('not a books file', load.check(io.BytesIO(b'not a zip'), load.Options()).problems[0])
+
+    def test_a_changed_csv_is_named_and_unknown_columns_are_reported(self):
+        books = edited(self.books, {'workday_lines.csv': lambda rows: [dict(r, colour='blue') for r in rows]})
+        report = load.check(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertTrue(any('workday_lines.csv was changed' in w for w in report.warnings))
+        self.assertTrue(any('colour' in w for w in report.warnings))
+
+    def test_a_missing_column_takes_the_fields_default(self):
+        books = edited(self.books, {'workday_lines.csv': lambda rows: [
+            {k: v for k, v in r.items() if k != 'employee'} for r in rows]})
+        report = load.check(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertTrue(any('no employee column' in n for n in report.notes))
+
+    def test_figures_that_do_not_match_roll_everything_back(self):
+        books = edited(self.books, {fmt.TOTALS: lambda rows: [
+            dict(r, value='1.00') if (r['figure'], r['of']) == ('sum of amount', 'entries.csv') else r
+            for r in rows]})
+        self.new_store()
+        report, log = load.load(books, load.Options())
+        self.assertIsNone(log)
+        self.assertEqual(report.figures[0]['figure'], 'sum of amount')
+        self.assertFalse(ParsedTransaction.objects.exists())
+        from django.conf import settings
+        self.assertEqual([f for _r, _d, files in os.walk(settings.PRIVATE_MEDIA_ROOT) for f in files], [],
+                         'the receipt it saved is deleted again')
+
+    def test_reference_data_takes_the_files_values_and_missing_rows_are_made(self):
+        SpendCategory.objects.filter(slug='consumables').update(description='Changed here')
+        books = edited(self.books, {'spend_categories.csv': lambda rows: rows + [dict(rows[0], slug='new-one',
+                                                                                     name='A new category')]})
+        self.new_store()
+        report, _ = load.load(books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertNotEqual(SpendCategory.objects.get(slug='consumables').description, 'Changed here')
+        self.assertTrue(SpendCategory.objects.filter(slug='new-one').exists())
+
+    def test_a_row_whose_number_is_taken_gets_another(self):
+        bill = Billing.objects.first()
+        RuleOverride.objects.create(content_type=ContentType.objects.get_for_model(Billing), object_id=bill.pk,
+                                    rule='x', message='m', reason='r', pk=self.override.pk)
+        self.new_store()
+        report, _ = load.load(self.books, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertEqual(report.renumbered, {'overrides.csv': 1})
+        self.assertEqual(RuleOverride.objects.exclude(pk=self.override.pk).get().object_id, self.cost.pk)
+
+    def test_without_files_the_receipt_is_left_off_and_said(self):
+        source = zipfile.ZipFile(self.books)
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, 'w') as copy:
+            for name in source.namelist():
+                if not name.startswith(fmt.FILES):
+                    copy.writestr(name, source.read(name))
+        out.seek(0)
+        self.new_store()
+        report, _ = load.load(out, load.Options())
+        self.assertTrue(report.ok, report.as_json())
+        self.assertTrue(any('not in the file' in w for w in report.warnings))
+        self.assertFalse(ParsedTransaction.objects.get(pk=self.cost.pk).receipt_file)
+
+
+class RefundOrderTests(TestCase):
+
+    def test_a_refund_comes_after_what_it_refunds(self):
+        first, refund = ParsedTransaction(pk=5), ParsedTransaction(pk=2, refund_of_id=5)
+        objs, stamps = load._refunded_first([refund, first], ['r', 'f'])
+        self.assertEqual([o.pk for o in objs], [5, 2])
+        self.assertEqual(stamps, ['f', 'r'])
+
+
+class KeptFileTests(TestCase):
+    """
+    The promise: a books file of every format version, kept in ``finance/tests/books/v<n>/``, still imports. Never edit
+    one; add a new one when ``format.VERSION`` goes up.
+    """
+
+    def kept(self, version):
+        folder = os.path.join(KEPT, 'v%s' % version)
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, 'w') as books:
+            for root, _dirs, files in os.walk(folder):
+                for name in files:
+                    path = os.path.join(root, name)
+                    books.write(path, os.path.relpath(path, folder).replace(os.sep, '/'))
+        out.seek(0)
+        return out
+
+    def test_every_kept_version_still_imports(self):
+        versions = sorted(int(name[1:]) for name in os.listdir(KEPT) if name.startswith('v'))
+        self.assertEqual(versions[-1], fmt.VERSION, 'keep a file of the current version in finance/tests/books/')
+        for version in versions:
+            with self.subTest(version=version):
+                books = self.kept(version)
+                files = zipfile.ZipFile(books)
+                for row in csv.DictReader(io.StringIO(files.read('people.csv').decode())):
+                    UserFactory.create(username=row['username'])
+                clients = {}
+                for row in csv.DictReader(io.StringIO(files.read('clients.csv').decode())):
+                    clients[row['id']] = OrgFactory.create(name=row['name'], pk=int(row['id']))
+                for row in csv.DictReader(io.StringIO(files.read('events.csv').decode())):
+                    start = datetime.datetime.fromisoformat(row['start'].replace('Z', '+00:00'))
+                    Event2019Factory.create(pk=int(row['id']), event_name=row['name'], datetime_start=start,
+                                            datetime_end=start + datetime.timedelta(hours=2),
+                                            billing_org=clients.get(row['payer']))
+                for row in csv.DictReader(io.StringIO(files.read('multibills.csv').decode())):
+                    MultiBilling.objects.create(pk=int(row['id']), name=row['name'], amount=Decimal(row['amount']),
+                                                date_billed=datetime.date.fromisoformat(row['date_billed']))
+                folder = tempfile.mkdtemp()
+                self.addCleanup(shutil.rmtree, folder, True)
+                with override_settings(MEDIA_ROOT=folder, PRIVATE_MEDIA_ROOT=folder):
+                    report, log = load.load(books, load.Options())
+                self.assertTrue(report.ok, report.as_json())
+                self.assertEqual(report.counts['entries.csv'], ParsedTransaction.objects.count())
+                self.assertEqual(log.format_version, version)
+
+
+class AdminImportTests(ImportFixture, TestCase):
+
+    def setUp(self):
+        self.build()
+        self.books = exported().read()
+        self.url = reverse('admin:finance_bookstransfer_import')
+        self.root = UserFactory.create(username='root', is_staff=True, is_superuser=True)
+
+    def upload(self, **extra):
+        return self.client.post(self.url, {'books': SimpleUploadedFile('lnl-books.zip', self.books), **extra})
+
+    def test_only_a_superuser_with_the_permission_may_import(self):
+        officer = UserFactory.create(username='officer', is_staff=True, is_superuser=False)
+        officer.user_permissions.add(Permission.objects.get(codename='transfer_books'))
+        self.client.force_login(officer)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.upload().status_code, 403)
+
+    def test_upload_check_then_import(self):
+        emptied()
+        self.new_store()
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get(reverse('admin:finance_bookstransfer_changelist')), self.url)
+        page = self.upload()
+        self.assertContains(page, 'Nothing stops this import')
+        self.assertFalse(ParsedTransaction.objects.exists())
+        token = page.context['token']
+        done = self.client.post(self.url, {'token': token, 'name': 'lnl-books.zip', 'people': 'stop',
+                                           'action': 'import'})
+        self.assertContains(done, 'was imported')
+        self.assertEqual(ParsedTransaction.objects.count(), 3)
+        self.assertEqual(BooksTransfer.objects.get(direction='import').by, self.root)
+        self.assertIsNone(load.staged(token))
+
+    def test_replacing_needs_the_words_typed(self):
+        self.new_store()
+        self.client.force_login(self.root)
+        page = self.upload()
+        self.assertContains(page, 'not empty')
+        token = page.context['token']
+        form = {'token': token, 'name': 'lnl-books.zip', 'people': 'stop', 'replace': 'on'}
+        checked = self.client.post(self.url, dict(form, action='check'))
+        self.assertContains(checked, 'Nothing stops this import')
+        refused = self.client.post(self.url, dict(form, action='import'))
+        self.assertContains(refused, 'to replace the books')
+        self.assertFalse(BooksTransfer.objects.filter(direction='import').exists())
+        done = self.client.post(self.url, dict(form, action='import', confirm=load.REPLACE_WORDS))
+        self.assertContains(done, 'was imported')
+
+    def test_a_token_that_is_not_an_upload_is_refused(self):
+        self.client.force_login(self.root)
+        page = self.client.post(self.url, {'token': 'finance/receipts/../../secret', 'action': 'check'})
+        self.assertContains(page, 'no longer waiting')
+
+
+class CommandTests(ImportFixture, TestCase):
+
+    def setUp(self):
+        self.build()
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.file = os.path.join(self.folder, 'books.zip')
+        call_command('finance_books', 'export', '--output', self.file, stdout=io.StringIO())
+
+    def test_check_then_import(self):
+        out = io.StringIO()
+        with self.assertRaises(CommandError):
+            call_command('finance_books', 'check', self.file, stdout=out)
+        self.assertIn('not empty', out.getvalue())
+        out = io.StringIO()
+        call_command('finance_books', 'check', self.file, '--replace', stdout=out)
+        self.assertIn('Nothing stops this import', out.getvalue())
+        self.new_store()
+        out = io.StringIO()
+        call_command('finance_books', 'import', self.file, '--replace', '--as', 'ttreasurer', stdout=out)
+        self.assertIn('Imported', out.getvalue())
+        self.assertEqual(BooksTransfer.objects.get(direction='import').by, self.treasurer)
+
+
+class StagingTests(TestCase):
+
+    def test_an_upload_left_a_day_is_cleared(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        with override_settings(MEDIA_ROOT=folder, PRIVATE_MEDIA_ROOT=folder):
+            token = load.stage(io.BytesIO(b'books'))
+            self.assertEqual(load.staged(token).read(), b'books')
+            load.purge_staged(now=timezone.now() + datetime.timedelta(hours=25))
+            self.assertIsNone(load.staged(token))

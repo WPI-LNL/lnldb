@@ -108,3 +108,6 @@ Taking a copy of the books
 every Workday line and entry, funding request, encumbrance, bill and multi-bill, and the receipts unless you untick
 them. Excel, Numbers or Google Sheets can open each file, and its README says what every column means. Keep it as
 private as the books: it has every client's billing in it. Each copy taken is listed there, with who took it and when.
+
+Bringing a copy back in (**Import a books file**) is for the webmaster, who checks it first: it only goes into empty
+books, or replaces them.

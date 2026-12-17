@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% comment %} Upload a books file to check (finance/admin.py, BooksTransferAdmin.import_view). {% endcomment %}
+{% block breadcrumbs %}{% include 'finance/books/_crumbs.html' %}{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% if error %}<p class="errornote">{{ error }}</p>{% endif %}
+  <p>Upload a books file made by <em>Export the books</em>. It is checked first and nothing is changed: the next page
+    says what importing it would do, and only then offers to import.</p>
+  <p>An import goes into empty books, or replaces the books here if you say so. It never merges.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <fieldset class="module aligned">
+      <div class="fieldBox">
+        <label class="required" for="id_books">Books file</label>
+        <input type="file" name="books" id="id_books" accept=".zip,application/zip" required>
+      </div>
+    </fieldset>
+    <p class="help">If the web server refuses the upload because the file is too big, the webmaster can check and
+      import the same file on the server: <code>python manage.py finance_books check &lt;file&gt;</code>, then
+      <code>import</code>.</p>
+    <div class="submit-row">
+      <input type="submit" class="default" value="Check it">
+    </div>
+  </form>
+</div>
+{% endblock %}

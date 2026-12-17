@@ -1,0 +1,539 @@
+{
+  "exported_at": "2026-12-17T01:40:45.114051Z",
+  "exported_by": "",
+  "files": {
+    "README.txt": {
+      "columns": null,
+      "rows": null,
+      "sha256": "707bf9c00ec730d164d19397d78c81f02a8d5b0834e7ab50166781b3a84a5339"
+    },
+    "accounts.csv": {
+      "columns": [
+        "code",
+        "is_projection",
+        "crossing_requires_reason",
+        "worktag",
+        "notes"
+      ],
+      "rows": 2,
+      "sha256": "d2deac562aecdceb558083cfe06f5d1ae9e45a33a3820370b6e246fc2cabe969"
+    },
+    "bill_email_clients.csv": {
+      "columns": [
+        "bill_email",
+        "client"
+      ],
+      "rows": 1,
+      "sha256": "d2c954db6674468923ab07a3ae8ee39d4d969234ff1047f3e0d10f51f6c942b7"
+    },
+    "bill_email_people.csv": {
+      "columns": [
+        "bill_email",
+        "person"
+      ],
+      "rows": 1,
+      "sha256": "117297bc5c1d7a8e69c6a4471446b00ac8b2b805322fc2ba1982fed53d2c1348"
+    },
+    "bill_emails.csv": {
+      "columns": [
+        "id",
+        "bill",
+        "subject",
+        "message",
+        "sent_at"
+      ],
+      "rows": 1,
+      "sha256": "445bb254e5db5b40227c45ae14bbd05e324dcbc31015d21d559661a5f40c138c"
+    },
+    "bills.csv": {
+      "columns": [
+        "id",
+        "event",
+        "date_billed",
+        "amount",
+        "date_paid",
+        "paid_note",
+        "sent_on",
+        "sent_note",
+        "worktag_charged",
+        "fund_charged",
+        "worktag_entered_on",
+        "isd_number",
+        "isd_amount",
+        "isd_entered_on",
+        "isd_entered_by"
+      ],
+      "rows": 1,
+      "sha256": "9206fd0a7d1d8b7eedcf8bce0f6e729d9b65e92bfd3dfc339b5fce6913e54c85"
+    },
+    "budget_categories.csv": {
+      "columns": [
+        "id",
+        "funding_request",
+        "name",
+        "sort_order"
+      ],
+      "rows": 0,
+      "sha256": "c5f4039489960a792331cca427afd155174ac6f4dcb9a3cf650cd1b58f738ba3"
+    },
+    "checkpoints.csv": {
+      "columns": [
+        "id",
+        "account",
+        "as_of",
+        "balance",
+        "note",
+        "entered_by",
+        "entered_on"
+      ],
+      "rows": 0,
+      "sha256": "fea56d369239e5e8eb25ef54e33a029a6c84a1df9af73b53059b5c1076480db7"
+    },
+    "clients.csv": {
+      "columns": [
+        "id",
+        "name",
+        "target_id"
+      ],
+      "rows": 1,
+      "sha256": "5c84a486e44b0ce3bd747899487eb5aaedb2d6cbf41f89c3e89b7cbe2f5105ad"
+    },
+    "column_aliases.csv": {
+      "columns": [
+        "alias",
+        "canonical",
+        "notes"
+      ],
+      "rows": 0,
+      "sha256": "ff1204488268f976669303758333d3f8906378b48ba48f1d25136ee7b2810e84"
+    },
+    "encumbrances.csv": {
+      "columns": [
+        "id",
+        "description",
+        "receipt_file",
+        "created_on",
+        "created_by",
+        "purchase_order"
+      ],
+      "rows": 0,
+      "sha256": "c80c134a407e75be8472820331c41515a80fbd1014020ee4c9e3f909887e9f28"
+    },
+    "entries.csv": {
+      "columns": [
+        "id",
+        "workday_line",
+        "amount",
+        "status",
+        "is_projection",
+        "effective_date",
+        "description",
+        "audit_explanation",
+        "receipt_file",
+        "event",
+        "multibill",
+        "revenue_source",
+        "fund",
+        "spend_category",
+        "funding_request_line",
+        "funding_request",
+        "refund_of",
+        "project",
+        "encumbrance",
+        "purchase_order_line",
+        "held_before_match",
+        "returned_to_encumbrance",
+        "created_on",
+        "updated_on",
+        "created_by"
+      ],
+      "rows": 3,
+      "sha256": "afbc3caf2295c592ed33a14b0aae3d8bb22d5e0c63909b18bdbed6a1f6db9605"
+    },
+    "event_billing.csv": {
+      "columns": [
+        "event",
+        "status",
+        "closed_on",
+        "closed_by",
+        "worktag",
+        "workday_fund",
+        "workday_form_comments",
+        "workday_entered_by",
+        "entered_into_workday",
+        "lnl_own",
+        "is_sga_funded",
+        "prices_frozen_on",
+        "frozen_rental_fee_percent"
+      ],
+      "rows": 1,
+      "sha256": "86ca75b83e6bfee3fdc0338352feac8d07c8c50be6b3f217cedfb392675d1eef"
+    },
+    "event_frozen_prices.csv": {
+      "columns": [
+        "event",
+        "kind",
+        "line_id",
+        "what",
+        "quantity",
+        "frozen"
+      ],
+      "rows": 0,
+      "sha256": "8a0b961631e7bc71dd1d7179972b8ce3b61e4cbc106515769d43c9abc65d5abb"
+    },
+    "events.csv": {
+      "columns": [
+        "id",
+        "name",
+        "start",
+        "payer",
+        "target_id"
+      ],
+      "rows": 1,
+      "sha256": "1f16665649db29a9fe867123ea6618a316d9bd64d11e09f3b59e3c09854e683a"
+    },
+    "funding_request_lines.csv": {
+      "columns": [
+        "id",
+        "funding_request",
+        "number",
+        "name",
+        "description",
+        "amount_requested",
+        "amount_awarded",
+        "spend_category",
+        "sort_order",
+        "is_projection",
+        "budget_category",
+        "undergraduates"
+      ],
+      "rows": 0,
+      "sha256": "b5a64d1279f3a31a82cbe084511d0d0800abb5a44a67ee735046b1a47dc3150e"
+    },
+    "funding_requests.csv": {
+      "columns": [
+        "id",
+        "kind",
+        "name",
+        "reference",
+        "fiscal_year",
+        "date_submitted",
+        "date_approved",
+        "is_projection",
+        "closed",
+        "notes",
+        "owed_at_books_start",
+        "created_on"
+      ],
+      "rows": 0,
+      "sha256": "abda443a0a36295c08800000ef21c4693d95d15189c53086fda3b27fc78c25f2"
+    },
+    "funds.csv": {
+      "columns": [
+        "slug",
+        "name",
+        "sort_order",
+        "is_active",
+        "description",
+        "workday_fund_codes",
+        "draws_on",
+        "is_default",
+        "behaviour",
+        "account",
+        "workday_tracking_values"
+      ],
+      "rows": 4,
+      "sha256": "c5405614bd50e2b1e314ef833d1c383c2e8b5282d15bcbf9a86dc2ee09aa47bb"
+    },
+    "multibill_charges.csv": {
+      "columns": [
+        "id",
+        "multibill",
+        "kind",
+        "description",
+        "quantity",
+        "unit_price",
+        "rental_fee_percent",
+        "percent"
+      ],
+      "rows": 0,
+      "sha256": "4ce2d799373f683f523e1cc5814593c790904f5a456e3b1b95f08b0b431c1f1e"
+    },
+    "multibill_email_clients.csv": {
+      "columns": [
+        "multibill_email",
+        "client"
+      ],
+      "rows": 0,
+      "sha256": "5c338616616ba6651d8c99ff698b8b517b2a6ab070d2f25d0a6157d9f57d394e"
+    },
+    "multibill_email_people.csv": {
+      "columns": [
+        "multibill_email",
+        "person"
+      ],
+      "rows": 0,
+      "sha256": "5137bb3de41b36f05f14e7ebfd43e926a1294518e0eafc51ffaec848669ad941"
+    },
+    "multibill_emails.csv": {
+      "columns": [
+        "id",
+        "multibill",
+        "subject",
+        "message",
+        "sent_at",
+        "invoice"
+      ],
+      "rows": 0,
+      "sha256": "ebd800d7e83d814527eaf6fe4f94fe11e804d0702ada534d1404c6e7eea94a65"
+    },
+    "multibill_events.csv": {
+      "columns": [
+        "multibill",
+        "event"
+      ],
+      "rows": 1,
+      "sha256": "677453b1a42630f40514a5fb8e715de934cd1f99327f39a17d89e07ebab64c61"
+    },
+    "multibills.csv": {
+      "columns": [
+        "id",
+        "name",
+        "description",
+        "client",
+        "attach_event_invoices",
+        "date_billed",
+        "amount",
+        "date_paid",
+        "paid_note",
+        "sent_on",
+        "sent_note",
+        "worktag_charged",
+        "fund_charged",
+        "worktag_entered_on",
+        "isd_number",
+        "isd_amount",
+        "isd_entered_on",
+        "isd_entered_by"
+      ],
+      "rows": 1,
+      "sha256": "2e4ad9a4c0759a143c13c6377f80bd7eda9948cce7e4bb9622d90d953cb6c39e"
+    },
+    "no_bill_needed.csv": {
+      "columns": [
+        "id",
+        "event",
+        "reason",
+        "note",
+        "decided_by",
+        "decided_on",
+        "automatic"
+      ],
+      "rows": 0,
+      "sha256": "e61984aac162689f85fc167ee21ef03ad9bde12f3980ea1c2e70a94d1594bf7f"
+    },
+    "overrides.csv": {
+      "columns": [
+        "id",
+        "record_file",
+        "record_id",
+        "rule",
+        "message",
+        "fingerprint",
+        "reason",
+        "created_by",
+        "created_on",
+        "cleared_on"
+      ],
+      "rows": 1,
+      "sha256": "c60f9cb2645ff028d6811b50f8093839600a477ec8d9d6fa32da79c212c56288"
+    },
+    "people.csv": {
+      "columns": [
+        "username"
+      ],
+      "rows": 1,
+      "sha256": "fcf561bf7cf3063f32f0ae438cbcf0e232675a4ff93595f68f3d5517357f0594"
+    },
+    "projects.csv": {
+      "columns": [
+        "id",
+        "name",
+        "parent",
+        "description",
+        "is_projection",
+        "archived",
+        "created_on"
+      ],
+      "rows": 0,
+      "sha256": "2d6b18a1a6bae6580a61b02f78606f14d521290ab617c1284bb61edff45924a0"
+    },
+    "purchase_order_lines.csv": {
+      "columns": [
+        "id",
+        "purchase_order",
+        "line_number",
+        "item",
+        "memo",
+        "workday_spend_category",
+        "extended",
+        "freight",
+        "tax",
+        "other",
+        "obligation",
+        "invoiced",
+        "workday_remaining",
+        "last_obligation",
+        "receipt_status",
+        "payment_status",
+        "invoices",
+        "worktags"
+      ],
+      "rows": 0,
+      "sha256": "624ca3fac35e8af983ff2d220189a43e1370d83e28be988ea3fe41f3812cab78"
+    },
+    "purchase_orders.csv": {
+      "columns": [
+        "id",
+        "number",
+        "supplier",
+        "requester",
+        "document_date",
+        "status",
+        "total",
+        "first_seen_on",
+        "last_seen_on",
+        "last_seen_by",
+        "source_file"
+      ],
+      "rows": 0,
+      "sha256": "64e24b08c3d8843f657e4537bcbffafebfbc33dce5e73c8d20eca5bd475997af"
+    },
+    "revenue_sources.csv": {
+      "columns": [
+        "slug",
+        "name",
+        "sort_order",
+        "is_active",
+        "description",
+        "credits_fund"
+      ],
+      "rows": 7,
+      "sha256": "5c124b2d31c39308fc714a2f9f2c5277e97fcab5a1b52eab103155961808551d"
+    },
+    "service_colours.csv": {
+      "columns": [
+        "category",
+        "color"
+      ],
+      "rows": 0,
+      "sha256": "1aefd3e97ca360bb7ed5cd5dd94d5e747563463352654206eace8156c53337a1"
+    },
+    "settings.csv": {
+      "columns": [
+        "id",
+        "fiscal_year_start_month",
+        "student_org_workday_fund",
+        "fiscal_years_back",
+        "fiscal_years_forward",
+        "digest_client_days",
+        "digest_approval_days"
+      ],
+      "rows": 1,
+      "sha256": "65d0754a345e597851bb1f46ee98e7674f06285fd32026211ec4132db1ae1c84"
+    },
+    "spend_categories.csv": {
+      "columns": [
+        "slug",
+        "name",
+        "sort_order",
+        "is_active",
+        "color",
+        "description",
+        "is_event_passthrough"
+      ],
+      "rows": 13,
+      "sha256": "fbea7e8aa8b47fd64fb28049cd4ef2a09fd3e85fdd3008844e9d031ef23ec153"
+    },
+    "suggestion_rules.csv": {
+      "columns": [
+        "id",
+        "match_field",
+        "match_mode",
+        "pattern",
+        "spend_category",
+        "confidence",
+        "priority",
+        "is_active",
+        "notes"
+      ],
+      "rows": 73,
+      "sha256": "6d43397df97e8f83aff491c4c48f354027cdec6764362f5233e7611947db9340"
+    },
+    "totals.csv": {
+      "columns": [
+        "figure",
+        "of",
+        "value"
+      ],
+      "rows": 60,
+      "sha256": "c2ccfb500a25c6fc79560154e4701c699801bd167c07da57f291722836605333"
+    },
+    "transfers.csv": {
+      "columns": [
+        "id",
+        "account",
+        "date",
+        "amount",
+        "from_fund",
+        "to_fund",
+        "kind",
+        "description",
+        "year_close",
+        "created_by",
+        "created_on"
+      ],
+      "rows": 0,
+      "sha256": "22c3fdda09c4e3d10aba54bbc1eaff7a9500e032fb212b7eb8c6be89efa7aa7f"
+    },
+    "workday_lines.csv": {
+      "columns": [
+        "id",
+        "operational_transaction",
+        "accounting_date",
+        "net_amount",
+        "supplier",
+        "employee",
+        "memo",
+        "worktags",
+        "fingerprint",
+        "fingerprint_ordinal",
+        "imported_on",
+        "imported_by",
+        "source_file"
+      ],
+      "rows": 3,
+      "sha256": "1703afcc9f238395e9d400c06d3d080fdc89af1d2d96088a95c7ab769a0650e1"
+    },
+    "year_closes.csv": {
+      "columns": [
+        "id",
+        "fiscal_year",
+        "closed_on",
+        "closed_by",
+        "snapshot",
+        "notes"
+      ],
+      "rows": 0,
+      "sha256": "67e76794543e8e8a37a28a199282751e5c102c2aa01518f81bd2050607b6bfd4"
+    }
+  },
+  "format": "lnl-books",
+  "format_version": 1,
+  "lnldb_release": "1968ad516db0346de1c9d9e71fbf0394976a1e45",
+  "missing_files": [],
+  "stored_files": {
+    "files/finance/receipts/2026/12/tape.pdf": "9eaea97f109cfdb662bca12919d451bf0c8a35b68ab3bdbc8a6413dba98984eb"
+  },
+  "with_files": true
+}

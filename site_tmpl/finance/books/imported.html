@@ -1,0 +1,10 @@
+{% extends "admin/base_site.html" %}
+{% comment %} After a books file was imported (finance/admin.py, BooksTransferAdmin.import_view). {% endcomment %}
+{% block breadcrumbs %}{% include 'finance/books/_crumbs.html' %}{% endblock %}
+{% block content %}
+<div id="content-main">
+  <p><strong>{{ log.file_name }} was imported.</strong> Compare the Balances page with the one it came from.</p>
+  {% include 'finance/books/_report.html' %}
+  <p><a href="{% url 'admin:finance_bookstransfer_changelist' %}">Back to the books transfers</a></p>
+</div>
+{% endblock %}

@@ -43,7 +43,7 @@ Each of these was built or proposed, then rejected by the Treasurer. The reasons
 
 ## The books file
 
-- **A new field or model in finance updates `finance/books/format.py` in the same change**: a column, or a line in `LEFT_OUT` with why. `tests/test_books_export.py` fails until it does. Never rename a file or column there to match a renamed field: change the field the column comes from. A change of meaning (a field split, a code reworded, a sign flipped) raises `VERSION`.
+- **A new field or model in finance updates `finance/books/format.py` in the same change**: a column, or a line in `LEFT_OUT` with why. `tests/test_books_export.py` fails until it does. Never rename a file or column there to match a renamed field: change the field the column comes from. A change of meaning (a field split, a code reworded, a sign flipped) raises `VERSION`, adds a step in `finance/books/upgrades.py`, and keeps a file of the new version in `finance/tests/books/v<n>/`. Never edit a kept file.
 
 ## Words (fixed; also in the glossary)
 

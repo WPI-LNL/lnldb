@@ -1,0 +1,8 @@
+slug,name,sort_order,is_active,description,credits_fund
+asset_liquidation,Asset Liquidation,4,true,,
+cash_deposits,Cash Sale and Deposits,5,true,,
+donations,Donations,3,true,,
+other,Other,6,true,,
+sga_baseline,SGA Budget,1,true,"The annual SGA budget, deposited before the year's spending. Whatever is unspent on June 30 goes back to SGA.",sga_budget
+sga_fr_reimbursement,SGA Funding Request Reimbursement,0,true,"SGA paying back what LNL spent on a funding request -- actual spending, never the award. The memo quotes the request, e.g. F.26.86.",sga_fr
+sga_mandatory,SGA Mandatory Transfer,2,true,Projection's yearly allocation into 315-AG. It carries forward.,sga_mandatory

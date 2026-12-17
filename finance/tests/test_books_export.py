@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
 from django.db import models
@@ -25,8 +26,8 @@ from events.models import StatusChange
 from events.tests.generators import Event2019Factory, OrgFactory, UserFactory
 from finance.books import format as fmt
 from finance.books.export import write_books
-from finance.models import (Billing, BillingEmail, BooksTransfer, MultiBilling, ParsedTransaction, TransactionStatus,
-                            WorkdayTransaction)
+from finance.models import (Billing, BillingEmail, BooksTransfer, MultiBilling, ParsedTransaction, RuleOverride,
+                            TransactionStatus, WorkdayTransaction)
 from finance.tests.util import category, fund
 
 
@@ -128,6 +129,17 @@ class BooksFixture(object):
             parent_transaction=spend, amount=Decimal('-40.00'), effective_date=datetime.date(2026, 10, 2),
             status=TransactionStatus.SETTLED, fund_source=fund('legacy'), lnl_spend_category=category())
         self.cost.receipt_file.save('tape.pdf', ContentFile(b'%PDF receipt'))
+        credit = WorkdayTransaction.objects.create(
+            operational_transaction='Supplier Invoice: 3', accounting_date=datetime.date(2026, 10, 9),
+            net_amount=Decimal('10.00'), memo='Gaffer tape returned')
+        self.refund = ParsedTransaction.objects.create(
+            parent_transaction=credit, amount=Decimal('10.00'), effective_date=datetime.date(2026, 10, 9),
+            status=TransactionStatus.SETTLED, fund_source=fund('legacy'), lnl_spend_category=category(),
+            refund_of=self.cost)
+        self.override = RuleOverride.objects.create(
+            content_type=ContentType.objects.get_for_model(ParsedTransaction), object_id=self.cost.pk,
+            rule='partition-crossed', message='Money on the other side', reason='Paid back later',
+            created_by=self.treasurer)
 
     def export(self, **options):
         out = io.BytesIO()
@@ -157,7 +169,7 @@ class ExportTests(BooksFixture, TestCase):
             self.assertEqual(hashlib.sha256(books.read(name)).hexdigest(), info['sha256'], name)
         self.assertEqual(log.direction, BooksTransfer.EXPORT)
         self.assertEqual(log.by, self.treasurer)
-        self.assertEqual(log.counts['entries.csv'], 2)
+        self.assertEqual(log.counts['entries.csv'], 3)
 
     def test_links_are_written_as_the_format_says(self):
         books, _ = self.export()
@@ -210,10 +222,10 @@ class ExportTests(BooksFixture, TestCase):
     def test_totals_add_up_what_was_written(self):
         books, _ = self.export()
         totals = {(r['figure'], r['of']): r['value'] for r in rows(books, fmt.TOTALS)}
-        self.assertEqual(totals[('rows', 'entries.csv')], '2')
-        self.assertEqual(totals[('sum of amount', 'entries.csv')], '80.00')
-        self.assertEqual(totals[('entries by fund', 'legacy')], '80.00')
-        self.assertEqual(totals[('entries by fiscal year', '2027')], '80.00')
+        self.assertEqual(totals[('rows', 'entries.csv')], '3')
+        self.assertEqual(totals[('sum of amount', 'entries.csv')], '90.00')
+        self.assertEqual(totals[('entries by fund', 'legacy')], '90.00')
+        self.assertEqual(totals[('entries by fiscal year', '2027')], '90.00')
         self.assertTrue(any(figure.startswith('balances FY') for figure, _ in totals))
 
     def test_exporting_changes_nothing_but_the_log(self):

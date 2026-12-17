@@ -1,0 +1,2 @@
+id,record_file,record_id,rule,message,fingerprint,reason,created_by,created_on,cleared_on
+1,entries.csv,2,partition-crossed,Money on the other side,,Paid back later,ttreasurer,2026-12-17T01:40:45.067563Z,

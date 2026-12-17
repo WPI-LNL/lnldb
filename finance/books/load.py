@@ -1,0 +1,711 @@
+"""
+Reading a books file back in: check it, then load it into empty books, in one transaction.
+
+``check`` and ``load`` run the same code; a check rolls everything back and only reports. Nothing is guessed: a link
+the import cannot follow (an event, a client, a person, a multi-bill) stops it, with a list, before anything is kept.
+The figures in ``totals.csv`` must come out the same, or the import rolls back. The plan is
+``docs/plans/finance-books-transfer.md``; how it works is in ``docs/reference/finance.rst``, "The books file".
+
+This is Phase 2 of that plan: settings, reference data, projects, funding requests and budgets, the ledger and
+overrides. Bills, multi-bills and what billing wrote on events are Phase 4; until then the file's bills are left out
+and the target keeps its own, and an entry's multi-bill must be one the target already has.
+"""
+import csv
+import datetime
+import hashlib
+import io
+import json
+import zipfile
+from collections import defaultdict
+from decimal import Decimal
+
+from django.contrib.contenttypes.models import ContentType
+from django.core.files.base import ContentFile
+from django.db import IntegrityError, transaction
+from django.db.models import Sum
+from django.utils import timezone
+from django.utils.crypto import get_random_string
+
+from accounts.models import User
+from data.storage import private_storage
+from events.models import BaseEvent, Category, Organization
+from finance import models as finance
+from finance.books import format as fmt
+from finance.books.upgrades import upgrade
+from finance.models import BooksTransfer, fiscal_year_for
+
+#: What has to be empty before an import, unless the books are replaced. Reference data and bills may be there: a new
+#: install seeds the first, and production has the second.
+LEDGER = [finance.ParsedTransaction, finance.Encumbrance, finance.PurchaseOrderLine, finance.PurchaseOrder,
+          finance.WorkdayTransaction, finance.FRLineItem, finance.BudgetCategory, finance.FundingRequest,
+          finance.FundTransfer, finance.FiscalYearClose, finance.BalanceCheckpoint]
+
+#: The sheets this phase loads with their ids: everything up to and including the overrides that is not billing.
+LOADED = ['projects.csv', 'funding_requests.csv', 'budget_categories.csv', 'funding_request_lines.csv',
+          'workday_lines.csv', 'purchase_orders.csv', 'purchase_order_lines.csv', 'encumbrances.csv', 'entries.csv',
+          'checkpoints.csv', 'year_closes.csv', 'transfers.csv', 'overrides.csv']
+REFERENCE = ['settings.csv', 'accounts.csv', 'spend_categories.csv', 'funds.csv', 'revenue_sources.csv',
+             'service_colours.csv', 'column_aliases.csv', 'suggestion_rules.csv']
+#: Not loaded yet (Phase 4). They are read, so a file that has them is a whole file, and left alone.
+BILLING = ['bills.csv', 'multibills.csv', 'multibill_events.csv', 'multibill_charges.csv', 'bill_emails.csv',
+           'bill_email_people.csv', 'bill_email_clients.csv', 'multibill_emails.csv', 'multibill_email_people.csv',
+           'multibill_email_clients.csv', 'no_bill_needed.csv', 'event_billing.csv', 'event_frozen_prices.csv']
+
+#: The words that must be typed to replace books that are not empty.
+REPLACE_WORDS = 'replace the books'
+
+#: Where an upload waits between the check and the import, and for how long.
+STAGING_DIR = 'finance/books_staged'
+STAGING_HOURS = 24
+
+
+class Options(object):
+    """
+    The choices on the check page. ``people`` is what to do with a username the target does not have: ``stop``,
+    ``blank`` (leave those rows with no one) or ``credit`` (give them to ``credit_to``). ``replace`` clears the
+    target's ledger first.
+    """
+
+    def __init__(self, people='stop', credit_to='', replace=False):
+        self.people = people
+        self.credit_to = credit_to
+        self.replace = replace
+
+    def as_json(self):
+        return {'people': self.people, 'credit_to': self.credit_to, 'replace': self.replace}
+
+
+class Report(object):
+    """What a check or an import found. ``problems`` stop it; everything else is for reading."""
+
+    def __init__(self):
+        self.problems, self.warnings, self.notes = [], [], []
+        self.events, self.clients, self.people, self.multibills = [], [], [], []
+        self.counts, self.renumbered = {}, {}
+        self.figures, self.balances = [], []
+        self.manifest = {}
+
+    @property
+    def ok(self):
+        return not (self.problems or self.events or self.clients or self.people or self.multibills)
+
+    def as_json(self):
+        return {name: getattr(self, name) for name in (
+            'problems', 'warnings', 'notes', 'events', 'clients', 'people', 'multibills', 'counts', 'renumbered',
+            'figures', 'balances')}
+
+
+class BooksFile(object):
+    """A books file opened and read: its manifest, its sheets as lists of row dicts, and its stored files."""
+
+    def __init__(self, fileobj, report):
+        self.report = report
+        self.sheets, self.headers = {}, {}
+        self.sha256 = _sha256(fileobj)
+        try:
+            self.zip = zipfile.ZipFile(fileobj)
+            self.manifest = json.loads(self.zip.read(fmt.MANIFEST))
+        except (zipfile.BadZipFile, KeyError, ValueError):
+            self.manifest = None
+            report.problems.append("This is not a books file: it is not a zip with a manifest.json in it.")
+            return
+        report.manifest = {k: self.manifest.get(k) for k in (
+            'format_version', 'lnldb_release', 'exported_at', 'exported_by', 'with_files', 'missing_files')}
+        if self.manifest.get('format') != 'lnl-books':
+            report.problems.append("This is not a books file: its manifest does not say lnl-books.")
+            self.manifest = None
+            return
+        version = self.manifest.get('format_version')
+        if not isinstance(version, int) or version > fmt.VERSION:
+            report.problems.append(
+                "This file was made by a newer lnldb (books format %s). This one reads up to format %s: update it "
+                "first." % (version, fmt.VERSION))
+            self.manifest = None
+            return
+        listed = self.manifest.get('files', {})
+        names = set(self.zip.namelist())
+        for sheet in fmt.SHEETS:
+            if sheet.name not in names:
+                if sheet.name in listed:
+                    report.problems.append("%s is listed in the manifest but missing from the zip." % sheet.name)
+                self.sheets[sheet.name], self.headers[sheet.name] = [], sheet.columns
+                continue
+            data = self.zip.read(sheet.name)
+            if sheet.name in listed and hashlib.sha256(data).hexdigest() != listed[sheet.name].get('sha256'):
+                report.warnings.append("%s was changed after it was exported." % sheet.name)
+            reader = csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
+            self.headers[sheet.name] = reader.fieldnames or []
+            self.sheets[sheet.name] = list(reader)
+            unknown = [c for c in self.headers[sheet.name] if c not in sheet.columns and c not in sheet.retired]
+            if unknown:
+                report.warnings.append("%s has columns this lnldb does not know, which were left out: %s." % (
+                    sheet.name, ', '.join(unknown)))
+            absent = [c for c in sheet.columns if c not in self.headers[sheet.name]]
+            if absent and sheet.model is not None:
+                report.notes.append("%s has no %s column; those fields take their defaults." % (
+                    sheet.name, ', '.join(absent)))
+        self.sheets = upgrade(self.sheets, version, fmt.VERSION)
+        self.totals = []
+        if fmt.TOTALS in names:
+            self.totals = list(csv.DictReader(io.StringIO(self.zip.read(fmt.TOTALS).decode('utf-8-sig'))))
+        else:
+            report.warnings.append("The file has no totals.csv, so the import cannot check its figures.")
+
+    def stored(self, name):
+        """A stored file's bytes, or None if the zip does not have it. Checked against the manifest's SHA-256."""
+        path = fmt.FILES + name
+        try:
+            data = self.zip.read(path)
+        except KeyError:
+            return None
+        expected = self.manifest.get('stored_files', {}).get(path)
+        if expected and hashlib.sha256(data).hexdigest() != expected:
+            self.report.warnings.append("%s was changed after it was exported." % path)
+        return data
+
+
+def _sha256(fileobj):
+    fileobj.seek(0)
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: fileobj.read(1 << 20), b''):
+        digest.update(chunk)
+    fileobj.seek(0)
+    return digest.hexdigest()
+
+
+class RolledBack(Exception):
+    """Raised inside the transaction to undo a check, or an import that found a problem after it started."""
+
+
+class Loader(object):
+    """One check or import under way."""
+
+    def __init__(self, books, options, report):
+        self.books, self.options, self.report = books, options, report
+        self.ids = defaultdict(dict)     # sheet name -> {file id: target id}
+        self.keys = defaultdict(dict)    # sheet name -> {slug or code: target id}
+        self.users, self.events, self.clients, self.multibills = {}, {}, {}, {}
+        self.saved_files = []
+        self.write_files = False
+
+    # -- before anything is written -----------------------------------------------------------------------------------
+    def check_empty(self):
+        """The ledger must be empty, unless the books are being replaced; then it is cleared here."""
+        found = [(model, model._base_manager.count()) for model in LEDGER]
+        found = [(model, n) for model, n in found if n]
+        if not found:
+            return
+        listed = ', '.join('%s %s' % (n, model._meta.verbose_name_plural) for model, n in found)
+        if not self.options.replace:
+            self.report.problems.append(
+                "The books here are not empty (%s). An import only goes into empty books; a superuser can replace "
+                "them." % listed)
+            return
+        self.report.notes.append("The books that were here are replaced: %s." % listed)
+        ledger_types = [ContentType.objects.get_for_model(m, for_concrete_model=False) for m in LEDGER]
+        finance.RuleOverride.objects.filter(content_type__in=ledger_types).delete()
+        entries = finance.ParsedTransaction._base_manager
+        while entries.filter(refund_of__isnull=False).exists():
+            # A refund cannot be left without what it refunds, so refunds go first, the last in a chain before the rest.
+            refunded = entries.filter(refund_of__isnull=False).values_list('refund_of_id', flat=True)
+            entries.filter(refund_of__isnull=False).exclude(pk__in=list(refunded)).delete()
+        for model in LEDGER:
+            model._base_manager.all().delete()
+
+    def match_people(self):
+        """Usernames in people.csv, found in the target, or handled as the options say."""
+        names = [row['username'] for row in self.books.sheets['people.csv'] if row.get('username')]
+        found = dict(User.objects.filter(username__in=names).values_list('username', 'pk'))
+        credit = None
+        if self.options.people == 'credit':
+            credit = User.objects.filter(username=self.options.credit_to).first()
+            if credit is None:
+                self.report.problems.append("There is no one here with the username %r to credit those rows to." %
+                                            self.options.credit_to)
+        for name in names:
+            if name in found:
+                self.users[name] = found[name]
+            elif self.options.people == 'blank':
+                self.users[name] = None
+            elif self.options.people == 'credit' and credit is not None:
+                self.users[name] = credit.pk
+            elif self.options.people == 'stop':
+                self.report.people.append(name)
+
+    def match_events(self):
+        """
+        Each event in events.csv, found in the target: by the target id typed into the file, else by the same id with
+        the same name and start, else by the marker ``import_real_events`` writes, else by exactly one event with that
+        name and start.
+        """
+        rows = self.books.sheets['events.csv']
+        targets = {e.pk: e for e in BaseEvent.objects.non_polymorphic().filter(
+            pk__in=[_int(r.get('target_id')) or _int(r['id']) for r in rows])}
+        for row in rows:
+            old, start = _int(row['id']), row.get('start', '')
+            chosen = _int(row.get('target_id'))
+            if chosen:
+                if chosen in targets:
+                    self.events[old] = chosen
+                else:
+                    self.report.problems.append("events.csv names event %s for event %s, and there is no event %s "
+                                                "here." % (chosen, old, chosen))
+                continue
+            same = targets.get(old)
+            if same is not None and same.event_name == row.get('name') and fmt.encode(None, same.datetime_start) == start:
+                self.events[old] = old
+                continue
+            marked = list(BaseEvent.objects.non_polymorphic().filter(
+                internal_notes__contains='[lnldb-import:real-events] id=%s' % old).values_list('pk', flat=True)[:2])
+            if len(marked) == 1:
+                self.events[old] = marked[0]
+                continue
+            named = [e.pk for e in BaseEvent.objects.non_polymorphic().filter(event_name=row.get('name'))
+                     if fmt.encode(None, e.datetime_start) == start][:2]
+            if len(named) == 1:
+                self.events[old] = named[0]
+                continue
+            self.report.events.append({'id': old, 'name': row.get('name', ''), 'start': start})
+
+    def match_clients(self):
+        """Each client in clients.csv: the target id typed in, else the same id and name, else exactly one by name."""
+        for row in self.books.sheets['clients.csv']:
+            old, chosen = _int(row['id']), _int(row.get('target_id'))
+            if chosen:
+                if Organization.objects.filter(pk=chosen).exists():
+                    self.clients[old] = chosen
+                else:
+                    self.report.problems.append("clients.csv names client %s for client %s, and there is no client "
+                                                "%s here." % (chosen, old, chosen))
+                continue
+            if Organization.objects.filter(pk=old, name=row.get('name')).exists():
+                self.clients[old] = old
+                continue
+            named = list(Organization.objects.filter(name=row.get('name')).values_list('pk', flat=True)[:2])
+            if len(named) == 1:
+                self.clients[old] = named[0]
+            else:
+                self.report.clients.append({'id': old, 'name': row.get('name', '')})
+
+    def match_multibills(self):
+        """
+        The multi-bills entries link to, found among the target's own (bills are not imported until Phase 4): the same
+        id with the same name, date and amount.
+        """
+        wanted = {_int(r['multibill']) for r in self.books.sheets['entries.csv'] if r.get('multibill')}
+        rows = {_int(r['id']): r for r in self.books.sheets['multibills.csv']}
+        for old in sorted(wanted):
+            row = rows.get(old)
+            here = finance.MultiBilling._base_manager.filter(pk=old).first()
+            if row and here and here.name == row['name'] and fmt.encode(None, here.date_billed) == row['date_billed'] \
+                    and fmt.encode(here._meta.get_field('amount'), here.amount) == row['amount']:
+                self.multibills[old] = old
+            else:
+                self.report.multibills.append({'id': old, 'name': row['name'] if row else ''})
+
+    # -- reference data -------------------------------------------------------------------------------------------------
+    def load_reference(self):
+        """Settings, and reference data matched by slug or code: the file's values are taken, missing rows made."""
+        rows = self.books.sheets['settings.csv']
+        if rows:
+            settings = finance.FinanceSettings._base_manager.first() or finance.FinanceSettings()
+            self.fill(settings, fmt.BY_NAME['settings.csv'], rows[0], skip=('id',))
+            settings.save()
+        for name in REFERENCE[1:-1]:
+            sheet = fmt.BY_NAME[name]
+            made = taken = 0
+            for row in self.books.sheets[name]:
+                key = row.get(sheet.key, '')
+                if sheet.key == 'category':
+                    category = Category.objects.filter(name=key).first()
+                    if category is None:
+                        self.report.warnings.append("No service category here is called %r, so its colour was "
+                                                    "left out." % key)
+                        continue
+                    obj = sheet.model._base_manager.filter(category=category).first() or sheet.model(category=category)
+                    self.fill(obj, sheet, row, skip=('category',))
+                else:
+                    obj = sheet.model._base_manager.filter(**{sheet.key: key}).first() or sheet.model()
+                    self.fill(obj, sheet, row)
+                made += obj.pk is None
+                taken += obj.pk is not None
+                try:
+                    with transaction.atomic():
+                        obj.save()
+                except IntegrityError as error:
+                    self.report.problems.append("%s: %r could not be saved here (%s)." % (name, key, error))
+                    continue
+                self.keys[name][key] = obj.pk
+            self.report.counts[name] = made + taken
+            if made:
+                self.report.notes.append("%s: %s made here, %s matched." % (name, made, taken))
+        self.load_rules()
+
+    def load_rules(self):
+        """Suggestion rules, matched on what they match and the category they suggest."""
+        sheet = fmt.BY_NAME['suggestion_rules.csv']
+        for row in self.books.sheets[sheet.name]:
+            obj = finance.SuggestionRule()
+            self.fill(obj, sheet, row, skip=('id',))
+            same = finance.SuggestionRule._base_manager.filter(
+                match_field=obj.match_field, match_mode=obj.match_mode, pattern=obj.pattern,
+                spend_category_id=obj.spend_category_id).first()
+            if same is not None:
+                obj.pk = same.pk
+            obj.save()
+        self.report.counts[sheet.name] = len(self.books.sheets[sheet.name])
+
+    # -- the rows ---------------------------------------------------------------------------------------------------------
+    def fill(self, obj, sheet, row, skip=()):
+        """Set ``obj``'s fields from one row. A column the file does not have leaves the field as it is."""
+        for col in sheet.cols:
+            if col.name in skip or col.name not in row or row[col.name] is None:
+                continue
+            field = sheet.model._meta.get_field(col.field)
+            setattr(obj, field.attname, self.value(sheet, col, field, row[col.name]))
+
+    def value(self, sheet, col, field, text):
+        """One cell, as the target has it: a value decoded, or a link followed to the target's row."""
+        if col.how == 'value':
+            if col.name == 'id':
+                return self.ids[sheet.name][_int(text)]
+            return fmt.decode(field, text)
+        if text == '':
+            return None if col.how != 'file' else ''
+        if col.how == 'row':
+            if col.to == 'multibills.csv':
+                return self.multibills.get(_int(text))
+            found = self.ids[col.to].get(_int(text))
+            if found is None and col.to != sheet.name:
+                self.report.problems.append("%s points at %s row %s, which is not in the file." % (
+                    sheet.name, col.to, text))
+            return found
+        if col.how == 'key':
+            if text not in self.keys[col.to]:
+                self.report.problems.append("%s names %r, which is not in %s." % (sheet.name, text, col.to))
+            return self.keys[col.to].get(text)
+        if col.how == 'event':
+            return self.events.get(_int(text))
+        if col.how == 'client':
+            return self.clients.get(_int(text))
+        if col.how == 'user':
+            return self.users.get(text)
+        if col.how == 'file':
+            return self.file(field, text)
+        if col.how == 'record':
+            target = fmt.BY_NAME.get(text)
+            if target is None or target.model is None:
+                return None
+            return ContentType.objects.get_for_model(target.model, for_concrete_model=False).pk
+        raise ValueError('Unknown column kind %r' % col.how)
+
+    def file(self, field, name):
+        """A stored file from the zip, saved into the target's storage, and the name it was saved under."""
+        data = self.books.stored(name)
+        if data is None:
+            if not self.options.replace and field.storage.exists(name):
+                return name
+            self.missing_files.append(name)
+            return ''
+        if not self.write_files:
+            return name
+        saved = field.storage.save(name, ContentFile(data))
+        self.saved_files.append((field.storage, saved))
+        return saved
+
+    def number(self, sheet):
+        """Give each of a sheet's rows its id here: its own where that is free, else the next free one."""
+        taken = set(sheet.model._base_manager.values_list('pk', flat=True))
+        rows = self.books.sheets[sheet.name]
+        olds = [_int(row['id']) for row in rows]
+        following = max(taken | set(olds) | {0}) + 1
+        renumbered = 0
+        for old in olds:
+            if old not in taken:
+                self.ids[sheet.name][old] = old
+            else:
+                self.ids[sheet.name][old] = following
+                following += 1
+                renumbered += 1
+        if renumbered:
+            self.report.renumbered[sheet.name] = renumbered
+
+    def load_rows(self):
+        """Every row sheet, in order, written as it is: no form's checks, and timestamps kept."""
+        self.missing_files = []
+        for name in LOADED:
+            sheet = fmt.BY_NAME[name]
+            if name == 'projects.csv':
+                self.load_projects(sheet)
+                continue
+            self.number(sheet)
+            objs, stamps = [], []
+            stamped = [f for f in sheet.model._meta.concrete_fields
+                       if getattr(f, 'auto_now', False) or getattr(f, 'auto_now_add', False)]
+            for row in self.books.sheets[name]:
+                obj = sheet.model()
+                if name == 'overrides.csv':
+                    record = fmt.BY_NAME.get(row.get('record_file', ''))
+                    if record is None or record.name not in self.ids:
+                        self.report.warnings.append("An override on %s %s was left out: that record is not "
+                                                    "imported yet." % (row.get('record_file'), row.get('record_id')))
+                        continue
+                    target = self.ids[record.name].get(_int(row['record_id']))
+                    if target is None:
+                        self.report.warnings.append("An override on %s %s was left out: that row is not in the "
+                                                    "file." % (record.name, row.get('record_id')))
+                        continue
+                    row = dict(row, record_id=str(target))
+                self.fill(obj, sheet, row)
+                objs.append(obj)
+                stamps.append({f.attname: getattr(obj, f.attname) for f in stamped
+                               if stamped and row.get(_column(sheet, f))})
+            if name == 'entries.csv':
+                objs, stamps = _refunded_first(objs, stamps)
+            for obj in objs:
+                if name == 'workday_lines.csv' and obj.compute_fingerprint() != obj.row_fingerprint:
+                    self.fingerprints += 1
+            sheet.model._base_manager.bulk_create(objs, batch_size=500)
+            for obj, stamp in zip(objs, stamps):
+                if stamp:
+                    sheet.model._base_manager.filter(pk=obj.pk).update(**stamp)
+            self.report.counts[name] = len(objs)
+        if self.fingerprints:
+            self.report.warnings.append(
+                "%s Workday lines have a different fingerprint under this lnldb's rules than they had when exported, "
+                "so uploading a Workday export with them again would not skip them." % self.fingerprints)
+        if self.missing_files:
+            self.report.warnings.append("%s receipts or kept invoices are not in the file, so their rows have none: "
+                                        "%s." % (len(self.missing_files), ', '.join(self.missing_files)))
+
+    def load_projects(self, sheet):
+        """Projects, parents first: one here with the same name under the same parent is used, the rest are made
+        (with their own id where it is free), and the tree is rebuilt."""
+        taken = set(finance.ProjectTag._base_manager.values_list('pk', flat=True))
+        rows = self.books.sheets[sheet.name]
+        following = max(taken | {_int(r['id']) or 0 for r in rows} | {0}) + 1
+        made = []
+        for row in rows:
+            old = _int(row['id'])
+            parent = self.ids[sheet.name].get(_int(row['parent'])) if row.get('parent') else None
+            same = finance.ProjectTag._base_manager.filter(name=row['name'], parent_id=parent).first()
+            if same is not None:
+                self.ids[sheet.name][old] = same.pk
+                continue
+            if old in taken:
+                self.ids[sheet.name][old], following = following, following + 1
+                self.report.renumbered[sheet.name] = self.report.renumbered.get(sheet.name, 0) + 1
+            else:
+                self.ids[sheet.name][old] = old
+            obj = finance.ProjectTag(pk=self.ids[sheet.name][old], lft=0, rght=0, tree_id=0, level=0, parent_id=parent)
+            self.fill(obj, sheet, row, skip=('id', 'parent'))
+            stamp = obj.created_on
+            finance.ProjectTag._base_manager.bulk_create([obj])
+            if stamp:
+                finance.ProjectTag._base_manager.filter(pk=obj.pk).update(created_on=stamp)
+            made.append(obj)
+        if made:
+            finance.ProjectTag.objects.rebuild()
+        self.report.counts[sheet.name] = len(rows)
+
+    # -- after ----------------------------------------------------------------------------------------------------------
+    def check_figures(self):
+        """The figures in totals.csv against what was loaded. Counts and sums must match; Balances are reported."""
+        wanted = {(r['figure'], r['of']): r['value'] for r in self.books.totals}
+        if not wanted:
+            return
+        back = {new: old for old, new in self.ids['funding_request_lines.csv'].items()}
+        now = {}
+        for name in LOADED:
+            # Only the rows this import wrote: the target may have rows of its own, such as overrides on its bills.
+            sheet = fmt.BY_NAME[name]
+            rows = sheet.model._base_manager.filter(pk__in=list(self.ids[name].values()))
+            now[('rows', name)] = str(rows.count())
+            for column in sheet.sums:
+                field = sheet.model._meta.get_field(next(c.field for c in sheet.cols if c.name == column))
+                total = rows.aggregate(total=Sum(field.attname))['total'] or Decimal(0)
+                now[('sum of %s' % column, name)] = fmt.encode(field, Decimal(total))
+        by_fund, by_line, by_year = defaultdict(Decimal), defaultdict(Decimal), defaultdict(Decimal)
+        for amount, slug, line, day in finance.ParsedTransaction._base_manager.filter(
+                pk__in=list(self.ids['entries.csv'].values())).values_list(
+                'amount', 'fund_source__slug', 'fr_line_target_id', 'effective_date'):
+            by_fund[slug or ''] += amount
+            if line:
+                by_line[back.get(line, line)] += amount
+            by_year[fiscal_year_for(day)] += amount
+        now.update({('entries by fund', k): fmt.encode(None, v) for k, v in by_fund.items()})
+        now.update({('entries by funding request line', str(k)): fmt.encode(None, v) for k, v in by_line.items()})
+        now.update({('entries by fiscal year', str(k)): fmt.encode(None, v) for k, v in by_year.items()})
+        for key, value in sorted(wanted.items()):
+            figure, of = key
+            gated = (figure in ('rows',) or figure.startswith('sum of ')) and of in LOADED or \
+                figure.startswith('entries by ')
+            if gated and not _same_figure(now.get(key, '0'), value):
+                self.report.figures.append({'figure': figure, 'of': of, 'file': value, 'here': now.get(key, '')})
+        for key in sorted(set(now) - set(wanted)):
+            if key[0].startswith('entries by') and not _same_figure(now[key], '0'):
+                self.report.figures.append({'figure': key[0], 'of': key[1], 'file': '', 'here': now[key]})
+        if self.report.figures:
+            self.report.problems.append("The figures loaded differ from the file's totals.csv (listed below), so "
+                                        "nothing was kept.")
+        self.compare_balances(wanted)
+
+    def compare_balances(self, wanted):
+        """This year's Balances as the file had them, against what they come to here. Reported, never a stop: they
+        depend on which events are paid, and the bills are the target's own."""
+        from finance import balances
+        years = {figure for figure, _ in wanted if figure.startswith('balances FY')}
+        for label in sorted(years):
+            try:
+                snapshot = balances.snapshot(balances.statement(int(label[len('balances FY'):])))
+            except Exception as error:  # Reported, not raised: the figures are for reading.
+                self.report.balances.append({'what': label, 'file': '', 'here': 'could not be worked out (%s)' % error})
+                continue
+            here = {}
+            for code, figures in snapshot['accounts'].items():
+                for what in ('opening_cash', 'cash', 'unfiled'):
+                    here['%s %s' % (code, what)] = figures[what] or ''
+                for fund, value in figures['funds'].items():
+                    here['%s fund %s' % (code, fund)] = value or ''
+            for (figure, of), value in sorted(wanted.items()):
+                if figure == label and here.get(of, '') != value:
+                    self.report.balances.append({'what': '%s, %s' % (label, of), 'file': value,
+                                                 'here': here.get(of, '')})
+
+    def run(self):
+        self.fingerprints = 0
+        self.check_empty()
+        self.match_people()
+        self.match_events()
+        self.match_clients()
+        self.match_multibills()
+        if not self.report.ok:
+            return
+        self.load_reference()
+        if not self.report.ok:
+            return
+        self.load_rows()
+        if not self.report.ok:
+            return
+        self.check_figures()
+        if any(self.books.sheets[name] for name in BILLING):
+            self.report.notes.append("Bills, multi-bills and what billing wrote on events are not imported yet; the "
+                                     "ones here are kept as they are.")
+
+
+def _int(text):
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _refunded_first(objs, stamps):
+    """Entries in an order where each refund comes after the entry it refunds, which MySQL checks row by row."""
+    pairs = list(zip(objs, stamps))
+    placed, ordered = set(), []
+    while pairs:
+        ready = [p for p in pairs if p[0].refund_of_id is None or p[0].refund_of_id in placed
+                 or p[0].refund_of_id not in {q[0].pk for q in pairs}]
+        if not ready:  # A loop of refunds cannot be saved anywhere; let the database say so.
+            ready = pairs
+        ordered += ready
+        placed |= {p[0].pk for p in ready}
+        pairs = [p for p in pairs if p not in ready]
+    return [p[0] for p in ordered], [p[1] for p in ordered]
+
+
+def _same_figure(here, there):
+    """Whether two figures are the same number, however each is written (``0`` and ``0.00`` are)."""
+    try:
+        return Decimal(here or '0') == Decimal(there or '0')
+    except ArithmeticError:
+        return here == there
+
+
+def _column(sheet, field):
+    """The column a model field is written in, or None."""
+    return next((c.name for c in sheet.cols if c.field in (field.name, field.attname)), None)
+
+
+def check(fileobj, options):
+    """Everything an import would do, rolled back: the report says what it found."""
+    return _run(fileobj, options)[0]
+
+
+def load(fileobj, options, by=None, file_name=''):
+    """
+    Import the books file, if the check finds nothing that stops it. Returns the report and the log row, which is None
+    when nothing was kept.
+    """
+    return _run(fileobj, options, keep={'by': by, 'file_name': file_name or 'books.zip'})
+
+
+def _run(fileobj, options, keep=None):
+    """Run the loader in one transaction. Without ``keep`` it is a check, and always rolled back; with it, an import
+    that keeps everything and logs itself, unless it found a problem."""
+    from django.conf import settings
+    report = Report()
+    books = BooksFile(fileobj, report)
+    if books.manifest is None:
+        return report, None
+    loader = Loader(books, options, report)
+    loader.write_files = keep is not None
+    log = None
+    try:
+        with transaction.atomic():
+            loader.run()
+            if keep is None or not report.ok:
+                raise RolledBack()
+            log = BooksTransfer.objects.create(
+                direction=BooksTransfer.IMPORT, sha256=books.sha256, format_version=books.manifest['format_version'],
+                release=settings.GIT_RELEASE[:64], with_files=bool(books.manifest.get('with_files')),
+                counts=report.counts, report=report.as_json(), decisions=options.as_json(), **keep)
+    except RolledBack:
+        for storage, name in loader.saved_files:
+            storage.delete(name)
+    return report, log
+
+
+# -- the upload, between the check page and the import ----------------------------------------------------------------
+
+def stage(upload):
+    """Keep an upload in private storage under an unguessable name, and return that name. Older ones are cleared."""
+    purge_staged()
+    name = '%s/%s-%s.zip' % (STAGING_DIR, timezone.now().astimezone(datetime.timezone.utc).strftime('%Y%m%d%H%M%S'),
+                             get_random_string(24))
+    upload.seek(0)
+    return private_storage().save(name, ContentFile(upload.read()))
+
+
+def staged(token):
+    """The staged upload as a file, or None if it is not one of ours or has gone."""
+    if not token or not token.startswith(STAGING_DIR + '/') or '..' in token or not private_storage().exists(token):
+        return None
+    with private_storage().open(token, 'rb') as f:
+        return io.BytesIO(f.read())
+
+
+def discard(token):
+    if token and token.startswith(STAGING_DIR + '/') and '..' not in token:
+        try:
+            private_storage().delete(token)
+        except (OSError, NotImplementedError):
+            pass
+
+
+def purge_staged(now=None):
+    """Delete uploads left more than a day."""
+    now = now or timezone.now()
+    try:
+        _dirs, files = private_storage().listdir(STAGING_DIR)
+    except (OSError, NotImplementedError, FileNotFoundError):
+        return
+    for name in files:
+        try:
+            made = datetime.datetime.strptime(name[:14], '%Y%m%d%H%M%S').replace(tzinfo=datetime.timezone.utc)
+        except ValueError:
+            continue
+        if (now - made).total_seconds() > STAGING_HOURS * 3600:
+            discard('%s/%s' % (STAGING_DIR, name))
+

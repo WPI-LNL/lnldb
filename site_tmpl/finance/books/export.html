@@ -1,13 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% comment %} Export the books file (finance/admin.py, BooksTransferAdmin.export_view; finance/books/export.py). {% endcomment %}
-{% block breadcrumbs %}
-<div class="breadcrumbs">
-  <a href="{% url 'admin:index' %}">Home</a>
-  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
-  &rsaquo; <a href="{% url 'admin:finance_bookstransfer_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
-  &rsaquo; Export the books
-</div>
-{% endblock %}
+{% block breadcrumbs %}{% include 'finance/books/_crumbs.html' %}{% endblock %}
 {% block content %}
 <div id="content-main">
   <p>The books file is a zip of CSV files: every entry, Workday line, funding request, encumbrance, bill and

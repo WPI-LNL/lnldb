@@ -1,0 +1,61 @@
+figure,of,value
+rows,settings.csv,1
+rows,accounts.csv,2
+rows,spend_categories.csv,13
+rows,funds.csv,4
+rows,revenue_sources.csv,7
+rows,service_colours.csv,0
+rows,column_aliases.csv,0
+rows,suggestion_rules.csv,73
+rows,projects.csv,0
+rows,funding_requests.csv,0
+rows,budget_categories.csv,0
+rows,funding_request_lines.csv,0
+sum of amount_requested,funding_request_lines.csv,0
+sum of amount_awarded,funding_request_lines.csv,0
+rows,workday_lines.csv,3
+sum of net_amount,workday_lines.csv,90.00
+rows,purchase_orders.csv,0
+sum of total,purchase_orders.csv,0
+rows,purchase_order_lines.csv,0
+sum of obligation,purchase_order_lines.csv,0
+sum of invoiced,purchase_order_lines.csv,0
+rows,encumbrances.csv,0
+rows,entries.csv,3
+sum of amount,entries.csv,90.00
+rows,checkpoints.csv,0
+sum of balance,checkpoints.csv,0
+rows,year_closes.csv,0
+rows,transfers.csv,0
+sum of amount,transfers.csv,0
+rows,bills.csv,1
+sum of amount,bills.csv,120.00
+rows,multibills.csv,1
+sum of amount,multibills.csv,300.00
+rows,multibill_events.csv,1
+rows,multibill_charges.csv,0
+rows,bill_emails.csv,1
+rows,bill_email_people.csv,1
+rows,bill_email_clients.csv,1
+rows,multibill_emails.csv,0
+rows,multibill_email_people.csv,0
+rows,multibill_email_clients.csv,0
+rows,no_bill_needed.csv,0
+rows,overrides.csv,1
+rows,event_billing.csv,1
+rows,event_frozen_prices.csv,0
+rows,events.csv,1
+rows,clients.csv,1
+rows,people.csv,1
+entries by fund,legacy,90.00
+entries by fiscal year,2027,90.00
+balances FY2027,226-AG opening_cash,
+balances FY2027,226-AG cash,
+balances FY2027,226-AG unfiled,0.00
+balances FY2027,226-AG fund Legacy,
+balances FY2027,226-AG fund SGA Budget,0.00
+balances FY2027,226-AG fund SGA Funding Request,0.00
+balances FY2027,315-AG opening_cash,
+balances FY2027,315-AG cash,
+balances FY2027,315-AG unfiled,0.00
+balances FY2027,315-AG fund SGA Mandatory Transfer,

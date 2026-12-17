@@ -1,6 +1,6 @@
 # Plan: export and import the finance books
 
-Asked 2026-12-11. Status: **Phase 1 (format and export) built 2026-12-16, waiting for review.**
+Asked 2026-12-11. Status: **Phases 1 (format and export) and 2 (import the ledger) built 2026-12-16, waiting for review.**
 
 ## What was asked
 
@@ -247,3 +247,12 @@ What this changes:
   - **`totals.csv` takes this fiscal year's Balances**, as `balances.snapshot` reduces them (cash, unfiled and each fund, per account). If Balances cannot be worked out the export still runs, and the file says so.
   - **History is left for Phase 3**, as planned; the export option for it comes then.
   - The README and the manifest list any stored file that was named but not found, and the export goes on.
+- 2026-12-16: **Phase 2 built.** `finance/books/load.py` (read and check the file, match, load, check the figures, all in one transaction; `check` rolls back), `finance/books/upgrades.py` (no steps yet), the admin's *Import a books file* (upload, check page with the choices, import; superuser with `transfer_books`), `manage.py finance_books check` and `import`, the kept file `finance/tests/books/v1/` (invented data; `.gitattributes` keeps its bytes), tests (`test_books_import.py`: round trip byte for byte, empty books and replacing, every way of matching and its way through, a newer or broken file, changed and unknown columns, figures that roll back, renumbering, refund order, the admin and the command, the kept file), also run on MariaDB 10.5. Rehearsed on the real books: the Treasurer's export, checked and imported into a copy of the development database (replacing its books) in under a second, and exported again: every ledger file came back byte for byte the same; only bills, what billing wrote on events and the Balances totals differed, from the one bill the laptop marked paid that the copy has not (Phase 4). Decided while building, for review:
+  - **A multi-bill an entry links to must already be the target's** (same id, name, date and amount) until Phase 4 imports bills. One entry on the real books links to one, and it matched.
+  - **The figures are counted over the rows the import wrote**, not whole tables, since the target may keep rows of its own (overrides on its bills).
+  - **Projects are matched by name under the same parent**, like reference data, since they are not part of "empty books".
+  - **Suggestion rules are matched on what they match and suggest**; they have no slug.
+  - **A check honours *Replace the books* without the typed words**, since it writes nothing; only the import asks for them.
+  - **The upload page cannot state the web server's size limit**: Django sets none and the server's own is not recorded in the repository. It says what to do when an upload is refused (the command). Record the limit in `docs/develop/deploy.rst` when the development server is set up (`deploy.md`, Stage 2).
+  - **A receipt the file left out** leaves its row with none, listed, unless the target already has that file and is not being replaced.
+  - **Replacing deletes refunds before what they refund**: blanking `refund_of` first breaks the database's own check that a positive entry with a spend category is a refund.

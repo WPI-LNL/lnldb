@@ -1,0 +1,14 @@
+slug,name,sort_order,is_active,color,description,is_event_passthrough
+adjustments,Adjustments,10,true,#8CD17D,"Only for mis-billed lines and for making the books balance. Nothing was really bought, so anything filed here is a correction of something that was.",false
+club_operations,Club Operations,8,true,#79706E,"Running the club rather than running a show: printing, marketing, recruiting, internal events, gifts, travel, office supplies and the like.",false
+consumables,Consumables,3,true,#4E79A7,"Stock that gets used up: tape, gel, batteries, cable ties, lamps.",false
+equipment_capital,Equipment - Capital,0,true,#E15759,Gear expensive enough to be carried as an asset rather than written off in the year it was bought.,false
+equipment_noncapital,Equipment - Non Capital,1,true,#FF9D9A,Ordinary gear purchases: everything bought outright and expensed this year.,false
+event_other,Event - Other,12,true,#A0CBE8,Use for costs billed to an event.,false
+event_subrental,Event - Sub-Rental,11,true,#76B7B2,"Gear hired in for one show and charged straight on to that show. Filled in automatically when an expense names the event it was incurred for, because the linked event already says everything a category could.",true
+film_rights,Films Expenses,6,true,#B07AA1,"The cost of running a film: the rights, getting the print here and back again, and the popcorn and posters that go with it.",false
+food,Food,4,true,#F1CE63,,false
+merch,Merch,7,true,#FABFD2,Crew apparel and anything sold or given away.,false
+repairs,Maintenance and Repair,2,true,#F28E2B,"Putting existing gear back into service, and the servicing that keeps it there.",false
+safety,Safety and Inspections,9,true,#86BCB6,"Keeping people safe and proving it: PPE, first aid, and the chain motor and rigging inspections that have to happen on a schedule.",false
+software,Software and Subscriptions,5,true,#59A14F,Licences and anything billed on a recurring basis.,false

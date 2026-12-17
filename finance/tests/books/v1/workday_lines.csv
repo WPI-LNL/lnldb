@@ -1,0 +1,4 @@
+id,operational_transaction,accounting_date,net_amount,supplier,employee,memo,worktags,fingerprint,fingerprint_ordinal,imported_on,imported_by,source_file
+1,Internal Service Delivery: 1,2026-10-20,120.00,,,Lens and Lights services,{},68a14e68fb9a7b1ac35097d7991a84ed314d36978913ae9c9e7e57affad4651b,1,2026-12-17T01:40:45.064616Z,ttreasurer,
+2,Supplier Invoice: 2,2026-10-02,-40.00,,,"Gaffer tape, consumables",{},e11559f91adbf46bc6920ccd1f2336cd816304f504e72d3bcfbc5eae6b537696,1,2026-12-17T01:40:45.065220Z,,
+3,Supplier Invoice: 3,2026-10-09,10.00,,,Gaffer tape returned,{},cfec64a0713cdc4cc47848460fcdf0b737dd779a264ab7fd640d86ac110f3dd6,1,2026-12-17T01:40:45.066871Z,,

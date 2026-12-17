@@ -1,0 +1,5 @@
+slug,name,sort_order,is_active,description,workday_fund_codes,draws_on,is_default,behaviour,account,workday_tracking_values
+legacy,Legacy,2,true,LNL's own money: event billing and everything else LNL earns. Carries forward from one year to the next.,"220, 250, 500, 120",,true,carries,226-AG,Student Org Legacy Funds
+sga_budget,SGA Budget,1,true,The annual SGA budget. Deposited before the year's spending; whatever is unspent on June 30 goes back to SGA.,,budget,false,returns,226-AG,SGA Budget
+sga_fr,SGA Funding Request,0,true,"Out-of-cycle SGA funding requests. LNL spends first and SGA reimburses what was actually spent, so the balance is negative until SGA pays.",,request,false,reimbursed,226-AG,SGA Funding Request
+sga_mandatory,SGA Mandatory Transfer,3,true,"Projection's yearly SGA mandatory transfer into 315-AG. Deposited automatically, and carries forward.",,,false,carries,315-AG,

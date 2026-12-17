@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% comment %} What importing a books file would do, and the choices before importing it (finance/admin.py, BooksTransferAdmin.import_view). {% endcomment %}
+{% block breadcrumbs %}{% include 'finance/books/_crumbs.html' %}{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% if report.manifest %}
+    <p>Exported {{ report.manifest.exported_at }}{% if report.manifest.exported_by %} by {{ report.manifest.exported_by }}{% endif %},
+      by lnldb {{ report.manifest.lnldb_release|slice:":7" }}, books format {{ report.manifest.format_version }}.
+      {% if not report.manifest.with_files %}Receipts were left out of it.{% endif %}</p>
+  {% endif %}
+  {% if report.ok %}<p><strong>Nothing stops this import.</strong> Nothing has been changed yet.</p>{% endif %}
+  {% include 'finance/books/_report.html' %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="name" value="{{ name }}">
+    <fieldset class="module aligned">
+      <h2>Choices</h2>
+      {% for field in form %}
+        <div class="fieldBox">
+          {{ field.errors }}
+          {% if field.name == 'confirm' %}<label for="{{ field.id_for_label }}">{{ field.label }}: <code>{{ replace_words }}</code></label>
+          {% else %}{{ field.label_tag }}{% endif %}
+          {{ field }}
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+      {% if report.ok %}<button type="submit" name="action" value="import" class="button default">Import</button>{% endif %}
+      <button type="submit" name="action" value="check" class="button">Check again with these choices</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

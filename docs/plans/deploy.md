@@ -23,6 +23,7 @@ Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term 
 
 ## Stage 2: on the development server
 - Set the server up like production: SSO, email, cron, the static website, private files.
+- Record the web server's upload size limit in `docs/develop/deploy.rst`: the books import page should say it (`finance-books-transfer.md`, Phase 2).
 - Test everything there. Out of this comes the list of what is edited or checked by hand on the day of the deploy (below).
 
 ## Before the deploy

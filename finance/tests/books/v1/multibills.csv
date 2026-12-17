@@ -1,0 +1,2 @@
+id,name,description,client,attach_event_invoices,date_billed,amount,date_paid,paid_note,sent_on,sent_note,worktag_charged,fund_charged,worktag_entered_on,isd_number,isd_amount,isd_entered_on,isd_entered_by
+1,Fall films,,1,false,2026-09-20,300.00,,,,,,,,,,,
