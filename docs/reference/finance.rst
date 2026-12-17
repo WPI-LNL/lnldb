@@ -403,6 +403,8 @@ Migration                                   What it does
                                             ``transfer_books`` permission; see *The books file*
 ``0017_officers_transfer_books``            Gives the Officer group ``transfer_books`` on a
                                             database that already has the group
+``0018_help_text_wording``                  Help texts and rule choices reworded; no change to
+                                            the tables
 ==========================================  ======================================================
 
 Tables and seed rows are kept in separate files because production runs on

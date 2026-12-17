@@ -237,7 +237,7 @@ def review(request, id):
             elif free:
                 messages.info(request, "Reviewed. It comes to $0, so it needs no bill and will close by itself once it's over.")
             elif event.kind.billable:
-                messages.info(request, 'Event has been reviewed and is ready for billing!')
+                messages.info(request, 'Reviewed. It is ready for billing.')
             else:
                 messages.info(request, "Reviewed. It isn't billed, so it will close by itself once it's over.")
         return _detail(event, '#billing')

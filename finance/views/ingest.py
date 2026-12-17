@@ -196,7 +196,7 @@ def _guarding_match(txn):
 def _report_import(request, result, dry_run=False):
     """ Turn an :class:`ImportResult` into the banner messages for the queue. """
     if dry_run:
-        messages.info(request, "Preview only — nothing was saved. %s" % result.summary())
+        messages.info(request, "Preview only: nothing was saved. %s" % result.summary())
     elif result.created_count:
         messages.success(request, result.summary())
     else:
@@ -439,7 +439,7 @@ def upload_confirm(request):
     if request.POST.get('cancel'):
         _clear_staged(request)
         _clear_staged_orders(request)
-        messages.info(request, "Import cancelled — nothing was added.")
+        messages.info(request, "Import cancelled. Nothing was added.")
         return HttpResponseRedirect(redirect_to)
 
     handle = read_staged(staged.get('token'))
@@ -929,8 +929,8 @@ def encumbrance(request, pk=None):
         total = abs(sum((money(line.amount) for line in lines), ZERO))
         messages.success(
             request,
-            "Encumbered %s%s. %s Pending until the matching Workday line is imported — "
-            "that line will then offer it under “Already encumbered?” in the queue."
+            "Encumbered %s%s. %s Pending until the matching Workday line is imported. "
+            "That line will then offer it under “Already encumbered?” in the queue."
             % (dollars(total), " across %s lines" % len(lines) if len(lines) > 1 else "",
                "It stays"))
         if saved_past(written):
@@ -1047,7 +1047,7 @@ def _draw_message(txn, entry, reserved, drawn, exhausted, settled):
     if exhausted:
         message = "%s %s an encumbrance of %s." % (txn.reference, verb, dollars(estimate))
     else:
-        message = ("%s %s %s of a %s encumbrance — %s stays encumbered."
+        message = ("%s %s %s of a %s encumbrance, and %s stays encumbered."
                    % (txn.reference, verb, dollars(took), dollars(estimate),
                       dollars(estimate - took)))
 
@@ -1367,7 +1367,7 @@ def match_encumbrance(request, pk):
     if entry is None:
         # Nearly always two people working the queue at once: the row was on
         # screen when the page rendered and matched by someone else since.
-        return fail("That encumbrance is no longer pending — it may have been matched or "
+        return fail("That encumbrance is no longer pending. It may have been matched or "
                     "deleted already. Reload the queue and try again.", status=409)
 
     remaining = txn.unallocated_amount
@@ -1601,7 +1601,7 @@ def unreconcile(request, pk):
     try:
         with transaction.atomic(), reversion.create_revision():
             reversion.set_user(request.user)
-            reversion.set_comment("Settling undone — entries removed")
+            reversion.set_comment("Settling undone: entries removed")
             for entry in slices:
                 if entry.encumbrance_id is None:
                     # A supplier's credit that put money back on its bill's
@@ -1704,7 +1704,7 @@ def bulk_reconcile(request):
     if revenue:
         messages.warning(
             request,
-            "%s revenue line%s skipped — money coming in is linked to an event or a "
+            "%s revenue line%s skipped: money coming in is linked to an event or a "
             "revenue type, which is a different question from a fund. Settle %s on "
             "%s own row."
             % (len(revenue), '' if len(revenue) == 1 else 's',
@@ -1859,7 +1859,7 @@ def bulk_match_encumbrance(request):
     revenue = [t for t in lines if t.net_amount > 0]
     if revenue:
         messages.warning(
-            request, "%s revenue line%s skipped — an encumbrance is for money going out."
+            request, "%s revenue line%s skipped: an encumbrance is for money going out."
             % (len(revenue), '' if len(revenue) == 1 else 's'))
     lines = [t for t in lines if t.net_amount < 0 and t.unallocated_amount]
 

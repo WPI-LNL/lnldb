@@ -60,7 +60,7 @@
                     <div class="alert alert-warning">
                         The requests add up to {{ receivables.owed|money }}{% if receivables.overpaid %} owed less {{ receivables.overpaid|money }} overpaid{% endif %},
                         but the funding-request fund on the <a href="{% url 'finance:balances' %}">balance page</a>
-                        says SGA owes {{ receivables.fund_owed|money }} &mdash; {{ receivables.difference|abs_value|money }} apart.
+                        says SGA owes {{ receivables.fund_owed|money }}, {{ receivables.difference|abs_value|money }} apart.
                         That is usually an opening balance entered on one side only (a request's
                         &ldquo;owed by SGA when the books started&rdquo;, or the fund's opening split), or a
                         year-end write-off, which moves the fund but not the request.

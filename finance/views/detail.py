@@ -238,18 +238,18 @@ def transaction_detail(request, pk):
                 # has the ones it had before this save.
                 txn.refresh_from_db()
                 txn.settle()
-                messages.success(request, "Split saved and settled — the entries add up to the "
+                messages.success(request, "Split saved and settled. The entries add up to the "
                                           "line, so it has left the queue.")
             elif not txn.slices.filter(status=TransactionStatus.PENDING).exists():
-                messages.success(request, "Split saved — the entries add up to the line, and it "
+                messages.success(request, "Split saved. The entries add up to the line, and it "
                                           "stays settled.")
             elif was_settled:
-                messages.success(request, "Split saved — the entries add up to the line. The "
+                messages.success(request, "Split saved. The entries add up to the line. The "
                                           "entries that were settled stay settled; the rest stay "
                                           "in the queue as Pending until someone who can settle "
                                           "the line clicks Mark settled.")
             else:
-                messages.success(request, "Split saved — the entries add up to the line. It "
+                messages.success(request, "Split saved. The entries add up to the line. It "
                                           "stays in the queue as Pending until someone who can "
                                           "settle it clicks Mark settled.")
             if restored:

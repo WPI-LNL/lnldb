@@ -87,7 +87,7 @@ class Command(BaseCommand):
             slices = list(ParsedTransaction.objects.filter(parent_transaction=txn))
             self.stdout.write(
                 "#%s %s %s %s\n"
-                "    fund reads %r -- misaligned\n"
+                "    fund reads %r, misaligned\n"
                 "    replaced by #%s, correctly parsed from %r\n"
                 "    %s slice(s) to move: %s\n"
                 % (txn.pk, txn.accounting_date, txn.payee, txn.net_amount,
@@ -98,14 +98,14 @@ class Command(BaseCommand):
         for txn, _ in orphans:
             self.stdout.write(self.style.WARNING(
                 "#%s %s %s %s\n"
-                "    fund reads %r -- misaligned, but nothing has replaced it.\n"
+                "    fund reads %r, misaligned, but nothing has replaced it.\n"
                 "    Re-import the export it came from (%r), then run this again.\n"
                 % (txn.pk, txn.accounting_date, txn.payee, txn.net_amount,
                    txn.worktag('fund'), txn.source_file)))
 
         if not options['apply']:
             self.stdout.write(self.style.NOTICE(
-                "Dry run -- nothing changed. Re-run with --apply to carry it out."))
+                "Dry run: nothing changed. Re-run with --apply to carry it out."))
             return
 
         with transaction.atomic():

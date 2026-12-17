@@ -281,7 +281,7 @@ class FinanceSettings(models.Model):
     fiscal_year_start_month = models.PositiveSmallIntegerField(
         choices=MONTH_CHOICES, default=7, verbose_name="Fiscal year starts in",
         help_text="WPI's runs July–June, so FY26 is Jul 2025 – Jun 2026 and is named for "
-                  "the year it ends in. Changing this re-files every transaction ever "
+                  "the year it ends in. Changing this moves every transaction ever "
                   "recorded into different fiscal years, so change it only if the "
                   "institution genuinely moves its year.")
     student_org_workday_fund = models.PositiveIntegerField(
@@ -609,7 +609,7 @@ def line_charge_problem(fund, line, paying_back=False):
         return None
     word = LINE_WORDS.get(kind, 'line')
     if not draws:
-        return ("%s is a %s, and only a fund that draws on %s can be charged to one — %s does "
+        return ("%s is a %s, and only a fund that draws on %s can be charged to one, and %s does "
                 "not. Change the fund, or clear this." % (
                     line.label, word, DrawsOn(kind).label.lower(), fund or "no fund"))
     return ("%s is a %s, but %s is charged to %ss. Pick a %s, or change the fund."
@@ -845,8 +845,8 @@ class SpendCategory(Vocabulary):
         default=False, verbose_name="Use for costs billed to an event",
         help_text="The category an expense gets when it names the event it was "
                   "incurred for, such as a sub-rental hired for one show and passed straight "
-                  "through. Filled in automatically so the Treasurer does not have to "
-                  "pick a category that says nothing the linked event does not.")
+                  "through. Filled in automatically, since the linked event already says "
+                  "what the money was for.")
 
     class Meta(Vocabulary.Meta):
         abstract = False
@@ -875,10 +875,8 @@ class FundSource(Vocabulary):
     is_default = models.BooleanField(
         default=False, verbose_name="Fill this in when nothing else says",
         help_text="The fund an expense is filled in with when neither the memo nor the "
-                  "Fund worktag identifies one. This is a stated default, not a reading of "
-                  "the export, and the queue labels it as such -- but leaving the one "
-                  "required box on every row blank is what made settling a typing job. "
-                  "Tick it on exactly one fund.")
+                  "Fund worktag identifies one. The queue marks it as a default, so it gets "
+                  "checked. Tick it on exactly one fund.")
     behaviour = models.CharField(
         max_length=16, choices=FundBehaviour.choices, default=FundBehaviour.CARRIES,
         verbose_name="At year end",
@@ -1147,13 +1145,14 @@ class PartitionCode(models.Model):
     is_projection = models.BooleanField(
         default=False, verbose_name="Projection side",
         help_text="Checked: money on this code is Projection spending unless told "
-                  "otherwise. Unchecked: Event Production unless told otherwise. This is "
-                  "the starting position, not a rule -- see the field below.")
+                  "otherwise. Unchecked: Event Production unless told otherwise. An entry "
+                  "can still be counted on the other side; the field below says when "
+                  "that needs a reason.")
     crossing_requires_reason = models.BooleanField(
         default=False, verbose_name="Counting it on the other side needs an explanation",
-        help_text="Off: moving money off this side is allowed and merely shows a warning, "
-                  "which is right for the main account -- a Projection purchase paid out of "
-                  "it and reimbursed by SGA is normal. On: it is still allowed, but the "
+        help_text="Off: moving money off this side is allowed and only shows a warning. "
+                  "That is right for the main account, where a Projection purchase paid out "
+                  "of it and reimbursed by SGA is normal. On: it is still allowed, but the "
                   "entry cannot be saved without saying why. Turn this on for the account "
                   "SGA funds for Projection directly.")
     worktag = models.CharField(
@@ -1320,10 +1319,10 @@ class SuggestionRule(models.Model):
     WORD = 'word'
 
     MODE_CHOICES = (
-        (EXACT, 'Is exactly — the whole value, e.g. "Rent - Equipment"'),
-        (STARTS, 'Starts with — e.g. the account number 71100'),
-        (CONTAINS, 'Contains — a guess about wording'),
-        (WORD, 'Contains the whole word — a guess about wording'),
+        (EXACT, 'Is exactly: the whole value, such as "Rent - Equipment"'),
+        (STARTS, 'Starts with (such as the account number 71100)'),
+        (CONTAINS, 'Contains: a guess about wording'),
+        (WORD, 'Contains the whole word: a guess about wording'),
     )
 
     # A code Workday assigned is a fact about the line; a word found inside
@@ -1332,9 +1331,9 @@ class SuggestionRule(models.Model):
     LOOKUP_MODES = (EXACT, STARTS)
 
     CONFIDENCE_CHOICES = (
-        ('high', 'High — pre-select it confidently'),
+        ('high', 'High: pre-select it'),
         ('medium', 'Medium'),
-        ('low', 'Low — offer it as a guess'),
+        ('low', 'Low: offer it as a guess'),
     )
 
     match_field = models.CharField(
@@ -1809,7 +1808,7 @@ class FundingRequest(models.Model):
         max_length=64, blank=True, verbose_name="SGA reference #",
         help_text="As SGA numbers it: the body that approved it (A for Appropriations "
                   "Committee, F for Financial Board, S for Senate, E for Exec), the fiscal "
-                  "year, and the request's number -- e.g. A.27.16. When SGA's number came "
+                  "year, and the request's number, such as A.27.16. When SGA's number came "
                   "with ? for the letter, enter it that way.")
     fiscal_year = models.PositiveIntegerField(default=current_fiscal_year, db_index=True)
     date_submitted = models.DateField(null=True, blank=True)
@@ -2690,7 +2689,7 @@ class WorkdayTransaction(AccountLine, models.Model):
         max_length=128, blank=True, db_index=True, verbose_name="Operational Transaction",
         help_text="Workday's reference for the document this line belongs to. One invoice "
                   "covers many lines, and journal entries carry none at all, so this is a "
-                  "grouping label -- not an identifier.")
+                  "grouping label, not an identifier.")
     accounting_date = models.DateField(db_index=True)
     net_amount = models.DecimalField(
         max_digits=12, decimal_places=2, verbose_name="Net amount",
@@ -3947,7 +3946,7 @@ class ParsedTransaction(models.Model):
                 check(errors, 'funding_request', self, 'payment-wrong-fund', (
                     "Only money in a fund that draws on %ss is normally SGA's payment for "
                     "one%s. Change the fund, or clear this, unless SGA really paid it that way."
-                    % (word, " -- %s does not" % fund if fund is not None else "")),
+                    % (word, ", and %s does not" % fund if fund is not None else "")),
                     fingerprint='%s|%s' % (payment_for.pk, fund.pk if fund is not None else ''))
             elif self.parent_transaction_id is None:
                 errors['funding_request'] = (
@@ -3978,7 +3977,7 @@ class ParsedTransaction(models.Model):
             else:
                 errors['audit_explanation'] = (
                     "This is %s money being counted as %s spending. That is allowed, but say "
-                    "why here -- %s is funded by SGA for Projection, so money leaving that "
+                    "why here: %s is funded by SGA for Projection, so money leaving that "
                     "side has to be explained." % (
                         parent.partition_code_label,
                         "Projection" if self.is_projection else "Event Production",

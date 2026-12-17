@@ -675,7 +675,7 @@
                                                 {% if email.sent_at %}
                                                     {{ email.sent_at }}<br>
                                                 {% else %}
-                                                    <span class="bi bi-exclamation-circle" title="This shouldn't happen!"></span> Never<br>
+                                                    <span class="bi bi-exclamation-circle" title="There is no record of it being sent"></span> Never<br>
                                                 {% endif %}
                                             {% endfor %}
                                             {% if billing.sent_on %}
@@ -722,7 +722,7 @@
                                                 {% if email.sent_at %}
                                                     {{ email.sent_at }}<br>
                                                 {% else %}
-                                                    <span class="bi bi-exclamation-circle" title="This shouldn't happen!"></span> Never<br>
+                                                    <span class="bi bi-exclamation-circle" title="There is no record of it being sent"></span> Never<br>
                                                 {% endif %}
                                             {% endfor %}
                                             {% if multibilling.sent_on %}
@@ -852,7 +852,7 @@
                                                 {% if entry.parent_transaction %}{{ entry.parent_transaction.payee|default:"—" }}
                                                 {% else %}<span class="text-muted">encumbrance</span>{% endif %}
                                             </td>
-                                            <td>{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag lnl-tag-projection" title="Filed in the Projection partition">Projection</span>{% endif %}</td>
+                                            <td>{{ entry|entry_badge }}{% if entry.is_projection %} <span class="lnl-tag lnl-tag-projection" title="Counted on the Projection side">Projection</span>{% endif %}</td>
                                             <td>{{ entry|status_badge }}</td>
                                             {% if share is not None %}
                                                 <td class="num {{ share|money_class }}">{{ share|money }}</td>

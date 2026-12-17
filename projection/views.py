@@ -301,8 +301,8 @@ class PITRequest(LoginRequiredMixin, HasPermMixin, FormView):
             form.instance.projectionist = projectionist
             form.save()
             send_request_notification(form)
-            messages.add_message(self.request, messages.SUCCESS, 'You have successfully requested your next PIT. '
-                                                                 'The HP will reach out to you shortly.')
+            messages.add_message(self.request, messages.SUCCESS, 'Requested. '
+                                                                 'The Head Projectionist will be in touch.')
             return HttpResponseRedirect(reverse('projection:grid'))
 
 
@@ -336,7 +336,7 @@ def pit_complete(request, id):
         PitInstance.objects.create(projectionist=pit.projectionist, pit_level=pit.level, created_on=pit.scheduled_for)
 
     pit.delete()
-    messages.success(request, 'PIT updated successfully!')
+    messages.success(request, 'PIT saved.')
     return HttpResponseRedirect(reverse('projection:pit-schedule'))
 
 

@@ -262,7 +262,7 @@ class OrgVerificationCreate(SetFormMsgMixin, HasPermMixin, LoginRequiredMixin, C
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Org Marked as Validated", extra_tags='success')
+        messages.success(self.request, "Client billing marked as valid.", extra_tags='success')
         return super(OrgVerificationCreate, self).form_valid(form)
 
     def get_success_url(self):

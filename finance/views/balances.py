@@ -194,9 +194,9 @@ def transfer_delete(request, pk):
     transfer = get_object_or_404(FundTransfer, pk=pk)
     year = transfer.fiscal_year
     if transfer.kind != FundTransfer.TRANSFER:
-        messages.error(request, "That transfer was made by %s. Change it there." % (
-            "the opening balances page" if transfer.kind == FundTransfer.OPENING
-            else "closing FY%s -- reopen the year to take it back" % str(year)[-2:]))
+        messages.error(request, "That transfer was made by the opening balances page. Change it there."
+                       if transfer.kind == FundTransfer.OPENING else
+                       "That transfer was made by closing FY%s. Reopen the year to take it back." % str(year)[-2:])
         return HttpResponseRedirect(_balances_url(year))
     with reversion.create_revision():
         reversion.set_user(request.user)
@@ -329,7 +329,7 @@ def _year_checklist(year):
                                "Enter it below." % (account.code, date_format(last, 'M j, Y')),
                         None))
         elif at_end[0].difference:
-            out.append((False, "%s: Workday and the ledger differ by %s on %s -- lines are "
+            out.append((False, "%s: Workday and the ledger differ by %s on %s. Lines are "
                                "missing or a balance was copied wrong."
                         % (account.code, dollars(abs(at_end[0].difference)),
                            date_format(last, 'M j, Y')),

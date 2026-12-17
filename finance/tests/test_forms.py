@@ -1206,7 +1206,7 @@ class MemoRequestBeatsWorkdayTests(TestCase):
         self.assertEqual(payload['fr_line_target'].value, self.ten_foot.pk)
         self.assertEqual(payload['fr_line_target'].source, MEMO)
         self.assertEqual(payload['fr_line_target'].confidence, MEDIUM)
-        self.assertIn('check it', payload['fr_line_target'].reason)
+        self.assertIn('Check it', payload['fr_line_target'].reason)
         payload = self._payload('5 foot square truss sticks, Truss, F.26.105', 'OT-MR5')
         self.assertEqual(payload['fr_line_target'].value, self.five_foot.pk)
 

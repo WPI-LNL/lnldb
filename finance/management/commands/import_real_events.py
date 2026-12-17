@@ -282,7 +282,7 @@ class Command(BaseCommand):
         if not base:
             raise CommandError(
                 'No events.baseevent rows in that file. A complete export needs both '
-                '"events.BaseEvent" and "events.Event2019" -- dumping either one alone '
+                '"events.BaseEvent" and "events.Event2019": dumping either one alone '
                 'gives you half of each event.')
         if not extra:
             self.stdout.write(self.style.WARNING(
@@ -330,7 +330,7 @@ class Command(BaseCommand):
         malformed = len(rows) - len(usable)
         if not usable:
             self.stdout.write(self.style.WARNING(
-                'Nothing to import. If you read from the API, check the date window -- '
+                'Nothing to import. If you read from the API, check the date window: '
                 'without one it only returns upcoming events.'))
             return
 

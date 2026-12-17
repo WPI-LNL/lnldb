@@ -299,5 +299,5 @@ class OnboardingWizard(LoginRequiredMixin, SessionWizardView):
             self.request.user.carrier = contact_info['carrier']
         self.request.user.onboarded = True
         self.request.user.save()
-        messages.success(self.request, 'Success! Your profile has been updated.')
+        messages.success(self.request, 'Profile saved.')
         return HttpResponseRedirect(reverse('home'))

@@ -77,7 +77,7 @@
                         </div>
                         <div class="fin-dropzone-hint">
                             The journal export, the Purchase Order Status report, or both at once.
-                            Re-uploading the same export is safe &mdash; lines already imported
+                            Re-uploading the same export is safe: lines already imported
                             are skipped.
                         </div>
                         <div id="fin-file-name" class="fin-dropzone-file"></div>
@@ -288,7 +288,7 @@
                     {% endcomment %}
                     {% if row.needs_event %}
                         <span class="lnl-tag lnl-tag-warn"
-                              title="{% if row.is_revenue %}LNL billing -- an Internal Service Delivery -- that names no event lnldb has. Link the event so its P&amp;L counts this money.{% else %}This looks like a cost passed through to one event. Name the event under More so it counts against that show.{% endif %}">
+                              title="{% if row.is_revenue %}LNL billing (an Internal Service Delivery) that names no event lnldb has. Link the event so its P&amp;L counts this money.{% else %}This looks like a cost passed through to one event. Name the event under More so it counts against that show.{% endif %}">
                             <span class="bi bi-calendar"></span> Which event?
                         </span>
                     {% endif %}
@@ -332,7 +332,7 @@
                                     report puts exactly on a PO line: its
                                     invoice number says which it is.
                                 {% endcomment %}
-                                <option value="">Not encumbered — settle below</option>
+                                <option value="">Not encumbered: settle below</option>
                                 {% comment %}
                                     An encumbrance of several lines is offered
                                     whole, its lines indented under it; see

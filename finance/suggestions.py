@@ -588,7 +588,7 @@ def suggest_fr_line(funding_request, line, fields):
     else:
         return Suggestion(
             line.pk, MEDIUM,
-            'Memo quotes %s; "%s" points to its %s line -- check it'
+            'Memo quotes %s; "%s" points to its %s line. Check it'
             % (reference, '", "'.join(_shared_line_words(fields, line)), line.name),
             line.picker_label, source=MEMO)
     return Suggestion(line.pk, HIGH, reason, line.picker_label, source=MEMO)
@@ -815,7 +815,7 @@ def _budget_spending(txn, fields, rules):
                                  line.picker_label, source=MEMO)
         else:
             fr_line = Suggestion(
-                line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s" -- check it'
+                line.pk, MEDIUM, 'Memo quotes Request ID %s (%s), but says "%s". Check it'
                 % (number, line.name, fields.line_hint), line.picker_label, source=MEMO)
     else:
         if number:
@@ -832,7 +832,7 @@ def _budget_spending(txn, fields, rules):
             if guess is not None:
                 fr_line = Suggestion(
                     guess.pk, MEDIUM, 'Tracked to the budget; the memo\'s words point to its %s '
-                    'line -- check it' % guess.label, guess.picker_label, source=MEMO)
+                    'line. Check it' % guess.label, guess.picker_label, source=MEMO)
 
     spend_category = suggest_spend_category(
         txn, rules=rules, fr_line=line if fr_line is not None and line is not None else None,
@@ -1079,7 +1079,7 @@ def suggest_multibill(txn, linked_event=None):
         return None
     bill = candidates[0]
     return {'multibill': bill, 'source': GUESS,
-            'reason': 'A multi-bill for exactly this amount, sent %s -- check it'
+            'reason': 'A multi-bill for exactly this amount, sent %s. Check it'
                       % date_format(bill.date_billed, 'M j, Y')}
 
 
@@ -1179,7 +1179,7 @@ def suggest_spend_category(txn, rules=None, fr_line=None, fields=None, funding_r
         if awarded and rule.spend_category_id not in awarded:
             return Suggestion(
                 rule.spend_category_id, LOW,
-                '%s -- but no line of %s is awarded for it'
+                '%s, but no line of %s is awarded for it'
                 % (rule_reason(rule, txn), funding_request.reference or funding_request.name),
                 str(rule.spend_category), source=GUESS)
         return Suggestion(rule.spend_category_id, rule.confidence,
@@ -1287,14 +1287,14 @@ def suggest_fund_source(txn, funding_request=None, reference=''):
     own = own_fund_for_account(account)
     if own is not None:
         return Suggestion(own.pk, MEDIUM,
-                          "%s's own money — nothing in the export says otherwise" % account,
+                          "%s's own money: nothing in the export says otherwise" % account,
                           str(own), source=DEFAULT)
 
     fallback = default_fund_source()
     if fallback is None:
         return None
     return Suggestion(fallback.pk, MEDIUM,
-                      "LNL's stated default — nothing in the export says otherwise",
+                      "LNL's stated default: nothing in the export says otherwise",
                       str(fallback), source=DEFAULT)
 
 
@@ -1735,7 +1735,7 @@ def suggest_expense_event(txn, spend_category=None):
     score, _, event, shared = best
     return Suggestion(
         event.pk, MEDIUM,
-        'Memo shares "%s" with this event (%s) -- check it'
+        'Memo shares "%s" with this event (%s). Check it'
         % ('", "'.join(sorted(shared)), _event_day(event)),
         _event_label(event), source=GUESS)
 

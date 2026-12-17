@@ -130,7 +130,7 @@ class BillingCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Bill Created!", extra_tags='success')
+        messages.success(self.request, "Bill created.", extra_tags='success')
         return super(BillingCreate, self).form_valid(form)
 
     def get_success_url(self):
@@ -176,7 +176,7 @@ class BillingUpdate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginRequir
         return response
 
     def form_valid(self, form):
-        messages.success(self.request, "Billing Updated!", extra_tags='success')
+        messages.success(self.request, "Bill saved.", extra_tags='success')
         response = super(BillingUpdate, self).form_valid(form)
         if self.object.isd_differs:
             messages.warning(self.request, isd_now_differs(self.object))
@@ -342,7 +342,7 @@ class BillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, LoginR
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Billing Email Created!", extra_tags='success')
+        messages.success(self.request, "Bill emailed.", extra_tags='success')
         response = super(BillingEmailCreate, self).form_valid(form)
         # send the email
         i = form.instance
@@ -397,7 +397,7 @@ class MultiBillingEmailCreate(BillingPageMixin, SetFormMsgMixin, HasPermMixin, L
         return kwargs
 
     def form_valid(self, form):
-        messages.success(self.request, "Billing Email Created!", extra_tags='success')
+        messages.success(self.request, "Bill emailed.", extra_tags='success')
         # The first time the client sees it, what they see is what is saved.
         if sent_on(self.multibilling) is None and self.multibilling.recalculate() and self.multibilling.isd_differs:
             messages.warning(self.request, isd_now_differs(self.multibilling))

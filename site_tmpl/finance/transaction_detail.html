@@ -32,7 +32,7 @@
                             {% if txn.operational_transaction %}
                                 <code>{{ txn.operational_transaction }}</code>
                             {% else %}
-                                <span class="text-body-secondary">none — journal entry</span>
+                                <span class="text-body-secondary">none (a journal entry)</span>
                                 {% if txn.journal_reference %}<code>{{ txn.journal_reference }}</code>{% endif %}
                             {% endif %}
                             {% if txn.fingerprint_ordinal > 1 %}
@@ -314,7 +314,7 @@
                         <div class="lnl-check m-0">
                             <label>
                                 <input type="checkbox" name="settle_anyway" value="1">
-                                Settle anyway &mdash; this charge isn&rsquo;t that encumbrance
+                                Settle anyway: this charge isn&rsquo;t that encumbrance
                             </label>
                         </div>
                     {% endif %}

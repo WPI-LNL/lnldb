@@ -321,7 +321,7 @@ class ImportIdentityTests(TestCase):
     def test_duplicate_message_says_how_many_are_held(self):
         import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
         result = import_workday_export(upload(SUBSCRIPTION_ROW, SUBSCRIPTION_ROW))
-        self.assertIn('the ledger holds 2 identical lines',
+        self.assertIn('The ledger holds 2 identical lines',
                       [r.message for r in result.rows if r.status == 'duplicate'][-1])
 
     def test_dry_run_does_not_consume_occurrences(self):

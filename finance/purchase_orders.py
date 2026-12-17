@@ -301,7 +301,7 @@ SECTIONS = (
      "lines already encumbered whose amount Workday changed since the last upload, or that lnldb "
      "holds less for than is still to be charged. Applying one changes what is encumbered and "
      "keeps everything else about it. A line split between funds changes in proportion."),
-    (RELEASE, "Finished — release what's left",
+    (RELEASE, "Finished: release what's left",
      "lines with money still encumbered that will not be charged again: Workday has closed the "
      "purchase order, or the ledger has charged the line in full. Applying one removes what is "
      "still encumbered; what was already charged stays. Not ticked when Workday still expects "

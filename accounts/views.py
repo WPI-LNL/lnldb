@@ -82,7 +82,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
                     template_basename='emails/email_welcome'
                 )
                 email.send()
-                messages.success(self.request, "Welcome email sent")
+                messages.success(self.request, "Welcome email sent.")
 
             exec_group = Group.objects.get(name="Officer")
             if exec_group not in newgroups:
@@ -106,7 +106,7 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
             # Not done: putting new active members in the active Slack channel (and taking others out) waits for the Slack
             # integration, a long-term project (docs/plans/deploy.md).
 
-        messages.success(self.request, "Account Info Saved!", extra_tags='success')
+        messages.success(self.request, "Profile saved.", extra_tags='success')
         return super(UserUpdateView, self).form_valid(form)
 
     def get_success_url(self):
@@ -609,7 +609,7 @@ def officer_photos(request, pk=None):
         if request.POST['save'] == "Remove":
             if img is not None:
                 img.delete()
-                messages.success(request, "Your profile photo was removed successfully!", extra_tags='success')
+                messages.success(request, "Profile photo removed.", extra_tags='success')
             return HttpResponseRedirect(reverse("accounts:detail", args=[officer.pk]))
         if form.is_valid():
             form.instance.officer = officer
@@ -618,7 +618,7 @@ def officer_photos(request, pk=None):
             if officer_info:
                 officer_info.img = photo
                 officer_info.save()
-            messages.success(request, "Your profile photo was updated successfully!", extra_tags='success')
+            messages.success(request, "Profile photo saved.", extra_tags='success')
             return HttpResponseRedirect(reverse("accounts:detail", args=[officer.pk]))
         else:
             context['form'] = form

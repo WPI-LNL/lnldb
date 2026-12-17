@@ -341,7 +341,7 @@ class RefundTargetChoiceField(forms.ModelChoiceField):
         kwargs.setdefault('queryset', ParsedTransaction.objects.none())
         kwargs.setdefault('required', False)
         kwargs.setdefault('label', "Refund of")
-        kwargs.setdefault('empty_label', "Not a refund — this is money coming in")
+        kwargs.setdefault('empty_label', "Not a refund: this is money coming in")
         super(RefundTargetChoiceField, self).__init__(*args, **kwargs)
 
     def label_from_instance(self, obj):
@@ -514,7 +514,7 @@ class WorkdayCSVUploadForm(forms.Form):
     csv_file = MultipleFileField(
         label="Workday export",
         help_text="Drag a .csv or .xlsx straight out of Workday: the journal export, the Purchase "
-                  "Order Status report, or both. Re-uploading the same file is safe — lines already "
+                  "Order Status report, or both. Re-uploading the same file is safe: lines already "
                   "imported are skipped.",
         widget=MultipleFileInput(attrs={
             'accept': ('.csv,.tsv,.txt,.xlsx,.xlsm,text/csv,'
@@ -547,7 +547,7 @@ class WorkdayCSVUploadForm(forms.Form):
                     "%s is neither a CSV nor an .xlsx workbook. Export it from Workday in either "
                     "format. (Old .xls files need saving as .xlsx first.)" % (f.name or "That file"))
             if f.size > 15 * 1024 * 1024:
-                raise ValidationError("%s is larger than 15 MB — is it really a Workday export?"
+                raise ValidationError("%s is larger than 15 MB. Check that it is a Workday export."
                                       % (f.name or "That file"))
         return files
 
@@ -755,7 +755,7 @@ class BaseAllocationForm(forms.ModelForm):
         # fails in clean() with an explanation, rather than as a bare "select a
         # valid choice". The narrowing below is about what gets *offered*.
         if self.is_bound or self._cross_year_requested():
-            field.help_text = ("Every open funding request is listed — check the year on the "
+            field.help_text = ("Every open funding request is listed, so check the year on the "
                                "request you pick from.")
             return lines
 
@@ -1882,7 +1882,7 @@ class BaseSplitFormSet(BaseInlineFormSet):
             # Unsigned, as the amounts are typed.
             remainder = abs(parent.net_amount) - abs(total)
             raise ValidationError(
-                "The entries add up to %s but the line is %s — %s. "
+                "The entries add up to %s but the line is %s: %s. "
                 "They must add up to the line exactly before it can be saved: put any difference "
                 "on an entry of its own, such as Adjustments."
                 % (dollars(abs(total)), dollars(abs(parent.net_amount)),
@@ -2102,7 +2102,7 @@ class BulkReconcileForm(BulkSelectionForm):
         # and the view checks the year row by row, so nothing crosses unnoticed.
         offer_fr_lines(self, open_fr_lines())
         self.fields['fr_line_target'].help_text = (
-            "Every open funding request is listed — check the year on the request you "
+            "Every open funding request is listed, so check the year on the request you "
             "pick from.")
 
         fund = self.fields['fund_source']

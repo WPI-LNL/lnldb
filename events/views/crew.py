@@ -153,7 +153,7 @@ def checkin(request):
             crew.check_in(request.user, event)
         except Refused as refusal:
             return _notice(request, str(refusal))
-        messages.success(request, "Welcome, %s. You have checked in successfully!" % (
+        messages.success(request, "Welcome, %s. You're checked in." % (
             request.user.nickname or request.user.first_name), extra_tags="success")
         return HttpResponseRedirect(reverse("events:crew-tracker"))
     return _step(request, form, "Check in")
@@ -197,7 +197,7 @@ def _check_out(request, record, by=None):
     record.checkin = came
     crew.finish(record, left, form.split(), by=by)
     del request.session[key]
-    messages.success(request, "You have successfully checked out!" if by is None else
+    messages.success(request, "You're checked out." if by is None else
                      "%s is checked out." % record.user, extra_tags="success")
     if by is not None:
         return HttpResponseRedirect(reverse("events:detail", args=[record.event_id]) + '#crew')

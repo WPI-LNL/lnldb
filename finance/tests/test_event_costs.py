@@ -188,7 +188,7 @@ class GuessedExpenseEventTests(TestCase):
     def test_the_reason_says_what_matched_and_to_check_it(self):
         suggestion = self._suggest()
         self.assertIn('festival', suggestion.reason)
-        self.assertIn('check', suggestion.reason)
+        self.assertIn('Check it', suggestion.reason)
 
     def test_a_tie_is_a_question_and_offers_nothing(self):
         """ Two festivals that weekend: nearer in date is not evidence of which. """

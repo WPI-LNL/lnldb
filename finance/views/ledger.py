@@ -407,7 +407,7 @@ def bulk_action(request):
         if alone:
             messages.warning(
                 request,
-                "%s refund%s skipped — a refund is charged where its purchase is. Change the "
+                "%s refund%s skipped: a refund is charged where its purchase is. Change the "
                 "purchase, and its refunds follow."
                 % (len(alone), ' was' if len(alone) == 1 else 's were'))
         entries = [e for e in entries if not e.refund_of_id]
@@ -420,7 +420,7 @@ def bulk_action(request):
         if wrong_direction:
             messages.warning(
                 request,
-                "%s revenue entr%s skipped — a spend category is expense routing and cannot "
+                "%s revenue entr%s skipped: a spend category is expense routing and cannot "
                 "be used on money coming in."
                 % (len(wrong_direction), 'y was' if len(wrong_direction) == 1 else 'ies were'))
             entries = [e for e in entries if not e.is_revenue]
@@ -433,7 +433,7 @@ def bulk_action(request):
         if pinned:
             messages.warning(
                 request,
-                "%s entr%s skipped — they are charged to a funding request, or are SGA's "
+                "%s entr%s skipped: they are charged to a funding request, or are SGA's "
                 "payment for one, so the fund has to stay as it is."
                 % (len(pinned), 'y was' if len(pinned) == 1 else 'ies were'))
             entries = [e for e in entries
@@ -453,7 +453,7 @@ def bulk_action(request):
         if blocked:
             messages.warning(
                 request,
-                "%s entr%s left Pending — their Workday lines still have money left to settle."
+                "%s entr%s left Pending: their Workday lines still have money left to settle."
                 % (len(blocked), 'y was' if len(blocked) == 1 else 'ies were'))
         entries = allowed
 

@@ -894,7 +894,7 @@ class BudgetSuggestionTests(BudgetWorld, TestCase):
         found = suggest_all(workday('Lamps, lighting, (4521)', '-40.00'))
         self.assertEqual(found['fr_line_target'].value, self.gaff.pk)
         self.assertEqual(found['fr_line_target'].confidence, MEDIUM)
-        self.assertIn('but says "lighting" -- check it', found['fr_line_target'].reason)
+        self.assertIn('but says "lighting". Check it', found['fr_line_target'].reason)
 
     def test_a_line_pending_approval_is_not_filled(self):
         found = suggest_all(workday('AA batteries, consumables, (4522)', '-40.00'))

@@ -182,8 +182,8 @@
                     <div class="alert alert-info m-0 mt-3">
                         lnldb does not know what {{ account.code }} holds yet, so
                         {% if account.own_fund %}{{ account.own_fund }}{% else %}its own money{% endif %}
-                        shows only what moved. Copy any balance for it out of Workday
-                        -- today's is fine -- and every other day is worked out from it.
+                        shows only what moved. Copy any balance for it out of Workday, even
+                        today's, and every other day is worked out from it.
                         {% permission request.user has 'finance.edit_subledger' %}
                             <a href="{% url 'finance:checkpoint-new' %}?account={{ account.account.pk }}" class="btn btn-primary ms-2"><span class="bi bi-piggy-bank"></span> Record a Workday balance</a>
                         {% endpermission %}
