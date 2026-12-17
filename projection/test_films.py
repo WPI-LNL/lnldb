@@ -366,6 +366,8 @@ class BulkFilmTests(ViewTestCase):
         self.assertIn('series', BulkCreateForm(data=dict(details, listing='unlisted')).errors)
         named = BulkCreateForm(data=dict(details, listing='unlisted', series='CS Social Movie'))
         self.assertEqual(named.is_valid() and named.cleaned_data['series'], 'CS Social Movie')
+        with_film = BulkCreateForm(data=dict(details, listing='unlisted', series='CS Social Movie: Jaws'))
+        self.assertIn('Type only the name', with_film.errors['series'][0])  # the film goes on the next page
         films_form = BulkCreateForm(data=dict(details, listing='listed', series='Left over'))
         self.assertEqual(films_form.is_valid() and films_form.cleaned_data['series'], '')
         plain = BulkCreateForm(data=details)

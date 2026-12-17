@@ -31,9 +31,9 @@ add, in three parts: the showings, who and billing, and when and where.
 
 - **These showings are:** *On the movies page* for movies LNL advertises, such as LNL Films: each week gets a film
   record, ready for its poster, on the public movies page. *Not on the movies page* for showings that are only named
-  events, such as the CS department's weekly movie, which gets its own rights. Choosing it asks for a **Name**: type
-  *CS Social Movie* and the showings are named *CS Social Movie: TBD* until the title is filled in, then
-  *CS Social Movie: Jaws*.
+  events, such as the CS department's weekly movie, which gets its own rights. Choosing it asks for the **Name of the
+  showings**. Type only the name, such as *CS Social Movie*, without a film; each week's film is added after it
+  on the next page or later, making *CS Social Movie: Jaws*, or *CS Social Movie: TBD* until you know it.
 
 - **Who is showing the movies?** Choose *LNL* for our own weekend movies. Nobody is billed and no service is booked.
   Choose *Another organization* when a client has asked us to show them.

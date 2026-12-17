@@ -209,6 +209,8 @@ class BulkCreateForm(forms.Form):
         if cleaned.get('listing') == self.UNLISTED:
             if not cleaned.get('series') and 'series' not in self.errors:
                 self.add_error('series', "Name these showings, such as CS Social Movie.")
+            elif ':' in (cleaned.get('series') or ''):
+                self.add_error('series', "Type only the name, such as CS Social Movie. The film goes on the next page.")
         else:
             cleaned['listing'], cleaned['series'] = self.LISTED, ''  # films; a name typed before switching is dropped
         first, last = cleaned.get('date_first'), cleaned.get('date_second')
@@ -263,9 +265,10 @@ class BulkCreateForm(forms.Form):
         required=False, help_text="Booked on each showing for another organization, at today's price list. Leave it empty "
                                   "to add services on each event later. LNL doesn't charge itself.")
     series = forms.CharField(
-        label="Name", required=False, max_length=100, widget=forms.TextInput(attrs={'data-shown-for': 'listing:unlisted'}),
-        help_text="Each showing is named this and its title: CS Social Movie: Jaws, or CS Social Movie: TBD until the "
-                  "title is filled in.")
+        label="Name of the showings", required=False, max_length=100,
+        widget=forms.TextInput(attrs={'data-shown-for': 'listing:unlisted'}),
+        help_text="Only the name, without a film, such as CS Social Movie. Each week's film is added after it on the "
+                  "next page.")
     date_first = forms.DateField(label="Date of first movie")
     date_second = forms.DateField(label="Date of last movie")
     days = forms.MultipleChoiceField(
