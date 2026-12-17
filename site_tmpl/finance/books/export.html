@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% comment %} Export the books file (finance/admin.py, BooksTransferAdmin.export_view; finance/books/export.py). {% endcomment %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url 'admin:finance_bookstransfer_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; Export the books
+</div>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  <p>The books file is a zip of CSV files: every entry, Workday line, funding request, encumbrance, bill and
+    multi-bill, with what billing wrote on the events they mention. Any spreadsheet can open it, and another lnldb can
+    import it. Its README says what each file holds.</p>
+  <p><strong>It is as private as the books.</strong> It holds every client's billing, and the receipts unless you leave
+    them out.</p>
+  <form method="post">
+    {% csrf_token %}
+    <fieldset class="module aligned">
+      <div class="checkbox-row">
+        <input type="checkbox" name="with_files" id="id_with_files" value="1" checked>
+        <label class="vCheckboxLabel" for="id_with_files">Put in the receipts and the invoices kept with sent multi-bills</label>
+      </div>
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" class="default" value="Export the books">
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -471,6 +471,11 @@
         "fiscalyearclose"
       ],
       [
+        "transfer_books",
+        "finance",
+        "bookstransfer"
+      ],
+      [
         "add_meeting",
         "meetings",
         "meeting"

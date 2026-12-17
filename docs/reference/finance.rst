@@ -275,6 +275,8 @@ Where                                        What it holds
                                              pages and ``billing`` for the bill and multi-bill pages
 :mod:`finance.lookups`                       The event and project autocompletes
 :mod:`finance.admin`, :mod:`finance.apps`    The admin, and the signals that drop cached settings
+``finance/books/``                           The books file: what is in it (``format``) and writing one
+                                             (``export``); see *The books file*
 ``finance/management/commands/``             Development tools; see *Management commands*
 ``finance/tests/``                           The test suite; its map is :mod:`finance.tests`
 ``site_tmpl/finance/``                       The templates, whose comments explain the layout choices
@@ -3374,6 +3376,10 @@ Permissions
     Close a finished fiscal year, which records its balances and makes its
     year-end transfers, and reopen one. Recording Workday balances and
     transfers between funds needs only ``edit_subledger``.
+``transfer_books``
+    Export the books file from the admin (*Books transfers*), and see the log
+    of exports and imports. Importing one will also need a superuser. See
+    *The books file*.
 
 Who holds them
 ~~~~~~~~~~~~~~
@@ -3383,12 +3389,13 @@ anybody's hands. The grants live in ``fixtures/groups.json``, which is what
 ``manage.py loaddata fixtures/*.json`` applies when a database is built. A
 database that already exists gets them from migration
 ``0006_officer_finance_permissions``, because ``loaddata`` replaces each
-group's permissions wholesale and is not something to run on a live site:
+group's permissions wholesale and is not something to run on a live site
+(``0017_officers_transfer_books`` does the same for ``transfer_books``):
 
 ===================  =========================================================
 Group                Finance permissions
 ===================  =========================================================
-Officer              All nine. The Treasurer is an Officer, and this is the
+Officer              All ten. The Treasurer is an Officer, and this is the
                      Treasurer's tool.
 Every other group    None. Active members cannot see the finance pages.
 ===================  =========================================================
@@ -3441,6 +3448,58 @@ the app at another database, and on a development machine the default is
     DATABASE_URL=sqlite:////tmp/lnldb-copy.db python manage.py runserver
 
 Back the real database up before migrating it.
+
+The books file
+~~~~~~~~~~~~~~
+
+The books can leave lnldb as a *books file*: a zip of CSV files, one per kind of
+record, that any spreadsheet can open and another lnldb can import. It is how
+the books move off the Treasurer's laptop into production, and a copy that does
+not depend on lnldb. The plan, with the import still to come, is
+``docs/plans/finance-books-transfer.md``.
+
+**Taking one.** In the admin, *Financial Subledger* > *Books transfers* >
+*Export the books*, with ``transfer_books``; or ``python manage.py finance_books
+export`` (``--output``, ``--without-files``, ``--as <username>`` to log it under
+someone). Each export is a row in that log, with who, when, the file's SHA-256
+and its row counts. The file itself is not kept on the server. Exporting
+changes nothing else. A copy of another database is exported the same way:
+migrate the copy to this release, then run the command against it.
+
+**What is in it.**
+
+* One CSV per finance table, named in the glossary's words (``entries.csv``,
+  ``workday_lines.csv``, ``funding_request_lines.csv``), plus one per list of
+  links (``multibill_events.csv``, who each bill's email went to).
+* ``event_billing.csv``: what billing reads and writes on each event the books
+  mention (status, when and by whom it was closed, worktag, fund, the Workday
+  form, *entered into Workday*, *LNL's own event*, SGA-funded, when its prices
+  froze). ``event_frozen_prices.csv`` has each such event's frozen prices.
+* ``events.csv``, ``clients.csv`` and ``people.csv``: every event, client and
+  username the books mention, with names, so an import can check a link points
+  at the same event. Nothing else about a person is in the file.
+* ``files/``: receipts and kept invoices, unless left out. A file named but not
+  found is listed in the README and the manifest, and does not stop the export.
+* ``totals.csv``: rows and sums per file, entries by fund, by funding request
+  line and by fiscal year, and this year's Balances figures, for the import to
+  check itself against.
+* ``manifest.json`` (format version, the lnldb release, who and when, each
+  file's columns, rows and SHA-256) and ``README.txt``, written from the format
+  itself, that says what every column holds.
+
+Cells are text as lnldb has them: dates ``YYYY-MM-DD``, times in UTC, money as a
+plain decimal with money going out below zero, ``true`` and ``false``, JSON as
+compact JSON, and an empty cell for no value. Rows link to other rows by their
+``id``, reference data by its slug or code, events and clients by their id, and
+people by username. Rows come out in a fixed order and the zip's dates are
+fixed, so the same books make the same CSVs.
+
+**The format is kept apart from the models** (``finance/books/format.py``): each
+file's name, its columns, and the field each comes from. A renamed field
+changes one line there and nothing in the file. A new field must become a column
+or go in ``LEFT_OUT`` with its reason, and ``tests/test_books_export.py`` fails
+until it does; a change of meaning raises ``VERSION``. History is not in the
+file yet.
 
 The bills moved here from the events app
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -3560,15 +3619,17 @@ worktag, and the import says so.
 Management commands
 ~~~~~~~~~~~~~~~~~~~
 
-Four commands in ``finance/management/commands/``. Each one's docstring has
-the details. The server runs the first weekly; the other three are for
-development and repair.
+Five commands in ``finance/management/commands/``. Each one's docstring has
+the details. The server runs the first weekly; the others are for moving the
+books, development and repair.
 
 ``billing_digest``
     Emails the Treasurer the bills that have waited too long and the events
     ready to close. ``--to`` sends it somewhere else; ``--dry-run`` prints it.
     See *The weekly billing digest*.
 
+``finance_books export``
+    Writes the books file; see *The books file*.
 ``seed_test_events``
     Creates searchable test events, including one named after each billing memo
     already imported, so the event picker can be tried on a fresh checkout.
@@ -3805,6 +3866,16 @@ Template tags and filters
 .. automodule:: finance.templatetags.finance_extras
     :members:
     :undoc-members:
+
+-----
+
+Books file
+~~~~~~~~~~
+.. automodule:: finance.books.format
+    :members:
+
+.. automodule:: finance.books.export
+    :members:
 
 -----
 

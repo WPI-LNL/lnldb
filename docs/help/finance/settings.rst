@@ -30,6 +30,7 @@ Non-Event Revenue Sources           The kinds of income that aren't event billin
 Partition Codes                     The two accounts, 226-AG and 315-AG, and which side each starts on.
 CSV Column Aliases                  Other names for Workday's columns, for when Workday renames one.
 Service Colours                     The colour of each service on the dashboard's charts.
+Books transfers                     Every copy of the books taken, and the button that takes one (below).
 ==================================  ===================================================================================
 
 The admin also shows funding requests, Workday lines and entries, but those are better changed on the finance pages
@@ -99,3 +100,11 @@ money **goes into**; the queue then fills that fund in and refuses any other.
 A Workday code renamed or renumbered by WPI is fixed here, not in the code: change the code on the matching row.
 
 `Last Modified: October 27, 2026`
+
+Taking a copy of the books
+--------------------------
+
+**Books transfers** > **Export the books** downloads the whole of the books as one zip of spreadsheets (CSV files):
+every Workday line and entry, funding request, encumbrance, bill and multi-bill, and the receipts unless you untick
+them. Excel, Numbers or Google Sheets can open each file, and its README says what every column means. Keep it as
+private as the books: it has every client's billing in it. Each copy taken is listed there, with who took it and when.

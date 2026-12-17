@@ -41,6 +41,10 @@ Each of these was built or proposed, then rejected by the Treasurer. The reasons
 - A second, extra bill for added charges. A second bill is always a correction.
 - Placeholder words in empty inputs (except a picker's search box, which the whole site words the same way: "Type to search", "Type to add one or more", "Add another"), descriptions of what a page is for under its title, and green or amber buttons.
 
+## The books file
+
+- **A new field or model in finance updates `finance/books/format.py` in the same change**: a column, or a line in `LEFT_OUT` with why. `tests/test_books_export.py` fails until it does. Never rename a file or column there to match a renamed field: change the field the column comes from. A change of meaning (a field split, a code reworded, a sign flipped) raises `VERSION`.
+
 ## Words (fixed; also in the glossary)
 
 - **Settle** a Workday line, never file, allocate or reconcile it. What is written is an **entry**. An entry is **charged to** a fund or FR, **linked to** an event, and payments are **received** against a bill. Internal names (`reconcile`, `unfiled_*`) stay as they are.

@@ -4772,3 +4772,36 @@ class RuleOverride(models.Model):
     @property
     def in_effect(self):
         return self.cleared_on is None
+
+
+class BooksTransfer(models.Model):
+    """
+    One export or import of the books file (``finance/books/``): who, when, which file, and what was in it.
+
+    An export changes no row, so this log is where it shows. The file itself is not kept on the server; its SHA-256
+    says which one it was. ``transfer_books`` is the permission for both, and an import also needs a superuser.
+    """
+    EXPORT, IMPORT = 'export', 'import'
+
+    direction = models.CharField(max_length=6, choices=((EXPORT, "Export"), (IMPORT, "Import")))
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                           related_name='+', help_text="Empty when it was run from the command line.")
+    at = models.DateTimeField(auto_now_add=True)
+    file_name = models.CharField(max_length=255)
+    sha256 = models.CharField("SHA-256", max_length=64)
+    format_version = models.PositiveSmallIntegerField()
+    release = models.CharField(max_length=64, blank=True, help_text="The lnldb commit that ran it.")
+    with_files = models.BooleanField(default=True, help_text="Whether receipts and kept invoices were in the file.")
+    counts = models.JSONField(default=dict, blank=True, help_text="Rows in each CSV.")
+    report = models.JSONField(default=dict, blank=True, help_text="For an import: what the check found.")
+    decisions = models.JSONField(default=dict, blank=True, help_text="For an import: what was decided on the check page.")
+
+    class Meta:
+        ordering = ('-at', '-pk')
+        verbose_name = "Books transfer"
+        permissions = (
+            ('transfer_books', 'Export the books file, or import one (with superuser)'),
+        )
+
+    def __str__(self):
+        return '%s of %s' % (self.get_direction_display(), self.file_name)

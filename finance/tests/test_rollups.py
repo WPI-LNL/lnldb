@@ -239,7 +239,7 @@ class GroupFixtureTest(TestCase):
         'view_subledger', 'edit_subledger', 'settle_subledger',
         'view_subledger_receipts', 'import_workdaytransaction',
         'manage_projecttag', 'manage_fundingrequest', 'view_fundingrequest',
-        'close_fiscalyear',
+        'close_fiscalyear', 'transfer_books',
     }
 
     def _held_by(self, group_name):

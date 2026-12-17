@@ -1,6 +1,6 @@
 # Plan: export and import the finance books
 
-Asked 2026-12-11. Status: **plan only, nothing built, waiting for review.**
+Asked 2026-12-11. Status: **Phase 1 (format and export) built 2026-12-16, waiting for review.**
 
 ## What was asked
 
@@ -29,7 +29,7 @@ Asked of the maintainer on 2026-12-11:
 | Does the change history move? | **Yes**, and the export and the import show in the history themselves. |
 | Is the Treasurer's database a copy of production? | **Yes.** Its events have production's own numbers. The id with name and date check is the path that will be used. The `import_real_events` marker and the unique name and date stay as fallbacks. |
 | What about a file too big to upload? | **The admin takes what fits, the command takes the rest.** The page says plainly when a file is over the server's limit, and the webmaster runs the same import with the command. No server setting changes. |
-| Who may export? | **The Treasurer and superusers.** Import still needs a superuser as well. |
+| Who may export? | **Officers and superusers** (changed 2026-12-16 from the Treasurer alone, see Open for review). Import still needs a superuser as well. |
 | Cells a spreadsheet could run as a formula (starting `=`, `+`, `-` or `@`)? | **Written as they are.** The data comes back unchanged and the round trip stays byte for byte. The README warns about it. |
 
 Made while designing, for review:
@@ -184,7 +184,7 @@ The exact list of event fields comes from `events-overhaul-dependencies.md` ("Fi
 
 - The log's list page in the Django admin (Finance, "Books transfers") has two buttons, **Export the books** and **Import a books file**, added with `get_urls` on its `ModelAdmin`. The pages extend the admin's own base template. No Django admin template is copied.
 - New permission `finance.transfer_books`. Export needs it. Import needs it and superuser, since an import can rewrite event billing fields.
-- The Treasurer holds the permission, so they can take their own copy at any time. There is no Treasurer group today: finance's permissions sit on Officer, which is every officer. So the migration makes a `Treasurer` group holding only this permission, and the webmaster adds the Treasurer to it in the admin. Officer does not get it, because the file holds every receipt and every client's billing details.
+- The Officer group holds the permission (decided 2026-12-16, below), so the Treasurer can take their own copy at any time. A first draft made a `Treasurer` group for it alone; the site has no role-specific groups, so it was dropped.
 - The upload page states the server's size limit. A file over it is refused before upload with the command to run in its place.
 - Export options: with or without files, with or without history.
 - An uploaded file waits in private storage between the check and the import, and is deleted after the import or after a day.
@@ -217,10 +217,33 @@ One at a time, each stopping for review.
 
 ## Open for review
 
-- **Decided 2026-12-16 (maintainer): `transfer_books` goes on Officer, with no `Treasurer` group.** The site has no role-specific groups. Import still needs superuser too. This replaces the Treasurer group above when the plan is built.
-- **This is how the books come off the Treasurer's laptop** before the deploy (`deploy.md`). The laptop runs an old commit of `claudes-plan`, so it moves to a commit with the export first.
+- **Decided 2026-12-16 (maintainer): `transfer_books` goes on Officer, with no `Treasurer` group.** The site has no role-specific groups. Import still needs superuser too. Built that way in Phase 1.
+- **This is how the books come off the Treasurer's laptop** before the deploy (`deploy.md`). The laptop runs an old commit of `claudes-plan`; the export is run on a migrated copy of its database, so the laptop needs no new code ("What the Treasurer's database showed").
+
+## What the Treasurer's database showed (2026-12-16)
+
+A copy of the laptop's database, at commit `079f7100` (2026-12-10), was looked at; the file itself stays out of the repository (`runtime/` is ignored).
+
+- **It migrates to the current branch cleanly**, in under a minute: everything up to finance 0011 was applied (the eighteen finance migrations from before the squash are counted as the squash), and the rest ran without a problem.
+- **It is a copy of production, as decided.** Every event on it has the same id, name and start as in the development copy of production, which only has a few newer events. Bills line up by id, all but one with the same figures.
+- **No files.** No receipt on any line or encumbrance, and no kept invoices, so the first move needs no `files/` folder (the format still has it).
+- **No year closes**, so `FiscalYearClose.snapshot` holds no row numbers to renumber yet. The purchase order lines' JSON holds Workday's own invoice numbers and worktags, not lnldb row numbers.
+- A few thousand finance rows in all, most of them Workday lines and entries.
+
+What this changes:
+
+- **The laptop never needs new code.** The export can be run here, on a copy of the laptop's database migrated to the release, which is step 1 of the move anyway. On the day, the Treasurer stops work and sends the database file, as they did now; the webmaster migrates a copy, exports, and imports in production. "The laptop moves to a commit that has the export first" (above, and `deploy.md`) is no longer needed.
+- The rehearsal in Phase 5 can start from this copy.
 
 ## Progress
 
 - 2026-12-11: plan written. Nothing built.
 - 2026-12-11: the four open questions answered by the maintainer and moved into Decisions.
+- 2026-12-16: the Treasurer's database looked at, on a copy ("What the Treasurer's database showed"). Phase 1 is next.
+- 2026-12-16: **Phase 1 built.** `finance/books/format.py` (every sheet, its columns and their fields, `LEFT_OUT`, `encode` and `decode`), `finance/books/export.py`, the `BooksTransfer` log with `transfer_books` (`finance.0016`, and `0017` giving it to Officer, split so MySQL can undo the table on its own; checked forward and back on SQLite, a copy and MariaDB 10.5), the admin's *Books transfers* list with *Export the books*, `manage.py finance_books export`, tests (`test_books_export.py`: nothing forgotten, links, totals, receipts, same books same CSVs, the permission), and the docs (reference "The books file", the Treasurer's settings help, `finance/CLAUDE.md`). On a migrated copy of the Treasurer's database it takes about a second. Decided while building, for review:
+  - **Lists of links are files of their own** (`multibill_events.csv`, `bill_email_people.csv`, `bill_email_clients.csv` and the multi-bill emails' two), not lists inside a cell, so each is a plain table.
+  - **Reference data has no `id` column**: it is linked to and matched by its slug or code (a service colour by its category's name, a column alias by the alias), as the link table says.
+  - **`event_billing.csv` has every event the books mention**, not only those billing changed, with its status and the last close's when and who from the status log, which replaced the old `closed` fields. **`event_frozen_prices.csv`** has one row per frozen line: kind, line id, name, quantity for an extra, and the frozen price or percentage.
+  - **`totals.csv` takes this fiscal year's Balances**, as `balances.snapshot` reduces them (cash, unfiled and each fund, per account). If Balances cannot be worked out the export still runs, and the file says so.
+  - **History is left for Phase 3**, as planned; the export option for it comes then.
+  - The README and the manifest list any stored file that was named but not found, and the export goes on.

@@ -10,15 +10,21 @@ The tables the pages do write (entries, funding requests, balances, transfers)
 are here too, for looking things up and for the rare repair the pages do not
 offer.
 """
+import tempfile
+
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
+from django.http import FileResponse
+from django.template.response import TemplateResponse
+from django.urls import path
 from django.forms.models import BaseInlineFormSet
 from django.utils.html import format_html
 from mptt.admin import MPTTModelAdmin
 from reversion.admin import VersionAdmin
 
 from finance.importers import COLUMN_ALIASES
-from finance.models import (BalanceCheckpoint, Billing, BudgetCategory, ColumnAlias, FinanceSettings,
+from finance.models import (BalanceCheckpoint, Billing, BooksTransfer, BudgetCategory, ColumnAlias, FinanceSettings,
                             FiscalYearClose, FRLineItem, FundingRequest, FundSource, FundTransfer,
                             ParsedTransaction, PartitionCode, ProjectTag, RevenueSource,
                             RuleOverride, ServiceColor, SpendCategory, SuggestionRule, WorkdayTransaction,
@@ -469,3 +475,50 @@ class RuleOverrideAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(BooksTransfer)
+class BooksTransferAdmin(admin.ModelAdmin):
+    """
+    The log of books file exports and imports, and the page that exports one (``finance/books/``).
+
+    Read-only: a row is written by an export or an import. Both need ``finance.transfer_books``, which the Officer
+    group holds; an import will also need a superuser.
+    """
+    list_display = ('at', 'direction', 'file_name', 'by', 'with_files', 'format_version', 'release')
+    list_filter = ('direction',)
+    readonly_fields = ('direction', 'by', 'at', 'file_name', 'sha256', 'format_version', 'release', 'with_files',
+                       'counts', 'report', 'decisions')
+    change_list_template = 'finance/books/change_list.html'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm('finance.transfer_books') or super().has_view_permission(request, obj)
+
+    def has_module_permission(self, request):
+        return request.user.has_perm('finance.transfer_books') or super().has_module_permission(request)
+
+    def get_urls(self):
+        return [path('export/', self.admin_site.admin_view(self.export_view), name='finance_bookstransfer_export')] \
+            + super().get_urls()
+
+    def export_view(self, request):
+        """ Ask whether to put the receipts in, then send the books file. """
+        if not request.user.has_perm('finance.transfer_books'):
+            raise PermissionDenied
+        if request.method == 'POST':
+            from finance.books.export import file_name, write_books
+            out = tempfile.TemporaryFile()
+            name = file_name()
+            write_books(out, by=request.user, with_files=bool(request.POST.get('with_files')), name=name)
+            return FileResponse(out, as_attachment=True, filename=name, content_type='application/zip')
+        return TemplateResponse(request, 'finance/books/export.html', {
+            **self.admin_site.each_context(request), 'opts': self.model._meta, 'title': "Export the books"})

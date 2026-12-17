@@ -34,7 +34,7 @@ These need working out; each may become a plan of its own.
 - **Event files move to the private folder**: `private_files copy`, `check` and `delete-public` (`docs/develop/deploy.rst`).
 - **The cron job for the scheduled jobs** (`docs/develop/deploy.rst`).
 - **The static website**: its `claudes-plan` branch merged.
-- **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: an export there, an import into production. The export has to run on the laptop's code, so the laptop moves to a commit that has it first.
+- **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: the Treasurer sends the database file, a copy is migrated to the release and exported, and the file is imported into production. The laptop needs no new code (it is at `079f7100`, and a copy migrates cleanly).
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)
