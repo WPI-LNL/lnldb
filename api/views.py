@@ -258,7 +258,7 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
         if dirs not in [None, '']:
             directories = dirs.split('/')
             queryset |= Notification.objects.filter(target__in=directories)
-        return queryset
+        return queryset.filter(expires__gt=timezone.now())
 
 
 class EventViewSet(viewsets.ReadOnlyModelViewSet):

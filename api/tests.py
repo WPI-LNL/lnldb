@@ -177,17 +177,13 @@ class APIViewTest(ViewTestCase):
         # Test that failing to include Page ID results in an error
         self.assertOk(self.client.get("/api/v1/notifications?project_id=LNL"), 400)
 
-        # Test that default configuration returns notifications with a target of "all" (includes expired alerts)
-        default_response = [{"id": "LNLWN-1", "class": 1, "format": "notification", "type": "advisory",
-                             "expires": expired, "title": "Test Notification", "message": "Some test text"},
-                            {"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
+        # Test that default configuration returns notifications with a target of "all" (and leaves out expired ones)
+        default_response = [{"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
                              "title": "Another Test Notification", "message": "Some test text"}]
         self.assertEqual(self.client.get("/api/v1/notifications?project_id=LNL&page_id=/").data, default_response)
 
         # Test directory matching
-        dir_response = [{"id": "LNLWN-1", "class": 1, "format": "notification", "type": "advisory", "expires": expired,
-                         "title": "Test Notification", "message": "Some test text"},
-                        {"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
+        dir_response = [{"id": "LNLWN-2", "class": 2, "format": "alert", "type": "info", "expires": not_expired,
                          "title": "Another Test Notification", "message": "Some test text"},
                         {"id": "LNLWN-3", "class": 3, "format": "notification", "type": "warning",
                          "expires": not_expired, "title": "Third Notification", "message": "Some test text"}]
@@ -274,7 +270,7 @@ class APIViewTest(ViewTestCase):
         main_site = get_current_site(request)
         ResizedRedirect.objects.create(site=main_site, old_path='/test/', new_path=reverse('home'))
         ResizedRedirect.objects.create(name='Welcome Page', site=main_site, old_path='/test2/',
-                                       new_path=reverse('index'), sitemap=True)
+                                       new_path=reverse('home'), sitemap=True)
 
         # Only the redirects marked for the sitemap; the static website reads these for its "Redirects" links
         redirects_only = '[{"title":"Welcome Page","path":"test2/","category":"Redirects"}]'
