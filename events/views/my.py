@@ -63,7 +63,7 @@ def myorgs(request):
 
     user = request.user
     context['ownedorgs'] = user.orgowner.get_queryset()
-    context['memberorgs'] = user.orgusers.get_queryset()
+    context['memberorgs'] = user.orgusers.exclude(user_in_charge=user)
 
     return render(request, 'myorgs.html', context)
 

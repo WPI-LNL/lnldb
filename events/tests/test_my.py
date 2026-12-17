@@ -432,6 +432,13 @@ class MyViewTest(ViewTestCase):
         self.assertEqual(hour.get_day, "Wednesday")
 
 
+class MyClientsTests(ViewTestCase):
+    def test_a_client_someone_owns_and_belongs_to_is_listed_once(self):
+        org = OrgFactory.create(name='Drama', user_in_charge=self.user)
+        org.associated_users.add(self.user)
+        self.assertContains(self.client.get(reverse('my:orgs')), 'Drama</a>', count=1)
+
+
 class CrowdedListTests(ViewTestCase):
     """ My events puts reports owed first with the one blue button; Open positions folds each note box away. """
 
