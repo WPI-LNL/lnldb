@@ -108,10 +108,15 @@ POSTER_MAX_BYTES = 5 * 1024 * 1024
 
 
 def poster_size(upload):
-    """Refuse a poster over ``POSTER_MAX_BYTES``."""
-    if upload.size > POSTER_MAX_BYTES:
+    """Refuse a poster over ``POSTER_MAX_BYTES``. Every save of a film asks, so a poster whose file has gone from the disk
+    passes, or nothing about the film could be changed."""
+    try:
+        size = upload.size
+    except FileNotFoundError:
+        return
+    if size > POSTER_MAX_BYTES:
         raise ValidationError("The poster is %.1f MB. Use one under %d MB." % (
-            upload.size / 1024 / 1024, POSTER_MAX_BYTES // 1024 // 1024))
+            size / 1024 / 1024, POSTER_MAX_BYTES // 1024 // 1024))
 
 
 @reversion.register()

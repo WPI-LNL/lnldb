@@ -143,6 +143,14 @@ class FilmPageTests(ViewTestCase):
         self.client.post(reverse('projection:film-attach', args=[self.film.pk]), {'event': [hidden.pk]})
         self.assertFalse(Showing.objects.exists())
 
+    def test_a_film_whose_poster_file_is_gone_can_still_be_edited(self):
+        self.grant('change_film', 'view_film')
+        Film.objects.filter(pk=self.film.pk).update(poster='films/gone.png')
+        self.assertRedirects(self.client.post(reverse('projection:film-edit', args=[self.film.pk]),
+                                              {'title': 'Die Hard', 'presents': 'LNL Presents', 'year': 1988}),
+                             self.film.get_absolute_url())
+        self.assertEqual(Film.objects.get(pk=self.film.pk).year, 1988)
+
     def test_a_search_by_day_counts_both_ends_and_ignores_a_day_that_does_not_exist(self):
         self.grant('change_film', 'view_film')
         url = reverse('projection:film-attach', args=[self.film.pk])
