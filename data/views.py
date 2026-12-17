@@ -161,8 +161,8 @@ def _quick_row(key, obj):
         return {'label': '%s meeting' % obj.meeting_type, 'meta': when,
                 'url': reverse('meetings:detail', args=[obj.pk])}
     if key == 'reports':
-        return {'label': obj.event.event_name, 'meta': 'Report by %s' % obj.crew_chief,
-                'url': reverse('events:detail', args=[obj.event_id])}
+        return {'label': str(obj.event.event_name if obj.event_id else obj.group), 'meta': 'Report by %s' % obj.crew_chief,
+                'url': reverse('events:detail', args=[obj.event_id]) if obj.event_id else obj.group.get_absolute_url()}
     return {'label': str(obj), 'meta': '', 'url': '#'}
 
 
