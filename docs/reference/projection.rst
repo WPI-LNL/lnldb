@@ -36,7 +36,8 @@ How it works
   ``Movie TBD #1`` and so on, with no film. With a name for the showings (*CS Social Movie*) the batch makes no films
   at all: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known (F20, F25).
   Each week's showings go in a group under the program, if one is given, and are confirmed if asked and allowed. LNL's
-  own book no service and bill nobody. Another organization's are billed to it in bulk at the default price list, with
+  own bill nobody. A week with a film books its format (below), and step one's service is booked on another
+  organization's on top, unless it is the same. Another organization's are billed to it in bulk at the default price list, with
   the showing rights, if LNL gets them, as a rental without LNL's fee on each week's first showing. The place starts
   as the last bulk showing's, and the service empty. The choices are the event locations and the Projection services in the
   admin.
@@ -48,11 +49,19 @@ How it works
   renamed ``<name>: <title>`` and tagged *Not on the movies page*. A placeholder renamed by hand into something else is no longer offered. Rows left empty
   stay as they are, and a title with nothing to read leaves its week and says so.
 - **Films** (``Film``, ``films.py``, ``film_views.py``): a film the club shows, with what the public movies page says
-  about it: title, year, format, presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating
+  about it: title, year, format (one of the Projection services still offered: 16mm, 35mm, 70mm, Digital Projection),
+  presents line (*LNL Presents* unless typed otherwise), poster, blurb, runtime, rating
   and *Advertise*. Its showings are ``Showing`` rows: an event (one each) and its MyWPI link. **Any kind of event can be
   a showing.** A movie on the quad stays an Event: attaching it changes nothing about the event, its kind, its colour,
   its lists or the counts of movies shown, and the purple bar on a film's page is only on its Movie showings. The
   events app never imports this one, so a copied event (``events/copying.py``) is not a showing until it is attached.
+- **A film's format is booked on its showings** (``films.book_format``): when an event is attached, made by the bulk
+  form or filled in, and, when the format is changed, swapped on the showings, taking the old one off. An event that is
+  closed or billed is left as it is. Other projection services booked by hand stay, so one night can also be on 16mm.
+  A showing's name has the format only for a film gauge: ``LNL Presents: Jaws (35mm) #1``, but ``LNL Presents: Jaws
+  #1`` in digital (``showing_name``, ``is_gauge``). A typed format (*Jaws (35mm)*, *on DCP*) is read to a service by
+  ``format_for``: a gauge to that gauge, anything else to digital. Migrations ``0011`` to ``0013`` read the old typed
+  formats the same way.
 - **The Film showings tab** (``projection.view_film``) lists every film, those still to show first. New, Edit and attaching take
   ``add_film`` and ``change_film``, and Delete ``delete_film``; deleting a film or taking a showing off it leaves the
   events alone. The Officer group has all four (migration 0009 and ``fixtures/groups.json``); give them to another

@@ -19,12 +19,15 @@ Add a film
 
 The quickest way is from one of its showings. Open the event and click *Make a film from this showing* under its name.
 The form is filled in from the event's name: *LNL Presents: Jaws on DCP* gives the presents line *LNL Presents*, the
-title *Jaws* and the format *DCP*. Check it, add the rest, and save.
+title *Jaws* and the format *Digital Projection*. Check it, add the rest, and save.
 
 You can also go to `Projection` > `Film showings` and click `New film showing`.
 
 - **Title** and **Year**: the year only matters to tell remakes apart.
-- **Format**: how it is shown, such as *35mm* or *DCP*.
+- **Format**: how it is shown: *16mm*, *35mm*, *70mm* or *Digital Projection*, the Projection services. It is added
+  to every showing as a service, and changing it swaps the service on the showings not yet closed or billed. A service
+  added to one showing by hand, such as 16mm for one night, stays. A film format is in the showings' names, as in
+  *LNL Presents: Jaws (35mm) #1*; digital isn't: *LNL Presents: Jaws #1*.
 - **Presents line**: what goes above the title. It starts as *LNL Presents*. For a showing with a client, say who, for
   example *SocComm and LNL present*.
 - **Rating**, **Runtime** (in minutes) and **Blurb**: for the public page.

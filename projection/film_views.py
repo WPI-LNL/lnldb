@@ -74,7 +74,8 @@ def film_new(request):
             url = reverse('projection:film-attach', args=[film.pk])
             return HttpResponseRedirect(url + ('?suggest=%d' % event.pk if event else ''))
     else:
-        form = FilmForm(initial=films.read_name(event.event_name) if event else None)
+        read = films.read_name(event.event_name) if event else {}
+        form = FilmForm(initial=dict(read, format=films.format_for(read.get('format'))) if event else None)
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "New film showing" + (" from %s" % event.event_name if event else ''),
         'back_url': reverse('events:detail', args=[event.pk]) if event else reverse('projection:films')})
@@ -84,9 +85,12 @@ def film_new(request):
 @permission_required('projection.change_film', raise_exception=True)
 def film_edit(request, pk):
     film = get_object_or_404(Film, pk=pk)
+    old = film.format
     form = FilmForm(request.POST or None, request.FILES or None, instance=film)
     if request.method == 'POST' and form.is_valid():
         form.save()
+        if film.format != old:  # the showings that can still change swap to the new format
+            films.book_format(film, [showing.event for showing in films.showings_of(film)], old=old)
         messages.success(request, "Film saved.")
         return HttpResponseRedirect(film.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Edit %s" % film,

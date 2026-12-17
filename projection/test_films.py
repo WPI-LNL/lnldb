@@ -15,12 +15,20 @@ from django.utils import timezone
 from PIL import Image
 
 from data.tests.util import ViewTestCase
-from events.models import BaseEvent, EventKind, Organization
+from events.models import BaseEvent, Category, EventKind, Organization, Service
 from events.states import State
 from events.tests.generators import Event2019Factory
 from events.visibility import Visibility
 from projection import films, movies
 from projection.models import POSTER_MAX_BYTES, Film, Showing
+
+
+def fmt(name):
+    """One of the four Projection services a film can be shown in, made with the others if they aren't yet."""
+    category, _ = Category.objects.get_or_create(name='Projection', defaults={'is_projection': True})
+    made = {n: Service.objects.get_or_create(longname=n, category=category, defaults={'base_cost': 10, 'addtl_cost': 0})[0]
+            for n in ('16mm', '35mm', '70mm', 'Digital Projection')}
+    return made[name]
 
 
 class ReadNameTests(TestCase):
@@ -63,7 +71,7 @@ class FilmPageTests(ViewTestCase):
 
     def setUp(self):
         super().setUp()
-        self.film = Film.objects.create(title='Die Hard', format='35mm')
+        self.film = Film.objects.create(title='Die Hard', format=fmt('35mm'))
         self.movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
 
     def grant(self, *codenames):
@@ -94,9 +102,9 @@ class FilmPageTests(ViewTestCase):
         Event2019Factory(event_name='LNL Presents: Die Hard 2 (35mm) #1', kind=self.movie)
         response = self.client.get(reverse('projection:film-new') + '?from=%d' % first.pk)
         self.assertEqual(response.context['form'].initial,
-                         {'presents': 'LNL Presents', 'title': 'Die Hard', 'format': '35mm'})
+                         {'presents': 'LNL Presents', 'title': 'Die Hard', 'format': fmt('35mm')})
         response = self.client.post(reverse('projection:film-new') + '?from=%d' % first.pk,
-                                    {'title': 'Die Hard', 'presents': 'LNL Presents', 'format': '35mm'})
+                                    {'title': 'Die Hard', 'presents': 'LNL Presents', 'format': fmt('35mm').pk})
         film = Film.objects.get(title='Die Hard', year=None, pk__gt=self.film.pk)
         self.assertRedirects(response, reverse('projection:film-attach', args=[film.pk]) + '?suggest=%d' % first.pk)
         response = self.client.get(response.url)
@@ -273,20 +281,56 @@ class BulkFilmTests(ViewTestCase):
         self.assertFalse(DateEntryFormSetBase().fields['monday'].initial)
 
     def test_a_new_run_starts_from_the_last_run_of_its_title(self):
-        Film.objects.create(title='Jaws', year=1975, format='35mm', blurb='A shark.', rating='PG', runtime=124)
+        Film.objects.create(title='Jaws', year=1975, format=fmt('35mm'), blurb='A shark.', rating='PG', runtime=124)
         run = films.new_run('jaws (DCP)')
         self.assertIsNone(run.pk)
         self.assertEqual((run.title, run.format, run.year, run.blurb, run.rating, run.runtime, bool(run.poster)),
-                         ('jaws', 'DCP', 1975, 'A shark.', 'PG', 124, False))
-        new = films.new_run('SocComm Films presents: Alien (1979) (35mm)')
-        self.assertEqual((new.presents, new.title, new.year, new.format), ('SocComm Films presents', 'Alien', 1979, '35mm'))
+                         ('jaws', fmt('Digital Projection'), 1975, 'A shark.', 'PG', 124, False))
+        new = films.new_run('SocComm Films presents: Alien (1979) (35 mm)')
+        self.assertEqual((new.presents, new.title, new.year, new.format),
+                         ('SocComm Films presents', 'Alien', 1979, fmt('35mm')))
         with self.assertRaisesMessage(ValidationError, "Type the film's title."):
             films.new_run('#2')
 
     def test_showing_names(self):
-        self.assertEqual(films.showing_name(Film(title='Jaws', format='35mm'), 3), 'LNL Presents: Jaws (35mm) #3')
+        self.assertEqual(films.showing_name(Film(title='Jaws', format=fmt('35mm')), 3), 'LNL Presents: Jaws (35mm) #3')
+        self.assertEqual(films.showing_name(Film(title='Jaws', format=fmt('Digital Projection')), 2),
+                         'LNL Presents: Jaws #2')  # digital isn't named
         self.assertEqual(films.showing_name(Film(title='Jaws'), 1), 'LNL Presents: Jaws #1')
-        self.assertEqual(len(films.showing_name(Film(title='x' * 200, format='35mm'), 12)), films.EVENT_NAME_MAX)
+        self.assertEqual(len(films.showing_name(Film(title='x' * 200, format=fmt('35mm')), 12)), films.EVENT_NAME_MAX)
+
+    def setUp(self):
+        super().setUp()
+        fmt('35mm')
+
+    def test_a_films_format_is_booked_on_its_showings(self):
+        made = self.week('Jaws (35mm)')
+        self.assertEqual([[s.service.longname for s in e.serviceinstance_set.all()] for e in made], [['35mm'], ['35mm']])
+        film = made[0].showing.film
+        made[1].serviceinstance_set.create(service=fmt('16mm'))  # one night also on 16mm, by hand
+        BaseEvent.objects.filter(pk=made[0].pk).update(costs_billed=True)  # billed: left as it was
+        self.user.user_permissions.add(Permission.objects.get(codename='change_film'))
+        self.client.post(reverse('projection:film-edit', args=[film.pk]),
+                         {'title': 'Jaws', 'format': fmt('70mm').pk, 'presents': 'LNL Presents', 'advertised': 'on'})
+        self.assertEqual([sorted(s.service.longname for s in e.serviceinstance_set.all()) for e in made],
+                         [['35mm'], ['16mm', '70mm']])
+        film.refresh_from_db()
+        quad = Event2019Factory(event_name='Jaws on the Quad')
+        films.attach(film, [quad])
+        self.assertEqual([s.service.longname for s in quad.serviceinstance_set.all()], ['70mm'])
+        films.attach(film, [quad])  # already its showing: not booked twice
+        self.assertEqual(quad.serviceinstance_set.count(), 1)
+
+    def test_the_format_is_chosen_from_the_projection_services(self):
+        from projection.forms import FilmForm
+        fmt('35mm')
+        Service.objects.create(longname='Flown Projector', category=fmt('35mm').category, base_cost=1, addtl_cost=0,
+                               enabled_event2019=False)
+        self.assertEqual([str(s) for s in FilmForm().fields['format'].queryset],
+                         ['16mm', '35mm', '70mm', 'Digital Projection'])
+        self.assertEqual(films.format_for('in 70 mm'), fmt('70mm'))
+        self.assertEqual(films.format_for('Blu-ray'), fmt('Digital Projection'))
+        self.assertIsNone(films.format_for('8mm'))
 
     def test_each_week_is_a_run_of_its_own(self):
         first = self.week('Jaws (35mm)')
@@ -313,7 +357,7 @@ class BulkFilmTests(ViewTestCase):
                          ['Movie TBD #1', 'Movie TBD #2'])  # an empty week is a placeholder too
         self.assertFalse(Showing.objects.exists())
         self.assertFalse(Film.objects.exists())
-        film = Film.objects.create(title='Jaws', format='35mm')
+        film = Film.objects.create(title='Jaws', format=fmt('35mm'))
         kept = Event2019Factory(event_name='Jaws on the Quad')
         films.attach(film, [made[0], kept])
         made[0].refresh_from_db()
@@ -450,9 +494,9 @@ class BulkFilmTests(ViewTestCase):
         self.assertRedirects(self.client.post(url, {'title-%d' % lnl[0].pk: 'Jaws (DCP)', 'title-%d' % cs[0].pk: 'Up'}),
                              films_url)
         run = Film.objects.exclude(pk=jaws.pk).get(title='Jaws')
-        self.assertEqual((run.format, run.year, run.blurb), ('DCP', 1975, 'A shark.'))
+        self.assertEqual((run.format, run.year, run.blurb), (fmt('Digital Projection'), 1975, 'A shark.'))
         self.assertEqual([BaseEvent.objects.get(pk=e.pk).event_name for e in lnl + cs],
-                         ['LNL Presents: Jaws (DCP) #1', 'LNL Presents: Jaws (DCP) #2', 'CS Social Movie: Up'])
+                         ['LNL Presents: Jaws #1', 'LNL Presents: Jaws #2', 'CS Social Movie: Up'])  # digital isn't named
         groups = lnl[0].group.__class__.objects
         self.assertEqual((groups.get(pk=lnl[0].group_id).name, groups.get(pk=cs[0].group_id).name),
                          ('Jaws', 'CS Social Movie: Up'))

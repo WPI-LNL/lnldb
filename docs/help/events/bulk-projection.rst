@@ -35,7 +35,8 @@ add, in three parts: the showings, who and billing, and when and where.
   showings**. Type only the name, such as *CS Social Movie*, without a film; each week's film is added after it
   on the next page or later, making *CS Social Movie: Jaws*, or *CS Social Movie: TBD* until you know it.
 
-- **Who is showing the movies?** Choose *LNL* for our own weekend movies. Nobody is billed and no service is booked.
+- **Who is showing the movies?** Choose *LNL* for our own weekend movies. Nobody is billed. Each film's format is still
+  added to its showings as a service.
   Choose *Another organization* when a client has asked us to show them.
 - **Requester:** The one person LNL talks to about these movies. As you type, the field will automatically search our
   database and display a list of users matching your query. Select the desired person from the search results to
@@ -80,7 +81,9 @@ You should now be presented with a form containing several rows, one for each we
 Step 1, shown by its Saturday. Each row has the film and a tick for each day, Monday to the Sunday after the Saturday,
 ticked as you chose in Step 1.
 
-- **You know the film:** type its title, with the format in brackets if you know it, as in *Jaws (35mm)*. Type
+- **You know the film:** type its title, with the format in brackets if you know it, as in *Jaws (35mm)* or
+  *Jaws (digital)*. The format is added to the showings as a service, and is in their names only for film: *LNL
+  Presents: Jaws (35mm) #1*, but *LNL Presents: Jaws #1* in digital. Type
   *SocComm Films presents: Jaws (35mm)* for another organization's. Each week gets a film record of its own, so a film
   shown again next year has its own poster. A film shown before starts with the last showing's blurb, rating and
   runtime; add the poster on its page afterwards.

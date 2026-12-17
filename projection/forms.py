@@ -363,10 +363,11 @@ class DateEntryFormSetBase(forms.Form):
                 event.save()
                 if film is not None:
                     Showing.objects.create(event=event, film=film)
+                    films.book_format(film, [event])
                 if payer is not None:
                     event.org.add(payer)
                 if not lnl_own:
-                    if basics.get('service'):
+                    if basics.get('service') and not event.serviceinstance_set.filter(service=basics['service']).exists():
                         event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
@@ -440,6 +441,8 @@ class FilmForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super(FilmForm, self).__init__(*args, **kwargs)
+        self.fields['format'].queryset = films.formats().order_by('longname')
+        self.fields['format'].empty_label = "Not chosen yet"
         self.helper = FormHelper()
         self.helper.layout = Layout(*self.Meta.fields, form_footer("Save film"))
 

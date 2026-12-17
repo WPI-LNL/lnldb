@@ -63,6 +63,47 @@ def read_name(name):
     return found
 
 
+_GAUGE = re.compile(r'(\d+)\s?mm', re.I)
+
+
+def formats():
+    """What a film can be shown in: the Projection services still offered (16mm, 35mm, 70mm, Digital Projection)."""
+    from events.models import Service
+    return Service.objects.filter(category__is_projection=True, enabled_event2019=True)
+
+
+def is_gauge(service):
+    """Whether a format is a film gauge (a service named like 35mm), which goes in the showings' names; digital doesn't."""
+    return bool(service) and bool(_GAUGE.fullmatch(service.longname.strip()))
+
+
+def format_for(text):
+    """The format a typed one means: a gauge (35mm, 35 mm) the service of that gauge, anything else (DCP, Blu-ray,
+    digital) the one that isn't a gauge. None for nothing typed or nothing that fits."""
+    if not text:
+        return None
+    gauge = _GAUGE.search(text)
+    for service in formats().order_by('pk'):
+        if gauge and is_gauge(service) and _GAUGE.search(service.longname).group(1) == gauge.group(1):
+            return service
+        if not gauge and not is_gauge(service):
+            return service
+    return None
+
+
+def book_format(film, events, old=None):
+    """Book ``film``'s format on each event that can still change (not closed or billed), unless it already has it, so
+    the crew and the bill show it. ``old``, a format the film or event had before, is taken off first. Other
+    projection services booked by hand, such as 16mm for one night, are left alone."""
+    for event in events:
+        if event.closed or event.costs_billed:
+            continue
+        if old is not None and old != film.format:
+            event.serviceinstance_set.filter(service=old).delete()
+        if film.format is not None and not event.serviceinstance_set.filter(service=film.format).exists():
+            event.serviceinstance_set.create(service=film.format)
+
+
 def is_tbd(name):
     """Whether a name is the bulk form's placeholder for a film not chosen yet (``TBD``), or an event named from it."""
     return bool(_TBD.match(name or ''))
@@ -76,7 +117,7 @@ def new_run(name):
     read = read_name(name)
     if not read['title']:
         raise ValidationError("Type the film's title.")
-    film = Film(**read)
+    film = Film(**dict(read, format=format_for(read.get('format'))))
     last = Film.objects.filter(title__iexact=read['title'])
     if 'year' in read:
         last = last.filter(year=read['year'])
@@ -142,9 +183,10 @@ def fill_in(events, title):
 
 
 def showing_name(film, n):
-    """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard (35mm) #1``. The title is shortened if
-    the whole would be too long for an event name."""
-    tail = '%s #%d' % (' (%s)' % film.format if film.format else '', n)
+    """The event name of a film's ``n``-th showing: ``LNL Presents: Die Hard (35mm) #1``, with the format only for a
+    film gauge (``LNL Presents: Die Hard #1`` in digital). The title is shortened if the whole would be too long for an
+    event name."""
+    tail = '%s #%d' % (' (%s)' % film.format.longname if is_gauge(film.format) else '', n)
     head = '%s: ' % film.presents if film.presents else ''
     return head + film.title[:max(0, EVENT_NAME_MAX - len(head) - len(tail))] + tail
 
@@ -195,9 +237,12 @@ def attach(film, events):
             if is_tbd(event.event_name):
                 event.event_name = showing_name(film, film.showings.count())
                 event.save(update_fields=['event_name'])
+            book_format(film, [event])
         elif showing.film_id != film.pk:
+            old = showing.film.format
             showing.film, showing.mywpi_url = film, ''
             showing.save()
+            book_format(film, [event], old=old)
         else:
             continue
         n += 1

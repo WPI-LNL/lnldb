@@ -141,7 +141,10 @@ class Film(models.Model):
     are on the public ``/movies`` page."""
     title = models.CharField(max_length=128)
     year = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Tells remakes apart, as in Dune (2021).")
-    format = models.CharField(max_length=32, blank=True, help_text="How it is shown, such as 35mm or DCP.")
+    format = models.ForeignKey('events.Service', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+                               limit_choices_to={'category__is_projection': True, 'enabled_event2019': True},
+                               help_text="How it is shown: one of the Projection services. Booked on each showing, "
+                                         "and a film gauge (35mm) is in the showings' names.")
     presents = models.CharField(max_length=128, default="LNL Presents", verbose_name="Presents line",
                                 help_text="Above the title on the movies page. For a showing with a client, say who: "
                                           "SocComm and LNL present.")
