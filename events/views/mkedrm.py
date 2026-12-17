@@ -69,6 +69,8 @@ def _edit(request, event):
     # Who is emailed goes by the event as it was: one that stops being a test, or loses its projection, still tells who it did.
     was_test, had_projection = event.is_test, event.has_projection
     form = form_class(data=request.POST, request_user=request.user, instance=event)
+    if all(field.disabled for field in form.fields.values()):
+        raise PermissionDenied  # they may only read it, so there is nothing to save and nobody to tell
     if not form.is_valid():
         return _page(request, form, event)
     set_revision_comment('Edited', form)

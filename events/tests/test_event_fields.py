@@ -218,6 +218,15 @@ class EventFormTests(ViewTestCase):
                              reverse('events:detail', args=[event.pk]))
 
 
+class ReadOnlyFormTests(ViewTestCase):
+    def test_someone_who_can_change_nothing_cant_save(self):
+        event = Event2019Factory.create(event_name='Spring Gala', state=State.CONFIRMED)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_events'))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertOk(self.client.post(reverse('events:edit', args=[event.pk]), {'event_name': 'Mine now'}), 403)
+        self.assertEqual((BaseEvent.objects.get(pk=event.pk).event_name, mail.outbox), ('Spring Gala', []))
+
+
 class PriceFieldTests(ViewTestCase):
     """ The price list, fees, discounts and SGA-funded decide what a client pays, so they are for officers. """
 
