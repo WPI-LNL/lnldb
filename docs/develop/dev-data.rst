@@ -13,9 +13,6 @@ other reference data the site expects. The finance app seeds its own reference d
 sources, suggestion rules) in its migrations. ``python manage.py load_terms`` adds WPI's terms from fall 2016 on and the
 coming year's academic days, from ``events/data/`` (see the events reference, "Terms").
 
-``python manage.py seed_test_events`` adds a spread of searchable events, for trying the event pickers. Everything it
-writes is marked, so ``seed_test_events --clear`` removes it again.
-
 Real event names, from the public API (anyone)
 ==============================================
 
@@ -23,7 +20,7 @@ Real event names, from the public API (anyone)
 approved events that are not sensitive or test events. It needs no account, and everything it brings in is already
 public. Use it to try matching memos against real event names, which is what invented names can't test. It takes the
 current fiscal year unless you give ``--fiscal-year`` (or ``--start`` and ``--end``). ``--dry-run`` shows what it would
-do, and ``--clear`` removes what it made. Run it with ``--help`` for the rest.
+do, and ``--clear`` removes what it made. It refuses to run with ``DEBUG`` off. Run it with ``--help`` for the rest.
 
 A copy of production (with the webmaster)
 =========================================

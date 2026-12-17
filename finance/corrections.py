@@ -11,7 +11,7 @@ balances*. Two were not, and live here:
 * **Removing a Workday line.** A line is Workday's record and never changes.
   But an import can still be wrong (the wrong file, a line read with its
   columns shifted, one doubled) and the only way to take one out was
-  ``hard_delete()`` or the ``repair_misaligned_imports`` command.
+  ``hard_delete()``.
   :func:`remove_workday_line` does it from the line's page: its entries are
   withdrawn the way *Remove entry* withdraws one, then the line goes.
 * **Moving a funding request, or a budget line, to the other side with its

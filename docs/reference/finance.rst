@@ -3733,9 +3733,9 @@ worktag, and the import says so.
 Management commands
 ~~~~~~~~~~~~~~~~~~~
 
-Five commands in ``finance/management/commands/``. Each one's docstring has
+Three commands in ``finance/management/commands/``. Each one's docstring has
 the details. The server runs the first weekly; the others are for moving the
-books, development and repair.
+books and for development.
 
 ``billing_digest``
     Emails the Treasurer the bills that have waited too long and the events
@@ -3744,18 +3744,11 @@ books, development and repair.
 
 ``finance_books export``, ``check``, ``import``
     Writes the books file, and checks or imports one; see *The books file*.
-``seed_test_events``
-    Creates searchable test events, including one named after each billing memo
-    already imported, so the event picker can be tried on a fresh checkout.
-    ``--clear`` removes them.
+
 ``import_real_events``
     Imports real event names from the production site's public API, to measure
-    how often a billing memo names an event that exists.
-``repair_misaligned_imports``
-    Finds lines an old version of the CSV reader imported with their columns
-    shifted, and retires them. It changes nothing without ``--apply``. A
-    single line imported by mistake no longer needs it: *Remove this line* on
-    the line's page does the same, with a reason.
+    how often a billing memo names an event that exists. It refuses to run with
+    ``DEBUG`` off.
 
 Known limits and open questions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
