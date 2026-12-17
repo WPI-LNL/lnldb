@@ -777,7 +777,7 @@ def fund_balances(fiscal_year, today=None):
         for checkpoint in account.checkpoints:
             said = money(checkpoint.checkpoint.balance)
             if checkpoint.difference:
-                warnings.append("%s: Workday said %s on %s, but the ledger makes it %s -- %s "
+                warnings.append("%s: Workday said %s on %s, but the ledger makes it %s, %s "
                                 "apart. Lines are missing or were imported twice."
                                 % (account.code, _dollars(said),
                                    _day(checkpoint.checkpoint.as_of),
@@ -1105,7 +1105,7 @@ def owed_to_lnl(is_projection=None, today=None):
 
 SERVICE_VALUE_NOTE = ("Service value is what the events app would charge for LNL's own "
                       "services and extras at the event's price list, after its discounts "
-                      "and fees -- what the work is worth at full rates, whether or not "
+                      "and fees, what the work is worth at full rates, whether or not "
                       "anybody was billed for it. Hired-in gear and one-off charges are left "
                       "out: neither is LNL's work or LNL's gear.")
 CLIENT_TYPE_NOTE = ("A client whose Workday fund is 810 is a student organization; any other "
@@ -1905,8 +1905,8 @@ def overrides_report():
     return Report('overrides', 'Overrides', 'Every one so far', '', 'all', columns, sections,
                   stats=[Stat('In effect', len(current), kind=Column.NUMBER),
                          Stat('No longer needed', len(cleared), kind=Column.NUMBER)],
-                  notes=["Finance lets whoever is making a change save past a check -- a rule "
-                         "about how things normally go -- when they say why. Each time is "
+                  notes=["Finance lets whoever is making a change save past a check, a rule "
+                         "about how things normally go, when they say why. Each time is "
                          "listed here."])
 
 
