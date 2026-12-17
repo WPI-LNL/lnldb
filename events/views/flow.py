@@ -20,7 +20,6 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls.base import reverse
 from django.utils import timezone
-from django.utils.html import escape
 from django.views.generic import UpdateView
 from django.views.decorators.http import require_GET, require_POST
 from reversion.models import Version
@@ -676,13 +675,12 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
         Tell the Treasurer the workday info has arrived and the ISD can be created, or, when the client is editing
         info they already sent, exactly what changed.
 
-        Everything in the body is escaped: the event email template marks it safe, and the worktag and comments are
-        typed by the client.
+        The worktag and comments are typed by the client; the email template escapes them.
         """
         def shown(name, value):
             if name == 'workday_fund':
                 value = dict(form.fields[name].choices).get(value, value)
-            return escape(value) if value not in (None, '') else '(blank)'
+            return value if value not in (None, '') else '(blank)'
 
         if self.is_update:
             changes = ['{}: {} → {}'.format(form[name].label, shown(name, self.previous[name]),
@@ -691,12 +689,12 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
                        if (self.previous[name] or None) != (getattr(self.object, name) or None)]
             subject = 'Event Workday Info Updated'
             body = '{} updated the workday billing info for this event. It had been entered by {}.\n\n'.format(
-                escape(self.request.user), escape(self.previous_entered_by or 'nobody on record'))
+                self.request.user, self.previous_entered_by or 'nobody on record')
             body += 'Changed:\n' + '\n'.join(changes) if changes else 'Nothing was changed.'
         else:
             subject = 'Worktag Received: {}'.format(self.object.event_name)
             body = '{} entered the workday billing info for this event. It is ready for an Internal Service ' \
-                   'Delivery.\n\n'.format(escape(self.request.user))
+                   'Delivery.\n\n'.format(self.request.user)
             body += '\n'.join('{}: {}'.format(form[name].label, shown(name, getattr(self.object, name)))
                               for name in WorkdayForm.Meta.fields)
         EventEmailGenerator(event=self.object, subject=subject, to_emails=settings.EMAIL_TARGET_T, body=body).send()

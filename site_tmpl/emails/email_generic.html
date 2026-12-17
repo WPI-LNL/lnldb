@@ -18,9 +18,9 @@
                 <p align="left" class="article-title">{{ subject }}</p>
                 <div align="left" class="article-content">
                     {% if CUSTOM_URL %}
-                    <p> {% if mrkdwn %}{{ body|markdown }}{% else %}{{ body|safe|linebreaksbr }}{% endif %} </p>
+                    <p> {% if mrkdwn %}{{ body|markdown }}{% else %}{{ body|linebreaksbr }}{% endif %} </p>
                     {% else %}
-                    <p> {% if mrkdwn %}{{ body|markdown }}{% else %}{{ body|safe|linebreaksbr|urlize }}{% endif %} </p>
+                    <p> {% if mrkdwn %}{{ body|markdown }}{% else %}{{ body|linebreaksbr|urlize }}{% endif %} </p>
                     {% endif %}
                 </div>
             </td>

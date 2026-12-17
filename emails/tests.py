@@ -1,18 +1,44 @@
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
 from data.tests.util import ViewTestCase
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.management import call_command
+from django.template.loader import render_to_string
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 from . import generators
 from events.models import Category, Service, ServiceInstance
 from events.tests.generators import mark, Event2019Factory
+from finance.models import Billing
 import logging
 from unittest import mock
 
 
 logging.disable(logging.WARNING)
+
+
+class BodyTests(ViewTestCase):
+    def test_what_people_typed_is_text_and_not_html(self):
+        event = Event2019Factory.create(event_name='Show')
+        body = 'They said: <b>yes</b> & more\nhttps://example.test/'
+        for email in (generators.DefaultLNLEmailGenerator(body=body), generators.EventEmailGenerator(event=event, body=body),
+                      generators.BillingEmailGenerator(event=event, body=body)):
+            html = email.email.alternatives[0][0]
+            self.assertIn('They said: &lt;b&gt;yes&lt;/b&gt; &amp; more<br>', html)
+            self.assertIn('<a href="https://example.test/"', html)
+
+    def test_a_training_request_keeps_its_links(self):
+        from projection.models import PITLevel
+        self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
+        self.user.first_name = '<i>Pat</i>'
+        self.user.save()
+        level = PITLevel.objects.create(name_short='P1', name_long='PIT1', ordering=1)
+        self.client.post(reverse('projection:pit-request'), {'level': level.pk})
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn('<strong>Projectionist:</strong> &lt;i&gt;Pat&lt;/i&gt;', html)
+        self.assertIn("'>Review</a>", html)
 
 
 class EmailTestCase(ViewTestCase):
