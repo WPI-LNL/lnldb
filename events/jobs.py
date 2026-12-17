@@ -121,7 +121,7 @@ def close_check_ins():
 @daily('events-with-no-lead', hour=8)
 def no_lead():
     """Every day, the confirmed events in the next week that are missing a crew chief: none at all, a department they
-    book that no chief covers, or one still wanted (``events.lists.needs_chief``). Movies go to the Head
+    book that no chief covers, or one still wanted (``events.lists.needs_chief``). Films go to the Head
     Projectionist's list, the rest to the VP's. An event is listed each day until it has the
     chiefs it needs."""
     from events.crew import chief_gaps

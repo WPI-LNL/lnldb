@@ -64,7 +64,7 @@ def _digest():
         'waiting_on_client': [NS(name='Spring Fling', url='/db/events/view/1234/', client=client,
                                  amount=Decimal('450.00'), received=None, days=41,
                                  last_sent=today - datetime.timedelta(days=41))],
-        'waiting_on_approval': [NS(name='Movie night', url='/db/events/view/1235/', client=client, bill=bill,
+        'waiting_on_approval': [NS(name='Film night', url='/db/events/view/1235/', client=client, bill=bill,
                                    amount=Decimal('120.00'), received=Decimal('60.00'), covered=False, days=16)],
         'to_close': [NS(name='Career fair', url='/db/events/view/1236/', stage='paid', bill=bill, close_refusal='')],
     }

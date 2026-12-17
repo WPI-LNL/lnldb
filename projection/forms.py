@@ -147,31 +147,31 @@ def term_buttons(today=None):
                        '<div class="form-text">Its days of classes, from today for the term on now.</div></div>', buttons)
 
 
-def showing_time(movie):
-    """When a showing starts unless step one says otherwise: the Movie kind's usual start, or 8 pm."""
-    return movie and movie.default_start or datetime.time(20)
+def showing_time(film):
+    """When a showing starts unless step one says otherwise: the Film kind's usual start, or 8 pm."""
+    return film and film.default_start or datetime.time(20)
 
 
-def showing_length(movie):
-    """How long a showing is booked for: the Movie kind's usual start to end, or three hours."""
-    if movie and movie.default_start and movie.default_end:
+def showing_length(film):
+    """How long a showing is booked for: the Film kind's usual start to end, or three hours."""
+    if film and film.default_start and film.default_end:
         day = datetime.date(2000, 1, 1)
-        length = datetime.datetime.combine(day, movie.default_end) - datetime.datetime.combine(day, movie.default_start)
+        length = datetime.datetime.combine(day, film.default_end) - datetime.datetime.combine(day, film.default_start)
         return length if length > datetime.timedelta(0) else length + datetime.timedelta(days=1)  # ends after midnight
     return datetime.timedelta(hours=3)
 
 
 class BulkCreateForm(forms.Form):
-    """Step one of adding a term's showings, in three parts. The showings: on the movies page (a film for each week) or
+    """Step one of adding a term's showings, in three parts. The showings: on the films page (a film for each week) or
     not (named events only, with the name for them), and the program. Who and billing: who is showing them, requester,
     payer, rights and service. When and where: place, date range, days, time, and (for people who confirm events)
     whether to confirm them. The place starts as the last bulk showing's; the service starts empty.
 
-    LNL's own movies bill nobody: they need no payer and book no service. Another organization pays for the service
+    LNL's own films bill nobody: they need no payer and book no service. Another organization pays for the service
     chosen, or has it covered by SGA, and pays for the rights at cost when LNL gets them."""
     LNL, CLIENT = 'lnl', 'client'
     LISTED, UNLISTED = 'listed', 'unlisted'
-    #: Only for another organization's movies: shown only then, and dropped for LNL's own.
+    #: Only for another organization's films: shown only then, and dropped for LNL's own.
     FOR_ANOTHER = ('billing', 'sga_funded', 'gets_rights', 'rights_cost', 'service')
 
     def __init__(self, *args, user=None, **kwargs):
@@ -182,7 +182,7 @@ class BulkCreateForm(forms.Form):
         for name in self.FOR_ANOTHER:
             self.fields[name].widget.attrs['data-shown-for'] = 'showing:%s' % self.CLIENT
         self.fields['rights_cost'].widget.attrs['data-shown-for'] = 'showing:%s gets_rights' % self.CLIENT
-        self.fields['time'].initial = showing_time(EventKind.for_purpose(EventKind.Purpose.MOVIE))
+        self.fields['time'].initial = showing_time(EventKind.for_purpose(EventKind.Purpose.FILM))
         self.helper = FormHelper()
         self.helper.form_method = "GET"
         self.helper.layout = Layout(
@@ -198,9 +198,9 @@ class BulkCreateForm(forms.Form):
 
         last = Event2019.objects.filter(billed_in_bulk=True, serviceinstance__service__in=self.fields['service'].queryset) \
             .order_by('-datetime_start').first()
-        movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
-        if movie is not None and movie.default_location_id:
-            self.fields['location'].initial = movie.default_location_id
+        film = EventKind.for_purpose(EventKind.Purpose.FILM)
+        if film is not None and film.default_location_id:
+            self.fields['location'].initial = film.default_location_id
         elif last is not None:
             self.fields['location'].initial = last.location_id
 
@@ -215,7 +215,7 @@ class BulkCreateForm(forms.Form):
             cleaned['listing'], cleaned['series'] = self.LISTED, ''  # films; a name typed before switching is dropped
         first, last = cleaned.get('date_first'), cleaned.get('date_second')
         if first and last and last < first:
-            self.add_error('date_second', "The last movie can't come before the first.")
+            self.add_error('date_second', "The last film can't come before the first.")
         if cleaned.get('showing') != self.CLIENT:
             # LNL's own bill nobody, so what was typed before switching to LNL is dropped, never put on the events.
             cleaned.update(billing=None, sga_funded=False, gets_rights=False, rights_cost=None, service=None)
@@ -223,7 +223,7 @@ class BulkCreateForm(forms.Form):
                 self.errors.pop(name, None)  # a hidden box can't hold the form up
         else:
             if not cleaned.get('billing') and 'billing' not in self.errors:
-                self.add_error('billing', "Needed when another organization is showing the movies.")
+                self.add_error('billing', "Needed when another organization is showing the films.")
             if not cleaned.get('gets_rights'):
                 cleaned['rights_cost'] = None  # hidden while the box is unticked
                 self.errors.pop('rights_cost', None)
@@ -233,11 +233,11 @@ class BulkCreateForm(forms.Form):
 
     listing = forms.ChoiceField(
         label="These showings are", required=False, initial=LISTED, widget=forms.RadioSelect,
-        choices=((LISTED, format_html('On the movies page<span class="form-text d-block mt-0">A film record for each week, '
-                                      'ready for its poster, advertised on the public movies page. LNL Films.</span>')),
-                 (UNLISTED, format_html('Not on the movies page<span class="form-text d-block mt-0">Events with a name '
-                                        'only, no film record, such as the CS department&rsquo;s weekly movie.</span>'))))
-    showing = forms.ChoiceField(label="Who is showing the movies?", initial=LNL, widget=forms.RadioSelect,
+        choices=((LISTED, format_html('On the films page<span class="form-text d-block mt-0">A film record for each week, '
+                                      'ready for its poster, advertised on the public films page. LNL Films.</span>')),
+                 (UNLISTED, format_html('Not on the films page<span class="form-text d-block mt-0">Events with a name '
+                                        'only, no film record, such as the CS department&rsquo;s weekly film.</span>'))))
+    showing = forms.ChoiceField(label="Who is showing the films?", initial=LNL, widget=forms.RadioSelect,
                                 choices=((LNL, "LNL"), (CLIENT, "Another organization")))
     contact = AutoCompleteSelectField('Users', required=True, label="Requester", plugin_options={
         'position': "{ my : \"right top\", at: \"right bottom\", of: \"#id_person_name_text\"},'minlength':4"})
@@ -247,7 +247,7 @@ class BulkCreateForm(forms.Form):
                                     help_text="For another organization whose showings SGA covers in full.")
     gets_rights = forms.BooleanField(
         label="LNL gets the rights", required=False,
-        help_text="For another organization's movies. They pay what the rights cost, SGA-funded or not. Leave it unticked "
+        help_text="For another organization's films. They pay what the rights cost, SGA-funded or not. Leave it unticked "
                   "when they get the rights themselves.")
     rights_cost = forms.DecimalField(
         label="Rights for each film", required=False, min_value=0, max_digits=8, decimal_places=2,
@@ -269,8 +269,8 @@ class BulkCreateForm(forms.Form):
         widget=forms.TextInput(attrs={'data-shown-for': 'listing:unlisted'}),
         help_text="Only the name, without a film, such as CS Social Movie. Each week's film is added after it on the "
                   "next page.")
-    date_first = forms.DateField(label="Date of first movie")
-    date_second = forms.DateField(label="Date of last movie")
+    date_first = forms.DateField(label="Date of first film")
+    date_second = forms.DateField(label="Date of last film")
     days = forms.MultipleChoiceField(
         choices=[(name, label) for name, label, offset in DAYS], initial=['friday', 'saturday', 'sunday'],
         widget=forms.CheckboxSelectMultiple, help_text="Ticked on each week to start. A week can still be changed.")
@@ -326,8 +326,8 @@ class DateEntryFormSetBase(forms.Form):
         nothing.
 
         With a title, the week is a run: a new film (``film_showings.new_run``), its showings attached and named from it,
-        numbered from 1 (``LNL Presents: Die Hard in 35mm #1``). With none, they are placeholders named ``Movie TBD #1``
-        and so on, for the film list's Waiting for a title section. A batch not on the movies page (step one's name for the showings) makes
+        numbered from 1 (``LNL Presents: Die Hard in 35mm #1``). With none, they are placeholders named ``Film TBD #1``
+        and so on, for the film list's Waiting for a title section. A batch not on the films page (step one's name for the showings) makes
         no film: its events are ``CS Social Movie: Jaws``, or ``CS Social Movie: TBD`` until the title is known."""
         if not self.is_valid():
             return []
@@ -337,9 +337,9 @@ class DateEntryFormSetBase(forms.Form):
         if not nights:
             return []
         lnl_own, payer = basics.get('showing') == BulkCreateForm.LNL, basics.get('billing')
-        movie = EventKind.for_purpose(EventKind.Purpose.MOVIE)
-        start = datetime.datetime.combine(saturday, basics.get('time') or showing_time(movie))
-        end = start + showing_length(movie)
+        film = EventKind.for_purpose(EventKind.Purpose.FILM)
+        start = datetime.datetime.combine(saturday, basics.get('time') or showing_time(film))
+        end = start + showing_length(film)
         film_showing = film_showings.new_run(title) if title and not series else None
 
         def name(n):
@@ -356,7 +356,7 @@ class DateEntryFormSetBase(forms.Form):
                 program=program, payer=None if lnl_own else payer, lnl_own=lnl_own, location=basics['location'])
             for n, offset in enumerate(sorted(nights), start=1):
                 event = prepare(Event2019(
-                    kind=movie, event_name=name(n), contact=basics['contact'], location=basics['location'], program=program,
+                    kind=film, event_name=name(n), contact=basics['contact'], location=basics['location'], program=program,
                     lnl_own=lnl_own, is_sga_funded=bool(basics.get('sga_funded')) and not lnl_own, send_survey=False,
                     datetime_start=timezone.make_aware(start + offset), datetime_end=timezone.make_aware(end + offset)),
                     user, ip)
@@ -376,7 +376,7 @@ class DateEntryFormSetBase(forms.Form):
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.
                 if basics.get('auto_approve') and user.has_perm('events.approve_event'):
-                    move(event, State.CONFIRMED, user, note='Added by the bulk movie form.', quiet=True)
+                    move(event, State.CONFIRMED, user, note='Added by the bulk film form.', quiet=True)
                 out.append(event)
         return out
 

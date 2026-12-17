@@ -321,7 +321,7 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
     group's when the event is in one, so the calendar can mark them as one. A part carries its own name and its event's,
     an event how many parts it shows, and the tooltip starts with what each goes with. A meeting is named by its type.
 
-    For the partition switch a movie and its parts say ``projection`` (``projection_filter``'s Projection side; every
+    For the partition switch a film and its parts say ``projection`` (``projection_filter``'s Projection side; every
     other event is Event Production's). Each says its
     ``stage``, which the Events menu ticks, and a meeting its ``meetingType``, its box in the Meetings menu. On the public
     calendar a meeting links nowhere, as its page is for members."""

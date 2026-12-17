@@ -359,7 +359,7 @@ class WorkSplitTests(Catalogue, TestCase):
         concert = self.book(show('Concert', when(2026, 3, 1), self.department), self.s2)
         Billing.objects.create(event=concert, date_billed=datetime.date(2026, 3, 3),
                                amount=Decimal('300.00'))
-        self.book(show('Movie', when(2026, 4, 1)), self.dp)
+        self.book(show('Film', when(2026, 4, 1)), self.dp)
         self.report = work_split(Period.for_fiscal_year(2026, TODAY), TODAY)
 
     def stats(self):

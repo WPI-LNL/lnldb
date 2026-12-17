@@ -1,4 +1,4 @@
-"""Projection pages: the movies, the projectionist list and grid, adding and editing projectionists and their PITs, PIT
+"""Projection pages: the films, the projectionist list and grid, adding and editing projectionists and their PITs, PIT
 requests, and adding a term's worth of film showings at once (``bulk_projection``)."""
 import datetime
 
@@ -28,12 +28,12 @@ from events.visibility import visible_to
 
 @login_required
 @permission_required('events.view_events', raise_exception=True)
-def movies(request):
+def films(request):
     """
     The events with projection: those still to come, soonest first, or with ``?when=past`` those that are over,
     newest first.
 
-    An event belongs here on the same rule as the event list's *Projection* choice (``HAS_PROJECTION``): the movies,
+    An event belongs here on the same rule as the event list's *Projection* choice (``HAS_PROJECTION``): the films,
     whatever services they book. Hidden events are left out for the same people as there.
     """
     past = request.GET.get('when') == 'past'
@@ -45,8 +45,8 @@ def movies(request):
         events = events.filter(datetime_end__gte=now).order_by('datetime_start')
     events = events.distinct().select_related('location__building').prefetch_related('positions__areas__category', 'positions__person')
 
-    return render(request, 'projection_movies.html', {
-        'h2': "Past movies" if past else "Upcoming movies",
+    return render(request, 'projection_films.html', {
+        'h2': "Past films" if past else "Upcoming films",
         'past': past,
         'events': paginate_helper(events, request.GET.get('page')),
     })
@@ -216,14 +216,14 @@ def bulk_projection(request):
     if not request.GET:  # step one
         return render(request, "form_crispy.html", {
             'form': BulkCreateForm(user=request.user),
-            'msg': "Bulk movie addition"
+            'msg': "Bulk film addition"
         })
 
     basicinfoform = BulkCreateForm(request.GET, user=request.user)
     if not basicinfoform.is_valid():  # step one again, with its errors
         return render(request, "form_crispy.html", {
             'form': basicinfoform,
-            'msg': "Bulk movie addition (errors)"
+            'msg': "Bulk film addition (errors)"
         })
 
     # Step two: one form per week in the range.
@@ -258,16 +258,16 @@ def bulk_projection(request):
         for form in context['form'].forms:
             form.fields['name'].label = "Title"
         context['msg'] = "%s: the weeks" % series
-        context['sub'] = ("Not on the movies page. Type each week's title if you know it; the rest are named %s: TBD "
+        context['sub'] = ("Not on the films page. Type each week's title if you know it; the rest are named %s: TBD "
                           "until you fill them in under Film showings. To skip a week, remove it with its ×. Every "
                           "showing is at %s." % (series, at))
     else:
-        context['msg'] = "Bulk movie addition: the weeks"
-        context['sub'] = ("On the movies page. Type each week's film if you know it, such as Jaws in 35mm, and leave the "
+        context['msg'] = "Bulk film addition: the weeks"
+        context['sub'] = ("On the films page. Type each week's film if you know it, such as Jaws in 35mm, and leave the "
                           "rest empty to fill in later under Film showings. To skip a week, remove it with its ×. Every "
                           "showing is at %s." % at)
     context['helper'] = DateEntryFormSetBase().helper
-    context['helper'].add_input(Submit('submit', 'Add the movies'))
+    context['helper'].add_input(Submit('submit', 'Add the films'))
     return render(request, "form_crispy.html", context)
 
 

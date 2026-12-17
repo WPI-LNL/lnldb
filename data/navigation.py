@@ -239,13 +239,13 @@ AREAS = [
         Tab('Laptops', 'laptops:list', 'devices.view_laptop', paths=('/db/laptops/',)),
     ]),
     # Projection has its own place in the top bar, as it always had: it is one of LNL's two sides, and its
-    # members look for it there. It opens on the movies, which are also on the event list like any event.
+    # members look for it there. It opens on the films, which are also on the event list like any event.
     Area('projection', 'Projection', paths=('/db/projection/',), tabs=[
-        Tab('Movies', paths=('/db/projection/movies/', '/db/projection/bulkevents/'), views=[
-            Link('Upcoming', 'projection:movies', 'events.view_events', query={'when': 'upcoming'}),
-            Link('Past', 'projection:movies', 'events.view_events', query={'when': 'past'}),
+        Tab('Films', paths=('/db/projection/films/', '/db/projection/bulkevents/'), views=[
+            Link('Upcoming', 'projection:films', 'events.view_events', query={'when': 'upcoming'}),
+            Link('Past', 'projection:films', 'events.view_events', query={'when': 'past'}),
         ], actions=[
-            Link('Bulk add movies', 'projection:add-movies', 'projection.add_bulk_events', icon='plus-lg')]),
+            Link('Bulk add films', 'projection:add-films', 'projection.add_bulk_events', icon='plus-lg')]),
         # The films the club shows, with their posters and showings (docs/plans/films.md).
         Tab('Film showings', 'projection:film-showings', 'projection.view_filmshowing', names=('projection:film-showing*', 'projection:fill-in', 'projection:night-*', 'projection:event-film-showing'),
             actions=[Link('New film showing', 'projection:film-showing-new', 'projection.add_filmshowing', icon='plus-lg')]),
@@ -442,7 +442,7 @@ SYNONYMS = {
     'Surveys': ('survey', 'feedback'),
     'Members': ('people', 'roster', 'crew', 'members'),
     'Training': ('trainings', 'certified', 'certifications'),
-    'Movies': ('projection', 'films', 'showings', 'screenings'),
+    'Films': ('projection', 'movies', 'showings', 'screenings'),
     'Projectionists': ('projection', 'pit', 'pits'),
     'PIT training': ('projection', 'pit', 'pits', 'projectionist training'),
     'MDC': ('radio', 'rid', 'radio ids'),

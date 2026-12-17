@@ -158,12 +158,12 @@ pointer) and pages without JavaScript keep the browser's own boxes. Rows a table
 keeps the old one; hiding, requiring or switching off the real box reaches the shown one by itself. A pair of dates
 (first and last) puts ``data-not-before="<the first box's id>"`` on the last box: it can't be set before the first, and
 while empty its calendar opens on the first one's month. A button with ``data-fill-dates="<first id> <last id> <first
-date> <last date>"`` (ISO dates) fills both, as the bulk movie form's term buttons do.
+date> <last date>"`` (ISO dates) fills both, as the bulk film form's term buttons do.
 
 A box needed only for some choices takes ``data-shown-for``: ``"<radio name>:<value>"`` shows its field only while that
 radio choice is picked, ``"<tick box name>"`` only while that box is ticked, and several, space-separated, only while
 all of them hold (``"showing:client gets_rights"``). The server still has to ignore or refuse it for the other choices, as the
-bulk movie form's name for its showings does.
+bulk film form's name for its showings does.
 
 **Pickers** (django-ajax-selects' ``AutoCompleteSelectField`` and ``AutoCompleteSelectMultipleField``) look different
 for one value and for several, so a person can tell which a field takes. A one-value picker (Requester, Payer) shows
@@ -273,7 +273,7 @@ something a class can say; the exceptions are a table column's width and what a 
   ``active is-projection``; the event list and the Calendar page include ``partials/_projection_filter.html``. A Projection
   row has the class ``lnl-row-projection``, on a ``tr``, an ``lnl-row`` or a block, which draws a thin purple bar at its
   left. A lone tag is ``lnl-tag lnl-tag-projection``. For a list of events, ``{% load projection_marks %}`` finds the
-  movies, which are projection, in one query::
+  films, which are projection, in one query::
 
       {% projection_rows events as films %}
       {% for event in events %}
@@ -390,7 +390,7 @@ so nothing scrolls sideways. Every cell then says what it is:
 - ``data-col="event_name"`` is the row's title and has no label.
 - ``data-col="actions"`` holds the row's buttons, on a line of their own.
 
-The event lists, the Movies page and My workorders use it. A grid, like the projectionists by PIT, reads better
+The event lists, the Films page and My workorders use it. A grid, like the projectionists by PIT, reads better
 scrolled.
 
 Form pages

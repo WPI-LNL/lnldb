@@ -42,7 +42,7 @@ def describe(position):
 
 def missing_chiefs(event):
     """The departments an event needs a crew chief for and has no row for, chief or wanted: each booked one no chief
-    covers, or, with no chief and nothing booked, its first category (projection, for a movie). ``[None]`` when it needs
+    covers, or, with no chief and nothing booked, its first category (projection, for a film). ``[None]`` when it needs
     a chief and there is no department to say."""
     rows = event.positions.filter(tier=Position.CHIEF)
     if rows.filter(person__isnull=True).exists():

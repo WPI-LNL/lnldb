@@ -67,7 +67,7 @@ def tell_exec_now(subject, body):
 
 
 def tell_hp_now(subject, body):
-    """Email the Head Projectionist's list, for what is only about movies."""
+    """Email the Head Projectionist's list, for what is only about films."""
     _email([settings.EMAIL_TARGET_HP], subject, body)
 
 

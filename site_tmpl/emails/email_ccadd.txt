@@ -11,7 +11,7 @@ and enter your crew's hours at {{ base }}{% url 'my:hours-list' event.id %}{% el
 - Tech Bible: https://lnl.wpi.edu/bible
 - Technical Director: lnl-td@wpi.edu
 - Vice President: lnl-vp@wpi.edu
-- Head Projectionist, for a movie: lnl-hp@wpi.edu
+- Head Projectionist, for a film: lnl-hp@wpi.edu
 - Events Office: 2nd floor of the Campus Center, next to the bookstore
 - 25Live: https://scheduling.wpi.edu (ask an officer if you need to book something in 25Live){% else %}Questions about any of this? Write to the Vice President at lnl-vp@wpi.edu.{% endif %}
 

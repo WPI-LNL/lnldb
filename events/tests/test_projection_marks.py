@@ -1,4 +1,4 @@
-"""The purple bar on movies, and the event list's partition switch (DESIGN.md, "The two sides"). Every movie is projection
+"""The purple bar on films, and the event list's partition switch (DESIGN.md, "The two sides"). Every film is projection
 and nothing else is, whatever services an event books (docs/plans/projection-by-kind.md)."""
 import json
 
@@ -22,8 +22,8 @@ class ProjectionMarksTests(ViewTestCase):
         sound = Category.objects.get_or_create(name='Sound')[0]
         self.film_service = ServiceFactory.create(category=film)
         self.sound_service = ServiceFactory.create(category=sound)
-        self.film = self.event('Invented Film', self.film_service, kind=EventKind.for_purpose(EventKind.Purpose.MOVIE))
-        # An Event that books projection, such as a movie on the quad run as an event: Event Production's
+        self.film = self.event('Invented Film', self.film_service, kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        # An Event that books projection, such as a film on the quad run as an event: Event Production's
         self.mixed = self.event('Invented Gala', self.film_service, self.sound_service)
         self.concert = self.event('Invented Concert', self.sound_service)
         for codename in ('view_events', 'approve_event', 'view_hidden_event', 'view_test_event'):
@@ -38,8 +38,8 @@ class ProjectionMarksTests(ViewTestCase):
             ServiceInstanceFactory.create(event=event, service=service)
         return event
 
-    def test_only_movies_count_whatever_their_services(self):
-        old = EventFactory.create(event_name='Old Film', kind=EventKind.for_purpose(EventKind.Purpose.MOVIE))
+    def test_only_films_count_whatever_their_services(self):
+        old = EventFactory.create(event_name='Old Film', kind=EventKind.for_purpose(EventKind.Purpose.FILM))
         talk = EventFactory.create(event_name='Old Talk')  # a 2012 event that booked a projector
         talk.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
                                                     category=self.film_service.category)

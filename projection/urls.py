@@ -8,7 +8,7 @@ from . import film_showing_views, views
 app_name = 'projection'
 
 urlpatterns = [
-    re_path(r'^movies/$', views.movies, name="movies"),
+    re_path(r'^films/$', views.films, name="films"),
 
     path('film-showings/', film_showing_views.film_showing_list, name="film-showings"),
     path('film-showings/new/', film_showing_views.film_showing_new, name="film-showing-new"),
@@ -30,7 +30,7 @@ urlpatterns = [
     re_path(r'^update/(?P<id>[0-9a-f]+)/$', views.projection_update, name="edit"),
     re_path(r'^rm/(?P<pk>[0-9a-f]+)/$', views.ProjectionistDelete.as_view(), name="remove"),
 
-    re_path(r'^bulkevents/$', views.bulk_projection, name="add-movies"),
+    re_path(r'^bulkevents/$', views.bulk_projection, name="add-films"),
     path('film-showings/fill-in/', film_showing_views.fill_in, name="fill-in"),
 
     re_path(r'^training/request/$', views.PITRequest.as_view(), name="pit-request"),

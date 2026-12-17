@@ -366,7 +366,7 @@ def check_in(user, event):
 
 def categories_on(event):
     """What hours on an event can go under, in the categories' own order: what is booked on it, what its positions are
-    for, and projection at a movie, since LNL's own showings book no service. Check-out and typed hours both offer these."""
+    for, and projection at a film, since LNL's own showings book no service. Check-out and typed hours both offer these."""
     # Each part is its own small subquery: joined together, positions times services made it take over a second on a
     # big event, once per row of its hours page.
     found = Q(pk__in=PositionArea.objects.filter(position__event=event).values('category'))
@@ -374,7 +374,7 @@ def categories_on(event):
         found |= Q(pk__in=ServiceInstance.objects.filter(event=event).values('service__category'))
     else:
         found |= Q(pk__in=[category.pk for category in event.categories])
-    if event.is_movie:
+    if event.is_film:
         found |= Q(is_projection=True)
     return Category.objects.filter(found)
 

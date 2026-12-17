@@ -158,7 +158,7 @@ class UserDetailView(mixins.HasPermOrTestMixin, generic.DetailView):
         context['active'] = self.get_object().is_active
 
         chiefed = Event2019.objects.filter(pk__in=chiefs_of(self.get_object()).values('event'), kind__counts_in_stats=True)
-        context['moviesccd'] = len(events_with_projection(list(chiefed.values_list('pk', flat=True))))
+        context['filmsccd'] = len(events_with_projection(list(chiefed.values_list('pk', flat=True))))
 
         hours = office_hours.showing().filter(officer=u).order_by('day', 'hour_start')
         output = []

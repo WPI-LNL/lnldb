@@ -1,6 +1,6 @@
 """Film showings and their nights (``docs/plans/films.md``): reading what an old event's name says about its film, the
 events that look like the same run's other nights, the events that can be attached, the formats and the services they
-book, the names the bulk movie form gives, and the placeholders it leaves for the titles to be filled in later."""
+book, the names the bulk film form gives, and the placeholders it leaves for the titles to be filled in later."""
 import datetime
 import re
 
@@ -19,12 +19,13 @@ _PRESENTS = re.compile(r'^(?P<who>[^:]*present[^:]*):\s*(?P<rest>.+)$', re.I)
 # "Live on Broadway" keeps its words.
 _ON_FORMAT = re.compile(r'\s+(?:on|in)\s+(?P<format>\d{2}\s?mm|DCP|Blu-?ray|digital)(?:\s+film)?\s*$', re.I)
 
-# The bulk form's placeholder for a film not chosen yet, and the events it names: "TBD", "Movie TBD #2".
-_TBD = re.compile(r'^\s*(movie\s+)?TBD(\s*#\s*\d+)?\s*$', re.I)
+# The bulk form's placeholder for a film not chosen yet, and the events it names: "TBD", "Film TBD #2", and the
+# "Movie TBD #2" it named them before films were called films.
+_TBD = re.compile(r'^\s*((film|movie)\s+)?TBD(\s*#\s*\d+)?\s*$', re.I)
 # A name-only batch's showing still waiting for its title: "CS Social Movie: TBD".
 _SERIES_TBD = re.compile(r'^(?P<series>.+):\s*TBD\s*$', re.I)
 #: What the bulk form names a showing whose film isn't chosen yet.
-TBD_NAME = 'Movie TBD'
+TBD_NAME = 'Film TBD'
 
 #: How far either side of an event its film's other showings are looked for.
 SIBLING_DAYS = 14
@@ -131,7 +132,7 @@ def new_run(name):
 
 def series_placeholder(name):
     """The series of a name-only showing still waiting for its title (``CS Social Movie: TBD`` gives *CS Social
-    Movie*), or None."""
+    Film*), or None."""
     match = _SERIES_TBD.match(name or '')
     return match.group('series').strip() if match else None
 
@@ -144,7 +145,7 @@ def series_name(series, title=None):
 
 def placeholders(user, now=None):
     """The weeks still waiting for a title, soonest first, for the film list's Waiting for a title section: each a list of the events ``user``
-    may see that a bulk batch named as placeholders (``Movie TBD #1`` or ``CS Social Movie: TBD``) and that show no film,
+    may see that a bulk batch named as placeholders (``Film TBD #1`` or ``CS Social Movie: TBD``) and that show no film,
     grouped by their group (a week). From ``PLACEHOLDER_DAYS`` ago on, so one forgotten on the day is still there, and
     none that is called off, closed or billed."""
     from events.states import SETTLED
@@ -161,7 +162,7 @@ def placeholders(user, now=None):
 
 def fill_in(events, title):
     """Give a week's placeholders their title. A name-only week's events are renamed (``CS Social Movie: Jaws``); a
-    week of ``Movie TBD`` showings gets a new film for the run, attached and named from it. The week's group, still
+    week of ``Film TBD`` showings gets a new film for the run, attached and named from it. The week's group, still
     named as a placeholder, takes the new name too. Returns the film, or None."""
     film_showing = None
     for event in events:
@@ -177,7 +178,7 @@ def fill_in(events, title):
         film_showing = new_run(title)
         film_showing.save()
         attach(film_showing, tbd)
-        if tbd[0].group_id and tbd[0].group.name == TBD_NAME:
+        if tbd[0].group_id and is_tbd(tbd[0].group.name):
             tbd[0].group.name = film_showing.title
             tbd[0].group.save(update_fields=['name'])
     return film_showing
@@ -231,7 +232,7 @@ def siblings(user, event):
 
 
 def candidates(user, film_showing, name='', start=None, end=None, limit=100):
-    """Events ``user`` may see that could be showings of ``film``: any kind (a movie on the quad is an Event), not
+    """Events ``user`` may see that could be showings of ``film``: any kind (a film on the quad is an Event), not
     already one of its showings, filtered by words in the name and a range of days. Events showing another film are
     included, so the page can say which. At most ``limit``, newest first: history is filled in backwards."""
     events = BaseEvent.objects.exclude(night__film_showing=film_showing)
@@ -249,7 +250,7 @@ def candidates(user, film_showing, name='', start=None, end=None, limit=100):
 
 def attach(film_showing, events):
     """Make each event a showing of ``film``, moving it from another film if it showed one. Keeps a showing's MyWPI
-    link when it was already this film's. An event still named for a film not chosen yet (``Movie TBD #1``) is renamed
+    link when it was already this film's. An event still named for a film not chosen yet (``Film TBD #1``) is renamed
     from the film; no other name is changed. Returns how many were attached."""
     from projection.models import Night
     n = 0

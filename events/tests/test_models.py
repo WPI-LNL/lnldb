@@ -24,10 +24,10 @@ class Event2019PropertyTests(TestCase):
         self.setup()
         
         self.assertFalse(self.event.has_projection)
-        # Booking projection doesn't make an event projection; only being a movie does
+        # Booking projection doesn't make an event projection; only being a film does
         ServiceInstanceFactory(service=self.film_service, event=self.event)
         self.assertFalse(self.event.has_projection)
-        self.event.kind = models.EventKind.for_purpose(models.EventKind.Purpose.MOVIE)
+        self.event.kind = models.EventKind.for_purpose(models.EventKind.Purpose.FILM)
         self.assertTrue(self.event.has_projection)
     
     def test_event_services(self):

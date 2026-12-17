@@ -214,7 +214,7 @@ row. Filling a row, from here or anywhere else, closes the asking. The board is 
 screen for a general body meeting, and names nobody.
 
 Every morning a scheduled job (``jobs.no_lead``) emails the confirmed events in the next week that need a chief, saying
-which departments ("no Sound chief"): movies to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
+which departments ("no Sound chief"): films to the Head Projectionist's list, the rest to the VP list. An event is listed each day until it has the chiefs it needs.
 
 **Where someone is expected** is worked out once, in ``crew.calls_of``: their crew rows and what they signed up for, from
 their call time, their parts of the event, or its first part. *My calls* and their calendar feed both show it.
@@ -225,7 +225,7 @@ among the event and its occurrences, and closes five hours after the latest end 
 open check-in at a time, and checking in makes no hours.
 
 **Checking out** asks when they came and left, then how the hours split between the event's categories and General. Those
-are what is booked, the departments its crew cover, and Projection at a movie (``crew.categories_on``); typed hours offer the same. It
+are what is booked, the departments its crew cover, and Projection at a film (``crew.categories_on``); typed hours offer the same. It
 writes one ``Hours`` row per person, event and category. Someone who covers one department finds it filled
 in. An ID card swiped at the door can't ask, so it files to that category, or to General. The times from the first step are
 forgotten after half an hour, so a check-out someone walked away from starts again. Afterwards a person can share their hours
@@ -317,7 +317,7 @@ position *stands in for* that one comes first (``Officer.acting``). It never cha
 
 **LNL's own event** (``lnl_own``) bills nobody, whatever client it is on. Ticking it records *No bill needed*
 (``finance.billing.sync_lnl_own``) and finance files the event as LNL's own. The kind can tick it on new events, as
-Movie does. It can't be ticked once there is a bill. The form hides it for a kind that is never billed, and greys out
+Film does. It can't be ticked once there is a bill. The form hides it for a kind that is never billed, and greys out
 *SGA-funded* while it is ticked.
 
 Programs and groups
@@ -533,8 +533,8 @@ visibility can put it on the public calendar.
 Kinds
 -----
 
-Every event has a kind (``EventKind``): Event, Movie, Rental, Internal, Placeholder or Test / Joke as seeded. Kinds and
-their sub-types (Training, Setup, Strike and Maintenance for Internal; Internal showing for Movie) are edited in the
+Every event has a kind (``EventKind``): Event, Film, Rental, Internal, Placeholder or Test / Joke as seeded. Kinds and
+their sub-types (Training, Setup, Strike and Maintenance for Internal; Internal showing for Film) are edited in the
 admin. Code reads a kind's boxes, never its name:
 
 .. list-table::
@@ -555,7 +555,7 @@ admin. Code reads a kind's boxes, never its name:
    * - ``counts_for_activity``
      - The secretary's activation and deactivation lists
    * - ``counts_in_stats``
-     - Finance's figures and pickers, the survey charts, movies shown
+     - Finance's figures and pickers, the survey charts, films shown
    * - ``needs_cc_report``
      - Which chiefs owe a report
    * - ``priced_by_gear``
@@ -566,9 +566,9 @@ admin. Code reads a kind's boxes, never its name:
      - Who can see one once it is confirmed; a sub-type can have its own
    * - ``default_location``, ``default_start``, ``default_end``, ``default_payer``, ``default_lnl_own``,
        ``default_lnl_contact_position``
-     - What a new event, and the bulk movie form, start with
+     - What a new event, and the bulk film form, start with
 
-Where the site needs a particular kind it asks for the one with that ``purpose`` (new events, the bulk movie form,
+Where the site needs a particular kind it asks for the one with that ``purpose`` (new events, the bulk film form,
 events LNL isn't doing, tests). The admin's event list can filter for events that look like another kind by name, and
 change the kind of the ones ticked.
 
@@ -644,7 +644,7 @@ Pages
    * - ``/db/events/``
      - The event list, one status at a time (``?status=``), with dates (``?from=``, ``?to=``). ``?view=calendar``, from old
        links, opens the Calendar page with the same list; the list itself has no calendar. Old per-status addresses redirect here.
-       ``?projection=`` picks a side: ``only`` (Projection) shows the movies, ``hide`` (Event Production) the rest,
+       ``?projection=`` picks a side: ``only`` (Projection) shows the films, ``hide`` (Event Production) the rest,
        and the choice is remembered in a cookie.
      - ``views/list.py``
    * - ``/db/events/view/<id>/``
@@ -685,10 +685,10 @@ Pages
      - Home: what the person can act on, built from sections
      - ``views/indices.py``, ``home.py``
 
-Every list marks a movie, which is what projection is (``models.HAS_PROJECTION``: the kind's purpose, whatever services
-are booked; LNL's own movies book none, and an Event with a projection service is Event Production's), with a purple
+Every list marks a film, which is what projection is (``models.HAS_PROJECTION``: the kind's purpose, whatever services
+are booked; LNL's own films book none, and an Event with a projection service is Event Production's), with a purple
 bar at its left (``models.events_with_projection``), and so do the calendars. The Head Projectionist hears about edits to
-movies only. ``models.BOOKS_PROJECTION`` finds the Events that book a projection service, for the admin's *Looks like
+films only. ``models.BOOKS_PROJECTION`` finds the Events that book a projection service, for the admin's *Looks like
 another kind* and the cleanup after the deploy (``docs/plans/projection-by-kind.md``).
 
 Each list is one entry in ``events/lists.py``: what it holds, who may open it, its columns and the dates it opens on. The

@@ -1,13 +1,13 @@
 {% load append_get %}{% comment %}
     The event list's and calendar's partition switch: the same three choices, words and colours as finance's filter bar
     (finance/base_finance.html). The address keeps its old values: ?projection=show, hide or only.
-    Projection is the movies and Event Production everything else, whatever services they book (HAS_PROJECTION).
+    Projection is the films and Event Production everything else, whatever services they book (HAS_PROJECTION).
 {% endcomment %}
 <span class="lnl-filter-label" id="f-partition">Partition</span>
 {% with chosen=request.GET.projection|default:'show' %}
 <div class="btn-group lnl-partition" role="group" aria-labelledby="f-partition">
     <a class="btn btn-outline-secondary{% if chosen != 'hide' and chosen != 'only' %} active" aria-current="true{% endif %}" href="{% append_to_get page=None projection='show' %}">All</a>
-    <a class="btn btn-outline-secondary{% if chosen == 'hide' %} active is-event" aria-current="true{% endif %}" href="{% append_to_get page=None projection='hide' %}" title="Every event that isn't a movie">Event Production</a>
-    <a class="btn btn-outline-secondary{% if chosen == 'only' %} active is-projection" aria-current="true{% endif %}" href="{% append_to_get page=None projection='only' %}" title="The movies">Projection</a>
+    <a class="btn btn-outline-secondary{% if chosen == 'hide' %} active is-event" aria-current="true{% endif %}" href="{% append_to_get page=None projection='hide' %}" title="Every event that isn't a film">Event Production</a>
+    <a class="btn btn-outline-secondary{% if chosen == 'only' %} active is-projection" aria-current="true{% endif %}" href="{% append_to_get page=None projection='only' %}" title="The films">Projection</a>
 </div>
 {% endwith %}

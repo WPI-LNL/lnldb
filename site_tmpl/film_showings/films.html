@@ -1,13 +1,13 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    The public movies page (projection.movies): advertised film showings with their Public nights. The next one is the
+    The public films page (projection.films): advertised film showings with their Public nights. The next one is the
     feature, its poster large beside its blurb and nights; the rest still to come are a grid of posters with their
     nights; past ones are a wall of smaller posters under each term. It shows the film showing's own words, never an
     event's name or client.
 {% endcomment %}
-{% block title %}Movies | Lens and Lights at WPI{% endblock %}
-{% block page_title %}Movies{% endblock %}
+{% block title %}Films | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Films{% endblock %}
 {% block page_sub %}The films Lens and Lights is showing, and the ones it has shown.{% endblock %}
 
 {% block page %}
@@ -51,6 +51,6 @@
     </ul>
 {% endfor %}
 
-{% if not feature and not sections %}<p class="lnl-empty-state">No movies to show yet. Check back soon.</p>{% endif %}
+{% if not feature and not sections %}<p class="lnl-empty-state">No films to show yet. Check back soon.</p>{% endif %}
 {% pager page %}
 {% endblock %}

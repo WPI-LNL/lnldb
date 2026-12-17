@@ -2755,7 +2755,7 @@ needed* with that reason (:func:`~finance.billing.sync_lnl_own`), also
 ``automatic``, and unticking takes it back unless the Treasurer made it. The
 Treasurer said confirming each one isn't needed. The figures file such an
 event under its own client type, *LNL's own* (``ClientType.INTERNAL``), before
-looking at whatever client it is on, so one of LNL's movies on a student
+looking at whatever client it is on, so one of LNL's films on a student
 organization's client doesn't count as a $0 student organization show. It is
 left out of the external wear percentage.
 

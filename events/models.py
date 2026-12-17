@@ -79,14 +79,14 @@ class OptimizedEventManager(PolymorphicManager):
 
 
 class EventKind(models.Model):
-    """What sort of calendar item an event is: Event, Movie, Rental, Internal, Placeholder, Test / Joke.
+    """What sort of calendar item an event is: Event, Film, Rental, Internal, Placeholder, Test / Joke.
 
     The list is edited in the admin, so code reads the boxes and never a kind's name. Where code has to pick a kind
     itself, it asks for the one with the right ``purpose``.
     """
     class Purpose(models.TextChoices):
         DEFAULT = 'default', 'New events start as this kind'
-        MOVIE = 'movie', "The bulk movie form makes these, and they count as movies shown"
+        FILM = 'film', "The bulk film form makes these, and they count as films shown"
         NOT_OURS = 'not-ours', "Events LNL turned out not to be doing become this kind"
         TEST = 'test', "Tests and jokes. Editing one notifies nobody"
 
@@ -691,15 +691,15 @@ class BaseEvent(PolymorphicModel):
         return '%s · time TBD' % (when(first) if first == last else '%s – %s' % (when(first), when(last)))
 
     @property
-    def is_movie(self):
-        """Whether its kind is a movie. Every movie is projection, whether or not a service is booked (LNL's own showings
+    def is_film(self):
+        """Whether its kind is a film. Every film is projection, whether or not a service is booked (LNL's own showings
         book none), and nothing else is."""
-        return self.kind.purpose == EventKind.Purpose.MOVIE
+        return self.kind.purpose == EventKind.Purpose.FILM
 
     @property
     def has_projection(self):
-        """Whether it is on Projection's side: a movie, whatever services it books (``HAS_PROJECTION``)."""
-        return self.is_movie
+        """Whether it is on Projection's side: a film, whatever services it books (``HAS_PROJECTION``)."""
+        return self.is_film
 
     @property
     def eventservices(self):
@@ -762,16 +762,16 @@ class BaseEvent(PolymorphicModel):
         ordering = ['-datetime_start']
 
 
-#: Projection's side of the partition: the movies. Every movie is projection and nothing else is, whatever services an
+#: Projection's side of the partition: the films. Every film is projection and nothing else is, whatever services an
 #: event books (docs/plans/projection-by-kind.md). The kind's purpose is set in the admin.
-HAS_PROJECTION = Q(kind__purpose=EventKind.Purpose.MOVIE)
+HAS_PROJECTION = Q(kind__purpose=EventKind.Purpose.FILM)
 #: Events that book a projection service. Not a side of the partition: what the admin's "Looks like another kind" and
-#: the cleanup after the deploy look through for events that may be movies.
+#: the cleanup after the deploy look through for events that may be films.
 BOOKS_PROJECTION = Q(serviceinstance__service__category__is_projection=True) | Q(Event___projection__isnull=False)
 
 
 def projection_filter(events, choice):
-    """The partition switch on event lists and calendars: ``only`` (Projection) keeps the movies and ``hide`` (Event
+    """The partition switch on event lists and calendars: ``only`` (Projection) keeps the films and ``hide`` (Event
     Production) everything else, so every event is on one side. Anything else keeps all."""
     if choice == 'only':
         return events.filter(HAS_PROJECTION)
@@ -788,7 +788,7 @@ def with_bills(events):
 
 
 def events_with_projection(event_ids):
-    """Of these events, the ids of those on Projection's side, the movies (``HAS_PROJECTION``). One query for a whole
+    """Of these events, the ids of those on Projection's side, the films (``HAS_PROJECTION``). One query for a whole
     list, where ``has_projection`` asks about one event at a time."""
     if not event_ids:
         return set()

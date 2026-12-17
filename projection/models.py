@@ -80,7 +80,7 @@ class Projectionist(models.Model):
         permissions = (
             ('view_pits', 'View a projectionist\'s PITs'),
             ('edit_pits', 'Edit a projectionist\'s PITs'),
-            ('add_bulk_events', 'Create a semester\'s worth of movies')
+            ('add_bulk_events', 'Create a semester\'s worth of films')
         )
 
 
@@ -138,8 +138,8 @@ def poster_size(upload):
 class FilmShowing(models.Model):
     """One run of a film the club shows, such as Interstellar in 35mm this spring: what the public page says about it.
     Showing the same film again later is a new film showing (F22). Its nights are events of any kind, attached through
-    ``Night``; a movie on the quad stays an Event and can still be one. Only film showings with ``advertised`` set are
-    on the public ``/movies`` page."""
+    ``Night``; a film on the quad stays an Event and can still be one. Only film showings with ``advertised`` set are
+    on the public ``/films`` page."""
     title = models.CharField(max_length=128)
     year = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Tells remakes apart, as in Dune (2021).")
     format = models.ForeignKey('events.Service', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
@@ -147,16 +147,16 @@ class FilmShowing(models.Model):
                                help_text="How it is shown: one of the Projection services. Booked on each night, "
                                          "and a film gauge (35mm) is in the nights' names.")
     presents = models.CharField(max_length=128, default="LNL Presents", verbose_name="Presents line",
-                                help_text="Above the title on the movies page. For one with a client, say who: "
+                                help_text="Above the title on the films page. For one with a client, say who: "
                                           "SocComm and LNL present.")
     poster = CompressedImageField(upload_to='films/', blank=True, max_size=(1100, 1700), validators=[poster_size],
                                   help_text="Portrait, 11x17, at least 660×1020 px, under 25 MB. It is shown on the "
-                                            "public movies page.")
+                                            "public films page.")
     blurb = models.TextField(blank=True, help_text="A few sentences about the film, for the public.")
     runtime = models.PositiveSmallIntegerField(null=True, blank=True, help_text="In minutes.")
     rating = models.CharField(max_length=16, blank=True, help_text="Such as PG-13.")
     advertised = models.BooleanField(default=True, verbose_name="Advertise",
-                                     help_text="Show it on the public movies page. Only its Public nights are listed, "
+                                     help_text="Show it on the public films page. Only its Public nights are listed, "
                                                "so a members-only screening stays off either way. Untick it for a film "
                                                "whose licence doesn't allow advertising.")
 

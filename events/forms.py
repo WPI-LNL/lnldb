@@ -1076,7 +1076,7 @@ class EventReviewForm(forms.ModelForm):
             ),
         )
         super(EventReviewForm, self).__init__(*args, **kwargs)
-        # One nobody is billed for, such as a training or LNL's own movie, may have no client.
+        # One nobody is billed for, such as a training or LNL's own film, may have no client.
         self.fields['org'].required = event.kind.billable and not event.lnl_own
         if event.group_id:
             del self.fields['billing_org']  # the group's
@@ -1817,7 +1817,7 @@ class CopyForm(forms.Form):
     repeat = forms.TypedChoiceField(coerce=int, empty_value=0, required=False, choices=(
         (0, "Just once"), (7, "Every week"), (14, "Every two weeks")), label="Repeat")
     count = forms.IntegerField(required=False, min_value=2, max_value=30, label="How many",
-                               help_text="For a series, such as a term's movies or weekly trainings.")
+                               help_text="For a series, such as a term's films or weekly trainings.")
 
     def __init__(self, *args, about, user, first, **kwargs):
         from events import copying

@@ -23,7 +23,7 @@ Who can see it
 --------------
 
 Until an event is confirmed, only officers and the people tied to it (its contact, its client and its crew) can see it.
-Confirming shows it to whoever events of its kind are for: a normal event or a movie goes on the public calendar, and a
+Confirming shows it to whoever events of its kind are for: a normal event or a film goes on the public calendar, and a
 rental or a training shows to members. To keep one hidden, tick `Keep it hidden for now` while confirming, or choose
 who can see it on the event's `Edit` page at any time. Once an officer chooses, it stays that way.
 

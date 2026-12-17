@@ -485,7 +485,7 @@ class StepPageTests(ViewTestCase):
 
     def test_lnls_own_event_needs_no_client_to_be_reviewed(self):
         self.allow('review_event')
-        event = event_at(S.HAPPENED, over=True, kind=EventKind.objects.get(name='Movie'), lnl_own=True)
+        event = event_at(S.HAPPENED, over=True, kind=EventKind.objects.get(name='Film'), lnl_own=True)
         self.client.post(self.page('review', event), {'org': '', 'billing_org': '', 'internal_notes': ''})
         self.assertEqual(self.state(event), S.REVIEWED)
         self.assertEqual(jobs.close_unbilled(), '1 event closed.')

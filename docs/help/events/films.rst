@@ -4,8 +4,8 @@ Film showings
 
 A **film showing** is one run of a film: *Interstellar in 35mm* this spring is one, and the next time the club shows
 Interstellar is another, with its own format, poster and presents line. The events it is shown at are its **nights**,
-the events you already know. Film showings ticked to *Advertise* (the default) are on the public movies page,
-`/movies/ <https://lnl.wpi.edu/movies/>`_, with their public nights.
+the events you already know. Film showings ticked to *Advertise* (the default) are on the public films page,
+`/films/ <https://lnl.wpi.edu/films/>`_, with their public nights.
 
 .. caution::
     **Permission Required:** Films
@@ -17,7 +17,7 @@ the events you already know. Film showings ticked to *Advertise* (the default) a
 Add a film showing
 ------------------
 
-The bulk movie form (:doc:`bulk-projection`) makes one for each week for you. To make one by hand, the quickest way
+The bulk film form (:doc:`bulk-projection`) makes one for each week for you. To make one by hand, the quickest way
 is from one of its nights: open the event and click *Make a film showing from this event* under its name. The form is
 filled in from the event's name: *LNL Presents: Jaws on DCP* gives the presents line *LNL Presents*, the title *Jaws*
 and the format *Digital Projection*. Check it, add the rest, and save.
@@ -35,7 +35,7 @@ You can also go to `Projection` > `Film showings` and click `New film showing`.
   run's year, blurb, rating and runtime when the bulk form makes it.
 - **Poster**: an image file under 25 MB, made at 11x17 portrait, at least 660×1020 pixels. A poster of another shape
   is trimmed to 11x17 where it is shown. There's no need to compress it first: the site shrinks it on upload.
-- **Advertise**: starts ticked, which puts it on the public movies page with its Public nights. A members-only
+- **Advertise**: starts ticked, which puts it on the public films page with its Public nights. A members-only
   screening stays off the page anyway. Untick it for a film whose licence doesn't allow advertising.
 
 When you edit one that has nights, **Rename its nights to match** (ticked to start) names every night from it,
@@ -50,14 +50,14 @@ After saving a film showing started from an event, you see that event and the ot
 weeks already ticked. Click *Attach the ticked events*.
 
 To find others, open the film showing and click `Attach nights`, then search by name or dates. **Any event can be a
-night**, not only Movies: a movie on the quad with sound and an inflatable screen stays an Event for its crew and its
+night**, not only Films: a film on the quad with sound and an inflatable screen stays an Event for its crew and its
 bill, and can still be a night of a film showing. Attaching an event adds the film's format as a service and changes
 nothing else about it.
 
 You can also attach an event from its own page: click *Attach to a film showing* under its name and pick one. This is
-the quickest way for a quad movie. An event named *Movie TBD* by the bulk movie form is renamed when it is attached.
+the quickest way for a quad film. An event named *Film TBD* by the bulk film form is renamed when it is attached.
 
-Weeks the bulk movie form made before their title was known are listed at the top of `Film showings`, under *Waiting
+Weeks the bulk film form made before their title was known are listed at the top of `Film showings`, under *Waiting
 for a title*, to fill in.
 
 On the film showing's page, each night has its **MyWPI** link, where people check in: click *Add* beside it to paste
@@ -70,10 +70,10 @@ Filling in past films
 To add history, make a film showing from an old event and attach the rest of that run. The list on `Attach nights` is
 newest first, so work backwards through the terms.
 
-The public movies page
+The public films page
 ----------------------
 
-Anyone can open `/movies/ <https://lnl.wpi.edu/movies/>`_ without signing in. It lists the advertised film showings
+Anyone can open `/films/ <https://lnl.wpi.edu/films/>`_ without signing in. It lists the advertised film showings
 with a night still to come first, soonest first, with *Check in on MyWPI* under each night that has a link, from a
 week before it. The next one is shown large with its description; the rest coming up are a row of posters with their
 format, rating, runtime and nights. Past ones follow by term, newest first, as a wall of smaller posters. One without

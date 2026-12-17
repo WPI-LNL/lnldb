@@ -271,11 +271,11 @@ class ProjViewTest(ViewTestCase):
 
     def test_bulk_projection(self):
         # make sure normies can't see this
-        self.assertOk(self.client.get(reverse("projection:add-movies")), 403)
+        self.assertOk(self.client.get(reverse("projection:add-films")), 403)
 
         permission = Permission.objects.get(codename='add_bulk_events')
         self.user.user_permissions.add(permission)
-        self.assertOk(self.client.get(reverse("projection:add-movies")))
+        self.assertOk(self.client.get(reverse("projection:add-films")))
 
         invalid_details = {
             'contact': '',
@@ -316,7 +316,7 @@ class ProjViewTest(ViewTestCase):
             'submit': 'Save Changes'
         }
         # Should present errors on invalid data
-        self.assertOk(self.client.get(reverse("projection:add-movies"), invalid_details))
+        self.assertOk(self.client.get(reverse("projection:add-films"), invalid_details))
 
         first_form = forms.BulkCreateForm(data=invalid_details)
         self.assertFalse(first_form.is_valid())
@@ -333,7 +333,7 @@ class ProjViewTest(ViewTestCase):
             'form-MIN_NUM_FORMS': 0,
             'form-MAX_NUM_FORMS': 1000,
             'form-0-date': datetime.date(2020, 1, 4),
-            'form-0-name': 'Test Movie',
+            'form-0-name': 'Test Film',
             'form-0-friday': False,
             'form-0-saturday': True,
             'form-0-sunday': True,
@@ -346,7 +346,7 @@ class ProjViewTest(ViewTestCase):
             'form-MIN_NUM_FORMS': 0,
             'form-MAX_NUM_FORMS': 1000,
             'form-0-date': '',
-            'form-0-name': 'Test Movie',
+            'form-0-name': 'Test Film',
             'form-0-friday': False,
             'form-0-saturday': True,
             'form-0-sunday': True,
@@ -365,7 +365,7 @@ class ProjViewTest(ViewTestCase):
             'form-MIN_NUM_FORMS': 0,
             'form-MAX_NUM_FORMS': 1000,
             'form-0-date': datetime.date(2020, 1, 4),
-            'form-0-name': 'Test Movie',
+            'form-0-name': 'Test Film',
             'form-0-friday': False,
             'form-0-saturday': False,
             'form-0-sunday': False,
@@ -383,67 +383,67 @@ class ProjViewTest(ViewTestCase):
 
         # Test posting of data (invalid and valid)
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-movies"), self.user.pk), invalid_data)
+                                (reverse("projection:add-films"), self.user.pk), invalid_data)
         self.assertNotContains(resp, "Events Added")
         self.assertOk(resp)
 
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-movies"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
 
         # Check that event was automatically approved
-        movie = Event2019.objects.get(
-            event_name="LNL Presents: Test Movie #1",
+        film = Event2019.objects.get(
+            event_name="LNL Presents: Test Film #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
-        self.assertTrue(movie.approved)
-        self.assertEqual(movie.location, room)
-        self.assertEqual([s.service for s in movie.serviceinstance_set.all()], [screen])
-        self.assertEqual((movie.kind.name, movie.billing_org, movie.lnl_own, movie.is_sga_funded, movie.billed_in_bulk),
-                         ('Movie', org, False, False, True))
+        self.assertTrue(film.approved)
+        self.assertEqual(film.location, room)
+        self.assertEqual([s.service for s in film.serviceinstance_set.all()], [screen])
+        self.assertEqual((film.kind.name, film.billing_org, film.lnl_own, film.is_sga_funded, film.billed_in_bulk),
+                         ('Film', org, False, False, True))
 
         # The form now starts from that showing's place; the service starts empty.
         first_form = forms.BulkCreateForm()
         self.assertEqual(first_form.fields['location'].initial, room.pk)
         self.assertIsNone(first_form.fields['service'].initial)
-        self.assertEqual(movie.state, "confirmed")
+        self.assertEqual(film.state, "confirmed")
 
         # Check for both saturday and sunday events in output
         self.assertTrue(Event2019.objects.filter(
-            event_name="LNL Presents: Test Movie #2",
+            event_name="LNL Presents: Test Film #2",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 5),
                                                                          datetime.time(20)))).exists())
 
         # test that events don't automatically get approved if we tell them not to
-        valid_data['form-0-name'] = "Test Movie 3"
+        valid_data['form-0-name'] = "Test Film 3"
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=False&save=Continue") %
-                                (reverse("projection:add-movies"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
-        movie = Event2019.objects.get(
-            event_name="LNL Presents: Test Movie 3 #1",
+        film = Event2019.objects.get(
+            event_name="LNL Presents: Test Film 3 #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
-        self.assertFalse(movie.approved)
-        self.assertEqual(movie.state, "requested")
+        self.assertFalse(film.approved)
+        self.assertEqual(film.state, "requested")
         
         # test that events don't automatically get approved without the correct permissions
         self.user.user_permissions.remove(permission)
-        valid_data['form-0-name'] = "Test Movie 2"
+        valid_data['form-0-name'] = "Test Film 2"
         resp = self.client.post(("%s?" + picks + "contact=%s&billing=1&date_first=2020-01-01&date_second=2020-01-08&auto_approve=True&save=Continue") %
-                                (reverse("projection:add-movies"), self.user.pk), valid_data)
+                                (reverse("projection:add-films"), self.user.pk), valid_data)
         self.assertContains(resp, "Events added")
         self.assertOk(resp)
-        movie = Event2019.objects.get(
-            event_name="LNL Presents: Test Movie 2 #1",
+        film = Event2019.objects.get(
+            event_name="LNL Presents: Test Film 2 #1",
             datetime_start=timezone.make_aware(datetime.datetime.combine(datetime.date(2020, 1, 4), datetime.time(20)))
         )
-        self.assertFalse(movie.approved)
-        self.assertEqual(movie.state, "requested")
+        self.assertFalse(film.approved)
+        self.assertEqual(film.state, "requested")
 
     def test_who_is_showing(self):
-        """ LNL's own movies bill nobody and book no service; another organization needs a payer and a service. """
+        """ LNL's own films bill nobody and book no service; another organization needs a payer and a service. """
         room = LocationFactory(name="Test Auditorium")
         service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True))
         org = Organization.objects.create(name="Film Club", phone="1", user_in_charge=self.user)
@@ -467,7 +467,7 @@ class ProjViewTest(ViewTestCase):
         self.assertEqual(events_with_projection([own.pk]), {own.pk})
         self.user.user_permissions.add(Permission.objects.get(codename='view_events'),
                                        Permission.objects.get(codename='view_hidden_event'))
-        self.assertContains(self.client.get(reverse('projection:movies')), 'Dune')
+        self.assertContains(self.client.get(reverse('projection:films')), 'Dune')
         self.assertEqual([category.name for category in categories_on(own)], ['Projection'])
         theirs = make(showing='client', billing=org, service=service, sga_funded=True)
         self.assertEqual((theirs.billing_org, theirs.is_sga_funded, theirs.billed_in_bulk), (org, True, True))
@@ -482,14 +482,14 @@ class ProjViewTest(ViewTestCase):
         data = {'form-TOTAL_FORMS': 2, 'form-INITIAL_FORMS': 2, 'form-MIN_NUM_FORMS': 0, 'form-MAX_NUM_FORMS': 1000}
         data.update({'form-0-%s' % k: v for k, v in dict(week, date='2030-01-05').items()})
         data.update({'form-1-%s' % k: v for k, v in dict(week, name='Jaws', DELETE='on').items()})  # its date is off
-        page = self.client.get(reverse('projection:add-movies') + query)
+        page = self.client.get(reverse('projection:add-films') + query)
         self.assertContains(page, 'lnl-row-drop', count=2)
         self.assertNotContains(page, '>Delete<')
-        self.client.post(reverse('projection:add-movies') + query, data)
+        self.client.post(reverse('projection:add-films') + query, data)
         self.assertEqual(sorted(Event2019.objects.values_list('event_name', flat=True)),
                          ['LNL Presents: Dune #1', 'LNL Presents: Dune #2', 'LNL Presents: Dune #3'])
 
-    def test_movies_for_a_client_follow_the_price_list_and_carry_the_rights(self):
+    def test_films_for_a_client_follow_the_price_list_and_carry_the_rights(self):
         service = ServiceFactory(category=CategoryFactory(name="Projection", is_projection=True), base_cost=50)
         listed = Pricelist.objects.create(name='FY27', is_default_pricelist=True)
         ServicePrice.objects.create(pricelist=listed, service=service, cost=51)
@@ -682,21 +682,21 @@ class ProjViewTest(ViewTestCase):
         self.assertTrue(models.PitInstance.objects.filter(projectionist=projectionist).exists())
 
 
-class MoviesTests(ViewTestCase):
-    """ Projection > Movies: the movies, upcoming or past. Only movies are projection, whatever services an event books. """
+class FilmsTests(ViewTestCase):
+    """ Projection > Films: the films, upcoming or past. Only films are projection, whatever services an event books. """
 
     def setUp(self):
-        super(MoviesTests, self).setUp()
+        super(FilmsTests, self).setUp()
         self.film = ServiceFactory.create(category=CategoryFactory(name="Projection", is_projection=True))
         self.sound = ServiceFactory.create(category=CategoryFactory(name="Sound"))
-        self.url = reverse("projection:movies")
+        self.url = reverse("projection:films")
 
     def event(self, name, days, *services, **kwargs):
-        """A movie, unless ``kind`` says otherwise."""
+        """A film, unless ``kind`` says otherwise."""
         start = timezone.now() + datetime.timedelta(days=days)
         event = Event2019Factory.create(event_name=name, datetime_start=start, **{
             'approved': True, 'datetime_end': start + datetime.timedelta(hours=3),
-            'kind': EventKind.for_purpose(EventKind.Purpose.MOVIE), **kwargs})
+            'kind': EventKind.for_purpose(EventKind.Purpose.FILM), **kwargs})
         for service in services:
             ServiceInstanceFactory.create(event=event, service=service)
         return event
@@ -711,19 +711,19 @@ class MoviesTests(ViewTestCase):
     def test_needs_permission_to_view_events(self):
         self.assertOk(self.client.get(self.url), 403)
         self.allow('view_events')
-        self.assertContains(self.client.get(self.url), 'No movies are coming up.')
-        self.assertContains(self.client.get(self.url + '?when=past'), 'No movies are over yet.')
+        self.assertContains(self.client.get(self.url), 'No films are coming up.')
+        self.assertContains(self.client.get(self.url + '?when=past'), 'No films are over yet.')
 
-    def test_lists_every_movie_once(self):
+    def test_lists_every_film_once(self):
         self.allow('view_events')
         event = EventKind.for_purpose(EventKind.Purpose.DEFAULT)
         self.event('Later Film', 9, self.film)
         self.event('Film With Sound', 2, self.film, self.sound, self.film)
-        self.event('Movie On The Quad', 2, self.film, kind=event)  # an Event that books projection isn't one
+        self.event('Film On The Quad', 2, self.film, kind=event)  # an Event that books projection isn't one
         self.event('Concert', 3, self.sound, kind=event)
         self.event('On Now', 0)  # LNL's own showings book no service
         self.event('Last Week', -7, self.film)
-        old = EventFactory.create(event_name='Old Film', approved=True, kind=EventKind.for_purpose(EventKind.Purpose.MOVIE),
+        old = EventFactory.create(event_name='Old Film', approved=True, kind=EventKind.for_purpose(EventKind.Purpose.FILM),
                                   datetime_start=timezone.now() - datetime.timedelta(days=900),
                                   datetime_end=timezone.now() - datetime.timedelta(days=899))
         old.projection = Projection.objects.create(longname='Digital', base_cost=1, addtl_cost=1,
@@ -741,7 +741,7 @@ class MoviesTests(ViewTestCase):
         self.allow('view_events')
         self.assertEqual(self.names(), [])
         self.allow('view_hidden_event', 'view_test_event')
-        # A test event is the Test kind, not a movie, so never projection
+        # A test event is the Test kind, not a film, so never projection
         self.assertEqual(self.names(), ['Hidden Film', 'Unapproved Film'])
         self.assertContains(self.client.get(self.url), 'Awaiting approval')
 

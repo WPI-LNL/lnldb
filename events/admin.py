@@ -166,7 +166,7 @@ class LooksLikeAnotherKind(admin.SimpleListFilter):
 
     def lookups(self, request, model_admin):
         return [('rental', 'A rental, by name'), ('internal', 'An internal event, by name'),
-                ('placeholder', 'A placeholder, by name'), ('mixed', 'A movie, by its projection service')]
+                ('placeholder', 'A placeholder, by name'), ('mixed', 'A film, by its projection service')]
 
     def queryset(self, request, queryset):
         ordinary = queryset.filter(kind__purpose=models.EventKind.Purpose.DEFAULT)
@@ -176,8 +176,8 @@ class LooksLikeAnotherKind(admin.SimpleListFilter):
                 named |= Q(event_name__icontains=word)
             return ordinary.filter(named)
         if self.value() == 'mixed':
-            # Only movies are projection, so an Event that books a projection service may be a movie, or an Event on
-            # purpose (a movie on the quad); an officer decides (docs/plans/projection-by-kind.md).
+            # Only films are projection, so an Event that books a projection service may be a film, or an Event on
+            # purpose (a film on the quad); an officer decides (docs/plans/projection-by-kind.md).
             return ordinary.filter(pk__in=models.BaseEvent.objects.filter(models.BOOKS_PROJECTION).values('pk'))
         return queryset
 

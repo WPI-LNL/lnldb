@@ -88,7 +88,7 @@ their trainings. Pick someone and click `Give it to them`. They're told, and eve
 already on the event's crew keeps their row, which gets the new job added.
 
 An event needs a chief while it has none, books a department no chief covers, or has a chief still wanted. Every morning
-the VP list (the Head Projectionist's for movies) gets the confirmed events in the next week that need one, and which
+the VP list (the Head Projectionist's for films) gets the confirmed events in the next week that need one, and which
 departments.
 
 `Full screen` is the list to show at a general body meeting.

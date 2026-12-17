@@ -26,7 +26,7 @@ site says so.
 A series
 --------
 
-For a term's movies or weekly trainings, set `Repeat` and how many there are. You get that many separate events, so changing
+For a term's films or weekly trainings, set `Repeat` and how many there are. You get that many separate events, so changing
 one doesn't change the others.
 
 An event that was called off

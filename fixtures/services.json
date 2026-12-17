@@ -161,7 +161,7 @@
     "base_cost": "20.00",
     "addtl_cost": "0.00",
     "category": 3,
-    "help_desc": "16mm Projection:\r\n$20 plus $12 for every 40-minute reel. This includes benching and de-benching 40-minute reels, CD/house sound before and after movie (if provided).",
+    "help_desc": "16mm Projection:\r\n$20 plus $12 for every 40-minute reel. This includes benching and de-benching 40-minute reels, CD/house sound before and after film (if provided).",
     "enabled_event2012": true,
     "enabled_event2019": false
   }
@@ -179,7 +179,7 @@
     "base_cost": "30.00",
     "addtl_cost": "0.00",
     "category": 3,
-    "help_desc": "35mm Projection:\r\n$30 plus $10 for every 20-minute reel. This includes benching and de-benching 20-minute reels, CD/house sound before and after movie (if provided), projection of 16mm cartoon before (if provided) and projection of previews (if provided).",
+    "help_desc": "35mm Projection:\r\n$30 plus $10 for every 20-minute reel. This includes benching and de-benching 20-minute reels, CD/house sound before and after film (if provided), projection of 16mm cartoon before (if provided) and projection of previews (if provided).",
     "enabled_event2012": true,
     "enabled_event2019": false
   }
@@ -197,7 +197,7 @@
     "base_cost": "55.00",
     "addtl_cost": "0.00",
     "category": 3,
-    "help_desc": "70mm Projection:\r\n$55 plus $15 for every 20-minute reel. This includes benching and de-benching 20-minute reels, CD/house sound before and after movie (if provided), projection of 16mm cartoon before (if provided) and projection of previews (if provided).",
+    "help_desc": "70mm Projection:\r\n$55 plus $15 for every 20-minute reel. This includes benching and de-benching 20-minute reels, CD/house sound before and after film (if provided), projection of 16mm cartoon before (if provided) and projection of previews (if provided).",
     "enabled_event2012": true,
     "enabled_event2019": false
   }

@@ -1,6 +1,6 @@
 """The members' pages for film showings (``docs/plans/films.md``): the list, a film showing's page, New and Edit,
-attaching nights, a night's MyWPI link, and filling in the titles the bulk movie form left as placeholders. The public
-``/movies`` page is separate."""
+attaching nights, a night's MyWPI link, and filling in the titles the bulk film form left as placeholders. The public
+``/films`` page is separate."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
@@ -25,7 +25,7 @@ from projection.models import FilmShowing, Night
 @permission_required('projection.view_filmshowing', raise_exception=True)
 def film_showing_list(request, errors=None):
     """Every film, the ones still to show first: by the newest showing, newest first, films with none at the top. Above
-    them, for those who may bulk add movies, the weeks the bulk movie form left waiting for a title (``fill_in``)."""
+    them, for those who may bulk add films, the weeks the bulk film form left waiting for a title (``fill_in``)."""
     found = FilmShowing.objects.annotate(first=Min('nights__event__datetime_start'),
                                   last=Max('nights__event__datetime_start'), count=Count('nights')) \
         .order_by(F('last').desc(nulls_first=True), 'title')
@@ -130,7 +130,7 @@ def film_showing_attach(request, pk):
 @login_required
 @permission_required('projection.change_filmshowing', raise_exception=True)
 def event_film_showing(request, pk):
-    """Attach one event, of any kind, to a film, from the event's page: a movie on the quad is attached where it is
+    """Attach one event, of any kind, to a film, from the event's page: a film on the quad is attached where it is
     booked. An event that already shows a film moves to the one chosen."""
     event = get_object_or_404(visible_to(request.user, BaseEvent.objects.all()), pk=pk)
     current = Night.objects.filter(event=event).select_related('film_showing').first()

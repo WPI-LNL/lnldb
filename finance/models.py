@@ -703,7 +703,7 @@ def client_type_for(event):
     the dashboard.
 
     An event ticked as LNL's own is :attr:`ClientType.INTERNAL` before any of
-    that, whatever client it is on, so one of LNL's movies on a student org's
+    that, whatever client it is on, so one of LNL's films on a student org's
     client never counts as a $0 student org show.
 
     Deliberately a free function rather than a method. The same question is

@@ -695,10 +695,10 @@ class NoLeadJobTests(TestCase):
         self.assertIn('Spring Concert', mail.outbox[0].body)
         self.assertIn('(no Sound chief)', mail.outbox[0].body)
 
-    def test_movies_go_to_the_head_projectionist(self):
+    def test_films_go_to_the_head_projectionist(self):
         start = timezone.now() + datetime.timedelta(days=2)
         on_now(event_name='A showing', datetime_start=start, datetime_end=start + HOUR,
-               kind=EventKind.for_purpose(EventKind.Purpose.MOVIE))
+               kind=EventKind.for_purpose(EventKind.Purpose.FILM))
         on_now(event_name='A concert', datetime_start=start, datetime_end=start + HOUR)
         mail.outbox = []
         self.assertEqual(jobs.no_lead(), '2 events missing a crew chief.')

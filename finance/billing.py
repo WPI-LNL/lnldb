@@ -523,7 +523,7 @@ def stage_of(event, bill=None):
 def projection_event_ids(event_ids):
     """
     Of these events, the ones on Projection's side of the partition: the
-    movies (``events.models.HAS_PROJECTION``), whatever services they book.
+    films (``events.models.HAS_PROJECTION``), whatever services they book.
     """
     from events.models import events_with_projection
 

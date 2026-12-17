@@ -76,7 +76,7 @@ the books start shows a **?**, because its payments were never imported, so what
 **Fiscal year.** The fiscal year in the top bar shows only events that started in that year. Each tab says how many
 more are in other years, because a show in June is often billed in July. Click the link to see them.
 
-**Partition.** A purple bar at the left of a row means an event on it is a movie. *Projection* shows the movies, whatever services they book; an Event that booked a projection service is Event Production's. A multi-bill counts as
+**Partition.** A purple bar at the left of a row means an event on it is a film. *Projection* shows the films, whatever services they book; an Event that booked a projection service is Event Production's. A multi-bill counts as
 Projection when every event on it does. *Event Production* shows everything else.
 
 
@@ -116,7 +116,7 @@ An event marked *SGA-funded* that comes to $0 is tagged *SGA-funded, $0* on the 
 needed` button is the main one, and the form opens with *SGA-funded* already chosen, saying why. Nothing is saved until
 you click the button.
 
-Events LNL puts on itself, such as its own weekend movies, are ticked *LNL's own event* on the event's page. They are
+Events LNL puts on itself, such as its own weekend films, are ticked *LNL's own event* on the event's page. They are
 marked *No bill needed* straight away, and reports list them apart from your clients' events.
 
 Most $0 events never wait for you. When an event that comes to $0 is reviewed, the review marks it *No bill needed*

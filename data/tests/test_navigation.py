@@ -23,7 +23,7 @@ OLD_MENU = [
     'accounts:alumni', 'accounts:allmembers', 'accounts:limbo', 'accounts:mdc',
     'members:training:list', 'accounts:secretary_dashboard', 'accounts:add',
     'meetings:list', 'meetings:new', 'laptops:list', 'projection:grid', 'projection:pit-request',
-    'projection:pit-schedule', 'projection:bulk-edit', 'projection:add-movies', 'finance:dashboard',
+    'projection:pit-schedule', 'projection:bulk-edit', 'projection:add-films', 'finance:dashboard',
     'finance:ledger', 'finance:queue', 'finance:events', 'finance:billing', 'finance:balances',
     'finance:projects', 'finance:fr-list', 'finance:reports',
 ]
@@ -135,7 +135,7 @@ class ShellTests(TestCase):
         self.assertEqual([t.label for t in shell['tabs'] if t.active], ['Billing'])
 
     def test_projection_has_its_own_area(self):
-        for name, tab in (('movies', 'Movies'), ('add-movies', 'Movies'), ('grid', 'Projectionists'),
+        for name, tab in (('films', 'Films'), ('add-films', 'Films'), ('grid', 'Projectionists'),
                           ('new', 'Projectionists'), ('bulk-edit', 'Projectionists'),
                           ('pit-schedule', 'PIT training'), ('pit-request', 'PIT training')):
             shell = _shell_for(self.admin, reverse('projection:' + name))

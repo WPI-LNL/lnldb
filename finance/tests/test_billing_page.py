@@ -39,8 +39,8 @@ def evening(day):
     return timezone.make_aware(datetime.datetime(day.year, day.month, day.day, 19, 0))
 
 
-def movie():
-    return EventKind.for_purpose(EventKind.Purpose.MOVIE)
+def film_kind():
+    return EventKind.for_purpose(EventKind.Purpose.FILM)
 
 
 def show(name, client=None, reviewed_days_ago=3, start=None, **extra):
@@ -311,12 +311,12 @@ class FilterTests(TestCase):
         self.assertEqual([found.name for found in billing.filter_items(items, fiscal_year=2026)], ['Spring show'])
         self.assertEqual(len(billing.filter_items(items)), 2)
 
-    def test_projection_is_the_movies(self):
+    def test_projection_is_the_films(self):
         projection = Category.objects.create(name='Projection', is_projection=True)
         lighting = Category.objects.create(name='Lighting')
-        film = show('Film', kind=movie())
+        film = show('Film', kind=film_kind())
         concert = show('Concert with a screen')
-        quad = show('Movie on the quad')  # an Event that books projection: Event Production's
+        quad = show('Film on the quad')  # an Event that books projection: Event Production's
         ServiceInstance.objects.create(service=ServiceFactory.create(category=projection), event=film)
         ServiceInstance.objects.create(service=ServiceFactory.create(category=projection), event=concert)
         ServiceInstance.objects.create(service=ServiceFactory.create(category=lighting), event=concert)
@@ -324,11 +324,11 @@ class FilterTests(TestCase):
         items = billing.billing_items()
         self.assertEqual([found.name for found in billing.filter_items(items, is_projection=True)], ['Film'])
         self.assertEqual(sorted(found.name for found in billing.filter_items(items, is_projection=False)),
-                         ['Concert with a screen', 'Movie on the quad'])
+                         ['Concert with a screen', 'Film on the quad'])
         self.assertEqual(billing.projection_event_ids([quad.pk]), set())
 
     def test_a_multibill_is_projections_when_every_event_on_it_is(self):
-        films = [show('Film %s' % n, kind=movie()) for n in (1, 2)]
+        films = [show('Film %s' % n, kind=film_kind()) for n in (1, 2)]
         multibill(films)
         self.assertEqual(len(billing.filter_items(billing.billing_items(), is_projection=True)), 1)
         films.append(show('Talk'))

@@ -1,4 +1,4 @@
-"""The public movies page, ``/movies/`` (``docs/plans/films.md``, Phase 2): the advertised films and their Public
+"""The public films page, ``/films/`` (``docs/plans/films.md``, Phase 2): the advertised films and their Public
 showings, the ones still to come first, then the past ones by term, newest first. No login needed. It never shows an
 event's name or client: only the film's own words and each showing's day, time, place and MyWPI link."""
 from dataclasses import dataclass
@@ -51,8 +51,8 @@ def film_showings_on_show(now=None):
     return upcoming + past
 
 
-def movies(request):
-    """The public movies page. On the first page the next film is the feature, large with its blurb; the rest of
+def films(request):
+    """The public films page. On the first page the next film is the feature, large with its blurb; the rest of
     those coming up are a grid of posters with their showings, and each past term a wall of smaller posters."""
     page = Paginator(film_showings_on_show(), PER_PAGE).get_page(request.GET.get('page'))
     entries = list(page)
@@ -66,5 +66,5 @@ def movies(request):
         if not sections or sections[-1]['heading'] != entry.heading:
             sections.append({'heading': entry.heading, 'coming': entry.heading == COMING_UP, 'entries': []})
         sections[-1]['entries'].append(entry)
-    return render(request, 'film_showings/movies.html', {'page': page, 'feature': feature, 'sections': sections,
+    return render(request, 'film_showings/films.html', {'page': page, 'feature': feature, 'sections': sections,
                                                  'coming_up': COMING_UP})

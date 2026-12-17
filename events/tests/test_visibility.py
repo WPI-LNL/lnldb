@@ -94,7 +94,7 @@ class NewEventTests(TestCase):
     """ What an event starts as, when it opens up, and the old flags staying in step. """
 
     def test_starts_hidden_and_opens_up_by_kind(self):
-        for name, visibility in (('Event', 'public'), ('Movie', 'public'), ('Rental', 'members'),
+        for name, visibility in (('Event', 'public'), ('Film', 'public'), ('Rental', 'members'),
                                  ('Internal', 'members'), ('Test / Joke', 'members')):
             event = bare_event(kind=kind(name))
             self.assertEqual((event.visibility, event.visibility_by_hand), ('officers', False))
@@ -139,7 +139,7 @@ class KindBoxTests(TestCase):
             self.assertEqual(needs_chief(BaseEvent.objects.all()).filter(pk=instance.event.pk).exists(), wanted)
 
     def test_a_kind_with_no_reports_owes_none(self):
-        for name, owed in (('Event', 1), ('Movie', 1), ('Internal', 0)):
+        for name, owed in (('Event', 1), ('Film', 1), ('Internal', 0)):
             event = Event2019Factory.create(kind=kind(name))
             LeadFactory.create(event=event, crew_chief=UserFactory.create())
             self.assertEqual(event.num_crew_needing_reports, owed, name)
@@ -184,7 +184,7 @@ class KindFormTests(ViewTestCase):
     def test_a_subtype_must_be_the_kinds_own(self):
         self.allow('edit_event_flags')
         training = EventSubtype.objects.get(name='Training')
-        self.assertContains(self.post(kind=kind('Movie').pk, subtype=training.pk), "a sort of Movie", status_code=400)
+        self.assertContains(self.post(kind=kind('Film').pk, subtype=training.pk), "a sort of Film", status_code=400)
 
 
 class CalendarNoteTests(ViewTestCase):
@@ -254,18 +254,18 @@ class KindAdminTests(ViewTestCase):
         rental = Event2019.objects.get(pk=rental.pk)
         self.assertEqual((rental.kind.name, rental.visibility), ('Rental', 'members'))
 
-    def test_an_event_that_books_projection_may_be_a_movie(self):
+    def test_an_event_that_books_projection_may_be_a_film(self):
         film = ServiceFactory.create(category__is_projection=True)
         concert = Event2019Factory.create(event_name='Concert with a screen')
         for service in (film, ServiceFactory.create()):
             ServiceInstanceFactory.create(event=concert, service=service)
         ServiceInstanceFactory.create(event=Event2019Factory.create(event_name='Just a film'), service=film)
-        ServiceInstanceFactory.create(event=Event2019Factory.create(event_name='A real movie', kind=kind('Movie')), service=film)
+        ServiceInstanceFactory.create(event=Event2019Factory.create(event_name='A real film', kind=kind('Film')), service=film)
         Event2019Factory.create(event_name='No projection')
         page = self.client.get(self.url + '?looks_like=mixed')
         self.assertContains(page, 'Concert with a screen')
         self.assertContains(page, 'Just a film')
-        self.assertNotContains(page, 'A real movie')  # already one
+        self.assertNotContains(page, 'A real film')  # already one
         self.assertNotContains(page, 'No projection')
 
 

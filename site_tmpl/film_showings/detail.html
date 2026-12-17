@@ -1,8 +1,8 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags projection_marks status_marks %}
 {% comment %}
-    A film showing (projection.film_showing_views.film_showing_detail): what the public movies page says about it, and
-    its nights. A night can be any kind of event, and keeps its own mark: the Projection bar only on the movies.
+    A film showing (projection.film_showing_views.film_showing_detail): what the public films page says about it, and
+    its nights. A night can be any kind of event, and keeps its own mark: the Projection bar only on the films.
 {% endcomment %}
 {% block title %}{{ film_showing }} | Film showings | Lens and Lights at WPI{% endblock %}
 {% block page_back %}<a class="lnl-page-back" href="{% url 'projection:film-showings' %}">&larr; Film showings</a>{% endblock %}
@@ -22,7 +22,7 @@
     {% if film_showing.poster %}<img class="lnl-film-showing-poster" src="{{ film_showing.poster.url }}" alt="Poster for {{ film_showing.title }}">{% endif %}
     <div>
         {% if film_showing.blurb %}<p>{{ film_showing.blurb|linebreaksbr }}</p>{% endif %}
-        <p class="text-body-secondary">{% if film_showing.advertised %}On the public movies page, with its public nights.{% else %}Not advertised: it isn't on the public movies page.{% endif %}</p>
+        <p class="text-body-secondary">{% if film_showing.advertised %}On the public films page, with its public nights.{% else %}Not advertised: it isn't on the public films page.{% endif %}</p>
     </div>
 </div>
 
@@ -43,9 +43,9 @@
             </tr>
         </thead>
         <tbody>
-        {% projection_rows events as movies %}
+        {% projection_rows events as films %}
         {% for night in nights %}{% with event=night.event %}
-            <tr class="{{ event|projection_class:movies }}">
+            <tr class="{{ event|projection_class:films }}">
                 <td data-label="When">{{ event.datetime_nice }}</td>
                 <td data-label="Event"><a href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
                     <span class="lnl-tag">{{ event.kind }}</span></td>
