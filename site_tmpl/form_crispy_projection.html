@@ -21,7 +21,7 @@
 					the user will no longer be listed in the projectionist list.</p>
 					<div class="form-actions">
 						<input name="submit" value="Save changes" class="btn btn-primary" id="submit-id-save" type="submit"> 
-						{% if pk %}<a class="btn btn-link text-danger" href="{% url "projection:remove" pk %}" data-confirm="Delete everything on this page? They will no longer be listed as a projectionist. This cannot be undone." data-confirm-danger data-confirm-post>Delete this user</a> {% endif %}
+						{% if pk %}<a class="btn btn-link text-danger" href="{% url "projection:remove" pk %}" data-confirm="Delete everything on this page? They stop being listed as a projectionist. This can't be undone." data-confirm-danger data-confirm-post>Delete this user</a> {% endif %}
 					</div>
 				</div>
             </form>
