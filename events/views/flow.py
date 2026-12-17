@@ -39,6 +39,7 @@ from events import clients, crew, documents, pricing, reports, surveys
 from events.places import call_rain_plan, rain_place
 from events.progress import next_step, tab_flags
 from events.states import UNDECIDED, State
+from events.tell import later
 from events.visibility import can_view
 from events.models import (BaseEvent, Category, Event,
                            Event2019, EventArbitrary, EventAttachment, EventLocation, LocationRole, ExtraInstance, Hours,
@@ -177,8 +178,7 @@ def assignattach(request, id):
                             to.append(lead.email)
                 subject = "Event Attachments"
                 email_body = "Attachments for the following event were modified by %s." % request.user.get_full_name()
-                email = EventEmailGenerator(event=event, subject=subject, to_emails=to, body=email_body)
-                email.send()
+                later(EventEmailGenerator(event=event, subject=subject, to_emails=to, body=email_body).send)
             return HttpResponseRedirect(reverse('events:detail', args=(event.id,)))
     else:
         formset = att_formset(instance=event)
@@ -697,7 +697,7 @@ class WorkdayEntry(HasPermOrTestMixin, LoginRequiredMixin, UpdateView):
                    'Delivery.\n\n'.format(self.request.user)
             body += '\n'.join('{}: {}'.format(form[name].label, shown(name, getattr(self.object, name)))
                               for name in WorkdayForm.Meta.fields)
-        EventEmailGenerator(event=self.object, subject=subject, to_emails=settings.EMAIL_TARGET_T, body=body).send()
+        later(EventEmailGenerator(event=self.object, subject=subject, to_emails=settings.EMAIL_TARGET_T, body=body).send)
 
     def get_success_url(self):
         """The event, or a page of their own for whoever was passed the link and can't open the event."""

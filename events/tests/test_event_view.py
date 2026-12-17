@@ -1068,8 +1068,9 @@ class EventBasicViewTest(ViewTestCase):
             "workday_form_comments": "",
             "submit": "Pay"
         }
-        self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), valid_data),
-                             reverse("events:detail", args=[self.e3.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), valid_data),
+                                 reverse("events:detail", args=[self.e3.pk]))
 
         # Check that organization details were updated with worktag info (were initially blank)
         self.org.refresh_from_db()
@@ -1095,8 +1096,9 @@ class EventBasicViewTest(ViewTestCase):
         }
 
         # Check that we can reload and submit the form again to edit details
-        self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), revised_data),
-                             reverse("events:detail", args=[self.e3.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(reverse("events:worktag-form", args=[self.e3.pk]), revised_data),
+                                 reverse("events:detail", args=[self.e3.pk]))
 
         # The Treasurer is told exactly what changed, with the client's text as they typed it and never as HTML
         self.assertEqual(len(mail.outbox), 1)

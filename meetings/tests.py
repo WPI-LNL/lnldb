@@ -568,6 +568,22 @@ class MeetingEmailTest(ViewTestCase):
             # #602: the link to the meeting is in the description, which calendars show.
             self.assertIn(reverse('meetings:detail', args=[self.meeting.pk]), ics.split('DESCRIPTION')[1])
 
+    def test_a_mail_server_that_is_down_stops_no_change(self):
+        from unittest import mock
+        self.subscribe(self.ann)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            codename__in=('edit_mtg', 'list_mtgs', 'view_mtg', 'view_mtg_attendance')))
+        start = timezone.localtime(self.meeting.datetime) + datetime.timedelta(days=1)
+        data = {'meeting_type': self.gbm.pk, 'date': start.date(), 'start': '17:00', 'end': '18:00', 'attendance': '',
+                'agenda': 'Vote'}
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('refused')), \
+                self.assertLogs('meetings.views', 'ERROR'):
+            page = self.client.post(reverse('meetings:edit', args=[self.meeting.pk]), data, follow=True)
+            self.assertContains(page, 'updated calendar invites could not be sent')
+            page = self.client.post(reverse('meetings:delete', args=[self.meeting.pk]), follow=True)
+            self.assertContains(page, 'cancellations could not be sent')
+        self.assertFalse(models.Meeting.objects.filter(pk=self.meeting.pk).exists())
+
     def test_deleting_sends_the_cancellation(self):
         """ #1010: the cancellation moved from delete() to form_valid(). """
         import warnings

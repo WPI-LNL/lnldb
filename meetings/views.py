@@ -164,8 +164,8 @@ def editattendance(request, mtg_id):
                 MtgAttachment.objects.create(file=each, name=each.name, author=request.user, meeting=m, private=True)
             m = form.save()
             # Attendees' calendars need to know when the meeting moved, in time or place.
-            if set(form.changed_data) & {'location', 'date', 'start', 'end'}:
-                send_invite(m, is_update=True)
+            if set(form.changed_data) & {'location', 'date', 'start', 'end'} and send_invites([m], is_update=True):
+                messages.warning(request, "The meeting is saved, but the updated calendar invites could not be sent.")
             url = reverse('meetings:detail', args=(m.id,)) + "#attendance"
             return HttpResponseRedirect(url)
     else:
@@ -286,7 +286,9 @@ class DeleteMeeting(SetFormMsgMixin, LoginRequiredMixin, HasPermMixin, DeleteVie
     def form_valid(self, form):
         # DeleteView confirms through a form, so the cancellation goes out here, just
         # before the meeting is deleted (#1010: delete() is no longer called).
-        send_invite(self.object, is_cancellation=True)
+        if send_invites([self.object], is_cancellation=True):
+            messages.warning(self.request, "The meeting is deleted, but the cancellations could not be sent. Please tell "
+                                           "whoever had it in their calendar.")
         return super(DeleteMeeting, self).form_valid(form)
 
 
@@ -376,10 +378,11 @@ def download_invite(request, mtg_id):
     return response
 
 
-def send_invites(meetings, is_update=False):
+def send_invites(meetings, is_update=False, is_cancellation=False):
     """
     Send each new meeting's invites, or with ``is_update`` each moved meeting's
-    update, all over one mail connection, and return the meetings whose invites
+    update, or with ``is_cancellation`` each deleted one's cancellation, all
+    over one mail connection, and return the meetings whose invites
     could not be sent. A failure is logged and the rest still go: by now the
     meetings are saved, and a mail problem must not turn into an error page.
     """
@@ -390,7 +393,7 @@ def send_invites(meetings, is_update=False):
     for meeting in meetings:
         try:
             connection.open()        # does nothing while it is open; reopens after a failure
-            send_invite(meeting, is_update=is_update, connection=connection)
+            send_invite(meeting, is_update=is_update, is_cancellation=is_cancellation, connection=connection)
         except Exception:
             logger.exception("Calendar invites for meeting %s could not be sent", meeting.pk)
             failed.append(meeting)
