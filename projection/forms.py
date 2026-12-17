@@ -234,7 +234,7 @@ class DateEntryFormSetBase(forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data['name'].strip()
-        self.film = None if not name or films.is_tbd(name) else films.film_for(name)
+        self.film = None if not name or films.is_tbd(films.read_name(name)['title']) else films.film_for(name)
         return name
 
     def save_objects(self, user, basics, ip=None, program=None):

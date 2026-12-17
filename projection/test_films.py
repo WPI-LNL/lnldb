@@ -351,6 +351,11 @@ class BulkFilmTests(ViewTestCase):
         self.assertEqual(BaseEvent.objects.get(pk=sooner.pk).event_name, 'LNL Presents: Jaws #1')
         self.assertEqual(BaseEvent.objects.get(pk=later.pk).event_name, 'LNL Presents: Jaws #2')
 
+    def test_tbd_with_a_presents_line_or_a_format_is_still_tbd(self):
+        for name in ('LNL Presents: TBD', 'TBD (35mm)', 'Movie TBD #2'):
+            self.assertEqual([e.event_name for e in self.week(name)], ['Movie TBD #1', 'Movie TBD #2'], name)
+        self.assertFalse(Film.objects.exists())
+
     def test_the_event_page_attaches_any_event(self):
         film = Film.objects.create(title='Jaws')
         quad = Event2019Factory(event_name='Movie on the Quad', visibility=Visibility.PUBLIC)
