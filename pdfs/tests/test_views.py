@@ -14,6 +14,15 @@ from events.models import ExtraInstance, Extra, Category, Organization, Lighting
 from .. import views
 
 
+class CreditTests(TestCase):
+    def test_a_credit_is_written_as_invoices_write_one(self):
+        event = Event2019Factory.create(event_name='Show', uses_new_discounts=True)
+        event.arbitraryfees.create(key_name='Sorry about the rain', key_value=-25, key_quantity=1)
+        html = views._event_html(event)
+        self.assertIn('-$25.00', html)
+        self.assertNotIn('$-', html)
+
+
 class LinkTests(TestCase):
     """ The pictures a PDF may hold: the site's own files, and nothing someone typed a link to. """
 
