@@ -274,8 +274,8 @@ class MultiBillChargeForm(forms.ModelForm):
         if rate is None:
             rate = default_rental_fee_percent()
         # Fixed-point: normalize() alone writes 20 as 2E+1.
-        self.fields['add_rental_fee'].label = "Add the %s%% rental fee" % format(rate.normalize(), 'f')
-        self.fields['add_rental_fee'].help_text = "Rentals only, as on an event."
+        self.fields['add_rental_fee'].label = "Add the %s%% sub-rental fee" % format(rate.normalize(), 'f')
+        self.fields['add_rental_fee'].help_text = "Sub-rentals only, as on an event."
         if self.instance.pk:
             self.fields['add_rental_fee'].initial = self.instance.rental_fee_percent is not None
         self.fields['quantity'].min_value = 1
@@ -308,7 +308,7 @@ class MultiBillChargeForm(forms.ModelForm):
                     self.add_error('unit_price', "Enter the price of one.")
             elif kind == MultiBillingCharge.RENTAL and cleaned['unit_price'] < 0:
                 check_form(self, 'unit_price', 'rental-credit',
-                           "A rental is normally a charge, not a credit. A credit is normally a one-off "
+                           "A sub-rental is normally a charge, not a credit. A credit is normally a one-off "
                            "charge below zero.", fingerprint=money(cleaned['unit_price']))
             if not cleaned.get('quantity') and 'quantity' not in self.errors:
                 self.add_error('quantity', "Enter how many.")

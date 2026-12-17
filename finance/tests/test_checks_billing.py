@@ -230,7 +230,7 @@ class MultiBillChecksTests(SaveAnywayMixin, FinanceViewTestCase):
     def test_a_rental_credit_saved_anyway_and_its_charge_deleted(self):
         data = {'kind': 'rental', 'description': 'Haze returned', 'quantity': '1', 'unit_price': '-20.00'}
         first = self.client.post(self.url, data)
-        self.assertContains(first, 'A rental is normally a charge, not a credit.')
+        self.assertContains(first, 'A sub-rental is normally a charge, not a credit.')
         self.client.post(self.url, dict(data, **self.anyway(first)))
         made = MultiBillingCharge.objects.get()
         self.assertEqual(made.unit_price, Decimal('-20.00'))

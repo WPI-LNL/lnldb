@@ -203,7 +203,9 @@ class AnnounceSend(models.Model):
 class MeetingType(models.Model):
     """A kind of meeting, such as General or Exec. Archived types are no longer offered. People choose which types
     send them calendar invites. A type with a public name is one the club's website and the welcome email tell people
-    about, with its day, time and room from the term's ``TermMeeting``."""
+    about, with its day, time and room from the term's ``TermMeeting``, and has a box of its own in the calendars' Meetings
+    menu; the rest share *Other*. Whether its meetings are public on the calendars is ``public_calendar``, apart from
+    the public name."""
     name = models.CharField(max_length=32)
     archived = models.BooleanField(default=False)
     public_name = models.CharField(
@@ -211,6 +213,10 @@ class MeetingType(models.Model):
         help_text="What the club's website and the welcome email call it, such as General Body Meetings (GBMs). Leave "
                   "it empty for a type only members need to know about.")
     public_order = models.PositiveSmallIntegerField(default=100, help_text="Where it comes in public lists. Lowest first.")
+    public_calendar = models.BooleanField(
+        default=True, verbose_name="On the public calendar",
+        help_text="Its meetings show on the public calendar and in the public calendar feed, with their time and room. "
+                  "Untick to keep them to members.")
 
     class Meta:
         ordering = ['public_order', 'name']

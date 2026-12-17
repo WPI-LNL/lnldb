@@ -212,11 +212,13 @@
         function box(choice) { return chips && chips.querySelector('input[value="' + choice + '"]'); }
         function ticked(choice) { var found = box(choice); return !found || found.checked; }
 
-        // Whether the Show filter and the side keep an entry. Occurrences show only with Events, and an event or a part
-        // only when its stage is ticked, and needing a chief when that is. The two sides are the partition switch's
+        // Whether the Show filter and the side keep an entry. A meeting shows only when its type's box in the Meetings menu
+        // is ticked. Occurrences show only with Events, and an event or a part only when its stage is ticked, and needing
+        // a chief when that is. The two sides are the partition switch's
         // (events.models.projection_filter).
         function kept(raw) {
             if (!ticked(raw.kind)) { return false; }
+            if (raw.meetingType) { return ticked(raw.meetingType); }
             if (raw.kind !== 'event' && raw.kind !== 'part') { return true; }
             if (raw.kind === 'part' && !ticked('event')) { return false; }
             if (raw.stage && !ticked(raw.stage)) { return false; }
@@ -288,9 +290,12 @@
             return boxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; }).join(',');
         }
 
+        // A menu's boxes are greyed while their chip (Events or Meetings) is unticked.
         function follow() {
-            var events = chips.querySelector('input[value="event"]');
-            chips.querySelectorAll('[data-lnl-calendar-under]').forEach(function (box) { box.disabled = !!events && !events.checked; });
+            chips.querySelectorAll('[data-lnl-calendar-under]').forEach(function (under) {
+                var chip = box(under.getAttribute('data-lnl-calendar-under'));
+                under.disabled = !!chip && !chip.checked;
+            });
         }
 
         // What the Events menu narrows them to, said on the chip (events.views.list.calendar says it the same way).

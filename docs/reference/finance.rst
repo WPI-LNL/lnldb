@@ -156,7 +156,7 @@ ISD                       Internal Service Delivery: WPI billing WPI.   ``Workda
 Bill                      What LNL asked a client to pay for one event  ``Billing``
 Multi-bill                One bill covering several events              ``MultiBilling``
 Multi-bill charge         A line on a multi-bill other than an event:   ``MultiBillingCharge``
-                          a one-off, a rental, or a percentage
+                          a one-off, a sub-rental, or a percentage
 Stage                     Where a bill stands: Ready to bill, No bill   ``finance.billing``
                           needed, Waiting on client, Create ISD,
                           Waiting on approval, Paid
@@ -583,7 +583,7 @@ that doesn't draw on it, and a line its fund doesn't draw on. An encumbrance's
 lines are entries, so its page asks the same checks. On the billing pages, a
 worktag or ISD number not in Workday's format, an ISD already on another bill,
 an ISD created, or a bill sent or paid, after today, a bill sent before it was
-made, a multi-bill fee or discount beyond 100%, and a rental entered as a
+made, a multi-bill fee or discount beyond 100%, and a sub-rental entered as a
 credit. On the Balances tab, a transfer naming a fund held in another account
 with nothing in this one.
 
@@ -1862,7 +1862,7 @@ already separates the two readings, so no second field is needed.
 
 The case that forced it is the sub-rental: LNL hires a console for one show and
 the invoice is that show's cost, passed straight through, sometimes with a
-rental fee on top. Until this existed, a database constraint made
+sub-rental fee on top. Until this existed, a database constraint made
 ``linked_event`` revenue-only and there was nowhere to record it. The constraint
 now forbids only ``non_event_revenue_type`` and ``linked_multibill`` on the
 expense side.

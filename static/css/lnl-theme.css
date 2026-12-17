@@ -1065,17 +1065,44 @@ label, .form-label { font-weight: 700; }
 /* ---- Third-party widgets in either colour mode -------------------------------------
    Each of these paints its own colours; these point them at Bootstrap's instead. */
 
-/* jQuery UI (the event picker's autocomplete menu) */
+/* jQuery UI: the list of matches under a picker's box (django-ajax-selects), drawn like the site's other floating
+   menus (Bootstrap's dropdowns, the date picker): a thin border, Bootstrap's small shadow, rows as a dropdown's, and the
+   row under the mouse or the arrow keys lit the way a dropdown item is, not in solid blue. jQuery UI colours its links
+   #333 whatever the mode, and each match is a link, so the colour is set here. The lookups wrap a name in <strong>,
+   which the chosen name already reads as normal weight (Pickers, below); the rest of a row (a person's groups, an
+   event's date and client) is the quieter colour. */
 .ui-widget, .ui-widget input, .ui-widget select, .ui-widget textarea, .ui-widget button { font-family: inherit; font-size: inherit; }
 .ui-widget.ui-widget-content, .ui-menu.ui-widget-content {
     background: var(--bs-body-bg);
     color: var(--bs-body-color);
     border-color: var(--bs-border-color);
 }
-.ui-menu .ui-menu-item-wrapper.ui-state-active, .ui-menu .ui-menu-item a.ui-state-active {
-    background: var(--bs-primary);
-    border-color: var(--bs-primary);
-    color: var(--lnl-on-solid);
+ul.ui-autocomplete.ui-menu {
+    z-index: 1060;
+    max-height: 18rem;
+    padding: .25rem 0;
+    font-size: var(--lnl-fs-body);
+    line-height: 1.5;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    box-shadow: var(--bs-box-shadow-sm);
+}
+.ui-menu .ui-menu-item .ui-menu-item-wrapper {
+    margin: 0;
+    padding: .3rem .75rem;
+    color: var(--bs-body-color);
+    border: 0;
+}
+.ui-menu .ui-menu-item .ui-menu-item-wrapper strong { font-weight: inherit; }
+.ui-menu .ui-menu-item .ui-menu-item-wrapper i, .ui-menu .ui-menu-item .ui-menu-item-wrapper .text-muted {
+    color: var(--bs-secondary-color) !important;
+    font-style: normal;
+}
+.ui-menu .ui-menu-item .ui-menu-item-wrapper.ui-state-active {
+    margin: 0;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-emphasis-color);
+    border: 0;
 }
 
 /* flatpickr (every date and time box; lnl.js, "Dates and times"), drawn like the site's other floating menus: a thin

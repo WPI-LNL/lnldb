@@ -309,12 +309,25 @@ class StagedImportTests(FinanceViewTestCase):
         self.assertContains(response, 'no longer waiting')
         self.assertFalse(WorkdayTransaction.objects.exists())
 
+    def _own_store(self):
+        """A file store of this test's own. Purging as if hours had passed deletes every staged upload in the store,
+        so in a parallel run it would take the uploads other tests are still confirming."""
+        import shutil
+        import tempfile
+        from django.test import override_settings
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        moved = override_settings(MEDIA_ROOT=folder, PRIVATE_MEDIA_ROOT=folder)
+        moved.enable()
+        self.addCleanup(moved.disable)
+
     def test_stale_staged_files_are_purged_by_the_next_upload(self):
         import datetime as dt
         from data.storage import private_storage
         from django.utils import timezone
         from finance.importers import STAGING_DIR, purge_stale_staged
 
+        self._own_store()
         private_storage().save('%s/leftover' % STAGING_DIR, io.BytesIO(b'old'))
         purge_stale_staged(now=timezone.now() + dt.timedelta(hours=7))
         self.assertFalse(private_storage().exists('%s/leftover' % STAGING_DIR))
@@ -324,6 +337,7 @@ class StagedImportTests(FinanceViewTestCase):
         from django.utils import timezone
         from finance.importers import STAGING_DIR, purge_stale_staged
 
+        self._own_store()
         name = private_storage().save('%s/fresh' % STAGING_DIR, io.BytesIO(b'new'))
         self.addCleanup(private_storage().delete, name)
         purge_stale_staged(now=timezone.now())

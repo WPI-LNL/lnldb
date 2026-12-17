@@ -74,7 +74,7 @@ RULES = {
     'sent-before-billed': "Bill marked sent before it was made",
     'paid-after-today': "Bill marked paid after the day it was recorded",
     'percent-range': "Fee or discount beyond 100%",
-    'rental-credit': "Rental entered as a credit",
+    'rental-credit': "Sub-rental entered as a credit",
     'mixed-clients': "One multi-bill for different clients",
     # Balances.
     'transfer-fund-elsewhere': "Transfer names a fund held in another account",

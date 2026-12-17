@@ -103,7 +103,8 @@ class UserUpdateView(mixins.HasPermOrTestMixin, mixins.ConditionalFormMixin, gen
                 if slack_user:
                     user_add(settings.SLACK_TARGET_EXEC, slack_user)
 
-            # TODO: Add new active members to the active channel in Slack (and remove inactive / alumni etc.)
+            # Not done: putting new active members in the active Slack channel (and taking others out) waits for the Slack
+            # integration, a long-term project (docs/plans/deploy.md).
 
         messages.success(self.request, "Account Info Saved!", extra_tags='success')
         return super(UserUpdateView, self).form_valid(form)

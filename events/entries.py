@@ -4,7 +4,8 @@ Every feed and every calendar on the site is drawn from here (``events/cal.py``)
 Each entry has the ``cal_*`` methods. WPI's terms and the breaks between them (``events/terms.py``) are on every one of
 them, as they are public dates. There are four audiences:
 
-- ``for_everyone``: no sign-in. Public events, their shown occurrences, meetings and public notes, a year back. An event stays
+- ``for_everyone``: no sign-in. Public events, their shown occurrences, the meetings of types on the public calendar
+  and public notes, a year back. An event stays
   once it has been billed and closed, so it doesn't vanish from a subscriber's calendar days after it happened.
 - ``for_members``: every event shown to members, meetings and notes. That takes in one LNL isn't doing but keeps on the
   calendar, one an officer showed early, and one that was called off, marked as cancelled.
@@ -85,10 +86,13 @@ def _midnight(day):
     return timezone.make_aware(datetime.datetime.combine(day, datetime.time()))
 
 
-def meetings(first=None, last=None):
-    """Meetings from the day ``first`` to the day ``last``, either left open if None."""
+def meetings(first=None, last=None, public=False):
+    """Meetings from the day ``first`` to the day ``last``, either left open if None. ``public`` keeps to the types on
+    the public calendar (``MeetingType.public_calendar``)."""
     from meetings.models import Meeting
     found = Meeting.objects.select_related('meeting_type', 'location').order_by('datetime')
+    if public:
+        found = found.filter(meeting_type__public_calendar=True)
     if first:
         found = found.filter(datetime__gte=_midnight(first))
     if last:
@@ -112,7 +116,7 @@ def for_everyone(occurrences=True):
     events = public(BaseEvent.objects.filter(datetime_end__date__gte=first))
     found = with_occurrences(events) if occurrences else list(events.order_by('datetime_start'))
     return [*found, *CalendarNote.objects.filter(audience=Visibility.PUBLIC, end__gte=first), *terms.calendar_entries(first),
-            *meetings(first)]
+            *meetings(first, public=True)]
 
 
 def hours(user, first=None, last=None):

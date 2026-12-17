@@ -64,7 +64,7 @@ class User(AbstractUser):
     wpibox = IntegerField(null=True, blank=True, verbose_name="WPI Box Number")
     phone = CharField(max_length=24, null=True, blank=True, verbose_name="Phone Number")
     carrier = CharField(choices=carrier_choices, max_length=25, verbose_name="Cellular Carrier",
-                        help_text="By selecting your cellular carrier you consent to receiving text messages from LNL",
+                        help_text="Only used to text you a code that checks this number.",
                         null=True, blank=True, default='')
     addr = TextField(null=True, blank=True, verbose_name="Address / Office Location")
     mdc = CharField(max_length=32, null=True, blank=True, verbose_name="MDC")

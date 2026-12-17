@@ -80,7 +80,7 @@ refused like any other edit (decided 2026-12-16): reopen it to tick something ba
   tab's button and stat, its page and messages, the price breakdown, the quote snapshot, the 2025 bill, the multi-bill
   invoice and the Billing page's SGA tag, with the fee called the *sub-rental fee*. The `Rental` model, its URLs and the
   Treasurer's own words for suppliers ("rental house", "rental invoice") are unchanged, as is the multi-bill charge
-  kind "Rental" (renaming its label would need a finance migration; left for the Treasurer to decide).
+  kind "Rental" (renaming its label would need a finance migration; left for the Treasurer to decide). Renamed *Sub-rental* on 2026-12-16 (maintainer), with the add-the-fee box and the SGA-funded wording (`finance.0015`).
 - 2026-12-16: **phase 2 built, waiting for review.** `PullItem.returned` (*Back*, migration 0089, checked forward and
   back on SQLite; MySQL not run). On a rental the pull list's tick is *Out* and each line has a *Back* button
   (`files.mark_pulled` takes `returned`, refused on any other kind); *Back* doesn't untick *Out*. The Gear tab shows

@@ -40,6 +40,10 @@ still to book (``meetings/terms.py``):
 
 - A meeting type is **public** when it has a ``public_name``, such as "General Body Meetings (GBMs)", set in the admin
   with a ``public_order``. Migration 0005 gave General and Exec the names the website and the welcome email used before.
+  A public type also gets its own box in the calendars' *Meetings* menu; the rest share *Other*.
+- Apart from that, ``public_calendar`` (*On the public calendar*, ticked for every type, migration 0007) says whether a
+  type's meetings are on the public calendar and in the public ``.ics`` feed (``events.entries.meetings(public=True)``).
+  They were all in the feed before; unticking one keeps it to members.
 - **Who reads them:** ``public_meetings`` is the public types' rows in the term now (``events.terms.term_now``: the
   term whose classes are on, or between terms the next, so over the summer A-Term's). The welcome email
   (``emails/email_welcome``, sent when someone is made an Associate) lists them, with "room to be announced" for a room

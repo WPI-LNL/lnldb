@@ -1,0 +1,56 @@
+# Deploy: from `claudes-plan` to production
+
+Branch: `claudes-plan`. Status: **the road map, written 2026-12-16; nothing here is built yet.** Each item that grows into real work gets its own plan and is linked from here.
+
+## The goal
+Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term meetings, finance and the rest) reaches production in one deploy, tested first on a server like production's, with a written list of what has to be done by hand on the day.
+
+## Decisions (maintainer, 2026-12-16)
+- **Four stages, in order.** Polish `claudes-plan` until it is stable; test it on a development server with the full stack; deploy to production (the database site and the club's static website together); then close issues and clean up.
+- **The development server matches production**: RHEL 8, Apache httpd with Passenger, Python 3.12, MariaDB, with SSO, email and the static website. Moving to RHEL 9, a newer Python or WeasyPrint is out of scope until after the deploy (`docs/develop/deploy.rst` says how production runs).
+- **The migrations are collapsed before the deploy**, into a set that goes from what production runs (`master`) to the final `claudes-plan`. Not yet: the code has to settle first. Until then the rule stands that a committed migration is never edited.
+- **Reference data comes out of migrations.** Seeds move to fixtures or a load command, so a migration only changes the schema (and moves rows production already has). This replaces the part of `dev-data.md` that put groups and their permissions in migrations; that plan is rewritten when this starts.
+- **Two sets of development data**: a sanitized one for any developer, and an unsanitized one for exec only. Dillan may have started on this; ask before planning it.
+- **Statuses say Paid when any bill is paid** (`BaseEvent.paid`), kept as it is. Finance's own pages go by the latest bill (`calendars.md`, Follow-ups).
+- **No role-specific permissions.** Permissions go on the Officer group; there are no per-officer groups such as Treasurer.
+
+## Stage 1: stable and polished (now)
+- Review what is built and waiting (`docs/plans/README.md`).
+- An audit for permission problems and bugs across the site.
+- Small leftovers: none left from the 2026-12-16 review (the help texts, the flaky import test and the autocomplete's dropdown were fixed).
+- The meeting types menu and meetings on the public calendar (`calendars.md`, Phase 10, built 2026-12-16).
+- Possibly the email revamp (`emails.md`).
+
+## Stage 2: on the development server
+- Set the server up like production: SSO, email, cron, the static website, private files.
+- Test everything there. Out of this comes the list of what is edited or checked by hand on the day of the deploy (below).
+
+## Before the deploy
+These need working out; each may become a plan of its own.
+- **Collapse the migrations** (see Decisions).
+- **Reference data out of migrations, and the fixtures**: the sanitized and exec sets (see Decisions).
+- **The past terms**, back to fall 2019, and 2027 to 2028 when WPI publishes them. Loaded with the reference data, not by a migration.
+- **Clients need an audit and a sort.**
+- **Event files move to the private folder**: `private_files copy`, `check` and `delete-public` (`docs/develop/deploy.rst`).
+- **The cron job for the scheduled jobs** (`docs/develop/deploy.rst`).
+- **The static website**: its `claudes-plan` branch merged.
+- **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: an export there, an import into production. The export has to run on the laptop's code, so the laptop moves to a commit that has it first.
+- More, still to be listed.
+
+## The day of the deploy (checked by hand)
+Filled in during Stage 2. From the Django upgrade plan: log in and out through Microsoft, add a user by directory lookup, send a meeting notice, post to Slack's testing channel, upload and open an attachment, and compare finance's report totals before and after.
+
+## After the deploy
+- Close the GitHub issues the work fixed (the list is in `ui-overhaul-2.md`; check #1033 on production first).
+- Delete the files left in the media folders that no row points at, left behind by older code: `private_files orphans` lists them; look through the list, then delete.
+- Move the events that book a projection service to the Movie kind, only the ones a person marks as movies: some, such as a movie on the quad, are Events on purpose and stay Events (`projection-by-kind.md`, After the deploy). Until then they show as Event Production.
+- Delete the old remote branches and close the stale pull requests (Dependabot, pyup, the old feature branches), and deal with the Dependabot alerts.
+- Dead code: delete the empty `spotify` and `pages` apps once production has migrated (`dead-code-cleanup.md`, phases 3 and 7).
+- Merge into `master` (the repository's main branch), and settle where branches come from (`CLAUDE.md` names `dev`, which GitHub does not have).
+
+## Long-term projects, after the deploy
+Slack integration (including the old TODO to add new active members to the active channel, `accounts/views.py`), Snipe-IT integration, SharePoint integration, the event intake forms, quoting on the web, moving to PostgreSQL, and moving to RHEL 9 with a newer Python and WeasyPrint. Event analytics (`event-analytics.md`) waits until its plan is refined and the rest has settled. Event series (`event-series.md`) stays parked.
+
+## Progress
+- 2026-12-16: written from the maintainer's road map.
+- 2026-12-16: fixed from the review of open items: the carrier's help text and two finance help texts with ` -- ` (`accounts.0020`, `finance.0015`, words only, no SQL either way); the flaky `test_the_confirmation_reports_what_will_be_skipped` (the stale-upload purge tests purged the shared store as if hours had passed, taking other tests' uploads; they now have a store of their own; 0 failures in 6 parallel runs); the Slack TODO in `accounts/views.py` points here. The multi-bill's *Rental* charge is *Sub-rental*, with its fee box, check and help (`finance.0015`, words only). The list of matches under a picker is drawn like the site's other menus, and its names, dark grey in dark mode before, read in both.

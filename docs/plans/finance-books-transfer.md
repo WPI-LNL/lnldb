@@ -217,7 +217,8 @@ One at a time, each stopping for review.
 
 ## Open for review
 
-- **The `Treasurer` group.** The maintainer chose "the Treasurer and superusers" for export. The new group is how this plan does that. Say if the permission should go on Officer, or straight onto the Treasurer's account, in its place.
+- **Decided 2026-12-16 (maintainer): `transfer_books` goes on Officer, with no `Treasurer` group.** The site has no role-specific groups. Import still needs superuser too. This replaces the Treasurer group above when the plan is built.
+- **This is how the books come off the Treasurer's laptop** before the deploy (`deploy.md`). The laptop runs an old commit of `claudes-plan`, so it moves to a commit with the export first.
 
 ## Progress
 

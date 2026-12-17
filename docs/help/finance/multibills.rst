@@ -45,15 +45,15 @@ On the bill's page, click `Add a charge`. There are three kinds:
 Kind                        What to fill in
 ==========================  ===========================================================================================
 One-off charge or credit    A description, how many, and the price of one. A negative price is a credit.
-Rental                      Gear hired in for the whole run. LNL's rental fee is added on top, as it is on an event,
+Sub-rental                  Gear hired in for the whole run. LNL's sub-rental fee is added on top, as it is on an event,
                             unless you untick it. The fee's rate is fixed when you add it.
 Percentage fee or discount  A percentage of what the events come to: ``10`` for a 10% fee, ``-10`` for a 10% discount.
 ==========================  ===========================================================================================
 
-Fees, discounts and rental fees are rounded down to the cent, the same way an event's own are. Each charge has `Change`
+Fees, discounts and sub-rental fees are rounded down to the cent, the same way an event's own are. Each charge has `Change`
 and an X beside it, and the total updates as you go. The X asks before it takes the charge off the bill.
 
-A fee or discount beyond 100%, or a rental with a price below zero, isn't how bills normally go, so the form stops with
+A fee or discount beyond 100%, or a sub-rental with a price below zero, isn't how bills normally go, so the form stops with
 an amber box. Fix it, or tick `Save anyway` and say why. A discount over 100% takes the bill below zero, and its page and
 invoice show it that way. A credit is normally a one-off charge with a negative price.
 

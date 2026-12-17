@@ -11,9 +11,10 @@ class MAAdmin(VersionAdmin):
 
 
 class MeetingTypeAdmin(admin.ModelAdmin):
-    """Kinds of meeting. One with a public name is shown on the club's website and in the welcome email."""
-    list_display = ('name', 'public_name', 'public_order', 'archived')
-    list_editable = ('public_order',)
+    """Kinds of meeting. One with a public name is shown on the club's website and in the welcome email; one on the
+    public calendar has its meetings there."""
+    list_display = ('name', 'public_name', 'public_order', 'public_calendar', 'archived')
+    list_editable = ('public_order', 'public_calendar')
 
 
 class TermMeetingAdmin(VersionAdmin):

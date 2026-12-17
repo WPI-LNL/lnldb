@@ -209,7 +209,8 @@ class CalendarTests(ViewTestCase):
     def test_what_each_calendar_offers(self):
         def chips(which):
             return {kind: on for kind, _, on in cal.offered(self.user, which)}
-        self.assertEqual(chips('public'), {'event': True, 'part': True, 'academic': True})  # no stages to choose
+        # No stages to choose, and meetings for anyone (one type here, so no menu of types)
+        self.assertEqual(chips('public'), {'event': True, 'part': True, 'meeting': True, 'academic': True})
         self.assertNotIn('meeting', chips('everything'))  # only for those who can list meetings
         self.allow('list_mtgs')
         self.assertEqual((chips('everything')['meeting'], chips('everything')['hours']), (True, False))
@@ -269,11 +270,47 @@ class CalendarTests(ViewTestCase):
         self.assertIn('Maybe', names(show='event,undecided'))  # the old word
         self.assertIn('Maybe', names(undecided=1))  # the Calendar page's old address
 
-    def test_the_public_calendar_gives_parts_and_nothing_else_new(self):
+    def test_the_public_calendar_gives_parts_and_meetings_and_nothing_else_new(self):
         self.allow('view_events', 'list_mtgs', 'approve_event', 'view_hidden_event')
         rows = self.rows('cal:api-public', show=','.join(cal.KINDS) + ',' + ','.join(cal.STAGES))
         self.assertEqual({row['title'] for row in rows if row['kind'] in ('event', 'part')}, {'Gala', 'Setup for Gala'})
-        self.assertFalse({row['kind'] for row in rows} & {'meeting', 'hours'})
+        self.assertNotIn('hours', {row['kind'] for row in rows})
+        meeting = next(row for row in rows if row['kind'] == 'meeting')
+        self.assertEqual((meeting['title'], meeting['url']), ('General meeting', ''))  # its page is for members
+
+    def test_the_meetings_menu_and_which_meetings_are_public(self):
+        self.allow('view_events', 'list_mtgs')
+        MeetingType.objects.filter(name='General').update(public_name='General Body Meetings', public_order=1)
+        board = MeetingType.objects.create(name='Exec', public_name='Open Exec Meetings', public_order=2)
+        brc = MeetingType.objects.create(name='BRC')
+        private = MeetingType.objects.create(name='Interviews', public_calendar=False)
+        for kind in (board, brc, private):
+            Meeting.objects.create(meeting_type=kind, datetime=self.start)
+        general = MeetingType.objects.get(name='General')
+        boxes = ['meeting-%d' % general.pk, 'meeting-%d' % board.pk, cal.OTHER_MEETINGS]
+        # A box per type with a public name, then Other, all ticked at first, on both calendars
+        for which in ('everything', 'public'):
+            self.assertEqual([(kind, on) for kind, _, on in cal.offered(self.user, which) if kind.startswith('meeting-')],
+                             [(box, True) for box in boxes])
+
+        def meetings(name, **ask):
+            return {row['title']: row['meetingType'] for row in self.rows(name, **ask) if row['kind'] == 'meeting'}
+        members = meetings('cal:api-everything', show='meeting')  # an old link with no types: every type
+        self.assertEqual(members, {'General meeting': boxes[0], 'Exec meeting': boxes[1], 'BRC meeting': boxes[2],
+                                   'Interviews meeting': boxes[2]})
+        self.assertEqual(meetings('cal:api-public'), {'General meeting': boxes[0], 'Exec meeting': boxes[1],
+                                                      'BRC meeting': boxes[2]})  # not the type kept to members
+        self.assertFalse(any('Interviews' in entry.cal_name() for entry in entries.for_everyone()))  # nor in the .ics
+        self.assertTrue(any('BRC' in entry.cal_name() for entry in entries.for_everyone()))
+        Meeting.objects.create(meeting_type=brc, datetime=timezone.now() - datetime.timedelta(days=2))
+        ask = {'start': (timezone.localdate() - datetime.timedelta(days=7)).isoformat(),
+               'end': (timezone.localdate() + datetime.timedelta(days=30)).isoformat()}
+        self.assertEqual(len([row for row in self.rows('cal:api-public', **ask) if row['title'] == 'BRC meeting']), 1)  # gone once past
+        # The page draws Meetings as a split chip, its boxes greyed with it
+        page = self.client.get(reverse('events:calendar'), {'show': 'event,meeting,' + boxes[0]})
+        self.assertContains(page, 'aria-label="Which meetings"')
+        self.assertContains(page, 'value="%s" data-lnl-calendar-under="meeting" checked' % boxes[0])
+        self.assertContains(page, 'value="%s" data-lnl-calendar-under="meeting">' % boxes[1])
 
     def test_the_show_filter_follows_the_address_on_every_calendar(self):
         self.allow('view_events', 'approve_event')

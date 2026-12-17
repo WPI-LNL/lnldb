@@ -61,7 +61,7 @@ No new visual look; no stored-data changes except none planned (duration kept); 
 - Out of scope, noted: #805 sensitive vs internal (would change #732's rule); #1046 OAuth2 email sending (Microsoft cutoff threatens every email in phase 4); calendar features #966/#796/#987/#548; event-email issues #721/#763/#766.
 
 ## Open
-- None blocking. Assumed: "active member" = in the Active group (not Officer/Associate). Correct if officers should count.
+- None blocking. "Active member" = in the Active group; confirmed 2026-12-16, since officers are in both Active and Officer.
 
 ## Progress
 - Phase 0 (c1a7dc0): notice pickers, saved notices, the meeting page's Events tab and the approval page's unbilled warning no longer show sensitive or test events to those who may not see them.

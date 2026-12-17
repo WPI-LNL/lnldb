@@ -106,7 +106,7 @@ No Bill Needed
 
 Some reviewed events are never billed. Click `No bill needed` beside the event and choose why:
 
-- **SGA-funded.** SGA pays for the show, and it had no rentals or one-off charges, which are the only things an
+- **SGA-funded.** SGA pays for the show, and it had no sub-rentals or one-off charges, which are the only things an
   SGA-funded show is charged for.
 - **Billing not applicable.**
 - **LNL's own event.**

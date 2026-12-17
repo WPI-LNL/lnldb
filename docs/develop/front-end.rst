@@ -166,7 +166,10 @@ widget templates (``lnl-picker-one`` and ``lnl-picker-many``, the chips before t
 into an × a keyboard can press and a screen reader names. Keep the ids in those templates as they are:
 ``ajax_select.js`` finds the text box, the hidden value and the list of chosen names by id. The box's words ("Type to
 search", "Type to add one or more", "Add another") stand in for the library's "Enter text to search."; give a picker
-its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once.
+its own ``help_text`` only when it says more than that, with ``show_help_text=False`` so crispy prints it once. The
+list of matches under the box is jQuery UI's menu, drawn in the "Third-party widgets" part of ``lnl-theme.css`` like
+the site's other floating menus; a lookup's ``format_match`` can put the quieter part of a row (a person's groups, an
+event's date) in ``<i>`` or ``text-muted``, and it is drawn in the secondary text colour.
 
 
 The app shell

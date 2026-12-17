@@ -70,8 +70,10 @@ NEEDS_CHIEF = 'needs-chief'
 CALENDARS = {
     'everything': (tuple(KINDS) + tuple(STAGES) + (NEEDS_CHIEF,),
                    {'event', 'part', 'meeting', 'academic'} | set(STAGES)),
-    'public': (('event', 'part', 'academic'), {'event', 'part', 'academic'}),
+    'public': (('event', 'part', 'meeting', 'academic'), {'event', 'part', 'meeting', 'academic'}),
 }
+#: The Meetings menu's box for the types with no public name (and archived ones).
+OTHER_MEETINGS = 'meeting-other'
 #: What an old link to an event list's calendar (``?status=``) ticks in the Events menu, for the lists that are a stage
 #: or need a chief. The rest open the members' calendar as it starts.
 LIST_TICKS = {'expected': (UNDECIDED,), 'requested': (UNDECIDED,), 'accepted': (UNDECIDED,), 'confirmed': ('confirmed',),
@@ -95,14 +97,43 @@ def stage_of(event):
     return {State.CONFIRMED: 'confirmed', State.HAPPENED: 'review'}.get(event.state, 'done')
 
 
+def meeting_boxes(which):
+    """The Meetings menu: ``(choice, words)`` for each meeting type with a public name (``meetings.terms.public_types``,
+    General and Exec as seeded), then *Other* for the rest, on the public calendar only those on it. None when there
+    would be one box or none, as a menu of one says nothing the chip doesn't."""
+    from meetings.models import MeetingType
+    from meetings.terms import public_types
+    named = public_types().filter(public_calendar=True) if which == 'public' else public_types()
+    boxes = [(meeting_key(kind.pk, {kind.pk}), kind.name) for kind in named]
+    rest = MeetingType.objects.exclude(pk__in=[kind.pk for kind in named])
+    if which == 'public':
+        rest = rest.filter(public_calendar=True)
+    if rest.exists():
+        boxes.append((OTHER_MEETINGS, 'Other'))
+    return boxes if len(boxes) > 1 else []
+
+
+def meeting_key(type_id, named):
+    """A meeting's box in the Meetings menu: its type's, if the type has one (``named``, the ids of those that do), or
+    else *Other*."""
+    return 'meeting-%d' % type_id if type_id in named else OTHER_MEETINGS
+
+
 def offered(user, which):
-    """A calendar's Show filter for one reader: ``(choice, words, on at first)`` for each kind, stage and narrowing they
-    may choose there."""
+    """A calendar's Show filter for one reader: ``(choice, words, on at first)`` for each kind, stage, meeting type and
+    narrowing they may choose there. Every meeting type is on at first."""
     choices, first = CALENDARS[which]
     words = dict(KINDS, **STAGES, **{NEEDS_CHIEF: 'Only ones that need a chief'})
-    return [(choice, words[choice], choice in first) for choice in choices
-            if (choice != 'meeting' or user.has_perm('meetings.list_mtgs'))
-            and (choice != UNDECIDED or user.has_perm('events.approve_event'))]
+    found = []
+    for choice in choices:
+        if choice == 'meeting' and not (which == 'public' or user.has_perm('meetings.list_mtgs')):
+            continue
+        if choice == UNDECIDED and not user.has_perm('events.approve_event'):
+            continue
+        found.append((choice, words[choice], choice in first))
+        if choice == 'meeting':
+            found += [(key, name, True) for key, name in meeting_boxes(which)]
+    return found
 
 
 def shown(request, which):
@@ -117,6 +148,9 @@ def shown(request, which):
         asked |= {name for name, old in (('hours', 'hours'), (UNDECIDED, 'undecided')) if request.GET.get(old)}
     if 'undecided' in asked:
         asked.add(UNDECIDED)
+    if 'meeting' in asked and not any(choice.startswith('meeting-') for choice in asked):
+        # A link from before the Meetings menu: every type, as it showed then.
+        asked |= {choice for choice in offer if choice.startswith('meeting-')}
     return asked & offer.keys()
 
 
@@ -130,17 +164,22 @@ def show_for_list(user, key):
 
 
 #: One tick box of a Show filter. ``place`` is where it goes: ``top`` a chip of its own, ``stage`` the Events menu's
-#: colours, ``more`` the rest of the Events menu.
+#: colours, ``more`` the rest of the Events menu, ``meeting`` the Meetings menu, and ``split`` the Meetings chip when it
+#: has that menu.
 Chip = namedtuple('Chip', 'kind words ticked place')
 
 
 def chips(request, which):
     """A calendar's Show filter as its page draws it (``partials/_calendar_show.html``): a ``Chip`` for each choice,
     ticked as the page's address asks, the same way the feed reads it. Events and the other kinds are chips; the stages,
-    occurrences and *Only ones that need a chief* go in the Events chip's menu."""
+    occurrences and *Only ones that need a chief* go in the Events chip's menu, and the meeting types in the Meetings
+    chip's."""
     show = shown(request, which)
-    return [Chip(kind, words, kind in show, 'stage' if kind in STAGES else 'more' if kind in ('part', NEEDS_CHIEF) else 'top')
-            for kind, words, _ in offered(request.user, which)]
+    offer = offered(request.user, which)
+    menu = any(kind.startswith('meeting-') for kind, _, _ in offer)
+    return [Chip(kind, words, kind in show, 'stage' if kind in STAGES else 'more' if kind in ('part', NEEDS_CHIEF)
+                 else 'meeting' if kind.startswith('meeting-') else 'split' if kind == 'meeting' and menu else 'top')
+            for kind, words, _ in offer]
 
 
 class BaseFeed(ICalFeed):
@@ -213,8 +252,8 @@ class PersonalFeed(BaseFeed):
 
 
 class PublicFacingCalJsonView(View):
-    """The public calendar: Public events that haven't ended and their parts shown on calendars, academic dates and public
-    calendar notes. No login."""
+    """The public calendar: Public events that haven't ended and their parts shown on calendars, the meetings from today
+    on of types on the public calendar, academic dates and public calendar notes. No login."""
     http_method_names = ['get']
 
     def get(self, request, *args, **kwargs):
@@ -222,6 +261,11 @@ class PublicFacingCalJsonView(View):
         events = public(BaseEvent.objects.filter(datetime_end__gte=timezone.now()).exclude(state__in=LOCKED))
         first, last = asked_for(request)
         found = entries.with_occurrences(_between(events, first, last)) + terms.calendar_entries(first, last)
+        if 'meeting' in show:
+            # From today on, as its events drop off once they end.
+            today = timezone.localdate()
+            day, last_day = max(first and _day(first) or today, today), last and _day(last)
+            found += entries.meetings(day, last_day, public=True)
         notes = CalendarNote.objects.filter(audience=Visibility.PUBLIC)
         return HttpResponse(json.dumps(
             _fields(_only(found, show), public=True) + (_note_fields(notes, first, last) if 'academic' in show else [])),
@@ -279,7 +323,8 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
 
     For the partition switch an event and its parts say ``projection``: ``only`` for nothing but projection, ``also``
     beside other services, left out for none (``projection_filter``'s two sides). Each says its
-    ``stage``, which the Events menu ticks."""
+    ``stage``, which the Events menu ticks, and a meeting its ``meetingType``, its box in the Meetings menu. On the public
+    calendar a meeting links nowhere, as its page is for members."""
     ids = [entry.pk if isinstance(entry, BaseEvent) else entry.event_id for entry in found
            if isinstance(entry, (BaseEvent, EventOccurrence))]
     films = events_with_projection(ids)
@@ -288,6 +333,7 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
                  .values_list('event').annotate(Count('pk')))
     groups = {} if public else dict(EventGroup.objects.filter(events__in=ids).values_list('pk', 'name').distinct())
     wanting = set(needs_chief(BaseEvent.objects.filter(pk__in=ids)).values_list('pk', flat=True)) if chiefs and ids else set()
+    named = None
     out = []
     for entry in found:
         event = entry.event if isinstance(entry, EventOccurrence) else entry
@@ -313,12 +359,19 @@ def _fields(found, public=False, edit_notes=False, chiefs=False):
         elif entry.cal_kind == 'meeting':
             kind = entry.meeting_type.name
             title = kind if 'meeting' in kind.lower() else '%s meeting' % kind
+            if public:
+                url = ''
         out.append({
             'id': entry.cal_guid(), 'title': title, 'description': description, 'url': url,
             'className': classes,
             'allDay': entry is event and is_event and event.time_unknown or not isinstance(
                 entry.cal_start(), datetime.datetime),
             'start': _iso(entry.cal_start()), 'end': _iso(entry.cal_end()), 'kind': entry.cal_kind})
+        if entry.cal_kind == 'meeting':
+            if named is None:
+                from meetings.terms import public_types
+                named = set(public_types().values_list('pk', flat=True))
+            out[-1]['meetingType'] = meeting_key(entry.meeting_type_id, named)
         if is_event:
             out[-1]['together'] = 'group-%d' % event.group_id if event.group_id else 'event-%d' % event.pk
             out[-1]['stage'] = stage_of(event)

@@ -760,7 +760,7 @@ class SmallerProblemsTests(Entry, FinanceViewTestCase):
 
     def test_a_round_rental_fee_reads_as_a_number(self):
         with mock.patch('finance.billing_forms.default_rental_fee_percent', return_value=Decimal('20.00')):
-            self.assertEqual(MultiBillChargeForm().fields['add_rental_fee'].label, 'Add the 20% rental fee')
+            self.assertEqual(MultiBillChargeForm().fields['add_rental_fee'].label, 'Add the 20% sub-rental fee')
 
     def test_a_redirect_only_goes_to_this_site(self):
         self.grant('view_subledger', 'edit_subledger', 'settle_subledger')

@@ -20,6 +20,9 @@ The arrow beside `Events` opens one list of tick boxes for events:
 - `Only ones that need a chief`: the events still missing a crew chief, as on the event list's `Needs a chief`.
 - `Partition`: only Event Production or only Projection, as on the event list.
 
+The arrow beside `Meetings` picks which meetings: `General`, `Exec` and `Other` (every other kind, such as BRC or a
+committee), all ticked at first. A kind of meeting with a public name in the admin gets a box of its own.
+
 The side and `Only ones that need a chief` show on the `Events` chip itself, such as `Projection · Need a chief`. An old
 link to an event list's calendar, such as `Requested`, opens this calendar with that list's box ticked. The event lists
 that aren't a stage (`Gear still out`, `Never settled`) are on the `Events` tab. Ticking a box keeps the
@@ -29,7 +32,9 @@ to April then pressing `Month` gives April. `Week` comes back at the hour you le
 week. The address remembers the day, the view and what is ticked, so reloading or sharing the link opens the same place. Your
 ticks are also remembered in this browser, so opening `Calendar` again comes back to them; another computer or phone
 starts from the usual ticks.
-The public calendar has the same `Show`.
+The public calendar has the same `Show`, with meetings from today on. Every kind of meeting is on it unless an
+officer unticks *On the public calendar* for that kind in the admin (`Meetings` > `Meeting types`); a meeting there
+shows its kind, time and room, and opens nothing.
 
 Each chip in `Show` has a sample of how its kind looks. An event is filled with the colour of its status (the `Events` menu says which; on the
 public calendar, the key under it). An occurrence, such as a load in or a rehearsal, is a lighter shade of its event's colour and

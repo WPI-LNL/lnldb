@@ -795,8 +795,13 @@ feed send ``entries.for_exec``. An old link to a list's calendar (``?status=``) 
 (``cal.LIST_TICKS``); a list that isn't a stage opens the calendar as it starts. Its feed
 (``cal.EverythingCalJsonView``) and the public one send the kinds in ``?show=``, a list such as ``event,part,meeting``.
 ``cal.offered`` says which kinds and stages a calendar offers a reader and which are on at first (``cal.CALENDARS``: the
-members' calendar and the public calendar): meetings only to who can list them, *Not confirmed yet* only to exec, and on
-the public calendar only events, their parts and academic dates with public notes, with no stages to choose. Office hours
+members' calendar and the public calendar): on the members' calendar meetings only to who can list them, *Not confirmed
+yet* only to exec, and on the public calendar events, their parts, meetings and academic dates with public notes, with no
+stages to choose. Where there is more than one to choose, the *Meetings* chip has a menu of meeting types
+(``cal.meeting_boxes``): a box ``meeting-<id>`` per type with a public name, then ``meeting-other``, all on at first; the
+feed marks each meeting's ``meetingType`` and the script hides those unticked. An old ``?show=`` with ``meeting`` and no
+types ticks them all. The public calendar has the meetings of types with ``public_calendar`` ticked, from today on, linking
+nowhere. Office hours
 are off at first everywhere. The calendar script asks a feed for
 a month at a time with every kind the reader may see, keeps it, and does the showing and hiding itself, so every change is
 drawn at once; the months either side are asked for ahead. It

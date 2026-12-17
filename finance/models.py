@@ -844,7 +844,7 @@ class SpendCategory(Vocabulary):
     is_event_passthrough = models.BooleanField(
         default=False, verbose_name="Use for costs billed to an event",
         help_text="The category an expense gets when it names the event it was "
-                  "incurred for -- a sub-rental hired for one show, passed straight "
+                  "incurred for, such as a sub-rental hired for one show and passed straight "
                   "through. Filled in automatically so the Treasurer does not have to "
                   "pick a category that says nothing the linked event does not.")
 
@@ -861,7 +861,7 @@ class FundSource(Vocabulary):
         max_length=192, blank=True, verbose_name="Workday fund codes",
         help_text="Comma-separated Fund codes from the export that mean this bucket and "
                   "only this bucket. A line whose Fund matches is filled in automatically, "
-                  "so only list a code when it genuinely identifies this fund -- 810-FD is "
+                  "so only list a code when it genuinely identifies this fund. 810-FD is "
                   "on all of LNL's spending and says nothing about whose money it was. "
                   "Leave blank and this fund is never chosen for you.")
     draws_on = models.CharField(
@@ -4569,7 +4569,7 @@ class MultiBillingCharge(models.Model):
     ONE_OFF, RENTAL, PERCENT = 'oneoff', 'rental', 'percent'
     KIND_CHOICES = (
         (ONE_OFF, "One-off charge or credit"),
-        (RENTAL, "Rental"),
+        (RENTAL, "Sub-rental"),
         (PERCENT, "Percentage fee or discount"),
     )
 
@@ -4581,7 +4581,7 @@ class MultiBillingCharge(models.Model):
                                      help_text="Negative for a credit.")
     rental_fee_percent = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True,
-        help_text="The rental fee added to a rental, fixed when the fee was added so a later "
+        help_text="The sub-rental fee added to a sub-rental, fixed when the fee was added so a later "
                   "change to the default pricelist does not reprice the bill.")
     percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True,
                                   help_text="Of the events' total. Negative for a discount.")
