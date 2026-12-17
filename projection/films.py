@@ -5,6 +5,7 @@ import datetime
 import re
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from data.dates import midnight
 from events.models import BaseEvent
@@ -105,12 +106,15 @@ def base_name(name):
 
 def siblings(user, event):
     """The events near ``event`` with its name but for the showing number, that ``user`` may see and that show no
-    film yet, soonest first. ``event`` itself is among them."""
+    film yet, soonest first. ``event`` itself is among them. Every week without a film has the same name (*Movie TBD*),
+    so for one of those it is only its own week's, which are in its group."""
     near = (event.datetime_start - datetime.timedelta(days=SIBLING_DAYS),
             event.datetime_start + datetime.timedelta(days=SIBLING_DAYS))
     base = base_name(event.event_name)
     found = visible_to(user, BaseEvent.objects.filter(datetime_start__range=near, event_name__startswith=base,
                                                        showing__isnull=True))
+    if is_tbd(event.event_name):
+        found = found.filter(Q(pk=event.pk) | Q(group__isnull=False, group=event.group_id))
     return [e for e in found.order_by('datetime_start') if base_name(e.event_name) == base]
 
 

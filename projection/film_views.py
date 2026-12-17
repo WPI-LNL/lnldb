@@ -74,7 +74,8 @@ def film_new(request):
             url = reverse('projection:film-attach', args=[film.pk])
             return HttpResponseRedirect(url + ('?suggest=%d' % event.pk if event else ''))
     else:
-        form = FilmForm(initial=films.read_name(event.event_name) if event else None)
+        named = event is not None and not films.is_tbd(event.event_name)
+        form = FilmForm(initial=films.read_name(event.event_name) if named else None)
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "New film showing" + (" from %s" % event.event_name if event else ''),
         'back_url': reverse('events:detail', args=[event.pk]) if event else reverse('projection:films')})

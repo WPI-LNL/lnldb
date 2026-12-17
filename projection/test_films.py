@@ -310,6 +310,20 @@ class BulkFilmTests(ViewTestCase):
             form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, 5), 'name': name, 'saturday': True})
             self.assertIn(said, str(form.errors.get('name')))
 
+    def test_a_film_started_from_a_tbd_week_takes_only_that_week(self):
+        for codename in ('add_film', 'change_film', 'view_film'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label='projection'))
+        first, _ = self.week('TBD'), self.week('TBD', day=datetime.date(2030, 1, 12))
+        BaseEvent.objects.update(visibility=Visibility.PUBLIC)
+        page = self.client.get(reverse('projection:film-new') + '?from=%d' % first[0].pk)
+        self.assertFalse(page.context['form'].initial.get('title'))
+        film = Film.objects.create(title='Jaws')
+        page = self.client.get(reverse('projection:film-attach', args=[film.pk]) + '?suggest=%d' % first[0].pk)
+        self.assertEqual(page.context['ticked'], {event.pk for event in first})
+        alone = Event2019Factory(event_name='Movie TBD #1', visibility=Visibility.PUBLIC)
+        Event2019Factory(event_name='Movie TBD #2', visibility=Visibility.PUBLIC)
+        self.assertEqual([event.pk for event in films.siblings(self.user, BaseEvent.objects.get(pk=alone.pk))], [alone.pk])
+
     def test_the_event_page_attaches_any_event(self):
         film = Film.objects.create(title='Jaws')
         quad = Event2019Factory(event_name='Movie on the Quad', visibility=Visibility.PUBLIC)
