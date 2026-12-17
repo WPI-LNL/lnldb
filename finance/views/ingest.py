@@ -453,12 +453,18 @@ def upload_confirm(request):
         return HttpResponseRedirect(redirect_to)
 
     try:
-        result = import_workday_export(handle, user=request.user,
-                                       filename=staged.get('filename', ''))
+        with transaction.atomic():
+            result = import_workday_export(handle, user=request.user,
+                                           filename=staged.get('filename', ''))
     except ImportError_ as exc:
         _clear_staged(request)
         _clear_staged_orders(request)
         messages.error(request, str(exc))
+        return HttpResponseRedirect(redirect_to)
+    except IntegrityError:
+        # Both clicks numbered the same lines and this one lost. The other one's lines are in.
+        messages.error(request, "This file was being imported in another window or by a second click, so "
+                                "nothing was added twice.")
         return HttpResponseRedirect(redirect_to)
 
     _clear_staged(request)
@@ -1437,8 +1443,8 @@ def settle(request, pk):
     redirect_to = back_to(request, reverse('finance:queue'))
     try:
         txn.settle()
-    except Exception as exc:
-        messages.error(request, str(exc))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
         return HttpResponseRedirect(redirect_to)
     messages.success(request, "%s settled." % txn.reference)
     return HttpResponseRedirect(redirect_to)
