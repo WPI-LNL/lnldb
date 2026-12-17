@@ -17,4 +17,4 @@ People: the one `User` model for members and clients alike, Preferences, officer
 
 ## Old code
 
-The watson registration in `apps.py` is unused (site search is `data/search.py`). `ldap.py` is used only by `scrape_ldap` and for student IDs; the pickers use the Microsoft directory (`graph.py`).
+The watson registration in `apps.py` is unused (site search is `data/search.py`). `ldap.py` only reads student IDs from the server's own accounts; the pickers use the Microsoft directory (`graph.py`).

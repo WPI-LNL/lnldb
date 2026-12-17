@@ -114,7 +114,6 @@ DATABASES = {
 if TESTING and '--keepdb' in sys.argv and DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
     DATABASES['default']['TEST'] = {'NAME': 'default.sqlite3'}
 TEST_RUNNER = 'data.test_runner.TestRunner'
-CCC_PASS = env.str("CCC_PASS", "")
 SECRET_KEY = env.str("SECRET_KEY", "I am insecure.")
 
 GRAPH_API_AUTHORITY = env.str('GRAPH_API_AUTHORITY', '')

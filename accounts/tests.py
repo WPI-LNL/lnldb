@@ -713,12 +713,6 @@ class DirectoryTests(test.TestCase):
     def test_someone_with_no_address_on_file_gets_their_own(self):
         person, = self.search(value=[{'givenName': 'Pat', 'surname': 'Example', 'mail': None, 'mailNickname': 'pexample'}])
         self.assertEqual((person.email, person.class_year), ('pexample@wpi.edu', None))
-        user = models.User(username='cexample')
-        answer = [{'attributes': {'givenName': ['Casey'], 'sn': ['Example'], 'mail': ['casey@example.test']}}]
-        with mock.patch('accounts.ldap.ldap3.Connection') as connection:
-            connection.return_value.__enter__.return_value.response = answer
-            ldap.fill_in_user(user)
-        self.assertEqual(user.email, 'casey@example.test')
 
     def test_a_username_is_never_run_as_a_command(self):
         with mock.patch('subprocess.run') as run, mock.patch('os.popen') as shell:

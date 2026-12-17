@@ -43,7 +43,6 @@ xhtml2pdf
 
 # Outside services
 icalendar
-ldap3
 msal
 requests
 sentry-sdk
