@@ -20,11 +20,12 @@ How it works
 - **Bulk showings** (``views.bulk_projection``): say who is showing the movies, the requester, the place and a date range;
   then, for each week (by its Saturday), a film and the showings (Friday, Saturday matinee, Saturday, Sunday). The film
   is typed: ``films.film_for`` reads it as an event name is read and finds the one film with that title (and year, if
-  typed), or makes one. Of several films with the title, the title alone means the one without a year; if they all have one,
-  it is an error on the week, asking for it. ``TBD`` makes the
+  typed), or makes one. Of several films with the title, the title alone means the one without a year; if they all
+  have one, it is an error on the week, asking for it. ``TBD``, even with a presents line or a format, makes the
   showings with no film, named ``Movie TBD #1`` and so on. Each ticked showing becomes a 2019 event of the Movie kind
   at that place, named from its film (``films.showing_name``: ``LNL Presents: Jaws (35mm) #3``, numbered one past the
-  highest the film's showings have) and attached to it; each film's showings go in a group under the term's program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
+  highest the film's showings have) and attached to it. Each film's showings go in a group under the term's program,
+  and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
   are billed to it in bulk at the default price list, with the showing rights, if LNL gets them, as a rental without LNL's
   fee on each film's first showing. The place and service start as the last bulk showing's. The choices are the event
   locations and the Projection services in the admin.
@@ -41,9 +42,11 @@ How it works
 - **An event's page** has *Attach to a film* (``film_views.event_film``, ``change_film``), a list of every film, for an
   event of any kind, such as a quad movie, attached where it is booked; a showing has *Change* beside its film.
   ``films.attach`` renames an event still named ``Movie TBD`` from its film, with its group and the showing rights on
-  its bill while they say *Movie TBD* too; no other name is ever rewritten.
+  its bill while they say *Movie TBD* too, numbering several attached at once soonest first; no other name is ever
+  rewritten.
 - **Attach showings** finds events the person may see (``events.visibility.visible_to``) by words in the name and a
-  range of days, newest first, and makes the ticked ones showings, moving any from another film. **A film can be
+  range of days, newest first and at most 100 (``films.MOST_FOUND``; the page says when it stopped there), and makes
+  the ticked ones showings, moving any from another film. **A film can be
   started from a movie's page** (*Make a film from this showing*): ``films.read_name`` fills in the form from the event's
   name (``LNL Presents: Jaws on DCP`` gives *LNL Presents*, *Jaws* and *DCP*; ``(1979)`` is a year and ``#2`` is
   dropped), and saving lists the events within two weeks with the same name but for the number, ticked. From a *Movie TBD*

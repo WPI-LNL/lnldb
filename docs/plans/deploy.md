@@ -1,6 +1,6 @@
 # Deploy: from `claudes-plan` to production
 
-Branch: `claudes-plan`. Status: **the road map, written 2026-12-16. Stage 1 is under way: the review of built work and the first permission pass are done, and the past terms are loaded; the bug sweep is still to run.** Each item that grows into real work gets its own plan and is linked from here.
+Branch: `claudes-plan`. Status: **the road map, written 2026-12-16. Stage 1 is under way: the review of built work and the first permission pass are done, and the past terms are loaded; the bug sweep has run, and its fixes wait for review (`bug-sweep.md`).** Each item that grows into real work gets its own plan and is linked from here.
 
 ## The goal
 Everything on `claudes-plan` (the events overhaul, crew, terms, calendars, term meetings, finance and the rest) reaches production in one deploy, tested first on a server like production's, with a written list of what has to be done by hand on the day.
@@ -47,7 +47,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 - **Email through a WPI Exchange SMTP relay** (#1046, decided 2026-12-16; after the deploy so it holds nothing up). Microsoft is retiring the username and password login production sends with (`smtp.office365.com`). Ask ITS's IAM team for an Exchange SMTP relay for the server's static IP; LNLDB then needs no code change, only `EMAIL_URL` pointed at the relay (`lnldb/settings.py` already reads it). Snipe and Vaultwarden on the same server use the same login and can move to the relay too. Record the setting in `docs/develop/deploy.rst`.
 - Dead code, third-party leftovers (`dead-code-cleanup.md`, Phase 4, decided 2026-12-16 for after the deploy): django-watson and `rest_framework.authtoken`, with `migrate watson zero` and `migrate authtoken zero` on production before the apps leave `INSTALLED_APPS`.
 - **Sort the clients** (decided 2026-12-16: on production, by hand, only archiving and recategorising; no merging). In the admin's client list (*Events* > *Clients*), filter by category or archived, set each row's category from its drop-down and press *Save* once for the page, and archive with the *Archive* action on the ticked rows.
-- **Empty the clients' phone numbers that are only "("** (61 on the local copy, left by an old input mask; decided 2026-12-17), while sorting them.
+- **Empty the clients' phone numbers that are only "("** (dozens on the local copy, left by an old input mask; decided 2026-12-17), while sorting them.
 - **Run `close_finished_events --dry-run`, then without it** (`events-overhaul.md`, M12), and then delete the command and its test.
 - Take `CCC_PASS` out of the server's `.env`: nothing reads it any more.
 - Give the AHP group the Film permissions (`view_film`, `add_film`, `change_film`, `delete_film`) in the admin (`films.md`, F11), once Films are built. `view_film` is the one that opens the tab and a film's page; without it every save ends on a refusal.

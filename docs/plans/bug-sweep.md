@@ -157,7 +157,7 @@ Each has the choice I'd make first.
 5. **A fund code matches inside a longer number** (14; proved: 220 matches "9220 Other"). The docstring says it's meant to. **I'd** match only at the start, as the partition codes do.
 6. **Website notices never expire in the API** (proved: one that ended three days ago is still sent, with its end date). If the static website checks the date itself, nothing is wrong. Otherwise **I'd** leave expired ones out.
 7. **Two ways to ask for an event may go nowhere.** A client's Home says "Request an event" and opens My workorders, which has no form. `/welcome/` links to `/workorder`, which LNLDB doesn't answer. **I'd** point both at the static website's page, if it has one.
-8. **61 clients have "(" as their phone number,** left by an old input mask. The box is required, so "(" passes. **I'd** empty them when the clients are sorted after the deploy.
+8. **Dozens of clients have "(" as their phone number,** left by an old input mask. The box is required, so "(" passes. **I'd** empty them when the clients are sorted after the deploy.
 9. **The client request form loses what was typed when the mail server is down** (43), because the email is all it makes. Starting a client's transfer and making someone an associate member (the welcome email) send the same way (read in the code, not run). **I'd** show the form again with a message for the first two, and save the membership with a warning that the welcome wasn't sent.
 
 ### Low

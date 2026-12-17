@@ -168,7 +168,7 @@ Only the SGA Funding pages, so the mechanism is proven on one form before it spr
 ## Phase 5: ways through, and an odd-data test
 
 - Go through every fixed rule and check two things: the refusal names its way through, and that way exists in the UI. Two dead ends were found where today the only way through is a shell on the server:
-  1. **Remove a bad import.** A Workday line can only be removed with `hard_delete()` or the `repair_misaligned_imports` command. Add "Remove this line" to an unsettled line's page. It needs a permission and a reason, and it is recorded.
+  1. **Remove a bad import.** A Workday line can only be removed with `hard_delete()` or the `repair_misaligned_imports` command (removed 2026-12-17). Add "Remove this line" to an unsettled line's page. It needs a permission and a reason, and it is recorded.
   2. **Change a request's side with money on it.** Today the treasurer has to move every entry off, change the side, then move the entries back. Add one action that moves them together, with a warning if any entry is in a closed year.
 - **An odd-data test:** build one example of every override's odd data, open every finance page and PDF, and expect no error. Then a later change that only handles the normal case is caught.
 - **A help page,** `docs/help/finance/when-things-go-differently.rst`, covering how Save anyway works, the Overrides report, and the fixed rules with their ways through.

@@ -1,6 +1,6 @@
 # Emails: one new look, and the letters edited by their officers
 
-Status: **plan only, nothing built**, written 2026-12-16 on `claudes-plan`. Waiting for the maintainer's review.
+Status: **Phase 1 (the new look) built 2026-12-17, waiting for review.** It goes out with the deploy; Phases 2 and 3 come after it (E11). Written 2026-12-16 on `claudes-plan`.
 
 ## Goal
 

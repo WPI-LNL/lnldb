@@ -222,7 +222,7 @@ server's own Pango. After a release that changes packages, check by hand:
 - Log out, and log in again through Microsoft.
 - Open a 2025-style event invoice and a multi-bill invoice (both are drawn by WeasyPrint), and a Funding Request
   Report Form with a PDF receipt in it.
-- Add a user by directory lookup (LDAP).
+- Add someone who has never logged in, by picking them from WPI's directory in a people picker.
 - Send a meeting notice, and post to Slack's testing channel.
 - Upload an attachment and open it.
 - Subscribe to a calendar feed.

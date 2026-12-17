@@ -23,7 +23,7 @@ A database gets its starting rows from six places, and none of them knows about 
 
 2. **Seeds inside migrations.** `finance.0002` (spend categories, fund and revenue sources, partition codes, suggestion rules, the settings row), `data.0011` (five quick links) and `data.0012` (Home sections). These reach every database: new installs, test databases and production.
 3. **Catch-up migrations**, `finance.0006` and `members.0008`. Each gives an existing Officer group the permissions that `groups.json` gives a new one, because the fixture never reaches a database that already exists.
-4. **Two finance commands.** `seed_test_events` writes invented events for the event picker (it needs a user and the rooms fixture first). `import_real_events` pulls event names from the live site's public API, or from a full `dumpdata` export that it filters as it loads.
+4. **A finance command.** `seed_test_events`, which wrote invented events for the event picker, was removed on 2026-12-17. `import_real_events` pulls event names from the live site's public API, or from a full `dumpdata` export that it filters as it loads.
 5. **A copy of production**, made with the webmaster and the scripts in `tools/devdata/`. For migration rehearsals and questions only real data answers. It starts from a full dump, which holds members' details, sessions, tokens and laptop passwords.
 6. **Outside the repo**, a script that builds two years of invented books for the finance screenshots. It is the best sample data the project has, and no other developer can run it.
 

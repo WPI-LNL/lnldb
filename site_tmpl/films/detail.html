@@ -14,7 +14,7 @@
         <a class="btn btn-outline-secondary" href="{% url 'projection:film-edit' film.pk %}">Edit</a>
     {% endif %}
     {% if perms.projection.delete_film %}
-        <a class="btn btn-link text-danger" href="{% url 'projection:film-delete' film.pk %}" data-confirm="Delete this film? Its showings stay as events; they are only no longer linked to it." data-confirm-button="Delete film" data-confirm-danger data-confirm-post>Delete</a>
+        <a class="btn btn-link text-danger" href="{% url 'projection:film-delete' film.pk %}" data-confirm="Delete this film? Its showings stay as events, no longer linked to it." data-confirm-button="Delete film" data-confirm-danger data-confirm-post>Delete</a>
     {% endif %}
 {% endblock %}
 {% block page %}

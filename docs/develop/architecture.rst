@@ -106,14 +106,16 @@ Who someone is
 Everyone has one ``accounts.User``. Groups say what they are: Active, Officer, Associate, Away, Inactive and Alumni are
 LNL members (``User.is_lnl``). Anyone in none of them is a client or an unaffiliated account. Accounts are made the
 first time someone logs in with WPI (SAML), or when they are picked from the WPI directory in a people picker
-(``accounts/lookups.py``), so a client contact or a meeting attendee can be added before they ever log in.
+(``accounts/lookups.py``, which asks Microsoft through ``accounts/graph.py``), so a client contact or a meeting
+attendee can be added before they ever log in. When Microsoft refuses or is slow, the picker finds nobody; the site
+doesn't need it to start.
 
 History
 =======
 
 django-reversion keeps a history of the models registered with ``@reversion.register``. Its middleware wraps every
 POST in one revision, and ``helpers.revision.set_revision_comment`` adds a comment such as "Approved - Fields changed:
-description". A model saved through a view must be registered, or saving fails with ``RegistrationError``. Event and
+Description", naming each field by its label on the form. A model saved through a view must be registered, or saving fails with ``RegistrationError``. Event and
 client pages show this history.
 
 How the apps depend on each other

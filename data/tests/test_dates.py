@@ -16,7 +16,7 @@ class DayTests(SimpleTestCase):
         self.assertEqual(timezone.localtime(midnight(datetime.date(2027, 7, 4))).hour, 0)
 
     def test_nothing_filters_a_time_with_a_date_lookup(self):
-        """ On a MySQL without its time-zone tables one quietly matches nothing, which no SQLite test can show. """
+        """ On a MySQL without its time-zone tables one matches nothing and raises no error, which no SQLite test can show. """
         apps = [pathlib.Path(__file__).resolve().parents[2] / name for name in (
             'accounts', 'api', 'data', 'devices', 'emails', 'events', 'finance', 'meetings', 'members', 'pdfs', 'projection')]
         found = [str(path) for app in apps for path in app.rglob('*.py')

@@ -1001,7 +1001,9 @@ whose number never was.
 
 The distinction is a field on the rule, not a convention:
 ``SuggestionRule.match_mode`` is one of *is exactly*, *starts with*, *contains*
-or *contains the whole word*, and the first two count as lookups. It used to be
+or *contains the whole word*, and the first two count as lookups. *Contains the
+whole word* matches the word or its plural, so *gel* finds *gels* but never
+*Angela* or *gelatin*. It used to be
 implied by the column (ledger accounts matched their start, everything else
 matched anywhere) which left an exact account code and a keyword spotted in
 prose indistinguishable to whatever consumed the result.
@@ -1095,7 +1097,9 @@ Fund codes are admin data
 Which Workday Fund code means which LNL bucket was an ``if '810' in fund`` in
 ``suggestions.py``. It is WPI's numbering and LNL's bookkeeping convention, so
 it is now ``FundSource.workday_fund_codes``: a comma-separated list on each
-fund. A fund with no codes configured is never chosen for you, which is how an
+fund. A code matches at the start of the Fund value, as a partition code does,
+so ``810`` matches ``810-FD Agency`` and ``220`` is not the fund in
+``9220 Other``. A fund with no codes configured is never chosen for you, which is how an
 SGA award stays identified by its number rather than by a fund code.
 
 **810-FD is mapped to nothing at all.** It is
@@ -3571,7 +3575,10 @@ Nothing is guessed:
 * **Every other row keeps its id** where that is free here, and takes the next
   free one where it is not; the check says how many. Rows are written without
   the forms' checks or ``save()``, so a row saved past a check loads, with its
-  override, and ``created_on`` and the like keep their values. A refund is
+  override, and ``created_on`` and the like keep their values. An override on a
+  row the import doesn't write is left out with a warning that quotes it and its
+  reason: a removed Workday line leaves one behind, and so does a bill when the
+  file's billing isn't taken. A refund is
   written after what it refunds, since MySQL checks each row's links as it goes.
   The project tree is rebuilt afterwards.
 * **Receipts** come from ``files/`` in the zip, checked against the manifest, and

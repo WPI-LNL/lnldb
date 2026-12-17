@@ -1,5 +1,7 @@
 # Films: a record for each film, and a public /movies page
 
+Status: **Phases 1 to 3 built 2026-12-17, waiting for review.** The AHP group's permissions are given after the deploy.
+
 ## Goal
 
 The club advertises its films by hand today. The database knows every showing, but only as events named like `LNL Presents: Die Hard (35mm) #1`, with nothing a public page could use: no poster, no blurb, no clean title.
