@@ -39,7 +39,8 @@ How it works
   group, such as AHP, in the admin.
 - **An event's page** has *Attach to a film* (``film_views.event_film``, ``change_film``), a list of every film, for an
   event of any kind, such as a quad movie, attached where it is booked; a showing has *Change* beside its film.
-  ``films.attach`` renames an event still named ``Movie TBD`` from its film; no other name is ever rewritten.
+  ``films.attach`` renames an event still named ``Movie TBD`` from its film, with its group and the showing rights on
+  its bill while they say *Movie TBD* too; no other name is ever rewritten.
 - **Attach showings** finds events the person may see (``events.visibility.visible_to``) by words in the name and a
   range of days, newest first, and makes the ticked ones showings, moving any from another film. **A film can be
   started from a movie's page** (*Make a film from this showing*): ``films.read_name`` fills in the form from the event's

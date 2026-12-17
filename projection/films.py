@@ -99,6 +99,11 @@ def showing_name(film, n):
     return (head + film.title)[:EVENT_NAME_MAX - len(tail)] + tail
 
 
+def rights_name(film):
+    """What the rights to show a film are called on the client's bill."""
+    return ('Showing rights: %s' % film)[:64]
+
+
 def next_number(film):
     """The number a film's next showing takes: one past the highest in its showings' names, or past how many there are
     when that is more, since an old event's name may have none. Taking a showing off never makes a number twice."""
@@ -150,7 +155,8 @@ def candidates(user, film, name='', start=None, end=None):
 def attach(film, events):
     """Make each event a showing of ``film``, moving it from another film if it showed one. Keeps a showing's MyWPI
     link when it was already this film's. An event still named for a film not chosen yet (``Movie TBD #1``) is renamed
-    from the film; no other name is changed. Returns how many were attached."""
+    from the film, with its group and the showing rights on its bill while they say so too; no other name is changed.
+    Returns how many were attached."""
     from projection.models import Showing
     n = 0
     for event in events:
@@ -159,6 +165,10 @@ def attach(film, events):
             if is_tbd(event.event_name):
                 event.event_name = showing_name(film, next_number(film))
                 event.save(update_fields=['event_name'])
+                if event.group is not None and event.group.name == TBD_NAME:
+                    event.group.name = film.title
+                    event.group.save()
+                event.rentals.filter(name=rights_name(TBD_NAME)).update(name=rights_name(film))
             Showing.objects.create(event=event, film=film)
         elif showing.film_id != film.pk:
             showing.film, showing.mywpi_url = film, ''

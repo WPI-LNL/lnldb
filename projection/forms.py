@@ -285,7 +285,7 @@ class DateEntryFormSetBase(forms.Form):
                     event.serviceinstance_set.create(service=basics['service'])
                     if basics.get('gets_rights') and not out:
                         # Passed on at cost, so with no LNL fee on it
-                        event.rentals.create(name=('Showing rights: %s' % (film or films.TBD_NAME))[:64], cost=basics['rights_cost'],
+                        event.rentals.create(name=films.rights_name(film or films.TBD_NAME), cost=basics['rights_cost'],
                                              rental_fee_applied=False)
                 settle(event, user, group)
                 # Confirmed here, since there is no way to confirm many events at once.

@@ -371,6 +371,25 @@ class BulkFilmTests(ViewTestCase):
         films.attach(film, [Event2019Factory(event_name='Jaws on DCP'), Event2019Factory(event_name='Jaws on the Quad')])
         self.assertEqual(films.next_number(film), 3)
 
+    def test_the_group_and_the_rights_take_the_films_name_too(self):
+        from events.tests.generators import LocationFactory, OrgFactory, ServiceFactory
+        from projection.forms import DateEntryFormSetBase
+        basics = {'showing': 'client', 'billing': OrgFactory(name='Film Club'), 'contact': self.user, 'gets_rights': True,
+                  'rights_cost': 100, 'location': LocationFactory(name='Test Auditorium'), 'service': ServiceFactory()}
+        weeks = []
+        for day in (5, 12):
+            form = DateEntryFormSetBase(data={'date': datetime.date(2030, 1, day), 'name': 'TBD', 'saturday': True, 'sunday': True})
+            self.assertTrue(form.is_valid())
+            weeks.append(form.save_objects(self.user, basics, ip='127.0.0.1'))
+        renamed = weeks[1][0]
+        renamed.group.name = 'Spring finale'
+        renamed.group.save()
+        film = Film.objects.create(title='Jaws', year=1975)
+        films.attach(film, BaseEvent.objects.filter(pk__in=[e.pk for week in weeks for e in week]).order_by('datetime_start'))
+        first, last = (BaseEvent.objects.get(pk=week[0].pk) for week in weeks)
+        self.assertEqual((first.group.name, last.group.name), ('Jaws', 'Spring finale'))
+        self.assertEqual([r.name for r in first.rentals.all()], ['Showing rights: Jaws (1975)'])
+
     def test_the_event_page_attaches_any_event(self):
         film = Film.objects.create(title='Jaws')
         quad = Event2019Factory(event_name='Movie on the Quad', visibility=Visibility.PUBLIC)
