@@ -4,7 +4,7 @@
 
 {{ body|safe }}
 
-PAY HERE --> {% get_base_url %}{% url 'events:worktag-form' event.pk %}
+PAY HERE --> {% get_base_url %}{% url 'events:worktag-form' event.pk %}?verification={{ event.workday_form_hash }}
 
 {{ event.event_name }}
 Location: {{ event.location }}

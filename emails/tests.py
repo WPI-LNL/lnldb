@@ -29,6 +29,15 @@ class BodyTests(ViewTestCase):
             self.assertIn('They said: &lt;b&gt;yes&lt;/b&gt; &amp; more<br>', html)
             self.assertIn('<a href="https://example.test/"', html)
 
+    def test_every_pay_link_in_a_bill_email_carries_its_key(self):
+        event = Event2019Factory.create(event_name='Show')
+        link = '%s?verification=%s' % (reverse('events:worktag-form', args=[event.pk]), event.workday_form_hash)
+        message = render_to_string('emails/email_billing_message.txt', {'billing': Billing(event=event)})
+        self.assertIn(link, message)
+        email = generators.BillingEmailGenerator(event=event, body='Thanks').email
+        self.assertIn(link, email.body)
+        self.assertIn(link, email.alternatives[0][0])
+
     def test_a_training_request_keeps_its_links(self):
         from projection.models import PITLevel
         self.user.user_permissions.add(Permission.objects.get(codename='view_pits'))
