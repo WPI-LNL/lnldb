@@ -189,6 +189,16 @@ The exact list of event fields comes from `events-overhaul-dependencies.md` ("Fi
 - Export options: with or without files, with or without history.
 - An uploaded file waits in private storage between the check and the import, and is deleted after the import or after a day.
 
+## Decided 2026-12-16 (maintainer): a one-time move, then removed
+
+Only the one move off the laptop is needed, not a lasting way in and out, so the rest of the plan is cut down:
+
+- **Phases 1 to 3 stay as built** and do the move: they already carry the ledger, funding requests, purchase orders, encumbrances and history, rehearsed on the real books.
+- **Phase 4 shrinks to a cut-over**: an option on `finance_books import` (`--take-billing`, say) that writes the laptop's bills, multi-bills and their charges, emails and kept invoices, No bill needed, what billing wrote on events (status through `events.workflow.move`, worktag, fund, Workday form, *entered into Workday*) and frozen prices over production's, with the bills' history. The ids match, since the laptop is a copy of production. No matching engine and no decisions page: billing is frozen in production on the day (nobody uses it over break), so the laptop is right.
+- **Phase 5 stays**: rehearse on a MariaDB copy of production, then the move as written below.
+- **After the deploy, all of it is removed**: `finance/books/`, the admin pages, the command, the tests and kept file, the `.gitattributes` line, the doc sections and the `finance/CLAUDE.md` rule, and `BooksTransfer` with its permission by a new migration (0016 and 0017 are pushed, so they stay). Listed in `deploy.md`, After the deploy.
+- What this replaces in the plan below (the decisions page, matching bills, portability, kept files forever) no longer applies.
+
 ## Phases
 
 One at a time, each stopping for review.

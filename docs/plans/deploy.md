@@ -35,7 +35,7 @@ These need working out; each may become a plan of its own.
 - **Event files move to the private folder**: `private_files copy`, `check` and `delete-public` (`docs/develop/deploy.rst`).
 - **The cron job for the scheduled jobs** (`docs/develop/deploy.rst`).
 - **The static website**: its `claudes-plan` branch merged.
-- **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: the Treasurer sends the database file, a copy is migrated to the release and exported, and the file is imported into production. The laptop needs no new code (it is at `079f7100`, and a copy migrates cleanly).
+- **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds all the club's books. `finance-books-transfer.md` is how: billing is frozen in production, the Treasurer sends the database file, a copy is migrated to the release and exported, and the file is imported into production with the laptop's billing taking precedence. The laptop needs no new code (it is at `079f7100`, and a copy migrates cleanly).
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)
@@ -43,6 +43,7 @@ Filled in during Stage 2. From the Django upgrade plan: log in and out through M
 
 ## After the deploy
 - Close the GitHub issues the work fixed (the list is in `ui-overhaul-2.md`; check #1033 on production first).
+- Remove the books transfer (`finance-books-transfer.md`, "a one-time move, then removed"): its code, pages, command, tests, docs, and `BooksTransfer` by a new migration.
 - Delete the files left in the media folders that no row points at, left behind by older code: `private_files orphans` lists them; look through the list, then delete.
 - Move the events that book a projection service to the Movie kind, only the ones a person marks as movies: some, such as a movie on the quad, are Events on purpose and stay Events (`projection-by-kind.md`, After the deploy). Until then they show as Event Production.
 - Delete the old remote branches and close the stale pull requests (Dependabot, pyup, the old feature branches), and deal with the Dependabot alerts.
