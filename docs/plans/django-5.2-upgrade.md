@@ -133,7 +133,7 @@ The plan first counted 25 of them as "customised by LNL", by comparing them with
 
 | Where | Change | Since |
 |---|---|---|
-| `lnldb/settings.py` | `DEFAULT_FILE_STORAGE` is ignored; use `STORAGES`. **Silent failure:** with the old setting, a server using S3 would quietly save uploads to local disk instead. | 5.1 |
+| `lnldb/settings.py` | `DEFAULT_FILE_STORAGE` is ignored; use `STORAGES`. **Silent failure:** with the old setting, a server using S3 would save uploads to local disk instead. | 5.1 |
 | `accounts/forms.py` | `UserAddForm.clean_password2` no longer exists upstream; override `validate_passwords`. | 5.1 |
 | `site_tmpl/admin/includes/fieldset.html` | `length_is` filter removed. | 5.1 |
 | Log out links (three templates) | Logging out needs a POST. | 5.0 |

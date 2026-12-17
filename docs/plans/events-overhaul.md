@@ -225,7 +225,7 @@ Migration:
   - **No Cancel from Happened onward** (decided). A no-show where LNL set up anyway is billed or written off, not cancelled. Today's Cancel refuses only closed events.
   - **Moving backwards** (Confirmed → Accepted, Accepted → Requested) is kept for the rare case (decided), instead of cancelling and reopening, which would leave a misleading log.
   - **Cancellation costs are billed case by case** (decided 2026-12-10). A sub-rental already paid for and not refundable is passed on to the client; LNL's own services are billed after a cancellation only when crew had started setting up. Finance never bills a cancelled event today (its lists drop `cancelled`), so this is new:
-    - "Bill cancellation costs" on a Cancelled event opens the review dialog: the officer removes the lines that aren't owed, keeps the rest, gives a reason, and the event goes to Reviewed and on to billing like any other. A $0 result simply stays Cancelled.
+    - "Bill cancellation costs" on a Cancelled event opens the review dialog: the officer removes the lines that aren't owed, keeps the rest, gives a reason, and the event goes to Reviewed and on to billing like any other. A $0 result stays Cancelled.
     - The event keeps a "cancelled, costs billed" mark, so stats, the Hall of Shame and "events that ran" still treat it as cancelled, while finance's Billing page and income treat it as billable. That is a finance change: made under `finance/CLAUDE.md`, with the finance suite run and the Treasurer's OK on how it shows in finance's reports.
 
 - **No Postponed status** (decided). A postponed event is cancelled and a new one made, as today. The duplicate dialog (1.8) can link the new event to the cancelled one ("rescheduled from").

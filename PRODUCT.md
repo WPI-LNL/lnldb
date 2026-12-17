@@ -29,6 +29,6 @@ Real club data exists only in production and in a local copy of it; public scree
 
 ## Product Principles
 - Intuitive and functional first, attractive second.
-- Officers' routine tasks come first; the app is a working tool, not a showcase.
+- Officers' routine tasks come first: the app is a working tool.
 - Correctness of records (events, bills, money) outranks visual change.
 - Consistency across modules: one look and one set of patterns, built on Bootstrap 5.

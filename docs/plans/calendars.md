@@ -145,7 +145,7 @@ More control on the Calendar page (`/db/events/calendar/`), and the same on ever
 
 ## Decisions (user, 2026-12-16, after the bills follow-up)
 - **A Meetings menu like the Events one**, every box ticked at first. Its boxes come from the meeting types rather than a fixed *Exec, GBM, Other*, so a type renamed or given a public name in the admin follows: a box per type with a public name (General and Exec), then *Other*.
-- **Meetings go on the public calendar.** The public `.ics` feed already carried every type, so nothing becomes public that wasn't; each type gets *On the public calendar* (ticked for all) so an officer can keep one to members. Nothing was hard-coded as members only before: meetings had no visibility of their own, and the public calendar page simply didn't offer them.
+- **Meetings go on the public calendar.** The public `.ics` feed already carried every type, so nothing becomes public that wasn't; each type gets *On the public calendar* (ticked for all) so an officer can keep one to members. Nothing was hard-coded as members only before: meetings had no visibility of their own, and the public calendar page didn't offer them.
 
 
 ## Follow-ups
