@@ -356,6 +356,21 @@ class BulkFilmTests(ViewTestCase):
             self.assertEqual([e.event_name for e in self.week(name)], ['Movie TBD #1', 'Movie TBD #2'], name)
         self.assertFalse(Film.objects.exists())
 
+    def test_a_number_is_never_given_twice(self):
+        first = self.week('Jaws')
+        film = Film.objects.get(title='Jaws')
+        Showing.objects.get(event=first[0]).delete()
+        later = self.week('Jaws', day=datetime.date(2030, 1, 12))
+        self.assertEqual([e.event_name for e in later], ['LNL Presents: Jaws #3', 'LNL Presents: Jaws #4'])
+        tbd = self.week('TBD', day=datetime.date(2030, 1, 19))
+        films.attach(film, tbd[:1])
+        self.assertEqual(BaseEvent.objects.get(pk=tbd[0].pk).event_name, 'LNL Presents: Jaws #5')
+
+    def test_showings_with_no_number_in_their_names_count_too(self):
+        film = Film.objects.create(title='Jaws')
+        films.attach(film, [Event2019Factory(event_name='Jaws on DCP'), Event2019Factory(event_name='Jaws on the Quad')])
+        self.assertEqual(films.next_number(film), 3)
+
     def test_the_event_page_attaches_any_event(self):
         film = Film.objects.create(title='Jaws')
         quad = Event2019Factory(event_name='Movie on the Quad', visibility=Visibility.PUBLIC)

@@ -267,10 +267,10 @@ class DateEntryFormSetBase(forms.Form):
         with transaction.atomic():
             if film is not None and film.pk is None:
                 film.save()
-            shown = film.showings.count() if film is not None else 0
+            first = films.next_number(film) if film is not None else 1
             group = EventGroup.objects.create(name=film.title if film else films.TBD_NAME, program=program, payer=None if lnl_own else payer,
                                               lnl_own=lnl_own, location=basics['location'])
-            for n, offset in enumerate(sorted(showings), start=shown + 1):
+            for n, offset in enumerate(sorted(showings), start=first):
                 event = prepare(Event2019(
                     kind=movie, event_name=films.showing_name(film, n) if film else '%s #%d' % (films.TBD_NAME, n), contact=basics['contact'], location=basics['location'], program=program,
                     lnl_own=lnl_own, is_sga_funded=bool(basics.get('sga_funded')) and not lnl_own, send_survey=False,

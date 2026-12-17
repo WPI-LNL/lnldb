@@ -12,7 +12,7 @@ from events.models import BaseEvent
 from events.visibility import visible_to
 
 # "LNL Presents: Die Hard (35mm) #1": a prefix that presents, the title, a format or year in brackets, a showing number.
-_NUMBER = re.compile(r'\s*#\s*\d+\s*$')
+_NUMBER = re.compile(r'\s*#\s*(\d+)\s*$')
 _BRACKETS = re.compile(r'\s*\(([^()]*)\)\s*$')
 _PRESENTS = re.compile(r'^(?P<who>[^:]*present[^:]*):\s*(?P<rest>.+)$', re.I)
 # "Jaws on DCP", "Interstellar on 35mm Film", "Dr. Strangelove in 35mm": only a known kind of format, so a title such as
@@ -99,6 +99,14 @@ def showing_name(film, n):
     return (head + film.title)[:EVENT_NAME_MAX - len(tail)] + tail
 
 
+def next_number(film):
+    """The number a film's next showing takes: one past the highest in its showings' names, or past how many there are
+    when that is more, since an old event's name may have none. Taking a showing off never makes a number twice."""
+    names = film.showings.values_list('event__event_name', flat=True)
+    used = [int(found.group(1)) for found in map(_NUMBER.search, names) if found]
+    return max(used + [len(names)]) + 1
+
+
 def base_name(name):
     """An event's name without its showing number: ``LNL Presents: Die Hard (35mm)``."""
     return _NUMBER.sub('', name or '').strip()
@@ -148,10 +156,10 @@ def attach(film, events):
     for event in events:
         showing = Showing.objects.filter(event=event).first()
         if showing is None:
-            Showing.objects.create(event=event, film=film)
             if is_tbd(event.event_name):
-                event.event_name = showing_name(film, film.showings.count())
+                event.event_name = showing_name(film, next_number(film))
                 event.save(update_fields=['event_name'])
+            Showing.objects.create(event=event, film=film)
         elif showing.film_id != film.pk:
             showing.film, showing.mywpi_url = film, ''
             showing.save()

@@ -22,8 +22,8 @@ How it works
   is typed: ``films.film_for`` reads it as an event name is read and finds the one film with that title (and year, if
   typed), or makes one; two films with the title is an error on the week, asking for the year. ``TBD`` makes the
   showings with no film, named ``Movie TBD #1`` and so on. Each ticked showing becomes a 2019 event of the Movie kind
-  at that place, named from its film (``films.showing_name``: ``LNL Presents: Jaws (35mm) #3``, numbered across all of
-  the film's showings) and attached to it; each film's showings go in a group under the term's program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
+  at that place, named from its film (``films.showing_name``: ``LNL Presents: Jaws (35mm) #3``, numbered one past the
+  highest the film's showings have) and attached to it; each film's showings go in a group under the term's program, and they are confirmed if asked and allowed. LNL's own book no service and bill nobody. Another organization's
   are billed to it in bulk at the default price list, with the showing rights, if LNL gets them, as a rental without LNL's
   fee on each film's first showing. The place and service start as the last bulk showing's. The choices are the event
   locations and the Projection services in the admin.
