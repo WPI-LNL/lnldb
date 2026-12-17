@@ -1,16 +1,10 @@
 Report Bugs
 ===========
 
-Oh no! If you're here then that likely means...
-
-Well, as hard as we try to keep things running smoothly, the fact of the matter is, you cannot win them all. If you've
-encountered a bug while using the LNL Database, please let us know. Our Webmaster does get notified each time there is a
-server error, but it often helps to have a bit more context, so please don't hesitate to reach out.
-
-You can submit a bug report by doing any of the following:
+Found a bug in the LNL Database? Tell us. The Webmaster hears about every server error, but your account of what
+happened helps. Report it either way:
 
 #. Message the Webmaster on Slack
 #. `Submit a new issue on GitHub <https://github.com/WPI-LNL/lnldb>`_
 
-In your message, be sure to tell us where you were on the site, what you were doing, and what went wrong. The more
-details you can provide, the better.
+Say which page you were on, what you were doing and what went wrong.

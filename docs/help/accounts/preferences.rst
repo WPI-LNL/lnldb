@@ -2,9 +2,7 @@
 Update Your Communication Preferences
 =====================================
 
-The LNLDB now allows you to have more control over what types of communications you receive from us. While you may not
-be able to opt out of all communications, in many cases you will have the ability to customize how and when you receive
-them.
+Choose which messages the LNLDB sends you, and whether by email or Slack. A few can't be turned off.
 
 
 Managing your preferences
@@ -22,7 +20,7 @@ Turn on *Don't notify me about changes I make myself* to skip messages about you
 **Event changes you hear about** chooses which details of an event you are crew chief on send you a message when they change.
 Location, setup time, start time and end time always do.
 
-**Calendar invites** lists the kinds of meeting. Tick the ones you want a calendar invite for, as well as the meeting
+**Calendar invites** lists the kinds of meeting. Tick the ones you want a calendar invite for, besides the meeting
 notice. Untick them all to stop invites.
 
 Click `Save preferences`. You stay on the page, with a message to say they were saved.
@@ -33,8 +31,7 @@ Light or dark mode isn't set here: use the switch in the top bar (see :doc:`dark
     `Manage your preferences <https://lnl.wpi.edu/my/preferences/>`_
 
 .. note::
-    If you do not see the `Preferences` button on your profile page, then your current role does not support customizing
-    your communication preferences. If this is the case and you are looking to opt out of LNL communications, please
-    `contact us <mailto:lnl-w@wpi.edu>`_.
+    No `Preferences` button on your profile? Your role has none to set. To stop LNL's messages,
+    `write to us <mailto:lnl-w@wpi.edu>`_.
 
 `Last modified: December 9, 2026`

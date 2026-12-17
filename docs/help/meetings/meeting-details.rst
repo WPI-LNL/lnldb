@@ -2,16 +2,13 @@
 Create or Edit a Meeting
 ========================
 
-The LNLDB can store details about nearly any type of LNL meeting (General Body, Exec, Committee, etc.) whether they
-will occur in the future or have already happened. This is where LNL members can find meeting minutes, agendas,
-attendance records, and related files.
+The LNLDB keeps LNL's meetings, past and coming (General Body, Exec, committees and others), with their minutes,
+agendas, attendance and files.
 
 .. caution::
     **Permission Required:** Modify Meeting Details
 
-    To create new meetings or send meeting notices, you must have been assigned a role that allows you to
-    modify meeting records. If you do not see the option to create a new meeting on the `Meetings` page,
-    your current roles do not grant you adequate permission.
+    No `New meeting` button on the `Meetings` page? Your role doesn't let you add meetings or send notices.
 
 
 **To create a new meeting:**
@@ -24,9 +21,9 @@ attendance records, and related files.
 #. Pick the `Date`, then the `Start` and `End` times. Moving the start moves the end with it, so the meeting keeps its
    length. The end has to be after the start on the same day.
 #. Choose the `Location`. If the meeting will be virtual, select `Zoom – Virtual Meeting`.
-#. To add the same meeting every week, or every two weeks, choose it under `Repeat` and pick the last date in
-   `Until` (filled in with the term's last day of classes when the Secretary has set the meeting for the term). The page lists every date it will add; untick any you want to skip (a holiday, a break). One repeat adds
-   up to 30 meetings.
+#. To add the same meeting every week, or every two weeks, choose it under `Repeat` and pick the last date in `Until`
+   (filled in with the term's last day of classes when the Secretary has set the meeting for the term). The page lists
+   every date it will add; untick any you want to skip (a holiday, a break). One repeat adds up to 30 meetings.
 #. Add an agenda if you have one, then click `Add meeting` (or `Add 12 meetings`, and so on, when repeating).
 
 Everyone subscribed to calendar invites for that type of meeting gets one invite per meeting.
@@ -51,10 +48,10 @@ The meeting page shows how many active members came, out of all active members (
 Update Attendance
 ^^^^^^^^^^^^^^^^^
 
-To add someone to the meeting attendance list, type the start of their first or last name into the box. It matches
-real names only, not nicknames, so typing "Sam" finds Sam rather than someone nicknamed Sam. If no name matches, it
-looks wider (nicknames and usernames), and then in WPI's directory for someone not yet in the LNLDB. Once you see the listing for the user you would like to add in the search results,
-select the listing to add their name to the list.
+To add someone to the meeting attendance list, type the start of their first or last name into the box. It matches real
+names only, not nicknames, so typing "Sam" finds Sam rather than someone nicknamed Sam. If no name matches, it looks
+wider (nicknames and usernames), and then in WPI's directory for someone not yet in the LNLDB. Pick them from the
+results to add them.
 
 Each person added shows above the box with an × after their name; click the × to take them off the list.
 

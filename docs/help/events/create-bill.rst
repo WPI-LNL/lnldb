@@ -2,20 +2,19 @@
 Generate and Send a Bill (Treasurer)
 ====================================
 
-The LNLDB lets you create an invoice for an event based on the event information in our database and
-automatically generates an email to send to the client for gathering their Workday worktag details.
+Make an event's bill from what the LNLDB knows about it, and email it to the client to ask for their Workday worktag.
 
 .. seealso::
     The finance app's :doc:`Billing page </help/finance/billing>` lists every event waiting to be billed, and every
-    bill at the step it is waiting on, from sending it to closing the event. It replaced the billing lists in the
-    `Events` menu. Once an event is reviewed, the top of its `Billing` tab shows the next step.
+    bill at the step it is waiting on, from sending it to closing the event. Once an event is reviewed, the top of its
+    `Billing` tab shows the next step.
 
 
 Generate an Invoice
 -------------------
 
-Once an event has been reviewed, open its `Billing` tab and click `Download invoice`. To send a price before the event, see
-:doc:`quotes`.
+Once an event has been reviewed, open its `Billing` tab and click `Download invoice`. To send a price before the event,
+see :doc:`quotes`.
 
 -----
 
@@ -25,34 +24,27 @@ Billing a Client
 .. caution::
     **Permission Required:** Bill event
 
-    To create or update bills for an event, you must have been assigned a role that gives you permission to do
-    so. If you do not see the `Create bill` button, your current role(s) may not grant you adequate permission.
+    No `Create bill` button? Your role doesn't let you bill events.
 
 
 Create and Send a Bill
 ^^^^^^^^^^^^^^^^^^^^^^
 
 .. note::
-    The event must have already been reviewed before it can be billed. If the event status is `Happened`, please
-    contact the officer responsible for reviewing the event before continuing.
+    An event is billed only once it's reviewed. If it still says `Happened`, ask whoever reviews it.
 
-#. Click `Create bill` on the event page. This button will only appear once the event has been reviewed, and not for
-   an event on a multi-bill, which is billed there.
-#. Enter the date billed and the total amount due. These fields will be pre-filled with the current date and the total
-   amount from the `Price Breakdown` in the billing tab. Be sure to double check these values and update them if
-   necessary.
-#. Next you will have the option to generate and send an email to the client to request their Workday worktag. If you
-   do not wish to send an email at this time, click `Save and return`. Otherwise click `Save and make email`.
-#. If you chose to send the email, the next page will automatically generate an email for you and give you the
-   opportunity to edit the message and subject line. The `User recipients` field allows you to define specific users to
-   send the email to, while the `Client recipients` field lists any applicable exec board email aliases. Once you're
-   satisfied with the setup, click `Send email`. The bill will be added to the email automatically as an attachment.
+#. Click `Create bill` on the event page. It shows once the event is reviewed, and not for an event on a multi-bill,
+   which is billed there.
+#. Check the date billed and the amount. They start as today and the total from the `Price Breakdown`.
+#. Click `Save and make email` to email the client for their worktag, or `Save and return` to send nothing yet.
+#. The email page fills in a subject and a message you can change. `User recipients` are people to send it to, and
+   `Client recipients` the client's exec board aliases. Click `Send email`. The bill goes with it as an attachment.
 
 
 When the Client Sends Their Worktag
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-When the client fills out the payment form from the email, the treasurer's address is sent a
+When the client fills in the payment form from the email, the Treasurer gets a
 `Worktag Received: <event name>` email listing the funding source, worktag and any comments. The event is then ready
 for you to create the Internal Service Delivery in Workday.
 
@@ -68,8 +60,8 @@ has to check it and submit.
 Updating a Bill
 ^^^^^^^^^^^^^^^
 
-To update the details of a bill, click the `Update` button next to the bill you wish to edit. Update the amount, then
-hit `Save changes`. Clicking `Reset form` will reset the `Amount` field. Whether the bill is paid is not changed here;
+To change a bill, click `Update` beside it, change the amount and click `Save changes`. `Reset form` puts the amount
+back. Whether the bill is paid is not changed here;
 see below.
 
 
@@ -79,7 +71,7 @@ Mark a Bill as Paid
 Most bills are marked paid in the finance queue, as the payment from Workday that covers them is settled. See
 :doc:`/help/finance/billing`.
 
-Otherwise, under the `Billing` tab, locate the bill and click `Mark Paid...`. The button also appears on event lists
+Otherwise, click `Mark Paid...` beside the bill on the `Billing` tab. The button also appears on event lists
 such as `Events` > `All`. It opens a form asking the day the bill was paid. If no
 payment received in Workday covers the bill, it also asks how it was paid, such as a check or cash.
 

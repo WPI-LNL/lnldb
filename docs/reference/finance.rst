@@ -737,7 +737,7 @@ Three things decide where an entry sits, in increasing order of authority:
    Projection request or an Event Production one, and that decision is more
    specific than which account the money happened to leave from, so choosing an
    FR line moves the entry to that side. This is applied in ``save()`` as well
-   as ``clean()``, because a bulk action that silently paid a Projection award
+   as ``clean()``, because a bulk action that paid, without warning, a Projection award
    from the Event Production side would corrupt two burndowns at once.
 
 .. note::
@@ -748,7 +748,7 @@ Three things decide where an entry sits, in increasing order of authority:
    form that renders the tick box, via ``state_partition()``. Everything else
    takes the org code's answer. Without that distinction every slice from the
    split modal (which has no room for a column nobody usually changes) would
-   quietly land on the Event Production side.
+   land on the Event Production side, with no warning.
 
 .. important::
 
@@ -909,7 +909,7 @@ uploads live under ``finance/staged_imports/`` with unguessable names, and the
 token is held in the session rather than in a form field, so it cannot be
 replayed by anyone else. They are consumed on confirmation, deleted on cancel,
 and expire after six hours (``STAGING_MAX_AGE``): a confirmation left open
-overnight should not quietly import itself in the morning. ``read_staged``
+overnight should not import itself in the morning unseen. ``read_staged``
 refuses and deletes one that old when it is confirmed, and the next upload
 purges any left behind.
 
@@ -952,7 +952,7 @@ click and never fill anything in, because a pre-selected dropdown gets accepted
 without being read, and that is precisely the wrong thing to do with a guess.
 
 Linking an event moved from the second category to the first, which shows the
-distinction clearly.
+difference.
 
 There used to be a scorer that ranked candidate events by how close they ran to
 the accounting date, whether the client worktag matched, and whether the billed
@@ -1519,7 +1519,7 @@ Both of the last two are a warning, however small the difference
 (:func:`~finance.views.ingest._over_encumbered`): the message says how much more
 the line needed than was encumbered, and either where the stretch was charged or
 what is left to settle. A stretch is money nobody encumbered, even when it is
-estimate noise, and it should be seen every time rather than absorbed quietly. The queue row's note turns amber for it.
+estimate noise, and it should be seen every time rather than absorbed unnoticed. The queue row's note turns amber for it.
 
 The encumbrance is the row that persists. It keeps its primary key, its author
 and its whole revision history across every line it pays for, and only the line
@@ -1563,7 +1563,7 @@ from.
 
 Settling the line the ordinary way instead is the failure this exists to
 prevent: it writes a *second* entry, so the funding request line is charged the
-estimate **and** the actual, and the only symptom is a balance quietly a couple
+estimate **and** the actual, and the only symptom is a balance a couple
 of hundred dollars short. Hence the *Maybe encumbered* tag on any row with a
 encumbrance of roughly the right size open against it.
 
@@ -2381,7 +2381,7 @@ Where income comes from, and what LNL is owed
 Money coming in is one of four things, and each is settled differently: a
 purchase credited back (a refund), event billing (linked to the event), SGA
 paying LNL, or some other income. The third is where a balance goes wrong most
-easily, because SGA pays three kinds of money into three different funds.
+often, because SGA pays three kinds of money into three different funds.
 
 The source decides the fund
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -2803,7 +2803,7 @@ history (django-reversion): the latest change saved with the comment ``Entered
 Workday billing info`` (the client's worktag form) or ``Marked entered into
 Workday`` (the old action). Both comments are constants in
 :mod:`finance.billing`. The events app's ``WorkdayEntry`` writes the first, so
-rewording it there would quietly stop the date being found. An event with no
+rewording it there would stop the date being found, with no error. An event with no
 such history counts from the bill's last email instead. *Days* never goes
 below zero, and the ISD form stops on a creation date after today (a check).
 
@@ -2961,7 +2961,7 @@ themselves informative.
 
 **Client type** is never entered by hand: it is inherited from each event's
 billing organisation. Non-event revenue (SGA's payments, donations) has no
-client and is excluded rather than silently bucketed as "Unknown".
+client and is excluded rather than lumped in as "Unknown".
 
 **Expenses and spending** count what has left the account
 (``ParsedTransaction.objects.spending()``), so an open encumbrance is on neither
@@ -3831,8 +3831,8 @@ against ``clean()``, for the same reason.
 .. note::
 
    ``finance/tests/__init__.py`` installs one shim before any test runs, and it
-   is worth knowing about because without it a whole area of this app silently
-   goes unexercised.
+   is worth knowing about because without it a whole area of this app goes
+   untested without anyone noticing.
 
    ``mptt.models._check_no_testing_generators`` runs on every MPTT model
    instantiation under ``manage.py test`` and builds its error label with

@@ -2,25 +2,23 @@
 Request a PIT
 =============
 
-To safely and correctly operate LNL’s projection equipment, we offer our members various levels of training,
-called PITs (Projectionists in Training). PITs are leveled one through six and must be completed in order. Upon
-completion of all six PITs, a member may take a written test and a practical to complete their training. Each PIT gives
-you access to operate more of the equipment in the booth while running a projection event.
+Running LNL's projection equipment takes training, in six levels called PITs (Projectionist in Training), taken in
+order. Each one lets you run more of the booth. After all six, a written test and a practical finish the training.
 
 
 Requesting a PIT
 ----------------
 
 #. In the navigation bar select `Projection` > `PIT training` > `Request training`.
-#. Select the type of training you would like to schedule from the `PIT` dropdown.
-#. Optionally, you may request a specific date and time in the `Request date / time` field. Type the date (such as
+#. Pick the level under `PIT`.
+#. If you want a particular date and time, enter it under `Request date / time`. Type the date (such as
    8/13/2026) or pick it from the calendar, and type the time (such as 7:30 pm) or pick it from the clock.
 
-#. After selecting the type of training and optionally a date and time, click `Submit Request`.
+#. Click `Submit Request`.
 
-The Head Projectionist will be notified of your request and will reach out to confirm a date and time.
+The Head Projectionist gets your request and confirms a date and time with you.
 
 .. hint::
-    If you have not completed any PITs and you are unsure of which level of training you should request, select PIT 1.
+    If you haven't done any PITs yet, ask for PIT 1.
 
 `Last Modified: December 10, 2026`
