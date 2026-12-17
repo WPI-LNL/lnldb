@@ -1546,6 +1546,11 @@ class WorkdayFundCodeTests(TestCase):
         self.assertIsNone(fund_source_for_workday_fund('999-FD Something'))
         self.assertIsNone(fund_source_for_workday_fund(''))
 
+    def test_a_code_inside_a_longer_number_is_another_fund(self):
+        self.assertIsNone(fund_source_for_workday_fund('9220 Other'))
+        self.assertIsNone(fund_source_for_workday_fund('2201-FD Gift'))
+        self.assertEqual(fund_source_for_workday_fund('220'), fund('legacy'))
+
     def test_a_treasurer_can_repoint_a_code_without_a_deploy(self):
         FundSource.objects.filter(slug='legacy').update(workday_fund_codes='')
         FundSource.objects.filter(slug='sga_budget').update(workday_fund_codes='220')

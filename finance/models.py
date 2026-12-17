@@ -937,14 +937,11 @@ def fund_source_for_workday_fund(value):
     The fund bucket a Workday Fund worktag names, or ``None``.
 
     Workday writes the code with its description attached ("810-FD Agency"), so
-    a configured code matches when it is the leading token or is contained in
-    the value: the code itself is what identifies it.
+    a configured code matches at the start of the value, as a partition's does
+    (:func:`org_code_matches`): 220 is not the fund in "9220 Other".
     """
-    haystack = (value or '').strip().upper()
-    if not haystack:
-        return None
     for code, source in workday_fund_map().items():
-        if haystack == code or haystack.startswith(code + ' ') or code in haystack:
+        if org_code_matches(value, code):
             return source
     return None
 
