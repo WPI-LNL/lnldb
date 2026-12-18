@@ -70,6 +70,29 @@ When WPI answers, mark each line on the request's page (``bulk.settle``): *Done*
 changed by hand since it was sent is left as it is, and the page says so. Requests with lines still waiting are listed
 first.
 
+Temp IDs
+--------
+
+A temp ID is someone's WPI ID added to the loaner level for some dates, usually to crew chief events
+(``access/tempids.py``). **Temp ID settings** in the admin (``TempIDSettings``, one row) say which level and reason a
+temp ID is, and which officer positions are told of new requests (the President, sometimes the Vice President) and of
+approved ones to put in (the Advisor). Positions rather than people, so it follows elections; an interim officer whose
+position stands in for one is told in its place (``Officer.acting``).
+
+1. **Asking** (``TempIDRequest``): Active members and officers ask for themselves; anyone who may approve may ask for
+   someone else. The form offers the person's coming events as crew chief. Dates left blank are worked out from the
+   ticked events: a week before the first occurrence to two days after the last (``tempids.suggest``). Any dates may be
+   given; there is no limit, since a person reads every request.
+2. **Approving** (``access.approve_tempidrequest``): approve, or decline with a reason the person is told. Approving
+   tells the put-in positions and the person.
+3. **Putting in** (``access.put_in_tempidrequest``): each approved request is marked *new*, *extend* (with the end date
+   now) or *already covered* (``tempids.what_it_does``), from the person's access on the level that is held and not
+   past its end. *Mark put in* makes that access, active until the request's end date, or extends it; it never
+   shortens it, and access that had ended or been removed starts again (``tempids.put_in``). The person is told.
+
+The asker or the person can withdraw a request until it is put in. Each step only follows the one before it. A request
+is seen by its person, its asker and those who approve or put in.
+
 Who can do what
 ---------------
 
@@ -84,12 +107,17 @@ Who can do what
      - Add access
    * - ``access.change_access``
      - Change access, see each person's WPI ID on the lists, and make, download and mark bulk requests
+   * - ``access.approve_tempidrequest``
+     - Approve or decline temp IDs, see every request, and ask for someone else
+   * - ``access.put_in_tempidrequest``
+     - See approved temp IDs and mark them put in
    * - ``access.view_reader``
      - The Readers page
    * - ``access.change_reader``
      - Upload the card access report
 
-The Officer group holds all five (migration ``0002`` and ``fixtures/groups.json``). Levels and reasons are changed only
+The Officer group holds them all (migrations ``0002`` and ``0005``, and ``fixtures/groups.json``). Asking for a temp
+ID needs no permission, only being in the Active or Officer group. Levels and reasons are changed only
 in the admin, by superusers.
 
 Models

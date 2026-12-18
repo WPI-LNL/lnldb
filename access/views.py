@@ -1,22 +1,25 @@
 """Card access pages, under ``/db/members/access/``: who holds each level, adding and changing access, the bulk
-requests to the Student Activities Office, and the readers each level opens."""
+requests to the Student Activities Office, temp IDs, and the readers each level opens."""
 import datetime
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
 from django.db.models import Count, Q
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 from django.urls import reverse
 
 from data.views import serve_file
 from helpers.revision import set_revision_comment
 
-from . import bulk, readers
-from .forms import AccessForm, ReportForm
-from .models import Access, AccessLevel, AccessRequest, Reader, RequestLine, suggest_end
+from . import bulk, readers, tempids
+from .forms import AccessForm, DeclineForm, ReportForm, TempIDForm
+from .models import (Access, AccessLevel, AccessRequest, Reader, RequestLine, TempIDRequest, TempIDSettings,
+                     suggest_end)
 
 #: How far ahead "Ending soon" looks.
 SOON = datetime.timedelta(days=61)
@@ -183,3 +186,119 @@ def request_file(request, pk):
     """A request's spreadsheet, as it was made."""
     made = get_object_or_404(AccessRequest, pk=pk)
     return serve_file(request, made.file, forced_name=made.download_name)
+
+
+def _may_see_temp_ids(user):
+    return tempids.may_ask(user) or user.has_perm('access.approve_tempidrequest') or \
+        user.has_perm('access.put_in_tempidrequest')
+
+
+@login_required
+def temp_id_list(request):
+    """Temp IDs: those waiting for approval (for those who approve), those approved and waiting to be put in, each
+    marked new or an extension (for those who put them in), and the person's own."""
+    if not _may_see_temp_ids(request.user):
+        raise PermissionDenied
+    level = TempIDSettings.load().level
+    everything = TempIDRequest.objects.select_related('person', 'asked_by').prefetch_related('events')
+    to_approve = to_put_in = None
+    if request.user.has_perm('access.approve_tempidrequest'):
+        to_approve = everything.filter(status=TempIDRequest.ASKED).order_by('starts')
+    if request.user.has_perm('access.put_in_tempidrequest'):
+        to_put_in = [(each, tempids.what_it_does(each, level))
+                     for each in everything.filter(status=TempIDRequest.APPROVED).order_by('starts')]
+    mine = everything.filter(Q(person=request.user) | Q(asked_by=request.user))[:20]
+    return render(request, 'access/temp_ids.html', {
+        'to_approve': to_approve, 'to_put_in': to_put_in, 'mine': mine, 'set_up': level is not None,
+        'may_ask': tempids.may_ask(request.user)})
+
+
+@login_required
+def temp_id_new(request):
+    """Ask for a temp ID, for yourself; those who approve may ask for someone else (``?person=<id>`` picks whose
+    events are offered). ``?event=<id>`` ticks one of them."""
+    if not tempids.may_ask(request.user):
+        raise PermissionDenied
+    others = tempids.may_ask_for_others(request.user)
+    person = request.user
+    if others and (request.POST.get('person') or request.GET.get('person', '')).isdigit():
+        person = get_object_or_404(get_user_model(), pk=request.POST.get('person') or request.GET['person'])
+    initial = {'person': person.pk, 'events': [request.GET['event']] if request.GET.get('event', '').isdigit() else []}
+    form = TempIDForm(request.POST or None, person=person, ask_for_others=others, initial=initial)
+    if request.method == 'POST' and form.is_valid():
+        made = form.save(commit=False)
+        made.person = form.cleaned_data.get('person') or request.user
+        made.asked_by = request.user
+        made.save()
+        form.save_m2m()
+        tempids.asked(made)
+        messages.success(request, "Asked. Exec are told, and you'll hear when it is approved.")
+        return HttpResponseRedirect(made.get_absolute_url())
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Ask for a temp ID", 'back_url': reverse('access:temp-ids'),
+        'sub': "Your WPI ID added to LNL's loaner access for some dates, usually to crew chief events."})
+
+
+def _temp_id_for(request, pk):
+    made = get_object_or_404(TempIDRequest.objects.select_related('person', 'asked_by', 'decided_by', 'put_in_by'),
+                             pk=pk)
+    if request.user not in (made.person, made.asked_by) and not (
+            request.user.has_perm('access.approve_tempidrequest') or request.user.has_perm('access.put_in_tempidrequest')):
+        raise PermissionDenied
+    return made
+
+
+@login_required
+def temp_id_detail(request, pk):
+    """One request: its dates, events and where it stands, with what the person looking may do next."""
+    made = _temp_id_for(request, pk)
+    level = TempIDSettings.load().level
+    return render(request, 'access/temp_id.html', {
+        'made': made, 'does': tempids.what_it_does(made, level) if level else None, 'set_up': level is not None,
+        'may_approve': made.status == TempIDRequest.ASKED and request.user.has_perm('access.approve_tempidrequest'),
+        'may_put_in': made.status == TempIDRequest.APPROVED and level is not None
+        and request.user.has_perm('access.put_in_tempidrequest'),
+        'may_withdraw': made.status in TempIDRequest.OPEN and request.user in (made.person, made.asked_by)})
+
+
+@login_required
+@require_POST
+def temp_id_step(request, pk, step):
+    """Approve, put in or withdraw, each only from the status it follows."""
+    made = _temp_id_for(request, pk)
+    if step == 'approve' and made.status == TempIDRequest.ASKED and \
+            request.user.has_perm('access.approve_tempidrequest'):
+        tempids.approve(made, request.user)
+        messages.success(request, "Approved. Whoever puts temp IDs in is told.")
+    elif step == 'put-in' and made.status == TempIDRequest.APPROVED and \
+            request.user.has_perm('access.put_in_tempidrequest'):
+        if TempIDSettings.load().level is None:
+            messages.error(request, "Set the temp ID level in the admin first (Access, Temp ID settings).")
+        else:
+            access = tempids.put_in(made, request.user)
+            messages.success(request, "Marked put in. %s now has %s until %s." % (
+                made.person, access.level, access.ends or 'it never ends'))
+    elif step == 'withdraw' and made.status in TempIDRequest.OPEN and request.user in (made.person, made.asked_by):
+        made.status = TempIDRequest.WITHDRAWN
+        made.save()
+        messages.success(request, "Withdrawn.")
+    else:
+        raise PermissionDenied
+    return HttpResponseRedirect(made.get_absolute_url())
+
+
+@login_required
+@permission_required('access.approve_tempidrequest', raise_exception=True)
+def temp_id_decline(request, pk):
+    """Decline a request waiting for approval, saying why; the person is told."""
+    made = _temp_id_for(request, pk)
+    if made.status != TempIDRequest.ASKED:
+        messages.error(request, "Only a request waiting for approval can be declined.")
+        return HttpResponseRedirect(made.get_absolute_url())
+    form = DeclineForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        tempids.decline(made, request.user, form.cleaned_data['because'])
+        messages.success(request, "Declined. %s is told why." % made.person)
+        return HttpResponseRedirect(made.get_absolute_url())
+    return render(request, 'form_crispy.html', {'form': form, 'msg': "Decline the temp ID for %s" % made.person,
+                                                'back_url': made.get_absolute_url()})

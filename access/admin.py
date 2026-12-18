@@ -2,7 +2,7 @@
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine
+from .models import Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempIDRequest, TempIDSettings
 
 
 @admin.register(AccessLevel)
@@ -43,3 +43,21 @@ class AccessRequestAdmin(VersionAdmin):
     list_display = ('made_on', 'made_by')
     inlines = (RequestLineInline,)
     raw_id_fields = ('made_by',)
+
+
+@admin.register(TempIDSettings)
+class TempIDSettingsAdmin(VersionAdmin):
+    """The one row of temp ID settings: the level, the reason, and the positions told."""
+    filter_horizontal = ('told_of_requests', 'told_to_put_in')
+
+    def has_add_permission(self, request):
+        return not TempIDSettings.objects.exists() and super().has_add_permission(request)
+
+
+@admin.register(TempIDRequest)
+class TempIDRequestAdmin(VersionAdmin):
+    """Requests are made and answered on the Temp IDs page; this is for repairs."""
+    list_display = ('person', 'starts', 'ends', 'status', 'asked_on')
+    list_filter = ('status',)
+    search_fields = ('person__first_name', 'person__last_name', 'person__username')
+    raw_id_fields = ('person', 'asked_by', 'decided_by', 'put_in_by', 'access', 'events')

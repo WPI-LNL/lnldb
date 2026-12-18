@@ -38,6 +38,21 @@ Changes go to WPI through the Student Activities Office, on their bulk request f
    **Save**. Done makes the access active (or removed). Refused needs a reason, and puts the access back on **To send**
    with the reason in its note.
 
+Temp IDs
+--------
+
+A temp ID adds your WPI ID to LNL's loaner access for some dates, so your own ID opens the doors for an event you crew
+chief. Find it under **People**, **Access**, **Temp IDs**.
+
+#. Click **Ask for a temp ID**. Tick the events it's for and leave the dates blank to have them worked out (a week
+   before the first to two days after the last), or give your own dates. Say why if it helps.
+#. Exec are told and approve it, or decline it and say why. You're told either way.
+#. Once approved, the advisor puts it into WPI's system and marks it done, and you're told it's in.
+
+Exec see the requests waiting for approval on the same page. Whoever puts them in sees the approved ones, each marked
+**New**, **Extend** (with the date it ends now) or **Already covered**; **Mark put in** updates the person's card
+access to match.
+
 Take access away early
 ----------------------
 

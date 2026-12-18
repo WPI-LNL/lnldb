@@ -5,15 +5,17 @@ import io
 
 import openpyxl
 from django.contrib.auth.models import Group, Permission
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
 from data.tests.util import ViewTestCase
-from events.tests.generators import UserFactory
+from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
-from . import bulk, readers
-from .models import Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, suggest_end
+from . import bulk, readers, tempids
+from .models import (Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempIDRequest,
+                     TempIDSettings, suggest_end)
 
 TODAY = datetime.date(2030, 3, 10)
 
@@ -324,3 +326,174 @@ class BulkRequestTests(ViewTestCase):
         self.assertContains(page, 'changed by hand')
         self.add.refresh_from_db()
         self.assertEqual(self.add.status, Access.ACTIVE)
+
+
+def local(*parts):
+    from django.utils import timezone
+    return timezone.make_aware(datetime.datetime(*parts))
+
+
+class TempIDTests(ViewTestCase):
+    """Asking for a temp ID, approving or declining it, and putting it in, which makes or extends access."""
+
+    def setUp(self):
+        super().setUp()
+        from accounts.models import Officer
+        from events.models import EventOccurrence
+        self.loaner = AccessLevel.objects.create(name='Student Org - Example - Loaner', short_name='Event Card')
+        self.temp = reason('Temp ID', AccessReason.TYPED)
+        self.president = UserFactory.create(is_superuser=False, first_name='Pres', email='pres@example.com')
+        self.advisor = UserFactory.create(is_superuser=False, first_name='Adv', email='adv@example.com')
+        settings = TempIDSettings.load()
+        settings.level, settings.reason = self.loaner, self.temp
+        settings.save()
+        settings.told_of_requests.add(Officer.objects.create(title='President', user=self.president))
+        settings.told_to_put_in.add(Officer.objects.create(title='Advisor', user=self.advisor))
+        Group.objects.get_or_create(name='Active')[0].user_set.add(self.user)
+        self.show = Event2019Factory.create(event_name='Spring Show', datetime_start=local(2030, 4, 10, 19),
+                                            datetime_end=local(2030, 4, 10, 22))
+        EventOccurrence.objects.create(event=self.show, name='Second night', start=local(2030, 4, 12, 19),
+                                       end=local(2030, 4, 12, 22))
+        LeadFactory.create(event=self.show, crew_chief=self.user)
+
+    def ask(self, **values):
+        data = {'events': [self.show.pk], 'starts': '', 'ends': '', 'why': ''}
+        data.update(values)
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(reverse('access:temp-id-new'), data)
+
+    def grant(self, *codenames):
+        self.user.user_permissions.add(*Permission.objects.filter(content_type__app_label='access',
+                                                                  codename__in=codenames))
+
+    def test_dates_are_suggested_from_the_occurrences(self):
+        self.ask()
+        made = TempIDRequest.objects.get()
+        self.assertEqual((made.person, made.starts, made.ends),
+                         (self.user, datetime.date(2030, 4, 3), datetime.date(2030, 4, 14)))
+        self.assertEqual([event.pk for event in made.events.all()], [self.show.pk])
+
+    def test_any_dates_may_be_given(self):
+        self.ask(events=[], starts='2030-01-01', ends='2030-12-31')
+        self.assertEqual(TempIDRequest.objects.get().ends, datetime.date(2030, 12, 31))
+        self.assertContains(self.ask(events=[]), 'Give the dates')
+        self.assertContains(self.ask(starts='2030-05-01', ends='2030-04-01'), 'before the start')
+
+    def test_only_active_members_and_officers_ask(self):
+        self.user.groups.clear()
+        self.assertOk(self.ask(), 403)
+        self.assertOk(self.client.get(reverse('access:temp-ids')), 403)
+
+    def test_the_approvers_positions_are_told(self):
+        self.ask(why='Load in')
+        self.assertEqual([m.to for m in mail.outbox], [['pres@example.com']])
+        self.assertIn('Load in', mail.outbox[0].body)
+
+    def test_approve_tells_whoever_puts_it_in_and_the_person(self):
+        self.ask()
+        made = TempIDRequest.objects.get()
+        self.assertOk(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve'])), 403)
+        self.grant('approve_tempidrequest')
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve']))
+        made.refresh_from_db()
+        self.assertEqual((made.status, made.decided_by), (TempIDRequest.APPROVED, self.user))
+        self.assertEqual(sorted(address for m in mail.outbox for address in m.to), ['abc@foo.com', 'adv@example.com'])
+
+    def test_decline_needs_why_and_tells_the_person(self):
+        self.ask()
+        made = TempIDRequest.objects.get()
+        self.grant('approve_tempidrequest')
+        mail.outbox.clear()
+        self.client.post(reverse('access:temp-id-decline', args=[made.pk]), {'because': ''})
+        made.refresh_from_db()
+        self.assertEqual(made.status, TempIDRequest.ASKED)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('access:temp-id-decline', args=[made.pk]), {'because': 'Office Group is enough'})
+        made.refresh_from_db()
+        self.assertEqual((made.status, made.declined_because), (TempIDRequest.DECLINED, 'Office Group is enough'))
+        self.assertIn('Office Group is enough', mail.outbox[0].body)
+
+    def approved(self, **values):
+        made = TempIDRequest.objects.create(person=self.user, asked_by=self.user, starts=datetime.date(2030, 4, 3),
+                                            ends=datetime.date(2030, 4, 14), status=TempIDRequest.APPROVED, **values)
+        self.grant('put_in_tempidrequest')
+        return made
+
+    def put_in(self, made):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('access:temp-id-step', args=[made.pk, 'put-in']))
+        made.refresh_from_db()
+        return made
+
+    def test_put_in_new_makes_the_access(self):
+        made = self.approved()
+        self.assertEqual(tempids.what_it_does(made, self.loaner), ('new', None))
+        made = self.put_in(made)
+        access = Access.objects.get(person=self.user, level=self.loaner)
+        self.assertEqual((made.status, made.access, access.status, access.ends, list(access.reasons.all())),
+                         (TempIDRequest.DONE, access, Access.ACTIVE, datetime.date(2030, 4, 14), [self.temp]))
+
+    def test_put_in_extends_held_access_and_never_shortens_it(self):
+        held = Access.objects.create(person=self.user, level=self.loaner, status=Access.ACTIVE,
+                                     ends=datetime.date.today() + datetime.timedelta(days=3))
+        made = self.approved()
+        made.ends = datetime.date.today() + datetime.timedelta(days=30)
+        made.save()
+        self.assertEqual(tempids.what_it_does(made, self.loaner), ('extend', held.ends))
+        self.put_in(made)
+        held.refresh_from_db()
+        self.assertEqual(held.ends, made.ends)
+        shorter = self.approved()
+        shorter.ends = datetime.date.today() + datetime.timedelta(days=5)
+        shorter.save()
+        self.assertEqual(tempids.what_it_does(shorter, self.loaner)[0], 'covered')
+        self.put_in(shorter)
+        held.refresh_from_db()
+        self.assertEqual(held.ends, made.ends)
+
+    def test_put_in_after_it_ended_starts_again(self):
+        ended = Access.objects.create(person=self.user, level=self.loaner, status=Access.REMOVED,
+                                      ends=datetime.date(2020, 1, 1))
+        self.put_in(self.approved())
+        ended.refresh_from_db()
+        self.assertEqual((ended.status, ended.ends), (Access.ACTIVE, datetime.date(2030, 4, 14)))
+
+    def test_steps_only_from_the_status_they_follow(self):
+        made = self.approved()
+        self.grant('approve_tempidrequest')
+        self.assertOk(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve'])), 403)
+        made.status = TempIDRequest.ASKED
+        made.save()
+        self.assertOk(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'put-in'])), 403)
+        self.client.post(reverse('access:temp-id-step', args=[made.pk, 'withdraw']))
+        made.refresh_from_db()
+        self.assertEqual(made.status, TempIDRequest.WITHDRAWN)
+
+    def test_someone_elses_request_is_private(self):
+        other = UserFactory.create(is_superuser=False)
+        made = TempIDRequest.objects.create(person=other, asked_by=other, starts=TODAY, ends=TODAY)
+        self.assertOk(self.client.get(made.get_absolute_url()), 403)
+        self.assertNotContains(self.client.get(reverse('access:temp-ids')), str(other))
+        self.grant('approve_tempidrequest')
+        self.assertOk(self.client.get(made.get_absolute_url()))
+        self.assertContains(self.client.get(reverse('access:temp-ids')), 'Waiting for approval')
+
+    def test_approvers_may_ask_for_someone_else(self):
+        other = UserFactory.create(is_superuser=False)
+        self.ask(person=other.pk)
+        self.assertEqual(TempIDRequest.objects.get().person, self.user)  # the field isn't theirs
+        TempIDRequest.objects.all().delete()
+        self.grant('approve_tempidrequest')
+        self.ask(person=other.pk, events=[], starts='2030-01-01', ends='2030-01-02')
+        made = TempIDRequest.objects.get()
+        self.assertEqual((made.person, made.asked_by), (other, self.user))
+
+    def test_officers_get_the_temp_id_permissions(self):
+        officer, _ = Group.objects.get_or_create(name='Officer')
+        from importlib import import_module
+        from django.apps import apps
+        import_module('access.migrations.0005_officers_temp_id_permissions').grant_to_officers(apps, None)
+        self.assertEqual(set(officer.permissions.filter(content_type__model='tempidrequest').values_list(
+            'codename', flat=True)), {'approve_tempidrequest', 'put_in_tempidrequest'})

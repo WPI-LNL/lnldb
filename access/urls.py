@@ -12,6 +12,11 @@ urlpatterns = [
     re_path(r'^requests/$', views.request_list, name='requests'),
     re_path(r'^requests/(?P<pk>[0-9]+)/$', views.request_detail, name='request'),
     re_path(r'^requests/(?P<pk>[0-9]+)/file/$', views.request_file, name='request-file'),
+    re_path(r'^temp-ids/$', views.temp_id_list, name='temp-ids'),
+    re_path(r'^temp-ids/new/$', views.temp_id_new, name='temp-id-new'),
+    re_path(r'^temp-ids/(?P<pk>[0-9]+)/$', views.temp_id_detail, name='temp-id'),
+    re_path(r'^temp-ids/(?P<pk>[0-9]+)/decline/$', views.temp_id_decline, name='temp-id-decline'),
+    re_path(r'^temp-ids/(?P<pk>[0-9]+)/(?P<step>approve|put-in|withdraw)/$', views.temp_id_step, name='temp-id-step'),
     re_path(r'^readers/$', views.reader_list, name='readers'),
     re_path(r'^readers/upload/$', views.reader_upload, name='reader-upload'),
 ]

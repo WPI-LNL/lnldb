@@ -31,6 +31,16 @@
         "reader"
       ],
       [
+        "approve_tempidrequest",
+        "access",
+        "tempidrequest"
+      ],
+      [
+        "put_in_tempidrequest",
+        "access",
+        "tempidrequest"
+      ],
+      [
         "add_user",
         "accounts",
         "user"

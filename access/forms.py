@@ -6,10 +6,14 @@ from crispy_forms.bootstrap import FormActions
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Submit
 from django import forms
+from django.utils import timezone
 
+from events.crew import chiefs_of
+from events.models import BaseEvent
 from helpers.widgets import NativeDateInput
 
-from .models import Access, AccessReason, suggest_end
+from .models import Access, AccessReason, TempIDRequest, suggest_end
+from .tempids import suggest
 
 
 class AccessForm(forms.ModelForm):
@@ -52,3 +56,56 @@ class ReportForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('report', FormActions(Submit('save', 'Upload')))
+
+
+class TempIDForm(forms.ModelForm):
+    """Asking for a temp ID. ``person`` is who it is for: the one asking, unless they may ask for others
+    (``ask_for_others``), who pick. The events offered are that person's coming events as crew chief. Dates left blank
+    are suggested from the ticked events (``tempids.suggest``); they can be anything."""
+    person = AutoCompleteSelectField('Users')
+
+    class Meta:
+        model = TempIDRequest
+        fields = ('person', 'events', 'starts', 'ends', 'why')
+        widgets = {'starts': NativeDateInput(), 'ends': NativeDateInput(), 'events': forms.CheckboxSelectMultiple,
+                   'why': forms.Textarea(attrs={'rows': 3})}
+        labels = {'starts': "From", 'ends': "To", 'why': "Why it's needed"}
+        help_texts = {'starts': "Leave both dates blank to have them worked out from the events: a week before the "
+                                "first to two days after the last.",
+                      'events': "The events it's for, if any."}
+
+    def __init__(self, *args, person, ask_for_others=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['events'].queryset = BaseEvent.objects.filter(
+            pk__in=chiefs_of(person).values('event'), datetime_end__gte=timezone.now()).order_by('datetime_start')
+        self.fields['events'].label_from_instance = lambda event: '%s (%s)' % (event.event_name, event.datetime_nice)
+        self.fields['events'].required = False
+        self.fields['starts'].required = self.fields['ends'].required = False
+        if not ask_for_others:
+            del self.fields['person']
+        self.helper = FormHelper()
+        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Ask')))
+
+    def clean(self):
+        data = super().clean()
+        if not (data.get('starts') and data.get('ends')):
+            dates = suggest(data.get('events') or [])
+            if dates:
+                data['starts'] = data.get('starts') or dates[0]
+                data['ends'] = data.get('ends') or dates[1]
+            else:
+                self.add_error('starts', "Give the dates, or tick the events it's for.")
+        if data.get('starts') and data.get('ends') and data['ends'] < data['starts']:
+            self.add_error('ends', "The end is before the start.")
+        return data
+
+
+class DeclineForm(forms.Form):
+    """Why a temp ID is declined; the person is told."""
+    because = forms.CharField(widget=forms.Textarea(attrs={'rows': 3}), label="Why",
+                              help_text="The person is told this.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('because', FormActions(Submit('save', 'Decline')))

@@ -1,0 +1,5 @@
+{% comment %}A temp ID request's status as a tag: ``made``.{% endcomment %}
+{% if made.status == 'done' %}<span class="lnl-tag lnl-tag-ok">{{ made.get_status_display }}</span>
+{% elif made.status == 'declined' %}<span class="lnl-tag lnl-tag-danger">{{ made.get_status_display }}</span>
+{% elif made.status == 'withdrawn' %}<span class="lnl-tag">{{ made.get_status_display }}</span>
+{% else %}<span class="lnl-tag lnl-tag-info">{{ made.get_status_display }}</span>{% endif %}

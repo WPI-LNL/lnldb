@@ -1,0 +1,37 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    One temp ID request (access.views.temp_id_detail): who for, the dates and events, where it stands, and the next
+    step for whoever may take it.
+{% endcomment %}
+{% block title %}{{ made }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{% url 'access:temp-ids' %}">&larr; Temp IDs</a>{% endblock %}
+{% block page_title %}{{ made }}{% endblock %}
+{% block page_sub %}{% include 'access/_temp_id_status.html' %}{% endblock %}
+{% block page_actions %}
+    {% if may_approve %}
+        <form method="post" action="{% url 'access:temp-id-step' made.pk 'approve' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-primary">Approve</button></form>
+        <a class="btn btn-outline-secondary" href="{% url 'access:temp-id-decline' made.pk %}">Decline</a>
+    {% endif %}
+    {% if may_put_in %}
+        <form method="post" action="{% url 'access:temp-id-step' made.pk 'put-in' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-primary">Mark put in</button></form>
+    {% endif %}
+    {% if may_withdraw %}
+        <form method="post" action="{% url 'access:temp-id-step' made.pk 'withdraw' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Withdraw</button></form>
+    {% endif %}
+{% endblock %}
+
+{% block page %}
+<dl class="row">
+    <dt class="col-sm-3">For</dt><dd class="col-sm-9">{{ made.person }}</dd>
+    <dt class="col-sm-3">Dates</dt><dd class="col-sm-9">{{ made.starts|when }} to {{ made.ends|when }}</dd>
+    <dt class="col-sm-3">Events</dt>
+    <dd class="col-sm-9">{% for event in made.events.all %}<a href="{{ event.get_absolute_url }}">{{ event.event_name }}</a> ({{ event.datetime_nice }}){% if not forloop.last %}<br>{% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</dd>
+    {% if made.why %}<dt class="col-sm-3">Why</dt><dd class="col-sm-9">{{ made.why|linebreaksbr }}</dd>{% endif %}
+    <dt class="col-sm-3">Asked</dt><dd class="col-sm-9">{{ made.asked_on|when }}{% if made.asked_by != made.person %} by {{ made.asked_by }}{% endif %}</dd>
+    {% if made.decided_by %}<dt class="col-sm-3">{% if made.status == 'declined' %}Declined{% else %}Approved{% endif %}</dt>
+        <dd class="col-sm-9">{{ made.decided_on|when }} by {{ made.decided_by }}{% if made.declined_because %}: {{ made.declined_because }}{% endif %}</dd>{% endif %}
+    {% if made.put_in_by %}<dt class="col-sm-3">Put in</dt><dd class="col-sm-9">{{ made.put_in_on|when }} by {{ made.put_in_by }}</dd>{% endif %}
+    {% if may_put_in and does %}<dt class="col-sm-3">In WPI's system</dt><dd class="col-sm-9">{% include 'access/_temp_id_does.html' with each=made %}</dd>{% endif %}
+</dl>
+{% endblock %}

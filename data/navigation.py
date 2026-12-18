@@ -129,6 +129,18 @@ class Area(object):
         return max((len(p) for p in self.paths if path.startswith(p)), default=0)
 
 
+def _sees_temp_ids(user):
+    """ Who the Temp IDs page lets in (access.views.temp_id_list). """
+    from access.views import _may_see_temp_ids
+    return _may_see_temp_ids(user)
+
+
+def _asks_temp_ids(user):
+    """ Who may ask for a temp ID (access.tempids.may_ask). """
+    from access.tempids import may_ask
+    return may_ask(user)
+
+
 def _is_officer(user):
     return getattr(user, 'exec_position', None) is not None
 
@@ -221,10 +233,13 @@ AREAS = [
         Tab('Access', paths=('/db/members/access/',), names=('access:*',), views=[
             # Current, ending soon and removed are a Show switch on the Card access page itself.
             Link('Card access', 'access:list', 'access.view_access'),
+            # Temp IDs: Active members and officers ask; exec approve; whoever puts them in marks them (access/tempids.py).
+            Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',)),
             # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.
             Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
             Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-upload',)),
-        ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg')]),
+        ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg'),
+                    Link('Ask for a temp ID', 'access:temp-id-new', _asks_temp_ids, icon='person-badge')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership',
             names=('accounts:shame', 'accounts:secretary-*'), views=[

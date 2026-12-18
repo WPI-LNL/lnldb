@@ -188,5 +188,75 @@ class RequestLine(models.Model):
 
 delete_files_with_rows(AccessRequest, 'file')
 
-for model in (AccessReason, AccessLevel, Reader, Access, AccessRequest, RequestLine):
+
+class TempIDSettings(models.Model):
+    """How temp IDs work, set in the admin: the level and reason a temp ID is, and the officer positions told of
+    requests. Positions rather than people, so it follows elections, and an interim officer standing in for a position
+    is told in its place (``Officer.acting``). One row (``load``)."""
+    level = models.ForeignKey(AccessLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                              help_text="The level a temp ID puts someone on: Event Card (Loaner).")
+    reason = models.ForeignKey(AccessReason, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                               help_text="The reason given for access from a temp ID.")
+    told_of_requests = models.ManyToManyField(
+        'accounts.Officer', blank=True, related_name='+', verbose_name="Told of new requests",
+        help_text="Whoever holds these positions is told of each new request, to approve it.")
+    told_to_put_in = models.ManyToManyField(
+        'accounts.Officer', blank=True, related_name='+', verbose_name="Told of approved requests",
+        help_text="Whoever holds these positions is told of each approved request, to put it into WPI's system.")
+
+    class Meta:
+        verbose_name = verbose_name_plural = 'temp ID settings'
+
+    def __str__(self):
+        return 'Temp ID settings'
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class TempIDRequest(models.Model):
+    """Someone asking for a temp ID (WPI ID added to the loaner level) for some dates, usually for events they chief.
+    Exec approve or decline it; whoever puts it into WPI's system marks it done, which makes or extends their access
+    on the level (``tempids.put_in``)."""
+    ASKED, APPROVED, DECLINED, DONE, WITHDRAWN = 'asked', 'approved', 'declined', 'done', 'withdrawn'
+    STATUSES = ((ASKED, "Waiting for approval"), (APPROVED, "Approved, to put in"), (DECLINED, "Declined"),
+                (DONE, "Put in"), (WITHDRAWN, "Withdrawn"))
+    #: Not yet answered for good.
+    OPEN = (ASKED, APPROVED)
+
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='temp_id_requests')
+    asked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    asked_on = models.DateTimeField(auto_now_add=True)
+    starts = models.DateField()
+    ends = models.DateField()
+    events = models.ManyToManyField('events.BaseEvent', blank=True, related_name='+')
+    why = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUSES, default=ASKED)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                   related_name='+')
+    decided_on = models.DateTimeField(null=True, blank=True)
+    declined_because = models.TextField(blank=True)
+    put_in_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                  related_name='+')
+    put_in_on = models.DateTimeField(null=True, blank=True)
+    access = models.ForeignKey(Access, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                               help_text="The access it made or extended.")
+
+    class Meta:
+        ordering = ('-asked_on',)
+        verbose_name = 'temp ID request'
+        permissions = (
+            ('approve_tempidrequest', 'Approve or decline temp ID requests'),
+            ('put_in_tempidrequest', "Mark temp IDs put into WPI's system"),
+        )
+
+    def __str__(self):
+        return 'Temp ID for %s' % self.person
+
+    def get_absolute_url(self):
+        return reverse('access:temp-id', args=[self.pk])
+
+
+for model in (AccessReason, AccessLevel, Reader, Access, AccessRequest, RequestLine, TempIDSettings, TempIDRequest):
     reversion.register(model)
