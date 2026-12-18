@@ -6,14 +6,13 @@ import io
 import openpyxl
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
 from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
-from . import bulk, lockbox, readers, reminders, tempids
+from . import bulk, lockbox, reminders, tempids
 from .models import (Access, AccessLevel, AccessReason, AccessRequest, BoxEvent, Key, KeyRing, Reader, RequestLine,
                      TempCard, TempIDRequest, TempIDSettings, suggest_end)
 
@@ -186,53 +185,26 @@ class AccessPageTests(ViewTestCase):
         self.assertEqual(held, {'view_access', 'add_access', 'change_access', 'view_reader', 'change_reader'})
 
 
-def report(*rows, header=('Category', 'Building', 'Card Reader', 'Access Level')):
-    book = openpyxl.Workbook()
-    book.active.append(header)
-    for row in rows:
-        book.active.append(row)
-    data = io.BytesIO()
-    book.save(data)
-    return SimpleUploadedFile('report.xlsx', data.getvalue())
-
-
 class ReaderTests(ViewTestCase):
     def setUp(self):
         super().setUp()
         self.office = AccessLevel.objects.create(name='Student Org - Example - Office', short_name='Office Group')
         self.board = AccessLevel.objects.create(name='Student Org - Example - Board', short_name='Exec')
 
-    def test_load_sets_each_named_level_to_the_files_readers(self):
-        gone = Reader.objects.create(code='XX-9', building='Old Hall')
-        self.board.readers.add(gone)
-        saved, levels, skipped = readers.load(report(
-            ('Student Org - Example - Board', 'Example Hall', 'EH-1-2-01-R-1 Stage Door', 'Mostly Always'),
-            ('Student Org - Example - Office', 'Example Hall', 'EH-1-2-01-R-1 Stage Door', 'Mostly Always'),
-            ('Student Org - Example - Special', 'Example Hall', 'EH-1-2-09-R-1 Office', 'Mostly Always')))
-        self.assertEqual((saved, levels, skipped), (1, 2, {'Student Org - Example - Special': 1}))
-        reader = Reader.objects.get(code='EH-1-2-01-R-1')
-        self.assertEqual((reader.name, reader.building, reader.schedule),
-                         ('Stage Door', 'Example Hall', 'Mostly Always'))
-        self.assertEqual(set(self.board.readers.all()), {reader})
-        self.assertEqual(set(reader.levels.all()), {self.board, self.office})
-
-    def test_a_file_without_the_columns_is_refused(self):
-        with self.assertRaises(readers.ReportError):
-            readers.load(report(('a', 'b'), header=('Name', 'Thing')))
-        with self.assertRaises(readers.ReportError):
-            readers.load(SimpleUploadedFile('report.xlsx', b'not a spreadsheet'))
-
-    def test_the_pages(self):
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('view_reader',)))
+    def test_adding_and_changing_a_reader_with_its_levels(self):
+        self.user.user_permissions.add(Permission.objects.get(codename='view_reader'))
         self.assertOk(self.client.get(reverse('access:readers')))
-        self.assertOk(self.client.get(reverse('access:reader-upload')), 403)
-        self.user.user_permissions.add(*Permission.objects.filter(codename__in=('change_reader',)))
-        response = self.client.post(reverse('access:reader-upload'), {'report': report(
-            ('Student Org - Example - Board', 'Example Hall', 'EH-1-2-01-R-1 Stage Door', 'Mostly Always'))})
-        self.assertRedirects(response, reverse('access:readers'))
+        self.assertOk(self.client.get(reverse('access:reader-new')), 403)
+        self.user.user_permissions.add(Permission.objects.get(codename='change_reader'))
+        self.client.post(reverse('access:reader-new'), {
+            'code': 'EH-1-2-01-R-1', 'name': 'Stage Door', 'building': 'Example Hall', 'schedule': 'Mostly Always',
+            'levels': [self.board.pk, self.office.pk]})
+        reader = Reader.objects.get(code='EH-1-2-01-R-1')
+        self.assertEqual(set(reader.levels.all()), {self.board, self.office})
         self.assertContains(self.client.get(reverse('access:readers')), 'Stage Door')
-        page = self.client.post(reverse('access:reader-upload'), {'report': SimpleUploadedFile('x.xlsx', b'nope')})
-        self.assertContains(page, "isn&#x27;t a spreadsheet")
+        self.client.post(reverse('access:reader-edit', args=[reader.pk]), {
+            'code': 'EH-1-2-01-R-1', 'name': 'Stage Door', 'building': 'Example Hall', 'levels': [self.office.pk]})
+        self.assertEqual(set(reader.levels.all()), {self.office})
 
 
 class BulkRequestTests(ViewTestCase):
@@ -656,9 +628,23 @@ class TempCardTests(ViewTestCase):
         self.assertOk(self.client.get(reverse('access:temp-cards')), 403)
         self.assertOk(self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost'])), 403)
 
-    def test_adding_a_card(self):
-        self.client.post(reverse('access:temp-cards'), {'label': 'Card 2'})
-        self.assertTrue(TempCard.objects.filter(label='Card 2', state=TempCard.STORED).exists())
+    def test_the_card_number_is_five_digits_and_shown_only_to_officers(self):
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            TempCard(label='Card 2', number='1234').full_clean()
+        self.card.number = '01234'
+        self.card.full_clean()
+        self.card.save()
+        self.assertContains(self.client.get(reverse('access:temp-cards')), 'No. 01234')
+        made = self.approved()
+        tempids.hand_over(made, self.card, self.user)
+        self.client.force_login(self.alum)
+        page = self.client.get(made.get_absolute_url())
+        self.assertContains(page, 'Card 1')
+        self.assertNotContains(page, '01234')
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost']), follow=True)
+        self.assertContains(response, 'card number 01234')
 
     def test_holders_are_reminded_after_the_end_and_again(self):
         from unittest import mock

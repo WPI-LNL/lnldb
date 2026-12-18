@@ -241,7 +241,7 @@ AREAS = [
             Link('Keys', 'access:keys', 'access.use_keyring', names=('access:key-*',)),
             # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.
             Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
-            Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-upload',)),
+            Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-*',)),
         ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg'),
                     Link('Ask for a temp ID', 'access:temp-id-new', _asks_temp_ids, icon='person-badge')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),

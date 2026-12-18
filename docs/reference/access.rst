@@ -10,8 +10,7 @@ The pages are under People, *Access* (``/db/members/access/``).
 Nothing is seeded
 -----------------
 
-Levels, readers and reasons are entered in the admin, under *Access*, and readers also by uploading the card access
-report. No migration or fixture holds any of them, so no WPI detail is in the repository.
+Levels and reasons are entered in the admin, under *Access*, and readers on the Readers page. No migration or fixture holds any of them, so no WPI detail is in the repository.
 
 Levels and readers
 ------------------
@@ -21,11 +20,10 @@ and an order. A level can **also add** another: adding someone to it adds them t
 with the reason given there (``also_adds``, ``also_reason``). Current Executive Board is set to also add Office Group
 with the reason Former Exec, since the two are added together and differ only in their end dates.
 
-A **reader** (``Reader``) has its code, where it is, its building, its schedule and the levels that open it. *Upload
-the report* on the Readers page (``readers.load``) reads WPI's card access report: a header row with Category,
-Building, Card Reader and Access Level, then one row per reader and level. Each level named in the file gets exactly
-the file's readers; a row for a level the site doesn't have (such as the control card level) is skipped and counted.
-A reader no level opens any more is listed at the bottom of the page, to delete in the admin.
+A **reader** (``Reader``) has its code, where it is, its building, its schedule and the levels that open it. WPI's
+card access report has no fixed format, so readers are typed in: *Add a reader* and *Change* on the Readers page, with
+a tick box for each level. A reader no level opens is listed at the bottom of the page, to give a level or delete in
+the admin.
 
 Who holds what
 --------------
@@ -111,7 +109,9 @@ finishes the request; it makes no access row, since the card is the access (``te
 The **Temp cards** page lists every card, *stored*, *out* (with whom, since when, and the request's end date) or
 *lost*, with its last few changes (``TempCardLog``). *Returned* puts it back in storage, *Lost* says to email campus
 card access to have it deactivated, and *Found* puts it back and says to have it turned back on
-(``tempids.change_card``). Cards are added at the bottom of the page.
+(``tempids.change_card``), with the card's number in the message. Cards are added in the admin, with a label and
+their 5-digit **card number**, which only officers see: it is on the Temp cards page, not on a request's page. The admin
+shows where a card is but can't change it, so every change is logged.
 
 The ``remind-temp-cards`` job (``access/jobs.py``, daily) emails whoever has a card once its request's end date is
 **Remind about cards after (days)** past (in Temp ID settings), and again every that many days until it is back.
@@ -163,7 +163,7 @@ Who can do what
    * - ``access.view_tempcard``
      - The Temp cards page
    * - ``access.add_tempcard``
-     - Add a card
+     - Add a card in the admin
    * - ``access.change_tempcard``
      - Mark a card returned, lost or found
    * - ``access.use_keyring``
@@ -173,7 +173,7 @@ Who can do what
    * - ``access.view_reader``
      - The Readers page
    * - ``access.change_reader``
-     - Upload the card access report
+     - Add and change readers
 
 The Officer group holds them all, and also adds rings and keys in the admin (migrations ``0002``, ``0005``, ``0008`` and
 ``0010``, and ``fixtures/groups.json``). The Active group holds ``access.use_keyring`` (``0010``). Asking for a temp ID

@@ -13,7 +13,7 @@ from events.models import BaseEvent
 from helpers.widgets import NativeDateInput
 
 from .lockbox import VERBS, expected_in_box
-from .models import Access, AccessReason, BoxEvent, KeyRing, TempCard, TempIDRequest, suggest_end
+from .models import Access, AccessReason, BoxEvent, KeyRing, Reader, TempCard, TempIDRequest, suggest_end
 from .tempids import suggest
 
 
@@ -48,15 +48,18 @@ class AccessForm(forms.ModelForm):
         return data
 
 
-class ReportForm(forms.Form):
-    """The card access report, as downloaded from WPI's system (.xlsx)."""
-    report = forms.FileField(help_text="The .xlsx report of LNL's readers. Each level named in it gets exactly its "
-                                       "readers; levels the site doesn't have are skipped.")
+class ReaderForm(forms.ModelForm):
+    """A card reader and the levels that open it, typed in from what WPI's system shows."""
+    class Meta:
+        model = Reader
+        fields = ('code', 'name', 'building', 'schedule', 'levels')
+        widgets = {'levels': forms.CheckboxSelectMultiple}
+        help_texts = {'levels': "Tick each level that opens it. Levels are added in the admin."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
-        self.helper.layout = Layout('report', FormActions(Submit('save', 'Upload')))
+        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Save')))
 
 
 class TempIDForm(forms.ModelForm):
@@ -121,18 +124,6 @@ class HandOverForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('card', FormActions(Submit('save', 'Hand over')))
-
-
-class TempCardForm(forms.ModelForm):
-    """A new physical temp card, stored."""
-    class Meta:
-        model = TempCard
-        fields = ('label',)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.helper = FormHelper()
-        self.helper.layout = Layout('label', FormActions(Submit('save', 'Add card')))
 
 
 class MoveForm(forms.Form):

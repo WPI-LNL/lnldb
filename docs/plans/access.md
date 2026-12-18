@@ -22,7 +22,7 @@ The site should:
 
 | # | Decision | Date |
 |---|---|---|
-| A1 | **Nothing real is seeded.** Levels, readers, reasons, rings, keys and cards are entered in the admin (readers also by uploading the card access report). No migration or fixture holds them; the development data gets invented ones. | 2026-12-18 |
+| A1 | **Nothing real is seeded.** Levels, readers, reasons, rings, keys and cards are entered in the admin (readers on the Readers page). No migration or fixture holds them; the development data gets invented ones. | 2026-12-18 |
 | A2 | **A new app, `access`,** with a tab under Members and a page for each part: Card access, Temp IDs, Keys. | 2026-12-18 |
 | A3 | **The control card level is not tracked.** The report lists a fourth level (configuration and special cards); it is left out. | 2026-12-18 |
 | A4 | **End dates.** A student's access ends May 31 of their graduation year (their class year), which is also what "no expiration" in the policy means for students, since the SAO requires an end date for them. The advisor's is blank and never ends. Alumni lose their badge at graduation, so they hold no access. Each **reason** (Current Exec, Interim, Facilities Liaison, Advisor, Former Exec, Passed Practical Projectionist, Repeater Manager, Appointed Position, entered in the admin) says how its end date is suggested: graduation, a fixed day the next year (for Current Exec, the last day of February), none, or typed in. The suggestion can always be changed. | 2026-12-18 |
@@ -45,8 +45,8 @@ The site should:
 ### Card access
 
 - **Level** (`AccessLevel`): its name as WPI's system shows it, and the readers it opens.
-- **Reader** (`Reader`): its code, building and schedule, and its levels. Filled in by uploading the card access report
-  (one row per reader and level) or in the admin.
+- **Reader** (`Reader`): its code, building and schedule, and its levels. Typed in on the Readers page, ticking the levels
+  that open it.
 - **Reason** (`AccessReason`): why someone holds a level, and how its end date is suggested (A4).
 - **Access** (`Access`): one person, one level, a reason, an end date (blank only where the reason allows) and a status:
   - *to request*, *requested*, *active*
@@ -87,7 +87,7 @@ them*, which fills in the form for an officer.
 
 ### Physical temp cards
 
-**Card** (`TempCard`): a label and its state, *stored*, *out* (to whom, since when, for which request) or *lost*. Marking
+**Card** (`TempCard`): a label, its 5-digit card number (officers only), added in the admin, and its state, *stored*, *out* (to whom, since when, for which request) or *lost*. Marking
 one lost says to email campus card access to deactivate it, and marking it found again to ask for it back. Each change is
 logged.
 
@@ -132,3 +132,6 @@ Nothing.
 - 2026-12-18: **Phase 5 built.** *I need a physical card* on the request, `TempCard` and its log `TempCardLog`, and the card reminder setting (`0007`); the Officer card permissions (`0008`, and `fixtures/groups.json`); both checked forward and back on SQLite, a copy and MariaDB 10.5. Alumni may now ask, and theirs is always a card. Approving a card tells only the person and lists it under *Physical cards to hand over*; *Hand over a card* picks a stored card and finishes the request. The Temp cards page (Returned, Lost, Found, add a card), the `remind-temp-cards` daily job, tests, reference, help and the jobs table. Decided while building: a handed-over card makes no access row, since the card is the access; an alumnus who is also Active or an officer isn't forced to a card; cards are added on the Temp cards page by officers rather than only in the admin; the card reminder repeats every that many days, as a ring's will; Lost and Found only say to email campus card access, the site doesn't send it.
 - 2026-12-18: Phase 5 reviewed and committed (bb3ef17c).
 - 2026-12-18: **Phase 6 built.** `KeyRing`, `Key` and `BoxEvent` (`0009`); `access.use_keyring` for Active and Officer, and editing rings and keys for Officer (`0010`, and `fixtures/groups.json`); both checked forward and back on SQLite, a copy and MariaDB 10.5. `access/lockbox.py` (check out, check in, hand off, the box check, who is told), the Keys page with the lockbox log, a ring's reminder set by its officer, the `remind-key-rings` daily job, tests, reference, help and the jobs table. Decided while building: rings and keys are entered in the admin, where who has a ring is read-only so every move is logged; the log can't be edited even by superusers; the rings to tick start unticked, so each is looked for; a ring not ticked shows *Missing* until a later check ticks it; a seal that wasn't there is told to exec along with missing rings; the officer isn't told of a move they made or a ring handed to them; a hand-off keeps the date the ring left the box, so reminders carry on to the new holder; only the ring's acting officer, or whoever can change rings, sets its reminder.
+- 2026-12-18: Phase 6 reviewed and committed (378f9fec).
+- 2026-12-18: **After review, readers are typed in** (maintainer): WPI's card access report has no fixed format, so the upload (`access/readers.py`) is gone; *Add a reader* and *Change* on the Readers page take its code, where it is, building, schedule and the levels that open it, ticked. Same permission as before, `access.change_reader`.
+- 2026-12-18: **After review, temp cards changed** (maintainer): each card has its 5-digit card number (`TempCard.number`, `0011`), shown only to officers, on the Temp cards page and in the Lost and Found messages, not on a request's page; cards are now added in the admin like key rings, replacing the box on the Temp cards page, and the admin can't change where a card is, so every change is logged.

@@ -16,9 +16,8 @@ from django.urls import reverse
 from data.views import serve_file
 from helpers.revision import set_revision_comment
 
-from . import bulk, lockbox, readers, reminders, tempids
-from .forms import (AccessForm, DeclineForm, HandOverForm, MoveForm, RemindForm, ReportForm, TempCardForm,
-                    TempIDForm)
+from . import bulk, lockbox, reminders, tempids
+from .forms import AccessForm, DeclineForm, HandOverForm, MoveForm, ReaderForm, RemindForm, TempIDForm
 from .models import (Access, AccessLevel, AccessRequest, BoxEvent, KeyRing, Reader, RequestLine, TempCard,
                      TempIDRequest, TempIDSettings, suggest_end)
 
@@ -99,7 +98,7 @@ def access_edit(request, pk):
 @login_required
 @permission_required('access.view_reader', raise_exception=True)
 def reader_list(request):
-    """Each level's readers, by building."""
+    """Each level's readers, by building, with Add a reader and Change for those who may change readers."""
     levels = AccessLevel.objects.prefetch_related('readers')
     return render(request, 'access/readers.html', {'levels': levels,
                                                    'unused': Reader.objects.filter(levels__isnull=True)})
@@ -107,23 +106,17 @@ def reader_list(request):
 
 @login_required
 @permission_required('access.change_reader', raise_exception=True)
-def reader_upload(request):
-    """Load the card access report (``readers.load``)."""
-    form = ReportForm(request.POST or None, request.FILES or None)
+def reader_edit(request, pk=None):
+    """Add a reader, or change one, with the levels that open it."""
+    reader = get_object_or_404(Reader, pk=pk) if pk else None
+    form = ReaderForm(request.POST or None, instance=reader)
     if request.method == 'POST' and form.is_valid():
-        try:
-            saved, levels, skipped = readers.load(form.cleaned_data['report'])
-        except readers.ReportError as error:
-            form.add_error('report', str(error))
-        else:
-            messages.success(request, "Loaded %d reader%s on %d level%s." % (
-                saved, '' if saved == 1 else 's', levels, '' if levels == 1 else 's'))
-            for name, count in skipped.items():
-                messages.info(request, "Skipped %d row%s for %s, which isn't a level here." % (
-                    count, '' if count == 1 else 's', name))
-            return HttpResponseRedirect(reverse('access:readers'))
-    return render(request, 'form_crispy.html', {'form': form, 'msg': "Upload the card access report",
-                                                'back_url': reverse('access:readers')})
+        form.save()
+        messages.success(request, "Reader %s saved." % form.instance)
+        return HttpResponseRedirect(reverse('access:readers'))
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Change reader %s" % reader if reader else "Add a reader",
+        'back_url': reverse('access:readers')})
 
 
 @login_required
@@ -343,16 +336,15 @@ def temp_id_hand_over(request, pk):
 @permission_required('access.view_tempcard', raise_exception=True)
 def temp_cards(request):
     """The physical temp cards: where each is, who has it and until when, and its log. Officers mark them returned,
-    lost or found, and add new ones."""
-    form = TempCardForm(request.POST or None) if request.user.has_perm('access.add_tempcard') else None
-    if request.method == 'POST' and form is not None and form.is_valid():
-        form.save()
-        messages.success(request, "Card %s added." % form.instance)
-        return HttpResponseRedirect(reverse('access:temp-cards'))
+    lost or found. Cards are added in the admin."""
     cards = TempCard.objects.select_related('holder').prefetch_related('log__by', 'log__holder')
     return render(request, 'access/temp_cards.html', {
-        'cards': [(card, card.loan) for card in cards], 'form': form,
+        'cards': [(card, card.loan) for card in cards],
         'may_change': request.user.has_perm('access.change_tempcard')})
+
+
+def _number(card):
+    return " (card number %s)" % card.number if card.number else ""
 
 
 @login_required
@@ -364,10 +356,11 @@ def temp_card_change(request, pk, change):
     if not tempids.change_card(card, change, request.user):
         messages.error(request, "Card %s can't be marked %s from where it is." % (card, change))
     elif change == 'lost':
-        messages.warning(request, "Card %s is marked lost. Email campus card access to have it deactivated." % card)
+        messages.warning(request, "Card %s is marked lost. Email campus card access to have it deactivated%s." % (
+            card, _number(card)))
     elif change == 'found':
-        messages.success(request, "Card %s is back in storage. Email campus card access to have it turned back on."
-                         % card)
+        messages.success(request, "Card %s is back in storage. Email campus card access to have it turned back on%s."
+                         % (card, _number(card)))
     else:
         messages.success(request, "Card %s is back in storage." % card)
     return HttpResponseRedirect(reverse('access:temp-cards'))

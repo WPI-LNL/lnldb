@@ -25,5 +25,6 @@ urlpatterns = [
     re_path(r'^keys/(?P<pk>[0-9]+)/(?P<kind>out|in|hand-off)/$', views.key_move, name='key-move'),
     re_path(r'^keys/(?P<pk>[0-9]+)/remind/$', views.key_remind, name='key-remind'),
     re_path(r'^readers/$', views.reader_list, name='readers'),
-    re_path(r'^readers/upload/$', views.reader_upload, name='reader-upload'),
+    re_path(r'^readers/new/$', views.reader_edit, name='reader-new'),
+    re_path(r'^readers/(?P<pk>[0-9]+)/$', views.reader_edit, name='reader-edit'),
 ]

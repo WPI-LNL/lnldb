@@ -66,7 +66,8 @@ it back a few days after your dates end.
 
 Officers keep track of the cards under **People**, **Access**, **Temp cards**: click **Returned** when one comes back,
 **Lost** if it's gone (then email campus card access to have it deactivated), and **Found** if it turns up (then ask
-them to turn it back on). New cards are added at the bottom of that page.
+them to turn it back on). The message gives the card's number to put in the email. New cards are added in the admin,
+under **Temp cards**, with the 5-digit number on the card.
 
 Key rings in the lockbox
 ------------------------
@@ -99,5 +100,6 @@ it for who to renew.
 Card readers
 ------------
 
-**Readers** lists what each level opens. To bring it up to date, download the card access report of LNL's readers
-from WPI's system and click **Upload the report**. Each level in the file gets exactly the file's readers.
+**Readers** lists what each level opens. To add one, click **Add a reader**, type in its code, where it is, its
+building and when it opens as WPI's system shows them, and tick each level that opens it. **Change** on a reader's row
+fixes it or changes its levels.

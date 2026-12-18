@@ -1,8 +1,9 @@
 {% extends 'base_admin.html' %}
-{% load lnldb_tags crispy_forms_tags %}
+{% load lnldb_tags %}
 {% comment %}
     The physical temp cards (access.views.temp_cards): where each is, who has it and until when, and its log, with
-    Returned, Lost and Found for officers and a box to add a card.
+    Returned, Lost and Found for officers. Cards are added in the admin. The page is for officers only, so it shows
+    each card's number.
 {% endcomment %}
 {% block title %}Temp cards | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Temp cards{% endblock %}
@@ -16,7 +17,7 @@
     <tbody>
     {% for card, loan in cards %}
         <tr>
-            <td data-col="title">{{ card.label }}</td>
+            <td data-col="title">{{ card.label }}{% if card.number %}<div class="small text-body-secondary">No. {{ card.number }}</div>{% endif %}</td>
             <td data-label="Where">
                 {% if card.state == 'out' %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ card.holder }} since {{ card.since|when }}
                 {% elif card.state == 'lost' %}<span class="lnl-tag lnl-tag-danger">Lost</span> since {{ card.since|when }}
@@ -45,13 +46,7 @@
 </table>
 </div>
 {% else %}
-    <p class="lnl-empty-state">No cards yet.</p>
+    <p class="lnl-empty-state">No cards yet. Officers add them in the admin.</p>
 {% endif %}
 
-{% if form %}
-<section class="mt-4" aria-labelledby="add-card">
-    <h2 class="lnl-section-title" id="add-card">Add a card</h2>
-    {% crispy form %}
-</section>
-{% endif %}
 {% endblock %}

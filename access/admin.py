@@ -1,5 +1,5 @@
-"""The admin for card access: levels, reasons, readers, key rings and their keys are set up here; access is mostly kept
-on its own pages."""
+"""The admin for card access: levels, reasons, temp cards, key rings and their keys are set up here; access and readers
+are mostly kept on their own pages."""
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
@@ -74,10 +74,12 @@ class TempCardLogInline(admin.TabularInline):
 
 @admin.register(TempCard)
 class TempCardAdmin(VersionAdmin):
-    """Cards are added and marked on the Temp cards page; this is for repairs."""
-    list_display = ('label', 'state', 'holder', 'since')
+    """Cards are added here. Where a card is changes only on the Temp cards page and by handing one over, so each
+    change is logged."""
+    list_display = ('label', 'number', 'state', 'holder', 'since')
     list_filter = ('state',)
-    raw_id_fields = ('holder',)
+    search_fields = ('label', 'number')
+    readonly_fields = ('state', 'holder', 'since', 'reminded_on')
     inlines = (TempCardLogInline,)
 
 

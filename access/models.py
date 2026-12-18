@@ -2,14 +2,15 @@
 Card access: WPI's access levels for LNL, the card readers each opens, and who holds each level, why and until when;
 physical temp cards; and the key rings in the lockbox.
 
-Nothing here is seeded: levels, readers and reasons are entered in the admin (readers also by uploading the card
-access report, ``readers.py``), so no WPI detail is in the repository (``docs/plans/access.md``, A1).
+Nothing here is seeded: levels and reasons are entered in the admin, and readers on the Readers page, so no WPI detail
+is in the repository (``docs/plans/access.md``, A1).
 """
 import calendar
 import datetime
 
 import reversion
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.urls import reverse
 
@@ -77,7 +78,7 @@ class Reader(models.Model):
     code = models.CharField(max_length=40, unique=True)
     name = models.CharField(max_length=120, blank=True, help_text="Where it is, such as a room or a door.")
     building = models.CharField(max_length=80)
-    schedule = models.CharField(max_length=80, blank=True, help_text="When it opens, as the report says.")
+    schedule = models.CharField(max_length=80, blank=True, help_text="When it opens, as WPI's system shows it.")
     levels = models.ManyToManyField(AccessLevel, related_name='readers', blank=True)
 
     class Meta:
@@ -292,6 +293,9 @@ class TempCard(models.Model):
     STATES = ((STORED, "Stored"), (OUT, "Out"), (LOST, "Lost"))
 
     label = models.CharField(max_length=40, unique=True, help_text="What's written on it, to tell the cards apart.")
+    number = models.CharField(max_length=5, blank=True, verbose_name="Card number",
+                              validators=[RegexValidator(r'^[0-9]{5}$', "The card number is 5 digits.")],
+                              help_text="The card's 5-digit ID, for campus card access. Only officers see it.")
     state = models.CharField(max_length=10, choices=STATES, default=STORED)
     holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                related_name='temp_cards')
