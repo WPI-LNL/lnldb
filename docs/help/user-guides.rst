@@ -88,6 +88,14 @@ Meetings
     meetings/meeting-notice
     meetings/term-meetings
 
+Card Access
+^^^^^^^^^^^
+
+.. toctree::
+    :maxdepth: 1
+
+    access/card-access
+
 Equipment
 ^^^^^^^^^
 

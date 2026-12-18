@@ -26,6 +26,9 @@ One Django app per area. Templates for all of them are in ``site_tmpl/``, not in
      - People (the ``User`` model), Preferences, officer positions, member lists, the radio (MDC) lists and LNL's own radios, login.
    * - ``members``
      - Trainings: types, sessions and each person's record.
+   * - ``access``
+     - Card access: LNL's levels in WPI's system, their readers, and who holds each, why and until when. See
+       :doc:`../reference/access`.
    * - ``meetings``
      - Meetings, attendance, minutes, attachments, meeting notices and crew lists.
    * - ``projection``

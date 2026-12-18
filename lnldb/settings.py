@@ -360,6 +360,7 @@ INSTALLED_APPS = (
     'meetings',
     'emails',
     'members',
+    'access',
     'mptt',
     'devices',
     'api',

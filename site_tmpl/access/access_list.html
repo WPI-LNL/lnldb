@@ -1,0 +1,68 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags %}
+{% comment %}
+    Who holds each card access level (access.views.access_list): one row per person and level, with why, until
+    when and where the change stands with WPI. The WPI ID shows only to those who may change access.
+{% endcomment %}
+{% block title %}Card access | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Card access{% endblock %}
+{% block page_sub %}Who holds each of LNL's access levels in WPI's card access system{% endblock %}
+
+{% block page %}
+<div class="lnl-filters d-print-none">
+    <span class="lnl-filter-label" id="f-show">Show</span>
+    <div class="btn-group" role="group" aria-labelledby="f-show">
+        <a class="btn btn-outline-secondary{% if not show %} active" aria-current="true{% endif %}" href="?{% if level %}level={{ level.pk }}{% endif %}">Current</a>
+        <a class="btn btn-outline-secondary{% if show == 'soon' %} active" aria-current="true{% endif %}" href="?show=soon{% if level %}&amp;level={{ level.pk }}{% endif %}" title="Ending in the next two months, to renew">Ending soon</a>
+        <a class="btn btn-outline-secondary{% if show == 'ended' %} active" aria-current="true{% endif %}" href="?show=ended{% if level %}&amp;level={{ level.pk }}{% endif %}" title="Ran out on its end date, or taken away early">Ended</a>
+    </div>
+    <span class="lnl-filter-label" id="f-level">Level</span>
+    <div class="btn-group flex-wrap" role="group" aria-labelledby="f-level">
+        <a class="btn btn-outline-secondary{% if not level %} active" aria-current="true{% endif %}" href="?show={{ show }}">All levels</a>
+        {% for each in levels %}
+            <a class="btn btn-outline-secondary{% if each == level %} active" aria-current="true{% endif %}" href="?show={{ show }}&amp;level={{ each.pk }}">{{ each }}</a>
+        {% endfor %}
+    </div>
+    <div class="lnl-filter flex-grow-1">
+        <label for="access-find" class="visually-hidden">Find a person</label>
+        <input id="access-find" class="form-control lnl-find" type="search" placeholder="Find a person"
+               data-lnl-find="#access-table" autocomplete="off">
+    </div>
+</div>
+{% if rows %}
+<div class="lnl-table-wrap">
+<table class="table table-hover align-middle lnl-table" id="access-table">
+    <thead><tr>
+        <th>Name</th>
+        {% if see_ids %}<th>WPI ID</th>{% endif %}
+        <th>Level</th>
+        <th>Why</th>
+        <th>Ends</th>
+        <th>Status</th>
+        {% if perms.access.change_access %}<th><span class="visually-hidden">Change</span></th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+        <tr>
+            <td><a href="{% url 'accounts:detail' row.person_id %}">{{ row.person }}</a></td>
+            {% if see_ids %}<td class="text-nowrap">{{ row.person.student_id|or_dash }}</td>{% endif %}
+            <td>{{ row.level }}</td>
+            <td>{% for reason in row.reasons.all %}{{ reason }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</td>
+            <td class="text-nowrap">{% if row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}</td>
+            <td>
+                {% if row.ended %}<span class="lnl-tag">Ended</span>
+                {% elif row.status == 'active' %}<span class="lnl-tag lnl-tag-ok">Active</span>
+                {% elif row.status == 'to-request' or row.status == 'to-remove' %}<span class="lnl-tag lnl-tag-warn">{{ row.get_status_display }}</span>
+                {% elif row.status == 'removed' %}<span class="lnl-tag">Removed</span>
+                {% else %}<span class="lnl-tag lnl-tag-info">{{ row.get_status_display }}</span>{% endif %}
+            </td>
+            {% if perms.access.change_access %}<td class="text-end"><a class="btn btn-outline-secondary" href="{% url 'access:edit' row.pk %}">Change</a></td>{% endif %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+    <p class="lnl-empty-state">{% if show == 'soon' %}No access ends in the next two months.{% elif show == 'ended' %}No access{% if level %} to {{ level }}{% endif %} has ended.{% else %}Nobody holds {% if level %}{{ level }}{% else %}any level{% endif %} on record.{% endif %}</p>
+{% endif %}
+{% endblock %}

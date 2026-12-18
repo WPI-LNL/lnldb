@@ -1,0 +1,7 @@
+"""The access app: card access levels and who holds them (``docs/reference/access.rst``)."""
+from django.apps import AppConfig
+
+
+class AccessConfig(AppConfig):
+    name = 'access'
+    verbose_name = 'Access'

@@ -88,6 +88,7 @@ Table of Contents
    :maxdepth: 1
    :caption: Reference
 
+   reference/access
    reference/accounts
    reference/data
    reference/devices

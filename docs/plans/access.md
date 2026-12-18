@@ -1,6 +1,6 @@
 # Access: card access, temp IDs and keys
 
-Status: **plan only**, written 2026-12-18 from the maintainer's draft. Phase 1 is next.
+Status: **Phase 1 built 2026-12-18, waiting for review.** Phase 2 (the bulk request) is next.
 
 ## Goal
 
@@ -36,6 +36,7 @@ The site should:
 | A14 | **Any Active member or alumnus may ask for a temp ID; only crew chiefs are reminded to.** An alumnus has no working badge, so theirs is always a physical card. | 2026-12-18 |
 | A15 | **Current Executive Board and Office Group are added together**: adding someone to Current Executive Board adds Office Group in the same step, each with its own end date (the last day of February next year, and graduation). | 2026-12-18 |
 | A16 | **Reminders for things not brought back are set, not written in code.** Each ring has *remind after N days* (blank for never), set by its officer, since each has their own preference: the holder is reminded after that many days out, and again every that many days until it's back. A ring out with its own officer is never reminded about, since officers often carry their own ring, and they aren't told when they take it themselves. Physical cards share one setting in the settings row: days after the request's end date. | 2026-12-18 |
+| A17 | **Built in Phase 1:** a level *also adds* another, set in the admin (`AccessLevel.also_adds` and `also_reason`), rather than the code knowing which level is Current Executive Board. *Ended* is shown, not stored: access past its end date, listed with access taken away early (which is only for leaving a position early or misusing access, maintainer 2026-12-18). A blank end date is worked out on save, so there's no script on the form. Officers get seeing, adding and changing access and readers; levels and reasons stay in the admin. Someone held for two reasons is one row with both, ending at the later date. | 2026-12-18 |
 | A11 | **The lockbox has no approval step.** Any Active member can take a ring; they ask exec first, often in person, so the site tells the ring's officer instead of asking them. Each check out, check in and hand-off ticks the rings in the box. Everything goes in a log that can't be edited. | 2026-12-18 |
 | A12 | **Dillan's spreadsheet is typed back in by hand**, not imported. | 2026-12-18 |
 
@@ -120,3 +121,4 @@ Nothing.
 
 - 2026-12-18: plan written from the maintainer's draft, the card access policy, the SAO's bulk request form, the card
   access report and the current spreadsheet (looked at, not kept; none of it is in the repository). Phase 1 is next.
+- 2026-12-18: **Phase 1 built.** The `access` app: `AccessLevel`, `Reader`, `AccessReason`, `Access` (`0001`), the Officer permissions (`0002`, and `fixtures/groups.json`), the Access tab under People (Card access, with a Show switch for current, ending soon and ended, Readers, and *Add access*), the add and change form with suggested end dates and *also adds*, the report upload (`readers.py`), the admin, tests (`access/tests.py`), `docs/reference/access.rst` and `docs/help/access/card-access.rst`. Migrations checked forward and back on SQLite, a copy and MariaDB 10.5. Nothing seeded.

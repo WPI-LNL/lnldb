@@ -6,6 +6,31 @@
     "name": "Officer",
     "permissions": [
       [
+        "add_access",
+        "access",
+        "access"
+      ],
+      [
+        "change_access",
+        "access",
+        "access"
+      ],
+      [
+        "view_access",
+        "access",
+        "access"
+      ],
+      [
+        "change_reader",
+        "access",
+        "reader"
+      ],
+      [
+        "view_reader",
+        "access",
+        "reader"
+      ],
+      [
         "add_user",
         "accounts",
         "user"

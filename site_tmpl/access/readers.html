@@ -1,0 +1,42 @@
+{% extends 'base_admin.html' %}
+{% comment %}
+    The card readers each access level opens (access.views.reader_list), loaded from WPI's card access report.
+{% endcomment %}
+{% block title %}Card readers | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Card readers{% endblock %}
+{% block page_sub %}What each access level opens, from WPI's card access report{% endblock %}
+{% block page_actions %}
+    {% if perms.access.change_reader %}<a class="btn btn-outline-secondary" href="{% url 'access:reader-upload' %}"><i class="bi bi-upload" aria-hidden="true"></i> Upload the report</a>{% endif %}
+{% endblock %}
+
+{% block page %}
+{% for level in levels %}
+    <section class="mb-4" aria-labelledby="level-{{ level.pk }}">
+        <h2 class="lnl-section-title" id="level-{{ level.pk }}">{{ level }} <span class="lnl-count">{{ level.readers.all|length }}</span></h2>
+        <p class="text-body-secondary">{{ level.name }}</p>
+        {% if level.readers.all %}
+        <div class="lnl-table-wrap">
+        <table class="table lnl-table align-middle">
+            <thead><tr><th>Building</th><th>Reader</th><th>Where</th><th>Opens</th></tr></thead>
+            <tbody>
+            {% for reader in level.readers.all %}
+                <tr><td>{{ reader.building }}</td><td class="text-nowrap">{{ reader.code }}</td><td>{{ reader.name }}</td><td>{{ reader.schedule }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+            <p class="lnl-empty-state">No readers on record. Upload the card access report to load them.</p>
+        {% endif %}
+    </section>
+{% empty %}
+    <p class="lnl-empty-state">No access levels yet. Add them in the admin, under Access.</p>
+{% endfor %}
+{% if unused %}
+    <section aria-labelledby="unused">
+        <h2 class="lnl-section-title" id="unused">On no level</h2>
+        <p class="text-body-secondary">Readers no level opens any more. Delete them in the admin when they're gone.</p>
+        <ul>{% for reader in unused %}<li>{{ reader }} ({{ reader.building }})</li>{% endfor %}</ul>
+    </section>
+{% endif %}
+{% endblock %}

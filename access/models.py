@@ -1,0 +1,139 @@
+"""
+Card access: WPI's access levels for LNL, the card readers each opens, and who holds each level, why and until when.
+
+Nothing here is seeded: levels, readers and reasons are entered in the admin (readers also by uploading the card
+access report, ``readers.py``), so no WPI detail is in the repository (``docs/plans/access.md``, A1).
+"""
+import calendar
+import datetime
+
+import reversion
+from django.conf import settings
+from django.db import models
+
+
+class AccessReason(models.Model):
+    """Why someone holds a level, such as Current Exec or Passed Practical Projectionist, and how the end date of
+    access held for it is suggested. Edited in the admin."""
+    GRADUATION, NEXT_YEAR, NEVER, TYPED = 'graduation', 'next-year', 'never', 'typed'
+    ENDS = (
+        (GRADUATION, "May 31 of their graduation year"),
+        (NEXT_YEAR, "A set day next year"),
+        (NEVER, "Never (no end date)"),
+        (TYPED, "Typed in each time"),
+    )
+
+    name = models.CharField(max_length=60, unique=True)
+    ends = models.CharField(max_length=12, choices=ENDS, default=GRADUATION,
+                            help_text="How the end date is suggested. It can always be changed.")
+    month = models.PositiveSmallIntegerField(null=True, blank=True,
+                                             help_text="For a set day next year: the month, 1 to 12.")
+    day = models.PositiveSmallIntegerField(null=True, blank=True,
+                                           help_text="For a set day next year: the day. 31 means the month's last.")
+    order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
+
+    class Meta:
+        ordering = ('order', 'name')
+
+    def __str__(self):
+        return self.name
+
+    def suggest_end(self, person, today):
+        """The end date this reason suggests for ``person``, or None: never, typed, or no class year to go by."""
+        if self.ends == self.GRADUATION:
+            return datetime.date(person.class_year, 5, 31) if person.class_year else None
+        if self.ends == self.NEXT_YEAR and self.month:
+            year = today.year + 1
+            return datetime.date(year, self.month, min(self.day or 31, calendar.monthrange(year, self.month)[1]))
+        return None
+
+
+class AccessLevel(models.Model):
+    """One of LNL's access levels in WPI's card access system."""
+    name = models.CharField(max_length=120, unique=True,
+                            help_text="Exactly as WPI's card access system and its reports show it.")
+    short_name = models.CharField(max_length=40, help_text="What pages call it, such as Office Group.")
+    order = models.PositiveSmallIntegerField(default=100, help_text="Lowest first.")
+    also_adds = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        help_text="Adding someone to this level adds them to this one too, in the same step.")
+    also_reason = models.ForeignKey(
+        AccessReason, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        help_text="The reason given for the level it also adds, which suggests that one's end date.")
+
+    class Meta:
+        ordering = ('order', 'name')
+
+    def __str__(self):
+        return self.short_name
+
+
+class Reader(models.Model):
+    """A card reader, and the levels that open it."""
+    code = models.CharField(max_length=40, unique=True)
+    name = models.CharField(max_length=120, blank=True, help_text="Where it is, such as a room or a door.")
+    building = models.CharField(max_length=80)
+    schedule = models.CharField(max_length=80, blank=True, help_text="When it opens, as the report says.")
+    levels = models.ManyToManyField(AccessLevel, related_name='readers', blank=True)
+
+    class Meta:
+        ordering = ('building', 'code')
+
+    def __str__(self):
+        return ('%s %s' % (self.code, self.name)).strip()
+
+
+class Access(models.Model):
+    """One person on one level: why, until when, and where the change stands with WPI.
+
+    The status follows a change through the Student Activities Office: *to request*, *requested*, *active*, or for
+    taking it away early *to remove*, *removal requested*, *removed*, which is only for someone who leaves their
+    position early or misuses their access. Otherwise access simply ends on its date (``ended``); nothing changes the
+    row for that."""
+    TO_REQUEST, REQUESTED, ACTIVE = 'to-request', 'requested', 'active'
+    TO_REMOVE, REMOVAL_REQUESTED, REMOVED = 'to-remove', 'removal-requested', 'removed'
+    STATUSES = (
+        (TO_REQUEST, "To request"),
+        (REQUESTED, "Requested"),
+        (ACTIVE, "Active"),
+        (TO_REMOVE, "To remove"),
+        (REMOVAL_REQUESTED, "Removal requested"),
+        (REMOVED, "Removed"),
+    )
+    #: What still has the access, or soon will.
+    HOLDING = (TO_REQUEST, REQUESTED, ACTIVE, TO_REMOVE, REMOVAL_REQUESTED)
+
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='card_access')
+    level = models.ForeignKey(AccessLevel, on_delete=models.PROTECT, related_name='holders')
+    reasons = models.ManyToManyField(AccessReason, related_name='+')
+    ends = models.DateField(null=True, blank=True, verbose_name="End date",
+                            help_text="Blank only when a reason never ends.")
+    status = models.CharField(max_length=20, choices=STATUSES, default=TO_REQUEST)
+    note = models.TextField(blank=True)
+    changed = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('level', 'person__last_name', 'person__first_name')
+        constraints = [models.UniqueConstraint(fields=('person', 'level'), name='access_one_row_per_level')]
+        verbose_name_plural = 'access'
+
+    def __str__(self):
+        return '%s: %s' % (self.person, self.level)
+
+    @property
+    def ended(self):
+        """Ran out on its end date (not taken away)."""
+        return self.status != self.REMOVED and self.ends is not None and self.ends < datetime.date.today()
+
+
+def suggest_end(reasons, person, today):
+    """The end date for access held for all of ``reasons``: none if any never ends, else the latest suggested, or
+    None when none can be suggested (typed in, or no class year)."""
+    if any(reason.ends == AccessReason.NEVER for reason in reasons):
+        return None
+    dates = [d for d in (reason.suggest_end(person, today) for reason in reasons) if d]
+    return max(dates) if dates else None
+
+
+for model in (AccessReason, AccessLevel, Reader, Access):
+    reversion.register(model)

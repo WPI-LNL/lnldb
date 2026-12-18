@@ -217,6 +217,12 @@ AREAS = [
                 # it is listed to everyone who sees this tab.
                 Link('Authorized for CPD', 'members:authorization', None, group='b'),
             ], actions=[Link('Record training', 'members:training:entry', 'members.add_training', icon='plus-lg')]),
+        # Card access (docs/plans/access.md): who holds each of LNL's levels in WPI's system, and its readers.
+        Tab('Access', paths=('/db/members/access/',), names=('access:*',), views=[
+            # Current, ending soon and removed are a Show switch on the Card access page itself.
+            Link('Card access', 'access:list', 'access.view_access'),
+            Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-upload',)),
+        ], actions=[Link('Add access', 'access:new', 'access.add_access', icon='plus-lg')]),
         Tab('MDC', 'accounts:mdc', 'accounts.view_member', names=('accounts:mdc_raw', 'accounts:mdc_xpr_raw', 'accounts:mdc_radios')),
         Tab('Secretary', 'accounts:secretary_dashboard', 'accounts.change_membership',
             names=('accounts:shame', 'accounts:secretary-*'), views=[
