@@ -32,6 +32,7 @@ Everything built so far is merged into `claudes-plan` and pushed (as of 2026-12-
 
 | Plan | What it is |
 |---|---|
+| [calendar-feed.md](calendar-feed.md) | What the calendar feeds should carry: one shared feed like production's or personal ones, public or members' events, and which visibility each event kind should have. Parked 2026-12-18 to talk over with the officers and members before the deploy |
 | [event-series.md](event-series.md) | Showing the earlier times an event was done, probably as a named series across years, suggested from the name on New and carried by Duplicate. Parked by the maintainer to think about |
 
 ## Reference

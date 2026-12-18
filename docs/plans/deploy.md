@@ -39,6 +39,7 @@ These need working out; each may become a plan of its own.
 - **The finance books come off the Treasurer's laptop**, which runs an old commit of `claudes-plan` and holds the club's ledger and Workday exports, one time, after the deploy (`finance-books-transfer.md`, "The move"). Decided 2026-12-17 with the Treasurer and Dillan: production's bills are the right ones and stay, so the import runs without `--take-billing`. Left before the deploy: the rehearsal on a MariaDB copy of production.
 - **CI on MariaDB 10.5** (decided 2026-12-17): run the test suite on what production runs, beside SQLite. `.github/workflows/django-ci.yml` has the other checks.
 - **The projection cleanup command**: written 2026-12-17 (`manage.py projection_cleanup`, `projection-by-kind.md`). It lists the events that aren't films but book a projection service, and moves only the ones the Head Projectionist marks. Run on production after the deploy (below).
+- **Decide the calendar feeds with the officers and members** (`calendar-feed.md`, parked 2026-12-18): one feed or personal ones, public or members' events on it, and which visibility each event kind and subtype should have (*Setup* and *Strike* default to public). Production's `feed.ics` changes at the deploy either way, so tell its subscribers what they will get.
 - More, still to be listed.
 
 ## The day of the deploy (checked by hand)
