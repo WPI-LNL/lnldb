@@ -93,6 +93,11 @@ class Access(models.Model):
     ends = models.DateField(null=True, blank=True, verbose_name="End date",
                             help_text="Blank only when a reason never ends.")
     status = models.CharField(max_length=20, choices=STATUSES, default=TO_REQUEST)
+    # What WPI's system has, kept apart from the date LNL asks for, so a new end date WPI refuses loses nothing. Set by
+    # save(): active access is in WPI's system until its end date, removed access isn't in it.
+    in_wpi = models.BooleanField(default=False, verbose_name="In WPI's system")
+    wpi_ends = models.DateField(null=True, blank=True, verbose_name="WPI's end date",
+                                help_text="The end date WPI's system has. Blank with In WPI's system: it never ends.")
     note = models.TextField(blank=True)
     changed = models.DateTimeField(auto_now=True)
 
@@ -103,6 +108,23 @@ class Access(models.Model):
 
     def __str__(self):
         return '%s: %s' % (self.person, self.level)
+
+    def save(self, *args, **kwargs):
+        if self.status == self.ACTIVE:
+            self.in_wpi, self.wpi_ends = True, self.ends
+        elif self.status == self.REMOVED:
+            self.in_wpi, self.wpi_ends = False, None
+        super().save(*args, **kwargs)
+
+    @property
+    def held_in_wpi(self):
+        """WPI's system has it today."""
+        return self.in_wpi and (self.wpi_ends is None or self.wpi_ends >= datetime.date.today())
+
+    @property
+    def new_date_waiting(self):
+        """A new end date is waiting to go to WPI, or for its answer, while WPI's system still has the old one."""
+        return self.in_wpi and self.status in (self.TO_REQUEST, self.REQUESTED) and self.wpi_ends != self.ends
 
     @property
     def ended(self):

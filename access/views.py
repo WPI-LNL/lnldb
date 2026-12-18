@@ -19,9 +19,12 @@ from helpers.revision import set_revision_comment
 
 from . import bulk, lockbox, reminders, tempids
 from .forms import (AccessForm, AddAccessForm, DeclineForm, HandOverForm, MoveForm, PickPersonForm, RemindForm,
-                    TempIDForm)
+                    RemoveAccessForm, TempIDForm)
 from .models import (Access, AccessLevel, AccessRequest, BoxEvent, KeyRing, RequestLine, TempCard,
                      TempIDRequest, TempIDSettings)
+
+#: A request page's answer for a line WPI refused that shouldn't be sent again.
+DROP = 'drop'
 
 #: How far ahead "Ending soon" looks.
 SOON = datetime.timedelta(days=61)
@@ -86,13 +89,72 @@ def access_new(request):
 @login_required
 @permission_required('access.change_access', raise_exception=True)
 def access_edit(request, pk):
-    """Change someone's reasons, end date, status or note."""
-    access = get_object_or_404(Access, pk=pk)
+    """Change someone's reasons, end date or note (``AccessForm``), with *Remove access* in the header while it can be
+    taken away, and *Keep it* while a removal waits to be sent."""
+    access = get_object_or_404(Access.objects.select_related('person', 'level'), pk=pk)
     form = AccessForm(request.POST or None, instance=access)
     if request.method == 'POST' and form.is_valid():
-        return _save(form, request, 'Changed')
-    return render(request, 'form_crispy.html', {'form': form, 'msg': str(access),
-                                                'back_url': reverse('access:list')})
+        sends = form.sends_new_date
+        response = _save(form, request, 'Changed')
+        if sends:
+            messages.info(request, "The new end date goes to WPI on the next request.")
+        return response
+    return render(request, 'access/access_edit.html', {
+        'form': form, 'msg': str(access), 'access': access, 'back_url': reverse('access:list'),
+        'may_remove': removable(access)})
+
+
+def removable(access):
+    """Active access WPI's system still has can be taken away, and access waiting to be sent dropped (or, when WPI
+    still has it, taken away); not while a request waits for WPI's answer, nor once it has ended."""
+    return access.status == Access.TO_REQUEST or (access.status == Access.ACTIVE and access.held_in_wpi)
+
+
+@login_required
+@permission_required('access.change_access', raise_exception=True)
+def access_remove(request, pk):
+    """Take access away before its end date, saying why. Access WPI has goes on the next request as *to remove*;
+    access never sent is removed at once, with nothing to send."""
+    access = get_object_or_404(Access.objects.select_related('person', 'level'), pk=pk)
+    back = reverse('access:edit', args=[access.pk])
+    if not removable(access):
+        messages.error(request, "%s can't be removed now: it is %s." % (
+            access, "ended" if access.ended else access.get_status_display().lower()))
+        return HttpResponseRedirect(back)
+    sent = access.held_in_wpi
+    form = RemoveAccessForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        why = "Removed early: %s" % form.cleaned_data['why']
+        access.status = Access.TO_REMOVE if sent else Access.REMOVED
+        access.note = ('%s\n%s' % (access.note, why)).strip() if access.note else why
+        with transaction.atomic():
+            reversion.set_comment(why)
+            access.save()
+        if sent:
+            messages.success(request, "%s goes on the next request to WPI, to be removed. Keep it undoes that until "
+                                      "then." % access)
+        else:
+            messages.success(request, "Removed %s. It was never sent to WPI, so nothing goes to them." % access)
+        return HttpResponseRedirect(reverse('access:list') + '?level=%d' % access.level_id)
+    return render(request, 'access/access_remove.html', {
+        'form': form, 'access': access, 'sent': sent, 'back': back})
+
+
+@login_required
+@permission_required('access.change_access', raise_exception=True)
+@require_POST
+def access_keep(request, pk):
+    """Undo a removal that hasn't been sent yet: the access is active again."""
+    access = get_object_or_404(Access, pk=pk)
+    if access.status == Access.TO_REMOVE:
+        access.status, access.ends = Access.ACTIVE, access.wpi_ends  # as WPI's system has it
+        with transaction.atomic():
+            reversion.set_comment("Kept: the removal was undone before it was sent")
+            access.save()
+        messages.success(request, "Kept %s: the removal won't be sent." % access)
+    else:
+        messages.error(request, "The removal of %s has already gone to WPI." % access)
+    return HttpResponseRedirect(reverse('access:edit', args=[access.pk]))
 
 
 @login_required
@@ -120,20 +182,23 @@ def request_list(request):
 @login_required
 @permission_required('access.change_access', raise_exception=True)
 def request_detail(request, pk):
-    """One request: its file, and each line to mark done or refused (with why) as WPI answers (``bulk.settle``)."""
+    """One request: its file, and each line to mark as WPI answers (``bulk.settle``): done, or refused (with why) and
+    either sent again or dropped, back to what WPI's system has."""
     made = get_object_or_404(AccessRequest.objects.select_related('made_by'), pk=pk)
     lines = list(made.lines.select_related('access__person', 'access__level'))
     if request.method == 'POST':
         moved, left, missing = 0, [], []
         for line in lines:
             outcome = request.POST.get('outcome-%d' % line.pk)
+            again = outcome != DROP
+            outcome = RequestLine.REFUSED if outcome == DROP else outcome
             if line.outcome != RequestLine.WAITING or outcome not in (RequestLine.DONE, RequestLine.REFUSED):
                 continue
             note = request.POST.get('note-%d' % line.pk, '').strip()[:200]
             if outcome == RequestLine.REFUSED and not note:
                 missing.append(str(line.access.person))
                 continue
-            if bulk.settle(line, outcome, note):
+            if bulk.settle(line, outcome, note, again):
                 moved += 1
             else:
                 left.append(str(line.access))

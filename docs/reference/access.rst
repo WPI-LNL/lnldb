@@ -51,8 +51,24 @@ through the Temp IDs page; the admin can still repair a row. A level with a reas
 rather than dropped. The levels the person
 already has a row on are listed under the form, to change instead.
 
-Once saved, a row's person and level are fixed; change the reasons, end date, status or note. Every change is kept in
-its history (django-reversion).
+Once saved, a row's person and level are fixed. **Change** (``views.access_edit``, ``forms.AccessForm``) takes its
+reasons, end date and note, and never its status, which moves on its own; a wrong one is fixed in the admin. On active
+access a new end date asks how WPI hears of it: *Send the new date to WPI on the next request* (the default) makes it
+*to request*, so it goes on the next bulk file with the new date; *It's already changed in WPI's system* only records
+it. Access not sent yet goes with whatever date it has.
+
+Each row also keeps **what WPI's system has** (``in_wpi`` and ``wpi_ends``), apart from the date asked for, so a new
+end date WPI refuses loses nothing. Saving keeps them in step (``Access.save``): active access is in WPI's system until
+its end date, and removed access isn't in it. While a new date waits, the list shows WPI's date under it and Change
+says which is which. If WPI refuses the new date, *Refused, drop it* puts the access back to *active* with WPI's date,
+and its note says which date was refused and why (``bulk.settle``). Taking it away while a new date waits asks WPI to remove it, and
+*Keep it* puts back WPI's date. Migrations 0018 and 0019 add these and fill them in: access that is active or on its
+way out starts in WPI's system until its end date.
+
+**Remove access**, in Change's header while the access is held and hasn't ended, takes it away early and asks why
+(``views.access_remove``); the reason goes in its note. Access WPI has becomes *to remove*, for the next request, and
+*Keep it* undoes that until it is sent (``views.access_keep``). Access never sent (*to request*) is removed at once,
+with nothing to send. Every change is kept in its history (django-reversion).
 
 The bulk request
 ----------------
@@ -61,7 +77,8 @@ The Student Activities Office sends changes to WPI on its bulk request form. *Re
 the access waiting to go: every row *to request* or *to remove*. Tick the ones to send and *Make the request file*
 (``bulk.make``) writes the SAO's form, one row each: the WPI ID as nine digits, first and last name, the end date and
 the level's full name. The time period and the building, floor, room and reader columns stay empty, since LNL's levels
-are set up in WPI's system. A removal is the same row with "Please remove this access level" in red in Notes. The
+are set up in WPI's system. A removal is the same row with "Please remove this access level" in red in Notes, and the
+day the request is made as its end date. The
 file copies the look of the SAO's own form, so it doesn't stand out: its column widths, the bold heading row in gray
 with the where-it-is columns in blue, each required column's * in red, and its date format. The WPI ID is a number
 shown as nine digits, as people type it, rather than text, which Excel marks with a warning.
@@ -71,8 +88,11 @@ the private store since it holds WPI IDs) with who made it and when, and a line 
 date as sent. Someone with no WPI ID on record can't be ticked, and a row sent or changed meanwhile is left out.
 
 When WPI answers, mark each line on the request's page (``bulk.settle``): *Done* makes the access active, or removed;
-*Refused* needs a reason, and puts it back to *to request* (or *to remove*) with the reason added to its note. Access
-changed by hand since it was sent is left as it is, and the page says so. Requests with lines still waiting are listed
+a refusal needs a reason and one of two answers. *Refused, send again* puts it back to *to request* (or *to remove*)
+for the next request. *Refused, drop it* puts the access back to what WPI's system has: active with WPI's end date (a
+refused removal or new date), or removed when WPI never had it. Either way its note says what WPI refused and why
+(*WPI refused to remove it: ...*). To call off a whole request that never reached WPI, drop each line. Access changed
+by hand since it was sent is left as it is, and the page says so. Requests with lines still waiting are listed
 first.
 
 Temp IDs

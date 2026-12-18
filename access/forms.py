@@ -19,34 +19,62 @@ from .tempids import suggest
 
 
 class AccessForm(forms.ModelForm):
-    """A change to someone's access (new access is ``AddAccessForm``). A blank end date is filled in from the reasons
-    (``suggest_end``); it stays blank only when a reason never ends. The person and the level are fixed."""
-    person = AutoCompleteSelectField('Users')
+    """A change to someone's access (new access is ``AddAccessForm``): its reasons, end date and note. The person and
+    level are fixed, and the status moves on its own: a new end date on active access goes on the next request to WPI,
+    unless *wpi* says WPI's system already has it. Taking access away is ``RemoveAccessForm``; anything else is fixed
+    in the admin. A blank end date is filled in from the reasons (``suggest_end``); it stays blank only when a reason
+    never ends."""
+    SEND, RECORD = 'send', 'record'
+    wpi = forms.ChoiceField(
+        label="If the end date changes", widget=forms.RadioSelect, initial=SEND, required=False, choices=(
+            (SEND, "Send the new date to WPI on the next request"),
+            (RECORD, "It's already changed in WPI's system: only record it")))
 
     class Meta:
         model = Access
-        fields = ('person', 'level', 'reasons', 'ends', 'status', 'note')
+        fields = ('reasons', 'ends', 'note')
         widgets = {'ends': NativeDateInput(), 'reasons': forms.CheckboxSelectMultiple,
                    'note': forms.Textarea(attrs={'rows': 3})}
         help_texts = {'ends': "Leave blank to have it worked out from the reasons."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.pk:
-            for name in ('person', 'level'):
-                self.fields[name].disabled = True
+        self.was_ending = self.instance.ends
+        if self.instance.status != Access.ACTIVE:
+            del self.fields['wpi']  # Not sent yet, it goes with whatever date it has; otherwise there's none to send.
         self.helper = FormHelper()
-        self.helper.layout = Layout(*self.fields, FormActions(Submit('save', 'Save')))
+        self.helper.layout = Layout(*(name for name in ('reasons', 'ends', 'wpi', 'note') if name in self.fields),
+                                    FormActions(Submit('save', 'Save changes')))
 
     def clean(self):
         data = super().clean()
-        person, reasons = data.get('person'), data.get('reasons')
-        if person and reasons and not data.get('ends'):
+        person, reasons = self.instance.person, data.get('reasons')
+        if reasons and not data.get('ends'):
             data['ends'] = suggest_end(reasons, person, datetime.date.today())
             if data['ends'] is None and not any(r.ends == AccessReason.NEVER for r in reasons):
                 self.add_error('ends', "Type an end date: these reasons can't suggest one%s." % (
                     '' if person.class_year else ", and %s has no class year" % person))
         return data
+
+    @property
+    def sends_new_date(self):
+        return ('wpi' in self.fields and self.cleaned_data.get('wpi') != self.RECORD and 'ends' in self.cleaned_data
+                and self.cleaned_data['ends'] != self.was_ending)
+
+    def save(self, commit=True):
+        if self.sends_new_date:
+            self.instance.status = Access.TO_REQUEST
+        return super().save(commit)
+
+
+class RemoveAccessForm(forms.Form):
+    """Taking access away before its end date, and why: someone who left their position early, or misused it."""
+    why = forms.CharField(label="Why", max_length=200, help_text="Kept in the access's note and history.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False  # access_remove.html draws the form and its red button.
 
 
 class PickPersonForm(forms.Form):

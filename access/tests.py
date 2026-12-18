@@ -138,8 +138,8 @@ class AccessPageTests(ViewTestCase):
                             'Tick a level to add.')
         self.assertContains(self.add(**{'reasons_%d' % self.board.pk: []}), 'Tick at least one reason.')
 
-    def test_changing_keeps_the_person_and_level(self):
-        access = Access.objects.create(person=self.person, level=self.office, ends=TODAY)
+    def test_changing_keeps_the_person_level_and_status(self):
+        access = Access.objects.create(person=self.person, level=self.office, ends=TODAY, status=Access.REQUESTED)
         access.reasons.add(self.former)
         self.grant('view_access', 'change_access')
         other = UserFactory.create(is_superuser=False)
@@ -147,8 +147,80 @@ class AccessPageTests(ViewTestCase):
             'person': other.pk, 'level': self.board.pk, 'reasons': [self.former.pk], 'ends': '2031-01-01',
             'status': Access.ACTIVE, 'note': 'In'})
         access.refresh_from_db()
-        self.assertEqual((access.person, access.level, access.ends, access.status),
-                         (self.person, self.office, datetime.date(2031, 1, 1), Access.ACTIVE))
+        self.assertEqual((access.person, access.level, access.ends, access.status, access.note),
+                         (self.person, self.office, datetime.date(2031, 1, 1), Access.REQUESTED, 'In'))
+
+    def _active(self, **fields):
+        access = Access.objects.create(person=self.person, level=self.office, status=Access.ACTIVE,
+                                       ends=datetime.date(2030, 5, 31), **fields)
+        access.reasons.add(self.former)
+        self.grant('view_access', 'change_access')
+        return access
+
+    def _change(self, access, **data):
+        self.client.post(reverse('access:edit', args=[access.pk]),
+                         dict({'reasons': [self.former.pk], 'ends': '2030-05-31', 'note': ''}, **data))
+        access.refresh_from_db()
+        return access
+
+    def test_a_new_end_date_goes_to_wpi_unless_it_is_already_there(self):
+        access = self._active()
+        self.assertEqual(self._change(access, wpi='send', note='Same date').status, Access.ACTIVE)
+        self.assertEqual(self._change(access, wpi='record', ends='2031-05-31').status, Access.ACTIVE)
+        self.assertEqual(self._change(access, wpi='send', ends='2032-05-31').status, Access.TO_REQUEST)
+        self.assertNotIn('wpi', self.client.get(reverse('access:edit', args=[access.pk])).context['form'].fields)
+
+    def test_wpi_keeps_its_own_end_date_until_it_agrees(self):
+        access = self._active()
+        self.assertEqual((access.in_wpi, access.wpi_ends), (True, datetime.date(2030, 5, 31)))
+        self._change(access, wpi='record', ends='2030-06-30')
+        self.assertEqual(access.wpi_ends, datetime.date(2030, 6, 30))
+        self._change(access, wpi='send', ends='2031-05-31')
+        self.assertEqual((access.status, access.ends, access.wpi_ends, access.new_date_waiting),
+                         (Access.TO_REQUEST, datetime.date(2031, 5, 31), datetime.date(2030, 6, 30), True))
+        self.assertContains(self.client.get(reverse('access:list')), 'In WPI&rsquo;s system until')
+        line = bulk.make([access], self.user).lines.get()
+        bulk.settle(line, RequestLine.REFUSED, 'Needs the advisor', again=False)
+        access.refresh_from_db()
+        self.assertEqual((access.status, access.ends, access.wpi_ends), (Access.ACTIVE, datetime.date(2030, 6, 30),
+                                                                          datetime.date(2030, 6, 30)))
+        self.assertIn('WPI refused a new end date of 2031-05-31: Needs the advisor', access.note)
+        self._change(access, wpi='send', ends='2031-05-31')
+        bulk.settle(bulk.make([access], self.user).lines.get(), RequestLine.DONE)
+        access.refresh_from_db()
+        self.assertEqual((access.status, access.wpi_ends), (Access.ACTIVE, datetime.date(2031, 5, 31)))
+
+    def test_removing_while_a_new_date_waits_asks_wpi_and_keep_goes_back_to_its_date(self):
+        access = self._active()
+        self._change(access, wpi='send', ends='2031-05-31')
+        self.client.post(reverse('access:remove', args=[access.pk]), {'why': 'Left the board'})
+        access.refresh_from_db()
+        self.assertEqual(access.status, Access.TO_REMOVE)
+        self.client.post(reverse('access:keep', args=[access.pk]))
+        access.refresh_from_db()
+        self.assertEqual((access.status, access.ends), (Access.ACTIVE, datetime.date(2030, 5, 31)))
+
+    def test_removing_queues_it_for_wpi_until_kept(self):
+        access = self._active(note='Exec')
+        self.assertContains(self.client.post(reverse('access:remove', args=[access.pk]), {'why': ''}), 'required')
+        self.client.post(reverse('access:remove', args=[access.pk]), {'why': 'Left the board'})
+        access.refresh_from_db()
+        self.assertEqual((access.status, access.note), (Access.TO_REMOVE, 'Exec\nRemoved early: Left the board'))
+        self.client.post(reverse('access:keep', args=[access.pk]))
+        access.refresh_from_db()
+        self.assertEqual(access.status, Access.ACTIVE)
+
+    def test_removing_access_never_sent_drops_it_and_ended_access_cannot_be(self):
+        waiting = self._active()
+        Access.objects.filter(pk=waiting.pk).update(status=Access.TO_REQUEST, in_wpi=False, wpi_ends=None)
+        self.client.post(reverse('access:remove', args=[waiting.pk]), {'why': 'Asked by mistake'})
+        waiting.refresh_from_db()
+        self.assertEqual(waiting.status, Access.REMOVED)
+        Access.objects.filter(pk=waiting.pk).update(status=Access.ACTIVE, ends=datetime.date(2020, 1, 1), in_wpi=True,
+                                                    wpi_ends=datetime.date(2020, 1, 1))
+        self.client.post(reverse('access:remove', args=[waiting.pk]), {'why': 'Too late'})
+        waiting.refresh_from_db()
+        self.assertEqual(waiting.status, Access.ACTIVE)
 
     def test_ending_soon_and_ended(self):
         soon = datetime.date.today() + datetime.timedelta(days=10)
@@ -248,6 +320,7 @@ class BulkRequestTests(ViewTestCase):
         self.assertEqual(bulk.red_stars('Building *')[1].font.color.rgb, 'FFFF0000')
         sam_row = next(n for n, row in enumerate(rows, 1) if row[1] == 'Sam')
         self.assertEqual(sheet.cell(row=sam_row, column=14).value, bulk.REMOVE)
+        self.assertEqual(sheet.cell(row=sam_row, column=4).value.date(), datetime.date.today())  # ends the day it's made
         self.assertEqual(sheet.cell(row=sam_row, column=14).font.color.rgb, 'FFFF0000')
 
     def test_only_ticked_rows_with_a_wpi_id_still_waiting_go(self):
@@ -287,9 +360,21 @@ class BulkRequestTests(ViewTestCase):
         self.assertEqual(self.add.status, Access.REQUESTED)
         self.settle(made, Pat=('refused', 'No student record'))
         self.add.refresh_from_db()
-        self.assertEqual((self.add.status, self.add.note), (Access.TO_REQUEST, 'No student record'))
+        self.assertEqual((self.add.status, self.add.note), (Access.TO_REQUEST, 'WPI refused it: No student record'))
         self.remove.refresh_from_db()
         self.assertEqual(self.remove.status, Access.REMOVAL_REQUESTED)  # still waiting
+
+    def test_refused_and_dropped_goes_back_to_what_wpi_has(self):
+        Access.objects.filter(pk=self.remove.pk).update(in_wpi=True, wpi_ends=self.remove.ends)
+        self.send(self.add, self.remove)
+        self.settle(AccessRequest.objects.get(), Pat=('drop', 'Duplicate'), Sam=('drop', 'Still on the board'))
+        self.add.refresh_from_db()
+        self.remove.refresh_from_db()
+        self.assertEqual((self.add.status, self.add.note), (Access.REMOVED, 'WPI refused it: Duplicate; dropped'))
+        self.assertEqual((self.remove.status, self.remove.ends, self.remove.note),
+                         (Access.ACTIVE, datetime.date(2032, 5, 31),
+                          'WPI refused to remove it: Still on the board; dropped'))
+        self.assertTrue(AccessRequest.objects.get().lines.filter(outcome=RequestLine.REFUSED).count() == 2)
 
     def test_access_changed_by_hand_since_is_left_alone(self):
         self.send(self.add)

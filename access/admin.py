@@ -19,7 +19,7 @@ class AccessReasonAdmin(VersionAdmin):
 
 @admin.register(Access)
 class AccessAdmin(VersionAdmin):
-    list_display = ('person', 'level', 'ends', 'status')
+    list_display = ('person', 'level', 'ends', 'status', 'in_wpi', 'wpi_ends')
     list_filter = ('level', 'status')
     search_fields = ('person__first_name', 'person__last_name', 'person__username')
     raw_id_fields = ('person',)

@@ -48,13 +48,9 @@
             {% if see_ids %}<td class="text-nowrap" data-label="WPI ID">{{ row.person.student_id|or_dash }}</td>{% endif %}
             <td data-label="Level">{{ row.level }}</td>
             <td data-label="Why">{% for reason in row.reasons.all %}{{ reason }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</td>
-            <td class="text-nowrap" data-label="Ends">{% if row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}</td>
+            <td class="text-nowrap" data-label="Ends">{% if row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}{% if row.new_date_waiting %}<div class="small text-body-secondary">In WPI&rsquo;s system {% if row.wpi_ends %}until {{ row.wpi_ends|when }}{% else %}for good{% endif %}</div>{% endif %}</td>
             <td data-label="Status">
-                {% if row.ended %}<span class="lnl-tag">Ended</span>
-                {% elif row.status == 'active' %}<span class="lnl-tag lnl-tag-ok">Active</span>
-                {% elif row.status == 'to-request' or row.status == 'to-remove' %}<span class="lnl-tag lnl-tag-warn">{{ row.get_status_display }}</span>
-                {% elif row.status == 'removed' %}<span class="lnl-tag">Removed</span>
-                {% else %}<span class="lnl-tag lnl-tag-info">{{ row.get_status_display }}</span>{% endif %}
+                {% include 'access/_access_status.html' with access=row %}
             </td>
             {% if perms.access.change_access %}<td class="text-end" data-col="actions"><a class="btn btn-outline-secondary" href="{% url 'access:edit' row.pk %}">Change</a></td>{% endif %}
         </tr>

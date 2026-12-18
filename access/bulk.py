@@ -5,7 +5,7 @@ spreadsheet layout, and settling each line as WPI answers.
 The SAO's form has a row per person: WPI ID, names, end date, time period, the access level, then building, floor,
 room and reader columns, and Notes. LNL's levels are set up in WPI's system, so only the level is given; the building
 columns and the time period stay empty. A removal has no column of its own, so it is the same row with "Please remove
-this access level" in red in Notes. The file copies the form's look (column widths, the bold gray heading row, the
+this access level" in red in Notes, and the day the request is made as its end date. The file copies the form's look (column widths, the bold gray heading row, the
 narrow italic OR column, its date format), so it reads as the SAO's own.
 """
 import io
@@ -13,6 +13,7 @@ import io
 import openpyxl
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.utils import timezone
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -91,7 +92,9 @@ def make(rows, user):
     if not rows:
         return None
     request = AccessRequest(made_by=user)
-    lines = [RequestLine(access=row, removal=row.status == Access.TO_REMOVE, ends=row.ends) for row in rows]
+    today = timezone.localdate()
+    lines = [RequestLine(access=row, removal=row.status == Access.TO_REMOVE,
+                         ends=today if row.status == Access.TO_REMOVE else row.ends) for row in rows]
     request.file.save('request.xlsx', ContentFile(spreadsheet(lines)), save=False)
     request.save()
     for line in lines:
@@ -104,10 +107,12 @@ def make(rows, user):
 
 
 @transaction.atomic
-def settle(line, outcome, note=''):
-    """Mark a waiting line done or refused, and move its access on: done makes it active (or removed), refused sends it
-    back to be requested (or removed) again, with the note added to the access's own. Access changed by hand since it
-    was sent is left alone. Returns whether the access moved."""
+def settle(line, outcome, note='', again=True):
+    """Mark a waiting line done or refused, and move its access on. Done makes it active (or removed). Refused, with
+    ``again``, sends it back to be requested (or removed) again; without, drops the request and puts the access back to
+    what WPI's system has: active with WPI's end date, or removed if WPI never had it. Either way the access's note
+    says what WPI refused and why. Access changed by hand since it was sent is left alone. Returns whether the access
+    moved."""
     line.outcome, line.note = outcome, note
     line.save(update_fields=['outcome', 'note'])
     access = Access.objects.select_for_update().get(pk=line.access_id)
@@ -117,8 +122,15 @@ def settle(line, outcome, note=''):
     if outcome == RequestLine.DONE:
         access.status = Access.REMOVED if line.removal else Access.ACTIVE
     else:
-        access.status = Access.TO_REMOVE if line.removal else Access.TO_REQUEST
-        if note:
-            access.note = ('%s\n%s' % (access.note, note)).strip() if access.note else note
-    access.save(update_fields=['status', 'note', 'changed'])
+        what = ("to remove it" if line.removal else "a new end date of %s" % (line.ends or "never") if access.in_wpi
+                else "it")
+        said = "WPI refused %s%s%s" % (what, ": %s" % note if note else "", "" if again else "; dropped")
+        access.note = ('%s\n%s' % (access.note, said)).strip() if access.note else said
+        if again:
+            access.status = Access.TO_REMOVE if line.removal else Access.TO_REQUEST
+        elif access.in_wpi:
+            access.status, access.ends = Access.ACTIVE, access.wpi_ends
+        else:
+            access.status = Access.REMOVED
+    access.save(update_fields=['status', 'ends', 'in_wpi', 'wpi_ends', 'note', 'changed'])
     return True

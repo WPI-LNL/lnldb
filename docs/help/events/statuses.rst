@@ -16,7 +16,7 @@ Happened                It is over. The site sets this by itself                
 Reviewed                The price has been checked. The Treasurer bills it              The Treasurer closes it once paid
 Closed                  Finished and locked, except for reports and hours               Nothing
 Declined                LNL said no                                                     Nothing
-Canceled               Either side called it off                                       Nothing
+Canceled                Either side called it off                                       Nothing
 ======================  ==============================================================  ===============================
 
 Who can see it

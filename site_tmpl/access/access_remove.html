@@ -1,0 +1,22 @@
+{% extends 'base_admin.html' %}
+{% load crispy_forms_tags lnldb_tags %}
+{% comment %}
+    Taking access away before its end date (access.views.access_remove): what will happen, why, and the red button.
+{% endcomment %}
+{% block title %}Remove {{ access }} | Lens and Lights at WPI{% endblock %}
+{% block page_back %}<a class="lnl-page-back" href="{{ back }}">&larr; {{ access }}</a>{% endblock %}
+{% block page_title %}Remove {{ access.person }}'s {{ access.level }} access{% endblock %}
+{% block page_sub %}{% include 'access/_access_status.html' %}{% if access.ends %} Ends {{ access.ends|day }}{% endif %}{% endblock %}
+
+{% block page %}
+    <form method="post" class="lnl-form-page">
+        {% csrf_token %}
+        <p>{% if sent %}This goes on the next request to WPI, asking them to take the access away. Until it is sent, <em>Keep it</em> on the access undoes it.{% else %}It hasn't been sent to WPI yet, so it is removed now and nothing goes to them.{% endif %}
+            Access that simply runs out needs nothing: it ends on its end date.</p>
+        {% crispy form %}
+        <div class="mb-3">
+            <button type="submit" class="btn btn-danger">Remove access</button>
+            <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

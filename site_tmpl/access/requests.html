@@ -31,7 +31,7 @@
                     <td data-col="title"><a href="{% url 'access:edit' row.pk %}">{{ row.person }}</a></td>
                     <td class="text-nowrap" data-label="WPI ID">{% if row.person.student_id %}{{ row.person.student_id }}{% else %}<span class="lnl-tag lnl-tag-danger">None on record</span>{% endif %}</td>
                     <td data-label="Level">{{ row.level }}</td>
-                    <td class="text-nowrap" data-label="Ends">{% if row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}</td>
+                    <td class="text-nowrap" data-label="Ends">{% if row.status == 'to-remove' %}The day it's sent{% elif row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}</td>
                     <td data-label="Asks to">{% if row.status == 'to-remove' %}<span class="lnl-tag lnl-tag-warn">Remove</span>{% else %}Add{% endif %}</td>
                 </tr>
             {% endfor %}

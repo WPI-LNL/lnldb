@@ -1,0 +1,8 @@
+{% if access.ended %}<span class="lnl-tag">Ended</span>
+{% elif access.status == 'active' %}<span class="lnl-tag lnl-tag-ok">Active</span>
+{% elif access.status == 'to-request' or access.status == 'to-remove' %}<span class="lnl-tag lnl-tag-warn">{{ access.get_status_display }}</span>
+{% elif access.status == 'removed' %}<span class="lnl-tag">Removed</span>
+{% else %}<span class="lnl-tag lnl-tag-info">{{ access.get_status_display }}</span>{% endif %}
+{% comment %}
+    A card access row's status as a tag: ``access``. Ended (past its end date) wins over the status.
+{% endcomment %}
