@@ -191,8 +191,9 @@ delete_files_with_rows(AccessRequest, 'file')
 
 class TempIDSettings(models.Model):
     """How temp IDs work, set in the admin: the level and reason a temp ID is, the officer positions told of
-    requests, and the levels that mean a crew chief needs no reminder. Positions rather than people, so it follows elections, and an interim officer standing in for a position
-    is told in its place (``Officer.acting``). One row (``load``)."""
+    requests, the levels that mean a crew chief needs no reminder, and when to remind about physical cards. Positions
+    rather than people, so it follows elections, and an interim officer standing in for a position is told in its place
+    (``Officer.acting``). One row (``load``)."""
     level = models.ForeignKey(AccessLevel, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
                               help_text="The level a temp ID puts someone on: Event Card (Loaner).")
     reason = models.ForeignKey(AccessReason, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
@@ -211,6 +212,10 @@ class TempIDSettings(models.Model):
         verbose_name="Office level",
         help_text="Said in reminders and on the list of chiefs with no temp ID, since some events only need the "
                   "office: Office Group.")
+    card_reminder_days = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Remind about cards after (days)",
+        help_text="Whoever has a physical temp card is reminded this many days after their request's end date, and "
+                  "again every this many days until it's back. Blank for never.")
 
     class Meta:
         verbose_name = verbose_name_plural = 'temp ID settings'
@@ -240,6 +245,8 @@ class TempIDRequest(models.Model):
     ends = models.DateField()
     events = models.ManyToManyField('events.BaseEvent', blank=True, related_name='+')
     why = models.TextField(blank=True)
+    physical = models.BooleanField(default=False, verbose_name="I need a physical card",
+                                   help_text="For when your own WPI ID won't do. Alumni always get one.")
     status = models.CharField(max_length=10, choices=STATUSES, default=ASKED)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                    related_name='+')
@@ -250,6 +257,8 @@ class TempIDRequest(models.Model):
     put_in_on = models.DateTimeField(null=True, blank=True)
     access = models.ForeignKey(Access, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
                                help_text="The access it made or extended.")
+    card = models.ForeignKey('TempCard', on_delete=models.PROTECT, null=True, blank=True, related_name='loans',
+                             help_text="The physical card handed over for it.")
 
     class Meta:
         ordering = ('-asked_on',)
@@ -262,9 +271,59 @@ class TempIDRequest(models.Model):
     def __str__(self):
         return 'Temp ID for %s' % self.person
 
+    @property
+    def stage(self):
+        """The status in words, which for a physical card says handing over rather than putting in."""
+        if self.physical and self.status == self.APPROVED:
+            return "Approved, to hand over"
+        if self.physical and self.status == self.DONE:
+            return "Card handed over"
+        return self.get_status_display()
+
     def get_absolute_url(self):
         return reverse('access:temp-id', args=[self.pk])
 
 
-for model in (AccessReason, AccessLevel, Reader, Access, AccessRequest, RequestLine, TempIDSettings, TempIDRequest):
+class TempCard(models.Model):
+    """A physical temp card LNL keeps: stored, out with someone (for the request it was handed over for) or lost. Each
+    change is logged (``TempCardLog``)."""
+    STORED, OUT, LOST = 'stored', 'out', 'lost'
+    STATES = ((STORED, "Stored"), (OUT, "Out"), (LOST, "Lost"))
+
+    label = models.CharField(max_length=40, unique=True, help_text="What's written on it, to tell the cards apart.")
+    state = models.CharField(max_length=10, choices=STATES, default=STORED)
+    holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                               related_name='temp_cards')
+    since = models.DateField(null=True, blank=True, help_text="When it went out, or was lost.")
+    reminded_on = models.DateField(null=True, blank=True,
+                                   help_text="When its holder was last reminded to bring it back.")
+
+    class Meta:
+        ordering = ('label',)
+        verbose_name = 'temp card'
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def loan(self):
+        """The request it is out for, or None."""
+        return self.loans.order_by('-put_in_on').first() if self.state == self.OUT else None
+
+
+class TempCardLog(models.Model):
+    """One change to a temp card: it went out, came back, was lost or was found."""
+    card = models.ForeignKey(TempCard, on_delete=models.CASCADE, related_name='log')
+    on = models.DateTimeField(auto_now_add=True)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    state = models.CharField(max_length=10, choices=TempCard.STATES)
+    holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                               related_name='+')
+
+    class Meta:
+        ordering = ('-on', '-pk')
+
+
+for model in (AccessReason, AccessLevel, Reader, Access, AccessRequest, RequestLine, TempIDSettings, TempIDRequest,
+              TempCard, TempCardLog):
     reversion.register(model)

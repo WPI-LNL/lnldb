@@ -99,6 +99,24 @@ would extend a temp ID they have, and when they hold the **Office level** (Offic
 the office. Those who approve see the rest on the Temp IDs page: chiefs of events in the next two months who aren't
 covered, with *Ask for them*. Nothing is sent or listed until the temp ID level is set.
 
+Physical temp cards
+-------------------
+
+A request can ask for a physical card (*I need a physical card*), and one for an alumnus always does, since they have
+no working WPI ID (``tempids.needs_card``). Approving one tells only the person: the approver hands a card over rather
+than the Advisor putting it in, so it is listed under *Physical cards to hand over* for those who approve, not under
+the approved ones to put in. *Hand over a card* picks a stored card (``TempCard``), which goes out to the person, and
+finishes the request; it makes no access row, since the card is the access (``tempids.hand_over``).
+
+The **Temp cards** page lists every card, *stored*, *out* (with whom, since when, and the request's end date) or
+*lost*, with its last few changes (``TempCardLog``). *Returned* puts it back in storage, *Lost* says to email campus
+card access to have it deactivated, and *Found* puts it back and says to have it turned back on
+(``tempids.change_card``). Cards are added at the bottom of the page.
+
+The ``remind-temp-cards`` job (``access/jobs.py``, daily) emails whoever has a card once its request's end date is
+**Remind about cards after (days)** past (in Temp ID settings), and again every that many days until it is back.
+Blank means never.
+
 The asker or the person can withdraw a request until it is put in. Each step only follows the one before it. A request
 is seen by its person, its asker and those who approve or put in.
 
@@ -120,13 +138,20 @@ Who can do what
      - Approve or decline temp IDs, see every request, and ask for someone else
    * - ``access.put_in_tempidrequest``
      - See approved temp IDs and mark them put in
+   * - ``access.view_tempcard``
+     - The Temp cards page
+   * - ``access.add_tempcard``
+     - Add a card
+   * - ``access.change_tempcard``
+     - Mark a card returned, lost or found
    * - ``access.view_reader``
      - The Readers page
    * - ``access.change_reader``
      - Upload the card access report
 
-The Officer group holds them all (migrations ``0002`` and ``0005``, and ``fixtures/groups.json``). Asking for a temp
-ID needs no permission, only being in the Active or Officer group. Levels and reasons are changed only
+The Officer group holds them all (migrations ``0002``, ``0005`` and ``0008``, and ``fixtures/groups.json``). Asking for
+a temp ID needs no permission, only being in the Active, Officer or Alumni group. Handing a card over needs
+``access.approve_tempidrequest``. Levels and reasons are changed only
 in the admin, by superusers.
 
 Models

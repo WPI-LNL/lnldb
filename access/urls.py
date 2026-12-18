@@ -17,6 +17,10 @@ urlpatterns = [
     re_path(r'^temp-ids/(?P<pk>[0-9]+)/$', views.temp_id_detail, name='temp-id'),
     re_path(r'^temp-ids/(?P<pk>[0-9]+)/decline/$', views.temp_id_decline, name='temp-id-decline'),
     re_path(r'^temp-ids/(?P<pk>[0-9]+)/(?P<step>approve|put-in|withdraw)/$', views.temp_id_step, name='temp-id-step'),
+    re_path(r'^temp-ids/(?P<pk>[0-9]+)/hand-over/$', views.temp_id_hand_over, name='temp-id-hand-over'),
+    re_path(r'^temp-cards/$', views.temp_cards, name='temp-cards'),
+    re_path(r'^temp-cards/(?P<pk>[0-9]+)/(?P<change>returned|lost|found)/$', views.temp_card_change,
+            name='temp-card-change'),
     re_path(r'^readers/$', views.reader_list, name='readers'),
     re_path(r'^readers/upload/$', views.reader_upload, name='reader-upload'),
 ]

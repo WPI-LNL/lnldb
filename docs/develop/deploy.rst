@@ -153,6 +153,11 @@ job that fails is marked there, the others still run, and cron mails the output 
      - Emails the Treasurer bills that have waited too long and events ready to close (``manage.py billing_digest``)
      - Monday at 8 AM
      - ``finance/jobs.py``
+   * - ``remind-temp-cards``
+     - Emails whoever has a physical temp card the set number of days after its request ended, and again every that many
+       days until it's back
+     - Every day at 10 AM
+     - ``access/jobs.py``
 
 By hand, ``python manage.py run_scheduled_jobs --list`` lists them and ``--only <name>`` runs one now, due or not.
 

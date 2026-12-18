@@ -14,7 +14,7 @@ from data.tests.util import ViewTestCase
 from events.tests.generators import Event2019Factory, LeadFactory, UserFactory
 
 from . import bulk, readers, reminders, tempids
-from .models import (Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempIDRequest,
+from .models import (Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempCard, TempIDRequest,
                      TempIDSettings, suggest_end)
 
 TODAY = datetime.date(2030, 3, 10)
@@ -211,7 +211,8 @@ class ReaderTests(ViewTestCase):
             ('Student Org - Example - Special', 'Example Hall', 'EH-1-2-09-R-1 Office', 'Mostly Always')))
         self.assertEqual((saved, levels, skipped), (1, 2, {'Student Org - Example - Special': 1}))
         reader = Reader.objects.get(code='EH-1-2-01-R-1')
-        self.assertEqual((reader.name, reader.building, reader.schedule), ('Stage Door', 'Example Hall', 'Mostly Always'))
+        self.assertEqual((reader.name, reader.building, reader.schedule),
+                         ('Stage Door', 'Example Hall', 'Mostly Always'))
         self.assertEqual(set(self.board.readers.all()), {reader})
         self.assertEqual(set(reader.levels.all()), {self.board, self.office})
 
@@ -584,3 +585,103 @@ class ReminderTests(ViewTestCase):
         page = self.client.get(reminders.ask_url(self.show, self.chief))
         self.assertContains(page, 'Spring Show')
         self.assertTrue(page.context['form'].initial['events'] == [str(self.show.pk)])
+
+
+class TempCardTests(ViewTestCase):
+    """Physical temp cards: asked for (always, for alumni), handed over by the approver, marked returned, lost or found,
+    and their holders reminded."""
+
+    def setUp(self):
+        super().setUp()
+        self.loaner = AccessLevel.objects.create(name='Student Org - Example - Loaner', short_name='Event Card')
+        TempIDSettings.objects.update_or_create(pk=1, defaults={'level': self.loaner, 'card_reminder_days': 3})
+        self.card = TempCard.objects.create(label='Card 1')
+        self.alum = UserFactory.create(is_superuser=False, email='alum@example.com')
+        Group.objects.get_or_create(name='Alumni')[0].user_set.add(self.alum)
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='access', codename__in=('approve_tempidrequest', 'put_in_tempidrequest',
+                                                             'view_tempcard', 'add_tempcard', 'change_tempcard')))
+
+    def approved(self, **values):
+        values = {'person': self.alum, 'asked_by': self.alum, 'starts': datetime.date(2030, 4, 3),
+                  'ends': datetime.date(2030, 4, 14), 'status': TempIDRequest.APPROVED, 'physical': True, **values}
+        return TempIDRequest.objects.create(**values)
+
+    def test_alumni_may_ask_and_always_get_a_card(self):
+        self.client.force_login(self.alum)
+        self.client.post(reverse('access:temp-id-new'), {'starts': '2030-01-01', 'ends': '2030-01-02', 'why': ''})
+        self.assertTrue(TempIDRequest.objects.get().physical)
+
+    def test_approving_a_card_goes_to_the_approver_not_whoever_puts_in(self):
+        made = self.approved(status=TempIDRequest.ASKED)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('access:temp-id-step', args=[made.pk, 'approve']))
+        self.assertEqual([m.to for m in mail.outbox], [['alum@example.com']])
+        page = self.client.get(reverse('access:temp-ids'))
+        self.assertEqual(list(page.context['to_hand_over']), [made])
+        self.assertEqual(page.context['to_put_in'], [])
+        self.assertOk(self.client.post(reverse('access:temp-id-step', args=[made.pk, 'put-in'])), 403)
+
+    def test_handing_over_finishes_it_and_logs_the_card(self):
+        made = self.approved()
+        self.assertContains(self.client.get(made.get_absolute_url()), 'Hand over a card')
+        self.client.post(reverse('access:temp-id-hand-over', args=[made.pk]), {'card': self.card.pk})
+        made.refresh_from_db()
+        self.card.refresh_from_db()
+        self.assertEqual((made.status, made.card, made.stage), (TempIDRequest.DONE, self.card, 'Card handed over'))
+        self.assertEqual((self.card.state, self.card.holder, self.card.loan), (TempCard.OUT, self.alum, made))
+        self.assertEqual(self.card.log.get().holder, self.alum)
+        self.assertFalse(Access.objects.exists())
+        other = self.approved()
+        self.assertContains(self.client.post(reverse('access:temp-id-hand-over', args=[other.pk]),
+                                              {'card': self.card.pk}), 'Select a valid choice')
+
+    def test_returned_lost_and_found(self):
+        tempids.hand_over(self.approved(), self.card, self.user)
+
+        def change(what):
+            return self.client.post(reverse('access:temp-card-change', args=[self.card.pk, what]), follow=True)
+        self.assertContains(change('found'), "can&#x27;t be marked found")
+        self.assertContains(change('lost'), 'deactivated')
+        self.card.refresh_from_db()
+        self.assertEqual((self.card.state, self.card.holder), (TempCard.LOST, None))
+        self.assertContains(change('found'), 'turned back on')
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.state, TempCard.STORED)
+        self.assertEqual([entry.state for entry in self.card.log.all()], ['stored', 'lost', 'out'])
+        self.assertContains(self.client.get(reverse('access:temp-cards')), 'Card 1')
+
+    def test_cards_need_the_permission(self):
+        self.user.user_permissions.clear()
+        self.assertOk(self.client.get(reverse('access:temp-cards')), 403)
+        self.assertOk(self.client.post(reverse('access:temp-card-change', args=[self.card.pk, 'lost'])), 403)
+
+    def test_adding_a_card(self):
+        self.client.post(reverse('access:temp-cards'), {'label': 'Card 2'})
+        self.assertTrue(TempCard.objects.filter(label='Card 2', state=TempCard.STORED).exists())
+
+    def test_holders_are_reminded_after_the_end_and_again(self):
+        from unittest import mock
+        from access.jobs import remind_temp_cards
+        tempids.hand_over(self.approved(), self.card, self.user)
+        mail.outbox.clear()
+
+        def run(day):
+            with mock.patch('access.jobs.timezone.localdate', return_value=day), \
+                    self.captureOnCommitCallbacks(execute=True):
+                return remind_temp_cards()
+        self.assertEqual(run(datetime.date(2030, 4, 16)), '')
+        self.assertEqual(run(datetime.date(2030, 4, 17)), '1 reminder sent.')
+        self.assertEqual(run(datetime.date(2030, 4, 18)), '')
+        self.assertEqual(run(datetime.date(2030, 4, 20)), '1 reminder sent.')
+        self.assertEqual([m.to for m in mail.outbox], [['alum@example.com']] * 2)
+        TempIDSettings.objects.update(card_reminder_days=None)
+        self.assertEqual(run(datetime.date(2030, 5, 20)), '')
+
+    def test_officers_get_the_card_permissions(self):
+        officer, _ = Group.objects.get_or_create(name='Officer')
+        from importlib import import_module
+        from django.apps import apps
+        import_module('access.migrations.0008_officers_temp_card_permissions').grant_to_officers(apps, None)
+        self.assertEqual(set(officer.permissions.filter(content_type__model='tempcard').values_list(
+            'codename', flat=True)), {'view_tempcard', 'add_tempcard', 'change_tempcard'})

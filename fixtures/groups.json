@@ -41,6 +41,21 @@
         "tempidrequest"
       ],
       [
+        "view_tempcard",
+        "access",
+        "tempcard"
+      ],
+      [
+        "add_tempcard",
+        "access",
+        "tempcard"
+      ],
+      [
+        "change_tempcard",
+        "access",
+        "tempcard"
+      ],
+      [
         "add_user",
         "accounts",
         "user"

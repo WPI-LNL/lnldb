@@ -233,8 +233,10 @@ AREAS = [
         Tab('Access', paths=('/db/members/access/',), names=('access:*',), views=[
             # Current, ending soon and removed are a Show switch on the Card access page itself.
             Link('Card access', 'access:list', 'access.view_access'),
-            # Temp IDs: Active members and officers ask; exec approve; whoever puts them in marks them (access/tempids.py).
+            # Temp IDs: Active members, officers and alumni ask; exec approve; whoever puts them in marks them (access/tempids.py).
             Link('Temp IDs', 'access:temp-ids', _sees_temp_ids, names=('access:temp-id*',)),
+            # The physical temp cards LNL keeps, and who has each.
+            Link('Temp cards', 'access:temp-cards', 'access.view_tempcard', names=('access:temp-card-*',)),
             # Making the SAO's bulk request file, and marking what came of it; the file holds WPI IDs.
             Link('Requests', 'access:requests', 'access.change_access', names=('access:request', 'access:request-file')),
             Link('Readers', 'access:readers', 'access.view_reader', names=('access:reader-upload',)),

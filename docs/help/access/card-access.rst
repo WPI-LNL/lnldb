@@ -57,6 +57,17 @@ neither the access nor a temp ID, with **Ask for them**. Whoever puts them in se
 **New**, **Extend** (with the date it ends now) or **Already covered**; **Mark put in** updates the person's card
 access to match.
 
+Physical temp cards
+-------------------
+
+If your own WPI ID won't do, tick **I need a physical card** when you ask. Alumni always get one. Once it's approved,
+the exec member who approved it hands you a card from storage and clicks **Hand over a card**. You're reminded to give
+it back a few days after your dates end.
+
+Officers keep track of the cards under **People**, **Access**, **Temp cards**: click **Returned** when one comes back,
+**Lost** if it's gone (then email campus card access to have it deactivated), and **Found** if it turns up (then ask
+them to turn it back on). New cards are added at the bottom of that page.
+
 Take access away early
 ----------------------
 

@@ -2,7 +2,8 @@
 from django.contrib import admin
 from reversion.admin import VersionAdmin
 
-from .models import Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempIDRequest, TempIDSettings
+from .models import (Access, AccessLevel, AccessReason, AccessRequest, Reader, RequestLine, TempCard, TempCardLog,
+                     TempIDRequest, TempIDSettings)
 
 
 @admin.register(AccessLevel)
@@ -61,3 +62,19 @@ class TempIDRequestAdmin(VersionAdmin):
     list_filter = ('status',)
     search_fields = ('person__first_name', 'person__last_name', 'person__username')
     raw_id_fields = ('person', 'asked_by', 'decided_by', 'put_in_by', 'access', 'events')
+
+
+class TempCardLogInline(admin.TabularInline):
+    model = TempCardLog
+    extra = 0
+    readonly_fields = ('on', 'by', 'state', 'holder')
+    can_delete = False
+
+
+@admin.register(TempCard)
+class TempCardAdmin(VersionAdmin):
+    """Cards are added and marked on the Temp cards page; this is for repairs."""
+    list_display = ('label', 'state', 'holder', 'since')
+    list_filter = ('state',)
+    raw_id_fields = ('holder',)
+    inlines = (TempCardLogInline,)

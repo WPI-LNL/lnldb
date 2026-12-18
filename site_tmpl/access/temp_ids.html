@@ -33,7 +33,7 @@
         {% for position, has_office, ask in no_cover %}
             <tr class="{{ position|projection_class:films }}">
                 <td data-col="title">{{ position.person }}</td>
-                <td data-label="Event"><a href="{{ position.event.get_absolute_url }}">{{ position.event.event_name }}</a>{{ position|projection_word:films }}<div class="lnl-row-meta">{{ position.event.datetime_nice }}</div></td>
+                <td data-label="Event"><a href="{{ position.event.get_absolute_url }}">{{ position.event.event_name }}</a>{{ position|projection_word:films }}<div class="small text-body-secondary">{{ position.event.datetime_nice }}</div></td>
                 {% if office %}<td data-label="{{ office }}">{% if has_office %}<span class="lnl-tag lnl-tag-ok">Has it</span>{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>{% endif %}
                 <td class="text-end" data-col="actions"><a class="btn btn-outline-secondary" href="{{ ask }}">Ask for them</a></td>
             </tr>
@@ -44,6 +44,13 @@
     {% else %}
         <p class="lnl-empty-state">Every crew chief of the next two months is covered.</p>
     {% endif %}
+</section>
+{% endif %}
+
+{% if to_hand_over is not None %}
+<section class="mb-4" aria-labelledby="to-hand-over">
+    <h2 class="lnl-section-title" id="to-hand-over">Physical cards to hand over <span class="lnl-count">{{ to_hand_over|length }}</span></h2>
+    {% include 'access/_temp_id_rows.html' with rows=to_hand_over empty="No card is waiting to be handed over." %}
 </section>
 {% endif %}
 

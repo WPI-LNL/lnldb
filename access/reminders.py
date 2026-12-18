@@ -31,7 +31,8 @@ def covered(person, days, settings):
             Q(ends__isnull=True) | Q(ends__gte=last)).exists():
         return True
     return TempIDRequest.objects.filter(
-        person=person, status__in=TempIDRequest.OPEN + (TempIDRequest.DONE,), starts__lte=first, ends__gte=last).exists()
+        person=person, status__in=TempIDRequest.OPEN + (TempIDRequest.DONE,), starts__lte=first,
+        ends__gte=last).exists()
 
 
 def ask_url(event, person=None):

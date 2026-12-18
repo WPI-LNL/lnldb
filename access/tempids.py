@@ -1,7 +1,8 @@
 """
 Temp IDs: someone's WPI ID added to the loaner level for some dates, usually to crew chief events. A member asks,
 exec approve or decline, and whoever puts it into WPI's system marks it done, which makes or extends their access on
-the level. Who is told of what is set by position in ``TempIDSettings``.
+the level; or, for a physical card, the approver hands one over (``hand_over``). Who is told of what is set by
+position in ``TempIDSettings``.
 
 Dates are only suggested, never limited, since a person reads every request (``docs/plans/access.md``, A7).
 """
@@ -12,15 +13,22 @@ from django.utils import timezone
 
 from events.tell import link_to, tell
 
-from .models import Access, TempIDRequest, TempIDSettings
+from .models import Access, TempCard, TempCardLog, TempIDRequest, TempIDSettings
 
 #: Before the first occurrence, for setup and for the time it takes to be put in; after the last, for strike.
 BEFORE, AFTER = datetime.timedelta(days=7), datetime.timedelta(days=2)
 
 
 def may_ask(user):
-    """Active members and officers may ask for a temp ID, for themselves."""
-    return user.is_authenticated and (user.is_superuser or user.groups.filter(name__in=('Active', 'Officer')).exists())
+    """Active members, officers and alumni may ask for a temp ID, for themselves."""
+    return user.is_authenticated and (
+        user.is_superuser or user.groups.filter(name__in=('Active', 'Officer', 'Alumni')).exists())
+
+
+def needs_card(person):
+    """Alumni have no working WPI ID, so theirs is always a physical card (A14)."""
+    return person.groups.filter(name='Alumni').exists() and not person.groups.filter(
+        name__in=('Active', 'Officer')).exists()
 
 
 def may_ask_for_others(user):
@@ -84,6 +92,12 @@ def asked(request):
 def approve(request, user):
     request.status, request.decided_by, request.decided_on = TempIDRequest.APPROVED, user, timezone.now()
     request.save()
+    if request.physical:
+        # The approver hands the card over (A9), so no one else is told.
+        tell([request.person], 'Your temp card was approved',
+             'Your physical temp card for %s to %s was approved. %s will hand it to you.\n%s' % (
+                 request.starts, request.ends, user, link_to(request)))
+        return
     tell(_holders(TempIDSettings.load().told_to_put_in.all()), 'Temp ID to put in: %s' % request.person,
          'A temp ID was approved and is ready to put in: %s' % _describe(request))
     tell([request.person], 'Your temp ID was approved',
@@ -122,3 +136,41 @@ def put_in(request, user):
          'Your temp ID is in WPI\'s system: your WPI ID opens the loaner level\'s doors from %s to %s.\n%s' % (
              request.starts, request.ends, link_to(request)))
     return access
+
+
+@transaction.atomic
+def hand_over(request, card, user):
+    """Give the person a stored physical card for an approved request, which finishes it."""
+    card = TempCard.objects.select_for_update().get(pk=card.pk)
+    if card.state != TempCard.STORED:
+        raise ValueError('%s is not stored.' % card)
+    card.state, card.holder, card.since, card.reminded_on = TempCard.OUT, request.person, timezone.localdate(), None
+    card.save()
+    TempCardLog.objects.create(card=card, by=user, state=card.state, holder=card.holder)
+    request.status, request.put_in_by, request.put_in_on, request.card = TempIDRequest.DONE, user, timezone.now(), card
+    request.save()
+    tell([request.person], 'Your temp card',
+         'You have temp card %s for %s to %s. Please give it back to an officer once you are done.\n%s' % (
+             card, request.starts, request.ends, link_to(request)))
+
+
+#: What each change to a card does: the states it can come from, and the state it goes to.
+CARD_CHANGES = {
+    'returned': ((TempCard.OUT,), TempCard.STORED),
+    'lost': ((TempCard.OUT, TempCard.STORED), TempCard.LOST),
+    'found': ((TempCard.LOST,), TempCard.STORED),
+}
+
+
+@transaction.atomic
+def change_card(card, change, user):
+    """Mark a card returned, lost or found, and log it. False if it can't from the state it is in."""
+    card = TempCard.objects.select_for_update().get(pk=card.pk)
+    sources, state = CARD_CHANGES[change]
+    if card.state not in sources:
+        return False
+    card.state, card.holder, card.reminded_on = state, None, None
+    card.since = timezone.localdate() if state == TempCard.LOST else None
+    card.save()
+    TempCardLog.objects.create(card=card, by=user, state=state)
+    return True

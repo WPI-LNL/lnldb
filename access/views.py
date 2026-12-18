@@ -17,8 +17,8 @@ from data.views import serve_file
 from helpers.revision import set_revision_comment
 
 from . import bulk, readers, reminders, tempids
-from .forms import AccessForm, DeclineForm, ReportForm, TempIDForm
-from .models import (Access, AccessLevel, AccessRequest, Reader, RequestLine, TempIDRequest, TempIDSettings,
+from .forms import HandOverForm, TempCardForm, AccessForm, DeclineForm, ReportForm, TempIDForm
+from .models import (Access, AccessLevel, AccessRequest, Reader, RequestLine, TempCard, TempIDRequest, TempIDSettings,
                      suggest_end)
 
 #: How far ahead "Ending soon" looks.
@@ -202,17 +202,20 @@ def temp_id_list(request):
         raise PermissionDenied
     level = TempIDSettings.load().level
     everything = TempIDRequest.objects.select_related('person', 'asked_by').prefetch_related('events')
-    to_approve = to_put_in = no_cover = None
+    to_approve = to_put_in = to_hand_over = no_cover = None
+    approved = everything.filter(status=TempIDRequest.APPROVED).order_by('starts')
     if request.user.has_perm('access.approve_tempidrequest'):
         to_approve = everything.filter(status=TempIDRequest.ASKED).order_by('starts')
+        to_hand_over = approved.filter(physical=True)
         no_cover = [(position, office, reminders.ask_url(position.event, position.person))
                     for position, office in reminders.uncovered()]
     if request.user.has_perm('access.put_in_tempidrequest'):
         to_put_in = [(each, tempids.what_it_does(each, level))
-                     for each in everything.filter(status=TempIDRequest.APPROVED).order_by('starts')]
+                     for each in approved.filter(physical=False)]
     mine = everything.filter(Q(person=request.user) | Q(asked_by=request.user))[:20]
     return render(request, 'access/temp_ids.html', {
-        'to_approve': to_approve, 'to_put_in': to_put_in, 'no_cover': no_cover, 'mine': mine,
+        'to_approve': to_approve, 'to_put_in': to_put_in, 'to_hand_over': to_hand_over, 'no_cover': no_cover,
+        'mine': mine,
         'chiefs': [position for position, _, _ in no_cover or []],
         'set_up': level is not None, 'office': TempIDSettings.load().office,
         'may_ask': tempids.may_ask(request.user)})
@@ -234,6 +237,7 @@ def temp_id_new(request):
         made = form.save(commit=False)
         made.person = form.cleaned_data.get('person') or request.user
         made.asked_by = request.user
+        made.physical = made.physical or tempids.needs_card(made.person)
         made.save()
         form.save_m2m()
         tempids.asked(made)
@@ -248,7 +252,8 @@ def _temp_id_for(request, pk):
     made = get_object_or_404(TempIDRequest.objects.select_related('person', 'asked_by', 'decided_by', 'put_in_by'),
                              pk=pk)
     if request.user not in (made.person, made.asked_by) and not (
-            request.user.has_perm('access.approve_tempidrequest') or request.user.has_perm('access.put_in_tempidrequest')):
+            request.user.has_perm('access.approve_tempidrequest')
+            or request.user.has_perm('access.put_in_tempidrequest')):
         raise PermissionDenied
     return made
 
@@ -261,8 +266,10 @@ def temp_id_detail(request, pk):
     return render(request, 'access/temp_id.html', {
         'made': made, 'does': tempids.what_it_does(made, level) if level else None, 'set_up': level is not None,
         'may_approve': made.status == TempIDRequest.ASKED and request.user.has_perm('access.approve_tempidrequest'),
-        'may_put_in': made.status == TempIDRequest.APPROVED and level is not None
+        'may_put_in': made.status == TempIDRequest.APPROVED and not made.physical and level is not None
         and request.user.has_perm('access.put_in_tempidrequest'),
+        'may_hand_over': made.status == TempIDRequest.APPROVED and made.physical
+        and request.user.has_perm('access.approve_tempidrequest'),
         'may_withdraw': made.status in TempIDRequest.OPEN and request.user in (made.person, made.asked_by)})
 
 
@@ -275,7 +282,7 @@ def temp_id_step(request, pk, step):
             request.user.has_perm('access.approve_tempidrequest'):
         tempids.approve(made, request.user)
         messages.success(request, "Approved. Whoever puts temp IDs in is told.")
-    elif step == 'put-in' and made.status == TempIDRequest.APPROVED and \
+    elif step == 'put-in' and made.status == TempIDRequest.APPROVED and not made.physical and \
             request.user.has_perm('access.put_in_tempidrequest'):
         if TempIDSettings.load().level is None:
             messages.error(request, "Set the temp ID level in the admin first (Access, Temp ID settings).")
@@ -307,3 +314,59 @@ def temp_id_decline(request, pk):
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Decline the temp ID for %s" % made.person,
                                                 'back_url': made.get_absolute_url()})
+
+
+@login_required
+@permission_required('access.approve_tempidrequest', raise_exception=True)
+def temp_id_hand_over(request, pk):
+    """Hand a stored physical card over for an approved request that asked for one, which finishes it."""
+    made = _temp_id_for(request, pk)
+    if made.status != TempIDRequest.APPROVED or not made.physical:
+        messages.error(request, "Only an approved request for a physical card can have one handed over.")
+        return HttpResponseRedirect(made.get_absolute_url())
+    form = HandOverForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            tempids.hand_over(made, form.cleaned_data['card'], request.user)
+        except ValueError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, "%s has card %s." % (made.person, form.cleaned_data['card']))
+            return HttpResponseRedirect(made.get_absolute_url())
+    return render(request, 'form_crispy.html', {
+        'form': form, 'msg': "Hand a temp card to %s" % made.person, 'back_url': made.get_absolute_url(),
+        'sub': "%s to %s" % (made.starts, made.ends)})
+
+
+@login_required
+@permission_required('access.view_tempcard', raise_exception=True)
+def temp_cards(request):
+    """The physical temp cards: where each is, who has it and until when, and its log. Officers mark them returned,
+    lost or found, and add new ones."""
+    form = TempCardForm(request.POST or None) if request.user.has_perm('access.add_tempcard') else None
+    if request.method == 'POST' and form is not None and form.is_valid():
+        form.save()
+        messages.success(request, "Card %s added." % form.instance)
+        return HttpResponseRedirect(reverse('access:temp-cards'))
+    cards = TempCard.objects.select_related('holder').prefetch_related('log__by', 'log__holder')
+    return render(request, 'access/temp_cards.html', {
+        'cards': [(card, card.loan) for card in cards], 'form': form,
+        'may_change': request.user.has_perm('access.change_tempcard')})
+
+
+@login_required
+@require_POST
+@permission_required('access.change_tempcard', raise_exception=True)
+def temp_card_change(request, pk, change):
+    """Mark a card returned, lost or found."""
+    card = get_object_or_404(TempCard, pk=pk)
+    if not tempids.change_card(card, change, request.user):
+        messages.error(request, "Card %s can't be marked %s from where it is." % (card, change))
+    elif change == 'lost':
+        messages.warning(request, "Card %s is marked lost. Email campus card access to have it deactivated." % card)
+    elif change == 'found':
+        messages.success(request, "Card %s is back in storage. Email campus card access to have it turned back on."
+                         % card)
+    else:
+        messages.success(request, "Card %s is back in storage." % card)
+    return HttpResponseRedirect(reverse('access:temp-cards'))

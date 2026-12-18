@@ -1,0 +1,57 @@
+{% extends 'base_admin.html' %}
+{% load lnldb_tags crispy_forms_tags %}
+{% comment %}
+    The physical temp cards (access.views.temp_cards): where each is, who has it and until when, and its log, with
+    Returned, Lost and Found for officers and a box to add a card.
+{% endcomment %}
+{% block title %}Temp cards | Lens and Lights at WPI{% endblock %}
+{% block page_title %}Temp cards{% endblock %}
+{% block page_sub %}The physical temp cards LNL keeps, for alumni and for access that didn't go through in time{% endblock %}
+
+{% block page %}
+{% if cards %}
+<div class="lnl-table-wrap">
+<table class="table align-middle lnl-table lnl-stack-table">
+    <thead><tr><th>Card</th><th>Where</th><th>Due back</th><th>History</th>{% if may_change %}<th><span class="visually-hidden">Mark</span></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for card, loan in cards %}
+        <tr>
+            <td data-col="title">{{ card.label }}</td>
+            <td data-label="Where">
+                {% if card.state == 'out' %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ card.holder }} since {{ card.since|when }}
+                {% elif card.state == 'lost' %}<span class="lnl-tag lnl-tag-danger">Lost</span> since {{ card.since|when }}
+                {% else %}<span class="lnl-tag lnl-tag-ok">Stored</span>{% endif %}
+            </td>
+            <td data-label="Due back">{% if loan %}<a href="{{ loan.get_absolute_url }}">{{ loan.ends|when }}</a>{% else %}<span class="lnl-na">&mdash;</span>{% endif %}</td>
+            <td data-label="History">
+                {% for entry in card.log.all|slice:":3" %}<div class="small text-body-secondary">{{ entry.on|date:"M j, Y" }}: {{ entry.get_state_display }}{% if entry.holder %} to {{ entry.holder }}{% endif %}, by {{ entry.by }}</div>
+                {% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}
+            </td>
+            {% if may_change %}
+            <td class="text-end" data-col="actions">
+                {% if card.state == 'out' %}
+                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'returned' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Returned</button></form>
+                {% endif %}
+                {% if card.state != 'lost' %}
+                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'lost' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-danger">Lost</button></form>
+                {% else %}
+                    <form method="post" action="{% url 'access:temp-card-change' card.pk 'found' %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Found</button></form>
+                {% endif %}
+            </td>
+            {% endif %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+    <p class="lnl-empty-state">No cards yet.</p>
+{% endif %}
+
+{% if form %}
+<section class="mt-4" aria-labelledby="add-card">
+    <h2 class="lnl-section-title" id="add-card">Add a card</h2>
+    {% crispy form %}
+</section>
+{% endif %}
+{% endblock %}

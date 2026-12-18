@@ -12,7 +12,7 @@ from events.crew import chiefs_of
 from events.models import BaseEvent
 from helpers.widgets import NativeDateInput
 
-from .models import Access, AccessReason, TempIDRequest, suggest_end
+from .models import Access, AccessReason, TempCard, TempIDRequest, suggest_end
 from .tempids import suggest
 
 
@@ -66,7 +66,7 @@ class TempIDForm(forms.ModelForm):
 
     class Meta:
         model = TempIDRequest
-        fields = ('person', 'events', 'starts', 'ends', 'why')
+        fields = ('person', 'events', 'starts', 'ends', 'why', 'physical')
         widgets = {'starts': NativeDateInput(), 'ends': NativeDateInput(), 'events': forms.CheckboxSelectMultiple,
                    'why': forms.Textarea(attrs={'rows': 3})}
         labels = {'starts': "From", 'ends': "To", 'why': "Why it's needed"}
@@ -109,3 +109,26 @@ class DeclineForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.layout = Layout('because', FormActions(Submit('save', 'Decline')))
+
+
+class HandOverForm(forms.Form):
+    """Which stored physical card is handed over."""
+    card = forms.ModelChoiceField(TempCard.objects.filter(state=TempCard.STORED), empty_label=None,
+                                  help_text="Only stored cards are offered.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('card', FormActions(Submit('save', 'Hand over')))
+
+
+class TempCardForm(forms.ModelForm):
+    """A new physical temp card, stored."""
+    class Meta:
+        model = TempCard
+        fields = ('label',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout('label', FormActions(Submit('save', 'Add card')))
