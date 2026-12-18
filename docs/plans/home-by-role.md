@@ -1,6 +1,6 @@
 # Home by officer role
 
-Status: **Phases 1 to 3 built 2026-12-18; Phase 3 waiting for review.** Reminders are decided later.
+Status: **Phases 1 to 4 built 2026-12-18; Phase 4 waiting for review.** Reminders are decided later.
 
 ## Goal
 
@@ -45,6 +45,7 @@ page. Plain members' Home doesn't change.
 | H14 | **The VP watches for a missing chief, not a missing lead**, since not every event needs a lead: *Missing a chief this week*, the next seven days of *Needs a chief* (which stays for everyone, three weeks out). | 2026-12-18 |
 | H15 | **The VP's sections leave out films by their kind**, so an Event that books a projection service (a movie on the quad with a 16mm preview) stays the VP's. *Crew wanted* is the wanted crew rows from Open positions, less missing chiefs. The President's *Card access* counts access to send and temp IDs to approve. | 2026-12-18 |
 | H16 | **The Treasurer's unpaid bills** are a count and total of every unpaid bill with the five owed longest, and **the year** is the fiscal year to date: billed, received against bills (billed less still owed, so the three add up) and still owed. | 2026-12-18 |
+| H17 | **The Head Projectionist's films needing details** are the weeks waiting for a title and the coming advertised film showings with no poster, release year, runtime or rating (not the blurb). **Projectionists needed** looks three weeks ahead, like *Needs a chief*. **Not advertised yet** only counts a showing with a Public night, so members-only screenings aren't listed. | 2026-12-18 |
 
 ## How it works
 
@@ -79,3 +80,5 @@ page. Plain members' Home doesn't change.
 - 2026-12-18: **Phase 2 built.** Sections `chief-week` (*Missing a chief this week*), `crew` (*Crew wanted*) and `access` (*Card access*) in `events/home.py` and `HOME_SECTIONS` (`data` `0017`), tied to Vice President and President by `data` `0018` (H14, H15). Checked: 3,524 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Vice President and the President.
 - 2026-12-18: Phase 2 committed (d74539f3).
 - 2026-12-18: **Phase 3 built.** Sections `payers` (*No payer yet*, the weekly email's rule moved into `events.jobs.without_payer` so both share it), `unpaid` (*Unpaid bills*) and `year` (*This fiscal year*, money figures in the tally through `Section.money`) in `events/home.py` and `HOME_SECTIONS` (`data` `0019`), tied to Treasurer by `data` `0020` (H16). First built, the year's received money didn't add up with billed and owed, since some events received more than they were billed; it is now received against bills. Checked: 3,529 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Treasurer.
+- 2026-12-18: Phase 3 committed (4440ca61).
+- 2026-12-18: **Phase 4 built.** Sections `film-details` (*Films needing details*), `projectionists` (*Projectionists needed in the next three weeks*), `film-week` (*Film nights this week*) and `unadvertised` (*Not on the films page yet*) in `events/home.py` and `HOME_SECTIONS` (`data` `0021`), tied to Head Projectionist by `data` `0022` (H17). Checked: 3,535 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Head Projectionist.

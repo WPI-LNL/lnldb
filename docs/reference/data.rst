@@ -67,9 +67,19 @@ title and only where a position was found.
   is billed less still owed, so the three always add up. Money received beyond a bill is on the finance pages, not
   here.
 
+- **Films needing details** (the Head Projectionist's) lists, soonest first, each week still waiting for a title
+  (``projection.film_showings.placeholders``, for those who may fill them in) and each coming advertised film
+  showing with no poster, release year, runtime or rating (``events.home.FILM_DETAILS``; the blurb isn't needed).
+- **Projectionists needed** (the Head Projectionist's) lists confirmed films in the next three weeks missing a chief
+  (``events.crew.chief_gaps``) or with wanted crew rows nobody fills yet. Films are found by their kind.
+- **Film nights this week** (the Head Projectionist's) lists films in the next seven days with their chiefs, as
+  *Happening soon* does.
+- **Not on the films page yet** (the Head Projectionist's) lists coming film showings with a Public night but
+  *Advertise* unticked. A members-only showing has no Public night, so it isn't listed.
+
 ``data/migrations/0018`` tied the President's and Vice President's sections to their positions by exact title, as
-``0016`` did the first two, and ``0020`` the Treasurer's (rolling either back also removes a row it made and nobody
-changed).
+``0016`` did the first two, ``0020`` the Treasurer's and ``0022`` the Head Projectionist's (rolling any of them back
+also removes a row it made and nobody changed).
 
 Models
 ------

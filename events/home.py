@@ -144,6 +144,78 @@ def _crew_wanted(user):
     return rows
 
 
+#: What an advertised film showing needs before its nights: what the public films page shows, but the blurb.
+FILM_DETAILS = (('poster', 'poster'), ('year', 'release year'), ('runtime', 'runtime'), ('rating', 'rating'))
+
+
+def _coming_film_showings(now):
+    """ Each film showing with nights still to come and not called off, with the first of those nights, soonest
+    first. """
+    from projection.models import Night
+    from events.states import OFF
+    first = {}
+    for night in Night.objects.filter(event__datetime_end__gte=now).exclude(event__state__in=OFF) \
+            .select_related('film_showing', 'event').order_by('event__datetime_start'):
+        first.setdefault(night.film_showing, night)
+    return list(first.items())
+
+
+def _films_needing_details(user, now):
+    """ The Head Projectionist's films to finish: each week still waiting for a title (for those who fill them in),
+    and each coming advertised film showing missing something the films page shows. """
+    rows = []
+    if user.has_perm('projection.add_bulk_events'):
+        from projection.film_showings import placeholders
+        for week in placeholders(user, now):
+            rows.append({'event': week[0], 'title': 'A film to choose', 'url': reverse('projection:fill-in'),
+                         'missing': ['title'],
+                         'meta': 'No title yet' + (' · %d nights' % len(week) if len(week) > 1 else '')})
+    for film_showing, night in _coming_film_showings(now):
+        missing = [label for field, label in FILM_DETAILS if not getattr(film_showing, field)]
+        if film_showing.advertised and missing:
+            rows.append({'event': night.event, 'title': str(film_showing), 'missing': missing,
+                         'meta': 'No ' + ', '.join(missing),
+                         'url': reverse('projection:film-showing-edit', args=[film_showing.pk])})
+    return sorted(rows, key=lambda row: row['event'].datetime_start)
+
+
+def _projectionists_needed(user, now):
+    """ The Head Projectionist's crew gaps: confirmed films in the next three weeks missing a chief (``chief_gaps``)
+    or with wanted crew rows nobody fills yet. """
+    from events.crew import chief_gaps
+    from events.interest import describe
+    events = visible_to(user, BaseEvent.objects.filter(
+        HAS_PROJECTION, state=State.CONFIRMED, datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)) \
+        .select_related('location').prefetch_related('positions__areas__category').order_by('datetime_start')
+    rows = []
+    for event in events:
+        missing = chief_gaps(event) + [describe(position) for position in event.positions.all()
+                                       if position.person_id is None and not position.is_chief]
+        if missing:
+            rows.append({'event': event, 'jobs': missing})
+    return rows
+
+
+def _film_nights_this_week(user, now):
+    """ Films in the next seven days, with their chiefs, as Happening soon shows them. """
+    return visible_to(user, BaseEvent.objects.filter(
+        HAS_PROJECTION, datetime_start__gte=now, datetime_start__lte=now + URGENT_HORIZON).filter(UNDER_WAY)) \
+        .select_related('location').prefetch_related('org', 'positions__areas__category', 'positions__person') \
+        .order_by('datetime_start')
+
+
+def _not_advertised(now):
+    """ Coming film showings with a Public night that are off the films page: Advertise was left unticked. A
+    members-only showing has no Public night, so it isn't here. """
+    from projection.models import Night
+    from events.visibility import public
+    shown = set(public(Night.objects.filter(event__datetime_end__gte=now, film_showing__advertised=False), 'event__')
+                .values_list('film_showing', flat=True))
+    return [{'event': night.event, 'title': str(film_showing), 'meta': 'Advertise is off',
+             'url': reverse('projection:film-showing-edit', args=[film_showing.pk])}
+            for film_showing, night in _coming_film_showings(now) if film_showing.pk in shown]
+
+
 def _awaiting_approval(user, now):
     return visible_to(user, LISTS['requested'].events().filter(datetime_end__gte=now))\
         .select_related('location').order_by('datetime_start')
@@ -363,6 +435,29 @@ def build(user, now=None):
             url = reverse('finance:events') + '?fy=%d' % year
             add(Section('year', 'This fiscal year', note='FY%s so far' % str(year)[-2:], money=True, counts=[
                 ('Billed', billed, url), ('Received against bills', billed - owed, url), ('Still owed', owed, url)]))
+
+    if user.has_perm('projection.view_filmshowing'):
+        if allowed('film-details'):
+            rows = _films_needing_details(user, now)
+            add(Section('film-details', 'Films needing details', rows[:SHOW], total=len(rows),
+                        more_url=reverse('projection:film-showings'), more_label='Film showings',
+                        empty='Every coming film has its title, poster, year, runtime and rating.'))
+        if allowed('unadvertised'):
+            rows = _not_advertised(now)
+            if rows:
+                add(Section('unadvertised', 'Not on the films page yet', rows[:SHOW], total=len(rows),
+                            more_url=reverse('projection:film-showings'), more_label='Film showings'))
+
+    if user.has_perm('events.view_events'):
+        if allowed('projectionists'):
+            rows = _projectionists_needed(user, now)
+            add(Section('projectionists', 'Projectionists needed in the next three weeks', rows[:SHOW],
+                        total=len(rows), more_url=reverse('events:open-positions'), more_label='Open positions',
+                        empty='Every film in the next three weeks has its crew.'))
+        if allowed('film-week'):
+            events = _film_nights_this_week(user, now)
+            add(Section('film-week', 'Film nights this week', events[:SHOW], total=events.count(),
+                        empty='No films this week.'))
 
     if allowed('money'):
         counts = []

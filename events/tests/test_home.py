@@ -12,10 +12,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Officer
+from projection.models import FilmShowing, Night
 from data.models import HomeSection
 from events import home, terms
 from events.models import CCReport, Category, CrewAttendanceRecord, EventKind, Hours
 from events.states import State
+from events.visibility import Visibility
 from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
@@ -351,9 +353,9 @@ class PresidentAndVPSectionTests(TestCase):
 
 
 class TreasurerSectionTests(TestCase):
-    """ Phase 3 of docs/plans/home-by-role.md: the Treasurer's no payer yet, unpaid bills and this fiscal year. Untied in
-    a fresh database, so each shows to whoever has its page's permission. The money comes from finance's own
-    calculators, tested there; here they are stubbed to check what Home does with them. """
+    """ Phase 3 of docs/plans/home-by-role.md: the Treasurer's no payer yet, unpaid bills and this fiscal year.
+    Untied in a fresh database, so each shows to whoever has its page's permission. The money comes from finance's
+    own calculators, tested there; here they are stubbed to check what Home does with them. """
 
     def setUp(self):
         terms.forget()  # see HomeSectionAdminTests.setUp
@@ -401,6 +403,79 @@ class TreasurerSectionTests(TestCase):
                                                                                  'received': None, 'owed': None}]):
             response = self.client.get('/db/')
         for text in ('Unpaid bills', 'Owed show', 'owed 40 days', '$25.00', 'This fiscal year', 'Still owed'):
+            self.assertContains(response, text)
+
+
+class HeadProjectionistSectionTests(TestCase):
+    """ Phase 4 of docs/plans/home-by-role.md: the Head Projectionist's films needing details, projectionists needed,
+    film nights this week and films not advertised yet. Untied in a fresh database, so each shows to whoever has its
+    page's permission. """
+
+    def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
+        self.now = timezone.now()
+        self.film = EventKind.for_purpose(EventKind.Purpose.FILM)
+        self.hp = _member('view_filmshowing', 'add_bulk_events', 'view_events')
+
+    def _event(self, name, days, film=True, **fields):
+        fields.setdefault('state', State.CONFIRMED)
+        event = Event2019Factory(event_name=name, datetime_start=self.now + timedelta(days=days),
+                                 datetime_end=self.now + timedelta(days=days, hours=3),
+                                 **dict(fields, kind=self.film) if film else fields)
+        ServiceInstanceFactory(event=event)
+        return event
+
+    def _showing(self, title, days, **fields):
+        showing = FilmShowing.objects.create(title=title, **fields)
+        Night.objects.create(film_showing=showing, event=self._event(title + ' night', days))
+        return showing
+
+    def test_films_needing_details(self):
+        self._showing('Bare', 5)
+        self._showing('Finished', 6, poster='films/example.jpg', year=1999, runtime=120, rating='PG')
+        self._showing('Members only', 7, advertised=False)
+        self._event('Film TBD #1', 8)
+        rows = _section(self.hp, 'film-details').rows
+        self.assertEqual([(row['title'], row['missing']) for row in rows],
+                         [('Bare', ['poster', 'release year', 'runtime', 'rating']), ('A film to choose', ['title'])])
+
+    def test_placeholders_only_for_those_who_fill_them_in(self):
+        self._event('Film TBD #1', 8)
+        self.assertEqual(_section(_member('view_filmshowing'), 'film-details').rows, [])
+
+    def test_not_advertised_needs_a_public_night(self):
+        self._showing('Forgot to advertise', 5, advertised=False)
+        members = self._showing('Club screening', 6, advertised=False)
+        members.nights.update(event=self._event('Club screening night', 6, visibility=Visibility.MEMBERS))
+        rows = _section(self.hp, 'unadvertised').rows
+        self.assertEqual([row['title'] for row in rows], ['Forgot to advertise'])
+
+    def test_projectionists_needed_are_films_in_three_weeks(self):
+        wanted = self._event('Film with a gap', 5)
+        crew_row(event=wanted, departments=[Category.objects.create(name='Projection')])
+        self._event('Event, not a film', 5, film=False)
+        self._event('Film too far', 30)
+        rows = _section(self.hp, 'projectionists').rows
+        self.assertEqual([row['event'].event_name for row in rows], ['Film with a gap'])
+        self.assertIn('no crew chief', rows[0]['jobs'])
+        self.assertEqual(len(rows[0]['jobs']), 2)
+
+    def test_film_nights_this_week(self):
+        self._event('Film soon', 3)
+        self._event('Film later', 10)
+        self._event('Event soon', 3, film=False)
+        self.assertEqual([e.event_name for e in _section(self.hp, 'film-week').rows], ['Film soon'])
+
+    def test_home_page_draws_them(self):
+        self._showing('Bare', 5)
+        self._showing('Forgot to advertise', 5, advertised=False)
+        self.hp.onboarded = True
+        self.hp.save()
+        self.client.force_login(self.hp)
+        response = self.client.get('/db/')
+        for text in ('Films needing details', 'No poster, release year, runtime, rating', 'Advertise is off',
+                     'Not on the films page yet', 'Projectionists needed in the next three weeks',
+                     'Film nights this week', 'lnl-row-projection'):
             self.assertContains(response, text)
 
 
