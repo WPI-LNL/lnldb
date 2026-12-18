@@ -708,9 +708,17 @@ class LockboxTests(ViewTestCase):
         self.assertEqual((list(event.in_box.all()), list(event.missing.all())), ([self.other], [self.third]))
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), sorted(['officer@example.com', 'gr-lnl-vp-db@wpi.edu']))
         page = self.client.get(reverse('access:keys'))
+        # Out first, then missing, then the rest.
         self.assertEqual([(ring, missing) for ring, missing, _ in page.context['rings']],
-                         [(self.ring, False), (self.other, False), (self.third, True)])
+                         [(self.ring, False), (self.third, True), (self.other, False)])
         self.assertContains(page, 'Missing')
+
+    def test_with_every_other_ring_out_there_is_nothing_to_tick(self):
+        KeyRing.objects.exclude(pk=self.ring.pk).update(holder=self.officer)
+        page = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out']))
+        self.assertNotIn('in_box', page.context['form'].fields)
+        self.move('out')
+        self.assertEqual(KeyRing.objects.get(pk=self.ring.pk).holder, self.user)
 
     def test_the_owner_is_not_told_when_they_take_it_and_a_full_box_tells_no_one(self):
         self.officer.user_permissions.add(self.use)

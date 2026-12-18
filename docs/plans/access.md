@@ -1,6 +1,6 @@
 # Access: card access, temp IDs and keys
 
-Status: **Done 2026-12-18 except UI work.** All six phases are built and reviewed, and the maintainer calls the features done; the pages still need a UI pass (see Open).
+Status: **Done 2026-12-18.** All six phases are built and reviewed, and the UI pass is built and waiting for review.
 
 ## Goal
 
@@ -112,7 +112,7 @@ logged.
 
 ## Open
 
-- **To do: UI work** on the access pages (maintainer 2026-12-18). The features are done; the pages need a pass against `DESIGN.md` and the front-end rules (the `ui-pass` skill).
+Nothing.
 
 ## Progress
 
@@ -143,3 +143,4 @@ logged.
 - 2026-12-18: Add access committed (7db31370). After review (maintainer): Add access leaves out the temp ID level, which should only go through the Temp IDs workflow.
 - 2026-12-18: After review (maintainer): the bulk request file copies the look of the SAO's form (widths, gray and blue heading row, red required marks, `mm-dd-yy` dates, the WPI ID as a number), since the SAO would query a file that looks different.
 - 2026-12-18: Bulk file look committed (8294e61a). The maintainer calls access done except UI work, left as a to-do under Open.
+- 2026-12-18: **UI pass built** (the maintainer's to-do). Keys, for the lockbox on a phone: rings out come first, then any missing, then the rest; each ring is one short card with its buttons at the right (`lnl-stack-side-actions`, a new option on the shared stacked table) and its reminder only when set; the log's times use `when`; the check-out form asks first ("Tick each ring you can see in the box") and asks nothing when every other ring is out. Every stacked row's buttons are 2.75rem tall on a touch screen, site-wide. Card access, Requests, a request and the temp ID lists stack on a phone instead of scrolling sideways. Temp IDs runs in the order a request goes (approval, put in, cards to hand over, chiefs with no cover, yours), empty lists are one line, and *Ask for a temp ID* sits in its section's heading. A temp ID's details are a facts table, and a tag starting a page's subtitle no longer sits indented, site-wide. Checked in light and dark at desktop and phone width; 3,541 tests.

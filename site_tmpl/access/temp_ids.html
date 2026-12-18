@@ -1,8 +1,9 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags projection_marks %}
 {% comment %}
-    Temp IDs (access.views.temp_id_list): requests waiting for approval, approved ones waiting to be put into WPI's
-    system (each new or an extension), and the person's own.
+    Temp IDs (access.views.temp_id_list), in the order a request goes: waiting for approval, approved and waiting to
+    be put into WPI's system (each new or an extension), physical cards to hand over; then crew chiefs with no cover,
+    and the person's own. Each list shows only to those who act on it.
 {% endcomment %}
 {% block title %}Temp IDs | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Temp IDs{% endblock %}
@@ -17,6 +18,37 @@
 <section class="mb-4" aria-labelledby="to-approve">
     <h2 class="lnl-section-title" id="to-approve">Waiting for approval <span class="lnl-count">{{ to_approve|length }}</span></h2>
     {% include 'access/_temp_id_rows.html' with rows=to_approve empty="Nothing is waiting for approval." %}
+</section>
+{% endif %}
+
+{% if to_put_in is not None %}
+<section class="mb-4" aria-labelledby="to-put-in">
+    <h2 class="lnl-section-title" id="to-put-in">Approved, to put in <span class="lnl-count">{{ to_put_in|length }}</span></h2>
+    {% if to_put_in %}
+    <div class="lnl-table-wrap">
+    <table class="table table-hover align-middle lnl-table lnl-stack-table">
+        <thead><tr><th>For</th><th>Dates</th><th>In WPI's system</th></tr></thead>
+        <tbody>
+        {% for each, does in to_put_in %}
+            <tr>
+                <td data-col="title"><a href="{{ each.get_absolute_url }}">{{ each.person }}</a></td>
+                <td data-label="Dates">{{ each.starts|when }} to {{ each.ends|when }}</td>
+                <td data-label="In WPI's system">{% include 'access/_temp_id_does.html' %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p class="lnl-empty">Nothing is waiting to be put in.</p>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if to_hand_over is not None %}
+<section class="mb-4" aria-labelledby="to-hand-over">
+    <h2 class="lnl-section-title" id="to-hand-over">Physical cards to hand over <span class="lnl-count">{{ to_hand_over|length }}</span></h2>
+    {% include 'access/_temp_id_rows.html' with rows=to_hand_over empty="No card is waiting to be handed over." %}
 </section>
 {% endif %}
 
@@ -42,45 +74,16 @@
     </table>
     </div>
     {% else %}
-        <p class="lnl-empty-state">Every crew chief of the next two months is covered.</p>
-    {% endif %}
-</section>
-{% endif %}
-
-{% if to_hand_over is not None %}
-<section class="mb-4" aria-labelledby="to-hand-over">
-    <h2 class="lnl-section-title" id="to-hand-over">Physical cards to hand over <span class="lnl-count">{{ to_hand_over|length }}</span></h2>
-    {% include 'access/_temp_id_rows.html' with rows=to_hand_over empty="No card is waiting to be handed over." %}
-</section>
-{% endif %}
-
-{% if to_put_in is not None %}
-<section class="mb-4" aria-labelledby="to-put-in">
-    <h2 class="lnl-section-title" id="to-put-in">Approved, to put in <span class="lnl-count">{{ to_put_in|length }}</span></h2>
-    {% if to_put_in %}
-    <div class="lnl-table-wrap">
-    <table class="table table-hover align-middle lnl-table">
-        <thead><tr><th>For</th><th>Dates</th><th>In WPI's system</th></tr></thead>
-        <tbody>
-        {% for each, does in to_put_in %}
-            <tr>
-                <td><a href="{{ each.get_absolute_url }}">{{ each.person }}</a></td>
-                <td class="text-nowrap">{{ each.starts|when }} to {{ each.ends|when }}</td>
-                <td>{% include 'access/_temp_id_does.html' %}</td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    {% else %}
-        <p class="lnl-empty-state">Nothing is waiting to be put in.</p>
+        <p class="lnl-empty">Every crew chief of the next two months is covered.</p>
     {% endif %}
 </section>
 {% endif %}
 
 <section aria-labelledby="mine">
-    <h2 class="lnl-section-title" id="mine">Your requests</h2>
-    {% if may_ask %}<p><a class="btn btn-outline-secondary" href="{% url 'access:temp-id-new' %}">Ask for a temp ID</a></p>{% endif %}
+    <div class="lnl-section-head">
+        <h2 class="lnl-section-title" id="mine">Your requests</h2>
+        {% if may_ask %}<a class="btn btn-outline-secondary" href="{% url 'access:temp-id-new' %}">Ask for a temp ID</a>{% endif %}
+    </div>
     {% include 'access/_temp_id_rows.html' with rows=mine empty="You haven't asked for a temp ID." %}
 </section>
 {% endblock %}

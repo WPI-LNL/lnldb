@@ -651,6 +651,7 @@ a.list-group-item:hover, a.badge:hover, a.card:hover { text-decoration: none; }
 .lnl-page-title { margin: 0; font-size: var(--lnl-fs-title); font-weight: 600; line-height: 1.25; }
 .lnl-page-sub { margin-top: .15rem; color: var(--bs-secondary-color); }
 .lnl-page-sub:empty, .lnl-page-actions:empty { display: none; }
+.lnl-page-sub > :is(.lnl-status, .lnl-tag):first-child { margin-left: 0; }  /* a tag starting the line sits at its edge */
 .lnl-page-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
 /* On a phone the actions sit under the title, so they start at its left edge rather than leaving one button
    stranded at the right of a second line. */
@@ -1801,6 +1802,17 @@ span.flatpickr-weekday {
         display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; white-space: normal;
     }
     .lnl-stack-table > tbody > tr > td[data-col="actions"]:not(:has(*)) { display: none; }  /* a row with nothing to do */
+    /* lnl-stack-side-actions: a short list worked from a phone (the lockbox's rings) keeps each row's buttons at its
+       right, one above the other, so a row is as tall as its words. */
+    .lnl-stack-table.lnl-stack-side-actions > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; }
+    .lnl-stack-table.lnl-stack-side-actions > tbody > tr > td { grid-column: 1; }
+    .lnl-stack-table.lnl-stack-side-actions > tbody > tr > td[data-col="actions"] {
+        grid-column: 2; grid-row: 1 / span 9; align-self: center; flex-direction: column; align-items: stretch; padding: 0;
+    }
+    /* On a touch screen a row's buttons are big enough to tap, as the tick tiles and quick links are. */
+    @media (pointer: coarse) {
+        .lnl-stack-table > tbody > tr > td[data-col="actions"] .btn { display: inline-flex; align-items: center; min-height: 2.75rem; }
+    }
     /* A row's tick box sits at the card's top right, beside its title. */
     .lnl-stack-table > tbody > tr { position: relative; }
     .lnl-stack-table > tbody > tr > td[data-col="tick"] {

@@ -25,17 +25,17 @@
 {% endblock %}
 
 {% block page %}
-<dl class="row">
-    <dt class="col-sm-3">For</dt><dd class="col-sm-9">{{ made.person }}</dd>
-    <dt class="col-sm-3">Dates</dt><dd class="col-sm-9">{{ made.starts|when }} to {{ made.ends|when }}</dd>
-    <dt class="col-sm-3">Events</dt>
-    <dd class="col-sm-9">{% for event in made.events.all %}<a href="{{ event.get_absolute_url }}">{{ event.event_name }}</a> ({{ event.datetime_nice }}){% if not forloop.last %}<br>{% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</dd>
-    {% if made.physical %}<dt class="col-sm-3">Physical card</dt><dd class="col-sm-9">{% if made.card %}{{ made.card }}{% else %}Asked for{% endif %}</dd>{% endif %}
-    {% if made.why %}<dt class="col-sm-3">Why</dt><dd class="col-sm-9">{{ made.why|linebreaksbr }}</dd>{% endif %}
-    <dt class="col-sm-3">Asked</dt><dd class="col-sm-9">{{ made.asked_on|when }}{% if made.asked_by != made.person %} by {{ made.asked_by }}{% endif %}</dd>
-    {% if made.decided_by %}<dt class="col-sm-3">{% if made.status == 'declined' %}Declined{% else %}Approved{% endif %}</dt>
-        <dd class="col-sm-9">{{ made.decided_on|when }} by {{ made.decided_by }}{% if made.declined_because %}: {{ made.declined_because }}{% endif %}</dd>{% endif %}
-    {% if made.put_in_by %}<dt class="col-sm-3">{% if made.physical %}Handed over{% else %}Put in{% endif %}</dt><dd class="col-sm-9">{{ made.put_in_on|when }} by {{ made.put_in_by }}</dd>{% endif %}
-    {% if may_put_in and does %}<dt class="col-sm-3">In WPI's system</dt><dd class="col-sm-9">{% include 'access/_temp_id_does.html' with each=made %}</dd>{% endif %}
-</dl>
+<table class="table lnl-facts-table">
+    <tr><th>For</th><td>{{ made.person }}</td></tr>
+    <tr><th>Dates</th><td>{{ made.starts|when }} to {{ made.ends|when }}</td></tr>
+    <tr><th>Events</th>
+    <td>{% for event in made.events.all %}<a href="{{ event.get_absolute_url }}">{{ event.event_name }}</a> ({{ event.datetime_nice }}){% if not forloop.last %}<br>{% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</td></tr>
+    {% if made.physical %}<tr><th>Physical card</th><td>{% if made.card %}{{ made.card }}{% else %}Asked for{% endif %}</td></tr>{% endif %}
+    {% if made.why %}<tr><th>Why</th><td>{{ made.why|linebreaksbr }}</td></tr>{% endif %}
+    <tr><th>Asked</th><td>{{ made.asked_on|when }}{% if made.asked_by != made.person %} by {{ made.asked_by }}{% endif %}</td></tr>
+    {% if made.decided_by %}<tr><th>{% if made.status == 'declined' %}Declined{% else %}Approved{% endif %}</th>
+        <td>{{ made.decided_on|when }} by {{ made.decided_by }}{% if made.declined_because %}: {{ made.declined_because }}{% endif %}</td></tr>{% endif %}
+    {% if made.put_in_by %}<tr><th>{% if made.physical %}Handed over{% else %}Put in{% endif %}</th><td>{{ made.put_in_on|when }} by {{ made.put_in_by }}</td></tr>{% endif %}
+    {% if may_put_in and does %}<tr><th>In WPI's system</th><td>{% include 'access/_temp_id_does.html' with each=made %}</td></tr>{% endif %}
+</table>
 {% endblock %}

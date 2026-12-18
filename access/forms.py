@@ -219,16 +219,16 @@ class MoveForm(forms.Form):
     handing it off, to whom."""
     to = AutoCompleteSelectField('Users', label="Hand it to")
     in_box = forms.ModelMultipleChoiceField(
-        KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple, label="Rings in the box",
-        help_text="Tick each ring you can see in the box. Exec are told of any that aren't.")
+        KeyRing.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
+        label="Tick each ring you can see in the box", help_text="Exec are told of any that aren't there.")
 
     def __init__(self, ring, kind, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['in_box'].queryset = expected_in_box(ring)
-        if kind == BoxEvent.HAND_OFF:
-            del self.fields['in_box']  # A hand-off happens away from the box.
-        else:
+        if kind != BoxEvent.HAND_OFF:
             del self.fields['to']
+        if kind == BoxEvent.HAND_OFF or not self.fields['in_box'].queryset.exists():
+            del self.fields['in_box']  # A hand-off happens away from the box; with every other ring out, none to tick.
         self.helper = FormHelper()
         self.helper.layout = Layout(*(Field(name, wrapper_class='lnl-tick-tiles') if name == 'in_box' else name
                                       for name in self.fields), FormActions(Submit('save', VERBS[kind])))

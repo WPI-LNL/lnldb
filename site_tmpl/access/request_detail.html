@@ -15,16 +15,16 @@
 <form method="post">
     {% csrf_token %}
     <div class="lnl-table-wrap">
-    <table class="table align-middle lnl-table">
+    <table class="table align-middle lnl-table lnl-stack-table">
         <thead><tr><th>Name</th><th>Level</th><th>Asks to</th><th>Ends</th><th>What WPI did</th></tr></thead>
         <tbody>
         {% for line in lines %}
             <tr>
-                <td>{{ line.access.person }}</td>
-                <td>{{ line.access.level }}</td>
-                <td>{% if line.removal %}<span class="lnl-tag lnl-tag-warn">Remove</span>{% else %}Add{% endif %}</td>
-                <td class="text-nowrap">{% if line.ends %}{{ line.ends|when }}{% else %}Never{% endif %}</td>
-                <td>
+                <td data-col="title">{{ line.access.person }}</td>
+                <td data-label="Level">{{ line.access.level }}</td>
+                <td data-label="Asks to">{% if line.removal %}<span class="lnl-tag lnl-tag-warn">Remove</span>{% else %}Add{% endif %}</td>
+                <td class="text-nowrap" data-label="Ends">{% if line.ends %}{{ line.ends|when }}{% else %}Never{% endif %}</td>
+                <td data-label="What WPI did">
                     {% if line.outcome == 'waiting' %}
                         <div role="radiogroup" aria-label="What WPI did for {{ line.access.person }}">
                             <div class="form-check form-check-inline">

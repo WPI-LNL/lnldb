@@ -403,6 +403,9 @@ so nothing scrolls sideways. Every cell then says what it is:
   ``data-col="title"`` is the same title line for any other list and leaves the desktop look alone.
 - ``data-col="note"`` is a line of prose under the title, with no label.
 - ``data-col="actions"`` holds the row's buttons, on a line of their own; they wrap onto as many lines as they need.
+  On a touch screen each is 2.75rem tall, big enough to tap.
+  Add ``lnl-stack-side-actions`` to the table to keep them at the row's right instead, one above the other, for a short
+  list worked from a phone (the lockbox's key rings).
 - ``data-col="tick"`` is a row's tick box, which sits at the card's top right beside the title. A table whose
   "tick every" box is in its heading row needs a second one above the table for phones (``d-md-none``), since the
   heading row is hidden: Billing's Paid and No bill needed tabs have one.

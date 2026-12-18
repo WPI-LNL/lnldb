@@ -1,8 +1,9 @@
 {% extends 'base_admin.html' %}
 {% load lnldb_tags %}
 {% comment %}
-    The key rings in the lockbox (access.views.keys): where each is and its reminder, with Check out, Check in
-    and Hand off; then the lockbox log, narrowed by clicking a ring or a person.
+    The key rings in the lockbox (access.views.keys), those out first: where each is and its reminder, with Check
+    out, Check in and Hand off; then the lockbox log, narrowed by clicking a ring or a person. On a phone each ring is
+    its name, owner, where it is and its button; a reminder line only when one is set.
 {% endcomment %}
 {% block title %}Keys | Lens and Lights at WPI{% endblock %}
 {% block page_title %}Keys{% endblock %}
@@ -11,7 +12,7 @@
 {% block page %}
 {% if rings %}
 <div class="lnl-table-wrap">
-<table class="table align-middle lnl-table lnl-stack-table">
+<table class="table align-middle lnl-table lnl-stack-table lnl-stack-side-actions">
     <thead><tr><th>Ring</th><th>Where</th><th>Reminder</th><th><span class="visually-hidden">Move</span></th></tr></thead>
     <tbody>
     {% for ring, missing, may_remind in rings %}
@@ -20,12 +21,12 @@
                 <a href="?ring={{ ring.pk }}#log">{{ ring.label }}</a>
                 <div class="small text-body-secondary">{{ ring.owner|default:"No owner" }}</div>
             </td>
-            <td data-label="Where">
+            <td data-col="note">
                 {% if ring.holder %}<span class="lnl-tag lnl-tag-info">Out</span> with {{ ring.holder }} since {{ ring.since|when }}
                 {% elif missing %}<span class="lnl-tag lnl-tag-danger">Missing</span> not ticked at the last box check
                 {% else %}<span class="lnl-tag lnl-tag-ok">In the box</span>{% endif %}
             </td>
-            <td data-label="Reminder">
+            <td data-label="Reminder"{% if not ring.remind_days %} class="d-none d-md-table-cell"{% endif %}>
                 {% if ring.remind_days %}After {{ ring.remind_days }} day{{ ring.remind_days|pluralize }}{% else %}<span class="lnl-na">Never</span>{% endif %}
                 {% if may_remind %}<a href="{% url 'access:key-remind' ring.pk %}" class="small">Change</a>{% endif %}
             </td>
@@ -55,7 +56,7 @@
         <tbody>
         {% for entry in log %}
             <tr>
-                <td data-col="title">{{ entry.on|date:"M j, Y g:i A" }}</td>
+                <td data-col="title">{{ entry.on|when }}</td>
                 <td data-label="Ring"><a href="?ring={{ entry.ring_id }}#log">{{ entry.ring }}</a></td>
                 <td data-label="What">
                     {{ entry.get_kind_display }} by <a href="?person={{ entry.by_id }}#log">{{ entry.by }}</a>{% if entry.kind == 'hand-off' %} to <a href="?person={{ entry.to_id }}#log">{{ entry.to }}</a>{% endif %}

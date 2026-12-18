@@ -355,8 +355,10 @@ def keys(request):
         log = log.filter(ring=ring_id)
     if person_id.isdigit():
         log = log.filter(Q(by=person_id) | Q(to=person_id))
+    rings = [(ring, ring in flagged, lockbox.may_set_reminder(request.user, ring)) for ring in rings]
+    rings.sort(key=lambda row: (row[0].holder is None, not row[1]))  # out, then missing, then the rest in order
     return render(request, 'access/keys.html', {
-        'rings': [(ring, ring in flagged, lockbox.may_set_reminder(request.user, ring)) for ring in rings],
+        'rings': rings,
         'log': log[:100], 'narrowed': ring_id.isdigit() or person_id.isdigit()})
 
 

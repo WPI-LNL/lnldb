@@ -31,7 +31,7 @@
 </div>
 {% if rows %}
 <div class="lnl-table-wrap">
-<table class="table table-hover align-middle lnl-table" id="access-table">
+<table class="table table-hover align-middle lnl-table lnl-stack-table" id="access-table">
     <thead><tr>
         <th>Name</th>
         {% if see_ids %}<th>WPI ID</th>{% endif %}
@@ -44,19 +44,19 @@
     <tbody>
     {% for row in rows %}
         <tr>
-            <td><a href="{% url 'accounts:detail' row.person_id %}">{{ row.person }}</a></td>
-            {% if see_ids %}<td class="text-nowrap">{{ row.person.student_id|or_dash }}</td>{% endif %}
-            <td>{{ row.level }}</td>
-            <td>{% for reason in row.reasons.all %}{{ reason }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</td>
-            <td class="text-nowrap">{% if row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}</td>
-            <td>
+            <td data-col="title"><a href="{% url 'accounts:detail' row.person_id %}">{{ row.person }}</a></td>
+            {% if see_ids %}<td class="text-nowrap" data-label="WPI ID">{{ row.person.student_id|or_dash }}</td>{% endif %}
+            <td data-label="Level">{{ row.level }}</td>
+            <td data-label="Why">{% for reason in row.reasons.all %}{{ reason }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="lnl-na">&mdash;</span>{% endfor %}</td>
+            <td class="text-nowrap" data-label="Ends">{% if row.ends %}{{ row.ends|when }}{% else %}Never{% endif %}</td>
+            <td data-label="Status">
                 {% if row.ended %}<span class="lnl-tag">Ended</span>
                 {% elif row.status == 'active' %}<span class="lnl-tag lnl-tag-ok">Active</span>
                 {% elif row.status == 'to-request' or row.status == 'to-remove' %}<span class="lnl-tag lnl-tag-warn">{{ row.get_status_display }}</span>
                 {% elif row.status == 'removed' %}<span class="lnl-tag">Removed</span>
                 {% else %}<span class="lnl-tag lnl-tag-info">{{ row.get_status_display }}</span>{% endif %}
             </td>
-            {% if perms.access.change_access %}<td class="text-end"><a class="btn btn-outline-secondary" href="{% url 'access:edit' row.pk %}">Change</a></td>{% endif %}
+            {% if perms.access.change_access %}<td class="text-end" data-col="actions"><a class="btn btn-outline-secondary" href="{% url 'access:edit' row.pk %}">Change</a></td>{% endif %}
         </tr>
     {% endfor %}
     </tbody>
