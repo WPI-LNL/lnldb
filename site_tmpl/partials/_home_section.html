@@ -71,6 +71,20 @@
                             <div class="lnl-row-tag">{{ event|off_mark }}{{ event.status }}</div>
                         </li>
                     {% endwith %}
+                {% elif s.key == 'crew' %}
+                    {% with event=row.event %}
+                        <li class="lnl-row {{ event|projection_class:films }}">
+                            <div class="lnl-row-when" title="{{ event.datetime_start }}">
+                                <span class="lnl-day">{{ event.datetime_start|date:"D" }}</span>
+                                <span class="lnl-date">{{ event.datetime_start|date:"M j" }}</span>
+                            </div>
+                            <div class="lnl-row-main">
+                                <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>
+                                <div class="lnl-row-meta">{{ row.jobs|join:", " }}</div>
+                            </div>
+                            <div class="lnl-row-tag">{% if row.asked %}{{ row.asked }} asked{% else %}Nobody asked yet{% endif %}</div>
+                        </li>
+                    {% endwith %}
                 {% elif s.key == 'soon' %}
                     {% with event=row %}
                         <li class="lnl-row {{ row|projection_class:films }}">
@@ -96,10 +110,10 @@
                             </div>
                             <div class="lnl-row-main">
                                 <a class="lnl-row-title" href="{% url 'events:detail' event.pk %}">{{ event.event_name }}</a>{{ row|projection_word:films }}
-                                <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|date:"TIME_FORMAT" }}{% endif %} · {{ event.location }}{% if s.key == 'approve' %} · {{ event.status }}{% endif %}</div>
+                                <div class="lnl-row-meta">{% if event.time_unknown %}time TBD{% else %}{{ event.datetime_start|date:"TIME_FORMAT" }}{% endif %} · {{ event.location }}{% if s.key == 'approve' %} · {{ event.status }}{% elif s.key == 'chief-week' %} · {{ event.gaps|join:"; " }}{% endif %}</div>
                             </div>
                             <div class="lnl-row-actions">
-                                {% if s.key == 'chief' %}
+                                {% if s.key == 'chief' or s.key == 'chief-week' %}
                                     {% permission request.user has 'events.assign_positions' of event %}
                                         <a class="btn btn-outline-secondary" href="{% url 'events:chiefs' event.pk %}">Assign chief</a>
                                     {% endpermission %}

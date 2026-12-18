@@ -1,6 +1,6 @@
 # Home by officer role
 
-Status: **Phase 1 built 2026-12-18, waiting for review.** Reminders are decided later.
+Status: **Phases 1 and 2 built 2026-12-18; Phase 2 waiting for review.** Reminders are decided later.
 
 ## Goal
 
@@ -42,6 +42,8 @@ page. Plain members' Home doesn't change.
 | H11 | **Role reminders are decided later**, after Home by role is built. | 2026-12-18 |
 | H12 | **Positions are matched by exact title in migrations**: one ties *Requests waiting for an answer* to Vice President and *Billing and money* to Treasurer, and one sets *Stands in for* on each "Interim X" and "X-Elect" to "X" where it is empty. A position not found is skipped; the admin can change both after. | 2026-12-18 |
 | H13 | **Only the role sees its block**, superusers included. | 2026-12-18 |
+| H14 | **The VP watches for a missing chief, not a missing lead**, since not every event needs a lead: *Missing a chief this week*, the next seven days of *Needs a chief* (which stays for everyone, three weeks out). | 2026-12-18 |
+| H15 | **The VP's sections leave out films by their kind**, so an Event that books a projection service (a movie on the quad with a 16mm preview) stays the VP's. *Crew wanted* is the wanted crew rows from Open positions, less missing chiefs. The President's *Card access* counts access to send and temp IDs to approve. | 2026-12-18 |
 
 ## How it works
 
@@ -72,3 +74,5 @@ page. Plain members' Home doesn't change.
 
 - 2026-12-18: Plan started from the maintainer's answers (H1 to H6, H8 to H11). Home's *Edit links* button removed (H7).
 - 2026-12-18: **Phase 1 built.** `HomeSection.positions` (`data` `0015`); `events.home.position_of` and `roles_of` (the position held, and the one it stands in for); a section tied to positions shows only to them, in the role block (`.lnl-role`, headed with the person's position title), tally sections included through `partials/_home_tally.html`, now shared with the side column. Migrations `accounts` `0024` (stand-in links by title) and `data` `0016` (the two ties), H12. Checked: 3,520 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5 (on the copy all 14 Interim and -Elect positions were linked), and Home photographed as the Vice President and the Treasurer.
+- 2026-12-18: Phase 1 committed (bab7fe25).
+- 2026-12-18: **Phase 2 built.** Sections `chief-week` (*Missing a chief this week*), `crew` (*Crew wanted*) and `access` (*Card access*) in `events/home.py` and `HOME_SECTIONS` (`data` `0017`), tied to Vice President and President by `data` `0018` (H14, H15). Checked: 3,524 tests, the migrations forward and back on SQLite, a copy and MariaDB 10.5, and Home photographed as the Vice President and the President.

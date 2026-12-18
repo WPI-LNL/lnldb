@@ -38,7 +38,7 @@ from django.utils import timezone
 
 from data.models import HOME_SECTIONS, HomeSection
 from events import reports
-from events.models import BaseEvent
+from events.models import HAS_PROJECTION, BaseEvent, EventKind
 from events.lists import LISTS, events_url
 from events.states import NOT_OFF, UNDER_WAY, State
 from events.visibility import visible_to
@@ -47,6 +47,8 @@ from events.visibility import visible_to
 SHOW = 5
 #: How far ahead "needs a chief" looks. Further out, there is time; nearer, it matters.
 CHIEF_HORIZON = datetime.timedelta(days=21)
+#: How far ahead the VP's "missing a chief this week" looks: what the daily email (events-with-no-lead) sends.
+URGENT_HORIZON = datetime.timedelta(days=7)
 #: How far ahead "next meeting" looks.
 MEETING_HORIZON = datetime.timedelta(days=14)
 #: Meetings attended this far back tell which kinds of meeting someone goes to.
@@ -115,6 +117,30 @@ def _needs_chief(user, now):
     """ The Needs a chief list (events/lists.py), limited to the next three weeks. """
     events = LISTS['needs-chief'].events().filter(datetime_start__gte=now, datetime_start__lte=now + CHIEF_HORIZON)
     return visible_to(user, events).select_related('location').order_by('datetime_start')
+
+
+def _missing_chief_this_week(user, now):
+    """ The VP's Needs a chief, limited to the next week and Event Production's side: a film's chief is the Head
+    Projectionist's to find, and a film is one by its kind, so an event that books projection stays here. Each
+    event's ``gaps`` say what is missing. """
+    from events.crew import chief_gaps
+    events = list(_needs_chief(user, now).filter(datetime_start__lte=now + URGENT_HORIZON).exclude(HAS_PROJECTION))
+    for event in events:
+        event.gaps = chief_gaps(event)
+    return events
+
+
+def _crew_wanted(user):
+    """ The VP's crew gaps: Event Production's events with wanted crew rows nobody fills yet (the Open positions
+    page, less missing chiefs, which have their own section). """
+    from events import interest
+    rows = []
+    for each in interest.openings(user):
+        wanted = [opening for opening in each['openings'] if opening.position is not None]
+        if wanted and each['event'].kind.purpose != EventKind.Purpose.FILM:
+            rows.append({'event': each['event'], 'jobs': [o.job for o in wanted],
+                         'asked': sum(o.interested for o in wanted)})
+    return rows
 
 
 def _awaiting_approval(user, now):
@@ -286,6 +312,29 @@ def build(user, now=None):
         add(Section('approve', 'Requests waiting for an answer', events[:SHOW], total=events.count(),
                     more_url=events_url('requested'), more_label='Requested events',
                     empty='No requests waiting.'))
+
+    if allowed('chief-week') and user.has_perm('events.view_events'):
+        events = _missing_chief_this_week(user, now)
+        add(Section('chief-week', 'Missing a chief this week', events[:SHOW], total=len(events),
+                    more_url=events_url('needs-chief'), more_label='Every event that needs a chief',
+                    empty='Every event this week has its chiefs.'))
+
+    if allowed('crew') and user.has_perm('events.view_events'):
+        rows = _crew_wanted(user)
+        add(Section('crew', 'Crew wanted', rows[:SHOW], total=len(rows), more_url=reverse('events:open-positions'),
+                    more_label='Open positions', empty='No crew is wanted on coming events.'))
+
+    if allowed('access'):
+        from access.bulk import waiting
+        from access.models import TempIDRequest
+        counts = []
+        if user.has_perm('access.change_access'):
+            counts.append(('Access to send to the SAO', waiting().count(), reverse('access:requests')))
+        if user.has_perm('access.approve_tempidrequest'):
+            counts.append(('Temp IDs to approve', TempIDRequest.objects.filter(status=TempIDRequest.ASKED).count(),
+                           reverse('access:temp-ids')))
+        if counts:
+            add(Section('access', 'Card access', counts=counts))
 
     if allowed('money'):
         counts = []

@@ -12,12 +12,13 @@ from django.utils import timezone
 from accounts.models import Officer
 from data.models import HomeSection
 from events import home, terms
-from events.models import CCReport, CrewAttendanceRecord, Hours
+from events.models import CCReport, Category, CrewAttendanceRecord, EventKind, Hours
 from events.states import State
 from meetings.models import Meeting, MeetingType
 from events.models import BaseEvent
 from events.progress import next_step, tab_flags
-from events.tests.generators import crew_row, LeadFactory, Event2019Factory, ServiceInstanceFactory, UserFactory
+from events.tests.generators import (crew_row, LeadFactory, Event2019Factory, ServiceFactory, ServiceInstanceFactory,
+                                     UserFactory)
 from events.lists import needs_chief
 
 
@@ -142,7 +143,8 @@ class HomeSectionAdminTests(TestCase):
 
     def test_order_and_place(self):
         HomeSection.objects.filter(key='next').update(order=99)
-        main = [s.key for s in home.build(_member('can_chief_event', 'view_events')) if s.place == 'main']
+        main = [s.key for s in home.build(_member('can_chief_event', 'view_events'))
+                if s.place == 'main' and s.key in ('chief', 'next')]
         self.assertEqual(main, ['chief', 'next'])
 
     def test_admin_lists_open(self):
@@ -287,6 +289,63 @@ class NewHomeSectionTests(TestCase):
         self.assertContains(response, 'Check out')
         self.assertContains(response, 'General meeting')
         self.assertContains(response, 'This term')
+
+
+class PresidentAndVPSectionTests(TestCase):
+    """ Phase 2 of docs/plans/home-by-role.md: the VP's missing a chief this week and crew wanted, the President's card
+    access. Untied in a fresh database, so each shows to whoever has its page's permission. """
+
+    def setUp(self):
+        terms.forget()  # see HomeSectionAdminTests.setUp
+        self.now = timezone.now()
+        self.vp = _member('view_events', 'can_chief_event')
+
+    def _event(self, name, days, **fields):
+        event = Event2019Factory(event_name=name, state=State.CONFIRMED, datetime_start=self.now + timedelta(days=days),
+                                 datetime_end=self.now + timedelta(days=days, hours=3), **fields)
+        ServiceInstanceFactory(event=event)
+        return event
+
+    def test_missing_a_chief_this_week_is_event_productions(self):
+        self._event('Soon', 2)
+        self._event('Later', 10)
+        self._event('Film night', 2, kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        quad = self._event('Movie on the quad', 3)
+        projector = ServiceFactory(category=Category.objects.create(name='Projection', is_projection=True))
+        ServiceInstanceFactory(event=quad, service=projector)
+        section = _section(self.vp, 'chief-week')
+        self.assertEqual([e.event_name for e in section.rows], ['Soon', 'Movie on the quad'])
+        self.assertTrue(section.rows[0].gaps)
+        self.assertIn('Later', [e.event_name for e in _section(self.vp, 'chief').rows])
+
+    def test_crew_wanted_lists_wanted_rows_not_missing_chiefs(self):
+        wanted = self._event('Wanted', 4)
+        crew_row(event=wanted, departments=[Category.objects.create(name='Sound')])
+        self._event('Only a chief missing', 4)
+        self._event('Film wanted', 4, kind=EventKind.for_purpose(EventKind.Purpose.FILM))
+        section = _section(self.vp, 'crew')
+        self.assertEqual([row['event'].event_name for row in section.rows], ['Wanted'])
+        self.assertEqual(section.rows[0]['asked'], 0)
+
+    def test_card_access_counts_only_what_each_may_do(self):
+        self.assertNotIn('access', _keys(_member()))
+        counts = _section(_member('change_access'), 'access').counts
+        self.assertEqual([label for label, n, url in counts], ['Access to send to the SAO'])
+        counts = _section(_member('change_access', 'approve_tempidrequest'), 'access').counts
+        self.assertEqual([label for label, n, url in counts], ['Access to send to the SAO', 'Temp IDs to approve'])
+
+    def test_home_page_draws_them(self):
+        soon = self._event('Soon', 2)
+        crew_row(event=soon, departments=[Category.objects.create(name='Sound')])
+        user = _member('view_events', 'can_chief_event', 'change_access')
+        user.onboarded = True
+        user.save()
+        self.client.force_login(user)
+        response = self.client.get('/db/')
+        for text in ('Missing a chief this week', 'Crew wanted', 'Access to send to the SAO'):
+            self.assertContains(response, text)
+        self.assertContains(response, 'Nobody asked yet')
+        self.assertContains(response, ' · ' + '; '.join(_section(user, 'chief-week').rows[0].gaps))
 
 
 def _section(user, key):

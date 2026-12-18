@@ -49,6 +49,16 @@ title and only where a position was found.
   ``meetings.view_mtg_attendance``.
 - **This term** counts the person's events crewed, hours and General meetings since the current WPI term began
   (``events.terms.term_for``): the figures the Secretary's dashboard uses to suggest who stays active.
+- **Missing a chief this week** (the Vice President's) is *Needs a chief* for the next seven days, as the daily
+  ``events-with-no-lead`` email has it, with what each event is missing. It leaves out films by their kind, since a
+  film's chief is the Head Projectionist's to find; an event that only books a projection service stays in.
+- **Crew wanted** (the Vice President's) lists Event Production's coming events with wanted crew rows nobody fills
+  yet, and how many have asked, from the Open positions page (``events.interest.openings``), less missing chiefs.
+- **Card access** (the President's) counts access waiting to go to the SAO (``access.change_access``) and temp ID
+  requests waiting for approval (``access.approve_tempidrequest``).
+
+``data/migrations/0018`` tied these three to Vice President and President by exact title, as ``0016`` did the first
+two (rolling it back also removes a row it made and nobody changed).
 
 Models
 ------
