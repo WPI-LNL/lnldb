@@ -10,18 +10,22 @@
 
 {% block page %}
 <div class="lnl-filters d-print-none">
-    <span class="lnl-filter-label" id="f-show">Show</span>
-    <div class="btn-group" role="group" aria-labelledby="f-show">
-        <a class="btn btn-outline-secondary{% if not show %} active" aria-current="true{% endif %}" href="?{% if level %}level={{ level.pk }}{% endif %}">Current</a>
-        <a class="btn btn-outline-secondary{% if show == 'soon' %} active" aria-current="true{% endif %}" href="?show=soon{% if level %}&amp;level={{ level.pk }}{% endif %}" title="Ending in the next two months, to renew">Ending soon</a>
-        <a class="btn btn-outline-secondary{% if show == 'ended' %} active" aria-current="true{% endif %}" href="?show=ended{% if level %}&amp;level={{ level.pk }}{% endif %}" title="Ran out on its end date, or taken away early">Ended</a>
+    <div class="lnl-filter">
+        <span class="lnl-filter-label" id="f-show">Show</span>
+        <div class="btn-group" role="group" aria-labelledby="f-show">
+            <a class="btn btn-outline-secondary{% if not show %} active" aria-current="true{% endif %}" href="?{% if level %}level={{ level.pk }}{% endif %}">Current</a>
+            <a class="btn btn-outline-secondary{% if show == 'soon' %} active" aria-current="true{% endif %}" href="?show=soon{% if level %}&amp;level={{ level.pk }}{% endif %}" title="Ending in the next two months, to renew">Ending soon</a>
+            <a class="btn btn-outline-secondary{% if show == 'ended' %} active" aria-current="true{% endif %}" href="?show=ended{% if level %}&amp;level={{ level.pk }}{% endif %}" title="Ran out on its end date, or taken away early">Ended</a>
+        </div>
     </div>
-    <span class="lnl-filter-label" id="f-level">Level</span>
-    <div class="btn-group flex-wrap" role="group" aria-labelledby="f-level">
-        <a class="btn btn-outline-secondary{% if not level %} active" aria-current="true{% endif %}" href="?show={{ show }}">All levels</a>
-        {% for each in levels %}
-            <a class="btn btn-outline-secondary{% if each == level %} active" aria-current="true{% endif %}" href="?show={{ show }}&amp;level={{ each.pk }}">{{ each }}</a>
-        {% endfor %}
+    <div class="lnl-filter">
+        <span class="lnl-filter-label" id="f-level">Level</span>
+        <div class="btn-group flex-wrap" role="group" aria-labelledby="f-level">
+            <a class="btn btn-outline-secondary{% if not level %} active" aria-current="true{% endif %}" href="?show={{ show }}">All levels</a>
+            {% for each in levels %}
+                <a class="btn btn-outline-secondary{% if each == level %} active" aria-current="true{% endif %}" href="?show={{ show }}&amp;level={{ each.pk }}">{{ each }}</a>
+            {% endfor %}
+        </div>
     </div>
     <div class="lnl-filter flex-grow-1">
         <label for="access-find" class="visually-hidden">Find a person</label>

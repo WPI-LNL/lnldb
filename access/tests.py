@@ -808,6 +808,13 @@ class LockboxTests(ViewTestCase):
         self.move('out')
         self.assertEqual(KeyRing.objects.get(pk=self.ring.pk).holder, self.user)
 
+    def test_the_form_links_back_to_keys_from_the_row_of_views(self):
+        # Someone who sees Card access too, so the Access tab opens Card access, not Keys.
+        self.user.user_permissions.add(Permission.objects.get(codename='view_access'))
+        page = self.client.get(reverse('access:key-move', args=[self.ring.pk, 'out']))
+        self.assertContains(page, '<a class="lnl-page-back" href="%s">&larr; Keys</a>' % reverse('access:keys'),
+                            html=True)
+
     def test_the_owner_is_not_told_when_they_take_it_and_a_full_box_tells_no_one(self):
         self.officer.user_permissions.add(self.use)
         self.client.force_login(self.officer)

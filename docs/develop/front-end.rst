@@ -471,7 +471,8 @@ moves it beside the form's Save button (a Delete that posts elsewhere with ``for
 ``back_url`` the view puts in the context, else the page of the record being edited, else the list the open tab shows
 (``lnldb_tags.form_back``). The shared form pages above include it already. ``form_crispy.html`` also puts the same
 place above the title as its way back (``form_back_link``), named by the view's ``back_label``, else the record, else
-the tab. A delete page (``form_delete_cbv.html``) asks its question as the title ("Delete this meeting?") and has a
+the tab, else a list in the tab's row of views (Keys). A view whose way back is none of these, such as one record of a
+list, gives a ``back_label``. A delete page (``form_delete_cbv.html``) asks its question as the title ("Delete this meeting?") and has a
 red Delete with Cancel beside it.
 
 Pages of a long list

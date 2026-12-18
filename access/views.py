@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET, require_POST
 from django.urls import reverse
 
+from data.templatetags.lnldb_tags import when
 from data.views import serve_file
 from helpers.revision import set_revision_comment
 
@@ -74,7 +75,8 @@ def access_new(request):
     if not pk.isdigit():
         pick = PickPersonForm(request.GET if 'person' in request.GET else None)
         return render(request, 'form_crispy.html', {
-            'form': pick, 'msg': "Add access", 'back_url': reverse('access:list'), 'sub': "Whose access is it?"})
+            'form': pick, 'msg': "Add access", 'back_url': reverse('access:list'), 'back_label': "Card access",
+            'sub': "Whose access is it?"})
     person = get_object_or_404(get_user_model(), pk=pk)
     form = AddAccessForm(person, request.POST or None, tick=request.GET.get('level'))
     if request.method == 'POST' and form.is_valid():
@@ -101,7 +103,7 @@ def access_edit(request, pk):
         return response
     return render(request, 'access/access_edit.html', {
         'form': form, 'msg': str(access), 'access': access, 'back_url': reverse('access:list'),
-        'may_remove': removable(access)})
+        'back_label': "Card access", 'may_remove': removable(access)})
 
 
 def removable(access):
@@ -348,7 +350,7 @@ def temp_id_decline(request, pk):
         messages.success(request, "Declined. %s is told why." % made.person)
         return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {'form': form, 'msg': "Decline the temp ID for %s" % made.person,
-                                                'back_url': made.get_absolute_url()})
+                                                'back_url': made.get_absolute_url(), 'back_label': str(made)})
 
 
 @login_required
@@ -370,7 +372,7 @@ def temp_id_hand_over(request, pk):
             return HttpResponseRedirect(made.get_absolute_url())
     return render(request, 'form_crispy.html', {
         'form': form, 'msg': "Hand a temp card to %s" % made.person, 'back_url': made.get_absolute_url(),
-        'sub': "%s to %s" % (made.starts, made.ends)})
+        'back_label': str(made), 'sub': "%s to %s" % (when(made.starts), when(made.ends))})
 
 
 @login_required

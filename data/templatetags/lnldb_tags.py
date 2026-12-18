@@ -332,7 +332,9 @@ def form_back(context, form=None):
 def form_back_link(context):
     """
     The header's way back on a form page, as ``(url, label)``: where Cancel goes (``form_back``), named by the view's
-    ``back_label``, else the record it is the page of, else the open tab. None when it can't be named.
+    ``back_label``, else the record it is the page of, else the open tab, else a list in the tab's row of views (Keys
+    under Access). The tab comes first, so a tab's first list is still called by the tab's name. None when it can't be
+    named.
     """
     url = form_back(context)
     if not url:
@@ -345,17 +347,23 @@ def form_back_link(context):
     if not label:
         tab = current_tab(context)
         label = tab.label if tab and tab.url == url else None
+    if not label:
+        label = next((view.label for view in shell_row(context, 'views') if view.url == url), None)
     return (url, label) if label else None
+
+
+def shell_row(context, name):
+    """One row of the layout's ``shell`` (``tabs`` or ``views``), or nothing on a page drawn without it."""
+    shell = context.get('shell')
+    try:
+        return shell[name] if shell else []
+    except (KeyError, TypeError):
+        return []
 
 
 def current_tab(context):
     """The tab of the area's tab row that the page is on (from the layout's ``shell``), or None."""
-    shell = context.get('shell')
-    try:
-        tabs = shell['tabs'] if shell else []
-    except (KeyError, TypeError):
-        return None
-    return next((t for t in tabs if t.active), None)
+    return next((t for t in shell_row(context, 'tabs') if t.active), None)
 
 
 @register.inclusion_tag('partials/_back_to_tab.html', takes_context=True)

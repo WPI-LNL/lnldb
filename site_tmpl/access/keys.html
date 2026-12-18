@@ -62,7 +62,7 @@
                     {{ entry.get_kind_display }} by <a href="?person={{ entry.by_id }}#log">{{ entry.by }}</a>{% if entry.kind == 'hand-off' %} to <a href="?person={{ entry.to_id }}#log">{{ entry.to }}</a>{% endif %}
                 </td>
                 <td data-label="Box check">
-                    {% for gone in entry.missing.all %}<span class="lnl-tag lnl-tag-danger">{{ gone }} missing</span> {% endfor %}
+                    {% for gone in entry.missing.all %}<span class="lnl-tag lnl-tag-danger text-wrap">{{ gone }} missing</span> {% endfor %}
                     {% if entry.kind == 'hand-off' %}<span class="lnl-na">&mdash;</span>{% elif not entry.missing.all %}<span class="text-body-secondary">All there</span>{% endif %}
                 </td>
             </tr>

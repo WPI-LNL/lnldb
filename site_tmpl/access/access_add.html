@@ -34,7 +34,7 @@
                 </td>
                 <td data-label="End date">
                     {{ row.ends }}
-                    {% if form.quick %}<div class="mt-1">{% for reason, date in form.quick %}<button type="button" class="btn btn-link p-0 me-3 small" data-fill-dates="{{ row.ends.auto_id }} {{ row.ends.auto_id }} {{ date|date:'Y-m-d' }} {{ date|date:'Y-m-d' }}">{{ reason }}: {{ date|date:"M j, Y" }}</button>{% endfor %}</div>{% endif %}
+                    {% if form.quick %}<div class="mt-1">{% for reason, date in form.quick %}<button type="button" class="btn btn-link p-0 me-3 small text-start" data-fill-dates="{{ row.ends.auto_id }} {{ row.ends.auto_id }} {{ date|date:'Y-m-d' }} {{ date|date:'Y-m-d' }}">{{ reason }}: {{ date|date:"M j, Y" }}</button>{% endfor %}</div>{% endif %}
                     {% for error in row.ends.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                 </td>
             </tr>
