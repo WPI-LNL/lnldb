@@ -1,60 +1,179 @@
 # LNLDB
 [![Django CI](https://github.com/WPI-LNL/lnldb/actions/workflows/django-ci.yml/badge.svg)](https://github.com/WPI-LNL/lnldb/actions/workflows/django-ci.yml) [![Coverage Status](https://coveralls.io/repos/WPI-LNL/lnldb/badge.svg?branch=master&service=github)](https://coveralls.io/github/WPI-LNL/lnldb?branch=master) [![Documentation](https://readthedocs.org/projects/lnldb/badge/?version=latest&style=flat)](https://lnldb.readthedocs.io/en/latest/)
 
-## Intro
-LNLDB runs on Python 3.12 and Django 5.2 LTS, and is also tested on Python 3.14.
+LNLDB is the internal database and website of Lens and Lights (LNL), WPI's student lighting and sound club. It takes event requests and follows each event through crew, reports and billing. It also holds meetings, trainings, members, laptops and the Treasurer's books.
 
-## To Install (Testing)
-##### Install the tools
-You need Git, Python 3.12 and [uv](https://docs.astral.sh/uv/), which installs the Python packages at exactly the versions the project is tested with. On Linux and macOS, `curl -LsSf https://astral.sh/uv/install.sh | sh` installs uv; on Windows, `winget install astral-sh.uv`. uv can also install Python 3.12 for you (`uv python install 3.12`).
+It runs on Python 3.12 and Django 5.2 LTS, and CI also tests it on Python 3.14. Production uses MySQL (MariaDB); your own copy uses a SQLite file, so you don't need a database server.
 
-Invoices are drawn by WeasyPrint, which needs the Cairo and Pango libraries from your system (on Ubuntu, `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0`; most Linux desktops and macOS with Homebrew's `pango` already have them). The site loads WeasyPrint when it starts, so without them Django won't start. Most Windows machines don't have them.
+## What's in it
 
-##### Get the sources
-Skip this if you already have them.
+Each area of the site is its own Django app:
+
+| App | What it holds |
+|---|---|
+| `events` | Events, clients, services and prices, crew, hours, check-in, crew chief reports, surveys, calendars and Home |
+| `finance` | The Treasurer's books: bills, the Workday import, funds, SGA funding requests and budgets, encumbrances, balances and reports |
+| `accounts` | People, Preferences, officer positions, member lists, radios and login |
+| `members` | Trainings |
+| `meetings` | Meetings, attendance, minutes, meeting notices and crew lists |
+| `projection` | Projectionists, their licences, and film showings |
+| `emails`, `pdfs`, `slack` | Sending emails, drawing PDFs (workorders, quotes, bills) and posting to Slack |
+| `api` | Public, read-only data for the club's website |
+| `devices` | Shared laptop passwords and who looked them up |
+| `data`, `helpers` | What the whole site shares: menus, search, template tags, test helpers |
+
+`inventory` only keeps a Snipe-IT client, so equipment checkout can be rebuilt on it. `spotify` and `pages` are empty and stay until production drops their tables. Templates are in `site_tmpl/` and static files in `static/`, not inside the apps.
+
+`docs/develop/architecture.rst` is the full map: how the apps depend on each other, the URL layout and who is allowed to do what.
+
+## Set it up
+
+Every command below runs from the top of the repository and works the same on Windows, macOS and Linux, except where a step says otherwise.
+
+### 1. Install the tools
+
+You need Git, Python 3.12 and [uv](https://docs.astral.sh/uv/). uv installs the Python packages at exactly the versions CI tests.
+
+- **Windows:** `winget install astral-sh.uv`
+- **macOS and Linux:** `curl -LsSf https://astral.sh/uv/install.sh | sh`
+
+uv can also install Python for you: `uv python install 3.12`.
+
+### 2. Get the code
 
 ```
 git clone https://github.com/WPI-LNL/lnldb.git
 cd lnldb
 ```
 
-##### Install Python packages
-This makes a virtual environment in `.venv`, so nothing goes into your system's Python, and installs exactly what `requirements.txt` lists.
+### 3. Install the packages
+
+This makes a virtual environment in `.venv`, so nothing goes into your system's Python.
 
 ```
 uv venv --python 3.12
 uv pip sync requirements.txt
 ```
 
-Activate it in every new terminal: `source .venv/bin/activate` (Linux and macOS) or `.venv\Scripts\activate` (Windows). Never edit `requirements.txt` by hand: see "Dependencies" in `docs/develop/contribute.rst` for adding or upgrading a package.
+Then activate it. Do this in every new terminal before running anything else:
 
-##### Set up the database
-`migrate` builds the database by applying every migration in order. Locally it is a SQLite file in `runtime/`; the server uses WPI's MySQL. `loaddata` adds the starting data (groups, permissions, locations and the like); don't run it on a database that already has them. `createsuperuser` makes an account to log in with.
+- **Windows:** `.venv\Scripts\activate`
+- **macOS and Linux:** `source .venv/bin/activate`
+
+### 4. Build the database
 
 ```
 python manage.py migrate
-python manage.py loaddata fixtures/*.json
+python manage.py loaddata fixtures/groups.json fixtures/locations.json fixtures/meetings.json fixtures/officers.json fixtures/projection.json fixtures/services.json
+python manage.py load_terms
 python manage.py createsuperuser
 ```
 
-For more realistic data to develop on, see `docs/develop/dev-data.rst`.
+- `migrate` makes the database at `runtime/lnldb.db` and applies every migration. Finance's categories, funds and rules come in with its migrations.
+- `loaddata` adds the groups and their permissions, locations, officer positions and services. Run it once, on a new database only.
+- `load_terms` adds WPI's terms from A16 on and the days that change classes.
+- `createsuperuser` makes the account you log in with.
 
-##### Run the tests
-New code comes with tests, and GitHub runs them on every push. `--parallel` runs them on all your cores.
+### 5. Run it
 
 ```
-python manage.py test --parallel
+python manage.py runserver
 ```
 
-##### Run it
-`python manage.py runserver`, or `python manage.py shell_plus` for a shell, with the virtual environment active.
+Open http://localhost:8000/db/ and log in. The members' side is under `/db/`. The page at `/` is a 404 on purpose, because the club's public pages are a separate static site.
 
-## Notes
+## Data to develop on
 
-- Keys and other server settings aren't in the repository. Settings come from the environment or a `.env` file at the
-    repository root; `lnldb/local_settings.py`, if there is one, runs last and can change anything.
+A new database is mostly empty, and many pages can't be judged with nothing in them. There are three levels, and the lowest one that answers your question is the one to use:
 
-## Server Notes
-- How to deploy, what the server needs, and what to check by hand afterwards: `docs/develop/deploy.rst`.
-- `python manage.py collectstatic` copies the apps' static files to the web server's folder.
-- django-saml2-auth needs the Linux packages `xmlsec1` and `xmlsec1-openssl` on the host.
+1. **The setup above.** Groups, locations, terms and finance's reference data, with no events.
+2. **Real event names.** `python manage.py import_real_events` brings in names, dates and locations from the live site's public API. It needs no account, and everything it imports is already public. `--dry-run` shows what it would add.
+3. **A copy of production.** For a migration rehearsal or a question only real data can answer, ask the Webmaster. The scripts that load it are in `tools/devdata/`.
+
+`docs/develop/dev-data.rst` has the details for each.
+
+Never put real data anywhere public. Screenshots, fixtures, pull requests and docs use invented names and figures, because the repository is public.
+
+## Settings
+
+Nothing is needed to run it on your own machine. Keys and server settings aren't in the repository: they come from environment variables or a `.env` file at the top of the repository, and `lnldb/local_settings.py`, if you make one, runs last and can change anything.
+
+| Setting | What it turns on |
+|---|---|
+| `DATABASE_URL` | A database other than the local SQLite file, e.g. `mysql://user:password@host/lnldb` |
+| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | Required on the server; the defaults are only safe locally |
+| `EMAIL_URL` | Sending real email. Without it, emails print in the terminal |
+| `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` | Posting to Slack and taking Slack's requests |
+| `GRAPH_API_*` | Finding WPI people by name in people pickers |
+| `SAML2_ENABLED` | Logging in with a WPI account |
+| `AWS_*` | Keeping uploads in S3 instead of `runtime/media/` |
+
+`lnldb/settings.py` lists every setting.
+
+## Tests
+
+```
+python manage.py test --parallel 16 --keepdb
+```
+
+- New code comes with tests, and GitHub runs the whole suite on every push.
+- Add an app name (`python manage.py test finance ...`) to run one app's tests.
+- `--keepdb` keeps the test database in `default.sqlite3` so later runs skip about a minute of migrations. Delete that file after switching to a branch with fewer or different migrations.
+- On Windows, a few tests in `emails`, `slack`, `pdfs` and `accounts` always fail (date formats, path separators, WeasyPrint). Compare against a clean checkout before blaming your change.
+
+### PDFs and WeasyPrint
+
+Invoices are drawn by WeasyPrint, which needs the Cairo and Pango libraries. Most Linux desktops have them, macOS gets them with `brew install pango`, and on Ubuntu run `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0`. Most Windows machines don't have them, and the site loads WeasyPrint when it starts. The tests don't need it, because they mock the PDF writer; CI is the one place real PDFs get drawn.
+
+### Checking pages and migrations
+
+The test suite can't say whether a page looks right or whether a migration is safe on a database that already has rows. Two scripts in `tools/checks/` cover that, and both work on a copy of your database:
+
+- `check_page.py` photographs pages in light and dark mode at desktop and phone width, and reports errors and broken layout.
+- `check_migration.py` takes new migrations forward and back on an empty database, a copy of yours and MySQL.
+
+"Checking pages and migrations" in `docs/develop/contribute.rst` has the commands.
+
+## Read the docs locally
+
+The docs are Sphinx pages in `docs/`, also published at [lnldb.readthedocs.io](https://lnldb.readthedocs.io/en/latest/). To read your own copy, build it, then serve the built folder:
+
+```
+python -m sphinx -M html docs docs/_build
+python -m http.server 8100 --directory docs/_build/html
+```
+
+Then open http://localhost:8100. The server only shows the last build, so after editing a doc, build again and refresh. The built folder isn't committed.
+
+- `docs/develop/` is for developers: start with `architecture.rst`, then `contribute.rst` and `front-end.rst`.
+- `docs/reference/` explains how each app works.
+- `docs/help/` is the user guide for members and officers.
+
+## Making a change
+
+`docs/develop/contribute.rst` has the full rules. The ones that catch people most:
+
+- **Branches:** branch from `dev` and open the pull request into `dev`. `master` is production and only receives `dev`.
+- **Migrations:** never edit a migration that has been committed, because people migrate their own databases as soon as a commit lands. Add a new one. Every migration has to work on MySQL and roll back.
+- **Reference data:** changing seeded data (categories, groups and the like) takes two changes: the seed, so new installs are right, and a data migration for existing databases.
+- **Packages:** `requirements.txt` and `requirements_server.txt` are generated. Change the lists in `requirements/` and regenerate both; "Dependencies" in `contribute.rst` has the commands.
+- **Pages:** read `PRODUCT.md` and `DESIGN.md` first. Every page has to work in light and dark mode, and menus come only from `data/navigation.py`.
+- **Docs:** when you change how something works, update its page in `docs/reference/` in the same change.
+- **Removed features stay removed.** `CLAUDE.md` lists them.
+
+Large changes get a plan in `docs/plans/` first (see `docs/plans/README.md`).
+
+### Working with an AI agent
+
+`CLAUDE.md` holds the instructions for any AI agent, and `AGENTS.md` points other agents to it. The areas with their own rules (`events/`, `finance/`, `accounts/`, `members/`, `meetings/` and `data/`) have their own `CLAUDE.md`. Claude Code also gets skills from `.claude/skills/`: `check-page`, `check-migration`, `ui-pass` and `next-phase`.
+
+## On the server
+
+- `docs/develop/deploy.rst` covers how to deploy, what the server needs and what to check by hand afterwards.
+- `python manage.py collectstatic` copies static files to the web server's folder.
+- `python manage.py run_scheduled_jobs` runs every 15 minutes and sends the site's timed emails and reminders. `--list` shows each job and when it last ran.
+- WPI login (django-saml2-auth) needs the Linux packages `xmlsec1` and `xmlsec1-openssl`.
+
+## Questions
+
+Ask in #webdev on Slack or email the Webmaster at lnl-w@wpi.edu.
