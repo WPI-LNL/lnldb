@@ -140,8 +140,7 @@ class EventOrgMemberPermLogic(AssocUsersCustomPermissionLogic):
 
 class EventOrgOwnerPermLogic(AssocUsersCustomPermissionLogic):
     field_name = 'org__user_in_charge'
-    perms = EventOrgMemberPermLogic.perms + \
-        ('events.adjust_event_owner',)
+    perms = EventOrgMemberPermLogic.perms  # changing an event's requester or clients is for officers
 
 
 class LNLContactPermLogic(AssocUsersCustomPermissionLogic):

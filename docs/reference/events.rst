@@ -390,8 +390,10 @@ as the field, which crew chiefs can subscribe to in Preferences). The old extras
 it; a 2012 event keeps its own extras page.
 
 **Who sets the price.** Services, extras, rentals, one-offs and the prices of gear rented out take ``events.adjust_event_charges`` on the event, which
-officers and its crew chiefs have. The price list, fees, discounts and *SGA-funded* are for officers: they take
-``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough.
+officers and its crew chiefs have. The price list, fees, discounts, *SGA-funded*, the payer and *billed in bulk* are for officers: they take
+``events.edit_event_fund`` for the whole site, so being the event's own client or crew chief isn't enough. So are the
+requester and the clients (``events.adjust_event_owner``, site-wide only): a client's owner can't move an event to
+another client, whose members would see it and might be billed.
 
 **Renting LNL's gear out** (``docs/plans/equipment-rentals.md``). A kind with *Rents out LNL's gear* ticked
 (``EventKind.priced_by_gear``; the seeded Rental kind, by migration 0086) has no services: it is quoted and billed for

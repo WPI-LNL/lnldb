@@ -275,22 +275,29 @@ class ReadOnlyFormTests(ViewTestCase):
 
 
 class PriceFieldTests(ViewTestCase):
-    """ The price list, fees, discounts and SGA-funded decide what a client pays, so they are for officers. """
+    """ The price list, fees, discounts and SGA-funded decide what a client pays, and the payer, billed in bulk, the
+    requester and the clients who pays it, so they are for officers. """
 
     def setUp(self):
         super().setUp()
         self.lists = [Pricelist.objects.create(name=name) for name in ('FY26', 'FY27')]
         self.discount = Discount.objects.create(name='Friends')
         self.event = Event2019Factory.create(pricelist=self.lists[0], uses_new_discounts=True)
+        self.elsewhere = OrgFactory.create(user_in_charge=UserFactory.create(is_superuser=False))
+        self.stranger = UserFactory.create(is_superuser=False)
 
     def save(self):
         self.client.post(reverse('events:edit', args=[self.event.pk]), {
-            'event_name': 'Renamed', 'location': self.event.location_id, 'reference_code': '', 'org': '',
+            'event_name': 'Renamed', 'location': self.event.location_id, 'reference_code': '',
+            'org': '|%d|' % self.elsewhere.pk, 'contact': self.stranger.pk, 'billing_org': self.elsewhere.pk,
+            'billed_in_bulk': 'on',
             'pricelist': self.lists[1].pk, 'applied_discounts': [self.discount.pk], 'is_sga_funded': 'on',
             'datetime_start_0': '2030-04-05', 'datetime_start_1': '19:00', 'datetime_end_0': '2030-04-05',
             'datetime_end_1': '21:00', 'serviceinstance_set-TOTAL_FORMS': 0, 'serviceinstance_set-INITIAL_FORMS': 0})
         event = Event2019.objects.get(pk=self.event.pk)
-        return event.event_name, (event.pricelist, event.applied_discounts.count(), event.is_sga_funded)
+        return event.event_name, (event.pricelist, event.applied_discounts.count(), event.is_sga_funded), (
+            event.billing_org == self.elsewhere, event.billed_in_bulk, self.elsewhere in event.org.all(),
+            event.contact == self.stranger)
 
     def test_not_the_client_the_submitter_or_a_crew_chief(self):
         org = OrgFactory.create(user_in_charge=self.user)
@@ -305,12 +312,13 @@ class PriceFieldTests(ViewTestCase):
                 else:
                     setattr(self.event, tie, self.user)
                     self.event.save()
-                self.assertEqual(self.save(), ('Renamed', (self.lists[0], 0, False)))
+                self.assertEqual(self.save(), ('Renamed', (self.lists[0], 0, False), (False, False, False, False)))
 
     def test_officers(self):
         self.user.user_permissions.add(*Permission.objects.filter(
-            codename__in=('view_events', 'edit_event_text', 'view_event_billing', 'edit_event_fund')))
-        self.assertEqual(self.save(), ('Renamed', (self.lists[1], 1, True)))
+            codename__in=('view_events', 'edit_event_text', 'view_event_billing', 'edit_event_fund',
+                          'adjust_event_owner')))
+        self.assertEqual(self.save(), ('Renamed', (self.lists[1], 1, True), (True, True, True, True)))
 
 
 class StandInTests(TestCase):

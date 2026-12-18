@@ -763,11 +763,12 @@ class InternalEventForm(KindAndVisibility, FieldAccessForm):
 
         change_type = FieldAccessLevel(
             lambda user, instance: user.has_perm('events.adjust_event_charges', instance),
-            enable=('lighting', 'sound', 'projection', 'otherservices', 'billed_in_bulk')
+            enable=('lighting', 'sound', 'projection', 'otherservices')
         )
 
         billing_edit = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_fund', instance),
+            # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
+            lambda user, instance: user.has_perm('events.edit_event_fund'),
             enable=('billing_org', 'billed_in_bulk')
         )
 
@@ -912,13 +913,9 @@ class InternalEventForm2019(Times, KindAndVisibility, FieldAccessForm):
             enable=('contact', 'org', 'reference_code')
         )
 
-        change_type = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.adjust_event_charges', instance),
-            enable=('billed_in_bulk',)
-        )
-
         billing_edit = FieldAccessLevel(
-            lambda user, instance: user.has_perm('events.edit_event_fund', instance),
+            # Who is billed is for officers, like the price: the site-wide permission, not the event's own people.
+            lambda user, instance: user.has_perm('events.edit_event_fund'),
             enable=('billing_org', 'billed_in_bulk')
         )
 
